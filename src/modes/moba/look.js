@@ -3,6 +3,9 @@
 export const look = {
 	onboarding: {
 		goalLift: { tower: 4.5, core: 7.5 },
+		towerWarning:
+			'This tower shoots the nearest foe in its ring. Step back and let your minions walk in first.',
+		towerWarningWidth: 260,
 		walkDistance: 10,
 		arrowFade: 0.8,
 		arrowY: 0.2,
