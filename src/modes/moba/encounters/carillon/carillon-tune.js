@@ -3,7 +3,7 @@ export default {
 		name: 'Carillon',
 		title: 'The bronze choir',
 		arrival: 'The bronze keeps its singer safe. Let the bell toll, then strike through the cracks.',
-		fall: 'The last note has passed. Broken bronze lies still in the sun.',
+		fall: 'You carry Lupa from the broken bronze. Through its glass, every blow lands harder on Gnomon.',
 		color: 'sand',
 	},
 	// Carillon (`carillon-fight.js`): a Warden of `hp` inside a bronze bell, striking at `damage`

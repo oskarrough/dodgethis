@@ -4,7 +4,7 @@ export default {
 		title: 'The borrowed face',
 		arrival:
 			'The mirror knows every blow you bring. Give it one face to watch, and strike from behind.',
-		fall: 'The silvered face lies in pieces. Nothing in the hall answers your reflection.',
+		fall: 'You carry Azogue from the broken mirror. Where it goes, Gnomon’s shadow falls short.',
 		color: 'scenery',
 	},
 	// Espejo (`espejo-fight.js`): a Warden of `hp` with a mirror for a face, striking at `damage`
