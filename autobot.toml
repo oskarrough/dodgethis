@@ -2,9 +2,6 @@
 repo = "oskarrough/dodgethis"
 inbox = { inkast = "xnhkphxn", key = "~/.config/inkast/dodgethis.env", label = "player-feedback" }
 bb = { project = "proj_dhp5r3qujz", machine = ["office-linux", "home-wsl", "hetzner"] }
-orchestrator = "pi openai-codex/gpt-6.1-sol low"
-fix = "claude-code claude-opus-5-5 medium"
-verify = "claude-code claude-opus-5-5 medium"
 max_threads = 3
 github_username = "oskbot"
 hold = ["player-feedback"]
