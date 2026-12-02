@@ -8,6 +8,8 @@ import { throwHint } from '../../core/intents.js'
 import { clampMap } from './obstacles.js'
 import { edgePip } from './pips.js'
 import { look } from './look.js'
+import { tune } from './tune.js'
+import { hintMemory } from './mechanics/hints/hints-memory.js'
 
 const arrowFor = (angle) =>
 	['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'][((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8]
@@ -68,6 +70,12 @@ export function createOnboarding({ scene, sim, hero }) {
 	}
 	const pointer = sticker('moba-ball-pointer', '')
 	pointer.style.whiteSpace = 'nowrap'
+	// The first steps into an enemy tower's ring: a warning over the tower until you walk back out
+	// alive, which is the lesson learned (`hints-memory.js`). Dying under it shows it again next time,
+	// up to the hints' patience.
+	const towerWarning = sticker('moba-tower-warning', t.towerWarning)
+	towerWarning.style.maxWidth = `${t.towerWarningWidth}px`
+	let warnedBy = null
 	const arrow = floorArrow(scene)
 	const point = new THREE.Vector3(),
 		local = new THREE.Vector3(),
@@ -107,6 +115,32 @@ export function createOnboarding({ scene, sim, hero }) {
 			arrow.mesh.position.set(at.x, t.arrowY, at.z)
 			arrow.mesh.rotation.z = direction === 1 ? 0 : Math.PI
 			pointer.hidden = true
+			towerWarning.hidden = true
+			const tower =
+				!hero.dead &&
+				!sim.lane.match.winner &&
+				sim.lane.structures.find((u) => {
+					const q = u.body.mesh.position
+					return (
+						u.kind === 'tower' &&
+						!u.dead &&
+						u.team !== hero.team &&
+						Math.hypot(q.x - p.x, q.z - p.z) <= tune.tower.range
+					)
+				})
+			if (warnedBy && !tower) {
+				if (!hero.dead) hintMemory.learn('tower')
+				warnedBy = null
+			}
+			if (tower && !warnedBy && hintMemory.on && !hintMemory.learned('tower')) {
+				if (hintMemory.shown('tower') >= tune.hints.patience) hintMemory.learn('tower')
+				else {
+					hintMemory.show('tower')
+					warnedBy = tower
+					towerWarning.style.background = hex(tower.team === 'A' ? 'teamA' : 'teamB')
+				}
+			}
+			if (warnedBy) place(towerWarning, warnedBy.body.mesh.position, camera, t.goalLift.tower)
 			if (sim.lane.match.winner) return
 			const goalUnit =
 				sim.ball?.carrying(hero) &&
