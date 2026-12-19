@@ -401,6 +401,9 @@
 	font: 1em var(--action-font);
 	cursor: pointer;
 }
+.je-selection label:has([data-field='finish']) {
+	grid-template-columns: auto 1fr;
+}
 .je-selection:has(.je-wait) {
 	gap: 6px;
 }

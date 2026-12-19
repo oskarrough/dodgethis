@@ -2,23 +2,39 @@ import * as THREE from 'three'
 import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
 import { clayWorld } from './tower.js'
 import { clayGeometry, pigment } from './tower-view.js'
-import { glaze } from './tower-light.js'
+import { clayColors, glaze } from './tower-light.js'
 import { lowerCourts } from './lower-courts.js'
 import { upperCourts } from './upper-courts.js'
 import levels from './jars-levels.json'
 
 export const hasCourtyard = (level) => level >= 3 && level <= 8
 
-// Upper storeys rest on specific walls. Never leave them standing over a lane
-// the editor opened, or replace a moved wall with the one from the campaign.
-function originalPlan(level, boxes) {
-	const plan = levels[level - 1].boxes
-	return (
-		boxes.length === plan.length &&
-		boxes.every((box, i) =>
-			['x', 'z', 'halfX', 'halfZ', 'height'].every((key) => box[key] === plan[i][key]),
-		)
-	)
+// A wall is its footprint and height, not its position in the editor list.
+// A finish never changes the anchor; deleting and redrawing in place restores it.
+const anchor = ({ x, z, halfX, halfZ, height }) => [x, z, halfX, halfZ, height].join(',')
+
+// Register the authored finishes once for both the plan and the 3D view. Only
+// draw an elevation when its own supporting walls still stand in the draft.
+const courts = levels.map(({ boxes }, i) => {
+	const level = i + 1
+	if (!hasCourtyard(level)) return
+	const walls = new Map()
+	const elevations = []
+	const build = level <= 5 ? lowerCourts : upperCourts
+	build(level, boxes, {
+		wall(box, clay, options) {
+			walls.set(anchor(box), { clay, options })
+		},
+		on(supports, draw) {
+			elevations.push({ keys: supports.map(anchor), draw })
+		},
+	})
+	return { walls, elevations }
+})
+
+export function wallFinish(level, box) {
+	if (Object.hasOwn(clayColors, box.finish)) return box.finish
+	return courts[level - 1]?.walls.get(anchor(box))?.clay ?? 'biscuit'
 }
 
 export function addCourtyard(layout, keep, level, boxes, light) {
@@ -31,12 +47,10 @@ export function addCourtyard(layout, keep, level, boxes, light) {
 	} = clayWorld()
 	backdrop() // The editable encounter remains the sole owner of collision.
 	const parts = []
-	const bare = new Set(boxes)
 
 	// The plinth and coping describe the exact box. Recess the slip between
 	// the piers rather than growing columns out into the player's dash.
 	function wall(box, clay, { cap = clay, piers } = {}) {
-		bare.delete(box)
 		const { x, z, halfX, halfZ, height: h } = box
 		const along = halfZ > halfX
 		const span = 2 * Math.max(halfX, halfZ)
@@ -79,11 +93,18 @@ export function addCourtyard(layout, keep, level, boxes, light) {
 		}
 	}
 
-	if (originalPlan(level, boxes)) {
-		const build = level <= 5 ? lowerCourts : upperCourts
-		build(level, boxes, { wall, block, vault, dome, tree })
+	const { walls, elevations } = courts[level - 1]
+	const standing = new Map(boxes.map((box) => [anchor(box), box]))
+	for (const [key, { options }] of walls) {
+		const box = standing.get(key)
+		if (box) wall(box, wallFinish(level, box), options)
 	}
-	for (const box of bare) wall(box, 'biscuit')
+	for (const [key, box] of standing) {
+		if (!walls.has(key)) wall(box, wallFinish(level, box))
+	}
+	for (const { keys, draw } of elevations) {
+		if (keys.every((key) => standing.has(key))) draw({ block, vault, dome, tree })
+	}
 	for (const form of forms) form.segments = 1
 
 	// One sheet above the mesa print and below the spawn marks and ball shadows.

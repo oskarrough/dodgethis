@@ -1,13 +1,16 @@
 import { createCornerNav } from '../../../core/corner-nav.js'
 import { keyCapHtml } from '../../../core/keycap.js'
 import { tune } from '../tune.js'
+import { hasCourtyard, wallFinish } from './courtyard.js'
 import { createHerons, rift } from './heron.js'
 import { snapperRadius } from './snapper.js'
 import { fitsTower, footprint as presetRadius } from './jars-sim.js'
 import T from './jars-tune.js'
+import { clayColors } from './tower-light.js'
 import './jars-editor.css'
 
 const presets = T.jars.map((j) => j.preset)
+const finishes = Object.keys(clayColors)
 const names = {
 	big: 'Big',
 	tall: 'Tall',
@@ -55,6 +58,7 @@ const json = (draft) =>
 			'halfX',
 			'halfZ',
 			'height',
+			'finish',
 		],
 		2,
 	)
@@ -152,10 +156,12 @@ function readDraft(text, obstacles, tower) {
 			}
 			return jar
 		}),
-		boxes: boxes.map(({ halfX, halfZ, height, ...p }) => {
+		boxes: boxes.map(({ halfX, halfZ, height, finish, ...p }) => {
 			if (![halfX, halfZ, height].every((v) => Number.isFinite(v) && v > 0))
 				throw Error('Give each wall positive dimensions.')
-			return { ...point(p), halfX, halfZ, height }
+			if (finish !== undefined && !finishes.includes(finish))
+				throw Error(`Choose a wall finish from ${finishes.join(', ')} or omit it for Auto.`)
+			return { ...point(p), halfX, halfZ, height, ...(finish ? { finish } : {}) }
 		}),
 	}
 	if (snappers.length) draft.snappers = snappers.map((p) => ({ preset: 'snapper', ...point(p) }))
@@ -231,12 +237,12 @@ function stamp(kind) {
 		<path fill="none" stroke="#f9b37c" d="M-.31.52L0 .65 .31.52"/></g>`
 }
 
-function block(p, fixed) {
+function block(p, fixed, fill = '#c6bccb') {
 	if (p.r)
 		return `<g transform="translate(${p.x} ${p.z}) scale(${p.r})" stroke-width=".055" stroke="currentColor">
 		<path d="M-.45-1H.45L1-.45V.45L.45 1H-.45L-1 .45V-.45Z" fill="#d9b795"/>
 		<circle r=".73" fill="var(--ui-paper)"/><path fill="#bc927d" d="M-.46 0L0-.46 .46 0 0 .46Z"/></g>`
-	return `<g transform="translate(${p.x} ${p.z})"><rect x="${-p.halfX}" y="${-p.halfZ}" width="${2 * p.halfX}" height="${2 * p.halfZ}" fill="${fixed ? '#dcc1a7' : '#c6bccb'}" stroke="currentColor" stroke-width="${fixed ? 1 : 2}" vector-effect="non-scaling-stroke"/>
+	return `<g transform="translate(${p.x} ${p.z})"><rect x="${-p.halfX}" y="${-p.halfZ}" width="${2 * p.halfX}" height="${2 * p.halfZ}" fill="${fixed ? '#dcc1a7' : fill}" stroke="currentColor" stroke-width="${fixed ? 1 : 2}" vector-effect="non-scaling-stroke"/>
 	<rect x="${-p.halfX}" y="${-p.halfZ}" width="${2 * p.halfX}" height="${2 * p.halfZ}" fill="url(#jar-hatch)"/></g>`
 }
 
@@ -287,6 +293,7 @@ const drafts = new Map()
 
 export function openJarEditor({
 	level,
+	draftKey = level,
 	encounter: layout,
 	obstacles,
 	onPlay,
@@ -294,7 +301,9 @@ export function openJarEditor({
 	preview,
 	tower,
 }) {
-	const encounter = drafts.get(level) ?? layout
+	const draftSlot = drafts.has(draftKey) ? draftKey : level
+	const encounter = drafts.get(draftSlot) ?? layout
+	const courtyard = hasCourtyard(level)
 	const root = document.createElement('dialog')
 	root.className = 'jars-editor'
 	root.setAttribute('aria-label', 'Encounter editor')
@@ -564,7 +573,11 @@ export function openJarEditor({
 				: ''
 		const size = p.preset ? r : Math.max(0.83, 13 / unit)
 		const mark = wall
-			? block({ ...p, x: 0, z: 0 }, false) + edges
+			? block(
+					{ ...p, x: 0, z: 0 },
+					false,
+					courtyard ? clayColors[wallFinish(level, p)] : undefined,
+				) + edges
 			: `
 			<circle r="${size + 0.1}" fill="${focus ? 'var(--ui-cream)' : 'transparent'}" stroke="${focus ? 'currentColor' : 'none'}" stroke-width="${2 / unit}" stroke-dasharray=".21 .1"/>
 			<g transform="scale(${size})" stroke="currentColor" stroke-width=".095" fill="currentColor">${stamp(kind)}</g>
@@ -653,6 +666,10 @@ export function openJarEditor({
 		}
 		const last =
 			!wall && draft.jars.length + (draft.zones?.length ?? 0) + (draft.snappers?.length ?? 0) === 1
+		const finish =
+			wall && courtyard
+				? `<label>Finish<select data-field="finish"><option value="">Auto</option>${finishes.map((key) => `<option value="${key}" ${key === p.finish ? 'selected' : ''}>${key[0].toUpperCase() + key.slice(1)}</option>`).join('')}</select></label>`
+				: ''
 		const settings = p.r
 			? `
 			<label>Enemy<select data-field="preset">${presets.map((k) => `<option value="${k}" ${p.preset === k ? 'selected' : ''}>${names[k]}</option>`).join('')}</select></label>
@@ -665,7 +682,8 @@ export function openJarEditor({
 			: wall
 				? field('Width', 'halfX', 0.25, 0.25, 'm') +
 					field('Depth', 'halfZ', 0.25, 0.25, 'm') +
-					field('Height', 'height', 0.1, 0.1, 'm')
+					field('Height', 'height', 0.1, 0.1, 'm') +
+					finish
 				: p.preset === 'snapper'
 					? ''
 					: field('First shot', 'fireAt', 0, 0.01, 's')
@@ -839,6 +857,12 @@ export function openJarEditor({
 		commit({ ...draft, title: title.value.trim() || draft.title }, selected, true)
 	find('.je-selection').onchange = (e) => {
 		const key = e.target.dataset.field
+		if (key === 'finish') {
+			const wall = { ...selected }
+			if (e.target.value) wall.finish = e.target.value
+			else delete wall.finish
+			return edit(wall, true)
+		}
 		if (key === 'preset') return edit({ ...selected, preset: e.target.value }, true)
 		if (key === 'waitForDefeat') return edit({ ...selected, waitForDefeat: e.target.checked }, true)
 		const value = e.target.valueAsNumber
@@ -988,7 +1012,7 @@ export function openJarEditor({
 	const observer = new ResizeObserver(viewport)
 	observer.observe(board)
 	return () => {
-		if (history.length) drafts.set(level, draft)
+		if (history.length) drafts.set(draftSlot, draft)
 		window.removeEventListener('keydown', key, true)
 		observer.disconnect()
 		clearTimeout(timer)

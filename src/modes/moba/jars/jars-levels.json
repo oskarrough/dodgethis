@@ -187,6 +187,7 @@
 				"r": 1.5,
 				"preset": "tall",
 				"firstAt": 0,
+				"shotDelay": 0.65,
 				"interval": 0.3,
 				"count": 2,
 				"waitForDefeat": true
@@ -197,9 +198,10 @@
 				"r": 1.5,
 				"preset": "small",
 				"firstAt": 0.4,
-				"interval": 0.7,
-				"count": 2,
-				"waitForDefeat": true
+				"shotDelay": 0.65,
+				"interval": 2,
+				"count": 3,
+				"waitForDefeat": false
 			}
 		]
 	},
@@ -269,7 +271,7 @@
 		"title": "10",
 		"seed": 23,
 		"spawn": { "x": -6, "z": 1.5 },
-		"jars": [{ "preset": "big", "x": -6, "z": -6, "fireAt": 0.05 }],
+		"jars": [{ "preset": "big", "x": -7.5, "z": -7.25, "fireAt": 0.05 }],
 		"boxes": [
 			{ "x": -6, "z": -9.25, "halfX": 9.5, "halfZ": 0.25, "height": 4.5 },
 			{ "x": -6, "z": 9.25, "halfX": 9.5, "halfZ": 0.25, "height": 4.5 },
@@ -287,8 +289,9 @@
 				"r": 1.5,
 				"preset": "tall",
 				"firstAt": 0.2,
+				"shotDelay": 0.65,
 				"interval": 0.5,
-				"count": 2,
+				"count": 1,
 				"waitForDefeat": true
 			},
 			{
@@ -297,6 +300,7 @@
 				"r": 1.5,
 				"preset": "small",
 				"firstAt": 1.1,
+				"shotDelay": 0.65,
 				"interval": 1,
 				"count": 1,
 				"waitForDefeat": false
@@ -307,6 +311,7 @@
 				"r": 1.5,
 				"preset": "big",
 				"firstAt": 1.9,
+				"shotDelay": 0.65,
 				"interval": 1,
 				"count": 1,
 				"waitForDefeat": false

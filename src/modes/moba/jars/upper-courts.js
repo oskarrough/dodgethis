@@ -11,10 +11,7 @@ export function upperCourts(level, boxes, kit) {
 	if (level === 8) belfry(boxes, kit)
 }
 
-function sluice(
-	[north, south, west, east, left, right, tail, head],
-	{ wall, block, vault, dome, tree },
-) {
+function sluice([north, south, west, east, left, right, tail, head], { wall, on }) {
 	// The two lock cheeks stop exactly at the throat. Look straight past Botijo
 	// through the high span to the needle across the valley.
 	wall(left, red, { cap: ochre, piers: 3.8 })
@@ -26,28 +23,29 @@ function sluice(
 	wall(west, ivory)
 	wall(east, ivory)
 
-	block(ochre, 27.5, -25.85, 16, 2.85, -0.3, 3.56)
-	vault(red, 27.5, -25.6, 9.8, 1.65, 3.46, 11.28, 3.75, 6.26, { rise: 4.2, bevel: 0.17 })
-	vault(ivory, 21.42, -25.85, 3.22, 2.78, 3.48, 14.2, 0.79, 8.9, {
-		rise: 1.63,
-		flare: 0.42,
-		bow: -0.23,
-		lights: [-0.46, 0.46].map((x) => [x, 11.56, 0.21, 13.42, 0.25]),
+	on([north], ({ block, vault, dome }) => {
+		block(ochre, 27.5, -25.85, 16, 2.85, -0.3, 3.56)
+		vault(red, 27.5, -25.6, 9.8, 1.65, 3.46, 11.28, 3.75, 6.26, { rise: 4.2, bevel: 0.17 })
+		vault(ivory, 21.42, -25.85, 3.22, 2.78, 3.48, 14.2, 0.79, 8.9, {
+			rise: 1.63,
+			flare: 0.42,
+			bow: -0.23,
+			lights: [-0.46, 0.46].map((x) => [x, 11.56, 0.21, 13.42, 0.25]),
+		})
+		block(ivory, 21.88, -25.85, 2.25, 2.43, 14.08, 14.92)
+		vault(ochre, 33.84, -25.83, 3.44, 2.72, 3.48, 9.54, 0.72, 7.3, { rise: 1.19 })
+		dome(ivory, 33.84, -25.83, 9.49, 1.34)
 	})
-	block(ivory, 21.88, -25.85, 2.25, 2.43, 14.08, 14.92)
-	vault(ochre, 33.84, -25.83, 3.44, 2.72, 3.48, 9.54, 0.72, 7.3, { rise: 1.19 })
-	dome(ivory, 33.84, -25.83, 9.49, 1.34)
 
 	// On the return, a recessed walk above the low lock and a tree on its landing.
-	block(red, 30, -6.23, 8.64, 2.62, -0.3, 3.56)
-	vault(ivory, 31.52, -6.16, 5.34, 1.75, 3.48, 7.35, 1.83, 5.02, { rise: 1.76 })
-	tree(27.29, -6.2, 3.56, 0.61)
+	on([south], ({ block, vault, tree }) => {
+		block(red, 30, -6.23, 8.64, 2.62, -0.3, 3.56)
+		vault(ivory, 31.52, -6.16, 5.34, 1.75, 3.48, 7.35, 1.83, 5.02, { rise: 1.76 })
+		tree(27.29, -6.2, 3.56, 0.61)
+	})
 }
 
-function orchard(
-	[north, south, west, east, hurdle, near, far],
-	{ wall, block, vault, dome, tree },
-) {
+function orchard([north, south, west, east, hurdle, near, far], { wall, on }) {
 	// One unbroken saddle for the chase. All the planting is beyond the parapet.
 	wall(hurdle, ochre, { cap: ivory })
 	wall(near, red)
@@ -58,30 +56,36 @@ function orchard(
 	wall(east, ochre)
 
 	// Leave the notch northwest of the two trees open to the distant gate.
-	block(ochre, -8.67, 10.96, 4.95, 3.2, -0.25, 2.37)
-	tree(-10.22, 11, 2.37, 0.48)
-	tree(-8.57, 10.4, 2.37, 0.82)
-	block(red, -3.72, 10.66, 5.04, 3.84, -0.25, 3.4)
-	vault(ivory, -3.67, 10.43, 4.24, 2.52, 3.34, 7, 1.46, 5, { rise: 1.34, flare: 0.23 })
-	dome(ochre, -3.67, 10.43, 6.94, 1.25)
-	block(ochre, 0.18, 11.14, 2.83, 2.82, -0.25, 2.78)
-	tree(0.24, 11.03, 2.78, 0.61)
+	on([north], ({ block, vault, dome, tree }) => {
+		block(ochre, -8.67, 10.96, 4.95, 3.2, -0.25, 2.37)
+		tree(-10.22, 11, 2.37, 0.48)
+		tree(-8.57, 10.4, 2.37, 0.82)
+		block(red, -3.72, 10.66, 5.04, 3.84, -0.25, 3.4)
+		vault(ivory, -3.67, 10.43, 4.24, 2.52, 3.34, 7, 1.46, 5, { rise: 1.34, flare: 0.23 })
+		dome(ochre, -3.67, 10.43, 6.94, 1.25)
+		block(ochre, 0.18, 11.14, 2.83, 2.82, -0.25, 2.78)
+		tree(0.24, 11.03, 2.78, 0.61)
+	})
 
 	// A lower, open side pavilion and its shaded terrace come into view on the turn.
-	block(ivory, -16.12, 19.25, 3.38, 9.25, -0.25, 2.36)
-	vault(red, -16.14, 17.26, 5.08, 2.54, 2.31, 5.43, 1.88, 3.39, {
-		side: true,
-		rise: 1.54,
-		bevel: 0.13,
+	on([west], ({ block, vault, tree }) => {
+		block(ivory, -16.12, 19.25, 3.38, 9.25, -0.25, 2.36)
+		vault(red, -16.14, 17.26, 5.08, 2.54, 2.31, 5.43, 1.88, 3.39, {
+			side: true,
+			rise: 1.54,
+			bevel: 0.13,
+		})
+		block(ochre, -16.16, 22.06, 3.27, 3.66, 2.28, 3.26)
+		tree(-16.1, 21.97, 3.26, 0.79)
 	})
-	block(ochre, -16.16, 22.06, 3.27, 3.66, 2.28, 3.26)
-	tree(-16.1, 21.97, 3.26, 0.79)
-	block(red, 2.72, 18.46, 2.56, 6.16, -0.25, 2.35)
-	tree(2.56, 17.18, 2.35, 0.58)
-	tree(2.87, 19.54, 2.35, 0.41)
+	on([east], ({ block, tree }) => {
+		block(red, 2.72, 18.46, 2.56, 6.16, -0.25, 2.35)
+		tree(2.56, 17.18, 2.35, 0.58)
+		tree(2.87, 19.54, 2.35, 0.41)
+	})
 }
 
-function belfry([north, south, west, east, pier, left, right], { wall, block, vault, dome, tree }) {
+function belfry([north, south, west, east, pier, left, right], { wall, on }) {
 	wall(pier, ivory)
 	wall(left, red, { cap: ochre, piers: 3.5 })
 	wall(right, red, { cap: ochre, piers: 3.5 })
@@ -93,31 +97,35 @@ function belfry([north, south, west, east, pier, left, right], { wall, block, va
 	// Carry the central spine back through the wall. Its narrow crown leaves the
 	// western lantern and eastern aqueduct visible on either side of the fork.
 	const { x } = pier
-	const z = -27.82
-	block(ivory, x, z, 2.76, 2.88, -0.35, 5.94)
-	vault(ivory, x, z, 2.43, 1.75, 5.83, 10.72, 0.83, 8.45, {
-		rise: 1.48,
-		flare: 0.16,
-		bevel: 0.08,
+	on([north, pier], ({ block, vault, dome }) => {
+		const z = -27.82
+		block(ivory, x, z, 2.76, 2.88, -0.35, 5.94)
+		vault(ivory, x, z, 2.43, 1.75, 5.83, 10.72, 0.83, 8.45, {
+			rise: 1.48,
+			flare: 0.16,
+			bevel: 0.08,
+		})
+		block(red, x, z, 2.14, 1.57, 10.6, 11.26)
+		dome(ivory, x, z, 11.22, 0.75)
+		// From the fork the near end of the pier hides everything below 8.1 m.
+		// Hang the clapper a little higher so it still reads against the sky.
+		block('umber', x, z, 0.13, 0.16, 9.37, 10.04, 0.04)
+		dome(ochre, x, z, 8.94, 0.52)
+		block(ochre, x, z, 1.09, 0.93, 8.68, 9, 0.14)
+		block('umber', x, z, 0.24, 0.24, 8.45, 8.77, 0.1)
 	})
-	block(red, x, z, 2.14, 1.57, 10.6, 11.26)
-	dome(ivory, x, z, 11.22, 0.75)
-	// From the fork the near end of the pier hides everything below 8.1 m.
-	// Hang the clapper a little higher so it still reads against the sky.
-	block('umber', x, z, 0.13, 0.16, 9.37, 10.04, 0.04)
-	dome(ochre, x, z, 8.94, 0.52)
-	block(ochre, x, z, 1.09, 0.93, 8.68, 9, 0.14)
-	block('umber', x, z, 0.24, 0.24, 8.45, 8.77, 0.1)
 
 	// The two arcades run down the outside of the long walls, not across the firing lanes.
 	for (const side of [-1, 1]) {
-		const end = x + side * 11.74
-		block(ochre, end, -20.15, 2.62, 11.62, -0.35, 3.96)
-		vault(red, end, -21.82, 8.09, 1.88, 3.86, 9.1, 3.16, 5.42, {
-			side: true,
-			rise: 2.91,
-			bevel: 0.17,
+		on([side < 0 ? west : east], ({ block, vault, tree }) => {
+			const end = x + side * 11.74
+			block(ochre, end, -20.15, 2.62, 11.62, -0.35, 3.96)
+			vault(red, end, -21.82, 8.09, 1.88, 3.86, 9.1, 3.16, 5.42, {
+				side: true,
+				rise: 2.91,
+				bevel: 0.17,
+			})
+			tree(end, -15.87, 3.96, 0.53)
 		})
-		tree(end, -15.87, 3.96, 0.53)
 	}
 }
