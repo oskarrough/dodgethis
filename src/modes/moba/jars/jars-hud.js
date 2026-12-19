@@ -91,7 +91,6 @@ export function createJarHud(signal, { onBack, onConfirm, onEdit, range, onRange
 	const button = card.querySelector('button')
 	button.onclick = (event) => {
 		button.blur()
-		if (shown.finalTime) return onBack()
 		onConfirm(event.detail > 0)
 	}
 	let shown = {}
@@ -105,11 +104,7 @@ export function createJarHud(signal, { onBack, onConfirm, onEdit, range, onRange
 		hide(hidden) {
 			el.hidden = hidden
 		},
-		update({ aim, title, action, finalTime, replay, knocked, impact }) {
-			if (finalTime) {
-				title = finalTime
-				action = 'Home'
-			}
+		update({ aim, title, action, replay, knocked, impact }) {
 			set('waiting', !!action, (waiting) => {
 				nav.back.hidden = tools.hidden = card.hidden = !waiting
 				if (!waiting) hint.open = false
@@ -122,9 +117,6 @@ export function createJarHud(signal, { onBack, onConfirm, onEdit, range, onRange
 			set('action', action, (text) => {
 				button.setAttribute('aria-label', text ?? '')
 				button.querySelector('span').textContent = replay ? text : ''
-			})
-			set('finalTime', finalTime, (time) => {
-				if (time) button.focus({ preventScroll: true })
 			})
 		},
 	}

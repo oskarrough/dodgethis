@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
+import { precisionZones } from './jars-sim.js'
+import T from './jars-tune.js'
 
 // Draw on the clay itself, after its glaze. Ignore the coordinate perpendicular
 // to the face and fade lines before they crowd together at grazing angles.
@@ -38,6 +40,77 @@ export function addMetreGrid(root, geometry) {
 	}
 }
 
+// A thin wash over the precision surfaces, depth tested against the court.
+// Share the two shapes and their paint across every figure and retry.
+function precisionPaint(own) {
+	const sphere = own(new THREE.SphereGeometry(1, 32, 20))
+	const cylinder = own(new THREE.CylinderGeometry(1, 1, 1, 48))
+	// Only the side and top are precision hits, not the underside of the lip.
+	cylinder.setDrawRange(0, cylinder.groups[2].start)
+	function paint(rim) {
+		return own(
+			new THREE.ShaderMaterial({
+				transparent: true,
+				depthWrite: false,
+				defines: { RIM: rim },
+				vertexShader: /* glsl */ `
+				varying vec3 local, n, eye;
+				void main() {
+					local = position;
+					n = normalMatrix * normal;
+					eye = -(modelViewMatrix * vec4(position, 1.)).xyz;
+					// Clear the painted mouth without growing its silhouette.
+					gl_Position = projectionMatrix * vec4(-eye * (1. - .013 / max(.1, eye.z)), 1.);
+				}`,
+				fragmentShader: /* glsl */ `
+				varying vec3 local, n, eye;
+				void main() {
+					float face = abs(dot(normalize(n), normalize(eye)));
+					float edge = 1. - smoothstep(.18, .53, face);
+					#ifdef RIM
+						float seam = max(.5 - abs(local.y), 1. - length(local.xz));
+						edge = max(edge, 1. - smoothstep(.4, 1.6, seam / max(fwidth(seam), .0001)));
+					#endif
+					gl_FragColor = mix(vec4(.005,.88,.48,.53), vec4(.32,1.3,.91,.98), edge);
+				}`,
+			}),
+		)
+	}
+	const wash = paint(false),
+		rim = paint(true)
+	return (parent, id) => {
+		function add(shape, material) {
+			const mesh = new THREE.Mesh(shape, material)
+			mesh.layers.set(FORWARD_LAYER)
+			mesh.renderOrder = 6
+			parent.add(mesh)
+			return mesh
+		}
+		if (id === 'puffer') {
+			const lip = add(sphere, wash),
+				body = add(sphere, wash)
+			lip.scale.setScalar(precisionZones.lipRadius)
+			return (pose) => {
+				lip.position.set(0, pose.lipY, pose.lipZ)
+				body.visible = pose.puff >= precisionZones.puff
+				body.position.y = pose.center
+				body.scale.setScalar(pose.radius)
+			}
+		}
+		const profile = T.profiles[id]
+		const radius = profile.at(-2)[0]
+		const { rimLow, rimHigh } = precisionZones
+		const band = add(cylinder, rim)
+		band.position.y = profile.at(-1)[1] + (rimHigh + rimLow) / 2
+		band.scale.set(radius, rimHigh - rimLow, radius)
+		if (id === 'botijo') {
+			const tip = add(sphere, wash)
+			tip.position.copy(T.spout)
+			tip.scale.setScalar(T.spout.radius)
+		}
+	}
+}
+
 // One small quad per shot. Both marks stay fixed in the world, but their line
 // weights stay legible from either side of the causeway.
 export function createShotMarks(root, own) {
@@ -52,6 +125,7 @@ export function createShotMarks(root, own) {
 					hit: { value: new THREE.Vector3() },
 					outward: { value: new THREE.Vector3() },
 					fade: { value: 1 },
+					bullseye: { value: false },
 				},
 				vertexShader: /* glsl */ `
 				uniform vec3 aim, hit, outward;
@@ -71,18 +145,22 @@ export function createShotMarks(root, own) {
 				}`,
 				fragmentShader: /* glsl */ `
 				uniform float fade;
+				uniform bool bullseye;
 				varying vec2 p, toHit;
 				void main() {
 					float pixel = max(fwidth(p.y), .0005);
 					float ring = abs(length(p)-.018)-.0018;
-					float dotHit = length(p-toHit)-.009;
+					vec2 q = abs(p-toHit);
+					float star = (max(q.x, q.y) + 2.4 * min(q.x, q.y) - .015) / 2.6;
+					float dotHit = bullseye ? star : length(q)-.009;
 					float t = clamp(dot(p,toHit) / max(.000001, dot(toHit,toHit)), 0., 1.);
 					float line = length(p-t*toHit)-.00095;
 					float shape = min(dotHit, ring);
 					if (length(p) > .018 && length(toHit) > .027) shape = min(shape, line);
 					float fill = 1.-smoothstep(-.5*pixel, .5*pixel, shape);
 					float alpha = 1.-smoothstep(.5*pixel, 1.5*pixel, shape);
-					vec3 color = dotHit < ring && dotHit < pixel ? vec3(1.,.61,.062) : vec3(1.,.95,.8);
+					vec3 hitColor = bullseye ? vec3(.12,1.3,.77) : vec3(1.,.61,.062);
+					vec3 color = dotHit < ring && dotHit < pixel ? hitColor : vec3(1.,.95,.8);
 					gl_FragColor = vec4(mix(vec3(.015,.045,.09), color, fill), alpha*fade);
 				}`,
 			}),
@@ -94,11 +172,13 @@ export function createShotMarks(root, own) {
 		return mesh
 	})
 	return {
+		highlight: precisionPaint(own),
 		mark(fact) {
 			const latest = shots.shift()
 			latest.material.uniforms.aim.value.copy(fact.aim)
 			latest.material.uniforms.hit.value.copy(fact)
 			latest.material.uniforms.outward.value.copy(fact.normal)
+			latest.material.uniforms.bullseye.value = fact.precision
 			latest.visible = true
 			shots.push(latest)
 			shots.forEach((shot, i) => {

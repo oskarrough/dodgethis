@@ -22,6 +22,10 @@ export function jarPose(windup, crouch) {
 	}
 }
 
+// Shared by the contact tests and the practice overlays. Rim offsets are
+// relative to the last point of each clay profile, before scaling.
+export const precisionZones = { rimLow: -0.17, rimHigh: 0.02, lipRadius: 0.18, puff: 0.8 }
+
 // World metres above the pad. Positive is time to spit, negative is time
 // since release, zero is rest. A replay only needs the same windup channel.
 const linger = 0.22,
@@ -189,8 +193,17 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 	const fact = (kind, data = {}) => facts.push({ kind, t: sim.t, ...data })
 
 	function windupAt(jar) {
+		// Silent practice repeats the same vulnerable window without a spit.
+		if (range && jar.id === 'puffer') {
+			const elapsed = (sim.t + jar.index * 0.49) % 2.4
+			if (elapsed < T.windup) return T.windup - elapsed
+			return exhale(elapsed - T.windup)
+		}
 		if (jar.windup || jar.released === undefined) return jar.windup
-		const age = sim.t - jar.released
+		return exhale(sim.t - jar.released)
+	}
+
+	function exhale(age) {
 		return age < linger + sink ? -Math.max(0.001, age) : 0
 	}
 
@@ -535,7 +548,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		fact('spit', { jar: jar.index, ball: ball.id, x: ball.x, y: ball.y, z: ball.z })
 	}
 
-	function stepPlayer(dt, input) {
+	function stepPlayer(dt, input, emit) {
 		const p = player
 		const beforeX = p.x,
 			beforeY = p.y,
@@ -553,7 +566,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			p.dashZ = l > 0.01 ? mz / l : -c
 			p.dash = T.dash.time
 			p.dashCooldown = T.dash.cooldown
-			fact('dash', { x: p.x, y: p.y, z: p.z })
+			emit?.('dash', { x: p.x, y: p.y, z: p.z })
 		}
 		p.dashCooldown -= dt
 		if (p.dash > 0) {
@@ -569,7 +582,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			p.vy = T.jump
 			p.jumping = true
 			p.grounded = false
-			fact('jump', { x: p.x, z: p.z })
+			emit?.('jump', { x: p.x, z: p.z })
 		}
 		if (!p.grounded) p.vy -= T.gravity * dt
 		p.x += p.vx * dt
@@ -578,33 +591,18 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		if (tower) {
 			slideJars(p)
 			const rising = p.vy > 0
-			if (tower.walk(p, beforeY, slide)) fact('land', { x: p.x, y: p.y, z: p.z })
+			if (tower.walk(p, beforeY, slide)) emit?.('land', { x: p.x, y: p.y, z: p.z })
 			if (rising && p.vy === 0) p.jumping = false // A ceiling cut the climb short.
-			watch(dt, p.x - beforeX, p.z - beforeZ, mx, mz)
-			if (p.y <= 0 && !onFloor(p) && !sim.over) {
-				if (range)
-					Object.assign(p, {
-						x: encounter.spawn.x,
-						y: encounter.spawn.y ?? 0,
-						z: encounter.spawn.z,
-						vx: 0,
-						vy: 0,
-						vz: 0,
-						dash: 0,
-						grounded: true,
-					})
-				else end('lost')
-			}
+			if (emit) watch(dt, p.x - beforeX, p.z - beforeZ, mx, mz)
 			return
 		}
 		for (const o of obstacles) if (p.y < o.height) slide(p, o)
 		slideJars(p)
-		watch(dt, p.x - beforeX, p.z - beforeZ, mx, mz)
+		if (emit) watch(dt, p.x - beforeX, p.z - beforeZ, mx, mz)
 		if (!onFloor(p)) {
 			p.grounded = false
-			if (p.y <= 0 && !sim.over) end('lost')
 		} else if (p.y <= 0) {
-			if (!p.grounded) fact('land', { x: p.x, z: p.z })
+			if (!p.grounded) emit?.('land', { x: p.x, z: p.z })
 			p.y = 0
 			p.vy = 0
 			p.grounded = true
@@ -975,8 +973,8 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			const normal = size ? { x: v.x / size, y: v.y / size, z: v.z / size } : up
 			hit = { time, normal, point: along(center, normal, r), precision }
 		}
-		sphere(along(jar, up, pose.center), pose.radius, pose.puff >= 0.8)
-		sphere(pufferLip(jar, pose), 0.18, true)
+		sphere(along(jar, up, pose.center), pose.radius, pose.puff >= precisionZones.puff)
+		sphere(pufferLip(jar, pose), precisionZones.lipRadius, true)
 		return hit
 	}
 
@@ -1031,7 +1029,10 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 				// The white lip is a short cylinder over the final two lathe rings.
 				const rim = j >= profile.length - 2
 				const x1 = (j === profile.length ? 0 : rim ? profile.at(-2)[0] : profile[j][0]) * w
-				const y1 = (rim ? top + (j === profile.length - 2 ? -0.17 : 0.02) : profile[j][1]) * h
+				const y1 =
+					(rim
+						? top + (j === profile.length - 2 ? precisionZones.rimLow : precisionZones.rimHigh)
+						: profile[j][1]) * h
 				const dx = x1 - x0,
 					dh = y1 - y0
 				const k = Math.max(0, Math.min(1, ((r - x0) * dx + (y - y0) * dh) / (dx * dx + dh * dh)))
@@ -1067,10 +1068,10 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 	}
 
 	// Compare actual first contact to the frozen sight line at the same camera depth.
-	function mark(ball, { point, normal }) {
+	function mark(ball, { point, normal, precision = false }) {
 		const { eye, f } = ball.sight
 		const aim = along(eye, f, dot(delta(eye, point), f))
-		fact('mark', { ball: ball.id, ...point, normal, aim })
+		fact('mark', { ball: ball.id, ...point, normal, aim, precision })
 		ball.gone = true
 	}
 
@@ -1168,10 +1169,30 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		fact(result)
 	}
 
+	// Walking to the portal uses the same footing, without a clock, facts or combat.
+	sim.walk = (dt, input, emit) => {
+		stepPlayer(dt, input, emit)
+		if (player.grounded) player.jumping = false
+	}
+
 	sim.step = (dt, input) => {
 		sim.t += dt
-		stepPlayer(dt, input)
-		if (player.grounded) player.jumping = false
+		sim.walk(dt, input, fact)
+		if (!sim.over && player.y <= 0 && !onFloor(player)) {
+			if (range)
+				Object.assign(player, {
+					x: encounter.spawn.x,
+					y: encounter.spawn.y ?? 0,
+					z: encounter.spawn.z,
+					vx: 0,
+					vy: 0,
+					vz: 0,
+					dash: 0,
+					grounded: true,
+					jumping: false,
+				})
+			else end('lost')
+		}
 		if (!sim.over && !range) {
 			stepJars(dt)
 			arrive()

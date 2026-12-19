@@ -23,7 +23,7 @@ const ink = hex('ink')
 const cream = '#fff7e6'
 const clay = hex('terracotta')
 
-export function createJarView(scene, tower = null) {
+export function createJarView(scene, tower = null, range = false) {
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
 	const root = new THREE.Group()
@@ -31,7 +31,7 @@ export function createJarView(scene, tower = null) {
 	scene.add(root)
 	const towerTime = { value: 0 }
 	const clearTower = tower && addTower(root, tower, towerTime)
-	const shots = tower?.range ? createShotMarks(root, own) : null
+	const shots = range ? createShotMarks(root, own) : null
 	const effects = createEffects(root)
 
 	// Only the walls and spawn zones belong to the editable encounter.
@@ -87,7 +87,8 @@ export function createJarView(scene, tower = null) {
 		const shadow = new THREE.Mesh(footprint, shade)
 		shadow.layers.set(FORWARD_LAYER)
 		root.add(holder, shadow)
-		jar = { figure, holder, shadow, spec: j, broke: -1 }
+		const highlight = shots?.highlight(fish ? holder : figure.root, j.id)
+		jar = { figure, holder, shadow, highlight, spec: j, broke: -1 }
 		jars.set(index, jar)
 		return jar
 	}
@@ -377,6 +378,7 @@ export function createJarView(scene, tower = null) {
 			jar.shadow.position.set(x, base + 0.03, jar.spec.z)
 			if (jar.spec.id === 'puffer') {
 				const pose = pufferPose(windup)
+				jar.highlight?.(pose)
 				jar.holder.position.set(x, y, jar.spec.z)
 				jar.shadow.scale.setScalar(pose.radius * (1 - 0.22 * (y - base + pose.center)))
 				const flight = alive ? 0 : frame.t - jar.broke

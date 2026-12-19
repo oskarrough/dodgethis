@@ -1,10 +1,12 @@
 import * as THREE from 'three'
 import { mapLayout, matchRecipe } from '../maps/all-maps.js'
+import { sweepObstacles } from '../obstacles.js'
 import { look } from '../look.js'
 import { floorOutline } from '../lobby-floor.js'
 import { tune } from '../tune.js'
 import { restyle } from '../restyle.js'
 import { createJarSim, forwardOf, freeplay, previewEncounter } from './jars-sim.js'
+import { createJarPortal } from './jars-portal.js'
 import { createJarView } from './jars-view.js'
 import { createJarHud } from './jars-hud.js'
 import { createJarSounds } from './jars-sounds.js'
@@ -41,6 +43,29 @@ function mesaFloor({ halfX, halfZ }) {
 	}
 }
 
+// Keep the opening sight line when possible. A draft can put a wall in it, or move
+// the start onto a balcony. Reserve the width of the gate and a stride beyond it.
+function approach({ spawn, boxes }, obstacles, ceramic, onFloor) {
+	const { x, y = 0, z } = spawn
+	const walls = [...obstacles, ...boxes].filter((o) => o.height > y && (o.bottom ?? 0) < y + 3)
+	const supported = (p) =>
+		ceramic ? Math.abs(ceramic.floor(p.x, y + 1e-5, p.z) - y) < 1e-5 : onFloor(p)
+	for (const yaw of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) {
+		const f = forwardOf(yaw, 0)
+		const point = (d, side = 0) => ({ x: x + d * f.x - side * f.z, y, z: z + d * f.z + side * f.x })
+		for (const d of [4.5, 3.5, 2.5]) {
+			if (sweepObstacles(spawn, point(d + 0.75), T.radius, walls) !== null) continue
+			if (sweepObstacles(point(d, -1.3), point(d, 1.3), 0.06, walls) !== null) continue
+			if (!supported(point(d, -1.3)) || !supported(point(d, 1.3))) continue
+			let clear = true
+			for (let t = 0; t <= d + 0.75; t += 0.25) {
+				if (!supported(point(t))) clear = false
+			}
+			if (clear) return { yaw, at: point(d) }
+		}
+	}
+}
+
 export function jarsMode(app, map) {
 	app.modes.define('jars', {
 		scheme: 'direct',
@@ -50,16 +75,14 @@ export function jarsMode(app, map) {
 			let level =
 				options.level ?? (levels[requested - 1] || requested === towerLevel ? requested : 0)
 			const tower = level === towerLevel ? createTower() : null
-			if (tower) tower.range = params.has('range')
+			const range = params.has('range')
 			function toggleRange() {
 				// Use a fresh run in both directions: targets, marks and the held ball all belong to it.
 				const url = new URL(location.href)
-				if (tower.range) url.searchParams.delete('range')
+				if (range) url.searchParams.delete('range')
 				else url.searchParams.set('range', '')
 				history.replaceState(history.state, '', url)
-				// Practice uses the original sentries. Keep the edited encounter for the return trip.
-				const towerDraft = tower.range ? options.towerDraft : encounter
-				app.modes.start('jars', { options: { towerDraft } })
+				app.modes.start('jars', { options: { level, draft: encounter } })
 			}
 			restyle()
 			const canvas = document.querySelector('.app')
@@ -67,8 +90,8 @@ export function jarsMode(app, map) {
 			const hud = createJarHud(run.signal, {
 				onBack: back,
 				onConfirm: confirmCard,
-				onEdit: tower?.range ? null : edit,
-				range: tower?.range,
+				onEdit: range ? null : edit,
+				range,
 				onRange: toggleRange,
 			})
 			run.signal.addEventListener('abort', () => app.setPalette({}))
@@ -80,7 +103,8 @@ export function jarsMode(app, map) {
 				ceramic = tower ?? createCourt(level)
 				const palette = ceramic ? towerPalette : matchRecipe(T.map).palette
 				app.setPalette({ ...palette, glow: look.glow, lens: hud.lens })
-				view = createJarView(app.scene, ceramic)
+				if (ceramic) ceramic.range = range
+				view = createJarView(app.scene, ceramic, range)
 				if (ceramic) {
 					onFloor = ceramic.onFloor
 					obstacles = ceramic.stonework
@@ -106,11 +130,14 @@ export function jarsMode(app, map) {
 			loadWorld()
 			let encounter, camera
 			let closeEditor = null
+			let portal = null
+			let waitForRelease = false
 			let sim, frames, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
 			let turn, turnSpeed, knock, rimHold, stairOffset
 			let holdingJump = false
 			let beckoning = false
-			let active = !!options.level // keyboard play needs no pointer lock
+			let active = !!options.level && !options.draft // Walk straight into the next level.
+			let passLock = false
 			const arrows = new Set()
 			let turnAge = 0
 			const chase = { yaw: 0, eye: new THREE.Vector3(), target: new THREE.Vector3(), fov: 62 }
@@ -125,16 +152,29 @@ export function jarsMode(app, map) {
 			}
 
 			// Keep the fixed geometry out of the editable draft. A draft without zones has removed them all.
-			const forSim = (draft) => (ceramic ? { ...ceramic, zones: [], ...draft } : draft)
+			function forSim(draft) {
+				const layout = ceramic ? { ...ceramic, zones: [], ...draft } : draft
+				if (!range) return layout
+				// A waves-only draft still gets stationary targets, one at each zone centre.
+				const jars = draft.jars.length ? draft.jars : draft.zones
+				return { ...layout, range, jars }
+			}
+			function closePortal(layout) {
+				if (!portal) return
+				portal.gate.dispose()
+				if (portal.fallback && layout === encounter) view.setLayout(layout)
+				portal = null
+			}
 			function begin(layout = encounter) {
+				closePortal(layout)
 				sim = createJarSim(forSim(layout), obstacles, onFloor)
 				if (layout !== encounter) {
-					if (level && !tower?.range) rememberLevel(level)
+					if (level && !range) rememberLevel(level)
 					encounter = layout
 					view.setLayout(layout)
 				}
 				camera = view.firstPersonCamera()
-				if (phase === 'done') active = true
+				if (phase === 'done' || phase === 'portal') active = true
 				frames = [sim.frame()]
 				told = 0
 				phase = 'play'
@@ -151,10 +191,10 @@ export function jarsMode(app, map) {
 				view.reset(sim.jars)
 				app.intents.drain('local')
 			}
-			if (tower) {
+			if (options.draft) begin(options.draft)
+			else if (tower) {
 				const { seed, spawn, jars, boxes, zones } = tower
-				const initial = { title: String(level), seed, spawn, jars, boxes, zones }
-				begin(tower.range ? initial : (options.towerDraft ?? initial))
+				begin({ title: String(level), seed, spawn, jars, boxes, zones })
 			} else begin(levels[level - 1] ?? freeplay())
 
 			const bob = () => Math.sin(walked * 2.2) * 0.035 + stairOffset
@@ -165,13 +205,54 @@ export function jarsMode(app, map) {
 				sim.cancelGrab()
 				if (locked()) document.exitPointerLock()
 			}
-			// Only a win in the numbered sequence advances. R always reuses this very layout.
-			const hasNext = () => level > 0 && level < towerLevel && sim.over === 'won'
-			const finished = () =>
-				phase === 'done' && level === towerLevel && !tower.range && sim.over === 'won'
+			const inControl = () => phase === 'play' || phase === 'portal'
+			function openPortal() {
+				// If a draft walls the player in on all sides, restore the authored approach
+				// for this walk only. E and R still own the unmodified draft.
+				const path = approach(encounter, obstacles, ceramic, onFloor)
+				const layout = path ? encounter : (tower ?? levels[level - 1])
+				const route = path ?? approach(layout, obstacles, ceramic, onFloor)
+				// The bare causeway and the central court both have a clear northbound lane.
+				const spawn = tower?.spawn ?? T.spawn
+				const { at, yaw: facing } = route ?? { yaw: 0, at: { x: spawn.x, y: 0, z: spawn.z - 4 } }
+				const walkLayout = route ? layout : { ...layout, spawn, boxes: [] }
+				if (!path) view.setLayout(walkLayout)
+				view.reset()
+				const cleared = { ...forSim(walkLayout), jars: [], zones: [] }
+				const walk = createJarSim(cleared, obstacles, onFloor)
+				const nextLevel = level === towerLevel ? null : level + 1
+				const gate = createJarPortal(app, { at, yaw: facing, nextLevel, seconds: sim.endedAt })
+				const start = { ...walk.player, yaw: facing, pitch: 0.12 }
+				portal = { gate, walk, start, nextLevel, fallback: !path }
+				phase = 'portal'
+				resetWalk()
+			}
+			function resetWalk() {
+				Object.assign(portal.walk.player, portal.start)
+				portal.gate.reset(portal.walk.player)
+				yaw = portal.start.yaw
+				pitch = portal.start.pitch
+				walked = stairOffset = burst = 0
+				resetTurn()
+				const { move } = app.intents.drain('local')
+				waitForRelease = Math.hypot(move.x, move.z) > 0.01
+			}
+			function crossPortal() {
+				const { nextLevel } = portal
+				if (!nextLevel) return back()
+				// Release the mesa run without releasing the pointer on its canvas.
+				if (nextLevel === towerLevel) {
+					passLock = true
+					return app.modes.start('jars', { options: { level: towerLevel } })
+				}
+				level = nextLevel
+				if (ceramic) loadWorld()
+				begin(levels[level - 1])
+			}
 			function edit() {
-				if (tower?.range || closeEditor) return
+				if (range || closeEditor) return
 				pause()
+				closePortal(encounter)
 				run.intents.cancel('local')
 				hud.hide(true)
 				closeEditor = openJarEditor({
@@ -195,17 +276,9 @@ export function jarsMode(app, map) {
 			run.intents.suspend(() => !!closeEditor)
 			if (params.has('editor')) edit()
 			function act() {
-				if (closeEditor || finished()) return
+				if (closeEditor || portal) return
 				if (phase === 'replay') return skip()
-				if (phase === 'done') {
-					if (!hasNext()) return begin()
-					// A fresh run releases the mesa and gives the tower its own practice controls.
-					if (level + 1 === towerLevel)
-						return app.modes.start('jars', { options: { level: towerLevel } })
-					level++
-					if (ceramic) loadWorld()
-					return begin(levels[level - 1])
-				}
+				if (phase === 'done') return begin()
 				if (phase !== 'play') return
 				beckoning = false
 				const did = sim.click(bob(), performance.now() / 1000)
@@ -220,7 +293,7 @@ export function jarsMode(app, map) {
 			}
 			// Enter needs no pointer lock. A click on the paper works like a click on the canvas.
 			function confirmCard(mouse) {
-				if (closeEditor || finished() || (phase !== 'done' && (phase !== 'play' || active))) return
+				if (closeEditor || (phase !== 'done' && (!inControl() || active))) return
 				if (mouse && !locked()) canvas.requestPointerLock?.()?.catch?.(() => {})
 				if (phase === 'done') act()
 				else active = true
@@ -233,12 +306,12 @@ export function jarsMode(app, map) {
 					return
 				}
 				if (e.button !== 0) return
-				if (phase === 'done' || (phase === 'play' && !active)) return confirmCard(true)
-				if (!locked() && phase === 'play') canvas.requestPointerLock?.()?.catch?.(() => {})
+				if (phase === 'done' || (inControl() && !active)) return confirmCard(true)
+				if (!locked() && inControl()) canvas.requestPointerLock?.()?.catch?.(() => {})
 				act()
 			}
 			const onMove = (e) => {
-				if (!active || !locked() || phase !== 'play') return
+				if (!active || !locked() || !inControl()) return
 				const before = pitch
 				yaw -= e.movementX * T.look
 				pitch = THREE.MathUtils.clamp(pitch - e.movementY * T.look, -1.35, Math.PI / 2 - 0.001)
@@ -250,15 +323,6 @@ export function jarsMode(app, map) {
 			}
 			const onKey = (e) => {
 				if (closeEditor || e.ctrlKey || e.metaKey || e.altKey) return
-				// The last page owns focus. Let its buttons handle Enter and Space, not the court.
-				if (finished()) {
-					e.stopPropagation()
-					if (e.isComposing || e.defaultPrevented) return
-					if (e.repeat) return e.preventDefault()
-					if (e.code === 'KeyE') edit()
-					else if (e.code === 'KeyR') begin()
-					return
-				}
 				// Leave native controls their defaults without passing movement keys to the game.
 				if (
 					e.target?.closest?.(
@@ -273,20 +337,20 @@ export function jarsMode(app, map) {
 				const horizontal = e.code === 'ArrowLeft' || e.code === 'ArrowRight'
 				if (horizontal) e.stopPropagation()
 				if (e.isComposing || e.defaultPrevented) return
-				if (active && phase === 'play' && e.code.startsWith('Arrow')) e.preventDefault()
-				if (e.code === 'Space' && phase !== 'play') {
+				if (active && inControl() && e.code.startsWith('Arrow')) e.preventDefault()
+				if (e.code === 'Space' && !inControl()) {
 					e.stopPropagation() // Retrying with Space mustn't also queue a jump.
 					e.preventDefault()
 				}
 				if (e.repeat) return
-				if (horizontal && active && phase === 'play') {
+				if (horizontal && active && inControl()) {
 					arrows.add(e.code)
 					turnAge = 0
 					if (arrows.size === 1) turnBy(e.code === 'ArrowLeft' ? T.arrow.tap : -T.arrow.tap)
 				} else if (e.code === 'KeyE') return edit()
 				if (e.key === 'Enter') confirmCard(false)
 				else if (e.code === 'KeyC' && (phase === 'replay' || (phase === 'play' && active))) act()
-				else if (e.code === 'Escape' && phase === 'play') pause()
+				else if (e.code === 'Escape' && inControl()) pause()
 				else if (e.code === 'KeyR') begin()
 				else if (e.code === 'Space' && phase === 'replay') skip()
 				else if (e.code === 'Space' && phase === 'done') begin()
@@ -319,7 +383,8 @@ export function jarsMode(app, map) {
 				canvas.removeEventListener('mousedown', onDown)
 				window.removeEventListener('mousemove', onMove)
 				closeEditor?.()
-				if (locked()) document.exitPointerLock()
+				closePortal()
+				if (locked() && !passLock) document.exitPointerLock()
 				view.dispose()
 			})
 
@@ -405,25 +470,29 @@ export function jarsMode(app, map) {
 
 			function stepWorld(seconds, input) {
 				const now = performance.now() / 1000
+				const body = portal?.walk ?? sim
 				let left = seconds
 				let first = true
 				while (left > 1e-6) {
 					const dt = Math.min(left, 1 / 120)
 					const before = sim.facts.length
-					const foot = sim.player.y
-					sim.step(dt, first ? input : { ...input, jump: false, dash: false })
+					const foot = body.player.y
+					const step = first ? input : { ...input, jump: false, dash: false }
+					if (portal) body.walk(dt, step)
+					else body.step(dt, step)
 					// The foot lands on each tread; ease the eye and the reticle together.
 					if (tower) {
-						if (sim.player.grounded)
-							stairOffset = THREE.MathUtils.clamp(stairOffset + foot - sim.player.y, -0.3, 0.3)
+						if (body.player.grounded)
+							stairOffset = THREE.MathUtils.clamp(stairOffset + foot - body.player.y, -0.3, 0.3)
 						stairOffset = THREE.MathUtils.damp(stairOffset, 0, 20, dt)
 					}
 					// A collision on this step wins over a closing glove.
 					left -= dt
 					if (phase === 'play') sim.finishGrab(now - left / scale, bob())
 					first = false
+					if (portal) continue
 					// Practice has no replay. Only the pause card needs to know we've left the start.
-					if (tower?.range && frames.length > 1) continue
+					if (range && frames.length > 1) continue
 					// Record the exact pose at a spit or a mid-air shatter, even between samples.
 					if (sim.facts.length !== before || sim.t - frames.at(-1).t >= 1 / 60)
 						frames.push(sim.frame())
@@ -433,6 +502,11 @@ export function jarsMode(app, map) {
 			function play(dt) {
 				const intent = app.intents.drain('local')
 				if (!active) return
+				const body = portal?.walk ?? sim
+				if (portal && waitForRelease) {
+					waitForRelease = Math.hypot(intent.move.x, intent.move.z) > 0.01
+					if (waitForRelease) return
+				}
 				if (arrows.size === 1) {
 					const direction = arrows.has('ArrowLeft') ? 1 : -1
 					const speed =
@@ -448,9 +522,9 @@ export function jarsMode(app, map) {
 					yaw,
 					pitch,
 				}
-				sim.player.yaw = yaw
-				sim.player.pitch = pitch
-				const moving = sim.moving(input) || input.jump || input.dash
+				body.player.yaw = yaw
+				body.player.pitch = pitch
+				const moving = body.moving(input) || input.jump || input.dash
 				burst = Math.max(0, burst - dt)
 				// Average the camera's angular travel over real time before pricing a turn.
 				// The smoothstep leaves tiny aim corrections close to idle.
@@ -463,7 +537,7 @@ export function jarsMode(app, map) {
 					T.idle + (T.sweep - T.idle) * THREE.MathUtils.smoothstep(turnSpeed, 0, T.sweepSpeed)
 				let target = moving || burst > 0 ? 1 : look
 				// Only the Space press that launched this jump can slow its crest.
-				const p = sim.player
+				const p = body.player
 				holdingJump = app.input.keyHeld('Space') && (input.jump ? p.grounded : holdingJump)
 				const dash = p.dash > 0 || (input.dash && p.dashCooldown <= 0)
 				const hanging = holdingJump && p.jumping && !dash && burst === 0
@@ -474,10 +548,13 @@ export function jarsMode(app, map) {
 				}
 				const rate = hanging || target > scale ? T.rise : T.fall
 				scale += (target - scale) * Math.min(1, rate * dt)
-				const before = { x: sim.player.x, z: sim.player.z }
+				const before = { x: p.x, z: p.z }
 				stepWorld(Math.min(dt, 1 / 30) * scale, input)
-				if (sim.player.grounded)
-					walked += Math.hypot(sim.player.x - before.x, sim.player.z - before.z)
+				if (p.grounded) walked += Math.hypot(p.x - before.x, p.z - before.z)
+				if (portal) {
+					if (p.y <= 0 && !onFloor(p)) resetWalk()
+					return
+				}
 				tellUpTo(sim.t)
 				if (sim.over) {
 					phase = 'beat'
@@ -572,9 +649,9 @@ export function jarsMode(app, map) {
 					if (rimHold > 0) return
 				}
 				let frame
-				if (phase === 'play') {
+				if (inControl()) {
 					play(dt)
-					frame = sim.frame()
+					frame = (portal?.walk ?? sim).frame()
 				} else if (phase === 'beat') {
 					let seconds = dt * 0.35
 					if (knock) {
@@ -600,16 +677,22 @@ export function jarsMode(app, map) {
 						if (phase === 'replay') {
 							// Skipping lands on the end: tell everything at once so the court shows how it finished.
 							tellUpTo(Infinity, { silent: replayTime === Infinity })
-							phase = 'done'
-							pause()
+							if (level && !range && sim.over === 'won') openPortal()
+							else {
+								phase = 'done'
+								pause()
+							}
 						}
 						replayTime = replayEnd
 					}
-					tellUpTo(replayTime)
-					frame = frameAt(replayTime)
-					camera = chaseCamera(frame, dt)
+					if (portal) frame = portal.walk.frame()
+					else {
+						tellUpTo(replayTime)
+						frame = frameAt(replayTime)
+						camera = chaseCamera(frame, dt)
+					}
 				}
-				const firstPerson = phase === 'play' || phase === 'beat'
+				const firstPerson = inControl() || phase === 'beat'
 				const catchable = phase === 'play' ? sim.catchable(bob()) : null
 				view.draw(frame, {
 					firstPerson,
@@ -629,26 +712,23 @@ export function jarsMode(app, map) {
 				if (!ceramic) map.update(dt)
 				app.camera.update(dt)
 				if (knock) app.camera.view.rotateZ(camera.roll)
-				let title, action, finalTime
-				if (phase === 'play' && !active) {
+				if (portal && portal.gate.update(dt, app.camera.view, portal.walk.player))
+					return crossPortal()
+				let title, action
+				if (inControl() && !active) {
 					title = encounter.title
-					action = frames.length > 1 ? 'Resume' : 'Play'
-				} else if (finished()) {
-					finalTime = `${sim.endedAt.toFixed(1)} s`
+					action = portal || frames.length > 1 ? 'Resume' : 'Play'
 				} else if (phase === 'done') {
-					const count = sim.jars.length
-					const result =
-						sim.over === 'won' ? `${count} ${count === 1 ? 'jar' : 'jars'}` : 'Kappa is out'
+					const result = sim.over === 'won' ? 'Cleared' : 'Kappa is out'
 					title = `${result} · ${(sim.endedAt ?? sim.t).toFixed(1)} s`
-					action = hasNext() ? `Next: ${level + 1}` : 'Retry'
+					action = 'Retry'
 				}
 				hud.update({
 					title,
 					action,
-					finalTime,
 					knocked: !!knock,
 					impact: knock?.age < T.impact,
-					aim: sim.player.held !== null ? 'held' : catchable ? 'catch' : 'idle',
+					aim: frame.held !== null ? 'held' : catchable ? 'catch' : 'idle',
 					replay: !firstPerson,
 				})
 			})
@@ -663,7 +743,7 @@ export function jarsMode(app, map) {
 						return level
 					},
 					get sim() {
-						return sim
+						return portal?.walk ?? sim
 					},
 					get phase() {
 						return phase
@@ -673,7 +753,7 @@ export function jarsMode(app, map) {
 						active = true
 					},
 					aimAt(x, y, z) {
-						const p = sim.player
+						const p = (portal?.walk ?? sim).player
 						const dx = x - p.x,
 							dy = y - (p.y + T.eye),
 							dz = z - p.z
