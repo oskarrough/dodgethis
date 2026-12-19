@@ -1,41 +1,71 @@
+import { createCornerNav } from '../../../core/corner-nav.js'
 import { createMusicToggle } from '../../../core/volume.js'
 import { createBackdrop } from './backdrop.js'
-import { createControls } from './controls.js'
+import { mountImpact } from './impact.js'
 import { tune } from './tune.js'
 import { unitResolver } from '../units.js'
 import { playUse } from '../sounds.js'
-import { heltborg } from './heltborg.js'
+import { currentLevel, towerLevel } from '../jars/campaign.js'
 import { woodcut } from './woodcut.js'
 import { briefs, groups } from './briefs.js'
-import { applySkin, paintedCard, paintedEdge, paintedWash } from './skin.js'
+import { applyTiles, bonusPaper, tileControls, tileHtml } from './tiles.js'
 import { parseMatchSetup } from '../setup.js'
 import { playableMaps, mapLayout, maps as mapManifests } from '../maps/all-maps.js'
 import './front.css'
 
-const tempo = { mode: 'tempo', name: 'Tempo', picture: heltborg }
+function homeHtml() {
+	const entries = Array.from({ length: towerLevel }, (_, i) => {
+		const level = i + 1
+		return `<li><button data-court="level=${level}" aria-label="Level ${level}"${level === currentLevel ? ' aria-current="step"' : ''}>${level}</button></li>`
+	})
+	return `<div class="front-start front-modes">
+		<button class="front-play" data-court="level=${currentLevel}">
+			<svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor"><path d="M4 3Q4 0 8 2L29 14Q32 16 29 18L8 30Q4 32 4 28Z"/></svg>Play
+		</button>
+		<ol aria-label="Levels">${entries.join('')}</ol>
+		<div class="front-tools"><button data-court="">Freeplay</button><button data-court="editor">Editor</button></div>
+	</div>
+	<button class="front-other" data-switch>Other games</button>`
+}
+
 const dodgeball = `<button type="button" class="front-bonus" data-mode="dodgeball">
-		<svg class="front-paper" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon vector-effect="non-scaling-stroke" points="2,5 55,8 98,3 97,50 99,95 45,92 1,97 3,44"/></svg>
+		${bonusPaper}
 		<svg class="front-glyph" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="22"/><path fill="none" d="M12 25 Q34 27 41 53 M25 10 Q24 33 11 41 M41 11 Q38 34 53 41"/></svg>
 		<span class="front-bonus-name">Dodgeball</span>
 	</button>`
-const maps = playableMaps
-	.filter((id) => mapManifests[id].splash !== false)
-	.map((id) => {
-		const layout = mapLayout(id)
-		const name = layout.name
-		// Every map is cut from its own layout, so the card shows the map you'll play.
-		const picture = woodcut(id, layout, mapManifests[id].cut())
-		const group = mapManifests[id].party ? 'dungeon' : 'versus'
-		return { mode: 'moba', map: id, name, picture, ...briefs[id], group }
-	})
-	// The versus maps first, then the dungeon on its own: a different game, set apart.
-	.sort((a, b) => (a.group === 'dungeon') - (b.group === 'dungeon'))
+function otherGamesHtml() {
+	const maps = playableMaps
+		.filter((id) => mapManifests[id].splash !== false)
+		.map((id) => {
+			const layout = mapLayout(id)
+			const name = layout.name
+			// Every map is cut from its own layout, so the card shows the map you'll play.
+			const picture = woodcut(id, layout, mapManifests[id].cut())
+			const group = mapManifests[id].party ? 'dungeon' : 'versus'
+			return { mode: 'moba', map: id, name, picture, ...briefs[id], group }
+		})
+		// The versus maps first, then the dungeon on its own: a different game, set apart.
+		.sort((a, b) => (a.group === 'dungeon') - (b.group === 'dungeon'))
 
-const tileHtml = (tile, i) =>
-	`<button type="button" class="front-tile skin-card" data-mode="${tile.mode}" ${tile.map ? `data-map="${tile.map}"` : ''} data-light="${tune.skin.light[tile.map] ?? tune.skin.light.bonus}" style="--wash: ${tune.skin.wash[tile.map] ?? tune.skin.wash.bonus}">${paintedCard(i)}<span class="skin-sheet"></span><span class="skin-ring"></span><span class="skin-face"></span><span class="front-tile-art front-tile-cut">${tile.picture}${paintedEdge(i)}</span><span class="front-tile-label skin-title">${paintedWash(i)}<span class="front-tile-name">${tile.name}</span>${tile.who ? `<small class="front-tile-who">${tile.who}</small>` : ''}</span></button>`
+	return `<div class="front-tiles front-modes" role="group" aria-label="Game or map">
+					<div class="front-maps">${Object.entries(groups)
+						.map(([group, heading]) => [
+							group,
+							heading,
+							maps.filter((tile) => tile.group === group),
+						])
+						.filter(([, , tiles]) => tiles.length)
+						.map(
+							([group, heading, tiles]) =>
+								`<section class="front-group" data-group="${group}" aria-label="${heading}">${tiles.map((tile) => tileHtml(tile, maps.indexOf(tile))).join('')}</section>`,
+						)
+						.join('')}</div></div>
+				<p class="front-brief" aria-live="polite" hidden></p>
+				<div class="front-bonuses">${dodgeball}</div>`
+}
 
 // The splash is the only menu before the playable lobby.
-export function mobaFront(app, map) {
+export function mobaFront(app, map, openCourt) {
 	let activeBackdrop = null
 	let activeFront = null
 	const unitAt = unitResolver({ front: tune })
@@ -81,7 +111,7 @@ export function mobaFront(app, map) {
 				.add(values.parallax, key, min, max, step)
 				.name('parallax ' + key)
 				.onChange(() => activeBackdrop?.retune())
-		for (const name of ['back', 'move', 'enter', 'deny']) {
+		for (const name of ['back', 'move', 'note', 'enter', 'deny']) {
 			const sound = values[name]
 			if (sound.freq !== undefined) {
 				folder.add(sound, 'freq', 20, 2400, 1).name(name + ' tone')
@@ -155,7 +185,9 @@ export function mobaFront(app, map) {
 			const el = document.createElement('main')
 			el.className = 'moba-front'
 			el.dataset.screen = 'modes'
-			el.setAttribute('aria-label', 'Choose a game or map')
+			const others = !!(options.others || options.backdrop || options.notice)
+			el.setAttribute('aria-label', others ? 'Other games' : 'DodgeThis')
+			if (!others) el.classList.add('front-home')
 			// Everything but the backdrop moves as one sticker sheet: it flies out under the lobby
 			// shot and pops back in on return.
 			// The title's o is the Ball; now and then one letter sidesteps a throw you never saw.
@@ -163,27 +195,22 @@ export function mobaFront(app, map) {
 				.map((c, i) => `<span class="front-letter${i === 1 ? ' front-ball' : ''}">${c}</span>`)
 				.join('')
 			el.innerHTML = `<div class="front-chrome"><h1 class="front-heading" aria-label="DodgeThis"><span aria-hidden="true">${title}</span></h1><p class="front-notice" role="status" hidden></p>
-				<div class="front-tiles front-modes" role="group" aria-label="Game or map">
-					${tileHtml(tempo, maps.length)}
-					<div class="front-maps">${Object.entries(groups)
-						.map(([group, heading]) => [
-							group,
-							heading,
-							maps.filter((tile) => tile.group === group),
-						])
-						.filter(([, , tiles]) => tiles.length)
-						.map(
-							([group, heading, tiles]) =>
-								`<section class="front-group" data-group="${group}" aria-label="${heading}">${tiles.map((tile) => tileHtml(tile, maps.indexOf(tile))).join('')}</section>`,
-						)
-						.join('')}</div></div>
-				<p class="front-brief" aria-live="polite" hidden></p>
-				<div class="front-bonuses">${dodgeball}</div></div>`
-			const buttons = [...el.querySelectorAll('.front-tile, .front-bonus')]
+				${others ? otherGamesHtml() : homeHtml()}</div>`
 			const chrome = el.querySelector('.front-chrome')
+			let music
+			if (others) {
+				const nav = createCornerNav(chrome, { label: 'Back to home' })
+				nav.online.remove()
+				nav.back.dataset.switch = ''
+				// Keep Back before Dodgeball in cursor order. Music stays off the departing sheet.
+				chrome.querySelector('.front-bonuses').before(nav.el)
+				music = nav.el.querySelector('.music-toggle')
+				el.append(music)
+			} else music = createMusicToggle(el)
+			const buttons = [...chrome.querySelectorAll('button')]
 			const notice = el.querySelector('.front-notice')
 			const brief = el.querySelector('.front-brief')
-			// Only map cards carry a brief. Selection order also includes Tempo and Dodgeball.
+			// Only map cards carry a brief.
 			const readBrief = (index) => {
 				const tile = briefs[buttons[index].dataset.map]
 				brief.hidden = !tile?.brief
@@ -193,9 +220,9 @@ export function mobaFront(app, map) {
 			notice.textContent = options.notice ?? ''
 			notice.hidden = !options.notice
 			// The lobby hands its backdrop back on Esc; only a cold entry builds one.
-			const backdrop = options.backdrop ?? createBackdrop()
+			const backdrop = options.backdrop ?? (others ? createBackdrop() : null)
 			activeBackdrop = backdrop
-			el.prepend(backdrop.el)
+			if (backdrop) el.prepend(backdrop.el)
 			const letters = [...el.querySelectorAll('.front-letter')]
 			const ball = el.querySelector('.front-ball')
 			let blip = 0
@@ -243,8 +270,8 @@ export function mobaFront(app, map) {
 			)
 			const inert = outside.map((child) => child.inert)
 			outside.forEach((child) => (child.inert = true))
-			const music = createMusicToggle(el)
 			document.body.append(el)
+			if (!others) mountImpact(el, run.signal)
 			// The lobby takes `el` and the backdrop in it; the tiles fly away above it on their own sheet.
 			const sheet = document.createElement('div')
 			sheet.className = 'moba-front front-leaving'
@@ -252,30 +279,38 @@ export function mobaFront(app, map) {
 			sheet.setAttribute('aria-hidden', 'true')
 			const front = {
 				retune() {
-					for (const target of [el, sheet]) {
-						for (const [key, unit] of [
-							['snap', 's'],
-							['hover', 's'],
-							['press', 's'],
-							['lift', 'px'],
-							['scale', ''],
-							['tilt', 'deg'],
-							['wash', ''],
-						])
-							target.style.setProperty('--tile-' + key, tune.tile[key] + unit)
-						applySkin(target)
-					}
+					applyTiles(el)
+					applyTiles(sheet)
 				},
 			}
 			activeFront = front
 			front.retune()
 			let transferred = false
 			let leaving = false
-			function activate(index) {
+			function switchPage() {
+				playUse(app.audio, others ? 'lobby.back' : 'splash.mode')
+				app.modes.start('moba-front', {
+					options: { others: !others, setup, heldKeys: [...heldKeys] },
+				})
+			}
+			async function activate(index) {
 				if (leaving) return
-				const mode = buttons[index].dataset.mode
+				if (buttons[index].hasAttribute('data-switch')) return switchPage()
+				const { mode, court } = buttons[index].dataset
 				leaving = true
-				if (mode === 'moba') {
+				if (court !== undefined) {
+					const url = new URL(location.href)
+					url.searchParams.set('mode', 'jars')
+					for (const [key, value] of new URLSearchParams(court)) url.searchParams.set(key, value)
+					el.ariaBusy = 'true'
+					try {
+						playUse(app.audio, 'splash.enter')
+						await openCourt(url, run.signal)
+					} finally {
+						leaving = false
+						el.removeAttribute('aria-busy')
+					}
+				} else if (mode === 'moba') {
 					const previousMap = setup.map
 					setup.map = buttons[index].dataset.map
 					if (setup.map !== previousMap) {
@@ -311,22 +346,18 @@ export function mobaFront(app, map) {
 				const order = [
 					chrome.querySelector('.front-heading'),
 					notice,
-					...chrome.querySelectorAll('.front-group-name'),
 					brief,
 					...buttons.filter((button) => button !== picked),
 					picked,
 				].filter(Boolean)
-				// The title and notice fly up and left, the map cards shrink as they fall, Dodgeball and the brief fall.
+				// The heading, notice and Back fly up and left. The cards and Dodgeball fall.
 				const { title, card, bonus, cardScale } = tune.tile.leave
 				const flight = (node) => {
-					const [x, y] =
-						node === chrome.querySelector('.front-heading') ||
-						node === notice ||
-						node.classList.contains('front-group-name')
-							? title
-							: node === brief || node.classList.contains('front-bonus')
-								? bonus
-								: card
+					const [x, y] = node.matches('.front-heading, .front-notice, .back-button')
+						? title
+						: node === brief || node.classList.contains('front-bonus')
+							? bonus
+							: card
 					const scale = node.classList.contains('front-tile') ? cardScale : 1
 					return { translate: `${x * 100}vw ${y * 100}vh`, scale }
 				}
@@ -359,43 +390,52 @@ export function mobaFront(app, map) {
 				el.dataset.device = next
 			}
 			setDevice(matchMedia('(any-hover: none)').matches ? 'mouse' : 'keyboard')
-			let focused = -1
-			const controls = createControls({
-				count: buttons.length,
-				initialBackHeld: !!app.input.pad()?.buttons[1],
+			// Home plays like a small instrument: one note per control (tune.note), heard once when
+			// the pointer, keys or pad land on it and again when the pointer leaves and returns,
+			// never on entry or while it stays there.
+			const noteOf = (button) => {
+				const { scale, play, tools, other } = tune.note
+				if (button.matches('.front-play')) return play
+				if (button.matches('.front-other')) return other
+				const tool = [...el.querySelectorAll('.front-tools button')].indexOf(button)
+				if (tool >= 0) return tools[tool % tools.length]
+				const rung = [...el.querySelectorAll('.front-start ol button')].indexOf(button) + 1
+				return scale[rung % scale.length] + 12 * Math.floor(rung / scale.length)
+			}
+			let held = null
+			const note = (control, step, silent = false) => {
+				if (held === control) return
+				held = control
+				if (!silent) playUse(app.audio, 'splash.note', null, 1, step)
+			}
+			if (!others) {
+				// A pointer that left a control and came back strikes its note again; entering never
+				// fires from inside, and the note itself waits for a real move (tiles.js, `hear`).
+				el.addEventListener(
+					'pointerenter',
+					(event) => {
+						if (event.pointerType !== 'touch' && event.target === held) held = null
+					},
+					{ capture: true, signal: run.signal },
+				)
+				const hear = () => note(music, tune.note.music)
+				music.addEventListener('pointermove', hear)
+				music.addEventListener('focus', hear)
+			}
+			const controls = tileControls(app, run, buttons, {
+				move: others
+					? undefined
+					: (index, entry) => note(buttons[index], noteOf(buttons[index]), entry),
 				focus(index) {
+					if (!others) return
 					readBrief(index)
-					buttons.forEach((button, i) => {
-						button.classList.toggle('selected', i === index)
-						button.setAttribute('aria-current', String(i === index))
-					})
-					if (focused !== index && focused >= 0) playUse(app.audio, 'splash.move')
-					focused = index
-					if (document.activeElement !== buttons[index])
-						buttons[index].focus({ preventScroll: true })
+					for (const button of buttons) {
+						button.setAttribute('aria-current', String(button === buttons[index]))
+					}
 				},
 				activate,
-				back: deny,
+				back: others ? switchPage : deny,
 				device: setDevice,
-			})
-			let pointerMoved = false
-			window.addEventListener('pointermove', () => (pointerMoved = true), { signal: run.signal })
-			buttons.forEach((button, index) => {
-				button.onpointerenter = () => {
-					if (!pointerMoved) return
-					setDevice('mouse')
-					controls.point(index)
-				}
-				button.onpointermove = () => {
-					setDevice('mouse')
-					controls.point(index)
-				}
-				button.onfocus = () => controls.point(index)
-				button.onclick = (event) => {
-					setDevice(event.pointerType === 'touch' ? 'touch' : 'mouse')
-					controls.point(index)
-					activate(index)
-				}
 			})
 			// Back from the lobby, the chosen map is still the one in hand.
 			const previous = options.backdrop ? buttons.findIndex((b) => b.dataset.map === setup.map) : 0
@@ -427,7 +467,7 @@ export function mobaFront(app, map) {
 			run.debug.expose({
 				screen: 'splash',
 				front: {
-					crossfade: backdrop.crossfade,
+					crossfade: backdrop?.crossfade,
 					get screen() {
 						return 'modes'
 					},
@@ -440,7 +480,7 @@ export function mobaFront(app, map) {
 					if (activeFront === front) activeFront = null
 					// Handed over, `el` and its backdrop belong to the lobby and stay in the document.
 					if (!transferred) {
-						backdrop.dispose()
+						backdrop?.dispose()
 						el.remove()
 					}
 					outside.forEach((child, i) => (child.inert = inert[i]))

@@ -1,13 +1,13 @@
 [
 	{
-		"title": "The gift",
+		"title": "1",
 		"seed": 7,
 		"spawn": { "x": -6, "z": 8 },
 		"jars": [{ "preset": "big", "x": -6, "z": 0.5, "fireAt": 0.45 }],
 		"boxes": []
 	},
 	{
-		"title": "The crossing",
+		"title": "2",
 		"seed": 23,
 		"spawn": { "x": -6, "z": 8 },
 		"jars": [
@@ -17,7 +17,7 @@
 		"boxes": []
 	},
 	{
-		"title": "The ambush",
+		"title": "3",
 		"seed": 146,
 		"spawn": { "x": -6, "z": 3.75 },
 		"jars": [
@@ -39,7 +39,7 @@
 		]
 	},
 	{
-		"title": "The bend",
+		"title": "4",
 		"seed": 51,
 		"spawn": { "x": -10.5, "z": 4.25 },
 		"jars": [{ "preset": "big", "x": -10.5, "z": -3, "fireAt": 0.1 }],
@@ -75,37 +75,27 @@
 		]
 	},
 	{
-		"title": "The scissors",
-		"seed": 39,
-		"spawn": { "x": -10, "z": -15.5 },
+		"title": "5",
+		"seed": 4263,
+		"spawn": { "x": -10, "z": -15.25 },
 		"jars": [
-			{ "preset": "big", "x": -15, "z": -22, "fireAt": 0.1 },
-			{ "preset": "small", "x": -5, "z": -22, "fireAt": 0.2 }
+			{ "preset": "small", "x": -15.25, "z": -24.25, "fireAt": 0.44 },
+			{ "preset": "small", "x": -13.15, "z": -24.25, "fireAt": 1.39 },
+			{ "preset": "small", "x": -11.05, "z": -24.25, "fireAt": 1.77 },
+			{ "preset": "small", "x": -8.95, "z": -24.25, "fireAt": 2.12 },
+			{ "preset": "small", "x": -6.85, "z": -24.25, "fireAt": 2.44 },
+			{ "preset": "small", "x": -4.75, "z": -24.25, "fireAt": 2.74 }
 		],
 		"boxes": [
 			{ "x": -10, "z": -27.25, "halfX": 8.5, "halfZ": 0.25, "height": 3.4 },
 			{ "x": -10, "z": -12.75, "halfX": 8.5, "halfZ": 0.25, "height": 3.4 },
 			{ "x": -18.25, "z": -20, "halfX": 0.25, "halfZ": 7, "height": 3.4 },
 			{ "x": -1.75, "z": -20, "halfX": 0.25, "halfZ": 7, "height": 3.4 },
-			{ "x": -15.75, "z": -18, "halfX": 2.25, "halfZ": 0.5, "height": 2.4 },
-			{ "x": -4.25, "z": -18, "halfX": 2.25, "halfZ": 0.5, "height": 2.4 },
-			{ "x": -10, "z": -20, "halfX": 1, "halfZ": 1, "height": 4.8 }
-		],
-		"zones": [
-			{
-				"x": -10,
-				"z": -24.25,
-				"r": 2.75,
-				"preset": "tall",
-				"firstAt": 0.3,
-				"interval": 1.7,
-				"count": 2,
-				"waitForDefeat": false
-			}
+			{ "x": -10, "z": -22.5, "halfX": 6, "halfZ": 0.25, "height": 1.42 }
 		]
 	},
 	{
-		"title": "The undertow",
+		"title": "6",
 		"seed": 96,
 		"spawn": { "x": 27.5, "z": -12.75 },
 		"jars": [{ "preset": "tall", "x": 27.5, "z": -20, "fireAt": 0.2 }],
@@ -126,6 +116,7 @@
 				"r": 1.75,
 				"preset": "big",
 				"firstAt": 0.5,
+				"shotDelay": 0.65,
 				"interval": 1,
 				"count": 1,
 				"waitForDefeat": false
@@ -135,15 +126,16 @@
 				"z": -10,
 				"r": 1.5,
 				"preset": "small",
-				"firstAt": 1.2,
-				"interval": 0.4,
+				"firstAt": 1.5,
+				"shotDelay": 0.65,
+				"interval": 3.5,
 				"count": 2,
 				"waitForDefeat": true
 			}
 		]
 	},
 	{
-		"title": "The hurdle",
+		"title": "7",
 		"seed": 172,
 		"spawn": { "x": -10, "z": 23 },
 		"jars": [{ "preset": "big", "x": -10, "z": 15.5, "fireAt": 0.1 }],
@@ -170,7 +162,7 @@
 		]
 	},
 	{
-		"title": "The fork",
+		"title": "8",
 		"seed": 394,
 		"spawn": { "x": -6, "z": -13.5 },
 		"jars": [{ "preset": "big", "x": -6, "z": -18, "fireAt": 0.15 }],
@@ -207,7 +199,7 @@
 		]
 	},
 	{
-		"title": "The gallery",
+		"title": "9",
 		"seed": 158,
 		"spawn": { "x": 26.25, "z": -7 },
 		"jars": [{ "preset": "big", "x": 26.25, "z": -13.5, "fireAt": 0.15 }],
@@ -269,7 +261,7 @@
 		]
 	},
 	{
-		"title": "The last dance",
+		"title": "10",
 		"seed": 23,
 		"spawn": { "x": -6, "z": 1.5 },
 		"jars": [{ "preset": "big", "x": -6, "z": -6, "fireAt": 0.05 }],

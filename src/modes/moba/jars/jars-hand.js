@@ -3,7 +3,7 @@ import { makeStyleMaterial } from '../../../core/stylepass.js'
 import T from './jars-tune.js'
 
 // Drawings in eye space: palm xyz, pitch/yaw/roll, finger curl, spread, thumb opposition.
-// Local +Y is out of the palm, -Z runs along the fingers. Kappa catches right-handed.
+// Local +Y is out of the palm, -Z runs along the fingers. The rig mirrors the drawings for Kappa's left hand.
 const ready = [0.33, -0.29, -0.6, 0.53, 0.36, 0.6, 0.17, 0.32, 0.18]
 // Palm up, little finger tucked. The two longer fingers lead the wrist.
 const dare = [0.222, -0.176, -0.57, 0.62, 0.59, 0.07, 0.53, 0.18, 0.38]
@@ -40,7 +40,7 @@ const ballScale = 0.275
 export function createJarHand(root, own, ballGeometry, ballMaterial) {
 	const rig = new THREE.Group()
 	// Keep the forearm in front of nearby walls without changing its apparent size.
-	rig.scale.setScalar(0.44)
+	rig.scale.set(-0.44, 0.44, 0.44)
 	root.add(rig)
 	const palm = new THREE.Group(),
 		arm = new THREE.Group()
@@ -274,6 +274,8 @@ export function createJarHand(root, own, ballGeometry, ballMaterial) {
 		}
 		// Transfer the one visible orb from its last screen position into the palm.
 		source.copy(fact).sub(rig.position).applyQuaternion(rig.quaternion.clone().invert())
+		// Undo the rig's reflection so the incoming ball stays on its actual side of the sight.
+		source.x = -source.x
 		const project = 0.74 / Math.max(0.1, -source.z)
 		source.multiplyScalar(project)
 		sourceScale = (project * T.ballRadius) / T.heldRadius

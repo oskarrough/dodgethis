@@ -42,7 +42,10 @@
 .jars-editor header {
 	grid-area: head;
 }
-.jars-editor button {
+.jars-editor .corner-nav {
+	position: static;
+}
+.jars-editor button:where(:not(.back-button)) {
 	position: relative;
 	isolation: isolate;
 	padding: 8px 13px;
@@ -55,7 +58,7 @@
 	cursor: pointer;
 	transition: translate 0.12s;
 }
-.jars-editor button::before {
+.jars-editor button:where(:not(.back-button))::before {
 	content: '';
 	position: absolute;
 	inset: 0 3px 3px 0;
@@ -64,10 +67,11 @@
 	border: var(--line-thin) solid currentColor;
 	border-radius: inherit;
 }
-.jars-editor button:not(:disabled):hover {
+.jars-editor button:not(:disabled, .back-button):hover {
 	translate: 0 -2px;
 }
-.jars-editor button:is(:hover:not(:disabled), [aria-pressed='true'], [data-act='play'])::before {
+.jars-editor
+	button:is(:hover:not(:disabled, .back-button), [aria-pressed='true'], [data-act='play'])::before {
 	background: var(--ui-wash);
 }
 .jars-editor button:disabled {
@@ -345,7 +349,7 @@
 	.jars-editor :is(header, footer, .je-zoom) {
 		gap: 6px;
 	}
-	.jars-editor button,
+	.jars-editor button:where(:not(.back-button)),
 	.jars-editor button[data-act='play'] {
 		padding-inline: 9px;
 	}

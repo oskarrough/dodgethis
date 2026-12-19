@@ -52,7 +52,7 @@ export function createJarHud(signal, { onBack, onConfirm, onEdit, range, onRange
 		</details></div>`
 	document.body.append(el)
 	signal.addEventListener('abort', () => el.remove(), { once: true })
-	const nav = createCornerNav(el, { label: 'Back to Tempo' })
+	const nav = createCornerNav(el, { label: 'Back to home' })
 	nav.online.remove()
 	nav.back.onclick = onBack
 	const cross = el.querySelector('.jars-cross')
@@ -91,6 +91,7 @@ export function createJarHud(signal, { onBack, onConfirm, onEdit, range, onRange
 	const button = card.querySelector('button')
 	button.onclick = (event) => {
 		button.blur()
+		if (shown.finalTime) return onBack()
 		onConfirm(event.detail > 0)
 	}
 	let shown = {}
@@ -104,7 +105,11 @@ export function createJarHud(signal, { onBack, onConfirm, onEdit, range, onRange
 		hide(hidden) {
 			el.hidden = hidden
 		},
-		update({ aim, title, action, replay, knocked, impact }) {
+		update({ aim, title, action, finalTime, replay, knocked, impact }) {
+			if (finalTime) {
+				title = finalTime
+				action = 'Home'
+			}
 			set('waiting', !!action, (waiting) => {
 				nav.back.hidden = tools.hidden = card.hidden = !waiting
 				if (!waiting) hint.open = false
@@ -117,6 +122,9 @@ export function createJarHud(signal, { onBack, onConfirm, onEdit, range, onRange
 			set('action', action, (text) => {
 				button.setAttribute('aria-label', text ?? '')
 				button.querySelector('span').textContent = replay ? text : ''
+			})
+			set('finalTime', finalTime, (time) => {
+				if (time) button.focus({ preventScroll: true })
 			})
 		},
 	}

@@ -1,4 +1,7 @@
 // The jar court (`?mode=jars`): numbers in metres, seconds of world time and m/s unless noted.
+const bigScale = 0.9
+const tallScale = 0.94
+
 export default {
 	// Tagoror, Altamesa's central court, between its four council pillars, looking north into the shade wing.
 	map: 'altamesa',
@@ -13,7 +16,8 @@ export default {
 	sweepSpeed: 2.35, // radians per real second for a full sweep
 	rise: 22, // per second, toward whole time
 	fall: 9, // per second, back toward idle
-	burst: 0.28, // real seconds a catch or throw spends at whole time
+	burst: 0.18, // real seconds a catch or throw spends at whole time
+	grabBurst: 0.06, // a swipe at empty air
 	// Kappa
 	speed: 4.55,
 	accel: 14, // per second: how quickly she reaches the speed you ask for, and stops
@@ -34,22 +38,39 @@ export default {
 		tinaja: [
 			[0.01, 0],
 			[0.72, 0],
-			[1.08, 0.35],
-			[1.2, 0.82],
-			[1.1, 1.28],
-			[0.78, 1.6],
-			[0.58, 1.74],
+			[0.76, 0.05],
+			[0.94, 0.16],
+			[1.08, 0.33],
+			[1.17, 0.56],
+			[1.2, 0.8],
+			[1.18, 1.04],
+			[1.13, 1.2],
+			[1.01, 1.34],
+			[0.83, 1.46],
+			[0.59, 1.54],
+			[0.45, 1.57],
+			[0.45, 1.61],
+			[0.52, 1.77],
 			[0.66, 1.84],
 			[0.6, 1.94],
 		],
 		botijo: [
 			[0.01, 0],
 			[0.46, 0],
-			[0.74, 0.42],
-			[0.82, 1.0],
-			[0.66, 1.6],
-			[0.36, 2.0],
-			[0.28, 2.28],
+			[0.46, 0.11],
+			[0.41, 0.15],
+			[0.6, 0.27],
+			[0.76, 0.5],
+			[0.82, 0.84],
+			[0.8, 1.2],
+			[0.735, 1.44],
+			[0.7, 1.56],
+			[0.62, 1.68],
+			[0.48, 1.78],
+			[0.31, 1.84],
+			[0.275, 1.9],
+			[0.29, 2.24],
+			[0.32, 2.29],
 			[0.36, 2.38],
 			[0.3, 2.46],
 		],
@@ -62,8 +83,8 @@ export default {
 			id: 'tinaja',
 			x: -11,
 			z: -3,
-			scale: 1,
-			mouth: 1.95,
+			scale: bigScale,
+			mouth: 1.95 * bigScale,
 			loft: [1, 0.32, 0.88], // gravity per throw as a share of normal: 1 lobs, low drives flat
 			step: { stride: -2, lift: 0.24, time: 0.88, rest: 0.38, first: 0.38 },
 		},
@@ -72,26 +93,26 @@ export default {
 			id: 'botijo',
 			x: -6,
 			z: -6,
-			scale: 1,
-			mouth: 2.45,
+			scale: tallScale,
+			mouth: 2.45 * tallScale,
 			loft: [0.16, 0.24, 0.86],
 			step: { stride: -2.2, lift: 0.38, time: 0.72, rest: 0.29, first: 0.05 },
 		},
 		{
 			preset: 'small',
-			id: 'tinaja',
+			id: 'puffer',
 			x: -1,
 			z: -3,
 			scale: 0.8,
-			mouth: 1.55,
+			mouth: 2.02,
 			loft: [0.38, 1, 0.2, 0.7],
-			step: { stride: 2.4, lift: 0.52, time: 0.59, rest: 0.22, first: 0.57 },
 		},
 	],
 	opening: [0.3, 0.9, 1.5], // first windups in freeplay, one per jar
 	every: [2.6, 3.6], // the pause between throws, drawn between these
 	spite: 0.72, // each broken jar multiplies the others' pause by this
 	windup: 0.45,
+	zoneShotDelay: 0.65, // seconds after each arrival, including the windup
 	ballSpeed: 11, // across the ground
 	ballGravity: 9,
 	ballRadius: 0.162,

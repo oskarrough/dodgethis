@@ -140,6 +140,17 @@ export const uses = {
 		'The cursor moves between map tiles',
 		() => frontTune.move,
 	),
+	'splash.note': {
+		source: 'Splash and descent',
+		about: 'The cursor lands on a Home control (its own note)',
+		play: (audio, point, gain, step = 0) => {
+			const { root, dur, tilt, tick } = frontTune.note
+			const freq = root * 2 ** (step / 12)
+			const level = frontTune.note.gain * gain * (root / freq) ** tilt
+			audio.blip({ freq, dur, gain: level, point })
+			audio.blip({ freq: freq * tick.ratio, dur: tick.dur, gain: level * tick.gain, point })
+		},
+	},
 	'splash.enter': {
 		source: 'Splash and descent',
 		about: 'A map tile is chosen (two notes)',

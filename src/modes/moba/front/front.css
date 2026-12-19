@@ -154,9 +154,11 @@
 .front-heading {
 	position: absolute;
 	top: max(20px, 5vh);
-	left: 5vw;
+	left: max(72px, 5vw);
 	margin: 0;
-	font: 400 clamp(44px, 6.2vw, 104px) / 0.9 var(--title-font);
+	font:
+		400 clamp(min(44px, 11vw), 6.2vw, 104px) / 0.9 Redaction-20-Regular,
+		serif;
 	letter-spacing: 0.01em;
 	color: var(--ui-cream);
 	-webkit-text-stroke: 0.08em var(--ui-text);
@@ -215,17 +217,200 @@
 		rotate: calc(var(--dodge) * 7deg);
 	}
 }
-/* One broad print for Tempo, then the smaller woodcuts in map order. */
+/* The moment of impact is composed twice: the menu sits beside the jar or under it. */
+.front-home {
+	--margin: 6vw;
+	--impact-x: 58%;
+	background: #12222c url('/splash/impact.webp') var(--impact-x) center / cover no-repeat;
+}
+/* Scale the whole sheet around the still's cover anchor, never its individual cutouts. */
+.front-impact {
+	--pan: 0;
+	--lift: 0;
+	position: absolute;
+	z-index: -1;
+	pointer-events: none;
+	width: 1920px;
+	height: 1080px;
+	left: var(--impact-x);
+	top: 50%;
+	translate: calc(-1 * var(--impact-x)) -50%;
+	transform-origin: var(--impact-x) 50%;
+	/* Reveal immediately on movement, return to the original print only after settling. */
+	visibility: hidden;
+	transition: visibility 320ms;
+}
+.front-impact.shifted {
+	visibility: visible;
+}
+.front-impact > div {
+	position: absolute;
+	transform: translate(calc(var(--pan) * var(--travel)), calc(var(--lift) * var(--travel) * 0.7))
+		rotate(calc((var(--pan) - var(--lift) * 0.3) * var(--turn)));
+	transition: transform 320ms ease-out;
+}
+@starting-style {
+	.front-impact > div {
+		transform: none;
+	}
+}
+.front-home .front-chrome {
+	color: var(--ui-paper);
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: flex-start;
+	gap: 7vh;
+	padding-left: var(--margin);
+}
+.front-home .front-heading {
+	position: static;
+	font-size: min(8.7vw, 15vh);
+	letter-spacing: -0.035em;
+	-webkit-text-stroke: 0;
+	text-shadow: none;
+	transform: none;
+	color: inherit;
+}
+.front-home .front-letter {
+	letter-spacing: inherit;
+}
+.front-home .front-ball {
+	color: #ffc044;
+}
+.front-start {
+	display: grid;
+	justify-items: start;
+	gap: 2vh;
+}
+.front-home .front-chrome button {
+	pointer-events: auto;
+	background: transparent;
+	padding: 0;
+	min-height: 44px;
+	transition:
+		color 100ms,
+		transform 125ms;
+}
+.front-home .front-chrome button.selected {
+	color: #ffbf46;
+	transform: translateY(-2px);
+}
+.front-home .front-chrome button:active {
+	transform: scale(0.96);
+}
+.front-home .front-play {
+	display: flex;
+	align-items: center;
+	gap: 0.35em;
+	font: 400 clamp(36px, min(5vw, 9vh), 86px) / 1 var(--action-font);
+}
+.front-play svg {
+	width: 0.68em;
+}
+.front-start ol {
+	list-style: none;
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, 1fr);
+	width: min(39vw, 620px);
+	margin: 0 0 0 -0.5em;
+	padding: 0;
+}
+.front-start li button {
+	width: 100%;
+	position: relative;
+	font: 400 clamp(18px, 1.85vw, 34px) / 1 var(--number-font);
+}
+.front-start [aria-current='step']::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	width: min(110%, 2em);
+	background: center / contain no-repeat
+		url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 68 62'><path fill='none' stroke='%23ffbf46' stroke-width='2.6' stroke-linecap='round' d='M46 7C22 3 4 17 4 34C4 52 24 60 43 54C71 45 68 14 48 9Q32 4 17 15'/></svg>");
+}
+.front-tools {
+	display: flex;
+	gap: 2em;
+}
+.front-tools button {
+	font: 400 clamp(20px, 1.9vw, 30px) / 1 var(--body-font);
+}
+.front-home .front-other {
+	position: absolute;
+	left: var(--margin);
+	bottom: 4vh;
+	font: 400 clamp(16px, 1.25vw, 22px) / 1 var(--body-font);
+	color: #d3d5ce;
+}
+@media (max-aspect-ratio: 5/4) {
+	.front-home {
+		--impact-x: 55%;
+	}
+	.front-start ol {
+		grid-auto-flow: row;
+		grid-template-columns: repeat(6, 1fr);
+	}
+}
+@media (max-aspect-ratio: 4/5) {
+	.front-home {
+		background-image: url('/splash/impact-tall.webp');
+		background-position: center 44%;
+	}
+	.front-home .front-chrome {
+		align-items: center;
+		padding: 0;
+		justify-content: flex-end;
+	}
+	.front-home .front-heading {
+		position: absolute;
+		top: 5vh;
+		left: var(--margin);
+		font-size: min(13.5vw, 9vh);
+	}
+	.front-start {
+		justify-items: center;
+		gap: 1vh;
+		margin-bottom: max(8vh, 58px);
+	}
+	.front-start ol {
+		width: min(94vw, 550px);
+		grid-auto-flow: column;
+		grid-template-columns: none;
+		margin: 0;
+	}
+	.front-home .front-other {
+		left: auto;
+		bottom: 1.4vh;
+	}
+	.front-home .front-play {
+		font-size: min(11vw, 7vh);
+	}
+}
+@media (max-height: 510px) and (orientation: landscape) {
+	.front-home .front-chrome {
+		gap: 4vh;
+		padding-bottom: 8vh;
+	}
+	.front-start {
+		gap: 0;
+	}
+	.front-start ol {
+		width: 43vw;
+	}
+	.front-home .front-other {
+		bottom: 1vh;
+	}
+}
+/* The other games keep their map prints and lobby transition. */
 .front-tiles {
 	position: absolute;
 	left: 50%;
-	top: 46%;
+	top: 44%;
 	transform: translate(-50%, -50%);
-	width: min(90vw, 162vh, 1840px);
-	display: grid;
-	grid-template-columns: 1.9fr 4fr;
-	align-items: center;
-	gap: 4%;
+	width: min(86vw, 116vh, 1500px);
 	pointer-events: none;
 }
 .front-maps {
@@ -238,12 +423,8 @@
 .front-group {
 	display: contents;
 }
-.front-tile[data-mode='tempo'] .front-tile-art {
-	aspect-ratio: 280/178;
-}
-.front-tile-art > .tempo-print {
-	width: 100%;
-	height: 100%;
+.moba-front[aria-busy='true'] [data-court] {
+	cursor: progress;
 }
 /* A map card: the illustration in an ink frame, the name on a band that floods ink when
    you're on it. */
@@ -266,9 +447,6 @@
 	-webkit-tap-highlight-color: transparent;
 	user-select: none;
 	will-change: transform;
-}
-.front-tile[data-mode='tempo'] {
-	--sheet-frame: clamp(14px, 2.6vmin, 30px);
 }
 .front-tile:nth-child(2n) {
 	--tile-rest: 1;
@@ -507,7 +685,6 @@
 	bottom: max(22px, 5vh);
 	display: flex;
 	justify-content: center;
-	gap: 1em;
 }
 .moba-front .front-bonus {
 	position: relative;
@@ -592,29 +769,15 @@
 	text-align: center;
 	color: var(--ui-text);
 }
-/* On a narrow sheet the lead print spans both columns. The maps read across,
-   then down, in the same order as the cursor. */
 @media (max-aspect-ratio: 11/10) {
 	.front-tiles {
-		width: min(86vw, 51vh);
-		top: 50%;
-		grid-template-columns: minmax(0, 1fr);
-		gap: 2vh;
+		width: min(86vw, 56vh);
+		top: 49%;
 	}
 	.front-maps {
 		grid-auto-flow: row;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 1.6vh 5%;
-	}
-	.front-tile[data-mode='tempo'] {
-		grid-template: auto / 57% minmax(0, 1fr);
-		align-items: center;
-	}
-	.front-tile[data-mode='tempo'] .front-tile-name {
-		font-size: 11cqi;
-	}
-	.moba-front[data-skin='painted'] .front-tile[data-mode='tempo'] {
-		padding: var(--sheet-frame);
 	}
 }
 @media (max-aspect-ratio: 11/10) and (min-height: 900px) and (min-width: 701px) {
@@ -643,9 +806,6 @@
 	}
 	.front-tile {
 		--sheet-frame: 8px;
-	}
-	.front-tile[data-mode='tempo'] {
-		--sheet-frame: 10px;
 	}
 	.front-bonuses {
 		bottom: 12px;

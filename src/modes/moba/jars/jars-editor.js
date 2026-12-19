@@ -1,6 +1,7 @@
+import { createCornerNav } from '../../../core/corner-nav.js'
 import { keyCapHtml } from '../../../core/keycap.js'
 import { tune } from '../tune.js'
-import { fitsTower } from './jars-sim.js'
+import { fitsTower, footprint as presetRadius } from './jars-sim.js'
 import T from './jars-tune.js'
 import './jars-editor.css'
 
@@ -8,16 +9,16 @@ const presets = T.jars.map((j) => j.preset)
 const names = {
 	big: 'Big',
 	tall: 'Tall',
-	small: 'Small',
+	small: 'Puffer',
 	wall: 'Wall',
 	zone: 'Zone',
 	kappa: 'Start',
 }
 const firstPiece = (d) => d.jars[0] ?? d.zones?.[0]
 const kindOf = (p) => (p.r ? 'zone' : (p.preset ?? 'wall'))
-const labelOf = (kind) => names[kind] + (presets.includes(kind) ? ' jar' : '')
+const labelOf = (kind) => names[kind] + (kind === 'big' || kind === 'tall' ? ' jar' : '')
 const total = (list) => list.reduce((n, p) => n + (p.count ?? (p.preset ? 1 : 0)), 0)
-const limit = 'Use up to 40 jars, including those from zones.'
+const limit = 'Use up to 40 enemies, including those from zones.'
 const snap = (n) => Math.round(n * 4) / 4
 const clamp = (n, low, high) => Math.max(low, Math.min(n, high))
 const seconds = (t) => `${t.toFixed(2)} s`
@@ -37,6 +38,7 @@ const json = (draft) =>
 			'interval',
 			'waitForDefeat',
 			'firstAt',
+			'shotDelay',
 			'preset',
 			'x',
 			'y',
@@ -55,7 +57,7 @@ const json = (draft) =>
 const pieces = (draft) => [draft.spawn, ...draft.jars, ...draft.boxes, ...(draft.zones ?? [])]
 function footprint(p) {
 	if (p.halfX || p.r) return p
-	return { ...p, r: p.preset ? T.jarRadius * T.jars[presets.indexOf(p.preset)].scale : T.radius }
+	return { ...p, r: p.preset ? presetRadius(T.jars[presets.indexOf(p.preset)]) : T.radius }
 }
 
 // A wall can butt up against another wall. Only the starting footprints need clearance.
@@ -99,7 +101,7 @@ function readDraft(text, obstacles, tower) {
 		(!jars.length && !zones.length) ||
 		!Array.isArray(boxes)
 	)
-		throw Error('Include a title, seed, spawn, boxes and at least one jar or zone.')
+		throw Error('Include a title, seed, spawn, boxes and at least one enemy or zone.')
 	if (tower && boxes.length) throw Error('The tower walls are fixed.')
 	const point = ({ x, z, y }) => {
 		if (![x, z].every(Number.isFinite)) throw Error('Each piece needs an x and z position.')
@@ -113,7 +115,7 @@ function readDraft(text, obstacles, tower) {
 		spawn: point(spawn),
 		jars: jars.map(({ preset, fireAt, ...p }) => {
 			if (!presets.includes(preset) || !Number.isFinite(fireAt) || fireAt < 0)
-				throw Error('Use big, tall or small jars firing at 0.00 s or later.')
+				throw Error('Use big or tall for jars, small for Puffer. First shot must be 0 s or later.')
 			const jar = { preset, ...point(p), fireAt }
 			if (tower && p.opening !== undefined) {
 				const { range, z, flight } = p.opening
@@ -141,23 +143,36 @@ function readDraft(text, obstacles, tower) {
 		draft.spawn.pitch = spawn.pitch
 	}
 	if (zones.length)
-		draft.zones = zones.map(({ r, preset, firstAt, interval, count, waitForDefeat, ...p }) => {
-			if (
-				!presets.includes(preset) ||
-				![r, firstAt, interval].every(Number.isFinite) ||
-				r < 1.5 ||
-				firstAt < 0 ||
-				interval < 0.1 ||
-				!Number.isInteger(count) ||
-				count < 1 ||
-				count > 12 ||
-				typeof waitForDefeat !== 'boolean'
-			)
-				throw Error(
-					'Each zone needs a jar, radius ≥ 1.5 m, start ≥ 0 s, interval ≥ 0.1 s, count 1–12 and a wait setting.',
+		draft.zones = zones.map(
+			({
+				r,
+				preset,
+				firstAt,
+				shotDelay = T.zoneShotDelay,
+				interval,
+				count,
+				waitForDefeat,
+				...p
+			}) => {
+				if (!Number.isFinite(shotDelay) || shotDelay < 0)
+					throw Error('First shot must be 0 s or more after spawning.')
+				if (
+					!presets.includes(preset) ||
+					![r, firstAt, interval].every(Number.isFinite) ||
+					r < 1.5 ||
+					firstAt < 0 ||
+					interval < 0.1 ||
+					!Number.isInteger(count) ||
+					count < 1 ||
+					count > 12 ||
+					typeof waitForDefeat !== 'boolean'
 				)
-			return { ...point(p), r, preset, firstAt, interval, count, waitForDefeat }
-		})
+					throw Error(
+						'Each zone needs an enemy, radius ≥ 1.5 m, start ≥ 0 s, interval ≥ 0.1 s, count 1–12 and a wait setting.',
+					)
+				return { ...point(p), r, preset, firstAt, shotDelay, interval, count, waitForDefeat }
+			},
+		)
 	if (total(pieces(draft)) > 40) throw Error(limit)
 	const solids = tower ? [] : [...obstacles]
 	for (const part of pieces(draft)) {
@@ -168,14 +183,22 @@ function readDraft(text, obstacles, tower) {
 	return draft
 }
 
-// The same little clay stamps on the palette and the plan, in a two-metre square.
+// The same little stamps on the palette and the plan, in a two-metre square.
 function stamp(kind) {
 	if (kind === 'zone')
-		return `<circle r="1.1" stroke-dasharray=".27 .14" fill="#9ecac0"/><g transform="scale(.7)">${stamp('big')}</g>`
+		return `<circle r="1.1" stroke-dasharray=".27 .14" fill="#9ecac0"/><path d="M-.55 0H.55M0-.55V.55" stroke-width=".22" stroke-linecap="round"/>`
 	if (kind === 'wall')
 		return '<path d="M-1-.46H1V.58H-1Z" fill="#958599"/><path fill="#d3c6d1" d="M-1-.62H1V.29H-1ZM-.15-.62V.29"/>'
 	if (kind === 'kappa')
 		return `<circle r=".69" fill="var(--ui-cream)"/><path fill="#73a999" d="M-.55.22L-.53-.26 0-.53 .56-.25 .55.2 0 .51Z"/><path d="M-.29-.75L0-1.11 .29-.75Z"/><path fill="#d37d57" d="M.3.16L.64-.24 .92-.16 .98.33 .69.61Z"/>`
+	if (kind === 'small')
+		return `<g transform="scale(.05)" stroke-linejoin="round" stroke-width="2.2">
+			<path fill="#ef914c" d="M-12 0Q-26-10-21 7L-14 9M12 0Q26-10 21 7L14 9"/>
+			<path fill="#f9d94c" d="M-16-5L-20-13-11-12-7-16-5-21 0-17 8-15 16-18 15-8Q22 6 10 14L9 19 3 16Q-5 18-11 13L-16 14-15 8Q-19 1-16-5Z"/>
+			<path fill="#fff2bd" stroke="none" d="M-13 6Q0 0 14 6Q1 24-13 6Z"/>
+			<path fill="var(--ui-cream)" d="M-12-6L-2-2Q-8 7-12-6ZM12-6L2-2Q8 7 12-6Z"/>
+			<path fill="none" stroke-linecap="round" stroke-width="3" d="M-12-6L-2-2M12-6L2-2M-4 9Q0 4 4 9"/>
+		</g>`
 	const tall = kind === 'tall'
 	return `<g fill="#d77b52" stroke-linejoin="round">
 		${tall ? '<path fill="none" stroke-width=".16" d="M.32-.55Q1.18-.6.48.32"/><path d="M-.3-.82H.3L.53-.1 .5.54 .31.93H-.31L-.52.54-.55-.1Z"/>' : '<path d="M-.51-.57H.51L.87-.22 .95.22 .78.62 .47.86H-.47L-.78.62-.95.22-.87-.22Z"/>'}
@@ -240,7 +263,7 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 	root.className = 'jars-editor'
 	root.setAttribute('aria-label', 'Encounter editor')
 	root.innerHTML = `
-		<header><button data-act="back" aria-label="Back to Tempo">←</button><label class="je-title"><input aria-label="Encounter title" spellcheck="false"></label>
+		<header><label class="je-title"><input aria-label="Encounter title" spellcheck="false"></label>
 			<button data-act="undo" disabled title="Undo (Ctrl Z)">Undo</button>
 			<button data-act="play">Play ${keyCapHtml('E')}</button></header>
 		<div class="je-map">
@@ -261,7 +284,7 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 				.filter((k) => (tower ? k !== 'wall' : k !== 'kappa'))
 				.map(
 					(kind) =>
-						`<button data-tool="${kind}" title="Place ${labelOf(kind).toLowerCase()}"><svg viewBox="-1.25 -1.25 2.5 2.5" stroke="currentColor" stroke-width=".1"><g transform="scale(${kind === 'small' ? 0.74 : 1})">${stamp(kind)}</g></svg>${names[kind]}</button>`,
+						`<button data-tool="${kind}" title="Place ${labelOf(kind).toLowerCase()}"><svg viewBox="-1.25 -1.25 2.5 2.5" stroke="currentColor" stroke-width=".1">${stamp(kind)}</svg>${names[kind]}</button>`,
 				)
 				.join('')}</section>
 			<section class="je-selection"></section>
@@ -270,6 +293,12 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 		<footer><output class="je-time"></output><div class="je-track"><div></div><input aria-label="Preview time" type="range" min="0" step="any" value="0"></div><button data-act="hit"></button><div class="je-schedule"></div></footer>
 		<dialog class="je-json"><label>Encounter JSON<textarea rows="10" spellcheck="false"></textarea></label><p role="alert"></p><button data-act="close">Cancel</button> <button data-act="import">Load</button></dialog>`
 	const find = (selector) => root.querySelector(selector)
+	const header = find('header')
+	const nav = createCornerNav(header, { label: 'Back to home' })
+	nav.el.replaceChildren(nav.back)
+	nav.back.dataset.act = 'back'
+	nav.back.title = 'Back to home'
+	header.prepend(nav.el)
 	const board = find('.je-plan')
 	const title = find('.je-title input')
 	const clock = find('input[type=range]')
@@ -283,7 +312,12 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 	const panel = find('.je-json')
 	const text = find('textarea')
 	const history = []
-	let draft = encounter
+	let draft = encounter.zones
+		? {
+				...encounter,
+				zones: encounter.zones.map((zone) => ({ shotDelay: T.zoneShotDelay, ...zone })),
+			}
+		: encounter
 	let floor = tower?.floors.find((y) => atHeight(draft.spawn, y)) ?? 0
 	let slice
 	const visible = (p) => !tower || atHeight(p, floor)
@@ -566,12 +600,13 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 		const last = !wall && draft.jars.length + (draft.zones?.length ?? 0) === 1
 		const settings = p.r
 			? `
-			<label>Jar<select data-field="preset">${presets.map((k) => `<option value="${k}" ${p.preset === k ? 'selected' : ''}>${names[k]}</option>`).join('')}</select></label>
+			<label>Enemy<select data-field="preset">${presets.map((k) => `<option value="${k}" ${p.preset === k ? 'selected' : ''}>${names[k]}</option>`).join('')}</select></label>
 			${field('Radius', 'r', 1.5, 0.25, 'm')}
 			${field('Count', 'count', 1, 1, '')}
 			${field('First spawn', 'firstAt', 0, 0.1, 's')}
+			${field('First shot', 'shotDelay', 0, 0.01, 's')}
 			${field('Interval', 'interval', 0.1, 0.1, 's')}
-			<label class="je-wait" title="Start the interval when the previous jar from this zone breaks."><input type="checkbox" data-field="waitForDefeat" ${p.waitForDefeat ? 'checked' : ''}>Wait for defeat</label>`
+			<label class="je-wait" title="Start the interval when the previous enemy from this zone falls."><input type="checkbox" data-field="waitForDefeat" ${p.waitForDefeat ? 'checked' : ''}>Wait for defeat</label>`
 			: wall
 				? field('Width', 'halfX', 0.25, 0.25, 'm') +
 					field('Depth', 'halfZ', 0.25, 0.25, 'm') +
@@ -579,7 +614,10 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 				: field('First shot', 'fireAt', 0, 0.01, 's')
 		panel.innerHTML = `<h2>${p.r ? 'Spawn zone' : labelOf(kindOf(p))}</h2>${settings}
 			<div class="je-actions">${wall ? '<button data-act="turn">Rotate</button>' : ''}<button data-act="duplicate">Duplicate</button><button data-act="delete" ${last ? 'disabled' : ''}>Delete</button></div>`
-		if (p.r) panel.querySelector('[data-field=count]').max = 12
+		if (p.r) {
+			panel.querySelector('[data-field=count]').max = 12
+			panel.querySelector('[data-field=shotDelay]').title = 'Seconds after each enemy appears.'
+		}
 	}
 	function refresh(keepFields = false) {
 		tool = drag = ghost = null
@@ -642,7 +680,32 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 		e.preventDefault()
 		if (!drag) magnify(Math.exp(-e.deltaY * 0.0015), world(e))
 	}
+	// With left held, the secondary press fires mousedown but no new pointerdown.
+	// The draft still holds the original piece. Discard its ghost before releasing capture.
+	function cancelPlacement() {
+		const held = drag
+		drag = null
+		if (held && board.hasPointerCapture(held.id)) board.releasePointerCapture(held.id)
+		if (held && !selected) {
+			cx = held.cx
+			cz = held.cz
+			viewport()
+		}
+		arm(null)
+	}
+	function secondary(e) {
+		if (panel.open || e.button !== 2 || (!tool && !drag)) return
+		e.preventDefault()
+		cancelPlacement()
+	}
+	root.onmousedown = secondary
+	root.oncontextmenu = (e) => {
+		if (panel.open || e.target.closest('input, textarea, select')) return
+		e.preventDefault()
+		if (tool || drag) cancelPlacement()
+	}
 	board.onpointerdown = (e) => {
+		if (e.button === 2) return secondary(e)
 		if (e.button || drag) return
 		board.focus()
 		const point = world(e)
@@ -662,6 +725,7 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 		draw()
 	}
 	board.onpointermove = (e) => {
+		if (e.buttons & 2 && (drag || tool)) return cancelPlacement()
 		const at = world(e)
 		if (tool) ghost = move(tool.piece, at.x, at.z)
 		else if (drag?.id !== e.pointerId) return
@@ -716,7 +780,7 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 		if (key === 'waitForDefeat') return edit({ ...selected, waitForDefeat: e.target.checked }, true)
 		const value = e.target.valueAsNumber
 		if (key === 'count' && (!Number.isInteger(value) || value < 1 || value > 12)) {
-			say('Use 1 to 12 jars.')
+			say('Use 1 to 12 enemies.')
 			return inspect()
 		}
 		if (!Number.isFinite(value) || value < Number(e.target.min)) {
@@ -754,11 +818,13 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 					: error.message
 		}
 	}
+	// Filling in the default shot delay isn't an edit.
+	const play = (paused = false) => onPlay(history.length ? draft : encounter, paused)
 	const actions = {
 		back: onBack,
 		up: () => changeFloor(tower.floors.indexOf(floor) + 1),
 		down: () => changeFloor(tower.floors.indexOf(floor) - 1),
-		play: () => onPlay(draft),
+		play,
 		undo() {
 			if (history.length) {
 				const previous = history.pop()
@@ -774,7 +840,7 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 		in: () => magnify(1.35),
 		out: () => magnify(1 / 1.35),
 		hit: () => jump(hit?.t ?? clock.max),
-		cancel: () => arm(null),
+		cancel: cancelPlacement,
 		turn: () => edit({ ...selected, halfX: selected.halfZ, halfZ: selected.halfX }),
 		duplicate: () => arm(kindOf(selected), selected),
 		delete: () => edit(null),
@@ -804,6 +870,7 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 						r: tower ? 1.5 : 2.5,
 						preset: 'big',
 						firstAt: 0.5,
+						shotDelay: T.zoneShotDelay,
 						interval: 2,
 						count: 3,
 						waitForDefeat: false,
@@ -814,13 +881,16 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 		)
 	}
 	root.oncancel = (e) => {
-		if (e.target === root) {
-			e.preventDefault()
-			arm(null)
-		}
+		if (e.target !== root) return
+		e.preventDefault()
+		if (panel.open) return panel.close()
+		if (tool || drag) return cancelPlacement()
+		board.focus() // Commit a title or number still being typed before handing back the draft.
+		play(true)
 	}
 	function key(e) {
 		e.stopPropagation()
+		if (e.key === 'Escape' && e.repeat) return e.preventDefault()
 		if (panel.open || e.isComposing || drag) return
 		if (e.target.closest?.('input:not([type=range]), textarea, select, [contenteditable]')) {
 			if (e.key === 'Enter') {

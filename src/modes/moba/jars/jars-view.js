@@ -7,12 +7,14 @@ import { dressHero } from '../hero-view.js'
 import { heroDefinition } from '../heroes.js'
 import { look } from '../look.js'
 import { sandstone } from '../carve.js'
-import { forwardOf, jarPose } from './jars-sim.js'
+import { forwardOf, jarPose, pufferPose } from './jars-sim.js'
 import { jarFigure } from './jars-figure.js'
+import { pufferFigure } from './puffer-figure.js'
 import { createJarHand } from './jars-hand.js'
 import T from './jars-tune.js'
 import { addTower } from './tower-view.js'
 import { createShotMarks } from './range-view.js'
+import { createRisingClay } from './rising-clay.js'
 
 // What the jar court draws: the jars, the balls and their shadows, Kappa's hand in first person,
 // Kappa whole in the replay, and the pottery when it goes. `draw(frame, …)` takes a sim frame, live or replayed.
@@ -21,7 +23,7 @@ const ink = hex('ink')
 const cream = '#fff7e6'
 const clay = hex('terracotta')
 
-export function createJarView(scene, boxes, zones = [], tower = null) {
+export function createJarView(scene, tower = null) {
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
 	const root = new THREE.Group()
@@ -32,51 +34,62 @@ export function createJarView(scene, boxes, zones = [], tower = null) {
 	const shots = tower?.range ? createShotMarks(root, own) : null
 	const effects = createEffects(root)
 
-	// The mesa's bevelled stone in pale slabs. One narrow teal inlay follows the
-	// same facets all the way around, at eye level even on a tall corridor wall.
-	if (boxes.length) {
-		const pale = own(makeStyleMaterial('cream'))
-		const teal = own(makeStyleMaterial('seaTeal'))
-		for (const { x, z, halfX, halfZ, height } of boxes) {
-			const slab = own(sandstone(2 * halfX, height, 2 * halfZ))
-			const wall = new THREE.Mesh(slab, pale)
-			wall.position.set(x, height / 2, z)
-			const line = new THREE.Mesh(slab, teal)
-			line.position.set(x, Math.min(1.25, height * 0.72), z)
-			line.scale.set(1 + 0.006 / halfX, Math.min(0.1, 0.08 / height), 1 + 0.006 / halfZ)
-			root.add(wall, line)
+	// Only the walls and spawn zones belong to the editable encounter.
+	const layout = new THREE.Group()
+	root.add(layout)
+	const pieces = []
+	const keep = (thing) => (pieces.push(thing), thing)
+	let risingClay
+	function clearLayout() {
+		layout.clear()
+		for (const piece of pieces) piece.dispose()
+		pieces.length = 0
+	}
+	function setLayout({ boxes, zones = [] }) {
+		clearLayout()
+		// The mesa's bevelled stone in pale slabs. One narrow teal inlay follows the
+		// same facets all the way around, at eye level even on a tall corridor wall.
+		if (boxes.length) {
+			const pale = keep(makeStyleMaterial('cream'))
+			const teal = keep(makeStyleMaterial('seaTeal'))
+			for (const { x, z, halfX, halfZ, height } of boxes) {
+				const slab = keep(sandstone(2 * halfX, height, 2 * halfZ))
+				const wall = new THREE.Mesh(slab, pale)
+				wall.position.set(x, height / 2, z)
+				const line = new THREE.Mesh(slab, teal)
+				line.position.set(x, Math.min(1.25, height * 0.72), z)
+				line.scale.set(1 + 0.006 / halfX, Math.min(0.1, 0.08 / height), 1 + 0.006 / halfZ)
+				layout.add(wall, line)
+			}
 		}
+		risingClay = createRisingClay(
+			layout,
+			shots ? [] : zones,
+			keep,
+			shardGeometry,
+			shardMaterials[0],
+		)
 	}
 
 	const footprint = own(new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2))
 	const shade = own(glowMaterial(ink, 0.28))
-	// An ink rim and a closing cream ring mark the next arrival in world time.
-	const rim = own(new THREE.RingGeometry(0.94, 1, 48).rotateX(-Math.PI / 2))
-	const marks = (shots ? [] : zones).map(({ x, y = 0, z, r }) => {
-		const edge = new THREE.Mesh(rim, own(glowMaterial(ink, 0.7)))
-		const pulse = new THREE.Mesh(rim, own(glowMaterial(cream)))
-		for (const mesh of [edge, pulse]) {
-			mesh.position.set(x, y + 0.035, z)
-			mesh.layers.set(FORWARD_LAYER)
-			root.add(mesh)
-		}
-		edge.scale.setScalar(r)
-		return { edge, pulse, r }
-	})
 	let specs
-	const jars = []
+	const jars = new Map()
 	function jarAt(index) {
-		if (jars[index]) return jars[index]
+		let jar = jars.get(index)
+		if (jar) return jar
 		const j = specs[index]
-		const figure = jarFigure(j.id)
+		const fish = j.id === 'puffer'
+		const figure = fish ? pufferFigure(index) : jarFigure(j.id)
 		const holder = new THREE.Group()
-		holder.scale.setScalar(j.scale)
+		if (!fish) holder.scale.setScalar(j.scale)
 		holder.add(figure.root)
 		const shadow = new THREE.Mesh(footprint, shade)
 		shadow.layers.set(FORWARD_LAYER)
 		root.add(holder, shadow)
-		jars[index] = { figure, holder, shadow, spec: j, broke: -1 }
-		return jars[index]
+		jar = { figure, holder, shadow, spec: j, broke: -1 }
+		jars.set(index, jar)
+		return jar
 	}
 
 	// Balls and the shadows that tell you where they are in depth.
@@ -251,20 +264,17 @@ export function createJarView(scene, boxes, zones = [], tower = null) {
 			}
 			return
 		}
+		if (fact.kind === 'arrive') return risingClay.arrive(fact, specs[fact.jar].zone)
 		const at = { x: fact.x ?? 0, z: fact.z ?? 0 }
-		if (fact.kind === 'arrive') {
-			effects.ring(at, {
-				color: cream,
-				y: fact.y + 0.04,
-				from: 0.5,
-				to: 1.65,
-				life: 0.32,
-				width: 0.1,
-			})
-		} else if (fact.kind === 'crack') {
+		if (fact.kind === 'crack') {
 			effects.flare(at, { color: cream, size: 1.15, streak: 2, life: 0.16, y: fact.y })
 		} else if (fact.kind === 'shatter') {
 			const jar = jarAt(fact.jar)
+			if (jar.spec.id === 'puffer') {
+				jar.broke = fact.t
+				const hit = fact.contact
+				return effects.flare(hit, { color: cream, size: 1.25, streak: 2, life: 0.14, y: hit.y })
+			}
 			jar.broke = 0
 			burst(fact, jar.figure.mouth * jar.spec.scale, 34)
 			if (fact.precision) {
@@ -356,23 +366,24 @@ export function createJarView(scene, boxes, zones = [], tower = null) {
 		camera.roll = 0
 		camera.fov = 74
 		if (knock) collapse(knock)
-		marks.forEach(({ edge, pulse, r }, i) => {
-			const left = frame.zones[i] - frame.t
-			edge.visible = pulse.visible = !knock && Number.isFinite(left)
-			if (!edge.visible) return
-			const imminent = 1 - THREE.MathUtils.smoothstep(left, 0, 1)
-			pulse.scale.setScalar(r * (0.93 - 0.72 * imminent))
-			pulse.material.opacity = 0.4 + 0.6 * imminent
-		})
+		risingClay?.draw(frame, knock)
 		// Jars
 		frame.jars.forEach(([alive, windup, jarYaw, x, y, crouch, cracked, ground], i) => {
 			const jar = jarAt(i)
 			jar.holder.visible = true
-			jar.figure.fracture.visible = cracked
 			jar.holder.rotation.y = jarYaw
 			jar.shadow.visible = !!alive
 			const base = ground ?? jar.spec.base
 			jar.shadow.position.set(x, base + 0.03, jar.spec.z)
+			if (jar.spec.id === 'puffer') {
+				const pose = pufferPose(windup)
+				jar.holder.position.set(x, y, jar.spec.z)
+				jar.shadow.scale.setScalar(pose.radius * (1 - 0.22 * (y - base + pose.center)))
+				const flight = alive ? 0 : frame.t - jar.broke
+				jar.figure.draw(frame.t, windup, pose, cracked, flight)
+				return
+			}
+			jar.figure.fracture.visible = cracked
 			jar.shadow.scale.setScalar(jar.spec.scale * (1 - (y - base) * 0.4))
 			if (alive) {
 				jar.broke = -1
@@ -492,18 +503,11 @@ export function createJarView(scene, boxes, zones = [], tower = null) {
 		return camera
 	}
 
-	function reset(nextSpecs) {
-		if (nextSpecs) {
-			// Spawn order can change on a retry. The replay alone reuses the same cast.
-			for (const jar of jars) {
-				root.remove(jar.holder, jar.shadow)
-				jar.figure.dispose()
-			}
-			jars.length = 0
-			specs = nextSpecs
-		}
+	function reset(nextSpecs = specs) {
+		specs = nextSpecs
 		hand.reset()
 		shots?.reset()
+		risingClay?.reset()
 		reload = shots ? 0.06 : 0
 		release = null
 		effects.reset()
@@ -516,7 +520,16 @@ export function createJarView(scene, boxes, zones = [], tower = null) {
 			root.remove(b.mesh, b.shadow, b.ring, b.trail)
 		}
 		balls.clear()
-		for (const jar of jars) {
+		// Later arrivals can change order. Keep only matching figures already in the new cast.
+		for (const [index, jar] of jars) {
+			const next = specs[index]
+			if (!next || next.id !== jar.spec.id || next.scale !== jar.spec.scale) {
+				root.remove(jar.holder, jar.shadow)
+				jar.figure.dispose()
+				jars.delete(index)
+				continue
+			}
+			jar.spec = next
 			jar.broke = -1
 			jar.holder.visible = jar.shadow.visible = false
 		}
@@ -525,14 +538,15 @@ export function createJarView(scene, boxes, zones = [], tower = null) {
 	return {
 		draw,
 		tell,
+		setLayout,
 		reset,
 		firstPersonCamera,
 		dispose() {
-			reset()
+			reset([])
+			clearLayout()
 			effects.dispose()
 			clearTower?.()
 			sunDisc.clear()
-			for (const jar of jars) jar.figure.dispose()
 			undress()
 			kappa.dispose()
 			scene.remove(root)

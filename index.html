@@ -785,6 +785,8 @@
 			.fullscreen[hidden] + .controls-toggle[hidden] + .feedback-toggle {
 				right: calc(24px + var(--corner-size));
 			}
+			/* Don't flash the game's corner buttons before the first screen takes over. */
+			body[data-booting] > :is(.mute, .fullscreen, .controls-toggle, .feedback-toggle),
 			:is(.fullscreen, .controls-toggle)[hidden] {
 				display: none;
 			}
@@ -1371,7 +1373,7 @@
 			}
 		</style>
 	</head>
-	<body>
+	<body data-booting>
 		<canvas class="app"></canvas>
 		<div class="hud"></div>
 		<div class="combat"></div>

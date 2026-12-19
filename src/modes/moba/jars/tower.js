@@ -107,50 +107,6 @@ function clayWorld() {
 		return !standing && p.grounded
 	}
 
-	// Catch the first face along a whole step, even for a steep throw at a thin
-	// overhead walk. The slow-time dots use the very same sweep as the live ball.
-	function flight(ball, dt, crossing) {
-		const r = T.ballRadius
-		const a = { x: ball.x - dt * ball.vx, y: ball.y - dt * ball.vy, z: ball.z - dt * ball.vz }
-		let time = Infinity,
-			wall
-		for (const o of stonework) {
-			if (
-				Math.abs(ball.x - o.x) > o.halfX + r + Math.abs(dt * ball.vx) ||
-				Math.abs(ball.z - o.z) > o.halfZ + r + Math.abs(dt * ball.vz)
-			)
-				continue
-			const t = crossing(a, ball, o, r)
-			if (t !== null && t < time) {
-				wall = o
-				time = t
-			}
-		}
-		if (!wall) return null
-		ball.x -= dt * (1 - time) * ball.vx
-		ball.y -= dt * (1 - time) * ball.vy
-		ball.z -= dt * (1 - time) * ball.vz
-		if (ball.y >= wall.height + r - 1e-5 && ball.vy < 0) {
-			ball.y = wall.height + r + 1e-5
-			return 'floor'
-		}
-		if (ball.y <= wall.bottom - r + 1e-5 && ball.vy > 0) {
-			ball.y = wall.bottom - r - 1e-5
-			ball.vy *= -T.bounce
-		} else {
-			const dx = ball.x - wall.x,
-				dz = ball.z - wall.z
-			const nx = (Math.sign(dx) * Math.max(0, Math.abs(dx) - wall.halfX)) / r
-			const nz = (Math.sign(dz) * Math.max(0, Math.abs(dz) - wall.halfZ)) / r
-			const into = Math.min(0, ball.vx * nx + ball.vz * nz)
-			ball.vx -= 1.6 * into * nx
-			ball.vz -= 1.6 * into * nz
-			ball.x += nx * 1e-5
-			ball.z += nz * 1e-5
-		}
-		ball.bounced = true
-		return 'wall'
-	}
 	return {
 		block,
 		dome,
@@ -158,7 +114,7 @@ function clayWorld() {
 		backdrop() {
 			scenery = true
 		},
-		geometry: { base, forms, stonework, onFloor, floor, walk, flight },
+		geometry: { base, forms, stonework, onFloor, floor, walk },
 	}
 }
 
@@ -296,7 +252,6 @@ export function createTower() {
 	dome(pale, 22.5, 2.5, 17.44, 2.25)
 
 	return {
-		title: 'Heltborg',
 		seed: 319,
 		spawn: { x: 0, z: 34, pitch: 0.35 },
 		boxes: [],

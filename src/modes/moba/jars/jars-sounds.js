@@ -8,13 +8,54 @@ const BREAK = [
 	kept('ballHit--impact-glass-heavy-003'),
 	kept('ballHit--impact-glass-heavy-004'),
 ]
+const ARRIVE = kept('warden.tinajaBotijo.arrival--glass-heavy-002')
 const POP = kept('warden.espejo.arrival--glass-light-003')
 const CATCH = kept('loose.hit--impact-wood-medium-001')
 const THROW = kept('loose.shot--game-player-hit-throw-002')
 const SPIT = kept('loose.hit--impact-wood-light-002')
 
+// Air through a small mouth: a rising gulp, a wet burst and a hollow skin under tension.
+function puffer(kind, spatial, pitch) {
+	if (kind === 'arrive') {
+		blip({ spatial, freq: 330 * pitch, slideTo: 890 * pitch, dur: 0.13, gain: 0.15 })
+		blip({ spatial, delay: 0.075, freq: 535 * pitch, slideTo: 1210 * pitch, dur: 0.14, gain: 0.11 })
+	} else if (kind === 'windup') {
+		noise({ spatial, from: 900 * pitch, to: 4400 * pitch, attack: 0.095, dur: 0.22, gain: 0.19 })
+		blip({ spatial, freq: 645 * pitch, slideTo: 1550 * pitch, dur: 0.18, gain: 0.085 })
+		blip({
+			spatial,
+			delay: 0.085,
+			freq: 1030 * pitch,
+			slideTo: 1770 * pitch,
+			dur: 0.15,
+			gain: 0.07,
+		})
+	} else if (kind === 'spit') {
+		noise({ spatial, from: 3100 * pitch, to: 460 * pitch, dur: 0.14, gain: 0.24, q: 0.5 })
+		blip({ spatial, freq: 1140 * pitch, slideTo: 205 * pitch, dur: 0.095, gain: 0.17 })
+		blip({ spatial, delay: 0.032, freq: 550 * pitch, slideTo: 1190 * pitch, dur: 0.09, gain: 0.11 })
+	} else {
+		blip({ spatial, freq: 570 * pitch, slideTo: 105 * pitch, dur: 0.105, gain: 0.22 })
+		blip({ spatial, delay: 0.022, freq: 245 * pitch, slideTo: 510 * pitch, dur: 0.16, gain: 0.16 })
+		if (kind !== 'shatter') return
+		// The lip flaps more slowly as the last of the air escapes.
+		for (let i = 0; i < 6; i++) {
+			const freq = (460 - 59 * i) * pitch
+			blip({
+				spatial,
+				type: 'sawtooth',
+				delay: 0.065 + i * (0.025 + i * 0.003),
+				freq,
+				slideTo: freq * 0.57,
+				dur: 0.095,
+				gain: 0.081 - i * 0.008,
+			})
+		}
+	}
+}
+
 // Take a fresh bearing at the spit: Kappa may have turned since the jar drew breath.
-function warning(kind, listener, source) {
+function jarCue(kind, listener, source) {
 	let spatial
 	let pitch = 1
 	if (listener && source) {
@@ -29,10 +70,16 @@ function warning(kind, listener, source) {
 			pan: Math.max(-0.9, Math.min(0.9, (1.15 * right) / (distance || 1))),
 			gain: Math.max(0.55, 1 / (1 + distance / 30)),
 		}
-		// The same lower register on both cues marks a jar behind her, even in mono.
+		// The lower register marks a jar behind her, even in mono.
 		if (forward < 0) pitch = 0.72
 	}
-	if (kind === 'windup') {
+	if (source?.preset === 'small') return puffer(kind, spatial, pitch)
+	if (kind === 'arrive') {
+		// The rim ticks first, then the hollow belly rings as the foot meets the floor.
+		sample(ARRIVE, { spatial, gain: 0.52, rate: 1.86 * pitch })
+		blip({ spatial, delay: 0.075, freq: 350 * pitch, slideTo: 265 * pitch, dur: 0.29, gain: 0.22 })
+		blip({ spatial, delay: 0.075, freq: 835 * pitch, slideTo: 810 * pitch, dur: 0.17, gain: 0.1 })
+	} else if (kind === 'windup') {
 		blip({
 			spatial,
 			freq: 460 * pitch,
@@ -68,32 +115,34 @@ export function createJarSounds() {
 			sample(SPIT, { gain: 0.78, rate: 1.5 })
 		},
 		play(fact, listener, source) {
-			if (fact.kind === 'crack') {
+			const { kind } = fact
+			if (kind === 'shatter' && fact.precision) {
+				// A precision shot rings out above both clay and scales.
+				sample(POP, { gain: 0.95, rate: 1.55 })
+				blip({ freq: 1340, slideTo: 1290, dur: 0.31, gain: 0.17 })
+				blip({ freq: 2760, slideTo: 2680, dur: 0.16, gain: 0.085 })
+			}
+			const fishHit = source?.preset === 'small' && (kind === 'crack' || kind === 'shatter')
+			if (fishHit || kind === 'arrive' || kind === 'windup' || kind === 'spit') {
+				onBus('world', () => jarCue(kind, listener, source))
+			} else if (kind === 'crack') {
 				sample(POP, { gain: 0.55, rate: 0.7 })
 				sfx.thud(null, 5, 1.15)
-			} else if (fact.kind === 'shatter') {
-				if (fact.precision) {
-					// A high ceramic ping with a second, inharmonic partial over the falling pieces.
-					sample(POP, { gain: 0.95, rate: 1.55 })
-					blip({ freq: 1340, slideTo: 1290, dur: 0.31, gain: 0.17 })
-					blip({ freq: 2760, slideTo: 2680, dur: 0.16, gain: 0.085 })
-				}
+			} else if (kind === 'shatter') {
 				sample(BREAK[0], { gain: 1.1, rateJitter: 0.08 })
 				sample(BREAK[1 + (n++ % 2)], { gain: 0.8, rate: 0.8, rateJitter: 0.1 })
-			} else if (fact.kind === 'pop') {
+			} else if (kind === 'pop') {
 				blip({ freq: 820, slideTo: 120, dur: 0.085, gain: 0.3 })
 				sample(POP, { gain: 0.65, rate: 1.6 })
-			} else if (fact.kind === 'catch') {
+			} else if (kind === 'catch') {
 				sfx.thud(null, 7, 1.4)
 				sample(CATCH, { gain: 0.9, rateJitter: 0.05 })
-			} else if (fact.kind === 'throw') sample(THROW, { gain: 0.8, rateJitter: 0.06 })
-			else if (fact.kind === 'windup' || fact.kind === 'spit')
-				onBus('world', () => warning(fact.kind, listener, source))
-			else if (fact.kind === 'knock') sfx.hit()
-			else if (fact.kind === 'bounce' && fact.hard) sfx.thud(null, 4, 0.6)
-			else if (fact.kind === 'won') sfx.win()
-			else if (fact.kind === 'lost') sfx.fall()
-			else if (fact.kind === 'grab') sfx.whoosh(null, 0.32)
+			} else if (kind === 'throw') sample(THROW, { gain: 0.8, rateJitter: 0.06 })
+			else if (kind === 'knock') sfx.hit()
+			else if (kind === 'bounce' && fact.hard) sfx.thud(null, 4, 0.6)
+			else if (kind === 'won') sfx.win()
+			else if (kind === 'lost') sfx.fall()
+			else if (kind === 'grab') sfx.whoosh(null, 0.32)
 		},
 	}
 }

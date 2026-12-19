@@ -1,6 +1,6 @@
 // The address bar follows the screen: one present-phase system writes the URL that reopens it.
 // Splash is `/`, a lobby `/?mode=moba&map&hero&bots`, a match adds `play`, a room is `/CODE`, dodgeball `?mode=dodgeball`.
-// Leaving the splash or the Tempo index pushes an entry. Advancing a level replaces the current one.
+// Leaving the splash pushes an entry. Advancing a level replaces the current one.
 // `route(url)` is main.js's boot routing, rerun when Back or Forward lands on another screen.
 
 // Dev and look switches outlive every screen; match switches only outlive lobby and match.
@@ -26,14 +26,12 @@ export function addressFor({ mode, screen, setup, room, level, editing }, from) 
 			if (from.searchParams.has(key)) url.searchParams.set(key, from.searchParams.get(key))
 	}
 	if (room) url.pathname = `/${room}`
-	else if (mode === 'tempo') url.searchParams.set('mode', 'tempo')
 	else if (mode === 'jars') {
 		url.searchParams.set('mode', 'jars')
-		if (from.searchParams.has('tower')) keep(['tower', 'biome', 'range'])
-		else if (level === undefined) keep(['level'])
+		if (level === undefined) keep(['level', 'tower'])
 		else if (level) url.searchParams.set('level', String(level))
 		if (editing) url.searchParams.set('editor', '')
-		keep(['lens'])
+		keep(['lens', 'biome', 'range'])
 	} else if (mode === 'dodgeball') {
 		url.searchParams.set('mode', 'dodgeball')
 		keep(KEEP_IN_DODGEBALL)
@@ -84,11 +82,8 @@ export function followScreen(app, route) {
 		const left = lastMode === 'moba-front' && mode !== 'moba-front'
 		lastMode = mode
 		if (href !== location.href) {
-			if (left) history.pushState({ fromSplash: true }, '', href)
-			else if (
-				(mode === 'moba-front' && history.state?.fromSplash) ||
-				(mode === 'tempo' && history.state?.fromTempo)
-			) {
+			if (left && !history.state?.fromSplash) history.pushState({ fromSplash: true }, '', href)
+			else if (mode === 'moba-front' && history.state?.fromSplash) {
 				// Step back to the menu we pushed from rather than stacking a duplicate.
 				backing = true
 				history.back()

@@ -1,6 +1,6 @@
 # Dodgethis
 
-Dodgeball, the MOBA and Tempo share one web game engine.
+Dodgeball, the MOBA and the first-person campaign share one web game engine.
 
 - Four words (glossary in `docs/extending.md`): core is the engine (`src/core/`); a mode is a game you can play (`src/modes/dodgeball`, `src/modes/moba`); a mod is a piece dropped into a mode (hero, ability, map, mechanic, or a dungeon encounter: a folder with `<id>.js`, `<id>-view.js`, `<id>-tune.js`); online is networking (`src/online/`)
 - Core imports only core; modes and online import core; nothing imports sideways
@@ -14,7 +14,7 @@ Dodgeball, the MOBA and Tempo share one web game engine.
 
 - Screens: `/` home (splash) → lobby → match, plus paused and result. For `dt.screen()` on production, open with `?debug` or press Backquote. When measuring ordinary startup, wait for the visible screen.
 - `?mode=moba|dodgeball`, `&play` skips the lobby, `&map=overthrow|flagfall`, `&hero=ibis`
-- Tempo (`src/modes/moba/jars/`): `?mode=tempo` opens the menu, `?mode=jars&level=1` starts the campaign. Replace `&level=1` with `&editor` or `&tower`; add `&range` to the tower for practice.
+- Campaign, Freeplay and Editor (`src/modes/moba/jars/`) open from home. `?mode=jars&level=1` starts the campaign; level 11 is the tower (`&range` for practice). `?mode=jars` opens Freeplay, `?mode=jars&editor` opens the editor.
 - `&bots=easy|normal|hard`, `&seed=2`, `&debug` for the panel, `&bots-only`, `&fog=0`, `&replay=<tape>`
 - `/CODE` joins an online room
 - Direct Altamesa play currently starts with one bot; check `sim.bots.brains.length` and add the requested party before profiling a four-bot fight.

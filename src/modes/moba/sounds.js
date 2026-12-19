@@ -75,6 +75,6 @@ function play(audio, own, id, point = null, gain = 1, ...extra) {
 		else if (use.recipe) {
 			const recipe = use.recipe()
 			audio.blip({ ...recipe, gain: recipe.gain * gain, point })
-		} else use.play?.(audio, point, gain)
+		} else use.play?.(audio, point, gain, ...extra)
 	})
 }

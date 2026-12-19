@@ -168,6 +168,24 @@ export const tune = {
 		// mesa's terracotta.
 		light: { overthrow: 'day', flagfall: 'night', altamesa: 'mesa', bonus: 'day' },
 	},
+	// Home is a small instrument: each control holds one note, in semitones above `root` (D4, the
+	// theme's key). Play is the root, the levels climb `scale` (D major pentatonic) a step each,
+	// Freeplay and Editor sit just under Play (A3, B3) and Other games on the G below, the one
+	// note outside the scale, which falls home to D when the cursor wraps to Play. Each note is a
+	// soft bar: a sine with a `tick` (a partial `ratio` times up, `dur` s, `gain` of the note) for
+	// the mallet; `tilt` quietens the high notes.
+	note: {
+		root: 293.66,
+		scale: [0, 2, 4, 7, 9],
+		play: 0,
+		tools: [-5, -3],
+		other: -7,
+		music: 28,
+		dur: 0.26,
+		gain: 0.045,
+		tilt: 0.35,
+		tick: { ratio: 4, dur: 0.04, gain: 0.22 },
+	},
 	move: { freq: 880, slideTo: 1175, dur: 0.045, gain: 0.03, type: 'square' },
 	enter: { frequencies: [392, 587.33], gap: 0.06, dur: 0.3, gain: 0.05, type: 'triangle' },
 	deny: { freq: 116.54, slideTo: 98, dur: 0.16, gain: 0.06, type: 'square', shake: 0.24 },

@@ -12,10 +12,10 @@ import T from './jars-tune.js'
 import levels from './jars-levels.json'
 import { createCourt, createTower } from './tower.js'
 import { towerPalette } from './tower-light.js'
-import { rememberLevel } from './tempo-menu.js'
+import { rememberLevel, towerLevel } from './campaign.js'
 import { openJarEditor } from './jars-editor.js'
 
-// Tempo: ?mode=jars opens freeplay; &level=1 starts the first puzzle.
+// ?mode=jars opens freeplay; &level=1 starts the first puzzle.
 // Time moves when Kappa does. Win or lose, the round replays at true speed
 // from behind her. One button: catch what is near, throw what is held. R starts over at any moment.
 
@@ -46,7 +46,10 @@ export function jarsMode(app, map) {
 		scheme: 'direct',
 		start(run, { options }) {
 			const params = new URLSearchParams(location.search)
-			const tower = params.has('tower') ? createTower() : null
+			const requested = params.has('tower') ? towerLevel : Number(params.get('level'))
+			let level =
+				options.level ?? (levels[requested - 1] || requested === towerLevel ? requested : 0)
+			const tower = level === towerLevel ? createTower() : null
 			if (tower) tower.range = params.has('range')
 			function toggleRange() {
 				// Use a fresh run in both directions: targets, marks and the held ball all belong to it.
@@ -60,7 +63,7 @@ export function jarsMode(app, map) {
 			}
 			restyle()
 			const canvas = document.querySelector('.app')
-			const back = () => app.modes.start('tempo')
+			const back = () => app.modes.start('moba-front')
 			const hud = createJarHud(run.signal, {
 				onBack: back,
 				onConfirm: confirmCard,
@@ -71,13 +74,13 @@ export function jarsMode(app, map) {
 			run.signal.addEventListener('abort', () => app.setPalette({}))
 			app.audio.setMusicScene('lobby')
 			const sounds = createJarSounds()
-			const requested = tower ? 0 : Number(params.get('level'))
-			let level = levels[requested - 1] ? requested : 0
-			let ceramic, onFloor, obstacles
+			let ceramic, onFloor, obstacles, view
 			function loadWorld() {
+				view?.dispose()
 				ceramic = tower ?? createCourt(level)
 				const palette = ceramic ? towerPalette : matchRecipe(T.map).palette
 				app.setPalette({ ...palette, glow: look.glow, lens: hud.lens })
+				view = createJarView(app.scene, ceramic)
 				if (ceramic) {
 					onFloor = ceramic.onFloor
 					obstacles = ceramic.stonework
@@ -101,13 +104,13 @@ export function jarsMode(app, map) {
 				]
 			}
 			loadWorld()
-			let encounter, view, camera
+			let encounter, camera
 			let closeEditor = null
 			let sim, frames, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
 			let turn, turnSpeed, knock, rimHold, stairOffset
 			let holdingJump = false
 			let beckoning = false
-			let active = false // keyboard play needs no pointer lock
+			let active = !!options.level // keyboard play needs no pointer lock
 			const arrows = new Set()
 			let turnAge = 0
 			const chase = { yaw: 0, eye: new THREE.Vector3(), target: new THREE.Vector3(), fov: 62 }
@@ -126,10 +129,9 @@ export function jarsMode(app, map) {
 			function begin(layout = encounter) {
 				sim = createJarSim(forSim(layout), obstacles, onFloor)
 				if (layout !== encounter) {
-					if (level && layout === levels[level - 1]) rememberLevel(level)
-					view?.dispose()
+					if (level && !tower?.range) rememberLevel(level)
 					encounter = layout
-					view = createJarView(app.scene, layout.boxes, layout.zones, ceramic)
+					view.setLayout(layout)
 				}
 				camera = view.firstPersonCamera()
 				if (phase === 'done') active = true
@@ -150,8 +152,8 @@ export function jarsMode(app, map) {
 				app.intents.drain('local')
 			}
 			if (tower) {
-				const { title, seed, spawn, jars, boxes, zones } = tower
-				const initial = { title, seed, spawn, jars, boxes, zones }
+				const { seed, spawn, jars, boxes, zones } = tower
+				const initial = { title: String(level), seed, spawn, jars, boxes, zones }
 				begin(tower.range ? initial : (options.towerDraft ?? initial))
 			} else begin(levels[level - 1] ?? freeplay())
 
@@ -164,7 +166,9 @@ export function jarsMode(app, map) {
 				if (locked()) document.exitPointerLock()
 			}
 			// Only a win in the numbered sequence advances. R always reuses this very layout.
-			const hasNext = () => level > 0 && level < levels.length && sim.over === 'won'
+			const hasNext = () => level > 0 && level < towerLevel && sim.over === 'won'
+			const finished = () =>
+				phase === 'done' && level === towerLevel && !tower.range && sim.over === 'won'
 			function edit() {
 				if (tower?.range || closeEditor) return
 				pause()
@@ -176,12 +180,13 @@ export function jarsMode(app, map) {
 					tower: ceramic,
 					obstacles,
 					preview: (draft) => previewEncounter(forSim(draft), obstacles, onFloor),
-					onPlay(edited) {
+					onPlay(edited, paused = false) {
 						closeEditor()
 						closeEditor = null
 						hud.hide(false)
 						run.intents.cancel('local')
 						begin(edited)
+						if (paused) return pause()
 						active = true
 						canvas.requestPointerLock?.()?.catch?.(() => {})
 					},
@@ -190,19 +195,21 @@ export function jarsMode(app, map) {
 			run.intents.suspend(() => !!closeEditor)
 			if (params.has('editor')) edit()
 			function act() {
-				if (closeEditor) return
+				if (closeEditor || finished()) return
 				if (phase === 'replay') return skip()
 				if (phase === 'done') {
 					if (!hasNext()) return begin()
+					// A fresh run releases the mesa and gives the tower its own practice controls.
+					if (level + 1 === towerLevel)
+						return app.modes.start('jars', { options: { level: towerLevel } })
 					level++
-					// Once we reach the mesa, the remaining puzzles share it until the run ends.
 					if (ceramic) loadWorld()
 					return begin(levels[level - 1])
 				}
 				if (phase !== 'play') return
 				beckoning = false
 				const did = sim.click(bob(), performance.now() / 1000)
-				if (did) burst = T.burst
+				if (did) burst = Math.max(burst, did === 'grab' ? T.grabBurst : T.burst)
 				if (did === 'throw') app.camera.kick(0.35)
 			}
 			function skip() {
@@ -213,7 +220,7 @@ export function jarsMode(app, map) {
 			}
 			// Enter needs no pointer lock. A click on the paper works like a click on the canvas.
 			function confirmCard(mouse) {
-				if (closeEditor || (phase !== 'done' && (phase !== 'play' || active))) return
+				if (closeEditor || finished() || (phase !== 'done' && (phase !== 'play' || active))) return
 				if (mouse && !locked()) canvas.requestPointerLock?.()?.catch?.(() => {})
 				if (phase === 'done') act()
 				else active = true
@@ -243,6 +250,15 @@ export function jarsMode(app, map) {
 			}
 			const onKey = (e) => {
 				if (closeEditor || e.ctrlKey || e.metaKey || e.altKey) return
+				// The last page owns focus. Let its buttons handle Enter and Space, not the court.
+				if (finished()) {
+					e.stopPropagation()
+					if (e.isComposing || e.defaultPrevented) return
+					if (e.repeat) return e.preventDefault()
+					if (e.code === 'KeyE') edit()
+					else if (e.code === 'KeyR') begin()
+					return
+				}
 				// Leave native controls their defaults without passing movement keys to the game.
 				if (
 					e.target?.closest?.(
@@ -346,7 +362,7 @@ export function jarsMode(app, map) {
 			}
 
 			// Only the live knockout cuts away from the court's regular sounds and marks.
-			function tellUpTo(t) {
+			function tellUpTo(t, { silent = false } = {}) {
 				while (told < sim.facts.length && sim.facts[told].t <= t) {
 					const fact = sim.facts[told++]
 					if (fact.kind === 'knock' && phase === 'play') {
@@ -363,7 +379,15 @@ export function jarsMode(app, map) {
 						}
 						continue
 					}
+					if (phase === 'play' && fact.kind === 'catch' && fact.closing) burst = T.burst
 					view.tell(fact, phase === 'play')
+					if (fact.kind === 'shatter') {
+						if (fact.precision && phase === 'play') rimHold = T.rimHold
+						app.camera.shake(phase === 'play' ? 0.5 : 0.3)
+					}
+					if (fact.kind === 'knock') app.camera.shake(0.6)
+					if (silent || (phase !== 'play' && ['crack', 'shatter', 'won'].includes(fact.kind)))
+						continue
 					// A replay hears each cue from Kappa's ears, not the chase camera.
 					const recorded = phase === 'replay' ? frameAt(fact.t) : null
 					const listener = recorded
@@ -374,12 +398,8 @@ export function jarsMode(app, map) {
 						const jar = sim.jars[fact.jar]
 						source = { x: recorded ? recorded.jars[fact.jar][3] : jar.x, z: jar.z }
 					}
-					if (fact.kind !== 'won' || phase === 'play') sounds.play(fact, listener, source)
-					if (fact.kind === 'shatter') {
-						if (fact.precision && phase === 'play') rimHold = T.rimHold
-						app.camera.shake(phase === 'play' ? 0.5 : 0.3)
-					}
-					if (fact.kind === 'knock') app.camera.shake(0.6)
+					if (source && fact.jar !== undefined) source.preset = sim.jars[fact.jar]?.preset
+					sounds.play(fact, listener, source)
 				}
 			}
 
@@ -470,7 +490,7 @@ export function jarsMode(app, map) {
 			function frameAt(t) {
 				let lo = 0,
 					hi = frames.length - 1
-				if (t >= frames[hi].t) return frames[hi]
+				if (t >= frames[hi].t) return { ...frames[hi], t }
 				while (hi - lo > 1) {
 					const mid = (lo + hi) >> 1
 					if (frames[mid].t <= t) lo = mid
@@ -579,7 +599,7 @@ export function jarsMode(app, map) {
 					if (replayTime >= replayEnd) {
 						if (phase === 'replay') {
 							// Skipping lands on the end: tell everything at once so the court shows how it finished.
-							tellUpTo(Infinity)
+							tellUpTo(Infinity, { silent: replayTime === Infinity })
 							phase = 'done'
 							pause()
 						}
@@ -609,20 +629,23 @@ export function jarsMode(app, map) {
 				if (!ceramic) map.update(dt)
 				app.camera.update(dt)
 				if (knock) app.camera.view.rotateZ(camera.roll)
-				let title, action
+				let title, action, finalTime
 				if (phase === 'play' && !active) {
-					title = level ? `${level} · ${encounter.title}` : encounter.title
+					title = encounter.title
 					action = frames.length > 1 ? 'Resume' : 'Play'
+				} else if (finished()) {
+					finalTime = `${sim.endedAt.toFixed(1)} s`
 				} else if (phase === 'done') {
 					const count = sim.jars.length
 					const result =
 						sim.over === 'won' ? `${count} ${count === 1 ? 'jar' : 'jars'}` : 'Kappa is out'
 					title = `${result} · ${(sim.endedAt ?? sim.t).toFixed(1)} s`
-					action = hasNext() ? `Next: ${levels[level].title}` : 'Retry'
+					action = hasNext() ? `Next: ${level + 1}` : 'Retry'
 				}
 				hud.update({
 					title,
 					action,
+					finalTime,
 					knocked: !!knock,
 					impact: knock?.age < T.impact,
 					aim: sim.player.held !== null ? 'held' : catchable ? 'catch' : 'idle',
