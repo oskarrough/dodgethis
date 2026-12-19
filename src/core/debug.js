@@ -1,4 +1,3 @@
-import { createTuner } from './tuner.js'
 import { createRegistry } from './registry.js'
 import { tune } from './tune.js'
 
@@ -64,18 +63,50 @@ export function createCombatLog(selector = '.combat', max = 12) {
 	return { push }
 }
 
+function hasSavedTunerValues() {
+	try {
+		const raw = localStorage.getItem('dt-tuner') ?? localStorage.getItem('dt-desk')
+		const values = raw && JSON.parse(raw)?.values
+		return !!values && Object.keys(values).length > 0
+	} catch {
+		return false
+	}
+}
+
 // The panel behind app.debug: the Tuner over a registry of tune sections. A tune path mirrors the
 // tune object, so `bots/easy` is tune.bots.easy; `engine/…` holds src/core's own. Cheats are buttons
 // in "cheats". Every value in a section reaches the Tuner; a section's builder adds hand-made controls.
+// The Tuner UI loads lazily when opened (or immediately if saved local overrides exist).
 export function createDebugPanel() {
 	const registry = createRegistry()
-	const tuner = createTuner(registry)
+	let tuner = null
+	let loading = null
+	let visible = false
+	let inert = false
+	function ensureTuner() {
+		if (tuner) return Promise.resolve(tuner)
+		loading ??= import('./tuner.js')
+			.then(({ createTuner }) => {
+				tuner = createTuner(registry)
+				tuner.setInert(inert)
+				tuner.show(visible)
+				tuner.refresh()
+				return tuner
+			})
+			.catch((error) => {
+				loading = null
+				log.error('tuner load failed', String(error))
+				return null
+			})
+		return loading
+	}
+	if (hasSavedTunerValues()) ensureTuner()
 	const adding = (...args) => {
 		const remove = registry.add(...args)
-		tuner.refresh()
+		tuner?.refresh()
 		return () => {
 			remove()
-			tuner.refresh()
+			tuner?.refresh()
 		}
 	}
 	return {
@@ -86,8 +117,18 @@ export function createDebugPanel() {
 		},
 		cheat: (label, fn) => adding('cheats', {}, {}, (f) => f.add({ [label]: fn }, label)),
 		// Backquote opens and hides the tuner.
-		show: () => tuner.show(true),
-		hide: () => tuner.show(false),
-		setInert: (inert) => tuner.setInert(inert),
+		show() {
+			visible = true
+			if (tuner) tuner.show(true)
+			else ensureTuner()
+		},
+		hide() {
+			visible = false
+			tuner?.show(false)
+		},
+		setInert(value) {
+			inert = value
+			tuner?.setInert(value)
+		},
 	}
 }

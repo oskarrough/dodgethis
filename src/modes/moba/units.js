@@ -1,4 +1,5 @@
 import { units as modUnits } from './all-tunes.js'
+import { frontUnits } from './front/units.js'
 
 // A field declares its dimension once. Exact dotted suffixes beat bare names;
 // a block declaration is a default only when no field declaration matches.
@@ -240,43 +241,8 @@ export const tuneUnits = {
 	'juice.shakeTaken': 'm',
 	'juice.shakeTakedown': 'm',
 
-	// Splash controls use pixels and screen fractions, not world metres.
-	'front.skyFade': 's',
-	'front.loading.preview': 's',
-	'front.loading.creep': 'fraction',
-	'front.loading.line': 'fraction',
-	'front.loading.pastel': 'fraction',
-	'front.loading.riseEnd': 'fraction',
-	'front.loading.pitchEnd': 'fraction',
-	'front.loading.uiFadeEnd': 'fraction',
-	'front.loading.fitMargin': 'multiplier',
-	'front.loading.arcHeight': 'height m',
-	'front.loading.back': 'm',
-	'front.loading.targetY': 'height m',
-	'front.shot.ease': 'multiplier',
-	'front.shot.depth': 'multiplier',
-	'front.shot.splash.lift': 'px',
-	'front.shot.lobby.lift': 'px',
-	'front.shot.apex.lift': 'px',
-	'front.shot.splash.zoom': 'multiplier',
-	'front.shot.lobby.zoom': 'multiplier',
-	'front.shot.apex.zoom': 'multiplier',
-	'front.parallax.depth': 'fraction',
-	'front.parallax.settle': 'px',
-	'front.tile.snap': 's',
-	'front.tile.press': 's',
-	'front.tile.lift': 'px',
-	'front.tile.tilt': 'deg',
-	'front.tile.wash': 'fraction',
-	'front.tile.drop': 's',
-	'front.tile.pop': 's',
-	'front.skin.line': 'px',
-	'front.skin.shadow': 'px',
-	'front.skin.ring': 'px',
-	'front.skin.cut': 'px',
-	'front.mist.period': 's',
-	'front.dusk.amount': 'fraction',
-	'front.deny.shake': 's',
+	// Splash controls use pixels and screen fractions, not world metres (front/units.js).
+	...frontUnits,
 }
 
 // No patterns or name guessing: try exact suffixes, longest first, then block defaults.

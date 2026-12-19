@@ -2,7 +2,7 @@
 import { HEROES } from './heroes.js'
 import { ABILITIES, abilityOf } from './ability.js'
 import { tune } from './tune.js'
-import { tune as frontTune } from './front/tune.js'
+import { frontUses } from './front/sounds.js'
 
 // The sound table (docs/sound.md): every use the game makes a sound for, by source. The game plays a use by id
 // (`playUse` in sounds.js), the sound board (pages/sound/) auditions and swaps it, and `facts` says which uses each
@@ -135,58 +135,7 @@ export const uses = {
 	'ui.menuOpen': use('Menus', 'A menu opens', 'menuOpen'),
 	'ui.menuClose': use('Menus', 'A menu closes', 'menuClose'),
 
-	'splash.move': synth(
-		'Splash and descent',
-		'The cursor moves between map tiles',
-		() => frontTune.move,
-	),
-	'splash.note': {
-		source: 'Splash and descent',
-		about: 'The cursor lands on a Home control (its own note)',
-		play: (audio, point, gain, step = 0) => {
-			const { root, dur, tilt, tick } = frontTune.note
-			const freq = root * 2 ** (step / 12)
-			const level = frontTune.note.gain * gain * (root / freq) ** tilt
-			audio.blip({ freq, dur, gain: level, point })
-			audio.blip({ freq: freq * tick.ratio, dur: tick.dur, gain: level * tick.gain, point })
-		},
-	},
-	'splash.enter': {
-		source: 'Splash and descent',
-		about: 'A map tile is chosen (two notes)',
-		play: (audio, point, gain) =>
-			frontTune.enter.frequencies.forEach((freq, i) =>
-				audio.blip({
-					...frontTune.enter,
-					freq,
-					gain: frontTune.enter.gain * gain,
-					delay: i * frontTune.enter.gap,
-					point,
-				}),
-			),
-	},
-	'splash.deny': synth('Splash and descent', 'A locked tile is chosen', () => frontTune.deny),
-	'splash.mode': use('Splash and descent', 'Another mode starts from the splash', 'switch'),
-	'descent.back': synth('Splash and descent', 'Back out of the descent', () => ({
-		...frontTune.back,
-		type: 'sine',
-	})),
-	'descent.drop': synth('Splash and descent', 'The crane lets go', () => frontTune.loading.drop),
-	'descent.arrival': synth(
-		'Splash and descent',
-		'You land in the match',
-		() => frontTune.loading.arrival,
-	),
-
-	'lobby.start': synth(
-		'Lobby',
-		'The lobby hands over to the descent',
-		() => frontTune.loading.skip,
-	),
-	'lobby.back': synth('Lobby', 'Back out of the lobby', () => ({
-		...frontTune.back,
-		type: 'sine',
-	})),
+	...frontUses,
 	'lobby.pick': synth('Lobby', 'You pick a hero', () => tune.lobby.pick.sound),
 	'lobby.botAdd': use('Lobby', 'A bot takes an empty seat', 'switch'),
 	'lobby.botRemove': use('Lobby', 'A bot leaves its seat', 'press'),

@@ -3,6 +3,12 @@
 // Leaving the splash pushes an entry. Advancing a level replaces the current one.
 // `route(url)` is main.js's boot routing, rerun when Back or Forward lands on another screen.
 
+// A room link is the bare code as the path: dodgethis.0sk.ar/ABCDE.
+export function roomCode(pathname) {
+	const match = /^\/([A-HJ-NP-Z2-9]{5})\/?$/i.exec(pathname)
+	return match ? match[1].toUpperCase() : null
+}
+
 // Dev and look switches outlive every screen; match switches only outlive lobby and match.
 const KEEP = ['debug', 'skin', 'fonts']
 const KEEP_IN_MATCH = ['seed', 'edgePan', 'bots-only', 'lobby']
@@ -52,16 +58,24 @@ export function addressFor({ mode, screen, setup, room, level, editing }, from) 
 export function followScreen(app, route) {
 	let lastMode = null
 	let backing = false
+	let routing = 0
 	// What the last address was built from; a frame that changes none of it builds nothing.
 	let seenMode, seenScreen, seenRoom, seenMap, seenHero, seenBots, seenLevel, seenEditing, seenHref
-	window.addEventListener('popstate', () => {
-		backing = false
-		route(new URL(location.href))
-	})
+	window.addEventListener(
+		'popstate',
+		() => {
+			backing = false
+			const token = ++routing
+			Promise.resolve(route(new URL(location.href))).finally(() => {
+				if (routing === token) routing = 0
+			})
+		},
+		{ signal: app.signal },
+	)
 	app.system('present', () => {
 		const mode = app.modes.active
 		// A replay is opened by its own link and never writes one.
-		if (!mode || mode === 'moba-replay' || backing) return
+		if (!mode || mode === 'moba-replay' || backing || routing) return
 		const game = app.debug.game
 		const { screen, room } = game
 		const { level, editing } = game.jars ?? {}

@@ -1,4 +1,4 @@
-import { playUse } from '../sounds.js'
+import { playUse } from './sounds.js'
 import { createControls } from './controls.js'
 import { applySkin, paintedCard, paintedEdge, paintedWash } from './skin.js'
 import { tune } from './tune.js'

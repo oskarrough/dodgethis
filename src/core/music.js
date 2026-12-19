@@ -1,6 +1,24 @@
-import { compile } from './jukebox/score.js'
-import { createSynth } from './jukebox/synth.js'
-import { AHEAD, feed, join } from './jukebox/player.js'
+// Jukebox synth and score parser load lazily on the first song playback, keeping initial startup light.
+let jukeboxModule = null
+function loadJukebox() {
+	jukeboxModule ??= Promise.all([
+		import('./jukebox/score.js'),
+		import('./jukebox/synth.js'),
+		import('./jukebox/player.js'),
+	])
+		.then(([score, synth, player]) => ({
+			compile: score.compile,
+			createSynth: synth.createSynth,
+			AHEAD: player.AHEAD,
+			feed: player.feed,
+			join: player.join,
+		}))
+		.catch((err) => {
+			jukeboxModule = null
+			throw err
+		})
+	return jukeboxModule
+}
 
 // A short Web Audio lookahead keeps the beat steady; a delayed tick skips missed notes.
 const PROFILES = {
@@ -100,9 +118,8 @@ export function createMusic(
 	function load(file) {
 		let p = loaded.get(file)
 		if (!p) {
-			p = fetch(`/music/${file}.song`)
-				.then((r) => r.text())
-				.then(compile)
+			p = Promise.all([fetch(`/music/${file}.song`).then((r) => r.text()), loadJukebox()])
+				.then(([text, engine]) => ({ compiled: engine.compile(text), engine }))
 				.catch((err) => {
 					loaded.delete(file)
 					throw err
@@ -115,7 +132,7 @@ export function createMusic(
 	function startSong(file) {
 		const ask = ++wanted
 		load(file)
-			.then((compiled) => {
+			.then(({ compiled, engine: { createSynth, AHEAD, feed, join } }) => {
 				if (ask !== wanted || !enabled) return
 				if (!jukebox) {
 					const level = context.createGain()

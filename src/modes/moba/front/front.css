@@ -236,22 +236,106 @@
 	top: 50%;
 	translate: calc(-1 * var(--impact-x)) -50%;
 	transform-origin: var(--impact-x) 50%;
-	/* Reveal immediately on movement, return to the original print only after settling. */
+}
+@media (max-aspect-ratio: 4/5) {
+	.front-impact {
+		/* The point in the desktop frame under the portrait print's 50% 44% anchor. */
+		left: 50%;
+		top: 44%;
+		translate: -1265px -680.4px;
+		transform-origin: 1265px 680.4px;
+	}
+}
+.front-depth {
 	visibility: hidden;
 	transition: visibility 320ms;
 }
-.front-impact.shifted {
+.front-depth.shifted {
 	visibility: visible;
 }
-.front-impact > div {
+.front-depth > div {
 	position: absolute;
 	transform: translate(calc(var(--pan) * var(--travel)), calc(var(--lift) * var(--travel) * 0.7))
 		rotate(calc((var(--pan) - var(--lift) * 0.3) * var(--turn)));
 	transition: transform 320ms ease-out;
 }
 @starting-style {
-	.front-impact > div {
+	.front-depth > div {
 		transform: none;
+	}
+}
+.front-orb {
+	position: absolute;
+	left: 990px;
+	top: 467px;
+	width: 192px;
+	height: 192px;
+	border-radius: 50%;
+	transform: translate(calc(var(--pan) * 38px), calc(var(--lift) * 26.6px));
+	transition: transform 320ms ease-out;
+	touch-action: none;
+	cursor: grab;
+}
+.front-orb.ready {
+	pointer-events: auto;
+}
+.front-orb:active {
+	cursor: grabbing;
+}
+.front-gold {
+	display: none;
+	position: absolute;
+	left: -16px;
+	top: -17px;
+	width: 224px;
+	height: 224px;
+	pointer-events: none;
+}
+.front-orb.loose {
+	transform: none;
+	transition: none;
+}
+.front-orb.loose .front-gold {
+	display: block;
+}
+.front-rewind {
+	display: none;
+	position: absolute;
+	left: 700px;
+	top: 0;
+	width: 1040px;
+	height: 1080px;
+	background-size: 600% 400%;
+	background-repeat: no-repeat;
+}
+.rewinding .front-depth {
+	display: none;
+}
+.rewinding .front-rewind {
+	display: block;
+}
+.front-rewind.whole::after {
+	content: '';
+	position: absolute;
+	left: 752px;
+	top: 435px;
+	width: 66px;
+	height: 104px;
+	background: #fffce7;
+	border-radius: 50%;
+	filter: blur(26px);
+	opacity: 0;
+	animation: glaze 480ms ease-out;
+}
+@keyframes glaze {
+	0% {
+		transform: translate(-45px, 30px);
+	}
+	38% {
+		opacity: 0.6;
+	}
+	100% {
+		transform: translate(35px, -20px);
 	}
 }
 .front-home .front-chrome {
@@ -300,34 +384,29 @@
 	transform: scale(0.96);
 }
 .front-home .front-play {
-	display: flex;
-	align-items: center;
-	gap: 0.35em;
-	font: 400 clamp(36px, min(5vw, 9vh), 86px) / 1 var(--action-font);
-}
-.front-play svg {
-	width: 0.68em;
+	font: 400 clamp(30px, min(3.65vw, 7vh), 64px) / 1 var(--action-font);
 }
 .front-start ol {
 	list-style: none;
 	display: grid;
 	grid-auto-flow: column;
 	grid-auto-columns: minmax(0, 1fr);
-	width: min(39vw, 620px);
+	width: min(43vw, 820px);
 	margin: 0 0 0 -0.5em;
 	padding: 0;
 }
 .front-start li button {
 	width: 100%;
 	position: relative;
-	font: 400 clamp(18px, 1.85vw, 34px) / 1 var(--number-font);
+	height: 1.5em;
+	font: 400 clamp(19px, 2.45vw, 46px) / 1 var(--number-font);
 }
 .front-start [aria-current='step']::after {
 	content: '';
 	position: absolute;
 	inset: 0;
 	margin: auto;
-	width: min(110%, 2em);
+	width: min(110%, 1.7em);
 	background: center / contain no-repeat
 		url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 68 62'><path fill='none' stroke='%23ffbf46' stroke-width='2.6' stroke-linecap='round' d='M46 7C22 3 4 17 4 34C4 52 24 60 43 54C71 45 68 14 48 9Q32 4 17 15'/></svg>");
 }
@@ -352,6 +431,10 @@
 	.front-start ol {
 		grid-auto-flow: row;
 		grid-template-columns: repeat(6, 1fr);
+		width: min(38vw, 560px);
+	}
+	.front-start li button {
+		font-size: clamp(24px, 3.5vw, 46px);
 	}
 }
 @media (max-aspect-ratio: 4/5) {
@@ -376,7 +459,7 @@
 		margin-bottom: max(8vh, 58px);
 	}
 	.front-start ol {
-		width: min(94vw, 550px);
+		width: min(96vw, 690px);
 		grid-auto-flow: column;
 		grid-template-columns: none;
 		margin: 0;
@@ -386,7 +469,10 @@
 		bottom: 1.4vh;
 	}
 	.front-home .front-play {
-		font-size: min(11vw, 7vh);
+		font-size: min(9vw, 5.5vh);
+	}
+	.front-start li button {
+		font-size: min(5.35vw, 38px);
 	}
 }
 @media (max-height: 510px) and (orientation: landscape) {
@@ -399,6 +485,9 @@
 	}
 	.front-start ol {
 		width: 43vw;
+	}
+	.front-start li button {
+		font-size: max(16px, 2.5vw);
 	}
 	.front-home .front-other {
 		bottom: 1vh;

@@ -1,5 +1,3 @@
-import * as THREE from 'three'
-
 // Render interpolation (docs/extending.md, "Modes"): the simulation runs at 60 Hz, the screen at whatever it likes.
 // After every step `capture()` records each object's sim pose; `pose(alpha)` then places the rendered object between the last two.
 export function createSmoother() {
@@ -19,12 +17,15 @@ export function createSmoother() {
 			entry.fresh = false
 		}
 	}
-	const sample = () => ({ position: new THREE.Vector3(), quaternion: new THREE.Quaternion() })
 
 	return {
 		// `read()` returns the sim pose ({ position, quaternion }, e.g. an unrendered Object3D). Returns the removal.
 		add(object, read) {
 			if (entries.has(object)) throw new Error('Object is already smoothed')
+			const sample = () => ({
+				position: object.position.clone(),
+				quaternion: object.quaternion.clone(),
+			})
 			const entry = { object, read, prev: sample(), curr: sample(), fresh: true }
 			entries.set(object, entry)
 			return () => entries.get(object) === entry && entries.delete(object)

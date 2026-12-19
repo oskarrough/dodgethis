@@ -12,7 +12,11 @@ const EVENTS = ['present', 'menu', 'blur', 'session']
 // `services` become fields on app (scene, world, camera, input, audio, overlay, …); `services.debug.panel` renders the debug GUI.
 // `services.device` is the local player's hardware: `sample(scheme)` returns this frame's sample and `reset()` forgets held keys.
 export function createApp(services = {}) {
-	const { debug: debugServices = {}, device = null, ...fields } = services
+	const debugServices = services.debug ?? {}
+	const device = services.device ?? null
+	const fieldDescriptors = Object.getOwnPropertyDescriptors(services)
+	delete fieldDescriptors.debug
+	delete fieldDescriptors.device
 	const panel = debugServices.panel ?? null
 	const root = new AbortController()
 	const systems = Object.fromEntries(PHASES.map((p) => [p, []]))
@@ -138,176 +142,178 @@ export function createApp(services = {}) {
 
 	// Everything registered through a scope's api is removed when its signal aborts.
 	function scope(signal) {
-		const api = {
-			...fields,
-			// Scoped hooks into two services: the mode's right-stick aim, and its camera framing.
-			...(fields.input && {
-				input: {
-					...fields.input,
-					// `fn(dir, magnitude, slot) → point`: how the pad's right stick aims. The latest live one wins.
-					stickAim: (fn) => enlist(aimers, fn, signal),
+		const api = {}
+		Object.defineProperties(api, fieldDescriptors)
+		if (services.input)
+			api.input = {
+				...services.input,
+				// `fn(dir, magnitude, slot) → point`: how the pad's right stick aims. The latest live one wins.
+				stickAim: (fn) => enlist(aimers, fn, signal),
+			}
+		if (services.camera?.frame) {
+			const camera = {}
+			Object.defineProperties(camera, Object.getOwnPropertyDescriptors(services.camera))
+			// `fn(dt) → { eye, target, fov? }` from rendered positions; both cameras follow it, only the view shakes.
+			camera.frame = (fn) => {
+				const remove = services.camera.frame(fn)
+				onAbort(signal, remove)
+				return remove
+			}
+			api.camera = camera
+		}
+		if (services.setStylePreset)
+			api.setStylePreset = (preset) => {
+				const restore = services.setStylePreset(preset)
+				onAbort(signal, restore)
+				return restore
+			}
+		Object.defineProperties(
+			api,
+			Object.getOwnPropertyDescriptors({
+				signal,
+				renderDemand: (fn) => enlist(renderDemands, fn, signal),
+				get shouldRender() {
+					return renderDemands.every((d) => d.signal.aborted || d.fn())
 				},
-			}),
-			...(fields.camera?.frame && {
-				camera: {
-					...fields.camera,
-					// `fn(dt) → { eye, target, fov? }` from rendered positions; both cameras follow it, only the view shakes.
-					frame(fn) {
-						const remove = fields.camera.frame(fn)
-						onAbort(signal, remove)
-						return remove
+				get session() {
+					return session
+				},
+				use: (plugin) => use(plugin, signal),
+				system(phase, fn) {
+					if (!PHASES.includes(phase)) throw new Error(`Unknown phase: ${phase}`)
+					enlist(systems[phase], fn, signal)
+				},
+				on(type, fn) {
+					if (!EVENTS.includes(type)) throw new Error(`Unknown event: ${type}`)
+					enlist(listeners[type], fn, signal)
+				},
+				emit,
+				present: (fact) => emit('present', fact),
+				frame,
+				// Frames by participant id. The core feeds session.local[0] from the device and online feeds remote seats; modes read, consume and cancel.
+				intents: {
+					get: (id) => intents.get(id),
+					// Merge an untrusted frame for a participant no device here drives; copy it with readIntent first.
+					feed: (id, frame) => intents.feed(id, frame),
+					consume: (id, action) => intents.consume(id, action),
+					drain: (id) => intents.drain(id),
+					press(id, action, at) {
+						if (!suspended()) intents.press(id, action, at)
+					},
+					// Drop what one participant (or, with no id, everyone) holds or queued, and queue a cancel.
+					cancel(id) {
+						if (id === undefined || id === session.local[0]) device?.reset()
+						intents.cancel(id)
+					},
+					// While any `fn()` is true the local frame is neutral; entering that state queues one cancel.
+					suspend: (fn) => enlist(suspends, fn, signal),
+				},
+				smooth: Object.assign(
+					(object, read) => {
+						const remove = smoother.add(object, read)
+						const unlisten = onAbort(signal, remove)
+						return () => {
+							unlisten()
+							remove()
+						}
+					},
+					{ snap: (object) => smoother.snap(object) },
+				),
+				clock: {
+					step: STEP,
+					// Hitstop and other slow-motion: `fn(dt)` returns a multiplier. Every fn runs each frame; shared sessions ignore the product.
+					scale: (fn) => enlist(scales, fn, signal),
+					// The simulation holds while any `fn()` is true (checked before every step), or while tune.physics.paused.
+					pause: (fn) => enlist(holds, fn, signal),
+					reset() {
+						acc = 0
+						smoother.snapAll()
+					},
+					// Diagnostics only: bypass solo holds for one tick, without spending frame debt.
+					// The caller must reject loading and terminal match states.
+					stepOnce() {
+						if (session.shared || !session.authoritative || !current || !held()) return false
+						acc = 0
+						dispatch(systems.simulate, STEP)
+						intents.age(STEP)
+						smoother.snapAll()
+						smoother.capture()
+						return true
+					},
+					get paused() {
+						return held()
 					},
 				},
-			}),
-			signal,
-			renderDemand: (fn) => enlist(renderDemands, fn, signal),
-			get shouldRender() {
-				return renderDemands.every((d) => d.signal.aborted || d.fn())
-			},
-			...(fields.setStylePreset && {
-				setStylePreset(preset) {
-					const restore = fields.setStylePreset(preset)
-					onAbort(signal, restore)
-					return restore
+				modes: {
+					define(id, def) {
+						if (typeof def?.start !== 'function') throw new Error(`Mode ${id} needs start()`)
+						if (!SCHEMES[def.scheme])
+							throw new Error(`Mode ${id} has unknown scheme: ${def.scheme}`)
+						claim(modes, id, { ...def, signal }, signal, 'Mode')
+						onAbort(signal, () => current?.id === id && stopMode())
+					},
+					// Stop the running mode, then start `id` in a fresh run scope under `session` (solo unless given).
+					start(id, { roster = [], options = {}, session: next = SOLO } = {}) {
+						const def = modes.get(id)
+						if (!def) throw new Error(`Unknown mode: ${id}`)
+						const previous = session
+						const fresh = next === SOLO ? SOLO : freezeSession(next)
+						stopMode()
+						session = fresh
+						const controller = child(def.signal)
+						const run = scope(controller.signal)
+						let contract
+						try {
+							contract = def.start(run, { roster, options })
+							for (const key of ['snapshot', 'apply', 'validFact'])
+								if (typeof contract?.[key] !== 'function')
+									throw new Error(`Mode ${id} start() must return ${key}()`)
+						} catch (error) {
+							controller.abort()
+							session = previous
+							throw error
+						}
+						intents.use(def.scheme)
+						current = { id, controller, contract, scheme: def.scheme }
+						// Solo reuses one SOLO object, so identity misses a new run; online needs that to leave a pre-match room.
+						if (session !== previous || session === SOLO) emit('session', session)
+						return contract
+					},
+					stop: stopMode,
+					get active() {
+						return current?.id ?? null
+					},
+					get current() {
+						return current?.contract ?? null
+					},
+				},
+				debug: {
+					...debugServices,
+					game,
+					tunables,
+					world(world) {
+						const remove = debugServices.world?.(world)
+						if (remove) onAbort(signal, remove)
+						return remove
+					},
+					// A named tune section: shown in game.tune and on the Tuner, every value of it. `options` adds
+					// notes, featured values, units and an onChange (src/core/registry.js); `build(folder)` adds
+					// hand-made controls. Either may be left out.
+					tune(name, object, options, build) {
+						claimProperties(tunables, { [name]: object }, signal, 'Tune section')
+						const remove = panel?.tune(name, object, options, build)
+						if (remove) onAbort(signal, remove)
+					},
+					cheat(label, fn) {
+						claim(cheats, label, fn, signal, 'Cheat')
+						const remove = panel?.cheat(label, fn)
+						if (remove) onAbort(signal, remove)
+					},
+					// Copy `props` (getters stay live) onto window.game.
+					expose: (props) => claimProperties(game, props, signal, 'Debug API'),
 				},
 			}),
-			get session() {
-				return session
-			},
-			use: (plugin) => use(plugin, signal),
-			system(phase, fn) {
-				if (!PHASES.includes(phase)) throw new Error(`Unknown phase: ${phase}`)
-				enlist(systems[phase], fn, signal)
-			},
-			on(type, fn) {
-				if (!EVENTS.includes(type)) throw new Error(`Unknown event: ${type}`)
-				enlist(listeners[type], fn, signal)
-			},
-			emit,
-			present: (fact) => emit('present', fact),
-			frame,
-			// Frames by participant id. The core feeds session.local[0] from the device and online feeds remote seats; modes read, consume and cancel.
-			intents: {
-				get: (id) => intents.get(id),
-				// Merge an untrusted frame for a participant no device here drives; copy it with readIntent first.
-				feed: (id, frame) => intents.feed(id, frame),
-				consume: (id, action) => intents.consume(id, action),
-				drain: (id) => intents.drain(id),
-				press(id, action, at) {
-					if (!suspended()) intents.press(id, action, at)
-				},
-				// Drop what one participant (or, with no id, everyone) holds or queued, and queue a cancel.
-				cancel(id) {
-					if (id === undefined || id === session.local[0]) device?.reset()
-					intents.cancel(id)
-				},
-				// While any `fn()` is true the local frame is neutral; entering that state queues one cancel.
-				suspend: (fn) => enlist(suspends, fn, signal),
-			},
-			smooth: Object.assign(
-				(object, read) => {
-					const remove = smoother.add(object, read)
-					const unlisten = onAbort(signal, remove)
-					return () => {
-						unlisten()
-						remove()
-					}
-				},
-				{ snap: (object) => smoother.snap(object) },
-			),
-			clock: {
-				step: STEP,
-				// Hitstop and other slow-motion: `fn(dt)` returns a multiplier. Every fn runs each frame; shared sessions ignore the product.
-				scale: (fn) => enlist(scales, fn, signal),
-				// The simulation holds while any `fn()` is true (checked before every step), or while tune.physics.paused.
-				pause: (fn) => enlist(holds, fn, signal),
-				reset() {
-					acc = 0
-					smoother.snapAll()
-				},
-				// Diagnostics only: bypass solo holds for one tick, without spending frame debt.
-				// The caller must reject loading and terminal match states.
-				stepOnce() {
-					if (session.shared || !session.authoritative || !current || !held()) return false
-					acc = 0
-					dispatch(systems.simulate, STEP)
-					intents.age(STEP)
-					smoother.snapAll()
-					smoother.capture()
-					return true
-				},
-				get paused() {
-					return held()
-				},
-			},
-			modes: {
-				define(id, def) {
-					if (typeof def?.start !== 'function') throw new Error(`Mode ${id} needs start()`)
-					if (!SCHEMES[def.scheme]) throw new Error(`Mode ${id} has unknown scheme: ${def.scheme}`)
-					claim(modes, id, { ...def, signal }, signal, 'Mode')
-					onAbort(signal, () => current?.id === id && stopMode())
-				},
-				// Stop the running mode, then start `id` in a fresh run scope under `session` (solo unless given).
-				start(id, { roster = [], options = {}, session: next = SOLO } = {}) {
-					const def = modes.get(id)
-					if (!def) throw new Error(`Unknown mode: ${id}`)
-					const previous = session
-					const fresh = next === SOLO ? SOLO : freezeSession(next)
-					stopMode()
-					session = fresh
-					const controller = child(def.signal)
-					const run = scope(controller.signal)
-					let contract
-					try {
-						contract = def.start(run, { roster, options })
-						for (const key of ['snapshot', 'apply', 'validFact'])
-							if (typeof contract?.[key] !== 'function')
-								throw new Error(`Mode ${id} start() must return ${key}()`)
-					} catch (error) {
-						controller.abort()
-						session = previous
-						throw error
-					}
-					intents.use(def.scheme)
-					current = { id, controller, contract, scheme: def.scheme }
-					// Solo reuses one SOLO object, so identity misses a new run; online needs that to leave a pre-match room.
-					if (session !== previous || session === SOLO) emit('session', session)
-					return contract
-				},
-				stop: stopMode,
-				get active() {
-					return current?.id ?? null
-				},
-				get current() {
-					return current?.contract ?? null
-				},
-			},
-			debug: {
-				...debugServices,
-				game,
-				tunables,
-				world(world) {
-					const remove = debugServices.world?.(world)
-					if (remove) onAbort(signal, remove)
-					return remove
-				},
-				// A named tune section: shown in game.tune and on the Tuner, every value of it. `options` adds
-				// notes, featured values, units and an onChange (src/core/registry.js); `build(folder)` adds
-				// hand-made controls. Either may be left out.
-				tune(name, object, options, build) {
-					claimProperties(tunables, { [name]: object }, signal, 'Tune section')
-					const remove = panel?.tune(name, object, options, build)
-					if (remove) onAbort(signal, remove)
-				},
-				cheat(label, fn) {
-					claim(cheats, label, fn, signal, 'Cheat')
-					const remove = panel?.cheat(label, fn)
-					if (remove) onAbort(signal, remove)
-				},
-				// Copy `props` (getters stay live) onto window.game.
-				expose: (props) => claimProperties(game, props, signal, 'Debug API'),
-			},
-		}
+		)
 		return api
 	}
 

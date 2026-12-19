@@ -12,7 +12,8 @@ export { FLOOR, PILLARS, SPAWN, walkable, clampWalkable } from './obstacles.js'
 
 // Selection, loading and gameplay share this owner, not the browser's dodgeball world.
 // The kernel aborts the previous run before starting its successor.
-export function createMapScope(scene, RAPIER, step) {
+// `rapier` may be a getter (`() => app.RAPIER`) so visual-only callers (jars) don't need Rapier/WASM.
+export function createMapScope(scene, rapier, step) {
 	let world = null
 	let unbuild = null
 	let live = null
@@ -22,7 +23,8 @@ export function createMapScope(scene, RAPIER, step) {
 		// Switching rebuilds the terrain on the same world; the previous run is already aborted.
 		start(run, create, kind = DEFAULT_MAP) {
 			if (live) throw new Error('MOBA already has a live sim')
-			if (!world) {
+			const RAPIER = typeof rapier === 'function' ? rapier() : rapier
+			if (!world && RAPIER) {
 				world = new RAPIER.World({ x: 0, y: coreTune.physics.gravity, z: 0 })
 				world.timestep = step
 			}
@@ -32,7 +34,7 @@ export function createMapScope(scene, RAPIER, step) {
 				unbuild = buildMap(scene, world, RAPIER, kind)
 				built = kind
 			}
-			const releaseWorld = run.debug.world(world)
+			const releaseWorld = world ? run.debug.world(world) : null
 			live = create(world)
 			const owned = live
 			run.signal.addEventListener(
@@ -335,20 +337,23 @@ export function buildMap(scene, world, RAPIER, kind = DEFAULT_MAP) {
 			group.add(ring)
 		}
 	}
-	const uncollide = buildColliders(
-		world,
-		RAPIER,
-		layout.obstacles,
-		kind === 'lobby' ? undefined : layout.bounds,
-		scale,
-		kind === 'lobby'
-			? {
-					halfX: tune.lobby.floor.halfX + tune.lobby.floor.rim.width,
-					halfZ: tune.lobby.floor.halfZ + tune.lobby.floor.rim.width,
-					round: true,
-				}
-			: null,
-	)
+	const uncollide =
+		world && RAPIER
+			? buildColliders(
+					world,
+					RAPIER,
+					layout.obstacles,
+					kind === 'lobby' ? undefined : layout.bounds,
+					scale,
+					kind === 'lobby'
+						? {
+								halfX: tune.lobby.floor.halfX + tune.lobby.floor.rim.width,
+								halfZ: tune.lobby.floor.halfZ + tune.lobby.floor.rim.width,
+								round: true,
+							}
+						: null,
+				)
+			: () => {}
 	scene.add(group)
 	const dispose = () => {
 		clearGlows(group)

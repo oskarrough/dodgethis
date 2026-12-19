@@ -3,74 +3,219 @@ import { el } from '../../../core/dom.js'
 // The same instant as impact.webp, traced through the foreground to the empty studio.
 // Back to front: frame x/y, width/height, sheet x/y, travel in pixels and turn in degrees.
 const pieces = [
-	[760, 104, 928, 912, 0, 0, 0, 0], // covers the still, including the shadows on the floor
-	[1034, 140, 640, 736, 928, 0, 4, 0.12], // jar
-	[854, 244, 400, 592, 1568, 0, 8, -0.4],
-	[778, 170, 560, 768, 1232, 944, 13, 0.4],
-	[1016, 232, 80, 112, 1792, 1424, 20, -3.3],
-	[976, 680, 96, 112, 1872, 1424, 17, 2.1],
-	[968, 736, 64, 112, 1968, 1424, 24, -3],
-	[1244, 196, 304, 352, 1568, 592, 11, -0.8],
-	[1354, 486, 224, 256, 1792, 944, 15, 1.3],
-	[896, 114, 688, 880, 0, 912, 22, -0.45],
-	[1306, 374, 128, 80, 1792, 1536, 26, 2.6],
-	[1046, 426, 224, 224, 1792, 1200, 38, -1.7], // Ball
-	[1098, 138, 544, 864, 688, 912, 30, 0.8],
+	[790, 80, 896, 896, 0, 0, 0, 0], // studio
+	[992, 162, 672, 720, 896, 0, 4, 0.12], // jar
+	[816, 298, 400, 640, 1568, 0, 8, -0.4],
+	[950, 590, 80, 80, 1424, 720, 15, -2.8],
+	[820, 198, 544, 752, 1216, 896, 13, 0.4],
+	[998, 272, 80, 144, 1344, 720, 19, 2.1],
+	[852, 470, 80, 112, 1504, 720, 23, -3],
+	[1178, 106, 144, 160, 1200, 720, 15, -2.6],
+	[892, 144, 672, 816, 0, 896, 21, -0.5],
+	[1228, 484, 224, 336, 1760, 896, 11, 0.8],
+	[1194, 222, 144, 160, 896, 720, 14, -1.7],
+	[1220, 310, 160, 160, 1040, 720, 18, 2.2],
+	[888, 732, 80, 64, 1584, 720, 28, -3.6],
+	[974, 450, 224, 224, 1760, 1232, 38, -1.7], // Ball
+	[1026, 120, 544, 736, 672, 896, 30, 0.8],
 ]
 
-export function mountImpact(home, signal) {
-	const motion = matchMedia(
-		'(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (aspect-ratio > 4/5)',
-	)
+async function load(name) {
+	const image = new Image()
+	image.fetchPriority = 'low'
+	image.src = `/splash/impact-${name}.webp`
+	try {
+		await image.decode()
+	} catch {
+		return // Each sheet is optional. The still is always underneath.
+	}
+	return image.src
+}
+
+export function mountImpact(home, signal, knock) {
+	const motion = matchMedia('(prefers-reduced-motion: no-preference)')
+	const tall = matchMedia('(aspect-ratio <= 4/5)')
 	const frame = el('div', 'front-impact')
 	frame.setAttribute('aria-hidden', 'true')
-	function resize() {
-		frame.style.scale = Math.max(innerWidth / 1920, innerHeight / 1080)
-	}
+	const layers = el('div', 'front-depth', frame)
+	const strip = el('div', 'front-rewind', frame)
+	const ball = el('div', 'front-orb', frame)
+	const gold = el('div', 'front-gold', ball)
+	let scale, drag, spring, tick, last, knockTimer
+	let loading = false
+	let hold = 0,
+		target = 0,
+		time = 0,
+		shown = 0
+
 	function aim(x, y) {
-		frame.classList.toggle('shifted', x !== 0 || y !== 0)
+		layers.classList.toggle('shifted', x !== 0 || y !== 0)
 		frame.style.setProperty('--pan', x)
 		frame.style.setProperty('--lift', y)
 	}
 	function center() {
 		aim(0, 0)
 	}
+	function resize() {
+		// Portrait is the same lens shifted up the page. Match the cover crop in front.css.
+		scale = tall.matches
+			? Math.max(innerWidth / 1296, innerHeight / 2160)
+			: Math.max(innerWidth / 1920, innerHeight / 1080)
+		frame.style.scale = scale
+		center()
+	}
 	async function prepare() {
 		if (!motion.matches) {
+			reset()
 			frame.remove()
-			center()
 			return
-		}
-		if (!frame.childElementCount) {
-			const sheet = new Image()
-			sheet.fetchPriority = 'low'
-			sheet.src = '/splash/impact-depth.webp'
-			try {
-				await sheet.decode()
-			} catch {
-				return // Keep the original print if the sheet couldn't load.
-			}
-			if (signal.aborted || !motion.matches || frame.childElementCount) return
-			for (const [x, y, w, h, u, v, travel, turn] of pieces) {
-				const part = el('div', '', frame)
-				part.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;
-					background:url("${sheet.src}") -${u}px -${v}px no-repeat;--travel:${travel}px;--turn:${turn}deg`
-			}
 		}
 		resize()
 		home.prepend(frame)
+		if (loading) return
+		loading = true
+		const [depth, rewind] = await Promise.all([load('depth'), load('rewind')])
+		if (signal.aborted || !depth) return
+		for (const [x, y, w, h, u, v, travel, turn] of pieces) {
+			const part = el('div', '', layers)
+			part.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;
+				background:url("${depth}") -${u}px -${v}px no-repeat;--travel:${travel}px;--turn:${turn}deg`
+		}
+		if (!rewind) return
+		const [, , , , u, v] = pieces[13]
+		gold.style.background = `url("${depth}") -${u}px -${v}px no-repeat`
+		strip.style.backgroundImage = `url("${rewind}")`
+		ball.classList.add('ready')
 	}
-	motion.addEventListener('change', prepare, { signal })
-	window.addEventListener('resize', resize, { signal })
-	window.addEventListener('blur', center, { signal })
-	home.addEventListener('pointerleave', center, { signal })
-	home.addEventListener(
-		'pointermove',
+	// The first five exposures have an empty opening. Here the ball is free;
+	// at the sixth it passes behind the lip and the traced shadows take over.
+	function moveGold(x, y) {
+		gold.style.transform = `translate(${x}px, ${y}px) rotate(${Math.sin((x - y) / 110) * 11}deg)`
+	}
+	function draw(step) {
+		if (shown === step) return
+		shown = step
+		frame.classList.toggle('rewinding', step > 0)
+		ball.classList.toggle('loose', step > 0 && step <= 5)
+		// The ball rolls into the jar in 24 exposures, six to a row.
+		if (step)
+			strip.style.backgroundPosition = `${-1040 * ((step - 1) % 6)}px ${-1080 * Math.floor((step - 1) / 6)}px`
+	}
+	function reset() {
+		if (drag && ball.hasPointerCapture(drag.id)) ball.releasePointerCapture(drag.id)
+		drag = spring = null
+		cancelAnimationFrame(tick)
+		clearTimeout(knockTimer)
+		strip.classList.remove('whole')
+		tick = last = null
+		hold = time = target = 0
+		draw(0)
+		center()
+	}
+	// Let a flick finish the repair. When the glaze catches the light, something
+	// knocks from inside the jar. Hold that beat before the ball bursts out again.
+	function advance(now) {
+		tick = null
+		const dt = Math.min(50, now - (last ?? now - 16))
+		last = now
+		if (!drag && hold && now >= hold) target = 0
+		if (target > time) time = Math.min(target, time + dt / 250)
+		else time = Math.max(target, time - dt / (hold ? 460 : 240))
+		const step = Math.round(time * 24)
+		draw(drag || spring ? Math.max(1, step) : step)
+		if (spring) {
+			const progress = Math.min(1, (now - spring.start) / 380)
+			const bounce = (1 - progress) ** 2 * Math.cos(progress * 3.8)
+			moveGold(spring.x * bounce, spring.y * bounce)
+			if (progress === 1) {
+				spring = null
+				draw(0)
+			}
+		} else if (step <= 5 && (!drag || target > 5 / 24)) moveGold(step * 12, -step)
+
+		if (time === 1 && !hold) {
+			hold = now + 1100
+			strip.classList.add('whole')
+			knockTimer = setTimeout(knock, 300)
+		} else if (time < 1 && hold) {
+			strip.classList.remove('whole')
+			clearTimeout(knockTimer)
+		}
+		if (spring || time !== target || (!drag && time)) tick = requestAnimationFrame(advance)
+		else last = null
+	}
+	function seek(value) {
+		target = value
+		if (tick == null) tick = requestAnimationFrame(advance)
+	}
+	ball.addEventListener(
+		'pointerdown',
 		(event) => {
-			if (!motion.matches || event.pointerType !== 'mouse') return
-			aim((event.clientX / innerWidth) * 2 - 1, (event.clientY / innerHeight) * 2 - 1)
+			if (drag || spring || event.button !== 0 || !event.isPrimary || time) return
+			event.preventDefault()
+			ball.setPointerCapture(event.pointerId)
+			const rect = ball.getBoundingClientRect()
+			const base = frame.getBoundingClientRect()
+			const x = (rect.left - base.left) / scale - 990
+			const y = (rect.top - base.top) / scale - 467
+			drag = {
+				id: event.pointerId,
+				startX: event.clientX,
+				startY: event.clientY,
+				x,
+				y,
+				pan: x,
+				lift: y,
+			}
+			hold = 0
+			center()
+			moveGold(x, y)
+			draw(1)
 		},
 		{ signal },
 	)
+	ball.addEventListener(
+		'lostpointercapture',
+		(event) => {
+			if (drag?.id !== event.pointerId) return
+			if (shown <= 5 && target <= 5 / 24)
+				spring = { start: performance.now(), x: drag.x, y: drag.y }
+			drag = null
+			seek(target >= 0.78 ? 1 : 0)
+		},
+		{ signal },
+	)
+	ball.addEventListener('pointercancel', reset, { signal })
+	home.addEventListener(
+		'pointermove',
+		(event) => {
+			if (drag) {
+				if (event.pointerId !== drag.id) return
+				const dx = (event.clientX - drag.startX) / scale
+				const dy = (event.clientY - drag.startY) / scale
+				// Pull into the break only when level with it. A pass above or
+				// below the vase keeps the ball in hand, even on a long throw.
+				const pull = Math.max(0, Math.min(1, dx / 55, (155 - Math.abs(dy)) / 85))
+				drag.x = (dx + drag.pan) * (1 - pull) + 60 * pull
+				drag.y = (dy + drag.lift) * (1 - pull) - 5 * pull
+				moveGold(drag.x, drag.y)
+				seek(Math.min(pull === 1 ? 1 : 5 / 24, Math.max(0, dx / 265)))
+			} else if (
+				!spring &&
+				!time &&
+				motion.matches &&
+				!tall.matches &&
+				event.pointerType === 'mouse'
+			) {
+				aim((event.clientX / innerWidth) * 2 - 1, (event.clientY / innerHeight) * 2 - 1)
+			}
+		},
+		{ signal },
+	)
+	motion.addEventListener('change', prepare, { signal })
+	window.addEventListener('resize', resize, { signal })
+	window.addEventListener('blur', reset, { signal })
+	home.addEventListener('pointerleave', center, { signal })
+	signal.addEventListener('abort', reset, { once: true })
 	prepare()
 }

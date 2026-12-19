@@ -7,7 +7,7 @@ import { playerName, seatKey, validName } from './names.js'
 // Online play. A started match restarts the running mode under a shared session with the lobby's roster; the link carries it.
 // Leaving restarts that mode solo. Online never names the mode, and the mode never learns it is online.
 // `join` is a room code from a link: the first frame joins it, and a dead code stays solo with a notice.
-export default function online(app, { join = null } = {}) {
+export default function online(app, { join = null, open = false, ensureMode = null } = {}) {
 	// `/CODE?build=old` in dev fakes a page from an older build than the room's, to see the reload notice.
 	const old = import.meta.env?.DEV && new URLSearchParams(location.search).get('build') === 'old'
 	const net = new Net({
@@ -55,7 +55,18 @@ export default function online(app, { join = null } = {}) {
 			app.debug.panel?.setInert(!!state)
 			showNames(state)
 		},
-		onStart(roster, matchId, hostMode, options) {
+		async onStart(roster, matchId, hostMode, options) {
+			if (ensureMode) {
+				try {
+					await ensureMode(hostMode)
+				} catch (error) {
+					if (session.state?.matchId !== matchId) return
+					session.leave()
+					ui.show(`Could not start the host's game: ${error.message}`)
+					return
+				}
+				if (session.state?.matchId !== matchId) return
+			}
 			link?.dispose()
 			link = null
 			mode = hostMode
@@ -121,6 +132,7 @@ export default function online(app, { join = null } = {}) {
 		},
 	})
 	const ui = createOnlineUi(session, { inMatch: () => !!link, signal: app.signal })
+	if (open) ui.show()
 	// The mode labels each human's hero with its sticker name, keyed by participant id.
 	function showNames(state) {
 		app.modes.current?.names?.(

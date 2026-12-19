@@ -1,16 +1,10 @@
-import { createCornerNav } from '../../../core/corner-nav.js'
 import { createMusicToggle } from '../../../core/volume.js'
-import { createBackdrop } from './backdrop.js'
 import { mountImpact } from './impact.js'
 import { tune } from './tune.js'
-import { unitResolver } from '../units.js'
-import { playUse } from '../sounds.js'
+import { unitResolver } from './units.js'
+import { playUse } from './sounds.js'
 import { currentLevel, towerLevel } from '../jars/campaign.js'
-import { woodcut } from './woodcut.js'
-import { briefs, groups } from './briefs.js'
-import { applyTiles, bonusPaper, tileControls, tileHtml } from './tiles.js'
-import { parseMatchSetup } from '../setup.js'
-import { playableMaps, mapLayout, maps as mapManifests } from '../maps/all-maps.js'
+import { applyTiles, tileControls } from './tiles.js'
 import './front.css'
 
 function homeHtml() {
@@ -19,55 +13,37 @@ function homeHtml() {
 		return `<li><button data-court="level=${level}" aria-label="Level ${level}"${level === currentLevel ? ' aria-current="step"' : ''}>${level}</button></li>`
 	})
 	return `<div class="front-start front-modes">
-		<button class="front-play" data-court="level=${currentLevel}">
-			<svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor"><path d="M4 3Q4 0 8 2L29 14Q32 16 29 18L8 30Q4 32 4 28Z"/></svg>Play
-		</button>
+		<button class="front-play" data-court="level=${currentLevel}">Play</button>
 		<ol aria-label="Levels">${entries.join('')}</ol>
 		<div class="front-tools"><button data-court="">Freeplay</button><button data-court="editor">Editor</button></div>
 	</div>
 	<button class="front-other" data-switch>Other games</button>`
 }
 
-const dodgeball = `<button type="button" class="front-bonus" data-mode="dodgeball">
-		${bonusPaper}
-		<svg class="front-glyph" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="22"/><path fill="none" d="M12 25 Q34 27 41 53 M25 10 Q24 33 11 41 M41 11 Q38 34 53 41"/></svg>
-		<span class="front-bonus-name">Dodgeball</span>
-	</button>`
-function otherGamesHtml() {
-	const maps = playableMaps
-		.filter((id) => mapManifests[id].splash !== false)
-		.map((id) => {
-			const layout = mapLayout(id)
-			const name = layout.name
-			// Every map is cut from its own layout, so the card shows the map you'll play.
-			const picture = woodcut(id, layout, mapManifests[id].cut())
-			const group = mapManifests[id].party ? 'dungeon' : 'versus'
-			return { mode: 'moba', map: id, name, picture, ...briefs[id], group }
-		})
-		// The versus maps first, then the dungeon on its own: a different game, set apart.
-		.sort((a, b) => (a.group === 'dungeon') - (b.group === 'dungeon'))
-
-	return `<div class="front-tiles front-modes" role="group" aria-label="Game or map">
-					<div class="front-maps">${Object.entries(groups)
-						.map(([group, heading]) => [
-							group,
-							heading,
-							maps.filter((tile) => tile.group === group),
-						])
-						.filter(([, , tiles]) => tiles.length)
-						.map(
-							([group, heading, tiles]) =>
-								`<section class="front-group" data-group="${group}" aria-label="${heading}">${tiles.map((tile) => tileHtml(tile, maps.indexOf(tile))).join('')}</section>`,
-						)
-						.join('')}</div></div>
-				<p class="front-brief" aria-live="polite" hidden></p>
-				<div class="front-bonuses">${dodgeball}</div>`
-}
-
 // The splash is the only menu before the playable lobby.
-export function mobaFront(app, map, openCourt) {
+export function mobaFront(
+	app,
+	map,
+	openCourt,
+	openMode = (mode, args) => app.modes.start(mode, args),
+) {
 	let activeBackdrop = null
 	let activeFront = null
+	let otherGames = null
+	let otherGamesPromise = null
+	function loadOtherGames() {
+		if (otherGames) return Promise.resolve(otherGames)
+		otherGamesPromise ??= import('./other-games.js')
+			.then((mod) => {
+				otherGames = mod
+				return mod
+			})
+			.catch((err) => {
+				otherGamesPromise = null
+				throw err
+			})
+		return otherGamesPromise
+	}
 	const unitAt = unitResolver({ front: tune })
 	app.debug.tune('front', tune, { units: unitAt }, (folder, values) => {
 		const loading = folder.addFolder('loading')
@@ -160,7 +136,7 @@ export function mobaFront(app, map, openCourt) {
 			// Composition/menu entry requests name a destination, not a selection screen.
 			if (options.hero && !options.notice) {
 				queueMicrotask(() => {
-					if (!run.signal.aborted) app.modes.start('moba-lobby', { options })
+					if (!run.signal.aborted) openMode('moba-lobby', { options }, run.signal)
 				})
 				return {
 					epoch: 0,
@@ -169,7 +145,25 @@ export function mobaFront(app, map, openCourt) {
 					validFact: () => false,
 				}
 			}
-			const setup = parseMatchSetup(new URLSearchParams(location.search), options.setup ?? options)
+			const others = !!(options.others || options.backdrop || options.notice)
+			const catalog = others ? otherGames : null
+			if (others && !catalog) {
+				run.renderDemand(() => false)
+				run.clock.pause(() => true)
+				run.intents.suspend(() => true)
+				loadOtherGames().then(() => {
+					if (!run.signal.aborted) app.modes.start('moba-front', { options })
+				})
+				return {
+					epoch: 0,
+					snapshot: () => ({ screen: 'modes' }),
+					apply: () => false,
+					validFact: () => false,
+				}
+			}
+			const setup = others
+				? catalog.parseMatchSetup(new URLSearchParams(location.search), options.setup ?? options)
+				: (options.setup ?? null)
 			const heldKeys = new Set(options.heldKeys ?? [])
 			window.addEventListener('keydown', (e) => heldKeys.add(e.code), {
 				capture: true,
@@ -181,11 +175,10 @@ export function mobaFront(app, map, openCourt) {
 			run.intents.suspend(() => true)
 			app.intents.cancel()
 			app.audio.setMusicScene('theme')
-			map.dispose()
+			map?.dispose()
 			const el = document.createElement('main')
 			el.className = 'moba-front'
 			el.dataset.screen = 'modes'
-			const others = !!(options.others || options.backdrop || options.notice)
 			el.setAttribute('aria-label', others ? 'Other games' : 'DodgeThis')
 			if (!others) el.classList.add('front-home')
 			// Everything but the backdrop moves as one sticker sheet: it flies out under the lobby
@@ -195,11 +188,11 @@ export function mobaFront(app, map, openCourt) {
 				.map((c, i) => `<span class="front-letter${i === 1 ? ' front-ball' : ''}">${c}</span>`)
 				.join('')
 			el.innerHTML = `<div class="front-chrome"><h1 class="front-heading" aria-label="DodgeThis"><span aria-hidden="true">${title}</span></h1><p class="front-notice" role="status" hidden></p>
-				${others ? otherGamesHtml() : homeHtml()}</div>`
+				${others ? catalog.otherGamesHtml() : homeHtml()}</div>`
 			const chrome = el.querySelector('.front-chrome')
 			let music
 			if (others) {
-				const nav = createCornerNav(chrome, { label: 'Back to home' })
+				const nav = catalog.createCornerNav(chrome, { label: 'Back to home' })
 				nav.online.remove()
 				nav.back.dataset.switch = ''
 				// Keep Back before Dodgeball in cursor order. Music stays off the departing sheet.
@@ -212,7 +205,7 @@ export function mobaFront(app, map, openCourt) {
 			const brief = el.querySelector('.front-brief')
 			// Only map cards carry a brief.
 			const readBrief = (index) => {
-				const tile = briefs[buttons[index].dataset.map]
+				const tile = catalog?.briefs[buttons[index].dataset.map]
 				brief.hidden = !tile?.brief
 				if (!tile?.brief) return
 				brief.textContent = tile.brief
@@ -220,7 +213,7 @@ export function mobaFront(app, map, openCourt) {
 			notice.textContent = options.notice ?? ''
 			notice.hidden = !options.notice
 			// The lobby hands its backdrop back on Esc; only a cold entry builds one.
-			const backdrop = options.backdrop ?? (others ? createBackdrop() : null)
+			const backdrop = options.backdrop ?? (others ? catalog.createBackdrop() : null)
 			activeBackdrop = backdrop
 			if (backdrop) el.prepend(backdrop.el)
 			const letters = [...el.querySelectorAll('.front-letter')]
@@ -271,7 +264,7 @@ export function mobaFront(app, map, openCourt) {
 			const inert = outside.map((child) => child.inert)
 			outside.forEach((child) => (child.inert = true))
 			document.body.append(el)
-			if (!others) mountImpact(el, run.signal)
+			if (!others) mountImpact(el, run.signal, () => playUse(app.audio, 'splash.knock'))
 			// The lobby takes `el` and the backdrop in it; the tiles fly away above it on their own sheet.
 			const sheet = document.createElement('div')
 			sheet.className = 'moba-front front-leaving'
@@ -287,10 +280,23 @@ export function mobaFront(app, map, openCourt) {
 			front.retune()
 			let transferred = false
 			let leaving = false
-			function switchPage() {
+			async function switchPage() {
+				if (leaving) return
+				const nextOthers = !others
 				playUse(app.audio, others ? 'lobby.back' : 'splash.mode')
+				if (nextOthers && !otherGames) {
+					leaving = true
+					el.ariaBusy = 'true'
+					try {
+						await loadOtherGames()
+					} finally {
+						leaving = false
+						el.removeAttribute('aria-busy')
+					}
+					if (run.signal.aborted) return
+				}
 				app.modes.start('moba-front', {
-					options: { others: !others, setup, heldKeys: [...heldKeys] },
+					options: { others: nextOthers, setup, heldKeys: [...heldKeys] },
 				})
 			}
 			async function activate(index) {
@@ -316,18 +322,36 @@ export function mobaFront(app, map, openCourt) {
 					if (setup.map !== previousMap) {
 						// Rosters belong to a map: don't carry four party picks into a 3v3.
 						delete setup.picks
-						setup.heroId = mapManifests[setup.map].suggestedHero ?? setup.heroId
+						setup.heroId = catalog.suggestedHero(setup.map) ?? setup.heroId
 					}
 					playUse(app.audio, 'splash.enter')
-					transferred = true
-					dropTiles()
-					app.modes.start('moba-lobby', {
-						options: { el, backdrop, setup, heldKeys: [...heldKeys], device },
-					})
-					document.body.append(sheet)
+					el.ariaBusy = 'true'
+					try {
+						await openMode(
+							'moba-lobby',
+							{
+								options: { el, backdrop, setup, heldKeys: [...heldKeys], device },
+								beforeStart() {
+									transferred = true
+									dropTiles()
+								},
+							},
+							run.signal,
+						)
+						if (transferred) document.body.append(sheet)
+					} finally {
+						leaving = false
+						el.removeAttribute('aria-busy')
+					}
 				} else {
 					playUse(app.audio, 'splash.mode')
-					app.modes.start(mode)
+					el.ariaBusy = 'true'
+					try {
+						await openMode(mode, {}, run.signal)
+					} finally {
+						leaving = false
+						el.removeAttribute('aria-busy')
+					}
 				}
 			}
 			function dropTiles() {

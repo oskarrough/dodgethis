@@ -1,12 +1,9 @@
-import * as THREE from 'three'
 import * as input from './input.js'
 import * as audio from './audio.js'
 import { createApp, STEP } from './app.js'
 import { direct, pointClick, POINT_CLICK, PRESETS } from './intents.js'
-import { createRenderer } from './render.js'
 import { createOverlay } from './overlay.js'
 import { createPerformanceMonitor } from './performance.js'
-import { FORWARD_LAYER } from './stylepass.js'
 import { applyCssVariables } from './style.js'
 import { log, createCombatLog, createDebugPanel } from './debug.js'
 import { createProofApi } from './proof.js'
@@ -15,25 +12,67 @@ import { controls, cyclePreset, onPreset } from './controls.js'
 import { createPlayerFeedback, shortAgent } from './player-feedback.js'
 
 // The browser shell: builds the DOM services, runs the requestAnimationFrame loop, and owns diagnostics, mute and the collider overlay.
-export async function createBrowserApp() {
+// The 3D stage (Three.js + style pass) and Rapier physics load on demand, so 2D routes (Home) stay light.
+export function createBrowserApp() {
 	applyCssVariables() // one palette drives both the WebGL world and the HTML chrome
+	let RAPIER = null
+	let rapierPromise = null
+	let world = null
+	let worldPromise = null
+	let stage = null
+	let stagePromise = null
+
 	// Rapier ships as wasm: a dynamic import isolates it and its init into their own chunk (vite-plugin-wasm), so there's no RAPIER.init() to await and the wasm stays a cacheable file instead of base64-inlining into the bundle.
-	const RAPIER = await import('@dimforge/rapier3d')
-	const world = new RAPIER.World({ x: 0, y: tune.physics.gravity, z: 0 })
-	world.timestep = STEP
+	function loadPhysics() {
+		if (RAPIER) return Promise.resolve(RAPIER)
+		rapierPromise ??= import('@dimforge/rapier3d')
+			.then((mod) => {
+				RAPIER = mod
+				return mod
+			})
+			.catch((err) => {
+				rapierPromise = null
+				throw err
+			})
+		return rapierPromise
+	}
+	function loadWorld() {
+		if (world) return Promise.resolve(world)
+		worldPromise ??= loadPhysics()
+			.then((R) => {
+				if (!world) {
+					world = new R.World({ x: 0, y: tune.physics.gravity, z: 0 })
+					world.timestep = STEP
+				}
+				return world
+			})
+			.catch((err) => {
+				worldPromise = null
+				throw err
+			})
+		return worldPromise
+	}
+	function loadStage() {
+		if (stage) return Promise.resolve(stage)
+		stagePromise ??= import('./stage.js')
+			.then(({ createStage }) => {
+				stage = createStage()
+				return stage
+			})
+			.catch((err) => {
+				stagePromise = null
+				throw err
+			})
+		return stagePromise
+	}
+
 	const debugWorlds = []
 	const activeWorld = () => debugWorlds.at(-1)?.world ?? world
-	const view = createRenderer()
 	const perf = createPerformanceMonitor()
 	const stats = { fps: 0, perf: null }
 	const panel = createDebugPanel()
-	// The pointer's ground point, through the unshaken aim camera.
-	const raycaster = new THREE.Raycaster()
-	const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
-	const hit = new THREE.Vector3()
 	function pointerGround() {
-		raycaster.setFromCamera(input.pointerNDC(), view.aimCamera)
-		return raycaster.ray.intersectPlane(ground, hit)
+		return stage ? stage.pointerGround(input.pointerNDC()) : null
 	}
 	const clicks = pointClick(input, pointerGround)
 	const bindings = {
@@ -50,23 +89,38 @@ export async function createBrowserApp() {
 			},
 			reset: input.resetActions,
 		},
-		scene: view.scene,
-		world,
-		RAPIER,
-		renderer: view.renderer,
-		renderStyled: view.renderStyled,
-		setPalette: view.setPalette,
-		setStylePreset: view.setStylePreset,
-		camera: {
-			view: view.camera,
-			aim: view.aimCamera, // never shaken: pointer rays stay gameplay-stable
-			shake: view.addShake,
-			kick: view.kickFov,
-			nudge: view.nudge,
-			impactFrame: view.impactFrame,
-			update: view.updateCamera,
-			frame: view.frame,
+		get scene() {
+			return stage?.view.scene ?? null
 		},
+		get world() {
+			return world
+		},
+		get RAPIER() {
+			return RAPIER
+		},
+		get renderer() {
+			return stage?.view.renderer ?? null
+		},
+		renderStyled: (target, from) => stage?.view.renderStyled(target, from),
+		setPalette: (palette) => stage?.view.setPalette(palette),
+		setStylePreset: (preset) => stage?.view.setStylePreset(preset) ?? (() => {}),
+		camera: {
+			get view() {
+				return stage?.view.camera ?? null
+			},
+			get aim() {
+				return stage?.view.aimCamera ?? null // never shaken: pointer rays stay gameplay-stable
+			},
+			shake: (amount) => stage?.view.addShake(amount),
+			kick: (amount) => stage?.view.kickFov(amount),
+			nudge: (direction, amount) => stage?.view.nudge(direction, amount),
+			impactFrame: (...args) => stage?.view.impactFrame(...args),
+			update: (dt) => stage?.view.updateCamera(dt),
+			frame: (fn) => stage?.view.frame(fn) ?? (() => {}),
+		},
+		loadStage,
+		loadPhysics,
+		loadWorld,
 		input,
 		audio,
 		overlay: createOverlay(),
@@ -76,20 +130,21 @@ export async function createBrowserApp() {
 			stats,
 			combat: createCombatLog(),
 			log,
-			world(world) {
-				const entry = { world }
+			world(nextWorld) {
+				const entry = { world: nextWorld }
 				debugWorlds.push(entry)
-				world.gravity = { x: 0, y: tune.physics.gravity, z: 0 }
+				nextWorld.gravity = { x: 0, y: tune.physics.gravity, z: 0 }
 				return () => {
 					const index = debugWorlds.indexOf(entry)
 					if (index < 0) return
 					debugWorlds.splice(index, 1)
-					activeWorld().gravity = { x: 0, y: tune.physics.gravity, z: 0 }
+					const active = activeWorld()
+					if (active) active.gravity = { x: 0, y: tune.physics.gravity, z: 0 }
 				}
 			},
 		},
 	})
-	log.info('booted', { renderer: 'style-pass', physics: 'rapier' })
+	log.info('booted', { shell: 'browser' })
 
 	// Mute the shared output so already-playing cues go silent too.
 	const muteBtn = document.querySelector('.mute')
@@ -132,7 +187,7 @@ export async function createBrowserApp() {
 		else document.documentElement.requestFullscreen().catch(() => {}) // refused outside a user gesture or by the OS
 		fullscreenBtn.blur() // keep Space and Enter for the game
 	})
-	document.addEventListener('fullscreenchange', renderFullscreen)
+	document.addEventListener('fullscreenchange', renderFullscreen, { signal: app.signal })
 	renderFullscreen()
 
 	// The keyboard and mouse preset, beside fullscreen so it's reachable in every lobby and match. Its icon says
@@ -180,36 +235,11 @@ export async function createBrowserApp() {
 		}),
 	})
 
-	const debugGeom = new THREE.BufferGeometry()
-	const debugLines = new THREE.LineSegments(
-		debugGeom,
-		new THREE.LineBasicMaterial({ vertexColors: true }),
-	)
-	debugLines.layers.set(FORWARD_LAYER)
-	debugLines.visible = tune.debug.showColliders
-	app.scene.add(debugLines)
-	function drawColliders() {
-		if (!debugLines.visible) return
-		const { vertices, colors } = activeWorld().debugRender()
-		// Reuse same-sized GPU buffers; replacing attributes leaks old buffers until geometry disposal.
-		const pos = debugGeom.getAttribute('position')
-		if (pos && pos.array.length === vertices.length) {
-			pos.array.set(vertices)
-			pos.needsUpdate = true
-			const col = debugGeom.getAttribute('color')
-			col.array.set(colors)
-			col.needsUpdate = true
-		} else {
-			debugGeom.dispose()
-			debugGeom.setAttribute('position', new THREE.BufferAttribute(vertices, 3))
-			debugGeom.setAttribute('color', new THREE.BufferAttribute(colors, 4))
-		}
-	}
-
 	app.debug.tune('engine/physics', tune.physics, (f, t) => {
-		f
-			.add(t, 'gravity', -30, 0, 0.1)
-			.onChange(() => (activeWorld().gravity = { x: 0, y: t.gravity, z: 0 })).unit = 'm/s²'
+		f.add(t, 'gravity', -30, 0, 0.1).onChange(() => {
+			const active = activeWorld()
+			if (active) active.gravity = { x: 0, y: t.gravity, z: 0 }
+		}).unit = 'm/s²'
 		f.add(t, 'timeScale', 0, 2, 0.05).unit = 'multiplier'
 		f.add(t, 'paused').unit = 'bool'
 	})
@@ -228,7 +258,7 @@ export async function createBrowserApp() {
 		f.add(t, 'shake').unit = 'bool'
 	})
 	app.debug.tune('engine/debug', tune.debug, (f, t) => {
-		f.add(t, 'showColliders').onChange(() => (debugLines.visible = t.showColliders)).unit = 'bool'
+		f.add(t, 'showColliders').onChange(() => stage?.setShowColliders(t.showColliders)).unit = 'bool'
 		f.add(t, 'logLevel', ['debug', 'info', 'warn', 'error'])
 		f.add({ dumpLog: () => log.dump() }, 'dumpLog').name('dump log → console')
 	})
@@ -250,18 +280,28 @@ export async function createBrowserApp() {
 		if (enabled || import.meta.env.DEV) window.dt = proof
 	}
 	setDiagnostics(diagnostics)
-	window.addEventListener('keydown', (e) => {
-		if (!e.defaultPrevented && !e.repeat && e.code === 'Backquote') setDiagnostics(!diagnostics)
-	})
+	window.addEventListener(
+		'keydown',
+		(e) => {
+			if (!e.defaultPrevented && !e.repeat && e.code === 'Backquote') setDiagnostics(!diagnostics)
+		},
+		{ signal: app.signal },
+	)
 
 	app.debug.expose({
 		tune: app.debug.tunables,
 		perf,
-		renderer: view.renderer,
+		get renderer() {
+			return stage?.view.renderer ?? null
+		},
 		// Draws the current state now, so a proof that steps the simulation itself can grab the canvas (scripts/cast.js).
-		render: () => view.render(),
-		scene: app.scene,
-		camera: view.camera,
+		render: () => stage?.view.render(),
+		get scene() {
+			return stage?.view.scene ?? null
+		},
+		get camera() {
+			return stage?.view.camera ?? null
+		},
 		get world() {
 			return activeWorld()
 		},
@@ -279,6 +319,7 @@ export async function createBrowserApp() {
 			perf.reset()
 			const before = app.debug.game.snapshot?.()
 			await new Promise((resolve) => setTimeout(resolve, seconds * 1000))
+			const renderer = stage?.view.renderer
 			return {
 				...perf.report(),
 				before,
@@ -286,10 +327,10 @@ export async function createBrowserApp() {
 				viewport: {
 					width: innerWidth,
 					height: innerHeight,
-					pixelRatio: view.renderer.getPixelRatio(),
+					pixelRatio: renderer?.getPixelRatio() ?? devicePixelRatio,
 				},
-				draw: { ...view.renderer.info.render },
-				memory: { ...view.renderer.info.memory },
+				draw: renderer ? { ...renderer.info.render } : null,
+				memory: renderer ? { ...renderer.info.memory } : null,
 				hidden: document.hidden,
 			}
 		},
@@ -310,24 +351,32 @@ export async function createBrowserApp() {
 	})
 
 	let last = performance.now()
-	window.addEventListener('blur', () => app.emit('blur'))
+	window.addEventListener('blur', () => app.emit('blur'), { signal: app.signal })
 	// Reset stale rAF time on tab return to avoid an artificial 0.1s simulation step.
-	document.addEventListener('visibilitychange', () => {
-		if (!document.hidden) last = performance.now()
-	})
+	document.addEventListener(
+		'visibilitychange',
+		() => {
+			if (!document.hidden) last = performance.now()
+		},
+		{ signal: app.signal },
+	)
 	let frames = 0
 	let fpsTimer = 0
+	let rafId = 0
 
 	function frame(now) {
+		if (app.signal.aborted) return
 		const frameStart = perf.enabled ? performance.now() : 0
 		const interval = now - last
 		const dt = Math.min(interval / 1000, 0.1)
 		last = now
 		app.frame(dt)
-		drawColliders()
+		stage?.drawColliders(activeWorld())
 		const renderStart = perf.enabled ? performance.now() : 0
-		if (app.shouldRender) view.render()
-		else view.renderer.info.reset()
+		if (stage) {
+			if (app.shouldRender) stage.view.render()
+			else stage.view.renderer.info.reset()
+		}
 		const renderEnd = perf.enabled ? performance.now() : 0
 
 		frames++
@@ -346,9 +395,20 @@ export async function createBrowserApp() {
 				render: renderEnd - renderStart,
 				cpu: performance.now() - frameStart,
 			})
-		requestAnimationFrame(frame)
+		rafId = requestAnimationFrame(frame)
 	}
-	app.run = () => requestAnimationFrame(frame)
+	const disposeApp = app.dispose
+	app.dispose = () => {
+		cancelAnimationFrame(rafId)
+		disposeApp()
+		stage?.dispose()
+		stage = null
+		world?.free()
+		world = null
+	}
+	app.run = () => {
+		rafId = requestAnimationFrame(frame)
+	}
 	return app
 }
 

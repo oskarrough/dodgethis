@@ -1,6 +1,7 @@
 import { look } from './look.js'
 import { uses } from './sound-table.js'
-import { registerVoices, swapOf, voiceNamed } from '../../core/sound-swap.js'
+import { playEntry } from './front/sounds.js'
+import { registerVoices, swapOf } from '../../core/sound-swap.js'
 
 // Use the shared mixer and mute policy, but no dodgeball combat presets.
 export function createSounds(audio) {
@@ -69,12 +70,13 @@ export const playOwn = (audio, id, point, gain, ...extra) =>
 function play(audio, own, id, point = null, gain = 1, ...extra) {
 	const use = uses[id]
 	if (!use) return
-	audio.onBus(use.bus === 'hero' ? (own ? 'mine' : 'others') : use.bus, () => {
-		if (audio.swapped(id, point, gain, ...extra)) return
-		if (use.voice) voiceNamed(use.voice)?.(point, gain, ...extra)
-		else if (use.recipe) {
-			const recipe = use.recipe()
-			audio.blip({ ...recipe, gain: recipe.gain * gain, point })
-		} else use.play?.(audio, point, gain, ...extra)
-	})
+	playEntry(
+		audio,
+		use,
+		use.bus === 'hero' ? (own ? 'mine' : 'others') : use.bus,
+		id,
+		point,
+		gain,
+		...extra,
+	)
 }
