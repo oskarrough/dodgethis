@@ -407,13 +407,13 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 
 	// First solid under the crosshair, or along a swept flight step. The contact
 	// point belongs to the surface; the orb's centre stops one radius before it.
-	function stoneHit(a, b, radius) {
+	function stoneHit(a, b, radius, thrown = false) {
 		const d = delta(a, b)
-		let time = Infinity,
-			wall = null
+		let hit = null
 		if (d.y < 0 && b.y <= radius) {
-			const t = Math.max(0, (radius - a.y) / d.y)
-			if (onFloor(along(a, d, t))) time = t
+			const time = Math.max(0, (radius - a.y) / d.y)
+			const center = along(a, d, time)
+			if (onFloor(center)) hit = { time, normal: up, point: { ...center, y: 0 } }
 		}
 		for (const o of obstacles) {
 			if (
@@ -422,30 +422,50 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			)
 				continue
 			const t = crossing(a, b, o, radius)
-			if (t !== null && t < time) {
-				time = t
-				wall = o
-			}
+			if (t === null || (hit && t >= hit.time)) continue
+			const touch = wallHit(a, d, o, t, thrown ? radius : 0)
+			if (touch && (!hit || touch.time < hit.time)) hit = touch
 		}
-		if (time === Infinity) return null
-		const center = along(a, d, time)
-		if (!wall) return { time, normal: up, point: { ...center, y: 0 } }
+		return hit
+	}
 
-		// A step can begin embedded. Find the nearest face and put the contact
-		// on it, not one radius back from the already overlapping centre.
-		const { x, z, gap } = sideContact(center, wall)
-		const above = center.y - wall.height,
-			below = (wall.bottom ?? 0) - center.y
-		if (above >= gap && above >= below)
-			return { time, normal: up, point: { ...center, y: wall.height } }
-		if (below > gap)
-			return { time, normal: { x: 0, y: -1, z: 0 }, point: { ...center, y: wall.bottom ?? 0 } }
-		const normal = { x, y: 0, z }
-		return { time, normal, point: along(center, normal, -gap) }
+	// The height clip and the swept disc enclose a cylinder. At a ledge the
+	// thrown sphere can still clear it. Advance to each nearest tangent plane
+	// until we touch the stone or start moving away from it.
+	function wallHit(a, d, wall, time, sphereRadius) {
+		while (time <= 1) {
+			const center = along(a, d, time)
+			const { x, z, gap } = sideContact(center, wall)
+			const above = center.y - wall.height,
+				below = (wall.bottom ?? 0) - center.y
+			const vertical = Math.max(above, below)
+			let distance = gap
+			let normal = { x, y: 0, z }
+			if (sphereRadius && gap > 0 && vertical > 0) {
+				distance = Math.hypot(gap, vertical)
+				normal = {
+					x: (x * gap) / distance,
+					y: (above > 0 ? above : -below) / distance,
+					z: (z * gap) / distance,
+				}
+			} else if (above >= gap && above >= below) {
+				distance = above
+				normal = up
+			} else if (below > gap) {
+				distance = below
+				normal = { x: 0, y: -1, z: 0 }
+			}
+			if (!sphereRadius || distance <= sphereRadius + 1e-7)
+				return { time, normal, point: along(center, normal, -distance) }
+			const closing = -dot(d, normal)
+			if (closing <= 0) return null
+			time += (distance - sphereRadius) / closing
+		}
+		return null
 	}
 
 	function firstHit(a, b, radius) {
-		let hit = stoneHit(a, b, radius)
+		let hit = stoneHit(a, b, radius, true)
 		if (snappers)
 			for (const snapper of snappers) {
 				if (snapper.downAt !== null) continue
@@ -957,7 +977,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 				b = rewind(incoming, dt - t)
 			if (
 				Math.min(a.y, b.y) <= T.ballRadius ||
-				stoneHit(rewind(shot, dt), a, T.ballRadius) ||
+				stoneHit(rewind(shot, dt), a, T.ballRadius, true) ||
 				stoneHit(rewind(incoming, dt), b, T.ballRadius)
 			)
 				continue
@@ -1152,15 +1172,16 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 	function bounceShot(ball, hit) {
 		const { point, normal } = hit
 		Object.assign(ball, along(point, normal, T.ballRadius + 1e-5))
-		if (normal.y > 0) {
+		if (normal.y === 1) {
 			if (Math.abs(ball.vy) > 1.2) fact('bounce', { ball: ball.id, ...point, hard: !ball.bounced })
 			ball.vy = Math.abs(ball.vy) * T.bounce
 			ball.vx *= 0.75
 			ball.vz *= 0.75
-		} else if (normal.y < 0) ball.vy = -Math.abs(ball.vy) * T.bounce
+		} else if (normal.y === -1) ball.vy = -Math.abs(ball.vy) * T.bounce
 		else {
-			const into = Math.min(0, ball.vx * normal.x + ball.vz * normal.z)
+			const into = Math.min(0, ball.vx * normal.x + ball.vy * normal.y + ball.vz * normal.z)
 			ball.vx -= 1.6 * into * normal.x
+			ball.vy -= 1.6 * into * normal.y
 			ball.vz -= 1.6 * into * normal.z
 		}
 		ball.bounced = true
@@ -1229,7 +1250,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 				shotStep(ball, dt)
 				continue
 			}
-			const hit = stoneHit(rewind(ball, dt), ball, T.ballRadius)
+			const hit = stoneHit(rewind(ball, dt), ball, T.ballRadius, ball.owner === 'you')
 			if (hit) bounceShot(ball, hit)
 			else if (ball.y < T.ballRadius) {
 				ball.gone = true
