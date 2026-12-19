@@ -19,7 +19,9 @@ The coordinator holds the goal and the bar; builders hold the code.
 
 ## The brief
 
-Six parts, every time: the goal (in the player's terms, plus the target image), the skill to read, the files it owns, the files it must not touch (and who's in them), the fast check, and how to report (`bb thread tell <coordinator> '<what, the shot path>'`). Briefs missing the off-limits line cause collisions.
+While Oskar playtests, follow Live iteration in `AGENTS.md` instead of the proof workflow below. Brief: “[Outcome]. You own [files]. Pass when [observable result]. [Name] integrates [shared boundaries].”
+
+Otherwise, name the player’s goal, skill, owned files, off-limits files and their owners, fast check and how to report. For a visual proof, include the target image and ask for the shot path.
 
 ## Steering
 
