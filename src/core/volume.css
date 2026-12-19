@@ -40,12 +40,18 @@
 	stroke-linecap: round;
 	stroke-linejoin: round;
 }
-.volumes .volume-icon:is(:hover, :focus-visible) {
+.volumes span.volume-icon {
+	cursor: default;
+	background: none;
+	border-color: transparent;
+	box-shadow: none;
+}
+.volumes button.volume-icon:is(:hover, :focus-visible) {
 	outline: none;
 	background: var(--ui-button, #ffcf5a);
 	transform: translate(-1px, -2px) rotate(-4deg);
 }
-.volumes .volume-icon:active {
+.volumes button.volume-icon:active {
 	transform: scale(0.92);
 	transition-duration: 0.06s;
 }

@@ -685,8 +685,7 @@
 				overflow: hidden;
 			}
 
-			/* Mute, fullscreen and the controls preset, top-right and always reachable (above the
-			   overlay), mute outermost, fullscreen beside it (edge panning needs the real screen edge),
+			/* Music in menus, master mute in play, fullscreen beside it (edge panning needs the real screen edge),
 			   then controls, which closes the gap when fullscreen is unavailable. These and the lobby's
 			   corner row are paper cutouts in the illustrated-book style Oskar approved on the jar court:
 			   an irregular cream scrap with one thin hand-inked edge, a patch of halftone where a drop
@@ -890,7 +889,25 @@
 					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 116 116' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.8' stroke-linecap='round'><path vector-effect='non-scaling-stroke' d='M56 -4C90 -3 104 18 104 50 103 87 82 104 47 104 11 103 -5 82 -4 47 -3 15 17 -3 63 0'/></svg>"),
 					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='1.5,10 34,3 70,8 98.5,2 97,56 99,94 60,97 24,92 2,97 0.5,50'/><path vector-effect='non-scaling-stroke' d='M98.5 2 100 0'/></svg>");
 			}
+			/* The music note takes the speaker's place while a menu is up. On a court with no
+			   online button the back arrow hides as play starts, taking the note with it. */
+			.music-toggle {
+				pointer-events: auto;
+			}
+			.back-button[hidden] + .music-toggle,
+			body:has(
+					> .moba-front > .music-toggle,
+					> .overlay:not([hidden]),
+					> .online-panel[open],
+					> :not([hidden]) > .corner-nav > :is(.back-button, .online-entry):not([hidden])
+				)
+				> .mute,
+			body:has(> .online-panel[open]) > :not(.online-panel) .music-toggle,
+			body:has(> .overlay:not([hidden])) .corner-nav .music-toggle {
+				display: none;
+			}
 			/* Flat colour drawn on: the speaker and the speech bubble are filled, the screen and the dial sit on a painted plane. */
+			.mute svg circle,
 			.mute svg path:first-child {
 				fill: #e39d7a;
 			}

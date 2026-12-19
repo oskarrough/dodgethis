@@ -221,7 +221,7 @@ canvas.moba-dead-world {
    step out; health bars stay as part of the figure. Pause keeps the HUD, which already tells the
    match, and drops only the menu tile it would repeat. */
 body:has(> .overlay[data-theme^='moba']:not([data-theme='moba-pause'], [hidden]))
-	> :not(canvas, .overlay, .fade, .tuner, .moba-health-bars),
+	> :not(canvas, .overlay, .fade, .tuner, .moba-health-bars, .online-panel[open]),
 body:has(> .overlay[data-theme='moba-pause']:not([hidden])) > .corner-nav {
 	visibility: hidden;
 }

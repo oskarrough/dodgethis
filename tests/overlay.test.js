@@ -65,7 +65,7 @@ test('guarded cards keep Resume under a stationary pointer, ignore Space, and ac
 				})),
 			})
 		show()
-		const buttons = root.children[0].children.at(-1).children
+		const buttons = root.children[0].querySelector('.actions').children
 		buttons[1].dispatchEvent(new Event('pointerenter'))
 		expect(buttons[0].classList.contains('selected')).toBe(true)
 		expect(key('Space').defaultPrevented).toBe(true)
@@ -76,7 +76,7 @@ test('guarded cards keep Resume under a stationary pointer, ignore Space, and ac
 		key('Enter')
 		expect(selected).toEqual(['Resume', 'Hero select'])
 		show()
-		expect(document.activeElement).toBe(root.children[0].children.at(-1).children[0])
+		expect(document.activeElement).toBe(root.children[0].querySelector('.actions').children[0])
 		key('ArrowRight')
 		key('Enter')
 		expect(selected.at(-1)).toBe('Hero select')

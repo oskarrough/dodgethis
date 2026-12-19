@@ -1,5 +1,5 @@
-// The two volume controls, music and sound, for any menu that holds settings: an icon you tap to mute that one,
-// and a slider beside it. The icon carries the meaning (no words); a muted one wears the same cross as the mute tile.
+// The music tile belongs to the menu, not the canvas behind it. The sliders and every menu
+// use the same levels; the speaker in a live game still cuts the whole output.
 import { auditionMusic, getVolume, onVolumeChange, setVolume, ui } from './audio.js'
 import { el } from './dom.js'
 import './volume.css'
@@ -14,18 +14,56 @@ const KINDS = [
 ]
 const before = { sound: 1, music: 1 } // the level an icon brings back after muting
 
+function toggleVolume(kind) {
+	const level = getVolume(kind)
+	if (level > 0) before[kind] = level
+	setVolume(kind, level > 0 ? 0 : before[kind])
+}
+
+function renderMusic(button) {
+	const muted = getVolume('music') === 0
+	button.title = muted ? 'Unmute music' : 'Mute music'
+	button.setAttribute('aria-label', button.title)
+	button.setAttribute('aria-pressed', String(muted))
+}
+
+onVolumeChange((kind) => {
+	if (kind === 'music') globalThis.document?.querySelectorAll('.music-toggle').forEach(renderMusic)
+})
+
+export function createMusicToggle(parent) {
+	const button = el(
+		'button',
+		'mute music-toggle',
+		parent,
+		`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NOTE}</svg>`,
+	)
+	button.type = 'button'
+	button.addEventListener('keydown', (event) => {
+		// Confirm the button, not the selected map or the next round.
+		if (event.key === 'Enter' || event.code === 'Space') event.stopPropagation()
+	})
+	button.addEventListener('click', (event) => {
+		toggleVolume('music')
+		if (event.detail > 0) button.blur() // Give Enter back to the menu after a pointer click.
+	})
+	renderMusic(button)
+	return button
+}
+
 // Builds the controls into `parent` (inserted before `ref` when given) and returns the row.
 export function createVolumes(parent, ref = null) {
 	const root = el('div', 'volumes')
 	const rows = KINDS.map(({ kind, name, icon }) => {
 		const row = el('div', 'volume', root)
-		const mute = el(
-			'button',
+		// Music already has its button in the corner; the small note only labels the slider.
+		const symbol = el(
+			kind === 'music' ? 'span' : 'button',
 			'volume-icon',
 			row,
 			`<svg viewBox="0 0 24 24" aria-hidden="true">${icon}${CROSS}</svg>`,
 		)
-		mute.type = 'button'
+		if (kind === 'sound') symbol.type = 'button'
 		const slider = el('input', 'volume-slider', row)
 		Object.assign(slider, { type: 'range', min: 0, max: 1, step: 0.05 })
 		slider.setAttribute('aria-label', `${name} volume`)
@@ -63,25 +101,26 @@ export function createVolumes(parent, ref = null) {
 				ui('nav')
 			}
 		})
-		mute.addEventListener('click', () => {
-			const level = getVolume(kind)
-			setVolume(kind, level > 0 ? 0 : before[kind] || 1)
-			hear()
-			if (kind === 'sound' && getVolume(kind) > 0) ui('switch')
-		})
-		return { kind, name, row, mute, slider }
+		if (kind === 'music') createMusicToggle(parent).addEventListener('click', () => hear())
+		else
+			symbol.addEventListener('click', () => {
+				toggleVolume(kind)
+				if (getVolume(kind) > 0) ui('switch')
+			})
+		return { kind, name, row, symbol, slider }
 	})
 	function render() {
-		for (const { kind, name, row, mute, slider } of rows) {
+		for (const { kind, name, row, symbol, slider } of rows) {
 			const level = getVolume(kind)
 			slider.value = level
 			slider.style.setProperty('--fill', `${level * 100}%`)
 			row.classList.toggle('muted', level === 0)
-			mute.setAttribute(
+			if (kind === 'music') continue
+			symbol.setAttribute(
 				'aria-label',
 				level === 0 ? `Unmute ${name.toLowerCase()}` : `Mute ${name.toLowerCase()}`,
 			)
-			mute.setAttribute('aria-pressed', String(level === 0))
+			symbol.setAttribute('aria-pressed', String(level === 0))
 		}
 	}
 	render()

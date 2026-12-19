@@ -1,4 +1,5 @@
 import { ui } from '../core/audio.js'
+import { createMusicToggle } from '../core/volume.js'
 import { el } from '../core/dom.js'
 import { MAX_BOTS } from './online-session.js'
 import { MAX_PLAYERS } from './net.js'
@@ -7,6 +8,7 @@ import { MAX_PLAYERS } from './net.js'
 export function createOnlineUi(session, { inMatch = () => false, signal } = {}) {
 	const panel = el('dialog', 'online-panel dialog-card', document.body)
 	panel.setAttribute('aria-labelledby', 'online-title')
+	const music = createMusicToggle(panel)
 	let busy = false
 	let error = ''
 	let joinCode = ''
@@ -274,7 +276,7 @@ export function createOnlineUi(session, { inMatch = () => false, signal } = {}) 
 			back.setAttribute('aria-label', 'Close')
 			children.unshift(back)
 		}
-		children.push(status, actions)
+		children.push(status, actions, music)
 		// Keep bot controls mounted so typing and held spinner buttons survive roster updates.
 		const previousChildren = [...panel.children]
 		for (const child of previousChildren) if (!children.includes(child)) child.remove()

@@ -1,4 +1,5 @@
 import { el } from './dom.js'
+import { createMusicToggle } from './volume.js'
 
 const ARROW =
 	'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5m6-7-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><kbd></kbd>'
@@ -14,5 +15,7 @@ export function createCornerNav(parent, { label = 'Back' } = {}) {
 	back.setAttribute('aria-label', label)
 	const online = el('button', 'online-entry', nav, GLOBE)
 	online.type = 'button'
+	// The live match mounts only its menu shortcut directly on the body.
+	if (parent !== document.body) createMusicToggle(nav)
 	return { el: nav, back, online }
 }
