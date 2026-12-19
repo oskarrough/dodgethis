@@ -6,30 +6,6 @@ import T from './jars-tune.js'
 // and two small eyes under an ink brow on the side that faces you (+z). Tinaja is fat and low;
 // Botijo is thin and tall, with the spout he spits from and a ring handle. `crack(k)` splits the
 // staves outward and lays them down, from whole (0) to lying in pieces (1).
-const PROFILES = {
-	tinaja: [
-		[0.01, 0],
-		[0.72, 0],
-		[1.08, 0.35],
-		[1.2, 0.82],
-		[1.1, 1.28],
-		[0.78, 1.6],
-		[0.58, 1.74],
-		[0.66, 1.84],
-		[0.6, 1.94],
-	],
-	botijo: [
-		[0.01, 0],
-		[0.46, 0],
-		[0.74, 0.42],
-		[0.82, 1.0],
-		[0.66, 1.6],
-		[0.36, 2.0],
-		[0.28, 2.28],
-		[0.36, 2.38],
-		[0.3, 2.46],
-	],
-}
 const STAVES = 3
 const SIDES = 10
 
@@ -52,7 +28,7 @@ export function jarFigure(id) {
 		parent.add(mesh)
 		return mesh
 	}
-	const profile = PROFILES[id].map(([r, y]) => new THREE.Vector2(r, y))
+	const profile = T.profiles[id].map(([r, y]) => new THREE.Vector2(r, y))
 	const top = profile.at(-1).y
 	const belly = Math.max(...profile.map((p) => p.x))
 	const staves = []

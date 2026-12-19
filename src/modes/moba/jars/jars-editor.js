@@ -1,10 +1,18 @@
 import { keyCapHtml } from '../../../core/keycap.js'
 import { tune } from '../tune.js'
+import { fitsTower } from './jars-sim.js'
 import T from './jars-tune.js'
 import './jars-editor.css'
 
 const presets = T.jars.map((j) => j.preset)
-const names = { big: 'Big', tall: 'Tall', small: 'Small', wall: 'Wall', zone: 'Zone' }
+const names = {
+	big: 'Big',
+	tall: 'Tall',
+	small: 'Small',
+	wall: 'Wall',
+	zone: 'Zone',
+	kappa: 'Start',
+}
 const firstPiece = (d) => d.jars[0] ?? d.zones?.[0]
 const kindOf = (p) => (p.r ? 'zone' : (p.preset ?? 'wall'))
 const labelOf = (kind) => names[kind] + (presets.includes(kind) ? ' jar' : '')
@@ -31,8 +39,13 @@ const json = (draft) =>
 			'firstAt',
 			'preset',
 			'x',
+			'y',
 			'z',
+			'pitch',
 			'fireAt',
+			'opening',
+			'range',
+			'flight',
 			'halfX',
 			'halfZ',
 			'height',
@@ -53,8 +66,17 @@ function overlaps(a, b) {
 	return Math.hypot(Math.max(0, x), Math.max(0, z)) < (a.r ?? 0) + (b.r ?? 0) - 1e-6
 }
 
-function placement(p, others) {
+const near = (a, b) => Math.abs(a - b) < 1e-5
+const atHeight = (p, y) => near(p.y ?? 0, y)
+function placement(p, others, tower) {
 	const shape = footprint(p)
+	if (tower) {
+		if (!tower.floors.some((y) => atHeight(p, y)) || !fitsTower(tower, p))
+			return 'Find clear, level stone on this floor.'
+		return others.some((other) => atHeight(other, p.y ?? 0) && overlaps(shape, footprint(other)))
+			? 'That spot is taken.'
+			: ''
+	}
 	const { halfX, halfZ } = tune.altamesa
 	if (
 		Math.abs(p.x) + (shape.r ?? shape.halfX) > halfX ||
@@ -66,7 +88,7 @@ function placement(p, others) {
 }
 
 // Only the encounter's own fields cross the clipboard, never a sim, a view or editor state.
-function readDraft(text, obstacles) {
+function readDraft(text, obstacles, tower) {
 	const { title, seed, spawn, jars = [], boxes, zones = [] } = JSON.parse(text)
 	if (
 		typeof title !== 'string' ||
@@ -78,9 +100,12 @@ function readDraft(text, obstacles) {
 		!Array.isArray(boxes)
 	)
 		throw Error('Include a title, seed, spawn, boxes and at least one jar or zone.')
-	const point = ({ x, z }) => {
+	if (tower && boxes.length) throw Error('The tower walls are fixed.')
+	const point = ({ x, z, y }) => {
 		if (![x, z].every(Number.isFinite)) throw Error('Each piece needs an x and z position.')
-		return { x, z }
+		if (y === undefined) return { x, z }
+		if (!tower || !Number.isFinite(y)) throw Error('Use a tower floor for raised pieces.')
+		return { x, y, z }
 	}
 	const draft = {
 		title,
@@ -89,13 +114,31 @@ function readDraft(text, obstacles) {
 		jars: jars.map(({ preset, fireAt, ...p }) => {
 			if (!presets.includes(preset) || !Number.isFinite(fireAt) || fireAt < 0)
 				throw Error('Use big, tall or small jars firing at 0.00 s or later.')
-			return { preset, ...point(p), fireAt }
+			const jar = { preset, ...point(p), fireAt }
+			if (tower && p.opening !== undefined) {
+				const { range, z, flight } = p.opening
+				const gated = range !== undefined
+				const crossing = z !== undefined || flight !== undefined
+				if (
+					(!gated && !crossing) ||
+					(gated && !(Number.isFinite(range) && range > 0)) ||
+					(crossing && !(Number.isFinite(z) && Number.isFinite(flight) && flight > 0))
+				)
+					throw Error('Use a range or a crossing point and flight time for the opening.')
+				jar.opening = { ...(gated ? { range } : {}), ...(crossing ? { z, flight } : {}) }
+			}
+			return jar
 		}),
 		boxes: boxes.map(({ halfX, halfZ, height, ...p }) => {
 			if (![halfX, halfZ, height].every((v) => Number.isFinite(v) && v > 0))
 				throw Error('Give each wall positive dimensions.')
 			return { ...point(p), halfX, halfZ, height }
 		}),
+	}
+	if (tower && spawn.pitch !== undefined) {
+		if (!Number.isFinite(spawn.pitch) || Math.abs(spawn.pitch) > 1.35)
+			throw Error('Invalid starting angle.')
+		draft.spawn.pitch = spawn.pitch
 	}
 	if (zones.length)
 		draft.zones = zones.map(({ r, preset, firstAt, interval, count, waitForDefeat, ...p }) => {
@@ -116,9 +159,9 @@ function readDraft(text, obstacles) {
 			return { ...point(p), r, preset, firstAt, interval, count, waitForDefeat }
 		})
 	if (total(pieces(draft)) > 40) throw Error(limit)
-	const solids = [...obstacles]
+	const solids = tower ? [] : [...obstacles]
 	for (const part of pieces(draft)) {
-		const error = placement(part, solids)
+		const error = placement(part, solids, tower)
 		if (error) throw Error(error)
 		solids.push(part)
 	}
@@ -150,12 +193,54 @@ function block(p, fixed) {
 	<rect x="${-p.halfX}" y="${-p.halfZ}" width="${2 * p.halfX}" height="${2 * p.halfZ}" fill="url(#jar-hatch)"/></g>`
 }
 
-export function openJarEditor({ encounter, obstacles, onPlay, preview }) {
+// Slice the same solid sections that shelter the player. A stair appears on both
+// landings, with light treads at the upper end and a darker foot.
+function towerSlice(tower, y) {
+	const { floors, base, stonework } = tower
+	const i = floors.indexOf(y)
+	const supports = [...base, ...stonework].filter(
+		(o) => near(o.height, y) && near(tower.floor(o.x, y + 1e-5, o.z), y),
+	)
+	const steps = stonework.filter((o) => {
+		const depth = Math.min(o.halfX, o.halfZ) * 2
+		return (
+			(near(depth, 0.5) || near(depth, 0.6)) &&
+			near(o.height / 0.24, Math.round(o.height / 0.24)) &&
+			o.height > (floors[i - 1] ?? y) + 1e-5 &&
+			o.height <= (floors[i + 1] ?? y) + 1e-5
+		)
+	})
+	const walls = stonework.filter(
+		(o) => o.height > y + 1e-5 && o.bottom < y + T.height && !steps.includes(o),
+	)
+	const shape = (o) =>
+		`M${o.x - o.halfX} ${o.z - o.halfZ}h${o.halfX * 2}v${o.halfZ * 2}h${-o.halfX * 2}Z`
+	const paving = supports.map(shape).join('')
+	const blocks = walls.map(shape).join('')
+	const stairs = steps
+		.map(
+			(o) =>
+				`<path d="${shape(o)}" fill="hsl(32 58% ${58 + (o.height - y) * 5}%)" stroke="currentColor" stroke-width=".04"/>`,
+		)
+		.join('')
+	const ink = `<path d="${paving}" fill="var(--ui-paper)"/><path d="${paving}" fill="url(#jar-grid)"/>${stairs}<path d="${blocks}" fill="#af9081"/><path d="${blocks}" fill="url(#jar-hatch)"/>`
+	const visible = [...supports, ...steps, ...walls]
+	function extent(axis, half) {
+		const lo = Math.min(...visible.map((o) => o[axis] - o[half])),
+			hi = Math.max(...visible.map((o) => o[axis] + o[half]))
+		return [(lo + hi) / 2, (hi - lo) / 2 + 2]
+	}
+	const [cx, x] = extent('x', 'halfX'),
+		[cz, z] = extent('z', 'halfZ')
+	return { ink, cx, cz, x, z }
+}
+
+export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, tower }) {
 	const root = document.createElement('dialog')
 	root.className = 'jars-editor'
 	root.setAttribute('aria-label', 'Encounter editor')
 	root.innerHTML = `
-		<header><label class="je-title"><input aria-label="Encounter title" spellcheck="false"></label>
+		<header><button data-act="back" aria-label="Back to Tempo">←</button><label class="je-title"><input aria-label="Encounter title" spellcheck="false"></label>
 			<button data-act="undo" disabled title="Undo (Ctrl Z)">Undo</button>
 			<button data-act="play">Play ${keyCapHtml('E')}</button></header>
 		<div class="je-map">
@@ -164,15 +249,16 @@ export function openJarEditor({ encounter, obstacles, onPlay, preview }) {
 					<pattern id="jar-grid" patternUnits="userSpaceOnUse" width="1" height="1"><path d="M0 1V0H1" fill="none" stroke="#af825f" stroke-width=".035" opacity=".55"/><circle r=".053" fill="#ae8a6e"/></pattern>
 					<pattern id="jar-hatch" patternUnits="userSpaceOnUse" width=".22" height=".22" patternTransform="rotate(40)"><path d="M0 0V.22" stroke="currentColor" opacity=".35" stroke-width=".07"/></pattern>
 				</defs>
-				<rect x="${-tune.altamesa.halfX}" y="${-tune.altamesa.halfZ}" width="${2 * tune.altamesa.halfX}" height="${2 * tune.altamesa.halfZ}" fill="url(#jar-grid)"/>
-				<g class="je-stone">${obstacles.map((o) => block(o, true)).join('')}</g>
+				<g class="je-stone">${tower ? '' : `<rect x="${-tune.altamesa.halfX}" y="${-tune.altamesa.halfZ}" width="${2 * tune.altamesa.halfX}" height="${2 * tune.altamesa.halfZ}" fill="url(#jar-grid)"/>${obstacles.map((o) => block(o, true)).join('')}`}</g>
 				<g class="je-paths"></g><g class="je-pieces"></g><g class="je-balls"></g>
 			</svg>
 			<div class="je-zoom"><button data-act="out" aria-label="Zoom out">−</button><button data-act="fit">Fit</button><button data-act="in" aria-label="Zoom in">+</button></div>
 			<span class="je-scale">1 m</span><output class="je-notice" aria-live="polite"></output>
 		</div>
 		<aside>
+			${tower ? `<div class="je-floors"><button data-act="down" aria-label="Floor below">↓</button><select aria-label="Floor">${tower.floors.map((y, i) => `<option value="${y}">Floor ${i + 1} · ${Number(y.toFixed(2))} m</option>`).join('')}</select><button data-act="up" aria-label="Floor above">↑</button></div>` : ''}
 			<section class="je-tools">${Object.keys(names)
+				.filter((k) => (tower ? k !== 'wall' : k !== 'kappa'))
 				.map(
 					(kind) =>
 						`<button data-tool="${kind}" title="Place ${labelOf(kind).toLowerCase()}"><svg viewBox="-1.25 -1.25 2.5 2.5" stroke="currentColor" stroke-width=".1"><g transform="scale(${kind === 'small' ? 0.74 : 1})">${stamp(kind)}</g></svg>${names[kind]}</button>`,
@@ -198,7 +284,18 @@ export function openJarEditor({ encounter, obstacles, onPlay, preview }) {
 	const text = find('textarea')
 	const history = []
 	let draft = encounter
-	let selected = firstPiece(draft)
+	let floor = tower?.floors.find((y) => atHeight(draft.spawn, y)) ?? 0
+	let slice
+	const visible = (p) => !tower || atHeight(p, floor)
+	const onLevel = (p) =>
+		!tower ||
+		(p.y >= floor - 1e-5 &&
+			p.y < (tower.floors[tower.floors.indexOf(floor) + 1] ?? Infinity) - 1e-5)
+	const pick = () =>
+		draft.jars.find(visible) ??
+		draft.zones?.find(visible) ??
+		(visible(draft.spawn) ? draft.spawn : null)
+	let selected = tower ? pick() : firstPiece(draft)
 	let tool, drag, ghost, timer, frames, zoom, cx, cz, unit
 
 	function say(message) {
@@ -208,9 +305,29 @@ export function openJarEditor({ encounter, obstacles, onPlay, preview }) {
 			notice.textContent = ''
 		}, 2200)
 	}
+	function changeFloor(index) {
+		floor = tower.floors[index]
+		selected = pick()
+		ghost = drag = null
+		pathStart = markedZone = null
+		inspect()
+		fit()
+		board.focus()
+	}
+	if (tower) {
+		board.classList.add('je-tower')
+		find('.je-floors select').onchange = (e) => changeFloor(e.target.selectedIndex)
+	}
 	function fit() {
-		cx = -6
-		cz = 0
+		if (tower) {
+			slice = towerSlice(tower, floor)
+			find('.je-stone').innerHTML = slice.ink
+			find('.je-floors select').value = floor
+			find('[data-act=down]').disabled = floor === tower.floors[0]
+			find('[data-act=up]').disabled = floor === tower.floors.at(-1)
+		}
+		cx = slice?.cx ?? -6
+		cz = slice?.cz ?? 0
 		zoom = 1
 		viewport()
 	}
@@ -218,12 +335,13 @@ export function openJarEditor({ encounter, obstacles, onPlay, preview }) {
 		const w = board.clientWidth,
 			h = board.clientHeight
 		if (!w || !h) return
-		let x = 12,
-			z = 12.5
-		for (const p of pieces(draft).map(footprint)) {
-			x = Math.max(x, Math.abs(p.x + 6) + (p.r ?? p.halfX) + 1)
-			z = Math.max(z, Math.abs(p.z) + (p.r ?? p.halfZ) + 1)
-		}
+		let x = slice?.x ?? 12,
+			z = slice?.z ?? 12.5
+		if (!tower)
+			for (const p of pieces(draft).map(footprint)) {
+				x = Math.max(x, Math.abs(p.x + 6) + (p.r ?? p.halfX) + 1)
+				z = Math.max(z, Math.abs(p.z) + (p.r ?? p.halfZ) + 1)
+			}
 		unit = Math.min(w / (2 * x), h / (2 * z)) * zoom
 		find('.je-scale').style.setProperty('--meter', `${unit}px`)
 		board.setAttribute(
@@ -253,7 +371,10 @@ export function openJarEditor({ encounter, obstacles, onPlay, preview }) {
 			t > end || !end ? '' : `<i class="${kind}" style="left:${(100 * t) / end}%"></i>`
 		const ticks = find('.je-track div')
 		ticks.innerHTML =
-			draft.jars.map((p) => tick(p.fireAt, 'shot')).join('') + (hit ? tick(hit.t, 'hit') : '')
+			draft.jars
+				.filter(visible)
+				.map((p) => tick(p.fireAt, 'shot'))
+				.join('') + (hit ? tick(hit.t, 'hit') : '')
 		schedule.replaceChildren()
 		if (!zone) return
 		const actual = arrivals.get(draft.zones.indexOf(zone)) ?? []
@@ -279,7 +400,8 @@ export function openJarEditor({ encounter, obstacles, onPlay, preview }) {
 		schedule.append('Spawns', ...marks.map((m) => m.button), document.createElement('output'))
 	}
 	function updateSchedule(t) {
-		const zone = selected?.r ? selected : draft.zones?.length === 1 ? draft.zones[0] : undefined
+		const zones = draft.zones?.filter(visible)
+		const zone = selected?.r ? selected : zones?.length === 1 ? zones[0] : undefined
 		if (zone !== markedZone) markZone(zone)
 		if (!zone) return
 		const active = marks.findLast((m) => m.due <= t + 1e-8)
@@ -321,15 +443,25 @@ export function openJarEditor({ encounter, obstacles, onPlay, preview }) {
 		if (start === pathStart) return
 		pathStart = start
 		const lines = new Map()
+		const segments = []
 		for (const frame of frames) {
 			if (frame.t < start) continue
 			if (frame.t > start + 6) break
-			for (const { id, x, z } of frame.balls) {
-				if (!lines.has(id)) lines.set(id, [])
+			for (const ball of frame.balls) {
+				const { id, x, z } = ball
+				if (!onLevel(ball)) {
+					lines.delete(id)
+					continue
+				}
+				if (!lines.has(id)) {
+					const line = []
+					lines.set(id, line)
+					segments.push(line)
+				}
 				lines.get(id).push(`${x},${z}`)
 			}
 		}
-		find('.je-paths').innerHTML = [...lines.values()]
+		find('.je-paths').innerHTML = segments
 			.map((points) => `<polyline points="${points.join(' ')}"/>`)
 			.join('')
 	}
@@ -377,7 +509,7 @@ export function openJarEditor({ encounter, obstacles, onPlay, preview }) {
 		const moving = ghost || tool
 		const list = pieces(draft)
 		const part = (p, i) => {
-			if (ghost && !tool && p === selected) return ''
+			if (!visible(p) || (ghost && !tool && p === selected)) return ''
 			const at = !moving && p.fireAt !== undefined ? frame.jars[i - 1] : p
 			if (at.alive === false) return ''
 			return marker(p, i, at, p === selected)
@@ -388,7 +520,7 @@ export function openJarEditor({ encounter, obstacles, onPlay, preview }) {
 				? ''
 				: frame.jars
 						.slice(draft.jars.length)
-						.filter((j) => j.alive)
+						.filter((j) => j.alive && visible(j))
 						.map(
 							(j) =>
 								`<g pointer-events="none" transform="translate(${j.x} ${j.z}) scale(${footprint({ preset: j.preset }).r})" stroke="currentColor" stroke-width=".095" fill="currentColor">${stamp(j.preset)}</g>`,
@@ -401,6 +533,7 @@ export function openJarEditor({ encounter, obstacles, onPlay, preview }) {
 		find('.je-balls').innerHTML = moving
 			? ''
 			: frame.balls
+					.filter(onLevel)
 					.map(
 						({ x, z, y }) =>
 							`<g transform="translate(${x} ${z})"><circle r=".28" fill="currentColor" opacity=".2"/><circle r="${Math.max(0.24, 6 / unit)}" fill="#ffd35d" stroke="currentColor" stroke-width="${2 / unit}"><title>${y.toFixed(2)} m high</title></circle></g>`,
@@ -457,15 +590,16 @@ export function openJarEditor({ encounter, obstacles, onPlay, preview }) {
 		draw()
 	}
 	function commit(next, focus, keepFields) {
-		history.push(draft)
+		history.push({ draft, floor, selected })
 		draft = next
 		selected = focus
 		refresh(keepFields)
 	}
 	function blocked(p) {
-		const others = pieces(draft).filter((other) => tool || other !== selected)
+		const replaced = tool?.kind === 'kappa' ? draft.spawn : tool ? null : selected
+		const others = pieces(draft).filter((other) => other !== replaced)
 		if (total([...others, p]) > 40) return limit
-		return placement(p, [...obstacles, ...others])
+		return placement(p, tower ? others : [...obstacles, ...others], tower)
 	}
 	function edit(p, keepFields) {
 		const error = p && blocked(p)
@@ -476,7 +610,7 @@ export function openJarEditor({ encounter, obstacles, onPlay, preview }) {
 			return
 		}
 		const next = { ...draft }
-		if (selected === draft.spawn && !tool) next.spawn = p
+		if (tool?.kind === 'kappa' || (selected === draft.spawn && !tool)) next.spawn = p
 		else {
 			const part = tool?.piece ?? selected
 			const key = part.r ? 'zones' : part.preset ? 'jars' : 'boxes'
@@ -502,7 +636,7 @@ export function openJarEditor({ encounter, obstacles, onPlay, preview }) {
 	function move(p, x, z) {
 		const dx = p.halfX ?? 0,
 			dz = p.halfZ ?? 0
-		return { ...p, x: snap(x - dx) + dx, z: snap(z - dz) + dz }
+		return { ...p, ...(tower ? { y: floor } : {}), x: snap(x - dx) + dx, z: snap(z - dz) + dz }
 	}
 	board.onwheel = (e) => {
 		e.preventDefault()
@@ -608,9 +742,10 @@ export function openJarEditor({ encounter, obstacles, onPlay, preview }) {
 	}
 	function load() {
 		try {
-			const next = readDraft(text.value, obstacles)
-			commit(next, firstPiece(next))
-			fit()
+			const next = readDraft(text.value, obstacles, tower)
+			commit(next, tower ? next.spawn : firstPiece(next))
+			if (tower) changeFloor(tower.floors.findIndex((y) => atHeight(next.spawn, y)))
+			else fit()
 			panel.close()
 		} catch (error) {
 			find('.je-json p').textContent =
@@ -620,12 +755,19 @@ export function openJarEditor({ encounter, obstacles, onPlay, preview }) {
 		}
 	}
 	const actions = {
+		back: onBack,
+		up: () => changeFloor(tower.floors.indexOf(floor) + 1),
+		down: () => changeFloor(tower.floors.indexOf(floor) - 1),
 		play: () => onPlay(draft),
 		undo() {
 			if (history.length) {
-				draft = history.pop()
-				selected = firstPiece(draft)
+				const previous = history.pop()
+				const changed = previous.floor !== floor
+				draft = previous.draft
+				floor = previous.floor
+				selected = previous.selected
 				refresh()
+				if (changed) fit()
 			}
 		},
 		fit,
@@ -654,10 +796,18 @@ export function openJarEditor({ encounter, obstacles, onPlay, preview }) {
 		if (b.dataset.due !== undefined) return jump(Number(b.dataset.due))
 		const { act, tool: kind } = b.dataset
 		if (act) return actions[act]()
+		if (kind === 'kappa') return arm(tool?.kind === kind ? null : kind, draft.spawn)
 		arm(
 			tool?.kind === kind ? null : kind,
 			kind === 'zone'
-				? { r: 2.5, preset: 'big', firstAt: 0.5, interval: 2, count: 3, waitForDefeat: false }
+				? {
+						r: tower ? 1.5 : 2.5,
+						preset: 'big',
+						firstAt: 0.5,
+						interval: 2,
+						count: 3,
+						waitForDefeat: false,
+					}
 				: kind === 'wall'
 					? { halfX: 2, halfZ: 0.5, height: 2.5 }
 					: { preset: kind, fireAt: 0.75 },

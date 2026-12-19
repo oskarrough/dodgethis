@@ -1,6 +1,6 @@
 // The address bar follows the screen: one present-phase system writes the URL that reopens it.
 // Splash is `/`, a lobby `/?mode=moba&map&hero&bots`, a match adds `play`, a room is `/CODE`, dodgeball `?mode=dodgeball`.
-// Leaving the splash pushes an entry, so Back returns to it; every other change replaces the current one.
+// Leaving the splash or the Tempo index pushes an entry. Advancing a level replaces the current one.
 // `route(url)` is main.js's boot routing, rerun when Back or Forward lands on another screen.
 
 // Dev and look switches outlive every screen; match switches only outlive lobby and match.
@@ -19,18 +19,21 @@ const KEEP_IN_DODGEBALL = [
 	'infiniteAmmo',
 ]
 
-export function addressFor({ mode, screen, setup, room, level }, from) {
+export function addressFor({ mode, screen, setup, room, level, editing }, from) {
 	const url = new URL('/', from)
 	const keep = (keys) => {
 		for (const key of keys)
 			if (from.searchParams.has(key)) url.searchParams.set(key, from.searchParams.get(key))
 	}
 	if (room) url.pathname = `/${room}`
+	else if (mode === 'tempo') url.searchParams.set('mode', 'tempo')
 	else if (mode === 'jars') {
 		url.searchParams.set('mode', 'jars')
-		if (from.searchParams.has('tower')) keep(['tower', 'lens'])
+		if (from.searchParams.has('tower')) keep(['tower', 'biome', 'range'])
 		else if (level === undefined) keep(['level'])
 		else if (level) url.searchParams.set('level', String(level))
+		if (editing) url.searchParams.set('editor', '')
+		keep(['lens'])
 	} else if (mode === 'dodgeball') {
 		url.searchParams.set('mode', 'dodgeball')
 		keep(KEEP_IN_DODGEBALL)
@@ -52,7 +55,7 @@ export function followScreen(app, route) {
 	let lastMode = null
 	let backing = false
 	// What the last address was built from; a frame that changes none of it builds nothing.
-	let seenMode, seenScreen, seenRoom, seenMap, seenHero, seenBots, seenLevel, seenHref
+	let seenMode, seenScreen, seenRoom, seenMap, seenHero, seenBots, seenLevel, seenEditing, seenHref
 	window.addEventListener('popstate', () => {
 		backing = false
 		route(new URL(location.href))
@@ -63,26 +66,30 @@ export function followScreen(app, route) {
 		if (!mode || mode === 'moba-replay' || backing) return
 		const game = app.debug.game
 		const { screen, room } = game
-		const level = game.jars?.level
+		const { level, editing } = game.jars ?? {}
 		const setup = game.moba?.setup ?? game.portalParty?.setup
 		if (
 			mode === seenMode &&
 			screen === seenScreen &&
 			room === seenRoom &&
 			level === seenLevel &&
+			editing === seenEditing &&
 			setup?.map === seenMap &&
 			setup?.heroId === seenHero &&
 			setup?.difficulty === seenBots &&
 			location.href === seenHref
 		)
 			return
-		const href = addressFor({ mode, screen, setup, room, level }, new URL(location.href))
+		const href = addressFor({ mode, screen, setup, room, level, editing }, new URL(location.href))
 		const left = lastMode === 'moba-front' && mode !== 'moba-front'
 		lastMode = mode
 		if (href !== location.href) {
 			if (left) history.pushState({ fromSplash: true }, '', href)
-			else if (mode === 'moba-front' && history.state?.fromSplash) {
-				// Back to the splash we pushed from: step back instead of stacking another `/`.
+			else if (
+				(mode === 'moba-front' && history.state?.fromSplash) ||
+				(mode === 'tempo' && history.state?.fromTempo)
+			) {
+				// Step back to the menu we pushed from rather than stacking a duplicate.
 				backing = true
 				history.back()
 			} else history.replaceState(history.state, '', href)
@@ -91,6 +98,7 @@ export function followScreen(app, route) {
 		seenScreen = screen
 		seenRoom = room
 		seenLevel = level
+		seenEditing = editing
 		seenMap = setup?.map
 		seenHero = setup?.heroId
 		seenBots = setup?.difficulty

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 
 export const clayColors = {
 	porcelain: '#fffbed',
+	celadon: '#b6d6c9',
 	biscuit: '#efa565',
 	oxide: '#c66948',
 	umber: '#97504a',
@@ -54,16 +55,46 @@ function sunPlate(geometry) {
 	return plate
 }
 
+// One 32 KiB field through the clay: a patch can turn a corner or creep from a riser
+// onto the next tread. Hardware filtering keeps the fine growth still in the distance.
+function weatherField() {
+	let seed = 319
+	const data = new Uint8Array(32 ** 3)
+	for (let i = 0; i < data.length; i++) {
+		seed = Math.imul(seed, 1664525) + 1013904223
+		data[i] = seed >>> 24
+	}
+	const field = new THREE.Data3DTexture(data, 32, 32, 32)
+	field.format = THREE.RedFormat
+	field.wrapS = field.wrapT = field.wrapR = THREE.RepeatWrapping
+	field.magFilter = THREE.LinearFilter
+	field.minFilter = THREE.LinearMipmapLinearFilter
+	field.generateMipmaps = true
+	field.needsUpdate = true
+	return field
+}
+
 export function glaze(geometry) {
 	const plate = sunPlate(geometry)
+	const field = weatherField()
 	const material = new THREE.ShaderMaterial({
-		uniforms: { plate: { value: plate }, sun: { value: sun } },
+		uniforms: {
+			plate: { value: plate },
+			sun: { value: sun },
+			weather: { value: field },
+			rain: {
+				value: new URLSearchParams(globalThis.location?.search).get('biome') === 'dry' ? 0 : 1,
+			},
+		},
 		vertexColors: true,
 		transparent: true,
 		depthWrite: false,
 		vertexShader: /* glsl */ `
+			attribute float glazeTop;
+			varying float lipHeight;
 			varying vec3 clay, p, n;
 			void main() {
+				lipHeight = glazeTop;
 				clay = color;
 				p = position;
 				n = normal;
@@ -73,8 +104,11 @@ export function glaze(geometry) {
 		fragmentShader: /* glsl */ `
 			uniform vec3 sun;
 			uniform sampler2D plate;
+			uniform highp sampler3D weather;
+			uniform float rain;
+			varying float lipHeight;
 			varying vec3 clay, p, n;
-			float exposure(vec3 point) {
+			vec2 exposure(vec3 point) {
 				vec2 uv = (point.xz - sun.xz * point.y + vec2(32.,40.)) / 80.;
 				vec2 xy = uv * 1536. - 0.5;
 				vec2 cell = (floor(xy) + 0.5) / 1536.;
@@ -82,8 +116,11 @@ export function glaze(geometry) {
 				vec4 heights = vec4(texture2D(plate, cell).r, texture2D(plate, cell+d.xy).r,
 					texture2D(plate, cell+d.yx).r, texture2D(plate, cell+d.xx).r);
 				vec4 lit = step(heights, vec4(point.y + 0.045));
+				// The same four taps distinguish an adjoining lip from a high cast shadow.
+				vec4 seam = (1. - lit) * (1. - smoothstep(.10,.36,heights - point.y));
 				vec2 f = fract(xy);
-				return mix(mix(lit.x,lit.y,f.x), mix(lit.z,lit.w,f.x), f.y);
+				vec4 w = vec4(1.-f.x,f.x,1.-f.x,f.x) * vec4(1.-f.y,1.-f.y,f.y,f.y);
+				return vec2(dot(lit,w), dot(seam,w));
 			}
 			float grit(vec3 q) {
 				q = fract(floor(q) * vec3(0.1031,0.1030,0.0973));
@@ -94,18 +131,89 @@ export function glaze(geometry) {
 				vec3 N = normalize(n);
 				float distanceToEye = length(cameraPosition - p);
 				float light = max(0., dot(N, normalize(sun)));
-				float direct = exposure(p + N * 0.072);
+				vec2 sunPlate = exposure(p + N * 0.072);
+				float direct = sunPlate.x;
 				float sky = 0.37 + 0.31 * N.y + 0.29 * smoothstep(0., 15., p.y);
-				vec3 shadow = clay * vec3(.38,.29,.45) * sky + vec3(.01,.012,.034);
-				vec3 honey = clay * vec3(1.34,1.14,.93) + vec3(.11,.055,.03);
-				vec3 col = mix(shadow, honey, pow(light,.55) * direct);
-				// Fine grog in the slip. Keep it on the object, let it disappear with distance.
-				col *= 1. + grit(p * 4.) * .026 + grit(p * 92.) * .10 * (1.-smoothstep(3.,11.,distanceToEye));
+				float sunlight = pow(light,.55) * direct;
+				bool glazed = lipHeight > 0.;
+
+				// Long paths of runoff. Only the darkest seams carry the olive roots of the garden.
+				vec3 q = p / 32.;
+				float bed = texture(weather, q * vec3(.67,.46,.67)).r;
+				float drip = texture(weather, q * vec3(5.4,.62,5.4) + .21).r;
+				float tuft = texture(weather, q.yzx * 13.7).r;
+				float fleck = texture(weather, q.zxy * 51.3).r;
+				float growth = .57 * bed + .33 * drip + .10 * tuft;
+				float tips = .62 * tuft + .38 * fleck;
+				float closeUp = 1. - smoothstep(3.,11.,distanceToEye);
+				float face = max(abs(N.x),max(abs(N.y),abs(N.z)));
+				float rim = 1. - smoothstep(.78,.998,face);
+				float up = max(0., N.y);
+				float foot = (1. - up) * (1. - smoothstep(0.,1.45,p.y));
+				float porcelain = smoothstep(.55,.88,clay.b);
+				float tread = up * smoothstep(.35,.47,clay.g);
+				float dry = direct * smoothstep(.04,.5,light);
+				float soak = growth + .105 * foot + .04 * rim + .06 * sunPlate.y - .10 * dry - .12 * porcelain - .13 * tread;
+				float damp = rain * smoothstep(.46,.69,soak);
+				float moss = rain * smoothstep(.67,.81,soak);
+				float width = .052 + .5 * length(fwidth(N));
+				float pore = texture(weather, q * 134. + .18 * tuft).r;
+				vec3 col;
+				if (glazed) {
+					// The dipping line follows each pot. Thin honey at the lip, deeper blue
+					// where the glaze ran down and gathered just below it and under the arch.
+					float drop = lipHeight - p.y;
+					float lip = (1. - up) * (1. - smoothstep(.015,.095,drop));
+					float bead = 1. - smoothstep(.015,.11,abs(drop - .09 - .17 * drip));
+					float pool = .54 * bead + .32 * max(-N.y,0.) + .19 * drip;
+					vec3 jade = mix(clay, vec3(.10,.33,.31), pool);
+					float iron = closeUp * smoothstep(.80,.93,.74 * fleck + .26 * tuft);
+					float amber = max(lip, .66 * rim) * smoothstep(.30,.73,.7 * drip + .3 * tuft);
+					jade = mix(jade, vec3(.53,.235,.062), amber);
+					jade = mix(jade, vec3(.083,.027,.01), iron);
+					col = jade * mix(vec3(.48,.62,.68) * sky, vec3(1.12,1.,.93), sunlight);
+
+					// A broad moving reflection broken by the thickness of the fired glaze.
+					vec3 eye = normalize(cameraPosition - p);
+					vec3 coat = normalize(N + .08 * (vec3(bed,drip,tuft) - .5));
+					vec3 bounce = reflect(-eye, coat);
+					float glint = pow(max(0.,dot(bounce,normalize(sun))), 11.) * sunlight;
+					float sheen = smoothstep(.05,.87,bounce.y) * (.05 + .13 * rim);
+					col += vec3(1.,.95,.83) * (.62 * glint + sheen * sky) * (.55 + .85 * tips);
+					col *= 1. - .25 * damp;
+					moss *= lipHeight < 1. ? .08 : .56;
+				} else {
+					vec3 shadow = clay * vec3(.38,.29,.45) * sky + vec3(.01,.012,.034);
+					vec3 honey = clay * vec3(1.34,1.14,.93) + vec3(.11,.055,.03);
+					col = mix(shadow, honey, sunlight);
+					col *= 1. - damp * .35 * (1. - .72 * porcelain * (1. - foot) * (1. - rim));
+					float lichen = smoothstep(.50,.70,tips) * damp;
+					vec3 ochre = vec3(.58,.30,.075) * (.46 * sky + sunlight) + vec3(.01,.012,.02);
+					col = mix(col, ochre, .23 * lichen + .38 * rim * drip);
+
+					// Slip wears through at the 45-degree crest of a bevel, not at a silhouette.
+					float slip = smoothstep(.52,.67,clay.g);
+					float crest = (1. - smoothstep(0.,width,abs(face - .7071))) * .052 / width;
+					float wear = crest * smoothstep(.20,.64,tips) * slip * closeUp;
+					col *= 1. - wear * vec3(.12,.43,.58);
+					col *= 1. - slip * sunPlate.y * vec3(.10,.17,.23);
+
+					// Embedded grains in the pale clay. Filter the pores as they fall below a pixel.
+					float mineral = smoothstep(.72,.88,.76 * fleck + .24 * tuft);
+					float grog = mix(grit(p * 92.) * .05, (pore - .5) * .17 - .54 * mineral, slip);
+					col *= 1. + grit(p * 4.) * .026 + grog * closeUp;
+				}
+				vec3 roots = mix(vec3(.046,.056,.021), vec3(.164,.19,.058), smoothstep(.28,.76,tips));
+				col = mix(col, roots * (.27 + .38 * sky + .70 * sunlight), moss);
 				float haze = smoothstep(24.,72.,distanceToEye) * .43;
 				col = mix(col, vec3(.83,.59,.52), haze);
-				gl_FragColor = vec4(col, mix(.88,.76,direct * light));
+				float coverage = glazed ? .95 : mix(.88,.76,direct * light);
+				gl_FragColor = vec4(col, mix(coverage, .95, moss));
 			}`,
 	})
-	material.addEventListener('dispose', () => plate.dispose())
+	material.addEventListener('dispose', () => {
+		plate.dispose()
+		field.dispose()
+	})
 	return material
 }

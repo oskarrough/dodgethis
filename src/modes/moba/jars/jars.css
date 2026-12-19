@@ -6,29 +6,9 @@
 	color: var(--ink, #26445f);
 	z-index: 5;
 }
-.jars-level {
-	align-self: center;
-	max-width: 42vw;
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
-	padding: 5px 12px;
-	font: 16px var(--subtitle-font);
-	background: var(--ui-paper);
-	clip-path: polygon(1% 5%, 68% 0, 100% 4%, 98% 95%, 32% 100%, 0 96%);
-}
-@media (max-width: 640px) {
-	.jars-level {
-		position: fixed;
-		top: 68px;
-		left: 12px;
-	}
-}
-.jars-level:empty,
-.knocked .jars-level,
 .jars-impact,
 .knocked .jars-cross,
-.knocked .jars-hint {
+.knocked .jars-tools {
 	display: none;
 }
 .impact .jars-impact {
@@ -71,10 +51,18 @@
 	background: #ffd35d;
 }
 
+/* Leave the gold impact dot visible under the sight. */
+.jars-cross[data-aim='range'] i {
+	width: 3px;
+	height: 3px;
+	box-shadow: 0 0 0 1px var(--ui-text);
+}
+
 /* The jar court's paper: the card and the hint are cutouts like the corner tiles (index.html),
    torn cream paper with one thin inked edge and halftone where a shadow would be. */
 .replaying .jars-card {
-	top: 14%;
+	top: max(25%, 122px);
+	translate: -50% -50%;
 }
 .replaying .jars-cross {
 	display: none;
@@ -83,14 +71,14 @@
 .jars-card {
 	position: absolute;
 	left: 50%;
-	top: 62%;
-	transition: top 0.2s;
+	top: clamp(12px, 3dvh, 32px);
 	translate: -50% 0;
 	rotate: -1.2deg;
 	isolation: isolate;
 	box-sizing: border-box;
+	width: max-content;
 	max-width: calc(100vw - 32px);
-	padding: 18px 34px 20px;
+	padding: 22px 30px 24px;
 	text-align: center;
 	text-wrap: balance;
 }
@@ -130,16 +118,15 @@
 	background: radial-gradient(circle, var(--ui-text) 0 1.15px, transparent 1.6px) 0 0 / 5px 5px;
 	clip-path: polygon(4% 6%, 60% 0%, 100% 8%, 97% 100%, 38% 96%, 0% 100%);
 }
-.jars-card b {
-	font-family: var(--title-font);
+.jars-card h1 {
+	font: 400 clamp(26px, 4.2vw, 36px) / 1.1 var(--title-font);
+	margin: 0;
 	position: relative;
 	display: inline-block;
 	padding: 2px 16px 4px;
-	font-size: clamp(26px, 4.2vw, 36px);
-	line-height: 1.1;
 	letter-spacing: 0.01em;
 }
-.jars-card b::before {
+.jars-card h1::before {
 	content: '';
 	position: absolute;
 	inset: 0;
@@ -147,56 +134,139 @@
 	background: var(--ui-wash);
 	clip-path: polygon(0% 14%, 38% 0%, 100% 8%, 97% 88%, 55% 100%, 3% 92%);
 }
-.jars-card span {
-	font-family: var(--subtitle-font);
+.jars-card button {
+	pointer-events: auto;
 	display: block;
-	margin-top: 8px;
-	font-size: clamp(15px, 1.6vw, 18px);
+	margin: 4px auto 0;
+	min-height: 44px;
+	border: none;
+	padding: 0.3em 1em;
+	background: none;
+	font: 400 clamp(21px, 2.4vw, 28px) / 1.1 var(--action-font);
+	color: inherit;
+	cursor: pointer;
 }
-/* The controls on a strip of paper pinned low on the left. */
-.jars-hint {
-	position: absolute;
-	left: 20px;
-	bottom: 16px;
-	isolation: isolate;
-	max-width: calc(100vw - 40px);
-	margin: 0;
-	padding: 8px 18px 9px;
-	rotate: 0.6deg;
-	font-size: 15px;
-	line-height: 1.7;
-}
-.jars-hint::before,
-.jars-hint::after {
+.jars-card button::before {
 	content: '';
 	position: absolute;
 	inset: 0;
-	pointer-events: none;
 }
-.jars-hint::before {
-	z-index: -1;
-	background: var(--ui-paper);
-	clip-path: polygon(0.5% 14%, 31% 3%, 68% 8%, 99.5% 0%, 98% 86%, 63% 100%, 24% 93%, 1% 100%);
+.jars-card button svg {
+	display: block;
+	width: 1.4em;
+	rotate: -3deg;
 }
-.jars-hint::after {
-	background: no-repeat 0 0 / 100% 100%
-		url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.3' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='0.5,14 31,3 68,8 99.5,0 98,86 63,100 24,93 1,100'/><path vector-effect='non-scaling-stroke' d='M99.5 0 100 4'/></svg>");
+.replaying .jars-card button svg {
+	display: none;
 }
-/* Keys inked as tiny tags. */
-.jars-hint kbd {
-	font-family: var(--key-font);
-	font-weight: 700;
-	padding: 0 5px;
-	border: 1px solid var(--ui-text);
-	border-radius: 3px 6px 4px 7px / 6px 3px 7px 4px;
-	background: #fff8ea;
-}
-@media (max-width: 640px) {
-	.jars-hint {
-		left: 10px;
-		bottom: 10px;
-		max-width: calc(100vw - 20px);
-		font-size: 13px;
-		line-height: 1.6;
+@media (prefers-reduced-motion: no-preference) {
+	.jars-card {
+		transition: transform 0.14s cubic-bezier(0.2, 1.6, 0.45, 1);
 	}
+	.jars-card:is(:hover, :focus-within) {
+		transform: translateY(-3px) rotate(1.8deg);
+	}
+	.jars-card:has(button:active) {
+		transform: translate(2px, 2px) scale(0.98);
+		transition-duration: 0.06s;
+	}
+}
+/* Keep the opening throw in view. On phones the paper sits below the corner tiles. */
+.jars-hud:not(.replaying) .jars-card:not([hidden]) {
+	display: flex;
+	align-items: center;
+}
+.jars-hud:not(.replaying) .jars-card {
+	max-width: calc(100vw - 380px);
+	padding: 12px 24px 14px;
+	overflow-wrap: anywhere;
+}
+.jars-hud:not(.replaying) .jars-card button {
+	flex: none;
+	margin: 0;
+	padding: 0 0.3em;
+}
+@media (max-width: 800px) {
+	.jars-hud:not(.replaying) .jars-card {
+		top: 68px;
+		max-width: calc(100vw - 32px);
+		padding-inline: 16px;
+	}
+}
+@media (max-height: 580px) {
+	.jars-hud:not(.replaying) .jars-card {
+		padding: 8px 18px;
+	}
+	.jars-hud:not(.replaying) .jars-card h1 {
+		font-size: clamp(20px, 3vw, 26px);
+		padding-inline: 8px;
+	}
+	.jars-hud:not(.replaying) .jars-card button {
+		font-size: 20px;
+	}
+}
+.jars-tools:not([hidden]) {
+	position: absolute;
+	left: 12px;
+	bottom: 12px;
+	display: flex;
+	gap: 10px;
+	color: var(--ui-text);
+}
+.jars-tools > * {
+	pointer-events: auto;
+}
+/* The tuner opens over the left controls. Keep the practice target on the right. */
+.jars-hud.replaying .jars-tools > button {
+	display: none;
+}
+.jars-range {
+	position: fixed;
+	right: 12px;
+	bottom: 12px;
+}
+.jars-tools :is(summary, .jars-edit, .jars-range) {
+	box-sizing: content-box;
+	padding: 0;
+	color: inherit;
+	display: grid;
+	place-items: center;
+	cursor: pointer;
+	width: 46px;
+	height: 44px;
+	rotate: -2deg;
+	border: var(--line-thin) solid;
+	border-radius: 3px 6px 4px 7px / 6px 3px 7px 4px;
+	background: var(--ui-paper);
+}
+.jars-tools summary::-webkit-details-marker {
+	display: none;
+}
+.jars-tools :is(summary, .jars-edit, .jars-range):is(:hover, :focus-visible),
+.jars-range[aria-pressed='true'],
+.jars-tools details[open] summary {
+	background: var(--ui-wash);
+}
+.jars-tools :is(summary, .jars-edit, .jars-range) svg {
+	width: 27px;
+}
+.jars-hint dl {
+	--key-size: 13px;
+	position: absolute;
+	bottom: 56px;
+	left: 0;
+	display: grid;
+	grid-template-columns: auto 1fr;
+	align-items: center;
+	gap: 5px 12px;
+	width: max-content;
+	max-height: calc(100dvh - 186px);
+	overflow: auto;
+	padding: 20px;
+	margin: 0;
+	border-image: url('/splash/paper.webp') 64 fill / 18px / 0 stretch;
+	font: 16px / 1.2 var(--body-font);
+}
+.jars-hint dd {
+	margin: 0;
 }

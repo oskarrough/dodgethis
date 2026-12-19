@@ -207,7 +207,8 @@ export function createJarHand(root, own, ballGeometry, ballMaterial) {
 		)
 	}
 
-	let age, action, keys, from, sourceScale
+	let age, action, keys, from
+	let sourceScale = ballScale // Practice starts with a ball already in the palm.
 	let contact = 0.055
 	let lift = 0,
 		beat = 0

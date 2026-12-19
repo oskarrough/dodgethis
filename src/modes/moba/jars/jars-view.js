@@ -12,6 +12,7 @@ import { jarFigure } from './jars-figure.js'
 import { createJarHand } from './jars-hand.js'
 import T from './jars-tune.js'
 import { addTower } from './tower-view.js'
+import { createShotMarks } from './range-view.js'
 
 // What the jar court draws: the jars, the balls and their shadows, Kappa's hand in first person,
 // Kappa whole in the replay, and the pottery when it goes. `draw(frame, …)` takes a sim frame, live or replayed.
@@ -26,7 +27,9 @@ export function createJarView(scene, boxes, zones = [], tower = null) {
 	const root = new THREE.Group()
 	root.name = 'jar-court'
 	scene.add(root)
-	const clearTower = tower && addTower(root, tower.forms)
+	const towerTime = { value: 0 }
+	const clearTower = tower && addTower(root, tower, towerTime)
+	const shots = tower?.range ? createShotMarks(root, own) : null
 	const effects = createEffects(root)
 
 	// The mesa's bevelled stone in pale slabs. One narrow teal inlay follows the
@@ -49,11 +52,11 @@ export function createJarView(scene, boxes, zones = [], tower = null) {
 	const shade = own(glowMaterial(ink, 0.28))
 	// An ink rim and a closing cream ring mark the next arrival in world time.
 	const rim = own(new THREE.RingGeometry(0.94, 1, 48).rotateX(-Math.PI / 2))
-	const marks = zones.map(({ x, z, r }) => {
+	const marks = (shots ? [] : zones).map(({ x, y = 0, z, r }) => {
 		const edge = new THREE.Mesh(rim, own(glowMaterial(ink, 0.7)))
 		const pulse = new THREE.Mesh(rim, own(glowMaterial(cream)))
 		for (const mesh of [edge, pulse]) {
-			mesh.position.set(x, 0.035, z)
+			mesh.position.set(x, y + 0.035, z)
 			mesh.layers.set(FORWARD_LAYER)
 			root.add(mesh)
 		}
@@ -119,6 +122,7 @@ export function createJarView(scene, boxes, zones = [], tower = null) {
 
 	const hand = createJarHand(root, own, heldGeometry, ballMaterial)
 	let release = null
+	let reload = 0
 
 	// The open sky: apricot at the horizon to violet overhead, and a huge pale sun low in the light's quarter.
 	const dome = own(new THREE.SphereGeometry(160, 32, 16))
@@ -231,6 +235,7 @@ export function createJarView(scene, boxes, zones = [], tower = null) {
 
 	// Facts become marks: a flare, spokes and a clay ring where a jar breaks, rings where balls land and knock.
 	function tell(fact, live) {
+		if (fact.kind === 'mark') return shots?.mark(fact)
 		if (
 			live &&
 			(fact.kind === 'grab' ||
@@ -239,12 +244,23 @@ export function createJarView(scene, boxes, zones = [], tower = null) {
 				fact.kind === 'knock')
 		) {
 			hand.start(fact)
-			if (fact.kind === 'throw') release = fact
+			if (fact.kind === 'throw') {
+				release = fact
+				// The sim reloads immediately. Keep the glove empty through its follow-through.
+				if (shots) reload = 0.32
+			}
 			return
 		}
 		const at = { x: fact.x ?? 0, z: fact.z ?? 0 }
 		if (fact.kind === 'arrive') {
-			effects.ring(at, { color: cream, from: 0.5, to: 1.65, life: 0.32, width: 0.1 })
+			effects.ring(at, {
+				color: cream,
+				y: fact.y + 0.04,
+				from: 0.5,
+				to: 1.65,
+				life: 0.32,
+				width: 0.1,
+			})
 		} else if (fact.kind === 'crack') {
 			effects.flare(at, { color: cream, size: 1.15, streak: 2, life: 0.16, y: fact.y })
 		} else if (fact.kind === 'shatter') {
@@ -333,6 +349,7 @@ export function createJarView(scene, boxes, zones = [], tower = null) {
 		{ firstPerson, beckoning, knock, catchable = null, realDt, dt = 0, bob = 0, arc, fallen = 0 },
 	) {
 		const [px, py, pz, yaw, pitch] = frame.p
+		if (tower) towerTime.value = frame.t
 		const f = forwardOf(yaw, pitch)
 		forward.set(f.x, f.y, f.z)
 		eye.set(px, py + T.eye + bob, pz)
@@ -348,13 +365,13 @@ export function createJarView(scene, boxes, zones = [], tower = null) {
 			pulse.material.opacity = 0.4 + 0.6 * imminent
 		})
 		// Jars
-		frame.jars.forEach(([alive, windup, jarYaw, x, y, crouch, cracked], i) => {
+		frame.jars.forEach(([alive, windup, jarYaw, x, y, crouch, cracked, ground], i) => {
 			const jar = jarAt(i)
 			jar.holder.visible = true
 			jar.figure.fracture.visible = cracked
 			jar.holder.rotation.y = jarYaw
 			jar.shadow.visible = !!alive
-			const base = jar.spec.base
+			const base = ground ?? jar.spec.base
 			jar.shadow.position.set(x, base + 0.03, jar.spec.z)
 			jar.shadow.scale.setScalar(jar.spec.scale * (1 - (y - base) * 0.4))
 			if (alive) {
@@ -430,6 +447,7 @@ export function createJarView(scene, boxes, zones = [], tower = null) {
 			b.mesh.visible = b.shadow.visible = visible
 			if (!visible) b.ring.visible = b.trail.visible = false
 			if (!visible && !frame.balls.some((entry) => entry[0] === id)) {
+				b.mesh.clear()
 				root.remove(b.mesh, b.shadow, b.ring, b.trail)
 				balls.delete(id)
 			}
@@ -437,12 +455,13 @@ export function createJarView(scene, boxes, zones = [], tower = null) {
 		sky.position.copy(eye)
 		hand.rig.visible = firstPerson
 		if (firstPerson) {
+			if (reload > 0) reload -= realDt
 			hand.draw(
 				eye,
 				facing,
 				knock?.age === 0 ? 0 : realDt,
 				knock ? 0 : bob,
-				!knock && frame.held !== null,
+				!knock && frame.held !== null && reload <= 0,
 				beckoning,
 			)
 			if (knock) hand.rig.rotateOnAxis(rollAxis, camera.roll)
@@ -484,13 +503,18 @@ export function createJarView(scene, boxes, zones = [], tower = null) {
 			specs = nextSpecs
 		}
 		hand.reset()
+		shots?.reset()
+		reload = shots ? 0.06 : 0
 		release = null
 		effects.reset()
 		for (const s of shards) {
 			s.mesh.visible = false
 			s.life = 0
 		}
-		for (const b of balls.values()) root.remove(b.mesh, b.shadow, b.ring, b.trail)
+		for (const b of balls.values()) {
+			b.mesh.clear()
+			root.remove(b.mesh, b.shadow, b.ring, b.trail)
+		}
 		balls.clear()
 		for (const jar of jars) {
 			jar.broke = -1
@@ -507,6 +531,7 @@ export function createJarView(scene, boxes, zones = [], tower = null) {
 			reset()
 			effects.dispose()
 			clearTower?.()
+			sunDisc.clear()
 			for (const jar of jars) jar.figure.dispose()
 			undress()
 			kappa.dispose()

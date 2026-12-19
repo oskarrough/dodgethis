@@ -1,19 +1,19 @@
 import T from './jars-tune.js'
 
-// A single stair winds clockwise around the light well. World coordinates throughout:
-// from the causeway (+Z), west is left. The same sections cut the clay and stop shots.
+// From the causeway (+Z), west is left. The same sections cut the clay and stop shots.
 const inside = (o, x, z) =>
 	Math.abs(x - o.x) <= o.halfX + 1e-6 && Math.abs(z - o.z) <= o.halfZ + 1e-6
 
-export function createTower() {
+function clayWorld() {
 	const forms = []
 	const stonework = []
 	const base = []
 	let scenery = false
 	function solid(x, z, width, depth, bottom, height) {
+		if (scenery) return
 		const box = { x, z, halfX: width / 2, halfZ: depth / 2, bottom, height }
 		if (height === 0) base.push(box)
-		else if (!scenery) stonework.push(box)
+		else stonework.push(box)
 	}
 	function block(clay, x, z, w, d, low, top, bevel = 0.12) {
 		forms.push({ clay, x, z, w, d, low, top, bevel })
@@ -73,100 +73,6 @@ export function createTower() {
 			bottom = height
 		}
 	}
-
-	const ochre = 'biscuit',
-		red = 'oxide',
-		white = 'porcelain',
-		pale = 'sand',
-		dark = 'umber'
-	// A long narrow approach on a cold stone plinth. The two floor footprints touch.
-	block('slate', 0, 0, 20.8, 23, -11, 0, 0.22)
-	block('slate', 0, 24.75, 7.2, 26.5, -6, 0, 0.1)
-	for (const s of [-1, 1]) {
-		block(ochre, s * 3.48, 24.75, 0.24, 26.5, -0.5, 0.35, 0.055)
-		block(red, s * 10, 0, 0.8, 22.8, -0.5, 0.7)
-	}
-
-	// The gate, set back between unequal towers. The stair passes above its inner arch.
-	vault(ochre, 0, 10.1, 9.6, 1.65, 0, 11.6, 3.05, 6.35, { flare: 0.65, bevel: 0.19 })
-	vault(red, 0, 8.95, 8, 0.95, 0, 7, 2.45, 3.9, { bevel: 0.13 })
-	vault(white, 6.95, 10.35, 5.4, 2.1, 0, 27.8, 1.55, 16.9, {
-		rise: 2.1,
-		flare: 0.45,
-		bow: -0.82,
-		bevel: 0.11,
-		lights: [-0.98, 0, 0.98].flatMap((x) =>
-			[19.9, 22.1].map((y) => [x, y, 0.29, y + (y < 21 ? 0.68 : 1.7), 0.32]),
-		),
-	})
-	// A second arch peeks through the long white slit, four metres behind its lip.
-	vault(white, 6.93, 5.4, 4.65, 0.9, 11.6, 25.9, 1.18, 13.95, {
-		lights: [[0.08, 16.25, 0.57, 21.5, 0.65]],
-	})
-	block(white, 7.65, 10.1, 3.52, 1.58, 27.72, 29.6)
-	block(white, 8.22, 10.18, 2.1, 1.16, 29.5, 30.5)
-	block(white, 6.95, 12, 2.5, 1.45, 15.1, 15.55)
-	block(white, 6.95, 12.59, 2.5, 0.28, 15.5, 16.12)
-	vault(white, 9.4, 7, 5.5, 1.2, 0, 23.75, 1.42, 13, { side: true, flare: 0.8 })
-	vault(ochre, -6.9, 10.1, 5.9, 2.5, 0, 16.4, 1.38, 6.7, {
-		flare: 1.25,
-		bevel: 0.17,
-		lights: [
-			[-1.42, 10, 0.2, 14.8, 0.25],
-			[-0.44, 10, 0.2, 14.8, 0.25],
-		],
-	})
-	vault(red, -8, 7.35, 4.2, 3.6, 14.1, 19.8, 0.89, 15.2, { side: true })
-	dome(pale, -8, 7.35, 19.78, 1.75)
-
-	// West flight, north viaduct, east flight, then the narrow bridge high over the gate.
-	// Half-metre treads: a dash still takes several steps per tread. No invisible ramp.
-	const tier = 3.6
-	for (let i = 0; i < 15; i++) {
-		const h = ((i + 1) * tier) / 15
-		block(pale, -7, 4.75 - i / 2, 4, 0.5, -0.05, h, 0.035)
-		block(pale, 7, -2.25 + i / 2, 4, 0.5, tier - 0.3, tier + h, 0.035)
-		block(pale, 4.2 - i * 0.6, 7.12, 0.6, 2.7, 2 * tier + h - 1.05, 2 * tier + h, 0.045)
-	}
-	block(red, 7, 1.25, 4, 7.5, 0, tier - 0.3)
-	for (const s of [-1, 1]) block(ochre, s * 7, -6, 4, 7, 0, tier)
-	vault(ochre, 0, -4.25, 10, 3.5, 0, tier, 4.18, 0.62, { rise: 2.36 })
-	// Either cross the exposed span or slip behind its three piers on the rear walk.
-	block(red, 0, -7.75, 10, 3.5, 0, tier)
-	for (const x of [-3.35, 0, 3.35]) vault(red, x, -6, 3.36, 0.84, tier, 10.9, 1.24, 8.45)
-	block(ochre, 6.75, 7.25, 4.5, 4.5, 0, 2 * tier)
-	block(red, -6.75, 7.1, 4.5, 3.6, 2 * tier - 0.5, 3 * tier)
-	// Deep reveals at the turns: disappear from the bridge and emerge a storey up.
-	for (const s of [-1, 1]) {
-		vault(s < 0 ? red : ochre, s * 4.94, 1.2, 7.6, 0.8, 0, 13.2, 2.4, 9.8, { side: true })
-		vault(ochre, s * 7, -2.74, 4.1, 0.7, tier, 12.25, 1.58, 8.6)
-		vault(red, s * 9.5, -0.8, 14.5, 1.15, 0, s < 0 ? 16.8 : 17.8, 5.2, 10.6, { side: true })
-		block(red, s * 9.34, -6, 0.75, 7, 0, tier + 0.82)
-	}
-	// The last jar is on the far side of the crown, not a third pot to snipe from the door.
-	block(ochre, -6.98, 5.25, 5, 0.75, 6.7, 15.4)
-	block(ochre, -9.35, 7.3, 0.9, 4.2, 0, 16.2)
-	block(white, 5.25, 5.08, 1.6, 0.62, 2 * tier, 2 * tier + 0.73)
-	vault(ochre, 0, -10.1, 19.9, 1.35, 0, 15.6, 3.6, 10.4, {
-		lights: [
-			[-6.65, 5, 0.4, 12, 0.5],
-			[6.65, 5, 0.4, 12, 0.5],
-		],
-	})
-	block(red, 0, -9.8, 18.6, 0.62, 0, tier + 0.8)
-
-	// A second family beyond the walkable plinth, across a deep slot of sky.
-	scenery = true
-	vault(red, -14.6, 6.4, 11.2, 1.6, -6, 9.1, 4.7, 2.9, { flare: 0.8 })
-	vault(ochre, -21, 6.8, 5.45, 5.7, -12, 18, 1.33, 12, { flare: 2, bevel: 0.22 })
-	vault(red, -18.4, 0.35, 6.3, 5, -12, 22, 1.65, 14.6, { flare: 2.2 })
-	vault(ochre, -13.6, -11.2, 7.4, 6, -12, 21, 2.25, 15.2, { flare: 1.3 })
-	vault(dark, 3.3, -18, 10.8, 6.2, -15, 23.6, 1.3, 16.8, { flare: 2.1 })
-	vault(red, 15, -12, 6.7, 5.3, -12, 20.5, 1.68, 11.7, { flare: 1.6 })
-	vault(ochre, 18, -5.7, 5.2, 4.5, -12, 13.5, 0.68, 10, { flare: 1.5 })
-	vault(red, 23, 3, 9, 7, -12, 15.3, 2.55, 8, { flare: 2 })
-	block(ochre, 22.5, 2.5, 6, 5, 15, 17.5, 0.33)
-	dome(pale, 22.5, 2.5, 17.44, 2.25)
 
 	const onFloor = ({ x, z }) => base.some((o) => inside(o, x, z))
 	function floor(x, y, z) {
@@ -246,20 +152,252 @@ export function createTower() {
 		return 'wall'
 	}
 	return {
-		title: 'Campana',
+		block,
+		dome,
+		vault,
+		backdrop() {
+			scenery = true
+		},
+		geometry: { base, forms, stonework, onFloor, floor, walk, flight },
+	}
+}
+
+const ochre = 'biscuit',
+	red = 'oxide',
+	white = 'porcelain',
+	celadon = 'celadon',
+	pale = 'sand',
+	dark = 'umber'
+
+// A single stair winds clockwise around Heltborg's light well.
+export function createTower() {
+	const { block, dome, vault, backdrop, geometry } = clayWorld()
+	// The slate lip carries the west tower's splayed foot. The causeway meets it at z = 12.
+	block('slate', 0, 0, 24, 24, -11, 0, 0.22)
+	block('slate', 0, 25, 7.2, 26, -6, 0, 0.1)
+	for (const s of [-1, 1]) {
+		block(celadon, s * 3.48, 25, 0.24, 26, -0.5, 0.35, 0.055)
+		block(red, s * 11.2, 0, 0.8, 23.2, -0.5, 0.7)
+	}
+
+	// The gate, set back between unequal towers. The stair passes above its inner arch.
+	vault(celadon, 0, 10.1, 9.6, 1.65, 0, 11.6, 3.05, 6.35, { flare: 0.65, bevel: 0.19 })
+	vault(red, 0, 8.95, 8, 0.95, 0, 7, 2.45, 3.9, { bevel: 0.13 })
+	vault(white, 6.95, 10.35, 5.4, 2.1, 0, 27.8, 1.55, 16.9, {
+		rise: 2.1,
+		flare: 0.45,
+		bow: -0.82,
+		bevel: 0.11,
+		lights: [-0.98, 0, 0.98].flatMap((x) =>
+			[19.9, 22.1].map((y) => [x, y, 0.29, y + (y < 21 ? 0.68 : 1.7), 0.32]),
+		),
+	})
+	// A second arch peeks through the long white slit, four metres behind its lip.
+	vault(white, 6.93, 5.4, 4.65, 0.9, 11.6, 25.9, 1.18, 13.95, {
+		lights: [[0.08, 16.25, 1.18, 21.5, 0.65]],
+	})
+	block(white, 7.65, 10.1, 3.52, 1.58, 27.72, 29.6)
+	block(white, 8.22, 10.18, 2.1, 1.16, 29.5, 30.5)
+	block(white, 6.95, 12, 2.5, 1.45, 15.1, 15.55)
+	block(white, 6.95, 12.59, 2.5, 0.28, 15.5, 16.12)
+	vault(white, 9.4, 7, 5.5, 1.2, 0, 23.75, 1.42, 13, { side: true, flare: 0.8 })
+	vault(ochre, -6.9, 10.1, 5.9, 2.5, 0, 16.4, 1.38, 6.7, {
+		flare: 1.25,
+		bevel: 0.17,
+		lights: [
+			[-1.42, 10, 0.2, 14.8, 0.25],
+			[-0.44, 10, 0.2, 14.8, 0.25],
+		],
+	})
+	vault(red, -8, 7.35, 4.2, 3.6, 14.1, 19.8, 0.89, 15.2, { side: true })
+	dome(pale, -8, 7.35, 19.78, 1.75)
+
+	// West flight, north viaduct, east flight, then the narrow bridge high over the gate.
+	// Half-metre treads: a dash still takes several steps per tread. No invisible ramp.
+	const tier = 3.6
+	for (let i = 0; i < 15; i++) {
+		const h = ((i + 1) * tier) / 15
+		block(pale, -7, 4.75 - i / 2, 4, 0.5, -0.05, h, 0.035)
+		block(pale, 7, -2.25 + i / 2, 4, 0.5, tier - 0.3, tier + h, 0.035)
+		block(pale, 4.2 - i * 0.6, 7.12, 0.6, 2.7, 2 * tier + h - 1.05, 2 * tier + h, 0.045)
+	}
+	block(red, 7, 1.25, 4, 7.5, 0, tier - 0.3)
+	for (const s of [-1, 1]) block(ochre, s * 7, -6, 4, 7, 0, tier)
+	vault(celadon, 0, -4.25, 10, 3.5, 0, tier, 4.18, 0.62, { rise: 2.36 })
+	// Either cross the exposed span or slip behind its three piers on the rear walk.
+	block(red, 0, -7.75, 10, 3.5, 0, tier)
+	for (const x of [-3.35, 0, 3.35]) vault(red, x, -6, 3.36, 0.84, tier, 10.9, 1.24, 8.45)
+	block(ochre, 6.75, 7.25, 4.5, 4.5, 0, 2 * tier)
+	// Carry the landing through the white arch. Tinaja can see past the jamb
+	// and throw down over the narrow nose without striking the edge herself.
+	block(white, 6.45, 11.25, 2.3, 3.5, 2 * tier - 0.54, 2 * tier, 0.08)
+	block(red, -6.75, 7.1, 4.5, 3.6, 2 * tier - 0.5, 3 * tier)
+	// Deep reveals at the turns: disappear from the bridge and emerge a storey up.
+	for (const s of [-1, 1]) {
+		vault(s < 0 ? red : ochre, s * 4.94, 1.2, 7.6, 0.8, 0, 13.2, 2.4, 9.8, { side: true })
+		vault(ochre, s * 7, -2.74, 4.1, 0.7, tier, 12.25, 1.58, 8.6)
+		vault(red, s * 9.5, -0.8, 14.5, 1.15, 0, s < 0 ? 16.8 : 17.8, 5.2, 10.6, { side: true })
+		block(red, s * 9.34, -6, 0.75, 7, 0, tier + 0.82)
+	}
+	// Behind the third sentry, the west stair starts again through the biscuit wall.
+	block(ochre, -6.98, 5.25, 5, 0.75, 6.7, 3 * tier)
+	vault(ochre, -6.98, 5.25, 5, 0.75, 3 * tier, 15.4, 1.35, 13.6)
+	block(ochre, -9.35, 7.3, 0.9, 4.2, 0, 16.2)
+	block(white, 5.25, 5.08, 1.6, 0.62, 2 * tier, 2 * tier + 0.73)
+	vault(ochre, 0, -10.1, 19.9, 1.35, 0, 15.6, 3.6, 10.4, {
+		lights: [
+			[-6.65, 5, 0.4, 12, 0.5],
+			[6.65, 5, 0.4, 12, 0.5],
+		],
+	})
+	block(red, 0, -9.8, 18.6, 0.62, 0, tier + 0.8)
+
+	// One more turn round the well, this time above the arches. The last flight
+	// starts behind the high white window and runs west past the little dome.
+	const span = 4 * tier,
+		gallery = 5 * tier,
+		roof = 6 * tier
+	for (let i = 0; i < 15; i++) {
+		const h = ((i + 1) * tier) / 15
+		block(pale, -7, 4.75 - i / 2, 3.3, 0.5, 3 * tier + h - 1, 3 * tier + h, 0.035)
+		block(pale, 7, -2.25 + i / 2, 3.3, 0.5, span + h - 1, span + h, 0.035)
+		block(white, 3.5 - i / 2, 7.5, 0.5, 2.8, gallery + h - 1, gallery + h, 0.035)
+	}
+	// The centre pier gives cover on the north side. The south edge looks
+	// straight down the well; the short way past the pier is the exposed one.
+	for (const s of [-1, 1]) block(ochre, s * 6.4, -5.75, 5, 6.5, 12.1, span)
+	block(celadon, 0, -3.7, 7.8, 2.4, span - 0.72, span, 0.09)
+	block(red, 0, -5.9, 4.8, 2, 10.85, span)
+	block(white, 0, -4.85, 1.5, 1.35, span, span + 2.1)
+	block(white, 6.275, 7.15, 5.05, 4.3, gallery - 0.78, gallery)
+
+	// The roof wraps around the dome rather than burying it. One tall, pierced
+	// sail at the far edge and a low return hide the last duet until the turn.
+	vault(white, -9.5, 1.5, 7.6, 1.15, 16.8, roof - 0.7, 2.8, 17.4, { side: true, rise: 2.8 })
+	block(white, -7.625, 1.5, 7.75, 8, roof - 0.8, roof)
+	block(white, -4.95, 7.4, 2.4, 3.8, roof - 0.8, roof)
+	block(ochre, -5.1, 5.25, 1.2, 0.75, 15.4, roof - 0.7)
+	block(celadon, -4, 1.5, 0.5, 8, roof, roof + 1.9, 0.08)
+	vault(white, -7.625, -2.15, 7.75, 0.7, roof, 29.8, 1.45, 25.8, {
+		lights: [-1, 0, 1].map((x) => [x, 27.8, 0.27, 28.9, 0.3]),
+	})
+
+	// A second family beyond the walkable plinth, across a deep slot of sky.
+	backdrop()
+	vault(red, -14.6, 6.4, 11.2, 1.6, -6, 9.1, 4.7, 2.9, { flare: 0.8 })
+	vault(ochre, -21, 6.8, 5.45, 5.7, -12, 18, 1.33, 12, { flare: 2, bevel: 0.22 })
+	vault(red, -18.4, 0.35, 6.3, 5, -12, 22, 1.65, 14.6, { flare: 2.2 })
+	vault(ochre, -13.6, -11.2, 7.4, 6, -12, 21, 2.25, 15.2, { flare: 1.3 })
+	vault(dark, 3.3, -18, 10.8, 6.2, -15, 23.6, 1.3, 16.8, { flare: 2.1 })
+	vault(red, 15, -12, 6.7, 5.3, -12, 20.5, 1.68, 11.7, { flare: 1.6 })
+	vault(ochre, 18, -5.7, 5.2, 4.5, -12, 13.5, 0.68, 10, { flare: 1.5 })
+	vault(red, 23, 3, 9, 7, -12, 15.3, 2.55, 8, { flare: 2 })
+	block(ochre, 22.5, 2.5, 6, 5, 15, 17.5, 0.33)
+	dome(pale, 22.5, 2.5, 17.44, 2.25)
+
+	return {
+		title: 'Heltborg',
 		seed: 319,
 		spawn: { x: 0, z: 34, pitch: 0.35 },
 		boxes: [],
 		jars: [
-			{ preset: 'tall', x: 0, y: tier, z: -3.72, fireAt: 0.8 },
-			{ preset: 'big', x: 7.25, y: 2 * tier, z: 7.42, fireAt: 1.2 },
+			// Botijo's first low drive clears both arches and meets a walker on the causeway.
+			{ preset: 'tall', x: 0, y: tier, z: -3.72, fireAt: 0.8, opening: { range: 30 } },
+			// Tinaja leads the first stretch of the causeway, before Botijo's drive.
+			{
+				preset: 'big',
+				x: 6.3,
+				y: 2 * tier,
+				z: 11.95,
+				fireAt: 0.9,
+				opening: { z: 31, range: 29, flight: 1.35 },
+			},
 			{ preset: 'small', x: -6.75, y: 3 * tier, z: 7.23, fireAt: 1.6 },
+			{ preset: 'small', x: 6.75, y: span, z: -3.75, fireAt: 7.5 },
+			{ preset: 'big', x: 6.95, y: gallery, z: 7.6, fireAt: 9 },
 		],
-		forms,
-		stonework,
-		onFloor,
-		floor,
-		walk,
-		flight,
+		zones: [
+			{
+				x: -6.45,
+				y: span,
+				z: -5.3,
+				r: 2.15,
+				preset: 'tall',
+				firstAt: 6,
+				interval: 1,
+				count: 1,
+				waitForDefeat: false,
+			},
+			{
+				x: -7.4,
+				y: roof,
+				z: 1.55,
+				r: 2.85,
+				preset: 'small',
+				firstAt: 10,
+				interval: 0.5,
+				count: 2,
+				waitForDefeat: true,
+			},
+		],
+		floors: [0, tier, 2 * tier, 3 * tier, span, gallery, roof],
+		...geometry,
 	}
+}
+
+// Through the potter's gate you look up at the south face of the next court.
+// Move the whole aqueduct, including its ivory water tower, between the two views.
+export function createCourt(level) {
+	if (level !== 1 && level !== 2) return
+	const world = clayWorld()
+	if (level === 1) {
+		pottersYard(world)
+		world.backdrop()
+		aqueduct(world, -28, 4.5)
+	} else aqueduct(world, 0, 0)
+	return { court: true, floors: [0], ...world.geometry }
+}
+
+function pottersYard({ block, vault, dome }) {
+	block(ochre, -6, 4, 14, 17, -10, 0, 0.18)
+	// The thinner glazed arch shows around the inside of the warm red one.
+	vault(red, -6, -1.95, 11.6, 1.4, 0, 6.95, 3.85, 2.85, { rise: 3.25, flare: 0.5, bevel: 0.16 })
+	vault(celadon, -6, -3, 10.4, 0.76, 0, 6.65, 3.5, 2.75, { rise: 3.05 })
+	// Open to the west sun, with the kiln and its flue on the shaded side.
+	vault(ochre, -11.95, 4, 10.1, 1.15, 0, 4.55, 3.8, 1.4, { side: true, rise: 2.5 })
+	vault(red, -0.95, 2, 4.6, 2.65, 0, 3.65, 1.05, 1.52, { side: true, flare: 0.3 })
+	dome(ochre, -0.95, 2, 3.63, 1.3)
+	block(red, -0.4, 3.85, 1, 0.9, 3.45, 5.85)
+	block(ochre, -0.4, 3.85, 1.2, 1.1, 5.74, 6.05, 0.07)
+	for (const x of [-12.48, 0.48]) block(ochre, x, 4, 0.42, 16, -0.4, 0.65, 0.08)
+	for (const z of [-3.95, 11.95]) block(red, -6, z, 12.6, 0.46, -0.4, 0.48, 0.09)
+}
+
+function aqueduct({ block, vault, backdrop }, z, y) {
+	// Two sand walks either side of a flush celadon channel. The three abutting
+	// slabs are also the walking surface, right out to the coping.
+	block(pale, -11.375, z + 4.5, 9.75, 17, y - 0.9, y, 0.05)
+	block(celadon, -5.5, z + 4.5, 2, 17, y - 0.9, y, 0.04)
+	block(pale, 0.875, z + 4.5, 10.75, 17, y - 0.9, y, 0.05)
+	for (const x of [-15.75, 5.75]) block(celadon, x, z + 4.5, 0.45, 16.4, y - 0.5, y + 0.62, 0.09)
+	for (const edge of [-3.5, 12.5]) block(celadon, -5, z + edge, 21.1, 0.48, y - 0.5, y + 0.42, 0.09)
+	for (const x of [-12.5, -5, 2.5]) {
+		vault(ochre, x, z + 4.5, 7.5, 16.6, y - 22, y - 0.82, 2.85, y - 5, { rise: 3.35, bevel: 0.16 })
+	}
+
+	backdrop()
+	// The high channel continues behind the two spouts. Three little lights
+	// and the crooked crown pick out the same tower from down in the yard.
+	for (const x of [-20, -12.5, -5, 2.5, 10]) {
+		vault(red, x, z - 11.8, 7.5, 2.5, y - 22, y + 3.3, 3, y - 1.05, { rise: 3.5 })
+	}
+	block(celadon, -5, z - 11.8, 37.5, 2.7, y + 3.24, y + 3.7, 0.1)
+	vault(white, -1.25, z - 9.4, 5.2, 2.55, y - 22, y + 12.85, 1.06, y + 7.4, {
+		rise: 1.75,
+		flare: 1.5,
+		bow: -0.65,
+		lights: [-1, 0, 1].map((x) => [x, y + 9.9, 0.29, y + 11.8, 0.32]),
+	})
+	block(white, -0.45, z - 9.4, 3.25, 2.18, y + 12.7, y + 13.95)
+	block(white, -1.75, z - 7.8, 3.2, 1.15, y + 4.4, y + 4.82, 0.08)
 }

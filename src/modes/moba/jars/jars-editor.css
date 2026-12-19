@@ -429,3 +429,31 @@
 .je-schedule output {
 	margin-left: 5px;
 }
+
+.je-plan.je-tower {
+	background:
+		radial-gradient(circle, #fff7e642 0.9px, transparent 1.3px) 0 0/6px 6px,
+		#778598;
+}
+.je-tower .je-stone {
+	opacity: 1;
+}
+.je-floors {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.je-floors select {
+	min-width: 0;
+	flex: 1;
+	border: var(--line-thin) solid currentColor;
+	border-radius: var(--edge);
+	font: 1em var(--action-font);
+	background: var(--ui-paper);
+	color: inherit;
+	padding: 6px;
+	cursor: pointer;
+}
+.je-floors button {
+	padding: 8px 11px;
+}

@@ -13,19 +13,30 @@ const defaults = {
 const fields = ['focus', 'blur', 'grain', 'scratches', 'warmth']
 
 // The link uses the marks on the dials: on-14-45-32-18-25, in metres then percentages.
-export function createCeramicLens(signal) {
+export function createCeramicLens(signal, tools) {
 	const lens = { ...defaults }
 	const preset = new URLSearchParams(location.search).get('lens')
-	if (preset === null || signal.aborted) return lens
+	const disclosure = el(
+		'details',
+		'jars-lens',
+		tools,
+		`
+		<summary aria-label="Lens" title="Lens"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+			<circle cx="16" cy="16" r="13"/>
+			<path d="M28 10.8H13 M26.5 23.8L19 10.8 M14.5 29L22 16 M4 21.2H19 M5.5 8.2L13 21.2 M17.5 3L10 16"/>
+		</svg></summary>`,
+	)
+	disclosure.name = 'jars-tools'
+	disclosure.open = preset !== null
 
 	const panel = el(
 		'aside',
 		'ceramic-lens',
-		document.body,
+		disclosure,
 		`
 		<i class="jars-tone" aria-hidden="true"></i>
 		<header>
-			<button aria-controls="lens-controls">Lens</button>
+			<span>Lens</span>
 			<div role="group" aria-label="Compare" aria-keyshortcuts="L" title="Compare original and tuned (L)">
 				<button>Original</button><button>Tuned</button>${keyCapHtml('L')}
 			</div>
@@ -33,9 +44,9 @@ export function createCeramicLens(signal) {
 		<div id="lens-controls"></div>`,
 	)
 	panel.setAttribute('aria-label', 'Camera lens')
-	const [fold, original, tuned] = panel.querySelectorAll('button')
+	const [original, tuned] = panel.querySelectorAll('button')
 	const controls = panel.querySelector('#lens-controls')
-	const [mode, ...values] = preset.split('-')
+	const [mode, ...values] = (preset ?? '').split('-')
 	lens.enabled = mode !== 'off'
 	const dials = fields.map((field, i) => {
 		const label = field[0].toUpperCase() + field.slice(1)
@@ -87,13 +98,7 @@ export function createCeramicLens(signal) {
 		if (url.href !== location.href) history.replaceState(history.state, '', url)
 		return url.href
 	}
-	function expand(open) {
-		controls.hidden = !open
-		fold.setAttribute('aria-expanded', open)
-	}
 	refresh()
-	expand(!matchMedia('(max-width: 640px), (max-height: 480px)').matches)
-	fold.onclick = () => expand(controls.hidden)
 	original.onclick = tuned.onclick = (event) => {
 		lens.enabled = event.currentTarget === tuned
 		refresh()
@@ -126,11 +131,11 @@ export function createCeramicLens(signal) {
 		if (!signal.aborted) copy.textContent = 'Copied'
 	}
 
-	panel.onkeydown = (event) => {
+	disclosure.onkeydown = (event) => {
 		event.stopPropagation()
 		if (event.key === 'Escape') {
-			expand(false)
-			event.target.blur()
+			disclosure.open = false
+			disclosure.querySelector('summary').focus()
 		}
 	}
 	for (const type of ['keyup', 'pointerdown', 'pointermove', 'mousedown', 'click', 'wheel'])
@@ -146,13 +151,12 @@ export function createCeramicLens(signal) {
 				event.isComposing
 			)
 				return
-			if (event.target !== document.body && !panel.contains(event.target)) return
-			if (!panel.getClientRects().length) return
+			if (event.target !== document.body && !disclosure.contains(event.target)) return
+			if (document.pointerLockElement || !disclosure.getClientRects().length) return
 			event.stopPropagation()
 			if (!event.repeat) (lens.enabled ? original : tuned).click()
 		},
 		{ capture: true, signal },
 	)
-	signal.addEventListener('abort', () => panel.remove(), { once: true })
 	return lens
 }

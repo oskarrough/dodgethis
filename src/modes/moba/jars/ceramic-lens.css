@@ -1,14 +1,15 @@
-/* The waiting card is also the pause signal for keyboard play, which never locks the pointer. */
-body:has(.jars-hud[hidden], .jars-hud .jars-card[hidden]) .ceramic-lens {
+.replaying .jars-lens {
 	display: none;
 }
+.jars-lens summary {
+	rotate: 2deg;
+}
 .ceramic-lens {
-	--top: 80px;
 	--cut: polygon(0.5% 2%, 36% 0, 98% 1%, 100% 34%, 99% 98%, 61% 100%, 1% 99%, 0 64%);
-	position: fixed;
-	z-index: 6;
-	top: var(--top);
-	left: 14px;
+	position: absolute;
+	isolation: isolate;
+	bottom: 56px;
+	left: 0;
 	width: min(250px, calc(100vw - 56px));
 	padding: 12px 14px;
 	color: var(--ui-text);
@@ -54,23 +55,8 @@ body:has(.jars-hud[hidden], .jars-hud .jars-card[hidden]) .ceramic-lens {
 	outline: 2px solid var(--ui-text);
 	outline-offset: 2px;
 }
-.ceramic-lens button[aria-expanded] {
-	font: 22px/1 var(--title-font);
-	padding: 4px 8px;
-	background: var(--ui-wash);
-}
-.ceramic-lens button[aria-expanded]::after {
-	content: '';
-	display: inline-block;
-	width: 6px;
-	height: 6px;
-	margin: 0 2px 5px 9px;
-	border: solid currentColor;
-	border-width: 0 2px 2px 0;
-	rotate: -45deg;
-}
-.ceramic-lens button[aria-expanded='true']::after {
-	rotate: 45deg;
+.ceramic-lens header > span {
+	font: 22px / 1 var(--title-font);
 }
 .ceramic-lens [role='group'] {
 	display: flex;
@@ -91,7 +77,7 @@ body:has(.jars-hud[hidden], .jars-hud .jars-card[hidden]) .ceramic-lens {
 	margin-top: 10px;
 	padding: 4px;
 	border-top: var(--line-thin) solid;
-	max-height: max(42px, calc(60dvh - var(--top) - 84px));
+	max-height: max(42px, calc(100dvh - 220px));
 	overflow: auto;
 	overscroll-behavior: contain;
 	scrollbar-width: thin;
@@ -149,23 +135,4 @@ body:has(.jars-hud[hidden], .jars-hud .jars-card[hidden]) .ceramic-lens {
 	position: absolute;
 	inset: 0;
 	opacity: 0;
-}
-@media (max-width: 640px) {
-	.ceramic-lens {
-		--top: 108px;
-	}
-	body:has(#font-preview:not(.folded)) .ceramic-lens {
-		display: none;
-	}
-	body:has(#font-preview.folded) .ceramic-lens {
-		--top: 120px;
-	}
-	#lens-controls {
-		max-height: max(42px, calc(46dvh - var(--top) - 84px));
-	}
-}
-@media (max-width: 1000px) {
-	body:has(.jars-hud.replaying) .ceramic-lens {
-		display: none;
-	}
 }

@@ -1,8 +1,10 @@
+import { createMusicToggle } from '../../../core/volume.js'
 import { createBackdrop } from './backdrop.js'
 import { createControls } from './controls.js'
 import { tune } from './tune.js'
 import { unitResolver } from '../units.js'
 import { playUse } from '../sounds.js'
+import { heltborg } from './heltborg.js'
 import { woodcut } from './woodcut.js'
 import { briefs, groups } from './briefs.js'
 import { applySkin, paintedCard, paintedEdge, paintedWash } from './skin.js'
@@ -10,26 +12,11 @@ import { parseMatchSetup } from '../setup.js'
 import { playableMaps, mapLayout, maps as mapManifests } from '../maps/all-maps.js'
 import './front.css'
 
-// The bonus games sit under the maps, last in the cursor order.
-const bonuses = [
-	{
-		mode: 'dodgeball',
-		name: 'Dodgeball',
-		glyph:
-			'<circle cx="32" cy="32" r="22"/><path fill="none" d="M12 25 Q34 27 41 53 M25 10 Q24 33 11 41 M41 11 Q38 34 53 41"/>',
-	},
-	{
-		mode: 'jars',
-		name: 'Tempo',
-		glyph:
-			'<circle cx="32" cy="35" r="21"/><path fill="none" d="M26 6H38 M32 6V14 M47 20L52 15 M32 21V35L43 40"/>',
-	},
-]
-const bonusHtml = ({ mode, name, glyph }) =>
-	`<button type="button" class="front-bonus" data-mode="${mode}">
+const tempo = { mode: 'tempo', name: 'Tempo', picture: heltborg }
+const dodgeball = `<button type="button" class="front-bonus" data-mode="dodgeball">
 		<svg class="front-paper" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon vector-effect="non-scaling-stroke" points="2,5 55,8 98,3 97,50 99,95 45,92 1,97 3,44"/></svg>
-		<svg class="front-glyph" viewBox="0 0 64 64" aria-hidden="true">${glyph}</svg>
-		<small class="front-bonus-kicker">Bonus</small><span class="front-bonus-name">${name}</span>
+		<svg class="front-glyph" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="22"/><path fill="none" d="M12 25 Q34 27 41 53 M25 10 Q24 33 11 41 M41 11 Q38 34 53 41"/></svg>
+		<span class="front-bonus-name">Dodgeball</span>
 	</button>`
 const maps = playableMaps
 	.filter((id) => mapManifests[id].splash !== false)
@@ -45,7 +32,7 @@ const maps = playableMaps
 	.sort((a, b) => (a.group === 'dungeon') - (b.group === 'dungeon'))
 
 const tileHtml = (tile, i) =>
-	`<button type="button" class="front-tile skin-card" data-mode="${tile.mode}" data-map="${tile.map}" data-light="${tune.skin.light[tile.map] ?? tune.skin.light.bonus}" style="--wash: ${tune.skin.wash[tile.map] ?? tune.skin.wash.bonus}">${paintedCard(i)}<span class="skin-sheet"></span><span class="skin-ring"></span><span class="skin-face"></span><span class="front-tile-art front-tile-cut">${tile.picture}${paintedEdge(i)}</span><span class="front-tile-label skin-title">${paintedWash(i)}<span class="front-tile-name">${tile.name}</span>${tile.who ? `<small class="front-tile-who">${tile.who}</small>` : ''}</span></button>`
+	`<button type="button" class="front-tile skin-card" data-mode="${tile.mode}" ${tile.map ? `data-map="${tile.map}"` : ''} data-light="${tune.skin.light[tile.map] ?? tune.skin.light.bonus}" style="--wash: ${tune.skin.wash[tile.map] ?? tune.skin.wash.bonus}">${paintedCard(i)}<span class="skin-sheet"></span><span class="skin-ring"></span><span class="skin-face"></span><span class="front-tile-art front-tile-cut">${tile.picture}${paintedEdge(i)}</span><span class="front-tile-label skin-title">${paintedWash(i)}<span class="front-tile-name">${tile.name}</span>${tile.who ? `<small class="front-tile-who">${tile.who}</small>` : ''}</span></button>`
 
 // The splash is the only menu before the playable lobby.
 export function mobaFront(app, map) {
@@ -176,24 +163,29 @@ export function mobaFront(app, map) {
 				.map((c, i) => `<span class="front-letter${i === 1 ? ' front-ball' : ''}">${c}</span>`)
 				.join('')
 			el.innerHTML = `<div class="front-chrome"><h1 class="front-heading" aria-label="DodgeThis"><span aria-hidden="true">${title}</span></h1><p class="front-notice" role="status" hidden></p>
-				<div class="front-tiles front-modes" role="group" aria-label="Game or map">${Object.entries(
-					groups,
-				)
-					.map(([group, heading]) => [group, heading, maps.filter((tile) => tile.group === group)])
-					.filter(([, , tiles]) => tiles.length)
-					.map(
-						([group, heading, tiles]) =>
-							`<section class="front-group" data-group="${group}" aria-label="${heading}"><div class="front-group-row">${tiles.map((tile) => tileHtml(tile, maps.indexOf(tile))).join('')}</div></section>`,
-					)
-					.join('')}</div>
+				<div class="front-tiles front-modes" role="group" aria-label="Game or map">
+					${tileHtml(tempo, maps.length)}
+					<div class="front-maps">${Object.entries(groups)
+						.map(([group, heading]) => [
+							group,
+							heading,
+							maps.filter((tile) => tile.group === group),
+						])
+						.filter(([, , tiles]) => tiles.length)
+						.map(
+							([group, heading, tiles]) =>
+								`<section class="front-group" data-group="${group}" aria-label="${heading}">${tiles.map((tile) => tileHtml(tile, maps.indexOf(tile))).join('')}</section>`,
+						)
+						.join('')}</div></div>
 				<p class="front-brief" aria-live="polite" hidden></p>
-				<div class="front-bonuses">${bonuses.map(bonusHtml).join('')}</div></div>`
+				<div class="front-bonuses">${dodgeball}</div></div>`
+			const buttons = [...el.querySelectorAll('.front-tile, .front-bonus')]
 			const chrome = el.querySelector('.front-chrome')
 			const notice = el.querySelector('.front-notice')
 			const brief = el.querySelector('.front-brief')
-			// The card you're on is read out under the row; Bonus has no brief, so it clears.
+			// Only map cards carry a brief. Selection order also includes Tempo and Dodgeball.
 			const readBrief = (index) => {
-				const tile = maps[index]
+				const tile = briefs[buttons[index].dataset.map]
 				brief.hidden = !tile?.brief
 				if (!tile?.brief) return
 				brief.textContent = tile.brief
@@ -251,6 +243,7 @@ export function mobaFront(app, map) {
 			)
 			const inert = outside.map((child) => child.inert)
 			outside.forEach((child) => (child.inert = true))
+			const music = createMusicToggle(el)
 			document.body.append(el)
 			// The lobby takes `el` and the backdrop in it; the tiles fly away above it on their own sheet.
 			const sheet = document.createElement('div')
@@ -276,21 +269,11 @@ export function mobaFront(app, map) {
 			}
 			activeFront = front
 			front.retune()
-			const buttons = [...el.querySelectorAll('.front-tile, .front-bonus')]
 			let transferred = false
 			let leaving = false
 			function activate(index) {
 				if (leaving) return
 				const mode = buttons[index].dataset.mode
-				if (mode === 'jars') {
-					playUse(app.audio, 'splash.mode')
-					const url = new URL('/?mode=jars&level=1', location.href)
-					const query = new URLSearchParams(location.search)
-					for (const key of ['debug', 'skin', 'fonts'])
-						if (query.has(key)) url.searchParams.set(key, query.get(key))
-					location.assign(url)
-					return
-				}
 				leaving = true
 				if (mode === 'moba') {
 					const previousMap = setup.map
@@ -333,7 +316,7 @@ export function mobaFront(app, map) {
 					...buttons.filter((button) => button !== picked),
 					picked,
 				].filter(Boolean)
-				// The title and notice fly up and left, the map cards shrink as they fall, Bonus and the brief fall.
+				// The title and notice fly up and left, the map cards shrink as they fall, Dodgeball and the brief fall.
 				const { title, card, bonus, cardScale } = tune.tile.leave
 				const flight = (node) => {
 					const [x, y] =
@@ -415,10 +398,20 @@ export function mobaFront(app, map) {
 				}
 			})
 			// Back from the lobby, the chosen map is still the one in hand.
-			controls.point(options.backdrop ? buttons.findIndex((b) => b.dataset.map === setup.map) : 0)
+			const previous = options.backdrop ? buttons.findIndex((b) => b.dataset.map === setup.map) : 0
+			controls.point(Math.max(0, previous))
 			window.addEventListener(
 				'keydown',
 				(event) => {
+					if (event.code === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey) {
+						const end = event.shiftKey ? 0 : buttons.length - 1
+						if (event.target === buttons[end] || event.target === music) {
+							event.preventDefault()
+							if (event.target === music) controls.point(buttons.length - 1 - end)
+							else music.focus()
+							return
+						}
+					}
 					if (!options.heldKeys?.includes(event.code)) controls.key(event)
 				},
 				{ signal: run.signal },

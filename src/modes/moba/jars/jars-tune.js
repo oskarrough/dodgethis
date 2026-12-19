@@ -7,7 +7,7 @@ export default {
 	eye: 1.05,
 	look: 0.0022, // radians per pixel of mouse
 	arrow: { tap: 0.014, speed: 2.85, ramp: 0.34 }, // radians, radians/s, real seconds to full speed
-	// Time: standing still runs the world at `idle`; moving, jumping, dashing and the hand run it whole.
+	// Time: standing still runs the world at `idle`; movement runs it whole except at the crest of a jump.
 	idle: 0.06,
 	sweep: 0.33, // fastest the court runs from looking around alone
 	sweepSpeed: 2.35, // radians per real second for a full sweep
@@ -18,6 +18,7 @@ export default {
 	speed: 4.55,
 	accel: 14, // per second: how quickly she reaches the speed you ask for, and stops
 	jump: 8.2,
+	hang: { scale: 0.22, crest: 1.5, edge: 4.7 }, // world speed at the crest; vertical speed thresholds in m/s
 	gravity: 18,
 	dash: { speed: 19, time: 0.16, cooldown: 0.55 },
 	radius: 0.45,
@@ -28,7 +29,31 @@ export default {
 	catchAngle: (11 * Math.PI) / 180, // aim at the centre, or just graze the edge up close
 	throwSpeed: 26,
 	throwGravity: 5,
-	assist: 0.11, // radians: a throw this near a live jar flies true to it
+	// Shared lathe sections [radius, height] for drawing and orb contact.
+	profiles: {
+		tinaja: [
+			[0.01, 0],
+			[0.72, 0],
+			[1.08, 0.35],
+			[1.2, 0.82],
+			[1.1, 1.28],
+			[0.78, 1.6],
+			[0.58, 1.74],
+			[0.66, 1.84],
+			[0.6, 1.94],
+		],
+		botijo: [
+			[0.01, 0],
+			[0.46, 0],
+			[0.74, 0.42],
+			[0.82, 1.0],
+			[0.66, 1.6],
+			[0.36, 2.0],
+			[0.28, 2.28],
+			[0.36, 2.38],
+			[0.3, 2.46],
+		],
+	},
 	// Separate east-west paths between the pillars. The signed stride runs from home to
 	// the first end of the path; subsequent hops cross the whole path in the same time.
 	jars: [

@@ -44,6 +44,29 @@ export function freeplay() {
 	}
 }
 
+// A jar can stand on a narrower ledge than its belly. A zone, on the other
+// hand, needs room under the whole ring so every seed has a way to arrive.
+export function fitsTower(tower, point) {
+	const { x, y = 0, z, preset } = point
+	const spec = T.jars.find((j) => j.preset === preset)
+	const radius = point.r ?? (spec ? T.jarRadius * spec.scale : T.radius)
+	const foot = point.r ?? (spec ? T.profiles[spec.id][1][0] * spec.scale : T.radius)
+	const top = y + (spec?.mouth ?? T.height)
+	for (const o of tower.stonework) {
+		if (o.height <= y + 1e-5 || o.bottom >= top - 1e-5) continue
+		const dx = Math.max(0, Math.abs(x - o.x) - o.halfX)
+		const dz = Math.max(0, Math.abs(z - o.z) - o.halfZ)
+		if (dx * dx + dz * dz < (radius - 1e-5) ** 2) return false
+	}
+	const supported = (a, b) => Math.abs(tower.floor(a, y + 1e-5, b) - y) < 1e-5
+	if (!supported(x, z)) return false
+	for (let i = 0; i < 16; i++) {
+		const a = (i * Math.PI) / 8
+		if (!supported(x + foot * Math.cos(a), z + foot * Math.sin(a))) return false
+	}
+	return true
+}
+
 // A fresh court, no camera or effects. Include the exact hit even between samples.
 export function previewEncounter(draft, obstacles, onFloor) {
 	const previewWaves = !!draft.zones?.length
@@ -65,8 +88,9 @@ export function previewEncounter(draft, obstacles, onFloor) {
 		if (tick % 4 === 0 || sim.over || hit || count !== sim.jars.length)
 			frames.push({
 				t: sim.t,
-				jars: sim.jars.map(({ x, z, alive, preset, zone }) => ({
+				jars: sim.jars.map(({ x, base, z, alive, preset, zone }) => ({
 					x,
+					y: base,
 					z,
 					alive,
 					preset,
@@ -83,10 +107,13 @@ export function previewEncounter(draft, obstacles, onFloor) {
 export function createJarSim(encounter, stonework, onFloor, { previewWaves = false } = {}) {
 	const obstacles = [...stonework, ...encounter.boxes]
 	const tower = encounter.walk ? encounter : null
+	// The low courts share Heltborg's masonry, not its stationary sentries.
+	const sentries = tower && !tower.court
+	const range = !!encounter.range
 	const random = rng(encounter.seed)
 	const player = {
 		x: encounter.spawn.x,
-		y: 0,
+		y: encounter.spawn.y ?? 0,
 		z: encounter.spawn.z,
 		vx: 0,
 		vy: 0,
@@ -94,13 +121,14 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		yaw: 0,
 		pitch: encounter.spawn.pitch ?? 0.05,
 		grounded: true,
+		jumping: false,
 		dash: 0,
 		dashCooldown: 0,
 		dashX: 0,
 		dashZ: 0,
 		held: null,
 	}
-	function makeJar({ preset, x, y = 0, z, fireAt }, index) {
+	function makeJar({ preset, x, y = 0, z, fireAt, opening }, index) {
 		const j = T.jars.find((spec) => spec.preset === preset)
 		return {
 			...j,
@@ -108,6 +136,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			x,
 			z,
 			shots: 0,
+			opening,
 			y,
 			base: y,
 			home: x,
@@ -115,13 +144,13 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			stride: j.step.stride,
 			alive: true,
 			cracked: false,
-			next: fireAt - T.windup,
+			next: range ? Infinity : fireAt - T.windup,
 			windup: 0,
 			yaw: Math.atan2(player.x - x, player.z - z),
 		}
 	}
 	const jars = encounter.jars.map(makeJar)
-	const zones = (encounter.zones ?? []).map((zone, i) => ({
+	const zones = (range ? [] : (encounter.zones ?? [])).map((zone, i) => ({
 		...zone,
 		index: i,
 		next: zone.firstAt,
@@ -142,6 +171,13 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			z: player.z + f.z * 0.6,
 		}
 	}
+
+	// Every practice throw has its own identity, even with other shots in flight.
+	function reload() {
+		player.held = nextId++
+		balls.push({ id: player.held, owner: 'held', ...sim.hand(), vx: 0, vy: 0, vz: 0 })
+	}
+	if (range) reload()
 
 	// Range belongs to the glove, but aim belongs to the reticle, even at arm's length.
 	function aim(ball, bob, hand) {
@@ -217,12 +253,11 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			bestAim = 0
 		for (const ball of balls) {
 			if (ball.gone) continue
-			// A return off stone needs a fresh press. No grace carries a grab across a bounce.
-			if (
-				ball.owner !== 'jar' &&
-				!(ball.owner === 'you' && ball.bounced && approaching(ball, hand))
-			)
-				continue
+			// Own returns need a fresh press in reach. No grab carries through a bounce or apex.
+			if (ball.owner === 'you') {
+				const returning = ball.bounced || (ball.toss && ball.vy < 0)
+				if (early || !returning || !approaching(ball, hand)) continue
+			}
 			if (early ? ball.bounced || !approaching(ball, hand) : distanceTo(ball, hand) > T.reach)
 				continue
 			const dot = aim(ball, bob, hand)
@@ -276,101 +311,100 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		} else if (distanceTo(ball, hand) <= T.reach) catchBall(ball)
 	}
 
+	const along = (p, d, k) => ({ x: p.x + d.x * k, y: p.y + d.y * k, z: p.z + d.z * k })
+	const delta = (a, b) => ({ x: b.x - a.x, y: b.y - a.y, z: b.z - a.z })
+	const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z
+	const up = { x: 0, y: 1, z: 0 }
+
+	// First solid under the crosshair, or along a swept flight step. The contact
+	// point belongs to the surface; the orb's centre stops one radius before it.
+	function stoneHit(a, b, radius) {
+		const d = delta(a, b)
+		let time = Infinity,
+			wall = null
+		if (d.y < 0 && b.y <= radius) {
+			const t = Math.max(0, (radius - a.y) / d.y)
+			if (onFloor(along(a, d, t))) time = t
+		}
+		for (const o of obstacles) {
+			if (
+				Math.abs(b.x - o.x) > (o.r ?? o.halfX) + radius + Math.abs(d.x) ||
+				Math.abs(b.z - o.z) > (o.r ?? o.halfZ) + radius + Math.abs(d.z)
+			)
+				continue
+			const t = crossing(a, b, o, radius)
+			if (t !== null && t < time) {
+				time = t
+				wall = o
+			}
+		}
+		if (time === Infinity) return null
+		const center = along(a, d, time)
+		let normal = up
+		if (wall && center.y < wall.height + radius - 1e-6) {
+			const x = center.x - wall.x,
+				z = center.z - wall.z
+			if (center.y <= (wall.bottom ?? 0) - radius + 1e-6) normal = { x: 0, y: -1, z: 0 }
+			else if (wall.r) {
+				const len = Math.hypot(x, z)
+				normal = { x: x / len, y: 0, z: z / len }
+			} else if (Math.abs(x) - wall.halfX > Math.abs(z) - wall.halfZ)
+				normal = { x: Math.sign(x), y: 0, z: 0 }
+			else normal = { x: 0, y: 0, z: Math.sign(z) }
+		}
+		return { time, normal, point: along(center, normal, -radius) }
+	}
+
+	function firstHit(a, b, radius) {
+		let hit = stoneHit(a, b, radius)
+		for (const jar of jars) {
+			if (!jar.alive) continue
+			// An aimed lead may set the depth. The actual sweep only sees clay where it is now.
+			let pose = jar
+			if (!radius && jar.hop) {
+				const arrival = sim.t + distanceTo(a, jar) / T.throwSpeed
+				if (arrival >= jar.hop.at) pose = { ...jar, ...hopAt(jar, arrival) }
+			}
+			const clay = jarHit(a, b, pose, radius)
+			if (clay && clay.time < (hit?.time ?? Infinity)) hit = { ...clay, jar }
+		}
+		return hit
+	}
+
 	function throwHeld(bob) {
 		const ball = balls.find((b) => b.id === player.held)
 		player.held = null
-		const origin = { x: player.x, y: player.y + T.eye - 0.25, z: player.z }
-		const hand = sim.hand()
-		let wall = null,
-			edge = 1
-		for (const o of obstacles) {
-			const hit = crossing(origin, hand, o, T.ballRadius)
-			if (hit !== null && hit < edge) {
-				wall = o
-				edge = hit
-			}
-		}
-		if (wall) {
-			// A hair of penetration lets the ordinary bounce resolve the contact immediately.
-			for (const key of ['x', 'y', 'z'])
-				hand[key] = origin[key] + (hand[key] - origin[key]) * (edge + 1e-5)
-		}
+		const eye = { x: player.x, y: player.y + T.eye + bob, z: player.z }
 		const f = forwardOf(player.yaw, player.pitch)
-		// A planted jar gets full assist. During a hop we help with the arc but keep
-		// the player's bearing: the lead is theirs to judge.
-		let target = null
-		let bestAngle = T.assist
-		let bestLip = Infinity
-		for (const jar of jars) {
-			if (!jar.alive) continue
-			const arrival = sim.t + Math.hypot(jar.x - hand.x, jar.z - hand.z) / T.throwSpeed
-			const moving = jar.hop && arrival >= jar.hop.at
-			const aim = moving ? hopAt(jar, arrival) : jar
-			// Read the reticle from eye height, not the lower release point. Correct
-			// the arc to a lip only when the player actually lined up that opening.
-			const futureWindup =
-				arrival >= jar.next ? jar.next + T.windup - arrival : jar.windup - (arrival - sim.t)
-			const future = lips(jar, aim, futureWindup, crouchAt(jar, arrival))
-			const visible = lips(jar, jar, jar.windup, crouchAt(jar))
-			for (const [i, lip] of future.entries()) {
-				// Accept either the opening in the sight now or a deliberate lead.
-				for (const spot of [visible[i], lip]) {
-					const dx = spot.x - player.x,
-						dz = spot.z - player.z
-					const depth = -(dx * Math.sin(player.yaw) + dz * Math.cos(player.yaw))
-					if (depth <= 0) continue
-					const across = dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)
-					const above = player.y + T.eye + bob + depth * Math.tan(player.pitch) - spot.y
-					const error = Math.hypot(across / (spot.r + 0.08), above / 0.26)
-					if (error <= 1 && error < bestLip) {
-						bestLip = error
-						target = { ...lip, moving }
-					}
-				}
-			}
-			if (bestLip < Infinity) continue
-			const cy = aim.y + jar.mouth * 0.45
-			const dx = aim.x - hand.x,
-				dy = cy - hand.y,
-				dz = jar.z - hand.z
-			const d = Math.hypot(dx, dy, dz)
-			const angle = Math.acos(Math.min(1, (dx * f.x + dy * f.y + dz * f.z) / d))
-			const slack = Math.atan2(T.jarRadius, d) // a near jar is a wide target
-			if (angle < bestAngle + slack * 0.6) {
-				bestAngle = angle - slack * 0.6
-				target = { x: aim.x, y: cy, z: jar.z, moving }
-			}
-		}
-		let v = { x: f.x * T.throwSpeed, y: f.y * T.throwSpeed, z: f.z * T.throwSpeed }
-		if (target) {
-			const dx = target.x - hand.x,
-				dz = target.z - hand.z
-			const across = Math.hypot(dx, dz)
-			const time = Math.max(0.001, across / T.throwSpeed)
-			v = {
-				x: target.moving ? -Math.sin(player.yaw) * T.throwSpeed : dx / time,
-				y: (target.y - hand.y + 0.5 * T.throwGravity * time * time) / time,
-				z: target.moving ? -Math.cos(player.yaw) * T.throwSpeed : dz / time,
-			}
-		}
+		const far = along(eye, f, 80)
+		const hit = firstHit(eye, far, 0)
+		// Put the ball's tangent, not its centre, at the exact sight point. Compensate
+		// only for the lower release, travel time and gravity. No cone or body snap.
+		const target = hit ? along(hit.point, hit.normal, T.ballRadius) : along(eye, f, 14)
+		const origin = { x: player.x, y: player.y + T.eye - 0.25, z: player.z }
+		const hand = along(origin, f, Math.min(0.6, distanceTo(eye, target) * 0.45))
+		const blocked = firstHit(origin, hand, T.ballRadius)
+		// Only open sky within a degree of vertical gets a soft toss. One second
+		// to the apex; keep the exact heading and let gravity bring it back.
+		const toss = !hit && !blocked && player.pitch > Math.PI / 2 - Math.PI / 180
+		const time = Math.max(0.001, distanceTo(hand, target) / T.throwSpeed)
 		Object.assign(ball, {
 			owner: 'you',
-			gravity: T.throwGravity,
-			x: hand.x,
-			y: hand.y,
-			z: hand.z,
-			vx: v.x,
-			vy: v.y,
-			vz: v.z,
+			toss,
+			gravity: toss ? T.ballGravity : T.throwGravity,
+			...hand,
+			vx: toss ? f.x * T.ballGravity : (target.x - hand.x) / time,
+			vy: toss ? f.y * T.ballGravity : (target.y - hand.y) / time + 0.5 * T.throwGravity * time,
+			vz: toss ? f.z * T.ballGravity : (target.z - hand.z) / time,
+			bounced: false,
+			rest: 0,
 		})
-		ball.bounced = false
-		ball.rest = 0
-		if (wall && hand.y >= wall.height + T.ballRadius - 1e-5 && f.y < 0) {
-			ball.y = wall.height + T.ballRadius
-			ball.vy = Math.abs(ball.vy) * T.bounce
-			ball.bounced = true
-		} else if (wall) deflect(ball, wall)
-		fact('throw', { ball: ball.id, x: ball.x, y: ball.y, z: ball.z, assisted: !!target })
+		if (range) {
+			ball.sight = { eye, f, at: sim.t }
+			reload()
+		}
+		fact('throw', { ball: ball.id, x: ball.x, y: ball.y, z: ball.z, assisted: !!hit })
+		if (blocked) landShot(ball, blocked)
 		return 'throw'
 	}
 
@@ -414,8 +448,10 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		const target = cover ? track : player
 		const dx = target.x - x,
 			dz = target.z - z
+		// A timed balcony lob leads the walk for its full hang time, once.
+		const flight = jar.shots === 0 ? jar.opening?.flight : undefined
 		const lead =
-			(close ? track.steady > 0 : jar.id === 'botijo' && running) &&
+			(close ? track.steady > 0 : (jar.id === 'botijo' || flight) && running) &&
 			Math.hypot(track.vx, track.vz) < T.ballSpeed
 		const vx = lead ? track.vx : 0,
 			vz = lead ? track.vz : 0
@@ -423,7 +459,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		const a = T.ballSpeed ** 2 - vx ** 2 - vz ** 2
 		const b = dx * vx + dz * vz
 		const c = dx * dx + dz * dz
-		const time = Math.max(0.001, (b + Math.sqrt(b * b + a * c)) / a)
+		const time = flight ?? Math.max(0.001, (b + Math.sqrt(b * b + a * c)) / a)
 		const ty = player.y + T.eye - 0.35
 		const gravity = T.ballGravity * jar.loft[jar.shots++ % jar.loft.length]
 		const ball = {
@@ -477,6 +513,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		}
 		if (input.jump && p.grounded) {
 			p.vy = T.jump
+			p.jumping = true
 			p.grounded = false
 			fact('jump', { x: p.x, z: p.z })
 		}
@@ -487,9 +524,24 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		if (tower) {
 			for (const jar of jars)
 				if (jar.alive && p.y + T.height > jar.y && p.y < jar.y + jar.mouth) slide(p, jar)
+			const rising = p.vy > 0
 			if (tower.walk(p, beforeY, slide)) fact('land', { x: p.x, y: p.y, z: p.z })
+			if (rising && p.vy === 0) p.jumping = false // A ceiling cut the climb short.
 			watch(dt, p.x - beforeX, p.z - beforeZ, mx, mz)
-			if (p.y <= 0 && !onFloor(p) && !sim.over) end('lost')
+			if (p.y <= 0 && !onFloor(p) && !sim.over) {
+				if (range)
+					Object.assign(p, {
+						x: encounter.spawn.x,
+						y: encounter.spawn.y ?? 0,
+						z: encounter.spawn.z,
+						vx: 0,
+						vy: 0,
+						vz: 0,
+						dash: 0,
+						grounded: true,
+					})
+				else end('lost')
+			}
 			return
 		}
 		for (const o of obstacles) if (p.y < o.height) slide(p, o)
@@ -547,10 +599,13 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 	// Never cut a hop short for a throw. If it won't fit, plant until the spit.
 	function planHop(jar, at) {
 		jar.hop = null
-		if (tower || at + jar.step.time > jar.next) return
+		if (range || sentries || at + jar.step.time > jar.next) return
 		const end = { x: jar.home + jar.stride, z: jar.z }
 		// Trim the hop before takeoff so the visible arc and the throw assist agree.
-		const edge = sweepObstacles(jar, end, jar.r - 1e-5, obstacles) ?? 1
+		const walls = tower
+			? obstacles.filter((o) => o.height > 0 && o.bottom < jar.mouth + jar.step.lift)
+			: obstacles
+		const edge = sweepObstacles(jar, end, jar.r - 1e-5, walls) ?? 1
 		const to = jar.x + (end.x - jar.x) * (edge === 1 ? 1 : Math.max(0, edge - 0.001))
 		jar.hop = { at, from: jar.x, to: onFloor({ x: to, z: jar.z }) ? to : jar.x }
 	}
@@ -560,7 +615,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		const k = Math.min(1, (t - at) / jar.step.time)
 		return {
 			x: from + (to - from) * k * k * (3 - 2 * k),
-			y: jar.step.lift * 4 * k * (1 - k),
+			y: jar.base + jar.step.lift * 4 * k * (1 - k),
 		}
 	}
 
@@ -594,6 +649,21 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 	}
 
 	function startWindup(jar, live) {
+		// Check sight even for a sentry set to fire at zero. Once the jar draws
+		// breath a dash behind the reveal still sends its shot into the clay.
+		if (sentries) {
+			const mouth = { x: jar.x, y: jar.y + jar.mouth, z: jar.z }
+			const eye = { x: player.x, y: player.y + T.eye, z: player.z }
+			const opening = jar.shots === 0 ? jar.opening : null
+			if (
+				player.z > (opening?.z ?? Infinity) ||
+				distanceTo(mouth, eye) > (opening?.range ?? 17) ||
+				obstacles.some((o) => crossing(mouth, eye, o, 0) !== null)
+			) {
+				jar.next = sim.t + 0.1
+				return
+			}
+		}
 		// Spend only the part still ahead of us. The next interval starts at release.
 		jar.windup = jar.next + T.windup - sim.t
 		const pause = T.every[0] + random() * (T.every[1] - T.every[0])
@@ -609,6 +679,23 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		else planHop(jar, jar.step.first)
 	}
 
+	function clearArrival(jar) {
+		// Reserve Kappa's landing spot even at the crest of a jump over a small jar.
+		if (Math.hypot(jar.x - player.x, jar.z - player.z) < jar.r + T.radius + 0.35) {
+			const ground = tower?.floor(player.x, player.y + 1e-5, player.z) ?? 0
+			if (player.y + T.height > jar.y && ground < jar.y + jar.mouth) return false
+		}
+		for (const j of jars) {
+			if (!j.alive || j.y >= jar.y + jar.mouth || j.y + j.mouth <= jar.y) continue
+			if (Math.hypot(jar.x - j.x, jar.z - j.z) < jar.r + j.r) return false
+		}
+		if (tower) return fitsTower(tower, jar)
+		if (sweepObstacles(jar, jar, jar.r, obstacles) !== null || !onFloor(jar)) return false
+		return [-1, 1].every((dx) =>
+			[-1, 1].every((dz) => onFloor({ x: jar.x + dx * jar.r, z: jar.z + dz * jar.r })),
+		)
+	}
+
 	// Pending jars have no body, target or replay index. Give each zone its own
 	// random stream so a blocked arrival cannot change the other jars' cadence.
 	function arrive() {
@@ -622,17 +709,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 				const radius = (zone.r - jar.r) * Math.sqrt(i / 32)
 				jar.x = zone.x + Math.cos(angle + i * 2.4) * radius
 				jar.z = zone.z + Math.sin(angle + i * 2.4) * radius
-				if (Math.hypot(jar.x - player.x, jar.z - player.z) < jar.r + T.radius + 0.35) continue
-				if (jars.some((j) => j.alive && Math.hypot(jar.x - j.x, jar.z - j.z) < jar.r + j.r))
-					continue
-				if (sweepObstacles(jar, jar, jar.r, obstacles) !== null) continue
-				if (
-					!onFloor(jar) ||
-					[-1, 1].some((dx) =>
-						[-1, 1].some((dz) => !onFloor({ x: jar.x + dx * jar.r, z: jar.z + dz * jar.r })),
-					)
-				)
-					continue
+				if (!clearArrival(jar)) continue
 				clear = true
 				break
 			}
@@ -646,7 +723,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			jars.push(jar)
 			zone.remaining--
 			zone.next = zone.remaining && !zone.waitForDefeat ? sim.t + zone.interval : Infinity
-			fact('arrive', { jar: jar.index, x: jar.x, z: jar.z })
+			fact('arrive', { jar: jar.index, x: jar.x, y: jar.base, z: jar.z })
 		}
 	}
 	arrive()
@@ -660,28 +737,14 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			if (jar.windup > 0) {
 				jar.windup -= dt
 				if (jar.windup <= 1e-9) release(jar)
-			} else if (sim.t + 1e-9 >= jar.next) {
-				// The sentries wait for an opening; a dash behind the reveal during
-				// their windup still sends the committed shot into the clay.
-				if (tower) {
-					const mouth = { x: jar.x, y: jar.y + jar.mouth, z: jar.z }
-					const eye = { x: player.x, y: player.y + T.eye, z: player.z }
-					if (
-						distanceTo(mouth, eye) > 17 ||
-						obstacles.some((o) => crossing(mouth, eye, o, 0) !== null)
-					) {
-						jar.next = sim.t + 0.1
-						continue
-					}
-				}
-				startWindup(jar, live)
-			}
+			} else if (sim.t + 1e-9 >= jar.next) startWindup(jar, live)
 		}
 	}
 
 	function fly(ball, dt) {
 		const g = ball.bounced ? T.ballGravity : ball.gravity
-		ball.vy -= g * dt
+		// Use the midpoint velocity for a throw; shotStep completes the other half.
+		ball.vy -= g * dt * (ball.owner === 'you' && !ball.bounced && !sim.over ? 0.5 : 1)
 		ball.x += ball.vx * dt
 		ball.y += ball.vy * dt
 		ball.z += ball.vz * dt
@@ -837,43 +900,129 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 	const crouchAt = (jar, t = sim.t) =>
 		jar.hop ? Math.max(0, 1 - Math.abs(jar.hop.at - t) / 0.12) : 0
 
-	function lips(jar, at, windup, crouch) {
-		const { tilt, width, height } = jarPose(windup, crouch)
-		const opening = (x, y, z, r) => {
-			const forward = y * height * Math.sin(tilt) + z * width * Math.cos(tilt)
-			return {
-				x: at.x + forward * Math.sin(jar.yaw) + x * width * Math.cos(jar.yaw),
-				y: at.y + y * height * Math.cos(tilt) - z * width * Math.sin(tilt),
-				z: jar.z + forward * Math.cos(jar.yaw) - x * width * Math.sin(jar.yaw),
-				r: r * width,
+	// Distance to the nearest point of the turned clay, measured in the plane
+	// through the jar's tilted axis and the orb. Use the same profile as the mesh.
+	function jarHit(a, b, jar, radius) {
+		const start = crossing(
+			a,
+			b,
+			{ x: jar.x, z: jar.z, r: 1.55, height: jar.y + 3 },
+			radius,
+			jar.y - 0.35,
+		)
+		if (start === null) return null
+		const d = delta(a, b),
+			length = Math.hypot(d.x, d.y, d.z)
+		if (!length) return null
+		const pose = jarPose(jar.windup, crouchAt(jar))
+		const w = jar.scale * pose.width,
+			h = jar.scale * pose.height
+		const sy = Math.sin(jar.yaw),
+			cy = Math.cos(jar.yaw)
+		const st = Math.sin(pose.tilt),
+			ct = Math.cos(pose.tilt)
+		const axis = { x: sy * st, y: ct, z: cy * st }
+		const profile = T.profiles[jar.id]
+		const spout = T.spout
+		const lip =
+			jar.id === 'botijo' &&
+			along(
+				along(along(jar, axis, h * spout.y), { x: cy, y: 0, z: -sy }, w * spout.x),
+				{ x: sy * ct, y: -st, z: cy * ct },
+				w * spout.z,
+			)
+		// March by the clearance, not a fixed step: a thin lip cannot be skipped.
+		let time = start
+		for (let i = 0; i < 36 && time <= 1; i++) {
+			const p = along(a, d, time),
+				offset = delta(jar, p)
+			const y = dot(offset, axis),
+				radial = along(offset, axis, -y)
+			const r = Math.hypot(radial.x, radial.y, radial.z)
+			let gap = Infinity,
+				dr = 0,
+				dy = 0,
+				precision = false
+			let x0 = 0,
+				y0 = 0
+			const top = profile.at(-1)[1]
+			for (let j = 1; j <= profile.length; j++) {
+				// The white lip is a short cylinder over the final two lathe rings.
+				const rim = j >= profile.length - 2
+				const x1 = (j === profile.length ? 0 : rim ? profile.at(-2)[0] : profile[j][0]) * w
+				const y1 = (rim ? top + (j === profile.length - 2 ? -0.17 : 0.02) : profile[j][1]) * h
+				const dx = x1 - x0,
+					dh = y1 - y0
+				const k = Math.max(0, Math.min(1, ((r - x0) * dx + (y - y0) * dh) / (dx * dx + dh * dh)))
+				const rx = r - x0 - k * dx,
+					ry = y - y0 - k * dh
+				const dist = Math.hypot(rx, ry)
+				if (dist < gap) {
+					gap = dist
+					dr = rx
+					dy = ry
+					precision = j >= profile.length - 1
+				}
+				x0 = x1
+				y0 = y1
 			}
+			const spoutDistance = lip ? distanceTo(lip, p) : Infinity
+			const spoutHit = spoutDistance - w * spout.radius < gap
+			if (spoutHit) gap = spoutDistance - w * spout.radius
+			if (gap <= radius + 1e-5) {
+				const v = spoutHit
+					? delta(lip, p)
+					: along({ x: axis.x * dy, y: axis.y * dy, z: axis.z * dy }, radial, dr / (r || 1))
+				const size = Math.hypot(v.x, v.y, v.z)
+				const n =
+					size > 1e-9
+						? { x: v.x / size, y: v.y / size, z: v.z / size }
+						: { x: -d.x / length, y: -d.y / length, z: -d.z / length }
+				return { time, normal: n, point: along(p, n, -gap), precision: precision || spoutHit }
+			}
+			time += (gap - radius) / length
 		}
-		const tall = jar.id === 'botijo'
-		const rim = opening(0, jar.mouth, 0, (tall ? 0.36 : 0.66) * jar.scale)
-		if (!tall) return [rim]
-		const s = T.spout
-		return [rim, opening(s.x, s.y, s.z, s.radius)]
+		return null
 	}
 
-	// Judge the returning orb where it lands, never by the assist or intended target.
-	// Above the shoulder the belly collider narrows so it can't steal a rising rim shot.
-	function strike(ball, jar) {
-		const d = Math.hypot(ball.x - jar.x, ball.z - jar.z)
-		if (d > jar.r + T.ballRadius || ball.y + T.ballRadius < jar.y) return false
-		const [rim, spout] = lips(jar, jar, jar.windup, crouchAt(jar))
-		const precision =
-			(Math.abs(ball.y - rim.y) <= T.ballRadius + 0.13 * jar.scale &&
-				Math.hypot(ball.x - rim.x, ball.z - rim.z) <= rim.r + T.ballRadius) ||
-			(!!spout && distanceTo(ball, spout) <= spout.r + T.ballRadius)
-		if (!precision) {
-			if (ball.y > rim.y + T.ballRadius) return false
-			if (
-				ball.y > jar.y + (rim.y - jar.y) * 0.72 &&
-				Math.hypot(ball.x - rim.x, ball.z - rim.z) > rim.r + T.ballRadius
-			)
-				return false
+	// Compare actual first contact to the frozen sight line at the same camera depth.
+	function mark(ball, { point, normal }) {
+		const { eye, f } = ball.sight
+		const aim = along(eye, f, dot(delta(eye, point), f))
+		fact('mark', { ball: ball.id, ...point, normal, aim })
+		ball.gone = true
+	}
+
+	function bounceShot(ball, hit) {
+		const { point, normal } = hit
+		Object.assign(ball, along(point, normal, T.ballRadius + 1e-5))
+		if (normal.y > 0) {
+			if (Math.abs(ball.vy) > 1.2) fact('bounce', { ball: ball.id, ...point, hard: true })
+			ball.vy = Math.abs(ball.vy) * T.bounce
+			ball.vx *= 0.75
+			ball.vz *= 0.75
+		} else if (normal.y < 0) ball.vy = -Math.abs(ball.vy) * T.bounce
+		else {
+			const into = Math.min(0, ball.vx * normal.x + ball.vz * normal.z)
+			ball.vx -= 1.6 * into * normal.x
+			ball.vz -= 1.6 * into * normal.z
 		}
-		const contact = { x: ball.x, y: ball.y, z: ball.z }
+		ball.bounced = true
+	}
+
+	function shotStep(ball, dt) {
+		const a = { x: ball.x - dt * ball.vx, y: ball.y - dt * ball.vy, z: ball.z - dt * ball.vz }
+		const hit = firstHit(a, ball, T.ballRadius)
+		if (hit) return landShot(ball, hit)
+		ball.vy -= ball.gravity * dt * 0.5
+		if (ball.y < T.ballRadius || (range && sim.t - ball.sight.at > 3.5)) ball.gone = true
+	}
+
+	function landShot(ball, hit) {
+		if (range) return mark(ball, hit)
+		if (!hit.jar) return bounceShot(ball, hit)
+		const { point: contact, precision, jar } = hit
+		Object.assign(ball, along(contact, hit.normal, T.ballRadius))
 		ball.vx *= -0.25
 		ball.vz *= -0.25
 		ball.vy = 3
@@ -881,7 +1030,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		if (!precision && !jar.cracked) {
 			jar.cracked = true
 			fact('crack', { jar: jar.index, ball: ball.id, ...contact })
-			return true
+			return
 		}
 		jar.alive = false
 		jar.windup = 0
@@ -896,17 +1045,20 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			contact,
 		})
 		if (jars.every((j) => !j.alive) && zones.every((z) => !z.remaining)) end('won')
-		return true
 	}
 
 	function stepBalls(dt) {
 		for (const ball of balls) if (ball.owner !== 'held') fly(ball, dt)
-		if (!sim.over && balls.length > 1) intercept(dt)
+		if (!range && !sim.over && balls.length > 1) intercept(dt)
 		for (const ball of balls) {
 			if (ball.gone || ball.owner === 'held') continue
+			if (ball.owner === 'you' && !ball.bounced && !sim.over) {
+				shotStep(ball, dt)
+				continue
+			}
 			const contact = tower?.flight(ball, dt, crossing)
 			if (ball.y < T.ballRadius || contact === 'floor') {
-				if (!onFloor(ball)) {
+				if (contact !== 'floor' && !onFloor(ball)) {
 					ball.gone = true
 					continue
 				}
@@ -930,9 +1082,6 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			}
 			if (!tower) for (const o of obstacles) deflect(ball, o)
 			if (sim.over) continue
-			if (ball.owner === 'you' && !ball.bounced) {
-				for (const jar of jars) if (jar.alive && strike(ball, jar)) break
-			}
 			if (ball.owner === 'jar' && !ball.bounced && touchesPlayer(ball)) {
 				if (previewWaves) {
 					// Retain the contact for one sample, then retire the shot. Later waves
@@ -956,7 +1105,8 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 	sim.step = (dt, input) => {
 		sim.t += dt
 		stepPlayer(dt, input)
-		if (!sim.over) {
+		if (player.grounded) player.jumping = false
+		if (!sim.over && !range) {
 			stepJars(dt)
 			arrive()
 		}
@@ -974,7 +1124,16 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		held: player.held,
 		zones: zones.map((zone) => zone.next),
 		balls: balls.map((b) => [b.id, b.x, b.y, b.z, b.owner === 'you' ? 1 : 0, b.vx, b.vy, b.vz]),
-		jars: jars.map((j) => [j.alive ? 1 : 0, j.windup, j.yaw, j.x, j.y, crouchAt(j), j.cracked]),
+		jars: jars.map((j) => [
+			j.alive ? 1 : 0,
+			j.windup,
+			j.yaw,
+			j.x,
+			j.y,
+			crouchAt(j),
+			j.cracked,
+			j.base,
+		]),
 	})
 
 	return sim
