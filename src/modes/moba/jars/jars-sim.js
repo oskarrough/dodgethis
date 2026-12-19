@@ -170,6 +170,18 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 	}
 	function makeJar({ preset, x, y = 0, z, fireAt, opening }, index) {
 		const j = T.jars.find((spec) => spec.preset === preset)
+		// Tinaja's low drive just skims the parapet in the seventh court.
+		// Lift the whole pot there, not the ball or its flight path.
+		const hover =
+			j.id === 'tinaja' &&
+			encounter.boxes.some(
+				(wall) =>
+					wall.height < j.mouth &&
+					Math.abs(x - wall.x) <= wall.halfX &&
+					Math.abs(z - wall.z) <= wall.halfZ + T.melee,
+			)
+				? 0.08
+				: 0
 		return {
 			...j,
 			index,
@@ -177,7 +189,8 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			z,
 			shots: 0,
 			opening,
-			y,
+			hover,
+			y: y + hover,
 			base: y,
 			home: x,
 			r: footprint(j),
@@ -713,7 +726,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		const k = Math.min(1, (t - at) / jar.step.time)
 		return {
 			x: from + (to - from) * k * k * (3 - 2 * k),
-			y: jar.base + jar.step.lift * 4 * k * (1 - k),
+			y: jar.base + jar.hover + jar.step.lift * 4 * k * (1 - k),
 		}
 	}
 
@@ -759,7 +772,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			if (
 				player.z > (opening?.z ?? Infinity) ||
 				distanceTo(mouth, eye) > (opening?.range ?? 17) ||
-				(herons && jars.some((other) => other.windup > 0)) ||
+				(herons && jars.some((other) => other.alive && other.windup > 0)) ||
 				obstacles.some((o) => crossing(mouth, eye, o, 0) !== null)
 			) {
 				jar.next = sim.t + 0.1
@@ -1388,6 +1401,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			y: j.y,
 			z: j.z,
 			base: j.base,
+			hover: j.hover,
 			home: j.home,
 			stride: j.stride,
 			shots: j.shots,
@@ -1434,6 +1448,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 				x: s.x,
 				y: s.y,
 				base: s.base,
+				hover: s.hover,
 				home: s.home,
 				stride: s.stride,
 				shots: s.shots,

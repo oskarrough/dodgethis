@@ -20,15 +20,14 @@ function puffer(kind, spatial, pitch) {
 		blip({ spatial, freq: 330 * pitch, slideTo: 890 * pitch, dur: 0.13, gain: 0.15 })
 		blip({ spatial, delay: 0.075, freq: 535 * pitch, slideTo: 1210 * pitch, dur: 0.14, gain: 0.11 })
 	} else if (kind === 'windup') {
-		noise({ spatial, from: 900 * pitch, to: 4400 * pitch, attack: 0.095, dur: 0.22, gain: 0.19 })
-		blip({ spatial, freq: 645 * pitch, slideTo: 1550 * pitch, dur: 0.18, gain: 0.085 })
-		blip({
+		noise({
 			spatial,
-			delay: 0.085,
-			freq: 1030 * pitch,
-			slideTo: 1770 * pitch,
-			dur: 0.15,
-			gain: 0.07,
+			from: 1450 * pitch,
+			to: 2850 * pitch,
+			attack: 0.018,
+			dur: 0.115,
+			gain: 0.14,
+			q: 0.5,
 		})
 	} else if (kind === 'spit') {
 		noise({ spatial, from: 3100 * pitch, to: 460 * pitch, dur: 0.14, gain: 0.24, q: 0.5 })
@@ -98,15 +97,15 @@ function jarCue(kind, listener, source) {
 		blip({ spatial, delay: 0.075, freq: 350 * pitch, slideTo: 265 * pitch, dur: 0.29, gain: 0.22 })
 		blip({ spatial, delay: 0.075, freq: 835 * pitch, slideTo: 810 * pitch, dur: 0.17, gain: 0.1 })
 	} else if (kind === 'windup') {
-		blip({
+		noise({
 			spatial,
-			freq: 460 * pitch,
-			slideTo: 740 * pitch,
-			type: 'triangle',
-			dur: 0.3,
-			gain: 0.12,
+			from: 720 * pitch,
+			to: 1650 * pitch,
+			attack: 0.025,
+			dur: 0.16,
+			gain: 0.18,
+			q: 0.45,
 		})
-		noise({ spatial, from: 1100 * pitch, to: 3200 * pitch, attack: 0.09, dur: 0.24, gain: 0.22 })
 	} else sample(SPIT, { spatial, gain: 0.68, rate: pitch, rateJitter: 0.025 })
 }
 

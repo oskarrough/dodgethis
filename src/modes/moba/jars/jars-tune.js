@@ -1,6 +1,6 @@
 // The jar court (`?mode=jars`): numbers in metres, seconds of world time and m/s unless noted.
-const bigScale = 0.9
-const tallScale = 0.94
+const bigScale = 0.765
+const tallScale = 0.846
 
 export default {
 	// Tagoror, Altamesa's central court, between its four council pillars, looking north into the shade wing.

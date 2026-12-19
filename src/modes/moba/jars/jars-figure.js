@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
+import { precisionZones } from './jars-sim.js'
 import T from './jars-tune.js'
 
-// A jar you can read from the floor: a faceted clay belly in three staves, a cream lip, a dark mouth,
+// A jar you can read from the floor: a faceted clay belly in three staves, a rolled lip, a dark mouth,
 // and two small eyes under an ink brow on the side that faces you (+z). Tinaja is fat and low;
 // Botijo is thin and tall, with the spout he spits from and a ring handle. `crack(k)` splits the
 // staves outward and lays them down, from whole (0) to lying in pieces (1).
@@ -204,24 +205,44 @@ export function jarFigure(id) {
 	const profile = T.profiles[id].map(([r, y]) => new THREE.Vector2(r, y))
 	const top = profile.at(-1).y
 	const belly = Math.max(...profile.map((p) => p.x))
-	// The cream target cylinder takes the last two rings, as in jarHit.
 	const body = profile.slice(0, -2)
+	const lipR = profile.at(-2).x
+	const segments = Math.ceil(SIDES / STAVES)
+	if (botijo) {
+		add(new THREE.CylinderGeometry(lipR, lipR * 0.95, 0.19, SIDES), eye).position.y = top - 0.075
+		add(new THREE.CircleGeometry(lipR * 0.78, SIDES).rotateX(-Math.PI / 2), hole).position.y =
+			top + 0.03
+	} else {
+		// Roll each stave back into the throat, inside the same cylinder used by
+		// jarHit and the practice wash. No separate collar across the break lines.
+		const low = top + precisionZones.rimLow
+		const high = top + precisionZones.rimHigh
+		const inside = lipR * 0.78
+		body.push(
+			new THREE.Vector2(lipR - 0.055, low),
+			new THREE.Vector2(lipR - 0.016, low + 0.016),
+			new THREE.Vector2(lipR, low + 0.055),
+			new THREE.Vector2(lipR, high - 0.055),
+			new THREE.Vector2(lipR - 0.016, high - 0.016),
+			new THREE.Vector2(lipR - 0.055, high),
+			new THREE.Vector2(inside + 0.04, high),
+			new THREE.Vector2(inside + 0.01, high - 0.013),
+			new THREE.Vector2(inside, high - 0.04),
+		)
+		const throat = [body.at(-1), new THREE.Vector2(inside - 0.06, low), new THREE.Vector2(0, low)]
+		add(new THREE.LatheGeometry(throat, segments * STAVES, -Math.PI / STAVES), hole)
+	}
 	const staves = []
 	for (let i = 0; i < STAVES; i++) {
 		const span = (Math.PI * 2) / STAVES
 		const start = i * span - span / 2 // the first stave is centred on the face, so no seam crosses it
-		const surface = new THREE.LatheGeometry(body, SIDES / STAVES + 1, start, span - 0.03)
+		const surface = new THREE.LatheGeometry(body, segments, start, botijo ? span - 0.03 : span)
 		const stave = glazed(surface)
 		stave.userData.angle = start + span / 2
 		staves.push(stave)
 	}
 	// The face and its fracture ride on the front stave as it falls.
 	const front = staves[0]
-	const lipR = profile.at(-2).x
-	// The pale lip is a target seen from below, not just a hole seen from above.
-	add(new THREE.CylinderGeometry(lipR, lipR * 0.95, 0.19, SIDES), eye).position.y = top - 0.075
-	add(new THREE.CircleGeometry(lipR * 0.78, SIDES).rotateX(-Math.PI / 2), hole).position.y =
-		top + 0.03
 	const faceY = botijo ? 1.45 : 1.12
 	const faceR = botijo ? 0.74 : 1.17
 	const face = new THREE.Group()
@@ -280,8 +301,8 @@ export function jarFigure(id) {
 			add(new THREE.CircleGeometry(0.043, 8), ink).position.set(0.63 * side, 1.714, 0.003)
 		}
 	} else {
-		// A little stepped Heltborg house on each lug. Cut through the ivory to
-		// a recessed ink back, so the two slits read against sky as well as stone.
+		// A little stepped Heltborg house on each lug. Keep the walls shallow
+		// enough to see through the angled slits from either side.
 		const ivory = material('cream')
 		for (const side of [-1, 1]) {
 			const stave = staves[side < 0 ? 2 : 1]
@@ -306,7 +327,6 @@ export function jarFigure(id) {
 				.lineTo(0.045, h)
 				.lineTo(-0.155, h)
 				.closePath()
-			add(new THREE.ShapeGeometry(facade), hole, house).position.z = 0.04
 			for (const [x, top] of [
 				[-0.102, h - 0.045],
 				[0.046, 0.194],
@@ -320,8 +340,8 @@ export function jarFigure(id) {
 					.closePath()
 				facade.holes.push(slit)
 			}
-			const walls = new THREE.ExtrudeGeometry(facade, { depth: 0.2, bevelEnabled: false })
-			add(walls.translate(0, 0, -0.1), ivory, house)
+			const walls = new THREE.ExtrudeGeometry(facade, { depth: 0.1, bevelEnabled: false })
+			add(walls.translate(0, 0, -0.05), ivory, house)
 		}
 	}
 	// Project from the face, so even a split that crosses several facets stays flush.
