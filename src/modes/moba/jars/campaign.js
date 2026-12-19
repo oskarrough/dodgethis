@@ -1,11 +1,12 @@
 import levels from './jars-levels.json'
 
 export const towerLevel = levels.length + 1
+export const finaleLevel = towerLevel + 1
 const bookmark = 'dodgethis.tempo.level'
 export let currentLevel = 1
 try {
 	const saved = Number(localStorage.getItem(bookmark))
-	if (Number.isInteger(saved) && saved >= 1 && saved <= towerLevel) currentLevel = saved
+	if (Number.isInteger(saved) && saved >= 1 && saved <= finaleLevel) currentLevel = saved
 } catch {
 	// Private windows can still keep the bookmark until the tab closes.
 }

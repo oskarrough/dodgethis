@@ -1,6 +1,8 @@
 import { createCornerNav } from '../../../core/corner-nav.js'
 import { keyCapHtml } from '../../../core/keycap.js'
 import { tune } from '../tune.js'
+import { createHerons, rift } from './heron.js'
+import { snapperRadius } from './snapper.js'
 import { fitsTower, footprint as presetRadius } from './jars-sim.js'
 import T from './jars-tune.js'
 import './jars-editor.css'
@@ -10,11 +12,12 @@ const names = {
 	big: 'Big',
 	tall: 'Tall',
 	small: 'Puffer',
+	snapper: 'Snapper',
 	wall: 'Wall',
 	zone: 'Zone',
 	kappa: 'Start',
 }
-const firstPiece = (d) => d.jars[0] ?? d.zones?.[0]
+const firstPiece = (d) => d.jars[0] ?? d.snappers?.[0] ?? d.zones?.[0]
 const kindOf = (p) => (p.r ? 'zone' : (p.preset ?? 'wall'))
 const labelOf = (kind) => names[kind] + (kind === 'big' || kind === 'tall' ? ' jar' : '')
 const total = (list) => list.reduce((n, p) => n + (p.count ?? (p.preset ? 1 : 0)), 0)
@@ -30,6 +33,7 @@ const json = (draft) =>
 			'title',
 			'seed',
 			'spawn',
+			'snappers',
 			'jars',
 			'boxes',
 			'zones',
@@ -54,9 +58,16 @@ const json = (draft) =>
 		],
 		2,
 	)
-const pieces = (draft) => [draft.spawn, ...draft.jars, ...draft.boxes, ...(draft.zones ?? [])]
+const pieces = (draft) => [
+	draft.spawn,
+	...draft.jars,
+	...(draft.snappers ?? []),
+	...draft.boxes,
+	...(draft.zones ?? []),
+]
 function footprint(p) {
 	if (p.halfX || p.r) return p
+	if (p.preset === 'snapper') return { ...p, r: snapperRadius }
 	return { ...p, r: p.preset ? presetRadius(T.jars[presets.indexOf(p.preset)]) : T.radius }
 }
 
@@ -68,6 +79,12 @@ function overlaps(a, b) {
 	return Math.hypot(Math.max(0, x), Math.max(0, z)) < (a.r ?? 0) + (b.r ?? 0) - 1e-6
 }
 
+// The patrol starts and reinforcement slit belong to the causeway, not the draft.
+const roosts = [...createHerons().filter((b) => b.enterAt === 0), rift].map(({ x, z }) => ({
+	x,
+	z,
+	r: 0.62,
+}))
 const near = (a, b) => Math.abs(a - b) < 1e-5
 const atHeight = (p, y) => near(p.y ?? 0, y)
 function placement(p, others, tower) {
@@ -75,6 +92,8 @@ function placement(p, others, tower) {
 	if (tower) {
 		if (!tower.floors.some((y) => atHeight(p, y)) || !fitsTower(tower, p))
 			return 'Find clear, level stone on this floor.'
+		if (tower.herons && atHeight(p, 0) && roosts.some((roost) => overlaps(shape, roost)))
+			return 'Leave the herons room to enter.'
 		return others.some((other) => atHeight(other, p.y ?? 0) && overlaps(shape, footprint(other)))
 			? 'That spot is taken.'
 			: ''
@@ -91,18 +110,20 @@ function placement(p, others, tower) {
 
 // Only the encounter's own fields cross the clipboard, never a sim, a view or editor state.
 function readDraft(text, obstacles, tower) {
-	const { title, seed, spawn, jars = [], boxes, zones = [] } = JSON.parse(text)
+	const { title, seed, spawn, jars = [], boxes, zones = [], snappers = [] } = JSON.parse(text)
 	if (
 		typeof title !== 'string' ||
 		!title.trim() ||
 		!Number.isSafeInteger(seed) ||
 		!Array.isArray(jars) ||
 		!Array.isArray(zones) ||
-		(!jars.length && !zones.length) ||
+		!Array.isArray(snappers) ||
+		(!jars.length && !zones.length && !snappers.length) ||
 		!Array.isArray(boxes)
 	)
 		throw Error('Include a title, seed, spawn, boxes and at least one enemy or zone.')
 	if (tower && boxes.length) throw Error('The tower walls are fixed.')
+	if (tower && snappers.length) throw Error('Place Snappers on the mesa.')
 	const point = ({ x, z, y }) => {
 		if (![x, z].every(Number.isFinite)) throw Error('Each piece needs an x and z position.')
 		if (y === undefined) return { x, z }
@@ -137,6 +158,7 @@ function readDraft(text, obstacles, tower) {
 			return { ...point(p), halfX, halfZ, height }
 		}),
 	}
+	if (snappers.length) draft.snappers = snappers.map((p) => ({ preset: 'snapper', ...point(p) }))
 	if (tower && spawn.pitch !== undefined) {
 		if (!Number.isFinite(spawn.pitch) || Math.abs(spawn.pitch) > 1.35)
 			throw Error('Invalid starting angle.')
@@ -191,6 +213,8 @@ function stamp(kind) {
 		return '<path d="M-1-.46H1V.58H-1Z" fill="#958599"/><path fill="#d3c6d1" d="M-1-.62H1V.29H-1ZM-.15-.62V.29"/>'
 	if (kind === 'kappa')
 		return `<circle r=".69" fill="var(--ui-cream)"/><path fill="#73a999" d="M-.55.22L-.53-.26 0-.53 .56-.25 .55.2 0 .51Z"/><path d="M-.29-.75L0-1.11 .29-.75Z"/><path fill="#d37d57" d="M.3.16L.64-.24 .92-.16 .98.33 .69.61Z"/>`
+	if (kind === 'snapper')
+		return `<path fill="#86ab58" d="M0-.7Q-.95-1.25 0-.98Q.8-1.19 0-.7Z"/><circle r=".92" fill="#ed662d"/><path fill="var(--ui-cream)" d="M-.86-.19Q0-.42.86-.19Q.79 1.15-.68.48Z"/><path fill="none" d="M-.8.1H.8M-.4-.26V.57M0-.3V.63M.4-.26V.55M-.56-.56L-.16-.45M.56-.56L.16-.45"/>`
 	if (kind === 'small')
 		return `<g transform="scale(.05)" stroke-linejoin="round" stroke-width="2.2">
 			<path fill="#ef914c" d="M-12 0Q-26-10-21 7L-14 9M12 0Q26-10 21 7L14 9"/>
@@ -258,7 +282,19 @@ function towerSlice(tower, y) {
 	return { ink, cx, cz, x, z }
 }
 
-export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, tower }) {
+// Only the editor reopens these drafts. Starting a campaign court still uses its authored layout.
+const drafts = new Map()
+
+export function openJarEditor({
+	level,
+	encounter: layout,
+	obstacles,
+	onPlay,
+	onHome,
+	preview,
+	tower,
+}) {
+	const encounter = drafts.get(level) ?? layout
 	const root = document.createElement('dialog')
 	root.className = 'jars-editor'
 	root.setAttribute('aria-label', 'Encounter editor')
@@ -281,7 +317,7 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 		<aside>
 			${tower ? `<div class="je-floors"><button data-act="down" aria-label="Floor below">↓</button><select aria-label="Floor">${tower.floors.map((y, i) => `<option value="${y}">Floor ${i + 1} · ${Number(y.toFixed(2))} m</option>`).join('')}</select><button data-act="up" aria-label="Floor above">↑</button></div>` : ''}
 			<section class="je-tools">${Object.keys(names)
-				.filter((k) => (tower ? k !== 'wall' : k !== 'kappa'))
+				.filter((k) => (tower ? k !== 'wall' && k !== 'snapper' : k !== 'kappa'))
 				.map(
 					(kind) =>
 						`<button data-tool="${kind}" title="Place ${labelOf(kind).toLowerCase()}"><svg viewBox="-1.25 -1.25 2.5 2.5" stroke="currentColor" stroke-width=".1">${stamp(kind)}</svg>${names[kind]}</button>`,
@@ -294,10 +330,11 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 		<dialog class="je-json"><label>Encounter JSON<textarea rows="10" spellcheck="false"></textarea></label><p role="alert"></p><button data-act="close">Cancel</button> <button data-act="import">Load</button></dialog>`
 	const find = (selector) => root.querySelector(selector)
 	const header = find('header')
-	const nav = createCornerNav(header, { label: 'Back to home' })
+	const label = onHome ? 'Back to home' : 'Back to court'
+	const nav = createCornerNav(header, { label })
 	nav.el.replaceChildren(nav.back)
 	nav.back.dataset.act = 'back'
-	nav.back.title = 'Back to home'
+	nav.back.title = label
 	header.prepend(nav.el)
 	const board = find('.je-plan')
 	const title = find('.je-title input')
@@ -531,7 +568,7 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 			: `
 			<circle r="${size + 0.1}" fill="${focus ? 'var(--ui-cream)' : 'transparent'}" stroke="${focus ? 'currentColor' : 'none'}" stroke-width="${2 / unit}" stroke-dasharray=".21 .1"/>
 			<g transform="scale(${size})" stroke="currentColor" stroke-width=".095" fill="currentColor">${stamp(kind)}</g>
-			${p.preset ? `<text y="${-size - 6 / unit}" text-anchor="middle" font-size="${clamp(unit * 0.6, 14, 20) / unit}">${seconds(p.fireAt)}</text>` : ''}`
+			${p.fireAt !== undefined ? `<text y="${-size - 6 / unit}" text-anchor="middle" font-size="${clamp(unit * 0.6, 14, 20) / unit}">${seconds(p.fireAt)}</text>` : ''}`
 		return `<g data-piece="${index}" transform="translate(${at.x} ${at.z})">${mark}</g>`
 	}
 	function draw() {
@@ -544,11 +581,28 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 		const list = pieces(draft)
 		const part = (p, i) => {
 			if (!visible(p) || (ghost && !tool && p === selected)) return ''
-			const at = !moving && p.fireAt !== undefined ? frame.jars[i - 1] : p
+			let at = p
+			if (!moving && p.fireAt !== undefined) at = frame.jars[i - 1]
+			if (!moving && p.preset === 'snapper') at = frame.snappers[draft.snappers.indexOf(p)]
 			if (at.alive === false) return ''
 			return marker(p, i, at, p === selected)
 		}
+		const birds = (moving ? frames[0] : frame).herons
+		const patrol =
+			birds && floor === 0
+				? `<g pointer-events="none" stroke="currentColor" stroke-width=".07">
+			<ellipse cx="${rift.x}" cy="${rift.z}" rx=".86" ry=".22" fill="#f0ab38"><title>Heron rift</title></ellipse>
+			${birds
+				.map(
+					(
+						b,
+					) => `<g transform="translate(${b.x} ${b.z}) rotate(${(-b.yaw * 180) / Math.PI})"><title>Heron</title>
+			<ellipse rx=".5" ry=".68" fill="#fff4d8"/><path d="M-.14.5L0 1.6.14.5Z" fill="#ed923f"/></g>`,
+				)
+				.join('')}</g>`
+				: ''
 		find('.je-pieces').innerHTML =
+			patrol +
 			list.map(part).join('') +
 			(moving
 				? ''
@@ -597,7 +651,8 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 			panel.innerHTML = '<h2>Kappa</h2>'
 			return
 		}
-		const last = !wall && draft.jars.length + (draft.zones?.length ?? 0) === 1
+		const last =
+			!wall && draft.jars.length + (draft.zones?.length ?? 0) + (draft.snappers?.length ?? 0) === 1
 		const settings = p.r
 			? `
 			<label>Enemy<select data-field="preset">${presets.map((k) => `<option value="${k}" ${p.preset === k ? 'selected' : ''}>${names[k]}</option>`).join('')}</select></label>
@@ -611,7 +666,9 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 				? field('Width', 'halfX', 0.25, 0.25, 'm') +
 					field('Depth', 'halfZ', 0.25, 0.25, 'm') +
 					field('Height', 'height', 0.1, 0.1, 'm')
-				: field('First shot', 'fireAt', 0, 0.01, 's')
+				: p.preset === 'snapper'
+					? ''
+					: field('First shot', 'fireAt', 0, 0.01, 's')
 		panel.innerHTML = `<h2>${p.r ? 'Spawn zone' : labelOf(kindOf(p))}</h2>${settings}
 			<div class="je-actions">${wall ? '<button data-act="turn">Rotate</button>' : ''}<button data-act="duplicate">Duplicate</button><button data-act="delete" ${last ? 'disabled' : ''}>Delete</button></div>`
 		if (p.r) {
@@ -651,7 +708,13 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 		if (tool?.kind === 'kappa' || (selected === draft.spawn && !tool)) next.spawn = p
 		else {
 			const part = tool?.piece ?? selected
-			const key = part.r ? 'zones' : part.preset ? 'jars' : 'boxes'
+			const key = part.r
+				? 'zones'
+				: part.preset === 'snapper'
+					? 'snappers'
+					: part.preset
+						? 'jars'
+						: 'boxes'
 			next[key] = draft[key]?.slice() ?? []
 			if (tool) next[key].push(p)
 			else next[key].splice(next[key].indexOf(selected), 1, ...(p ? [p] : []))
@@ -821,7 +884,11 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 	// Filling in the default shot delay isn't an edit.
 	const play = (paused = false) => onPlay(history.length ? draft : encounter, paused)
 	const actions = {
-		back: onBack,
+		back() {
+			board.focus() // Commit a title or number still being typed.
+			if (onHome) return onHome()
+			play(true)
+		},
 		up: () => changeFloor(tower.floors.indexOf(floor) + 1),
 		down: () => changeFloor(tower.floors.indexOf(floor) - 1),
 		play,
@@ -877,7 +944,9 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 					}
 				: kind === 'wall'
 					? { halfX: 2, halfZ: 0.5, height: 2.5 }
-					: { preset: kind, fireAt: 0.75 },
+					: kind === 'snapper'
+						? { preset: kind }
+						: { preset: kind, fireAt: 0.75 },
 		)
 	}
 	root.oncancel = (e) => {
@@ -885,8 +954,7 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 		e.preventDefault()
 		if (panel.open) return panel.close()
 		if (tool || drag) return cancelPlacement()
-		board.focus() // Commit a title or number still being typed before handing back the draft.
-		play(true)
+		actions.back()
 	}
 	function key(e) {
 		e.stopPropagation()
@@ -920,6 +988,7 @@ export function openJarEditor({ encounter, obstacles, onPlay, onBack, preview, t
 	const observer = new ResizeObserver(viewport)
 	observer.observe(board)
 	return () => {
+		if (history.length) drafts.set(level, draft)
 		window.removeEventListener('keydown', key, true)
 		observer.disconnect()
 		clearTimeout(timer)

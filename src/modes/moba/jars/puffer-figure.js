@@ -173,7 +173,7 @@ function paddle() {
 	return { blade, rays: mergeGeometries(folds) }
 }
 
-export function pufferFigure(index) {
+export function pufferFigure(index, shot) {
 	const root = new THREE.Group()
 	const body = new THREE.Group()
 	root.add(body)
@@ -205,6 +205,7 @@ export function pufferFigure(index) {
 	// fish swells. Only for the spit do amber lips push out to the sim's target.
 	const mouth = new THREE.Group()
 	root.add(mouth)
+	if (shot) mouth.add(shot)
 	const snout = add(
 		new THREE.LatheGeometry(
 			[
@@ -280,19 +281,19 @@ export function pufferFigure(index) {
 			bend = mix(bend, 0.034, press)
 			squig = 0.004 * press * (1 - ease(k, 0.5, 0.7))
 			// ...then purse forward into a wrinkled little "o"...
-			pucker = Math.max(pucker, ease(k, 0.42, 0.82))
+			pucker = Math.max(pucker, ease(k, 0.42, 0.7))
 			open = Math.max(open, ease(k, 0.42, 0.7))
-			wrink = ease(k, 0.5, 0.72) * (1 - ease(k, 0.86, 0.97))
+			wrink = ease(k, 0.5, 0.72) * (1 - ease(k, 0.67, 0.81))
 			r = 0.024 + 0.003 * Math.sin(t * 70) * (1 - ease(k, 0.8, 0.9))
 			// ...and gape just wide enough for the ball.
-			r = mix(r, 0.15, ease(k, 0.86, 1) ** 2)
+			r = mix(r, 0.18, ease(k, 0.67, 0.97))
 		} else if (windup < 0) {
 			const a = -windup
 			// Ptoo: the gape snaps shut with a double smack, then a smug smirk
 			// that sours back into the usual scowl as the fish deflates.
 			const x = Math.max(0, a - 0.05)
 			const smack = Math.exp(-x * 16) * Math.abs(Math.cos(x * 28))
-			r = 0.024 + 0.126 * smack
+			r = 0.024 + 0.156 * smack
 			open = 1 - ease(a, 0.2, 0.38)
 			pucker = 1 - ease(a, 0.14, 0.4)
 			const smug = Math.sin(Math.PI * ease(a, 0.24, 0.57))
@@ -324,6 +325,16 @@ export function pufferFigure(index) {
 		snout.position.z = -0.03
 		snout.scale.set(lips, lips, depth + 0.03)
 		print.position.z = depth + 0.004
+		// Let the ball swell up behind the lip plane. At release the live
+		// shot takes over at this exact centre and radius.
+		if (shot) {
+			shot.visible = !flight && windup > 0 && windup < 0.11
+			if (shot.visible) {
+				const emerge = 1 - ease(windup, 0, 0.11)
+				shot.scale.setScalar(emerge)
+				shot.position.z = depth - 0.035 * (1 - emerge)
+			}
+		}
 		const u = scowl.uniforms
 		u.w.value = w
 		u.bend.value = bend
@@ -340,17 +351,23 @@ export function pufferFigure(index) {
 		draw(t, windup, { radius, center, lipY, lipZ, puff }, scuffed, flight) {
 			root.visible = flight < 0.6
 			if (!root.visible) return
-			body.scale.setScalar(radius)
-			const shock = windup < 0 ? 1 - THREE.MathUtils.smoothstep(-windup, 0.2, 0.34) : 0
+			// Pinch the eyes shut, then fling them open a beat behind the ball.
+			const age = Math.max(0, -windup)
+			const squeeze = windup > 0 ? 1 - ease(windup, 0.09, 0.2) : 0
+			const shock = windup === 0 ? 0 : ease(-windup, -0.085, 0.045) * (1 - ease(age, 0.2, 0.34))
 			const surprise = flight ? 1 : shock
+			const blink = ease(Math.sin(2.7 * t + offset), 0.989, 1)
 			eyes.uniforms.surprise.value = surprise
 			eyes.uniforms.daze.value = Number(scuffed)
 			eyes.uniforms.blink.value =
-				(1 - surprise) * THREE.MathUtils.smoothstep(Math.sin(2.7 * t + offset), 0.989, 1)
+				(1 - surprise) * Math.max(blink, squeeze * (1 - ease(-windup, -0.09, -0.025)))
+			// The face pulls back from the lips, then settles before deflation.
+			const recoil = flight ? 0 : ease(age, 0, 0.055) * (1 - ease(age, 0.055, 0.21))
+			body.scale.set(radius * (1 + 0.045 * recoil), radius, radius * (1 - 0.08 * recoil))
 			scuff.visible = !!scuffed
 			const sway = Math.sin(t * 4.5 + offset)
 			body.rotation.z = 0.065 * sway + (scuffed ? 0.15 + 0.07 * Math.sin(t * 13) : 0)
-			pout(t, windup, lipY - center, lipZ, radius, scuffed, flight)
+			pout(t, windup, lipY - center, lipZ, body.scale.z, scuffed, flight)
 			// Ramp up to a frantic paddle, then stop dead in mid-stroke at the spit.
 			const inhale = windup > 0 ? 1 - windup / T.windup : 0
 			const beat = t * 31 + offset + turn * 2 * inhale ** 2
@@ -376,13 +393,14 @@ export function pufferFigure(index) {
 			root.position.set(
 				loop * Math.sin(spin),
 				center + 3.8 * u + loop * (1 - Math.cos(spin)),
-				-4 * u,
+				-4 * u - 0.09 * recoil,
 			)
 			root.rotation.set(spin * 0.4, 0, -spin)
 			const limp = 1 - 0.63 * THREE.MathUtils.smoothstep(u, 0, 0.28)
 			root.scale.set(1 - u, (1 - u) * limp, (1 - u) * (0.5 + 0.5 * limp))
 		},
 		dispose() {
+			shot?.clear()
 			root.removeFromParent()
 			for (const thing of owned) thing.dispose()
 		},

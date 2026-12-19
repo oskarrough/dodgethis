@@ -73,6 +73,24 @@ function jarCue(kind, listener, source) {
 		// The lower register marks a jar behind her, even in mono.
 		if (forward < 0) pitch = 0.72
 	}
+	if (kind === 'tick') return sample(SPIT, { spatial, gain: 0.19, rate: 1.9 * pitch })
+	if (kind === 'ratchet') {
+		for (let i = 0; i < 4; i++)
+			blip({
+				spatial,
+				type: 'triangle',
+				delay: i * 0.047,
+				freq: (490 + i * 190) * pitch,
+				slideTo: 250 * pitch,
+				dur: 0.043,
+				gain: 0.18,
+			})
+		return
+	}
+	if (kind === 'clack') {
+		sample(CATCH, { spatial, gain: 0.74, rate: 1.65 * pitch })
+		return sample(POP, { spatial, gain: 0.57, rate: 1.85 * pitch })
+	}
 	if (source?.preset === 'small') return puffer(kind, spatial, pitch)
 	if (kind === 'arrive') {
 		// The rim ticks first, then the hollow belly rings as the foot meets the floor.
@@ -116,6 +134,10 @@ export function createJarSounds() {
 		},
 		play(fact, listener, source) {
 			const { kind } = fact
+			if (kind === 'tick' || kind === 'ratchet' || kind === 'clack')
+				return onBus('world', () => jarCue(kind, listener, source))
+			if (kind === 'coil') return jarCue('windup', listener, source)
+			if (kind === 'pin') return sfx.thud(null, 8, 0.8)
 			if (kind === 'shatter' && fact.precision) {
 				// A precision shot rings out above both clay and scales.
 				sample(POP, { gain: 0.95, rate: 1.55 })

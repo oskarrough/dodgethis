@@ -1,29 +1,339 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass.js'
 import { hex } from '../../../core/style.js'
-import { createBody } from '../../../core/body.js'
-import { glowMaterial, createEffects, link, linkGeometry } from '../effects.js'
-import { dressHero } from '../hero-view.js'
-import { heroDefinition } from '../heroes.js'
-import { look } from '../look.js'
+import { createReplayFrog } from './replay-frog.js'
+import {
+	airbrush,
+	glowMaterial,
+	link,
+	linkGeometry,
+	shellMaterial,
+	spokeGeometry,
+} from '../effects.js'
 import { sandstone } from '../carve.js'
-import { forwardOf, jarPose, pufferPose } from './jars-sim.js'
+import { jarPose, pufferPose } from './jars-sim.js'
 import { jarFigure } from './jars-figure.js'
 import { pufferFigure } from './puffer-figure.js'
+import { createFlock } from './heron-view.js'
+import { snapperPose } from './snapper.js'
+import { snapperFigure } from './snapper-figure.js'
 import { createJarHand } from './jars-hand.js'
+import { shardPoseAt } from './jars-time.js'
 import T from './jars-tune.js'
 import { addTower } from './tower-view.js'
+import { addCourtyard, hasCourtyard } from './courtyard.js'
+import { wallGlaze } from './tower-light.js'
 import { createShotMarks } from './range-view.js'
 import { createRisingClay } from './rising-clay.js'
 
-// What the jar court draws: the jars, the balls and their shadows, Kappa's hand in first person,
-// Kappa whole in the replay, and the pottery when it goes. `draw(frame, …)` takes a sim frame, live or replayed.
-const SHARDS = 72
+// Pure time-addressed view of the jar court: given any `slice` from `jars-time.js` and any
+// `cameraState` from `jars-camera.js`, every projectile, expression, hand finger, shard,
+// shockwave, flare and rising-clay seam belongs to that exact moment `slice.t`.
+
+// The editor permits up to forty jars. The glaze is every fifth chip.
+const MAX_TERRA_SHARDS = 40 * 27
+const MAX_SAND_SHARDS = 40 * 7
 const ink = hex('ink')
 const cream = '#fff7e6'
+const warmFlare = '#fff2cc'
+const gold = '#ffd35d'
 const clay = hex('terracotta')
+const easeOut = (x) => 1 - (1 - x) ** 3
 
-export function createJarView(scene, tower = null, range = false) {
+// Stateless pooled marks so scrubbing back and forth across impacts allocates zero WebGL objects.
+function createTimeEffects(parent, own) {
+	const ringGeometries = new Map()
+	const ringGeo = (width) => {
+		let g = ringGeometries.get(width)
+		if (!g) {
+			g = own(new THREE.RingGeometry(1 - width, 1, 64).rotateX(-Math.PI / 2))
+			ringGeometries.set(width, g)
+		}
+		return g
+	}
+	const spokeGeometries = new Map()
+	const spokeGeo = (count, inner, width) => {
+		const key = `${count}:${inner}:${width}`
+		let g = spokeGeometries.get(key)
+		if (!g) {
+			g = own(spokeGeometry(count, inner, width))
+			spokeGeometries.set(key, g)
+		}
+		return g
+	}
+	const sphereGeo = own(new THREE.SphereGeometry(1, 32, 20))
+
+	const flares = []
+	const shells = []
+	const rings = []
+	const spokePairs = []
+	let flareUsed = 0,
+		shellUsed = 0,
+		ringUsed = 0,
+		spokeUsed = 0
+
+	function getFlare() {
+		if (flareUsed < flares.length) return flares[flareUsed++]
+		const { glow, streak } = airbrush()
+		const bodyMat = own(
+			new THREE.SpriteMaterial({
+				map: glow,
+				color: warmFlare,
+				transparent: true,
+				depthTest: false,
+				depthWrite: false,
+				blending: THREE.AdditiveBlending,
+			}),
+		)
+		const lineMat = own(
+			new THREE.SpriteMaterial({
+				map: streak,
+				color: warmFlare,
+				transparent: true,
+				depthTest: false,
+				depthWrite: false,
+				blending: THREE.AdditiveBlending,
+			}),
+		)
+		const body = new THREE.Sprite(bodyMat)
+		const line = new THREE.Sprite(lineMat)
+		body.frustumCulled = line.frustumCulled = false
+		body.layers.set(FORWARD_LAYER)
+		line.layers.set(FORWARD_LAYER)
+		glows(body, new THREE.Color(warmFlare).multiplyScalar(0.35))
+		parent.add(body, line)
+		const item = { body, line }
+		flares.push(item)
+		flareUsed++
+		return item
+	}
+
+	function getShell() {
+		if (shellUsed < shells.length) return shells[shellUsed++]
+		const mat = own(shellMaterial(cream))
+		const mesh = new THREE.Mesh(sphereGeo, mat)
+		mesh.frustumCulled = false
+		mesh.layers.set(FORWARD_LAYER)
+		parent.add(mesh)
+		shells.push(mesh)
+		shellUsed++
+		return mesh
+	}
+
+	function getRing(width) {
+		if (ringUsed < rings.length) {
+			const mesh = rings[ringUsed++]
+			mesh.geometry = ringGeo(width)
+			return mesh
+		}
+		const mesh = new THREE.Mesh(ringGeo(width), own(glowMaterial(cream)))
+		mesh.frustumCulled = false
+		mesh.layers.set(FORWARD_LAYER)
+		parent.add(mesh)
+		rings.push(mesh)
+		ringUsed++
+		return mesh
+	}
+
+	function getSpokes(count, inner = 0.45, width = 0.22) {
+		if (spokeUsed < spokePairs.length) {
+			const pair = spokePairs[spokeUsed++]
+			pair.under.geometry = spokeGeo(count, inner, width + 0.14)
+			pair.over.geometry = spokeGeo(count, inner, width)
+			return pair
+		}
+		const under = new THREE.Mesh(spokeGeo(count, inner, width + 0.14), own(glowMaterial('#26445f')))
+		const over = new THREE.Mesh(spokeGeo(count, inner, width), own(glowMaterial(cream)))
+		under.frustumCulled = over.frustumCulled = false
+		under.layers.set(FORWARD_LAYER)
+		over.layers.set(FORWARD_LAYER)
+		parent.add(under, over)
+		const pair = { under, over }
+		spokePairs.push(pair)
+		spokeUsed++
+		return pair
+	}
+
+	function drawFlare(
+		at,
+		age,
+		{ color = warmFlare, size = 1.6, streak = 3, life = 0.28, y = 0.9, opacity = 1 },
+	) {
+		if (age < 0 || age >= life) return
+		const k = age / life
+		const { body, line } = getFlare()
+		const bloom = k < 0.2 ? easeOut(k / 0.2) : 1
+		body.visible = true
+		body.position.set(at.x, y, at.z)
+		body.scale.setScalar(size * (0.5 + 0.5 * bloom) * (1 + 0.15 * k))
+		body.material.color.set(color)
+		body.material.opacity = opacity * (k < 0.2 ? bloom : (1 - (k - 0.2) / 0.8) ** 2)
+		const lineLife = life * 0.7
+		if (age < lineLife) {
+			const lk = age / lineLife
+			line.visible = true
+			line.position.set(at.x, y, at.z)
+			line.scale.set(streak * (0.4 + 0.6 * easeOut(Math.min(1, lk * 3))), size * 0.08, 1)
+			line.material.color.set(color)
+			line.material.opacity = opacity * (1 - lk) ** 1.5
+		} else {
+			line.visible = false
+		}
+	}
+
+	function drawShell(at, age, { color, from = 1, to = 1.9, life = 0.35, y = 1, opacity = 1.4 }) {
+		if (age < 0 || age >= life) return
+		const k = age / life
+		const mesh = getShell()
+		mesh.visible = true
+		mesh.position.set(at.x, y, at.z)
+		mesh.scale.setScalar(from + (to - from) * easeOut(k))
+		mesh.material.uniforms.uColor.value.set(color)
+		mesh.material.uniforms.uOpacity.value = opacity * (1 - k) ** 2
+	}
+
+	function drawRing(
+		at,
+		age,
+		{ color, from = 0.5, to = 2, life = 0.4, width = 0.12, y = 0.04, opacity = 1 },
+	) {
+		if (age < 0 || age >= life) return
+		const k = age / life
+		const mesh = getRing(width)
+		mesh.visible = true
+		mesh.position.set(at.x, y, at.z)
+		mesh.scale.setScalar(from + (to - from) * easeOut(k))
+		mesh.material.color.set(color)
+		mesh.material.opacity = opacity * (1 - k)
+	}
+
+	function drawSpokes(
+		at,
+		age,
+		{ color, count = 10, from = 0.6, to = 2.2, life = 0.3, y = 0.05, opacity = 1, turn = 0 },
+	) {
+		if (age < 0 || age >= life) return
+		const k = age / life
+		const { under, over } = getSpokes(count)
+		const radius = from + (to - from) * easeOut(k)
+		const rot = turn + 0.25 * easeOut(k)
+		const alpha = opacity * (1 - k) ** 1.5
+		under.visible = over.visible = true
+		under.position.set(at.x, y, at.z)
+		over.position.set(at.x, y + 0.01, at.z)
+		under.rotation.y = over.rotation.y = rot
+		under.scale.setScalar(radius)
+		over.scale.setScalar(radius)
+		over.material.color.set(color)
+		under.material.opacity = over.material.opacity = alpha
+	}
+
+	function hideUnused(prevFlares, prevShells, prevRings, prevSpokes) {
+		for (let i = flareUsed; i < prevFlares; i++) {
+			flares[i].body.visible = false
+			flares[i].line.visible = false
+		}
+		for (let i = shellUsed; i < prevShells; i++) shells[i].visible = false
+		for (let i = ringUsed; i < prevRings; i++) rings[i].visible = false
+		for (let i = spokeUsed; i < prevSpokes; i++) {
+			spokePairs[i].under.visible = false
+			spokePairs[i].over.visible = false
+		}
+	}
+
+	return {
+		draw(entries, specs) {
+			const prevFlares = flareUsed,
+				prevShells = shellUsed,
+				prevRings = ringUsed,
+				prevSpokes = spokeUsed
+			flareUsed = shellUsed = ringUsed = spokeUsed = 0
+			for (const { fact, age } of entries) {
+				const at = { x: fact.x ?? 0, z: fact.z ?? 0 }
+				if (fact.kind === 'crack') {
+					drawFlare(at, age, { color: cream, size: 1.15, streak: 2, life: 0.16, y: fact.y })
+				} else if (fact.kind === 'shatter') {
+					const spec = specs?.[fact.jar]
+					if (spec?.id === 'puffer') {
+						const hit = fact.contact
+						drawFlare(hit, age, { color: cream, size: 1.25, streak: 2, life: 0.14, y: hit.y })
+						continue
+					}
+					const base = spec?.base ?? fact.y ?? 0
+					if (fact.precision) {
+						const hit = fact.contact
+						drawShell(hit, age, { color: cream, from: 0.22, to: 1.85, life: 0.2, y: hit.y })
+						drawFlare(hit, age, { color: cream, size: 4, streak: 7, life: 0.32, y: hit.y })
+					} else {
+						drawFlare(at, age, { size: 3.2, streak: 5, life: 0.35, y: (fact.y ?? 0) + 1.1 })
+					}
+					drawSpokes(at, age, {
+						color: cream,
+						y: base + 0.05,
+						count: 12,
+						from: 1,
+						to: 3.6,
+						life: 0.4,
+						turn: (fact.jar ?? 0) * 0.7,
+					})
+					drawRing(at, age, {
+						color: clay,
+						y: base + 0.04,
+						from: 0.8,
+						to: 4.5,
+						life: 0.5,
+						width: 0.16,
+					})
+				} else if (fact.kind === 'pop') {
+					drawShell(at, age, { color: gold, from: 0.14, to: 0.66, life: 0.21, y: fact.y })
+					drawFlare(at, age, { color: cream, size: 0.85, streak: 1.65, life: 0.13, y: fact.y })
+				} else if (fact.kind === 'catch') {
+					drawFlare(at, age, { size: 0.9, streak: 1.2, life: 0.18, y: fact.y })
+				} else if (fact.kind === 'knock') {
+					drawRing(at, age, {
+						color: cream,
+						from: 0.4,
+						to: 2,
+						life: 0.3,
+						y: (fact.ground ?? 0) + 0.05,
+					})
+				} else if (fact.kind === 'bounce' && fact.hard) {
+					drawRing(at, age, {
+						color: cream,
+						y: (fact.y ?? 0) + 0.04,
+						from: 0.2,
+						to: 0.9,
+						life: 0.25,
+						width: 0.06,
+						opacity: 0.6,
+					})
+				} else if (fact.kind === 'land' || fact.kind === 'pin' || fact.kind === 'dash') {
+					drawSpokes(at, age, {
+						color: cream,
+						y: (fact.y ?? 0) + 0.05,
+						count: 7,
+						from: 0.3,
+						to: 1.1,
+						life: 0.2,
+						opacity: 0.7,
+						turn: fact.t * 3.1,
+					})
+				}
+			}
+			hideUnused(prevFlares, prevShells, prevRings, prevSpokes)
+		},
+		reset() {
+			flareUsed = shellUsed = ringUsed = spokeUsed = 0
+			hideUnused(flares.length, shells.length, rings.length, spokePairs.length)
+		},
+		clearSprites() {
+			for (const { body } of flares) body.clear()
+		},
+	}
+}
+
+export function createJarView(scene, tower = null, range = false, { level, light } = {}) {
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
 	const root = new THREE.Group()
@@ -32,7 +342,26 @@ export function createJarView(scene, tower = null, range = false) {
 	const towerTime = { value: 0 }
 	const clearTower = tower && addTower(root, tower, towerTime)
 	const shots = range ? createShotMarks(root, own) : null
-	const effects = createEffects(root)
+	const snappers = []
+	const flock = tower?.herons ? createFlock(root, own, shots) : null
+	const timeEffects = createTimeEffects(root, own)
+
+	// Pottery shards: two instanced pools (terracotta and sand glaze) driven analytically from `slice.shards`.
+	const shardGeometry = own(new THREE.TetrahedronGeometry(0.16).scale(1.4, 0.45, 1))
+	shardGeometry.userData.transient = true
+	const shardMaterials = [own(makeStyleMaterial('terracotta')), own(makeStyleMaterial('sand'))]
+	const terraShards = own(
+		new THREE.InstancedMesh(shardGeometry, shardMaterials[0], MAX_TERRA_SHARDS),
+	)
+	const sandShards = own(new THREE.InstancedMesh(shardGeometry, shardMaterials[1], MAX_SAND_SHARDS))
+	for (const mesh of [terraShards, sandShards]) {
+		mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+		mesh.frustumCulled = false
+		mesh.visible = false
+		root.add(mesh)
+	}
+	const shardDummy = new THREE.Object3D()
+	const shardState = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, scale: 1, material: 0 }
 
 	// Only the walls and spawn zones belong to the editable encounter.
 	const layout = new THREE.Group()
@@ -47,20 +376,20 @@ export function createJarView(scene, tower = null, range = false) {
 	}
 	function setLayout({ boxes, zones = [] }) {
 		clearLayout()
-		// The mesa's bevelled stone in pale slabs. One narrow teal inlay follows the
-		// same facets all the way around, at eye level even on a tall corridor wall.
-		if (boxes.length) {
-			const pale = keep(makeStyleMaterial('cream'))
-			const teal = keep(makeStyleMaterial('seaTeal'))
-			for (const { x, z, halfX, halfZ, height } of boxes) {
-				const slab = keep(sandstone(2 * halfX, height, 2 * halfZ))
-				const wall = new THREE.Mesh(slab, pale)
-				wall.position.set(x, height / 2, z)
-				const line = new THREE.Mesh(slab, teal)
-				line.position.set(x, Math.min(1.25, height * 0.72), z)
-				line.scale.set(1 + 0.006 / halfX, Math.min(0.1, 0.08 / height), 1 + 0.006 / halfZ)
-				layout.add(wall, line)
-			}
+		if (boxes.length && hasCourtyard(level)) {
+			addCourtyard(layout, keep, level, boxes, light)
+		} else if (boxes.length) {
+			const walls = boxes.map(({ x, z, halfX, halfZ, height }) =>
+				sandstone(2 * halfX, height, 2 * halfZ).translate(x, height / 2, z),
+			)
+			const geometry = keep(mergeGeometries(walls))
+			for (const wall of walls) wall.dispose()
+			// Flat underpainting keeps cover edges inked without printing the cast's dots.
+			const pale = keep(makeStyleMaterial('cream', { flat: true }))
+			const wash = new THREE.Mesh(geometry, keep(wallGlaze(pale.uniforms.uLightDir)))
+			wash.layers.set(FORWARD_LAYER)
+			wash.renderOrder = -5
+			layout.add(new THREE.Mesh(geometry, pale), wash)
 		}
 		risingClay = createRisingClay(
 			layout,
@@ -80,7 +409,7 @@ export function createJarView(scene, tower = null, range = false) {
 		if (jar) return jar
 		const j = specs[index]
 		const fish = j.id === 'puffer'
-		const figure = fish ? pufferFigure(index) : jarFigure(j.id)
+		const figure = fish ? pufferFigure(index, range ? null : shotMesh()) : jarFigure(j.id)
 		const holder = new THREE.Group()
 		if (!fish) holder.scale.setScalar(j.scale)
 		holder.add(figure.root)
@@ -88,7 +417,7 @@ export function createJarView(scene, tower = null, range = false) {
 		shadow.layers.set(FORWARD_LAYER)
 		root.add(holder, shadow)
 		const highlight = shots?.highlight(fish ? holder : figure.root, j.id)
-		jar = { figure, holder, shadow, highlight, spec: j, broke: -1 }
+		jar = { figure, holder, shadow, highlight, spec: j }
 		jars.set(index, jar)
 		return jar
 	}
@@ -110,22 +439,25 @@ export function createJarView(scene, tower = null, range = false) {
 		return dot
 	})
 	const trailGeometry = own(linkGeometry())
-	// link runs from z=0 at the tail to z=1 at the orb. Draw it to a nib.
 	const wake = trailGeometry.attributes.position
 	for (let i = 0; i < wake.count; i++) if (wake.getZ(i) === 0) wake.setXYZ(i, 0, 0, 0)
-	const trailMaterials = [own(glowMaterial(cream, 0.6)), own(glowMaterial('#ffd35d', 0.7))]
+	const trailMaterials = [own(glowMaterial(cream, 0.6)), own(glowMaterial(gold, 0.7))]
+	function shotMesh() {
+		const mesh = new THREE.Mesh(ballGeometry, ballMaterial)
+		glows(mesh, '#ffe9a8')
+		return mesh
+	}
 	const balls = new Map()
 	function ball(id) {
 		let b = balls.get(id)
 		if (b) return b
-		const mesh = new THREE.Mesh(ballGeometry, ballMaterial)
-		glows(mesh, '#ffe9a8')
+		const mesh = shotMesh()
+		mesh.userData.ballId = id
 		const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial)
 		shadow.layers.set(FORWARD_LAYER)
 		const ring = new THREE.Mesh(ringGeometry, ringMaterial)
 		ring.layers.set(FORWARD_LAYER)
 		ring.renderOrder = 10
-		// A short wake behind a flying ball, so a frozen one still shows where it is going.
 		const trail = new THREE.Mesh(trailGeometry, trailMaterials[0])
 		trail.layers.set(FORWARD_LAYER)
 		root.add(mesh, shadow, ring, trail)
@@ -135,7 +467,6 @@ export function createJarView(scene, tower = null, range = false) {
 	}
 
 	const hand = createJarHand(root, own, heldGeometry, ballMaterial)
-	let release = null
 	let reload = 0
 
 	// The open sky: apricot at the horizon to violet overhead, and a huge pale sun low in the light's quarter.
@@ -179,247 +510,146 @@ export function createJarView(scene, tower = null, range = false) {
 	sky.add(sunDisc)
 	root.add(sky)
 
-	// Kappa whole, for the replay: the hero costume itself, on a body with no physics.
-	const definition = heroDefinition('kappa')
-	const kappa = createBody(scene, null, null, {
-		profile: definition.base,
-		position: [0, 0, 0],
-		role: 'teamA',
-		replica: true,
-	})
-	const undress = dressHero(kappa, 'kappa', 'A')
-	const kappaLift = definition.base.radius + definition.base.halfHeight
-	const kappaBall = new THREE.Mesh(heldGeometry, ballMaterial)
-	kappaBall.position.set(look.silhouettes.gloveX, 0.25, look.silhouettes.gloveZ - 0.1)
-	kappa.visual.add(kappaBall)
+	const frog = createReplayFrog()
+	root.add(frog.root)
+	const rollAxis = new THREE.Vector3(0, 0, 1)
+	const viewForward = new THREE.Vector3()
 
-	// Pottery: flat terracotta flakes and a few cream glaze chips, thrown out and left lying.
-	const shardGeometry = own(new THREE.TetrahedronGeometry(0.16).scale(1.4, 0.45, 1))
-	const shardMaterials = [own(makeStyleMaterial('terracotta')), own(makeStyleMaterial('sand'))]
-	const shards = Array.from({ length: SHARDS }, (_, i) => {
-		const mesh = new THREE.Mesh(shardGeometry, shardMaterials[i % 5 === 0 ? 1 : 0])
-		mesh.visible = false
-		root.add(mesh)
-		return { mesh, v: new THREE.Vector3(), spin: new THREE.Vector3(), life: 0 }
-	})
-	let nextShard = 0
-	function burst({ x, y, z }, height, count = 24) {
-		for (let i = 0; i < count; i++) {
-			const s = shards[nextShard++ % SHARDS]
-			const a = Math.random() * Math.PI * 2
-			const out = 2.5 + Math.random() * 5
-			s.mesh.position.set(
-				x + Math.cos(a) * 0.5,
-				y + 0.3 + Math.random() * height,
-				z + Math.sin(a) * 0.5,
-			)
-			s.mesh.scale.setScalar(0.6 + Math.random() * 1.4)
-			s.v.set(Math.cos(a) * out, 2 + Math.random() * 6, Math.sin(a) * out)
-			s.spin.set(Math.random() * 14 - 7, Math.random() * 14 - 7, Math.random() * 14 - 7)
-			s.life = 1
-			s.mesh.visible = true
-		}
-	}
-	function stepShards(dt) {
-		for (const s of shards) {
-			if (!s.mesh.visible || s.life === 0) continue
-			s.v.y -= 16 * dt
-			s.mesh.position.addScaledVector(s.v, dt)
-			s.mesh.rotation.x += s.spin.x * dt
-			s.mesh.rotation.y += s.spin.y * dt
-			s.mesh.rotation.z += s.spin.z * dt
-			const { x, y, z } = s.mesh.position
-			const landing = (tower?.floor(x, y - s.v.y * dt, z) ?? 0) + 0.04
-			if (y < landing) {
-				s.mesh.position.y = landing
-				if (s.v.y < -2) {
-					s.v.y *= -0.3
-					s.v.x *= 0.5
-					s.v.z *= 0.5
-					s.spin.multiplyScalar(0.4)
-				} else {
-					s.v.set(0, 0, 0)
-					s.mesh.rotation.x = 0
-					s.mesh.rotation.z = 0
-					s.life = 0 // lies where it fell until the round restarts
-				}
+	function drawShards(shardBursts) {
+		terraShards.count = 0
+		sandShards.count = 0
+		for (const { burst, age } of shardBursts) {
+			if (age < 0) continue
+			for (const shard of burst.shards) {
+				if (!shardPoseAt(shard, age, shardState)) continue
+				const target = shardState.material === 1 ? sandShards : terraShards
+				const limit = shardState.material === 1 ? MAX_SAND_SHARDS : MAX_TERRA_SHARDS
+				if (target.count >= limit) continue
+				shardDummy.position.set(shardState.x, shardState.y, shardState.z)
+				shardDummy.rotation.set(shardState.rx, shardState.ry, shardState.rz)
+				shardDummy.scale.setScalar(shardState.scale)
+				shardDummy.updateMatrix()
+				target.setMatrixAt(target.count++, shardDummy.matrix)
 			}
 		}
+		terraShards.visible = terraShards.count > 0
+		sandShards.visible = sandShards.count > 0
+		if (terraShards.visible) terraShards.instanceMatrix.needsUpdate = true
+		if (sandShards.visible) sandShards.instanceMatrix.needsUpdate = true
 	}
 
-	// Facts become marks: a flare, spokes and a clay ring where a jar breaks, rings where balls land and knock.
-	function tell(fact, live) {
-		if (fact.kind === 'mark') return shots?.mark(fact)
+	// Trigger live first-person hand animation on fresh gameplay facts.
+	function tellHand(fact) {
 		if (
-			live &&
-			(fact.kind === 'grab' ||
-				fact.kind === 'catch' ||
-				fact.kind === 'throw' ||
-				fact.kind === 'knock')
+			fact.kind === 'grab' ||
+			fact.kind === 'catch' ||
+			fact.kind === 'throw' ||
+			fact.kind === 'knock'
 		) {
 			hand.start(fact)
-			if (fact.kind === 'throw') {
-				release = fact
-				// The sim reloads immediately. Keep the glove empty through its follow-through.
-				if (shots) reload = 0.32
-			}
-			return
-		}
-		if (fact.kind === 'arrive') return risingClay.arrive(fact, specs[fact.jar].zone)
-		const at = { x: fact.x ?? 0, z: fact.z ?? 0 }
-		if (fact.kind === 'crack') {
-			effects.flare(at, { color: cream, size: 1.15, streak: 2, life: 0.16, y: fact.y })
-		} else if (fact.kind === 'shatter') {
-			const jar = jarAt(fact.jar)
-			if (jar.spec.id === 'puffer') {
-				jar.broke = fact.t
-				const hit = fact.contact
-				return effects.flare(hit, { color: cream, size: 1.25, streak: 2, life: 0.14, y: hit.y })
-			}
-			jar.broke = 0
-			burst(fact, jar.figure.mouth * jar.spec.scale, 34)
-			if (fact.precision) {
-				const hit = fact.contact
-				effects.shell(hit, { color: cream, from: 0.22, to: 1.85, life: 0.2, y: hit.y })
-				effects.flare(hit, { color: cream, size: 4, streak: 7, life: 0.32, y: hit.y })
-			} else effects.flare(at, { size: 3.2, streak: 5, life: 0.35, y: fact.y + 1.1 })
-			effects.spokes(at, {
-				color: cream,
-				y: jar.spec.base + 0.05,
-				count: 12,
-				from: 1,
-				to: 3.6,
-				life: 0.4,
-			})
-			effects.ring(at, {
-				color: clay,
-				y: jar.spec.base + 0.04,
-				from: 0.8,
-				to: 4.5,
-				life: 0.5,
-				width: 0.16,
-			})
-		} else if (fact.kind === 'pop') {
-			effects.shell(at, { color: '#ffd35d', from: 0.14, to: 0.66, life: 0.21, y: fact.y })
-			effects.flare(at, { color: cream, size: 0.85, streak: 1.65, life: 0.13, y: fact.y })
-		} else if (fact.kind === 'catch') {
-			effects.flare(at, { size: 0.9, streak: 1.2, life: 0.18, y: fact.y })
-		} else if (fact.kind === 'knock') {
-			effects.ring(at, { color: cream, from: 0.4, to: 2, life: 0.3, y: fact.ground + 0.05 })
-		} else if (fact.kind === 'bounce' && fact.hard) {
-			effects.ring(at, {
-				color: cream,
-				y: fact.y + 0.04,
-				from: 0.2,
-				to: 0.9,
-				life: 0.25,
-				width: 0.06,
-				opacity: 0.6,
-			})
-		} else if (fact.kind === 'land' || fact.kind === 'dash') {
-			effects.spokes(at, {
-				color: cream,
-				y: (fact.y ?? 0) + 0.05,
-				count: 7,
-				from: 0.3,
-				to: 1.1,
-				life: 0.2,
-				opacity: 0.7,
-			})
+			if (fact.kind === 'throw' && shots) reload = 0.32
 		}
 	}
 
-	const eye = new THREE.Vector3()
-	const forward = new THREE.Vector3()
-	const camera = { eye: new THREE.Vector3(), target: new THREE.Vector3(), fov: 74, roll: 0 }
-	const rollAxis = new THREE.Vector3(0, 0, 1)
+	// Tracking a moving surface must use the requested pose, never the last draw.
+	function poseCast(slice, fallen) {
+		if (fallen != null) {
+			frog.draw(slice, fallen)
+			frog.held.userData.ballId = slice.held
+		}
+		flock?.draw(slice)
+		const count = slice.snappers?.length ?? 0
+		while (snappers.length < count) {
+			const figure = snapperFigure(snappers.length)
+			root.add(figure.root)
+			snappers.push(figure)
+		}
+		for (const [i, figure] of snappers.entries()) {
+			const s = slice.snappers?.[i]
+			figure.root.visible = !!s
+			if (!s) continue
+			figure.root.position.set(s.x, 0, s.z)
+			figure.root.rotation.y = s.yaw
+			figure.draw(snapperPose(s, slice.t), slice.t)
+		}
 
-	// Hold the old view under the ink, then turn as the glove braces. Leave room
-	// along the bottom for the rebound before lifting the gaze to a high gallery.
-	function collapse(knock) {
-		const time = Math.max(0, knock.age - T.impact)
-		const down = THREE.MathUtils.smoothstep(time, 0, T.drop) ** 1.5
-		const jolt = Math.sin(Math.PI * THREE.MathUtils.clamp((time - T.drop) / 0.14, 0, 1))
-		const settle = THREE.MathUtils.smoothstep(time, T.drop, T.drop + 0.22)
-		eye.lerpVectors(knock.start, knock.floor, down)
-		eye.y += 0.046 * jolt
-		const pan = THREE.MathUtils.smoothstep(time, 0, knock.duration)
-		const lift = THREE.MathUtils.smoothstep(time, T.drop, T.rebound + 0.12)
-		const tilt = THREE.MathUtils.lerp(Math.min(0.31, knock.tilt), knock.tilt, lift)
-		const pitch = THREE.MathUtils.lerp(knock.pitch, tilt, pan) - 0.034 * jolt
-		forward.copy(forwardOf(knock.yaw + knock.turn * pan, pitch))
-		camera.roll = knock.side * (down * 0.47 - settle * 0.14)
-		camera.fov = 74 - down * 13
+		// A backward seek can cross several waves, not just the next arrival.
+		for (const [i, jar] of jars) {
+			if (i >= slice.jars.length) jar.holder.visible = jar.shadow.visible = false
+		}
+		slice.jars.forEach(
+			([alive, windup, jarYaw, x, y, crouch, cracked, ground, brokeAt = Infinity], i) => {
+				if (!specs[i]) return
+				const jar = jarAt(i)
+				jar.holder.visible = true
+				jar.holder.rotation.y = jarYaw
+				jar.shadow.visible = !!alive
+				const base = ground ?? jar.spec.base
+				jar.shadow.position.set(x, base + 0.03, jar.spec.z)
+				if (jar.spec.id === 'puffer') {
+					const pose = pufferPose(windup)
+					jar.highlight?.(pose)
+					jar.holder.position.set(x, y, jar.spec.z)
+					jar.shadow.scale.setScalar(pose.radius * (1 - 0.22 * (y - base + pose.center)))
+					const flight = alive ? 0 : Math.max(0, slice.t - brokeAt)
+					jar.figure.draw(slice.t, windup, pose, cracked, flight)
+					return
+				}
+				jar.figure.fracture.visible = !!cracked
+				jar.shadow.scale.setScalar(jar.spec.scale * (1 - (y - base) * 0.4))
+				if (alive) {
+					jar.figure.crack(0)
+					const { tilt, width, height } = jarPose(windup, crouch)
+					jar.figure.root.rotation.x = tilt
+					jar.figure.root.scale.set(width, height, width)
+					jar.holder.position.set(x, y, jar.spec.z)
+				} else {
+					const broke = Number.isFinite(brokeAt)
+						? Math.min(1, Math.max(0, (slice.t - brokeAt) * 5))
+						: 1
+					jar.figure.root.rotation.x = 0
+					jar.figure.root.scale.set(1, 1, 1)
+					jar.figure.crack(1 - (1 - broke) ** 3)
+					jar.holder.position.set(x, base + (y - base) * (1 - broke), jar.spec.z)
+				}
+			},
+		)
 	}
 
-	// `frame` is a sim frame; `firstPerson` puts the eye in Kappa's head and the hand before it.
-	// The glove animates on the real clock even when the court barely moves.
-	// `arc` previews an incoming shot; `fallen` (0..1) lays Kappa down at the end.
-	function draw(
-		frame,
-		{ firstPerson, beckoning, knock, catchable = null, realDt, dt = 0, bob = 0, arc, fallen = 0 },
-	) {
-		const [px, py, pz, yaw, pitch] = frame.p
-		if (tower) towerTime.value = frame.t
-		const f = forwardOf(yaw, pitch)
-		forward.set(f.x, f.y, f.z)
-		eye.set(px, py + T.eye + bob, pz)
-		camera.roll = 0
-		camera.fov = 74
-		if (knock) collapse(knock)
-		risingClay?.draw(frame, knock)
-		// Jars
-		frame.jars.forEach(([alive, windup, jarYaw, x, y, crouch, cracked, ground], i) => {
-			const jar = jarAt(i)
-			jar.holder.visible = true
-			jar.holder.rotation.y = jarYaw
-			jar.shadow.visible = !!alive
-			const base = ground ?? jar.spec.base
-			jar.shadow.position.set(x, base + 0.03, jar.spec.z)
-			if (jar.spec.id === 'puffer') {
-				const pose = pufferPose(windup)
-				jar.highlight?.(pose)
-				jar.holder.position.set(x, y, jar.spec.z)
-				jar.shadow.scale.setScalar(pose.radius * (1 - 0.22 * (y - base + pose.center)))
-				const flight = alive ? 0 : frame.t - jar.broke
-				jar.figure.draw(frame.t, windup, pose, cracked, flight)
-				return
-			}
-			jar.figure.fracture.visible = cracked
-			jar.shadow.scale.setScalar(jar.spec.scale * (1 - (y - base) * 0.4))
-			if (alive) {
-				jar.broke = -1
-				jar.figure.crack(0)
-				// Coil: swell and rock back, then snap forward as it spits.
-				const { tilt, width, height } = jarPose(windup, crouch)
-				jar.figure.root.rotation.x = tilt
-				jar.figure.root.scale.set(width, height, width)
-			} else {
-				if (jar.broke < 0) jar.broke = 1
-				jar.broke = Math.min(1, jar.broke + dt * 5)
-				jar.figure.root.rotation.x = 0
-				jar.figure.root.scale.set(1, 1, 1)
-				jar.figure.crack(1 - (1 - jar.broke) ** 3)
-			}
-			jar.holder.position.set(x, alive ? y : base + (y - base) * (1 - jar.broke), jar.spec.z)
-		})
-		// Cap the dots in screen space, so even the nearest one stays a pinprick.
-		const facing = cameraQuaternion()
+	function draw(slice, { cameraState, live = false, preview = false, catchable = null, arc = [] }) {
+		if (tower) towerTime.value = slice.t
+		const knock = slice.knock
+		risingClay?.draw(slice, knock)
+		shots?.setMarks(slice.marks ?? [])
+		// Inspection already posed the cast to resolve the orbit centre.
+		if (live || preview) poseCast(slice)
+
+		const viewEye = cameraState.eye
+		const facing = cameraState.quaternion
+		viewForward.copy(cameraState.target).sub(viewEye).normalize()
+
+		// Slow-time incoming trajectory dots, sized in screen space relative to the active camera.
 		for (let i = 0; i < dots.length; i++) {
 			const dot = dots[i]
 			dot.visible = false
 			if (!arc[i]) continue
-			const depth = dot.position.copy(arc[i]).sub(eye).dot(forward)
+			const depth = dot.position.copy(arc[i]).sub(viewEye).dot(viewForward)
 			if (depth < 0.5) continue
 			dot.visible = true
 			dot.position.copy(arc[i])
 			dot.quaternion.copy(facing)
 			dot.scale.setScalar(Math.min(0.065, depth * 0.007) * (1 - (0.6 * i) / dots.length))
 		}
-		// Balls
+
+		// Balls and velocity wakes
 		for (const b of balls.values()) b.seen = 0
-		for (const [id, x, y, z, mine, vx, vy, vz] of frame.balls) {
-			if (id === frame.held || (id === knock?.ball && knock.age < T.impact)) continue
+		for (const entry of slice.balls) {
+			const [id, x, y, z, mine, vx, vy, vz, , , releasedAt = -Infinity] = entry
+			if (
+				id === slice.held ||
+				(cameraState.lockedPov && id === knock?.ball && knock.age < T.impact)
+			)
+				continue
 			const b = ball(id)
 			b.seen = 1
 			const culprit = id === knock?.ball
@@ -432,8 +662,10 @@ export function createJarView(scene, tower = null, range = false) {
 			const speed = Math.hypot(vx, vy, vz)
 			b.trail.visible = !culprit && speed > 3
 			if (b.trail.visible) {
-				// A fresh throw must not draw a wake back through the eye and glove.
-				const age = firstPerson && release?.ball === id ? frame.t - release.t : Infinity
+				const age =
+					cameraState.showHand && mine && Number.isFinite(releasedAt)
+						? Math.max(0, slice.t - releasedAt)
+						: Infinity
 				const back = Math.min(2.4 / speed, 0.12, age)
 				b.trail.material = trailMaterials[mine]
 				link(
@@ -459,50 +691,44 @@ export function createJarView(scene, tower = null, range = false) {
 			const visible = b.seen === 1
 			b.mesh.visible = b.shadow.visible = visible
 			if (!visible) b.ring.visible = b.trail.visible = false
-			if (!visible && !frame.balls.some((entry) => entry[0] === id)) {
+			if (!visible) {
 				b.mesh.clear()
 				root.remove(b.mesh, b.shadow, b.ring, b.trail)
 				balls.delete(id)
 			}
 		}
-		sky.position.copy(eye)
-		hand.rig.visible = firstPerson
-		if (firstPerson) {
-			if (reload > 0) reload -= realDt
-			hand.draw(
-				eye,
-				facing,
-				knock?.age === 0 ? 0 : realDt,
-				knock ? 0 : bob,
-				!knock && frame.held !== null && reload <= 0,
-				beckoning,
+
+		sky.position.copy(viewEye)
+		hand.rig.visible = !preview && cameraState.showHand
+		if (hand.rig.visible && !live && slice.hand) {
+			hand.applyPose(
+				cameraState.recordedEye,
+				cameraState.recordedQuat,
+				slice.hand,
+				cameraState.recordedRoll,
+				slice,
 			)
-			if (knock) hand.rig.rotateOnAxis(rollAxis, camera.roll)
 		}
-		// Kappa, for the replay.
-		kappa.mesh.visible = !firstPerson
-		if (!firstPerson) {
-			kappa.mesh.position.set(px, py + kappaLift * (1 - fallen * 0.4), pz)
-			// Knocked out, she topples like a felled statue.
-			kappa.mesh.rotation.set(-fallen * Math.PI * 0.5, yaw, 0, 'YXZ')
-			kappaBall.visible = frame.held !== null
-		}
-		stepShards(dt)
-		effects.update(dt)
+
+		frog.root.visible = !preview && !cameraState.showHand && !cameraState.hideBody
+
+		drawShards(slice.shards ?? [])
+		timeEffects.draw(slice.effects ?? [], specs)
 	}
 
-	const q = new THREE.Quaternion()
-	const m = new THREE.Matrix4()
-	function cameraQuaternion() {
-		m.lookAt(eye, eye.clone().add(forward), new THREE.Vector3(0, 1, 0))
-		return q.setFromRotationMatrix(m)
-	}
-
-	// The eye, for camera.frame.
-	function firstPersonCamera() {
-		camera.eye.copy(eye)
-		camera.target.copy(eye).add(forward)
-		return camera
+	function stepLiveHand(slice, camera, realDt, beckoning) {
+		const { knock, bob } = slice
+		if (reload > 0) reload -= realDt
+		hand.draw(
+			camera.eye,
+			camera.quaternion,
+			knock?.age === 0 ? 0 : realDt,
+			knock ? 0 : bob,
+			!knock && slice.held !== null && reload <= 0,
+			beckoning,
+			slice,
+		)
+		if (camera.roll) hand.rig.rotateOnAxis(rollAxis, camera.roll)
 	}
 
 	function reset(nextSpecs = specs) {
@@ -511,18 +737,14 @@ export function createJarView(scene, tower = null, range = false) {
 		shots?.reset()
 		risingClay?.reset()
 		reload = shots ? 0.06 : 0
-		release = null
-		effects.reset()
-		for (const s of shards) {
-			s.mesh.visible = false
-			s.life = 0
-		}
+		timeEffects.reset()
+		terraShards.count = sandShards.count = 0
+		terraShards.visible = sandShards.visible = false
 		for (const b of balls.values()) {
 			b.mesh.clear()
 			root.remove(b.mesh, b.shadow, b.ring, b.trail)
 		}
 		balls.clear()
-		// Later arrivals can change order. Keep only matching figures already in the new cast.
 		for (const [index, jar] of jars) {
 			const next = specs[index]
 			if (!next || next.id !== jar.spec.id || next.scale !== jar.spec.scale) {
@@ -532,25 +754,31 @@ export function createJarView(scene, tower = null, range = false) {
 				continue
 			}
 			jar.spec = next
-			jar.broke = -1
 			jar.holder.visible = jar.shadow.visible = false
 		}
 	}
 
 	return {
+		hand,
+		frog,
+		poseCast,
 		draw,
-		tell,
+		tellHand,
+		stepLiveHand,
 		setLayout,
 		reset,
-		firstPersonCamera,
+		skyAt(point) {
+			sky.position.copy(point)
+		},
 		dispose() {
 			reset([])
 			clearLayout()
-			effects.dispose()
+			timeEffects.clearSprites()
+			flock?.dispose()
+			for (const figure of snappers) figure.dispose()
 			clearTower?.()
 			sunDisc.clear()
-			undress()
-			kappa.dispose()
+			frog.dispose()
 			scene.remove(root)
 			for (const thing of owned) thing.dispose()
 		},

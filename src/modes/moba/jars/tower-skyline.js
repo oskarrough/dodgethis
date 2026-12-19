@@ -4,7 +4,7 @@ import { FORWARD_LAYER } from '../../../core/stylepass.js'
 import { sandstone } from '../carve.js'
 import { NOISE } from '../isle.js'
 
-// A deep blind arch. The little paired lights above its crown give away the scale.
+// The arch opens to the sky. Only the narrow slits have dark backs.
 function greatGate() {
 	const wall = new THREE.Shape()
 	wall.moveTo(-36, -18)
@@ -29,7 +29,7 @@ function greatGate() {
 		[19, 46, 2.8, 11],
 		[25, 55, 1.1, 3],
 	]) {
-		const slot = new THREE.Path()
+		const slot = new THREE.Shape()
 		slot.moveTo(x, y)
 		slot.lineTo(x + w, y)
 		slot.lineTo(x + w, y + h)
@@ -37,13 +37,15 @@ function greatGate() {
 		slot.closePath()
 		wall.holes.push(slot)
 	}
-	return new THREE.ExtrudeGeometry(wall, {
+	const vault = new THREE.ExtrudeGeometry(wall, {
 		depth: 9,
 		curveSegments: 22,
 		bevelThickness: 0.26,
 		bevelSize: 0.24,
 		bevelSegments: 2,
-	}).translate(-30, 0, -45)
+	})
+	const slits = new THREE.ShapeGeometry(wall.holes).toNonIndexed()
+	return { vault: vault.translate(-30, 0, -45), slits: slits.translate(-30, 0, -45) }
 }
 
 function city() {
@@ -66,8 +68,9 @@ function city() {
 		geometry.deleteAttribute('uv')
 		parts.push(geometry)
 	}
-	paint(greatGate(), '#252932', '#fff4d8', 0.18)
-	paint(sandstone(62, 110, 3).translate(-30, 37, -46.6), '#101722', '#101722', 0.024)
+	const { vault, slits } = greatGate()
+	paint(vault, '#252932', '#fff4d8', 0.18)
+	paint(slits, '#101722', '#101722', 0.024)
 	paint(sandstone(68, 0.8, 3).translate(-30, 64, -36), '#83796b', '#fff6db', 0.26)
 	paint(sandstone(3, 108, 6).translate(-61, 36, -36), '#857c6d', '#fff6db', 0.26)
 	paint(sandstone(6, 95, 8).translate(-1, 29, -36), '#857c6d', '#fff6db', 0.26)

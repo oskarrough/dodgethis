@@ -1,0 +1,268 @@
+/* Tactile time rule & pull-up vernier drum for the jar court. */
+.jars-scrubber {
+	position: relative;
+	pointer-events: auto;
+	isolation: isolate;
+	padding: 8px 10px 9px;
+	box-sizing: border-box;
+	color: var(--ui-text);
+	touch-action: none;
+}
+.jars-scrubber[hidden] {
+	display: none;
+}
+.jars-scrubber::before,
+.jars-scrubber::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.jars-scrubber::before {
+	z-index: -2;
+	background: var(--ui-text);
+	clip-path: polygon(
+		0.4% 8%,
+		27% 1%,
+		68% 3%,
+		99.6% 5%,
+		100% 52%,
+		99.3% 94%,
+		64% 99%,
+		19% 97%,
+		0% 93%,
+		0.2% 48%
+	);
+}
+.jars-scrubber::after {
+	inset: var(--line-thin);
+	z-index: -1;
+	background: var(--ui-paper);
+	clip-path: polygon(
+		0.4% 8%,
+		27% 1%,
+		68% 3%,
+		99.6% 5%,
+		100% 52%,
+		99.3% 94%,
+		64% 99%,
+		19% 97%,
+		0% 93%,
+		0.2% 48%
+	);
+}
+.jars-scrubber > .jars-tone {
+	inset: 7px -7px -8px 7px;
+}
+
+.jars-scrub-row {
+	display: grid;
+	grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+	align-items: center;
+	gap: 7px;
+}
+
+.jars-scrubber button {
+	appearance: none;
+	box-sizing: border-box;
+	color: var(--ui-text);
+	background: var(--ui-cream);
+	border: var(--line-thin) solid currentColor;
+	border-radius: 3px 6px 4px 7px / 6px 3px 7px 4px;
+	box-shadow: 1px 2px 0 currentColor;
+	font: 400 15px / 1 var(--number-font);
+	font-variant-numeric: tabular-nums;
+	height: 36px;
+	min-width: 36px;
+	padding: 0 8px;
+	display: inline-grid;
+	place-items: center;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+.jars-scrubber button:hover:not([aria-pressed='true']):not([aria-current='true']) {
+	background: var(--ui-wash);
+}
+.jars-scrubber button:active,
+.jars-scrubber button[aria-pressed='true'] {
+	translate: 1px 2px;
+	box-shadow: none;
+}
+.jars-scrubber button[aria-pressed='true'] {
+	background: var(--ui-text);
+	color: var(--ui-cream);
+	border-color: var(--ui-text);
+}
+.jars-scrubber button:focus-visible {
+	outline: 2px solid var(--ui-text);
+	outline-offset: 2px;
+}
+.jars-scrubber button svg {
+	width: 18px;
+	height: 18px;
+	display: block;
+}
+
+.jars-scrub-speed {
+	min-width: 40px;
+	padding: 0 6px;
+	font-size: 14px;
+}
+
+.jars-scrubber .jars-scrub-live {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 0 9px;
+	font-family: var(--number-font);
+	font-size: 14px;
+}
+.jars-scrub-live i {
+	display: block;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: #ffd35d;
+	box-shadow: 0 0 0 1.5px var(--ui-text);
+}
+.jars-scrub-live[aria-current='true'] {
+	background: var(--ui-wash);
+	translate: 1px 2px;
+	box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.jars-scrub-live:not([aria-current='true']) i {
+		animation: jars-live-pulse 1.35s ease-in-out infinite;
+	}
+}
+@keyframes jars-live-pulse {
+	0%,
+	100% {
+		transform: scale(0.92);
+	}
+	50% {
+		transform: scale(1.24);
+	}
+}
+
+.jars-scrub-stage {
+	height: 38px;
+	min-width: 0;
+	touch-action: none;
+}
+
+/* Overhang upward so the vernier drum unfurls out of the frame with zero DOM reflow. */
+.jars-scrub-canvas {
+	position: relative;
+	top: -44px;
+	width: 100%;
+	height: 86px;
+	display: block;
+	cursor: grab;
+	touch-action: none;
+}
+/* Only the lower strip is interactive until the drum opens. */
+.jars-scrubber:not(.dragging) .jars-scrub-canvas {
+	clip-path: inset(38px 0 0);
+}
+.jars-scrubber.dragging .jars-scrub-canvas {
+	cursor: grabbing;
+}
+
+/* Floating timestamp & vernier gear loupe riding above the gnomon needle. */
+.jars-scrub-loupe {
+	position: absolute;
+	left: var(--loupe-x, 50%);
+	bottom: calc(100% + var(--loupe-lift, 8px));
+	translate: -50% 0;
+	pointer-events: none;
+	display: inline-flex;
+	align-items: baseline;
+	gap: 6px;
+	padding: 4px 9px 5px;
+	background: var(--ui-cream);
+	border: var(--line-thin) solid var(--ui-text);
+	border-radius: 4px 7px 5px 6px / 6px 4px 7px 5px;
+	box-shadow: var(--shadow-float);
+	white-space: nowrap;
+	font: 400 15px / 1 var(--number-font);
+	font-variant-numeric: tabular-nums;
+	opacity: 0;
+	transform: translateY(4px) scale(0.96);
+	transition:
+		opacity 0.1s ease,
+		transform 0.12s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.jars-scrubber:is(.dragging, :hover, :focus-within, .previewing) .jars-scrub-loupe,
+.jars-scrubber.scrubbed .jars-scrub-loupe {
+	opacity: 1;
+	transform: translateY(0) scale(1);
+}
+.jars-scrub-delta {
+	font-size: 13px;
+	color: var(--ui-muted);
+}
+.jars-scrub-gear {
+	font-size: 12.5px;
+	padding: 1px 5px 2px;
+	border-radius: 4px;
+	background: var(--ui-wash);
+	border: 1px solid var(--ui-text);
+}
+.jars-scrub-gear[hidden] {
+	display: none;
+}
+
+/* Keep the Controls & Lens popovers clearly above the centered scrubber bar. */
+.jars-tools {
+	z-index: 3;
+}
+
+@media (max-width: 880px) {
+	.jars-scrubber {
+		padding: 7px 8px 8px;
+	}
+	.jars-scrub-row {
+		gap: 5px;
+	}
+}
+
+/* Park the readout next to Resume. On a pull it rides the needle again. */
+.jars-scrubber.dragging .jars-scrub-stage {
+	position: relative;
+}
+.jars-scrubber:not(.dragging) .jars-scrub-loupe,
+.jars-scrub-hint:not([hidden]) {
+	position: absolute;
+	bottom: 67px;
+	left: auto;
+	right: 4px;
+	translate: none;
+}
+.jars-scrub-hint:not([hidden]) {
+	padding: 4px 10px;
+	background: var(--ui-paper);
+	border: var(--line-thin) solid;
+	border-radius: 6px 3px;
+	white-space: nowrap;
+	font: 15px / 1 var(--body-font);
+	pointer-events: none;
+}
+.jars-scrubber:is(.scrubbed, :hover, :focus-within, .previewing) .jars-scrub-hint {
+	display: none;
+}
+@media (max-width: 510px) {
+	.jars-scrub-hint,
+	.jars-scrubber:not(.dragging) :is(.jars-scrub-delta, .jars-scrub-gear) {
+		display: none;
+	}
+}
+@media (max-width: 440px) {
+	.jars-scrubber button {
+		padding-inline: 5px;
+		min-width: 30px;
+	}
+	.jars-scrubber .jars-scrub-live i {
+		display: none;
+	}
+}

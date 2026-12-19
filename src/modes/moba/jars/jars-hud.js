@@ -1,6 +1,7 @@
 import { createCornerNav } from '../../../core/corner-nav.js'
 import { keyCapHtml } from '../../../core/keycap.js'
 import { createCeramicLens } from './ceramic-lens.js'
+import { createJarScrubber } from './jars-scrubber.js'
 import './jars.css'
 
 const controls = [
@@ -10,16 +11,28 @@ const controls = [
 	['C', 'Catch / throw'],
 	['WASD', 'Move'],
 	['↑↓', 'Forward / back'],
-	['←→', 'Turn'],
+	['←→', 'Turn / scrub'],
 	['Space', 'Jump'],
-	['Shift', 'Dash'],
-	['Esc', 'Pause'],
+	['Shift', 'Dash / fine scrub'],
+	['Esc', 'Pause / back'],
+	[', .', 'Step frame'],
+	['[ ]', 'Jump event'],
+	['V', 'Orbit / eyes'],
+	['Drag', 'Left: orbit · right: look'],
+	['Wheel', 'Zoom · middle drag: pan'],
+	['2× click', 'Set orbit centre'],
+	['G', 'Centre on the frog'],
+	['WASD', 'Fly · Shift for speed'],
+	['Q E', 'Fly down / up'],
 	['Space', 'Skip replay'],
 	['R', 'Restart'],
 ]
 
-export function createJarHud(signal, { onBack, onConfirm, onEdit, range, onRange }) {
-	const keys = onEdit ? [...controls, ['E', 'Edit']] : controls
+export function createJarHud(
+	signal,
+	{ onBack, onPause, onConfirm, onEdit, range, onRange, onToggleCamera },
+) {
+	const keys = onEdit ? [...controls, ['E', 'Edit during play']] : controls
 	const el = document.createElement('div')
 	el.className = 'jars-hud'
 	el.innerHTML = `
@@ -34,15 +47,18 @@ export function createJarHud(signal, { onBack, onConfirm, onEdit, range, onRange
 			<path d="M-58 -19Q-49 -52 -12 -60Q-41 -45 -58 -19M-28 -29 -2 -47 -10 -37Z"/>
 			<path fill="#fff7e6" d="M17 61Q47 47 62 19Q58 54 17 61"/>
 		</svg>
-		<section class="jars-card" hidden>
-			<i class="jars-tone" aria-hidden="true"></i><h1></h1>
-			<button type="button">
-				<svg aria-hidden="true" viewBox="0 0 36 36" fill="currentColor">
-					<path d="M5 4Q5 1 9 3L32 16Q35 18 31 20L8 33Q4 35 5 30L6 17Z"/>
-					<path fill="var(--ui-paper)" d="M9 7L21 14L10 10L9 18Z"/>
-				</svg><span></span>
-			</button>
-		</section>
+		<button type="button" class="jars-pause" data-quiet hidden aria-label="Pause (Esc)" title="Pause (Esc)">
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+				<rect x="6" y="5" width="3.8" height="14" rx="1"/>
+				<rect x="14.2" y="5" width="3.8" height="14" rx="1"/>
+			</svg>
+		</button>
+		<div class="jars-inscription" hidden></div>
+		<div class="jars-dock">
+			<section class="jars-inscription" hidden>
+				<h1></h1><span aria-hidden="true">→</span><button type="button"></button>
+			</section>
+		</div>
 		<div class="jars-tools" hidden>
 		<details class="jars-hint" name="jars-tools">
 			<summary aria-label="Controls" title="Controls"><svg viewBox="0 0 30 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2">
@@ -54,9 +70,19 @@ export function createJarHud(signal, { onBack, onConfirm, onEdit, range, onRange
 	signal.addEventListener('abort', () => el.remove(), { once: true })
 	const nav = createCornerNav(el, { label: 'Back to home' })
 	nav.online.remove()
+	nav.back.hidden = true
 	nav.back.onclick = onBack
+	const pauseBtn = el.querySelector('.jars-pause')
+	for (const type of ['pointerdown', 'mousedown', 'click'])
+		pauseBtn.addEventListener(type, (e) => e.stopPropagation(), { signal })
+	pauseBtn.onclick = () => {
+		pauseBtn.blur()
+		onPause()
+	}
 	const cross = el.querySelector('.jars-cross')
-	const card = el.querySelector('.jars-card')
+	const dock = el.querySelector('.jars-dock')
+	const card = dock.querySelector('section')
+	const completion = el.querySelector('.jars-inscription')
 	const tools = el.querySelector('.jars-tools')
 	function tool(name, label, icon, onclick) {
 		const button = document.createElement('button')
@@ -87,6 +113,9 @@ export function createJarHud(signal, { onBack, onConfirm, onEdit, range, onRange
 		)
 		practice.setAttribute('aria-pressed', String(range))
 	}
+	const scrubber = createJarScrubber(dock, signal, {
+		onToggleCamera,
+	})
 	const hint = el.querySelector('.jars-hint')
 	const button = card.querySelector('button')
 	button.onclick = (event) => {
@@ -101,23 +130,72 @@ export function createJarHud(signal, { onBack, onConfirm, onEdit, range, onRange
 	}
 	return {
 		lens: createCeramicLens(signal, tools),
+		scrubber,
+		covers(x, y) {
+			// These overlays let the pointer through but obscure the scene beneath.
+			for (const node of el.querySelectorAll(
+				'.jars-impact, .jars-scrub-loupe, .jars-scrub-hint, .jars-inscription',
+			)) {
+				const box = node.getBoundingClientRect()
+				if (
+					x > box.left &&
+					x < box.right &&
+					y > box.top &&
+					y < box.bottom &&
+					Number(getComputedStyle(node).opacity)
+				)
+					return true
+			}
+			return false
+		},
+		escape() {
+			const open = tools.querySelector('details[open]')
+			if (open) {
+				open.open = false
+				open.querySelector('summary').focus()
+				return
+			}
+			if (!nav.back.hidden && !el.hidden && !scrubber.cancelGesture()) nav.back.click()
+		},
 		hide(hidden) {
 			el.hidden = hidden
 		},
-		update({ aim, title, action, replay, knocked, impact }) {
-			set('waiting', !!action, (waiting) => {
-				nav.back.hidden = tools.hidden = card.hidden = !waiting
+		update({
+			aim,
+			completed,
+			inspecting,
+			title,
+			action,
+			replay,
+			knocked,
+			impact,
+			waiting,
+			canPause = false,
+			hideCross = false,
+		}) {
+			set('completed', completed, (text) => {
+				completion.textContent = text ?? ''
+				completion.hidden = !text
+			})
+			set('flying', inspecting, (v) => {
+				const edit = tools.querySelector('.jars-edit')
+				if (v) edit?.removeAttribute('aria-keyshortcuts')
+				else edit?.setAttribute('aria-keyshortcuts', 'E')
+			})
+			set('card', !!action, (visible) => (card.hidden = !visible))
+			set('waiting', waiting, (waiting) => {
+				nav.back.hidden = tools.hidden = !waiting
 				if (!waiting) hint.open = false
 			})
+			set('canPause', canPause, (v) => (pauseBtn.hidden = !v))
+			set('hideCross', hideCross, (v) => (cross.hidden = v))
 			set('knocked', knocked, (v) => el.classList.toggle('knocked', v))
 			set('impact', impact, (v) => el.classList.toggle('impact', v))
 			set('aim', range ? 'range' : aim, (v) => (cross.dataset.aim = v))
 			set('replay', replay, (v) => el.classList.toggle('replaying', v))
-			set('title', title, (text) => (card.querySelector('h1').textContent = text ?? ''))
-			set('action', action, (text) => {
-				button.setAttribute('aria-label', text ?? '')
-				button.querySelector('span').textContent = replay ? text : ''
-			})
+			const label = !replay && /^\d+$/.test(title) ? `Level ${title}` : title
+			set('title', label, (text) => (card.querySelector('h1').textContent = text ?? ''))
+			set('action', action, (text) => (button.textContent = text ?? ''))
 		},
 	}
 }

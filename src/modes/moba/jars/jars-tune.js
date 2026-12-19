@@ -132,4 +132,22 @@ export default {
 	rebound: 0.66, // world seconds for the offending ball to touch down
 	aftermath: 0.52, // watch it hop before cutting to the replay
 	replayTail: 1.2,
+	// Time history, fine-seeking vernier and independent camera
+	time: {
+		horizon: 120, // world seconds kept in the sliding window
+		maxFrames: 9600,
+		maxFacts: 4096,
+		maxSteps: 32768,
+		checkpointEvery: 0.5, // world seconds between reversible sim snapshots
+		sampleStep: 1 / 90, // world seconds between regular pose samples
+		fineStart: 22, // pixels pulled off the track before vernier gearing engages
+		fineScale: 50, // pixels per gear octave as you pull further out
+		minGear: 1 / 32, // finest vernier ratio
+		magnetWindow: 0.042, // world seconds around an impact detent in fine gear
+		magnetPull: 0.38,
+		wheelFriction: 13, // per real second, flywheel coast decay after a flick
+		resumeZip: 0.15, // real seconds to reel back to the live edge on resume
+		orbitDistance: 4.2, // metres from Kappa when stepping out of her eyes
+		flySpeed: 9.5, // metres per real second for free camera flight
+	},
 }

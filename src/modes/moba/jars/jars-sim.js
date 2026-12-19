@@ -1,5 +1,7 @@
 import { sweepObstacles } from '../obstacles.js'
 import T from './jars-tune.js'
+import { createHerons, heronHit, stepHerons } from './heron.js'
+import { createSnappers, snapperPose, snapperRadius, teeth, toothRadius } from './snapper.js'
 
 // The jar court's rules, free of three and the DOM: Kappa, the jars and the balls between them.
 // `step(dt, input)` runs `dt` seconds of world time; the mode decides how much time the frame earns.
@@ -52,13 +54,18 @@ function pufferLip(jar, pose) {
 
 function rng(seed) {
 	let a = seed >>> 0
-	return () => {
+	const next = () => {
 		a = (a + 0x6d2b79f5) >>> 0
 		let t = a
 		t = Math.imul(t ^ (t >>> 15), t | 1)
 		t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
 		return ((t ^ (t >>> 14)) >>> 0) / 4294967296
 	}
+	next.state = () => a
+	next.restore = (s) => {
+		a = s >>> 0
+	}
+	return next
 }
 
 // Freeplay speaks the same little layout language as the puzzles and the editor.
@@ -117,6 +124,10 @@ export function previewEncounter(draft, obstacles, onFloor) {
 		if (tick % 4 === 0 || sim.over || hit || count !== sim.jars.length)
 			frames.push({
 				t: sim.t,
+				snappers: sim.snappers?.map(({ x, z, downAt }) => ({ x, z, alive: downAt === null })),
+				herons: sim.herons
+					?.filter((b) => b.enterAt <= sim.t)
+					.map(({ x, y, z, yaw }) => ({ x, y, z, yaw })),
 				jars: sim.jars.map(({ x, base, z, alive, preset, zone }) => ({
 					x,
 					y: base,
@@ -179,6 +190,8 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		}
 	}
 	const jars = encounter.jars.map(makeJar)
+	const herons = encounter.herons ? createHerons() : undefined
+	const copy = (actors) => actors?.map((actor) => ({ ...actor }))
 	const zones = (range ? [] : (encounter.zones ?? [])).map((zone, i) => ({
 		...zone,
 		index: i,
@@ -189,8 +202,19 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 	const balls = []
 	const facts = []
 	let nextId = 1
-	const sim = { t: 0, player, jars, balls, facts, over: null }
 	const fact = (kind, data = {}) => facts.push({ kind, t: sim.t, ...data })
+	const pack = encounter.snappers?.length
+		? createSnappers(encounter.snappers, player, obstacles, jars, {
+				emit: fact,
+				touches: playerContact,
+				checkWin,
+				miss() {
+					if (!jars.some((j) => j.alive)) chip()
+				},
+			})
+		: null
+	const snappers = pack?.snappers
+	const sim = { t: 0, player, jars, herons, snappers, balls, facts, over: null }
 
 	function windupAt(jar) {
 		// Silent practice repeats the same vulnerable window without a spit.
@@ -409,6 +433,19 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 
 	function firstHit(a, b, radius) {
 		let hit = stoneHit(a, b, radius)
+		if (snappers)
+			for (const snapper of snappers) {
+				if (snapper.downAt !== null) continue
+				const pose = snapperPose(snapper, sim.t)
+				const body = { x: snapper.x, y: pose.center, z: snapper.z }
+				const touch = roundHit(a, b, radius, [body, 0.65], [teeth(snapper, pose), toothRadius])
+				if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, snapper }
+			}
+		if (herons)
+			for (const bird of herons) {
+				const touch = heronHit(bird, sim.t, a, b, radius)
+				if (touch && touch.time < (hit?.time ?? Infinity)) hit = touch
+			}
 		for (const jar of jars) {
 			if (!jar.alive) continue
 			// An aimed lead may set the depth. The actual sweep only sees clay where it is now.
@@ -443,6 +480,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		const lift = 0.9 * 0.5 * T.throwGravity * time
 		Object.assign(ball, {
 			owner: 'you',
+			releasedAt: sim.t,
 			toss,
 			gravity: toss ? T.ballGravity : T.throwGravity,
 			...hand,
@@ -610,6 +648,11 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 	}
 
 	function slideJars(p) {
+		if (herons && p.y < 1.9)
+			for (const bird of herons) {
+				if (bird.enterAt <= sim.t && bird.downAt === null)
+					slide(p, { x: bird.x, z: bird.z, r: 0.55 })
+			}
 		for (const jar of jars) {
 			if (!jar.alive) continue
 			if (jar.id === 'puffer') {
@@ -712,9 +755,11 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 				jar.id === 'puffer' ? pufferLip(jar, full) : { x: jar.x, y: jar.y + jar.mouth, z: jar.z }
 			const eye = { x: player.x, y: player.y + T.eye, z: player.z }
 			const opening = jar.shots === 0 ? jar.opening : null
+			// Finale sentries take turns even when two sight lines open together.
 			if (
 				player.z > (opening?.z ?? Infinity) ||
 				distanceTo(mouth, eye) > (opening?.range ?? 17) ||
+				(herons && jars.some((other) => other.windup > 0)) ||
 				obstacles.some((o) => crossing(mouth, eye, o, 0) !== null)
 			) {
 				jar.next = sim.t + 0.1
@@ -746,6 +791,12 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			if (!j.alive || j.y >= jar.y + clearance(jar) || j.y + clearance(j) <= jar.y) continue
 			if (Math.hypot(jar.x - j.x, jar.z - j.z) < jar.r + j.r) return false
 		}
+		if (
+			snappers?.some(
+				(s) => s.downAt === null && Math.hypot(s.x - jar.x, s.z - jar.z) < jar.r + snapperRadius,
+			)
+		)
+			return false
 		if (tower) return fitsTower(tower, jar)
 		if (sweepObstacles(jar, jar, jar.r, obstacles) !== null || !onFloor(jar)) return false
 		return [-1, 1].every((dx) =>
@@ -954,10 +1005,20 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 	// Sweep the reticle (radius zero) and thrown orbs against the same two spheres.
 	function pufferHit(a, b, jar, radius) {
 		const pose = pufferPose(windupAt(jar))
+		return roundHit(
+			a,
+			b,
+			radius,
+			[along(jar, up, pose.center), pose.radius, pose.puff >= precisionZones.puff],
+			[pufferLip(jar, pose), precisionZones.lipRadius, true],
+		)
+	}
+
+	function roundHit(a, b, radius, body, mouth) {
 		const d = delta(a, b)
 		const length2 = dot(d, d)
 		let hit = null
-		function sphere(center, r, precision) {
+		function sphere([center, r, precision = false]) {
 			const m = delta(center, a)
 			const gap = dot(m, m) - (r + radius) ** 2
 			let time = 0
@@ -973,8 +1034,8 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			const normal = size ? { x: v.x / size, y: v.y / size, z: v.z / size } : up
 			hit = { time, normal, point: along(center, normal, r), precision }
 		}
-		sphere(along(jar, up, pose.center), pose.radius, pose.puff >= precisionZones.puff)
-		sphere(pufferLip(jar, pose), precisionZones.lipRadius, true)
+		sphere(body)
+		sphere(mouth)
 		return hit
 	}
 
@@ -1101,13 +1162,24 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 
 	function landShot(ball, hit) {
 		if (range) return mark(ball, hit)
-		if (!hit.jar) return bounceShot(ball, hit)
-		const { point: contact, precision, jar } = hit
+		if (!hit.jar && !hit.bird && !hit.snapper) return bounceShot(ball, hit)
+		const { point: contact, precision, jar, bird, snapper } = hit
 		Object.assign(ball, along(contact, hit.normal, T.ballRadius))
 		ball.vx *= -0.25
 		ball.vz *= -0.25
 		ball.vy = 3
 		ball.bounced = true
+		if (bird || snapper) {
+			fact('pop', { ball: ball.id, precision, ...contact })
+			if (bird && !precision && !bird.hurt) {
+				bird.hurt = true
+				return
+			}
+			const target = bird ?? snapper
+			target.downAt = sim.t
+			checkWin()
+			return
+		}
 		if (!precision && !jar.cracked) {
 			jar.cracked = true
 			fact('crack', { jar: jar.index, ball: ball.id, ...contact })
@@ -1126,6 +1198,12 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			...(jar.id === 'puffer' ? { puff: pufferPose(jar.windup).puff } : {}),
 			contact,
 		})
+		checkWin()
+	}
+
+	function checkWin() {
+		if (snappers?.some((s) => s.downAt === null)) return
+		if (herons?.some((bird) => bird.downAt === null)) return
 		if (jars.every((j) => !j.alive) && zones.every((z) => !z.remaining)) end('won')
 	}
 
@@ -1169,6 +1247,32 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		fact(result)
 	}
 
+	function playerContact(a, b, radius) {
+		return crossing(
+			a,
+			b,
+			{ x: player.x, z: player.z, r: T.radius, height: player.y + T.height },
+			radius,
+			player.y,
+		)
+	}
+
+	// A missed attack chips loose a stone, even after the last jar falls.
+	function chip() {
+		if (player.held !== null) return
+		closing = null
+		reload()
+		fact('catch', { ball: player.held, ...sim.hand() })
+	}
+
+	const causeway = herons && {
+		blocked: (a, b, radius) => obstacles.some((o) => crossing(a, b, o, radius) !== null),
+		supported: ({ x, z }) => tower.floor(x, 0.25, z) === 0,
+		touches: (a, b) => playerContact(a, b, 0.07) !== null,
+		emit: fact,
+		miss: chip,
+	}
+
 	// Walking to the portal uses the same footing, without a clock, facts or combat.
 	sim.walk = (dt, input, emit) => {
 		stepPlayer(dt, input, emit)
@@ -1196,6 +1300,19 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		if (!sim.over && !range) {
 			stepJars(dt)
 			arrive()
+			const strike = herons
+				? stepHerons(herons, sim.t, dt, player, causeway)
+				: pack?.step(sim.t, dt)
+			if (strike) {
+				if (previewWaves) sim.firstHit ??= sim.t
+				else {
+					fact('knock', {
+						...strike,
+						ground: tower ? Math.max(0, tower.floor(player.x, player.y + 0.01, player.z)) : 0,
+					})
+					end('lost')
+				}
+			}
 		}
 		stepBalls(dt)
 	}
@@ -1204,13 +1321,29 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 	sim.moving = (input) =>
 		Math.hypot(input.move.x, input.move.z) > 0.01 || !player.grounded || player.dash > 0
 
-	// A plain copy of what the view draws, for the replay.
+	// A plain copy of what the view draws, for the replay and the timeline.
 	sim.frame = () => ({
 		t: sim.t,
 		p: [player.x, player.y, player.z, player.yaw, player.pitch],
+		herons: copy(herons),
+		snappers: copy(snappers),
 		held: player.held,
 		zones: zones.map((zone) => zone.next),
-		balls: balls.map((b) => [b.id, b.x, b.y, b.z, b.owner === 'you' ? 1 : 0, b.vx, b.vy, b.vz]),
+		balls: balls
+			.filter((b) => !b.gone && b.owner !== 'held')
+			.map((b) => [
+				b.id,
+				b.x,
+				b.y,
+				b.z,
+				b.owner === 'you' ? 1 : 0,
+				b.vx,
+				b.vy,
+				b.vz,
+				b.bounced ? 1 : 0,
+				b.gravity ?? T.ballGravity,
+				b.releasedAt ?? -Infinity,
+			]),
 		jars: jars.map((j) => [
 			j.alive ? 1 : 0,
 			windupAt(j),
@@ -1222,6 +1355,113 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			j.base,
 		]),
 	})
+
+	// Keep the authoritative fact log bounded in long freeplay or practice sessions.
+	sim.trimFactsBefore = (minT, limit) => {
+		let cut = Math.max(0, facts.length - limit)
+		while (cut < facts.length && facts[cut].t < minT) cut++
+		if (cut > 0) facts.splice(0, cut)
+		return cut
+	}
+
+	// Full reversible simulation state: foundation for branching / playable rewinding from any moment.
+	sim.snapshot = () => ({
+		t: sim.t,
+		over: sim.over,
+		endedAt: sim.endedAt,
+		firstHit: sim.firstHit,
+		nextId,
+		rng: random.state(),
+		closing: closing ? { ballId: closing.ball.id, until: closing.until } : null,
+		track: { ...track },
+		player: { ...player },
+		herons: copy(herons),
+		snappers: copy(snappers),
+		zones: zones.map((zone) => ({
+			next: zone.next,
+			remaining: zone.remaining,
+			rng: zone.random.state(),
+		})),
+		jars: jars.map((j) => ({
+			preset: j.preset,
+			x: j.x,
+			y: j.y,
+			z: j.z,
+			base: j.base,
+			home: j.home,
+			stride: j.stride,
+			shots: j.shots,
+			opening: j.opening,
+			alive: j.alive,
+			cracked: j.cracked,
+			next: j.next,
+			windup: j.windup,
+			released: j.released,
+			yaw: j.yaw,
+			zoneIndex: j.zone ? j.zone.index : -1,
+			hop: j.hop ? { ...j.hop } : null,
+		})),
+		balls: balls.map((b) => ({
+			...b,
+			sight: b.sight ? { eye: { ...b.sight.eye }, f: { ...b.sight.f }, at: b.sight.at } : undefined,
+		})),
+	})
+
+	sim.restore = (snap) => {
+		sim.t = snap.t
+		sim.over = snap.over
+		sim.endedAt = snap.endedAt
+		sim.firstHit = snap.firstHit
+		nextId = snap.nextId
+		random.restore(snap.rng)
+		Object.assign(track, snap.track)
+		Object.assign(player, snap.player)
+		herons?.forEach((bird, i) => Object.assign(bird, snap.herons[i]))
+		snappers?.forEach((s, i) => Object.assign(s, snap.snappers[i]))
+		for (let i = 0; i < zones.length; i++) {
+			zones[i].next = snap.zones[i].next
+			zones[i].remaining = snap.zones[i].remaining
+			zones[i].random.restore(snap.zones[i].rng)
+		}
+		jars.length = 0
+		for (let i = 0; i < snap.jars.length; i++) {
+			const s = snap.jars[i]
+			const jar = makeJar(
+				{ preset: s.preset, x: s.x, y: s.base, z: s.z, fireAt: 0, opening: s.opening },
+				i,
+			)
+			Object.assign(jar, {
+				x: s.x,
+				y: s.y,
+				base: s.base,
+				home: s.home,
+				stride: s.stride,
+				shots: s.shots,
+				alive: s.alive,
+				cracked: s.cracked,
+				next: s.next,
+				windup: s.windup,
+				released: s.released,
+				yaw: s.yaw,
+				zone: s.zoneIndex >= 0 ? zones[s.zoneIndex] : undefined,
+				hop: s.hop ? { ...s.hop } : null,
+			})
+			jars.push(jar)
+		}
+		balls.length = 0
+		for (const b of snap.balls)
+			balls.push({
+				...b,
+				sight: b.sight
+					? { eye: { ...b.sight.eye }, f: { ...b.sight.f }, at: b.sight.at }
+					: undefined,
+			})
+		closing = snap.closing
+			? { ball: balls.find((b) => b.id === snap.closing.ballId) ?? null, until: snap.closing.until }
+			: null
+		if (closing && !closing.ball) closing = null
+		while (facts.length && facts.at(-1).t > snap.t) facts.pop()
+	}
 
 	return sim
 }

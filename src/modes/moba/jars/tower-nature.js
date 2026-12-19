@@ -205,8 +205,7 @@ export function addGarden(root, biome, forms, light, time) {
 		}
 	}
 	// Bow a ribbon out of the rosette and round it over at the last two sections.
-	function ribbon(p, angle, reach, height, width, tint) {
-		const side = angle + Math.PI / 2
+	function ribbon(p, angle, reach, height, width, tint, side = angle + Math.PI / 2) {
 		let a = offset(p, side, -width * 0.3, 0),
 			b = offset(p, side, width * 0.3, 0)
 		let shade = 0.52
@@ -230,6 +229,7 @@ export function addGarden(root, biome, forms, light, time) {
 			b = d
 			shade = light
 		}
+		return a.lerp(b, 0.5)
 	}
 	function desert(p, angle, r) {
 		// A daughter buds beside the mother. Outer leaves flatten as younger spears rise.
@@ -293,6 +293,30 @@ export function addGarden(root, biome, forms, light, time) {
 			}
 		}
 	})
+	// The kiln has been cold long enough for a lily to lean out of its mouth.
+	const kiln = forms.find((f) => f.side && f.clay === 'oxide' && f.x === -0.95)
+	if (kiln && biome !== 'dry') {
+		const [, floor, radius] = kiln.openings[0]
+		const foot = new THREE.Vector3(kiln.x - kiln.d / 2 + 0.1, floor, kiln.z + radius - 0.09)
+		cushion(foot, 0.2, 0.052, 0.11)
+		lightness = daylight(light, foot) ? 1 : 0.81
+		ribbon(foot, 3.05, 0.42, 0.11, 0.065, sage)
+		ribbon(foot, 3.92, 0.33, 0.21, 0.061, leaf)
+		ribbon(foot, 4.86, 0.2, 0.34, 0.045, tip)
+		ribbon(foot, 3.24, 0.16, 0.38, 0.036, leaf)
+		// Cross two strips so the stalk never disappears edge-on.
+		const cup = ribbon(foot, 3.6, 0.27, 0.46, 0.015, sage)
+		ribbon(foot, 3.6, 0.27, 0.46, 0.015, leaf, 3.6)
+		const ivory = new THREE.Color('#fff6ed')
+		// The outer petals have fallen open on the sunward side.
+		for (let i = 0; i < 6; i++) {
+			const angle = i * (Math.PI / 3) + 0.16
+			const rise = 0.102 + 0.065 * Math.cos(angle)
+			if (i % 2) ribbon(cup, angle, 0.14, rise, 0.056, ivory)
+			else ribbon(cup, angle, 0.094, rise + 0.038, 0.049, blush)
+		}
+		for (const angle of [1.8, 3.3, 4.5]) ribbon(cup, angle, 0.044, 0.126, 0.009, straw)
+	}
 	const moss = clumps.length ? mossMesh(clumps, light) : null
 	if (moss) root.add(moss)
 	const geometry = new THREE.BufferGeometry()

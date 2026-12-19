@@ -226,7 +226,7 @@
 	grid-template-columns: repeat(6, minmax(0, 1fr));
 	gap: 10px;
 }
-.je-tools button:nth-child(n + 4) {
+.je-tools:where(:not(:has([data-tool='snapper']))) button:nth-child(n + 4) {
 	grid-column: span 3;
 }
 .je-tools button {
@@ -358,7 +358,7 @@
 		max-height: 38dvh;
 	}
 	.je-tools {
-		grid-template-columns: repeat(5, minmax(0, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(3.2em, 1fr));
 		gap: 6px;
 	}
 	.je-tools svg {

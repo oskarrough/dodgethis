@@ -8,7 +8,7 @@ const easeOut = (x) => 1 - (1 - x) ** 3
 
 // Airbrush on canvas: a round spray for the glow and a long thin one for the flare's streak. Drawn once, shared.
 let sprays = null
-function airbrush() {
+export function airbrush() {
 	if (sprays) return sprays
 	const paint = (w, h, draw) => {
 		const canvas = document.createElement('canvas')
@@ -74,7 +74,7 @@ function arcGeometry(segments = 32) {
 }
 
 // `count` tapered strokes laid radially between `inner` and 1 (unit radius), each a thin kite pointing outward.
-function spokeGeometry(count, inner, width) {
+export function spokeGeometry(count, inner, width) {
 	const positions = []
 	for (let i = 0; i < count; i++) {
 		const a = (i / count) * Math.PI * 2

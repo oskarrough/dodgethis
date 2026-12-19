@@ -86,7 +86,10 @@ float vnoise(vec2 p) {
 	float a = hash21(i), b = hash21(i + vec2(1.0, 0.0)), c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
 	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
-float linDepth(float z) { float zn = z * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - zn * (uFar - uNear)); }
+float invDepth(vec2 uv, float z) {
+	vec4 v = uInvProj * vec4(uv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
+	return max(1e-5, -v.w / min(v.z, -1e-6));
+}
 
 vec3 roleColor(float id) {
 	int idx = int(id + 0.5);
@@ -104,7 +107,8 @@ void main() {
 	bool sky = z >= 0.99999;
 	if (sky) { gl_FragColor = vec4(uImpact > 0.5 ? uInk : uImpact < -0.5 ? uCream : uSky, uImpact != 0.0 ? 1.0 : 1.0 - uAlpha); return; }
 
-	float d = linDepth(z);
+	float iw = invDepth(vUv, z);
+	float d = 1.0 / iw;
 	float o = 1.2 * sc * uLine;
 	vec2 ox = vec2(o, 0.0) * px, oy = vec2(0.0, o) * px;
 	float zl = texture2D(tDepth, vUv - ox).x, zr = texture2D(tDepth, vUv + ox).x;
@@ -112,10 +116,9 @@ void main() {
 	vec4 sl = texture2D(tData, vUv - ox), sr = texture2D(tData, vUv + ox);
 	vec4 su = texture2D(tData, vUv + oy), sd = texture2D(tData, vUv - oy);
 
-	// Silhouettes from an inverse-depth laplacian: 1/d is affine across any plane, so a flat floor has zero second difference (no false outline), and dividing by 1/d keeps outlines scale invariant.
-	float iw = 1.0 / d;
-	float lap = abs(1.0 / linDepth(zl) + 1.0 / linDepth(zr) - 2.0 * iw)
-	          + abs(1.0 / linDepth(zu) + 1.0 / linDepth(zd) - 2.0 * iw);
+	// Silhouettes from an inverse-depth laplacian: 1/d is affine across any plane (even under oblique portal clip), so a flat floor has zero second difference (no false outline), and dividing by 1/d keeps outlines scale invariant.
+	float lap = abs(invDepth(vUv - ox, zl) + invDepth(vUv + ox, zr) - 2.0 * iw)
+	          + abs(invDepth(vUv + oy, zu) + invDepth(vUv - oy, zd) - 2.0 * iw);
 	float edge = smoothstep(0.06, 0.28, lap / (iw + 1e-7));
 	// Creases from normal discontinuity, for folds that share a depth.
 	float nEdge = length(sl.ba - sr.ba) + length(su.ba - sd.ba);
@@ -454,7 +457,7 @@ export function createStylePass(canvas) {
 	}
 
 	// `light` is optional: { dir: [x, y, z] toward the sun, sun and shade tints, bandMix: [lit, dark] }.
-	function setPalette(worldColors = {}) {
+	function applyPalette(worldColors = {}) {
 		for (let i = 0; i < ROLES.length; i++) colors[i].set(worldColors[ROLES[i]] ?? PALETTE[ROLES[i]])
 		post.uniforms.uSky.value.set(worldColors.page ?? PALETTE.page)
 		const light = worldColors.light ?? {}
@@ -466,6 +469,12 @@ export function createStylePass(canvas) {
 		// `glow` is optional: { strength, radius } for the bloom, per map.
 		glow.strength = worldColors.glow?.strength ?? 1
 		glow.radius = worldColors.glow?.radius ?? 1
+	}
+
+	let activePalette = {}
+	function setPalette(worldColors = {}) {
+		activePalette = worldColors
+		applyPalette(worldColors)
 		// The lens needs depth *after* forward scenery draws. Other palettes keep the renderbuffer.
 		lens = worldColors.lens
 		if (!!lens !== !!composed.depthTexture) {
@@ -476,14 +485,23 @@ export function createStylePass(canvas) {
 	}
 
 	// `target` (optional) takes the styled frame still linear, for a view drawn inside the next frame (a portal's far side).
-	function render(scene, camera, target = null) {
+	// `palette` (optional) overrides colours, light and bloom for this pass without disturbing lens state.
+	function render(scene, camera, target = null, palette = null) {
 		// All passes share the same pose. Avoid walking the whole scene again for effects and glow.
 		const auto = scene.matrixWorldAutoUpdate
 		if (auto) scene.updateMatrixWorld()
 		scene.matrixWorldAutoUpdate = false
+		const prevStrength = glow.strength
+		const prevRadius = glow.radius
+		if (palette) applyPalette(palette)
 		try {
 			draw(scene, camera, target)
 		} finally {
+			if (palette) {
+				applyPalette(activePalette)
+				glow.strength = prevStrength
+				glow.radius = prevRadius
+			}
 			scene.matrixWorldAutoUpdate = auto
 		}
 	}

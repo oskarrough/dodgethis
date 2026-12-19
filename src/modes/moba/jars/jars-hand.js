@@ -44,9 +44,13 @@ export function createJarHand(root, own, ballGeometry, ballMaterial) {
 	root.add(rig)
 	const palm = new THREE.Group(),
 		arm = new THREE.Group()
-	rig.add(arm, palm)
-	const jade = own(makeStyleMaterial('seaTeal'))
-	const mint = own(makeStyleMaterial('godmodeGlow'))
+	// Keep the airborne offset above the recorded drawing, including the ball.
+	// Applying it to the saved palm or orb coordinates would double it on replay.
+	const sway = new THREE.Group()
+	rig.add(sway)
+	sway.add(arm, palm)
+	const green = own(makeStyleMaterial('courtShade'))
+	const butter = own(makeStyleMaterial('yours'))
 	const ink = own(makeStyleMaterial('ink', { flat: true }))
 	function part(parent, geometry, material, x = 0, y = 0, z = 0) {
 		const mesh = new THREE.Mesh(own(geometry), material)
@@ -57,31 +61,13 @@ export function createJarHand(root, own, ballGeometry, ballMaterial) {
 
 	// The belly colour runs up into a single pale shield on the underside of the hand.
 	const oval = (x, y, z) => new THREE.IcosahedronGeometry(1, 1).scale(x, y, z)
-	part(palm, oval(0.103, 0.04, 0.096), jade)
-	part(palm, oval(0.084, 0.023, 0.075), mint, 0, 0.021, -0.003)
+	part(palm, oval(0.103, 0.04, 0.096), green)
+	part(palm, oval(0.084, 0.023, 0.075), butter, 0, 0.021, -0.003)
 	const forearm = part(
 		arm,
 		new THREE.CylinderGeometry(0.084, 0.047, 1, 10).rotateX(Math.PI / 2).translate(0, 0, 0.5),
-		jade,
+		green,
 	)
-	// A broken trail of river spots, largest towards the elbow.
-	for (const [t, angle, r] of [
-		[0.065, 2.64, 0.009],
-		[0.135, 2.12, 0.013],
-		[0.25, 2.53, 0.019],
-		[0.38, 1.94, 0.01],
-	]) {
-		const radius = 0.044 + 0.037 * t
-		part(
-			forearm,
-			oval(0.008, r, r * 2.8),
-			ink,
-			Math.cos(angle) * radius,
-			Math.sin(angle) * radius,
-			t,
-		).rotation.z = angle
-	}
-
 	// The fingers curl as continuous arcs. Each has a broad root, a thin neck and
 	// a flat sucking disc that rides the tangent at the end of the arc.
 	const widths = [1.12, 1, 0.83, 0.71, 0.62, 0.88]
@@ -118,9 +104,9 @@ export function createJarHand(root, own, ballGeometry, ballMaterial) {
 		const base = new THREE.Group()
 		base.position.set(x, y, z)
 		palm.add(base)
-		const stalk = skin(base, jade, widths.length * ring.length, triangles)
-		const disc = part(base, oval(radius * 1.46, radius * 0.68, radius * 1.34), jade)
-		part(disc, oval(radius * 1.12, radius * 0.38, radius), mint, 0, radius * 0.45, 0)
+		const stalk = skin(base, green, widths.length * ring.length, triangles)
+		const disc = part(base, oval(radius * 1.46, radius * 0.68, radius * 1.34), green)
+		part(disc, oval(radius * 1.12, radius * 0.38, radius), butter, 0, radius * 0.45, 0)
 		const web = new THREE.Vector3()
 		function bend(angle) {
 			const arc = length / angle
@@ -152,7 +138,7 @@ export function createJarHand(root, own, ballGeometry, ballMaterial) {
 
 	// Scallop the membrane between each pair. The outer corners follow the fingers
 	// even when a catch interrupts the reach, or the whole hand turns over to brace.
-	const membrane = own(makeStyleMaterial('seaTeal', { side: THREE.DoubleSide }))
+	const membrane = own(makeStyleMaterial('courtShade', { side: THREE.DoubleSide }))
 	const webs = [0, 1].map(() => skin(palm, membrane, 5, [0, 1, 2, 0, 2, 4, 4, 2, 3]))
 	const notch = new THREE.Vector3()
 	function spread(i) {
@@ -166,7 +152,7 @@ export function createJarHand(root, own, ballGeometry, ballMaterial) {
 		sheet.update()
 	}
 	const ball = new THREE.Mesh(ballGeometry, ballMaterial)
-	rig.add(ball)
+	sway.add(ball)
 
 	// Two brush cuts along the wrist's path. Only contact gets a crown of short rays.
 	const brush = own(
@@ -193,7 +179,7 @@ export function createJarHand(root, own, ballGeometry, ballMaterial) {
 	}
 	const rush = new THREE.Group(),
 		impact = new THREE.Group()
-	rig.add(rush, impact)
+	sway.add(rush, impact)
 	stroke(rush, 0.108, 0.06, -0.76, 0.26, 0.015)
 	stroke(rush, -0.07, -0.084, -0.91, 0.18, 0.011)
 	for (const angle of [0.16, 1.05, 2.48, 3.48, 4.77]) {
@@ -218,12 +204,12 @@ export function createJarHand(root, own, ballGeometry, ballMaterial) {
 	const source = new THREE.Vector3(),
 		meeting = new THREE.Vector3(),
 		direction = new THREE.Vector3()
-	function poseFingers() {
-		const fan = pose[7],
-			oppose = pose[8]
+	function poseFingers(p = pose, relax = 0) {
+		const fan = p[7],
+			oppose = p[8]
 		for (let i = 0; i < fingers.length; i++) {
 			const side = i - 1
-			const curl = pose[6] + (i === 0 ? 0 : pose[8 + i])
+			const curl = p[6] + (i === 0 ? 0 : p[8 + i]) - relax
 			const splay = 0.12 + fan * 0.54 - curl * 0.24
 			fingers[i].base.rotation.set(curl * 0.83, -side * splay, side * curl * 0.12, 'ZXY')
 			fingers[i].bend(0.28 + curl * 2.69 + (2 - i) * 0.052)
@@ -253,6 +239,8 @@ export function createJarHand(root, own, ballGeometry, ballMaterial) {
 		poseFingers()
 	}
 	function reset() {
+		sway.position.y = 0
+		relaxing = false
 		keys = null
 		action = null
 		lift = beat = 0
@@ -302,11 +290,38 @@ export function createJarHand(root, own, ballGeometry, ballMaterial) {
 			[0.41, cradle],
 		]
 	}
-	function draw(eye, facing, dt, bob, held, beckoning) {
+	// World velocity is the jump clock. The wrist gives as the feet push off,
+	// drifts weightless at the crest and takes the landing a beat after the feet.
+	function jumpSway(p, held, slice) {
+		sway.position.y = 0
+		if (!slice || slice.knock) return 0
+		const { smoothstep } = THREE.MathUtils
+		const {
+			grounded,
+			jumping,
+			landAge: land,
+			velocity: { vy },
+		} = slice
+		// Leave authored gestures alone. Both the live hand and a scrubbed drawing
+		// carry the same wrist and finger channels, including a half-released beckon.
+		const rest = held ? cradle : ready
+		const busy = Math.hypot(p[0] - rest[0], p[1] - rest[1], p[2] - rest[2], (p[6] - rest[6]) * 0.15)
+		const free = 1 - smoothstep(busy, 0.006, 0.076)
+		if (!free) return 0
+		const air = jumping && !grounded
+		const crest = air ? 1 - smoothstep(Math.abs(vy), 0.35, 4.7) : 0
+		const lag = air ? smoothstep(vy, 2, 6.7) * (1 - smoothstep(vy, 6.7, T.jump)) : 0
+		const dip = grounded ? smoothstep(land, 0, 0.052) - smoothstep(land, 0.052, 0.23) : 0
+		sway.position.y = free * (held ? 0.4 : 1) * (0.017 * crest - 0.021 * lag - 0.018 * dip)
+		return held ? 0 : free * crest * 0.08
+	}
+	let relaxing = false
+	function draw(eye, facing, dt, bob, held, beckoning, slice) {
 		rig.position.copy(eye)
 		rig.quaternion.copy(facing)
 		age += dt
 		if (keys) {
+			scrubbed = false
 			let last = from,
 				time = 0
 			for (const [end, target] of keys) {
@@ -320,7 +335,16 @@ export function createJarHand(root, own, ballGeometry, ballMaterial) {
 			}
 			poseFingers()
 			if (age >= keys.at(-1)[0]) keys = null
-		} else if (!held && action !== 'knock' && (beckoning || lift > 0)) beckon(dt, beckoning)
+		} else if (!held && action !== 'knock' && (beckoning || lift > 0)) {
+			scrubbed = false
+			beckon(dt, beckoning)
+		} else if (scrubbed) {
+			scrubbed = false
+			poseFingers()
+		}
+		const relax = jumpSway(pose, held, slice)
+		if (relax || relaxing) poseFingers(pose, relax)
+		relaxing = relax > 0
 		const [x, y, z, pitch, yaw, roll] = pose
 		palm.position.set(x, y + bob * 0.38, z)
 		palm.rotation.set(pitch, yaw, roll, 'YXZ')
@@ -350,5 +374,90 @@ export function createJarHand(root, own, ballGeometry, ballMaterial) {
 			impact.scale.setScalar(0.8 + hit * 0.52)
 		}
 	}
-	return { rig, start, draw, reset }
+
+	// Compact 18-channel drawing state so any moment in time reconstructs the exact finger curl,
+	// palm-to-orb transfer and ink contact rays without mutating live hand momentum.
+	let lastBob = 0
+	let scrubbed = false
+	function capture(bob = lastBob) {
+		lastBob = bob
+		const out = new Float32Array(18)
+		for (let i = 0; i < 11; i++) out[i] = pose[i] ?? 0
+		out[11] = ball.visible ? ball.scale.x : 0
+		out[12] = ball.position.x
+		out[13] = ball.position.y
+		out[14] = ball.position.z
+		out[15] = rush.visible ? rush.scale.x : 0
+		out[16] = impact.visible ? impact.scale.x : 0
+		out[17] = bob
+		return out
+	}
+
+	const rollAxis = new THREE.Vector3(0, 0, 1)
+	const scrubPose = new Float32Array(11)
+	function applyPose(eye, facing, channels, roll = 0, slice) {
+		scrubbed = true
+		rig.position.copy(eye)
+		rig.quaternion.copy(facing)
+		if (roll) rig.rotateOnAxis(rollAxis, roll)
+		for (let i = 0; i < 11; i++) scrubPose[i] = channels[i]
+		poseFingers(scrubPose, jumpSway(scrubPose, channels[11] > 1e-4, slice))
+		const bob = channels[17]
+		const [x, y, z, pitch, yaw, r] = scrubPose
+		palm.position.set(x, y + bob * 0.38, z)
+		palm.rotation.set(pitch, yaw, r, 'YXZ')
+		arm.position.set(0, -0.006, 0.054).applyQuaternion(palm.quaternion).add(palm.position)
+		direction.copy(elbow).sub(arm.position)
+		forearm.scale.z = direction.length()
+		arm.quaternion.setFromUnitVectors(axis, direction.normalize())
+		ball.visible = channels[11] > 1e-4
+		if (ball.visible) {
+			ball.scale.setScalar(channels[11])
+			ball.position.set(channels[12], channels[13], channels[14])
+		}
+		rush.visible = channels[15] > 1e-4
+		if (rush.visible) {
+			rush.position.copy(palm.position)
+			rush.scale.setScalar(channels[15])
+		}
+		impact.visible = channels[16] > 1e-4
+		if (impact.visible) {
+			impact.position.copy(ball.position)
+			impact.scale.setScalar(channels[16])
+		}
+	}
+
+	function snapshot() {
+		return {
+			age,
+			action,
+			keys: keys ? keys.map(([end, target]) => [end, target.slice()]) : null,
+			from: from ? from.slice() : null,
+			sourceScale,
+			contact,
+			lift,
+			beat,
+			pose: pose.slice(),
+			source: source.toArray(),
+			meeting: meeting.toArray(),
+		}
+	}
+
+	function restore(snap) {
+		age = snap.age
+		action = snap.action
+		keys = snap.keys ? snap.keys.map(([end, target]) => [end, target.slice()]) : null
+		from = snap.from ? snap.from.slice() : null
+		sourceScale = snap.sourceScale
+		contact = snap.contact
+		lift = snap.lift
+		beat = snap.beat
+		for (let i = 0; i < pose.length; i++) pose[i] = snap.pose[i] ?? 0
+		source.fromArray(snap.source)
+		meeting.fromArray(snap.meeting)
+		poseFingers()
+	}
+
+	const animating = () => !!keys || lift > 0
+	return { rig, start, draw, reset, capture, applyPose, snapshot, restore, animating }
 }

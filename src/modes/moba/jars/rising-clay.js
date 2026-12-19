@@ -65,15 +65,13 @@ export function createRisingClay(root, zones, own, geometry, material) {
 		mesh.rotation.y = i * 2.4
 		mesh.visible = false
 		root.add(mesh)
-		return { mesh, uniforms, due: Infinity }
+		return { mesh, uniforms }
 	})
 
 	// Keep the airborne pieces separate from the next warning, even when two
 	// jars arrive a tenth of a second apart. Reuse the shatter mesh's clay.
-	const landings = Array(zones.reduce((n, zone) => n + zone.count, 0)).fill(null)
-	const chips = own(
-		new THREE.InstancedMesh(geometry, material, 6 * zones.length + 9 * landings.length),
-	)
+	const arrivals = zones.reduce((n, zone) => n + zone.count, 0)
+	const chips = own(new THREE.InstancedMesh(geometry, material, 6 * zones.length + 9 * arrivals))
 	chips.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
 	chips.frustumCulled = false
 	chips.visible = false
@@ -92,10 +90,9 @@ export function createRisingClay(root, zones, own, geometry, material) {
 		for (let i = 0; i < patches.length; i++) {
 			const patch = patches[i]
 			const { mesh, uniforms } = patch
-			// A failed placement moves the deadline by .1. Hold the heave until arrival.
-			patch.due = Math.min(patch.due, frame.zones[i])
-			const age = 1 + frame.t - patch.due
-			mesh.visible = !knock && age > 0 && Number.isFinite(frame.zones[i])
+			const due = frame.zones[i]
+			const age = 1 + frame.t - due
+			mesh.visible = !knock && age > 0 && Number.isFinite(due)
 			if (!mesh.visible) continue
 			uniforms.age.value = age
 			uniforms.rise.value = THREE.MathUtils.smoothstep(age, 0.46, 0.86)
@@ -115,28 +112,21 @@ export function createRisingClay(root, zones, own, geometry, material) {
 				)
 			}
 		}
-		for (let i = 0; i < landings.length; i++) {
-			const hit = landings[i]
-			if (!hit) continue
-			const t = (frame.t - hit.t) / 0.36
-			if (t >= 1) {
-				landings[i] = null
-				continue
-			}
-			for (let j = 0; j < 9; j++) {
-				const a = j * 2.39 + hit.jar
-				// Kick loose at different heights on the heel. The lip must match
-				// the hit test from the very first frame, even on an instant spit.
-				const r = 0.72 + 0.11 * (j % 4) + t * (0.68 + 0.23 * (j % 5))
-				const h = (1 - t) * (0.13 + 0.09 * (j % 3) + t * (1.55 + 0.79 * (j % 3)))
-				flake(
-					hit.x + r * Math.cos(a),
-					hit.y + h,
-					hit.z + r * Math.sin(a),
-					a,
-					(1 - t * t) * (0.8 + 0.19 * (j % 3)),
-					a + t * 6,
-				)
+		if (frame.landings) {
+			for (const { fact: hit, progress: t } of frame.landings) {
+				for (let j = 0; j < 9; j++) {
+					const a = j * 2.39 + hit.jar
+					const r = 0.72 + 0.11 * (j % 4) + t * (0.68 + 0.23 * (j % 5))
+					const h = (1 - t) * (0.13 + 0.09 * (j % 3) + t * (1.55 + 0.79 * (j % 3)))
+					flake(
+						hit.x + r * Math.cos(a),
+						hit.y + h,
+						hit.z + r * Math.sin(a),
+						a,
+						(1 - t * t) * (0.8 + 0.19 * (j % 3)),
+						a + t * 6,
+					)
+				}
 			}
 		}
 		chips.visible = !knock && chips.count > 0
@@ -144,16 +134,8 @@ export function createRisingClay(root, zones, own, geometry, material) {
 	}
 	return {
 		draw,
-		arrive(fact, zone) {
-			patches[zone.index].due = Infinity
-			landings[landings.indexOf(null)] = fact
-		},
 		reset() {
-			for (const patch of patches) {
-				patch.due = Infinity
-				patch.mesh.visible = false
-			}
-			landings.fill(null)
+			for (const patch of patches) patch.mesh.visible = false
 			chips.visible = false
 		},
 	}

@@ -17,18 +17,16 @@ export const towerPalette = {
 
 // Print one sun plate at construction. Project each triangle down the light onto
 // the paving, keeping the height of the highest clay above each dot. No render loop.
-function sunPlate(geometry) {
-	const n = 1536,
-		scale = n / 80
+// The approach courts need only a small, local print; Heltborg's garden
+// and inkcaps still sample its original 80 m plate.
+const towerPrint = { n: 1536, width: 80, x: -32, z: -40, sun }
+function sunPlate(geometry, { n, width, x, z, sun }) {
+	const scale = n / width
 	const heights = new Float32Array(n * n).fill(-40)
 	const p = geometry.attributes.position
 	const corner = (i) => {
 		const y = p.getY(i)
-		return [
-			(p.getX(i) - y * sun.x + 32) * scale - 0.5,
-			(p.getZ(i) - y * sun.z + 40) * scale - 0.5,
-			y,
-		]
+		return [(p.getX(i) - y * sun.x - x) * scale - 0.5, (p.getZ(i) - y * sun.z - z) * scale - 0.5, y]
 	}
 	for (let i = 0; i < p.count; i += 3) {
 		const [ax, az, a] = corner(i),
@@ -74,12 +72,56 @@ function weatherField() {
 	return field
 }
 
-export function glaze(geometry) {
-	const plate = sunPlate(geometry)
+// Editable cover borrows the tower's clay grain, not its sun plate or garden.
+// The style pass still supplies the court's light direction, depth and ink.
+export function wallGlaze(uLightDir) {
 	const field = weatherField()
 	const material = new THREE.ShaderMaterial({
 		uniforms: {
+			uLightDir,
+			weather: { value: field },
+		},
+		transparent: true,
+		depthWrite: false,
+		vertexShader: /* glsl */ `
+			uniform vec3 uLightDir;
+			varying vec3 p;
+			varying float light;
+			void main() {
+				p = position;
+				light = smoothstep(-.54,.72,dot(normalMatrix * normal, uLightDir));
+				gl_Position = projectionMatrix * (modelViewMatrix * vec4(position, 1.));
+			}`,
+		fragmentShader: /* glsl */ `
+			uniform highp sampler3D weather;
+			varying vec3 p;
+			varying float light;
+			void main() {
+				vec3 q = p / 32.;
+				float bed = texture(weather, q * vec3(2.7,1.3,2.7)).r;
+				float fleck = texture(weather, q.zxy * 51.3 + .16 * bed).r;
+				float pore = texture(weather, q * 134. + .18 * fleck).r;
+				float iron = smoothstep(.77,.91,.83 * fleck + .17 * bed);
+				vec3 col = mix(vec3(.32,.23,.26), vec3(1.,.79,.56), light);
+				col *= .83 + .17 * smoothstep(0.,.46,p.y);
+				col *= 1. + .10 * (bed-.5) + .21 * (pore-.5);
+				col = mix(col, vec3(.22,.077,.025), .52 * iron);
+				gl_FragColor = vec4(col, .66);
+			}`,
+	})
+	material.addEventListener('dispose', () => field.dispose())
+	return material
+}
+
+export function glaze(geometry, print = towerPrint) {
+	const { x, z, width, n, sun } = print
+	const plate = sunPlate(geometry, print)
+	const field = weatherField()
+	const material = new THREE.ShaderMaterial({
+		defines: print === towerPrint ? {} : { COURTYARD: 1 },
+		uniforms: {
 			plate: { value: plate },
+			frame: { value: new THREE.Vector4(x, z, width, n) },
 			sun: { value: sun },
 			weather: { value: field },
 			rain: {
@@ -104,15 +146,20 @@ export function glaze(geometry) {
 		fragmentShader: /* glsl */ `
 			uniform vec3 sun;
 			uniform sampler2D plate;
+			uniform vec4 frame;
 			uniform highp sampler3D weather;
 			uniform float rain;
 			varying float lipHeight;
 			varying vec3 clay, p, n;
 			vec2 exposure(vec3 point) {
-				vec2 uv = (point.xz - sun.xz * point.y + vec2(32.,40.)) / 80.;
-				vec2 xy = uv * 1536. - 0.5;
-				vec2 cell = (floor(xy) + 0.5) / 1536.;
-				vec2 d = vec2(1./1536., 0.);
+				vec2 uv = (point.xz - sun.xz * point.y - frame.xy) / frame.z;
+				#ifdef COURTYARD
+				// The high crowns can project past the edge of a courtyard's small print.
+				if (any(greaterThan(abs(uv - .5), vec2(.5)))) return vec2(1.,0.);
+				#endif
+				vec2 xy = uv * frame.w - 0.5;
+				vec2 cell = (floor(xy) + 0.5) / frame.w;
+				vec2 d = vec2(1./frame.w, 0.);
 				vec4 heights = vec4(texture2D(plate, cell).r, texture2D(plate, cell+d.xy).r,
 					texture2D(plate, cell+d.yx).r, texture2D(plate, cell+d.xx).r);
 				vec4 lit = step(heights, vec4(point.y + 0.045));
@@ -203,6 +250,17 @@ export function glaze(geometry) {
 					float grog = mix(grit(p * 92.) * .05, (pore - .5) * .17 - .54 * mineral, slip);
 					col *= 1. + grit(p * 4.) * .026 + grog * closeUp;
 				}
+				#ifdef COURTYARD
+				// Paving gets shallow, staggered joints, without a mesh edge for the ink pass.
+				if (lipHeight < -1.5) {
+					vec2 uv = p.xz / vec2(2.35,1.56);
+					uv.x += .5 * mod(floor(uv.y),2.);
+					vec2 edge = abs(fract(uv + .5) - .5) * vec2(2.35,1.56);
+					float footprint = max(.018, length(fwidth(p.xz)));
+					float joint = (1. - smoothstep(.003,footprint,min(edge.x,edge.y))) * .018 / footprint;
+					col *= 1. + .085 * grit(vec3(floor(uv),1.)) - .18 * joint;
+				}
+				#endif
 				vec3 roots = mix(vec3(.046,.056,.021), vec3(.164,.19,.058), smoothstep(.28,.76,tips));
 				col = mix(col, roots * (.27 + .38 * sky + .70 * sunlight), moss);
 				float haze = smoothstep(24.,72.,distanceToEye) * .43;

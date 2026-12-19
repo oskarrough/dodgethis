@@ -101,7 +101,7 @@ export function createBrowserApp() {
 		get renderer() {
 			return stage?.view.renderer ?? null
 		},
-		renderStyled: (target, from) => stage?.view.renderStyled(target, from),
+		renderStyled: (target, from, options) => stage?.view.renderStyled(target, from, options),
 		setPalette: (palette) => stage?.view.setPalette(palette),
 		setStylePreset: (preset) => stage?.view.setStylePreset(preset) ?? (() => {}),
 		camera: {

@@ -48,7 +48,11 @@ function shape(form) {
 		return new THREE.SphereGeometry(radius, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2)
 			.toNonIndexed()
 			.translate(0, low, 0)
-	return new RoundedBoxGeometry(w, top - low, d, 2, bevel).translate(0, (top + low) / 2, 0)
+	return new RoundedBoxGeometry(w, top - low, d, form.segments ?? 2, bevel).translate(
+		0,
+		(top + low) / 2,
+		0,
+	)
 }
 
 // Cut away the inward bottom bevel, then turn the actual wall contour out
@@ -132,24 +136,31 @@ function pressIntoFloor(g, bevel) {
 	g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
 }
 
-export function addTower(root, { forms, range, court }, time) {
-	const parts = forms.map((form) => {
+export function pigment(g, tint, glazeTop = -1) {
+	g.deleteAttribute('uv')
+	const count = g.attributes.position.count
+	const color = new THREE.Color(tint)
+	const colors = new Float32Array(count * 3)
+	for (let i = 0; i < colors.length; i += 3) color.toArray(colors, i)
+	g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+	g.setAttribute('glazeTop', new THREE.BufferAttribute(new Float32Array(count).fill(glazeTop), 1))
+	return g
+}
+
+export function clayGeometry(forms, parts = []) {
+	for (const form of forms) {
 		const g = shape(form).translate(form.x, 0, form.z)
-		g.deleteAttribute('uv')
 		if ((form.low ?? form.feet?.[0][1]) === 0 && !form.radius) pressIntoFloor(g, form.bevel)
-		const color = new THREE.Color(clayColors[form.clay])
-		const pigment = new Float32Array(g.attributes.position.count * 3)
-		for (let i = 0; i < pigment.length; i += 3) color.toArray(pigment, i)
-		g.setAttribute('color', new THREE.BufferAttribute(pigment, 3))
 		const glazeTop = form.clay === 'celadon' ? (form.top ?? form.feet.at(-1)[1]) : -1
-		g.setAttribute(
-			'glazeTop',
-			new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(glazeTop), 1),
-		)
-		return g
-	})
+		parts.push(pigment(g, clayColors[form.clay], glazeTop))
+	}
 	const geometry = mergeGeometries(parts)
 	for (const part of parts) part.dispose()
+	return geometry
+}
+
+export function addTower(root, { forms, range, court }, time) {
+	const geometry = clayGeometry(forms)
 	// Let the ordinary ink pass supply depth, pen lines and its printed half-tone.
 	const biscuit = makeStyleMaterial('courtShade')
 	const coat = glaze(geometry)

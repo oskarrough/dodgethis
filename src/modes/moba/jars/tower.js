@@ -4,7 +4,7 @@ import T from './jars-tune.js'
 const inside = (o, x, z) =>
 	Math.abs(x - o.x) <= o.halfX + 1e-6 && Math.abs(z - o.z) <= o.halfZ + 1e-6
 
-function clayWorld() {
+export function clayWorld() {
 	const forms = []
 	const stonework = []
 	const base = []
@@ -126,7 +126,7 @@ const ochre = 'biscuit',
 	dark = 'umber'
 
 // A single stair winds clockwise around Heltborg's light well.
-export function createTower() {
+export function createTower(finale = false) {
 	const { block, dome, vault, backdrop, geometry } = clayWorld()
 	// The slate lip carries the west tower's splayed foot. The causeway meets it at z = 12.
 	block('slate', 0, 0, 24, 24, -11, 0, 0.22)
@@ -237,6 +237,28 @@ export function createTower() {
 	vault(white, -7.625, -2.15, 7.75, 0.7, roof, 29.8, 1.45, 25.8, {
 		lights: [-1, 0, 1].map((x) => [x, 27.8, 0.27, 28.9, 0.3]),
 	})
+
+	if (finale) {
+		// East flight: an inner shelf on the biscuit jamb, and a detached
+		// watch post looking back through the narrow porcelain window.
+		const east = 2 * tier,
+			west = 3 * tier
+		block(ochre, 4.38, 4.08, 1.55, 1.1, east - 1.65, east - 0.78)
+		block(red, 3.94, 3.36, 1.95, 2.5, east - 0.86, east - 0.38)
+		block(pale, 3.23, 2.22, 3.18, 3.94, east - 0.45, east, 0.08)
+		block(red, 12.55, 7.45, 1.62, 1.88, -8, east - 0.8)
+		block(ochre, 12.46, 7.45, 2.12, 2.32, east - 0.95, east - 0.34)
+		block(white, 12.35, 7.45, 2.7, 2.72, east - 0.4, east, 0.08)
+
+		// The high bridge is watched along two diagonals. Carry the north
+		// perch off the red arcade and the south one out over the gate.
+		block(red, -2.22, -5.42, 1.4, 1.8, west - 1.7, west - 0.83)
+		block(ochre, -2.52, -4.55, 1.84, 2.78, west - 0.92, west - 0.34)
+		block(celadon, -2.65, -3.68, 2.56, 4, west - 0.42, west, 0.08)
+		block(celadon, -2.05, 11.12, 1.65, 1.72, west - 1.31, west - 0.66)
+		block(red, -2.05, 11.63, 2.04, 2.04, west - 0.77, west - 0.34)
+		block(pale, -2.05, 12.05, 2.66, 3.08, west - 0.42, west, 0.08)
+	}
 
 	// A second family beyond the walkable plinth, across a deep slot of sky.
 	backdrop()

@@ -185,8 +185,8 @@ export function createRenderer() {
 		style.render(scene, camera)
 	}
 	// The styled scene from another camera into a render target, left linear (portal.js `draw`).
-	function renderStyled(target, from) {
-		style.render(scene, from, target)
+	function renderStyled(target, from, { scene: customScene = scene, palette = null } = {}) {
+		style.render(customScene, from, target, palette)
 	}
 
 	function dispose() {

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
+import { heronHeadRadius } from './heron.js'
 import { precisionZones } from './jars-sim.js'
 import T from './jars-tune.js'
 
@@ -85,6 +86,11 @@ function precisionPaint(own) {
 			mesh.renderOrder = 6
 			parent.add(mesh)
 			return mesh
+		}
+		if (id === 'heron') {
+			const head = add(sphere, wash)
+			head.scale.setScalar(heronHeadRadius)
+			return (pose) => head.position.copy(pose.head)
 		}
 		if (id === 'puffer') {
 			const lip = add(sphere, wash),
@@ -173,18 +179,20 @@ export function createShotMarks(root, own) {
 	})
 	return {
 		highlight: precisionPaint(own),
-		mark(fact) {
-			const latest = shots.shift()
-			latest.material.uniforms.aim.value.copy(fact.aim)
-			latest.material.uniforms.hit.value.copy(fact)
-			latest.material.uniforms.outward.value.copy(fact.normal)
-			latest.material.uniforms.bullseye.value = fact.precision
-			latest.visible = true
-			shots.push(latest)
-			shots.forEach((shot, i) => {
+		setMarks(marks) {
+			const offset = 4 - marks.length
+			for (let i = 0; i < 4; i++) {
+				const fact = marks[i - offset]
+				const shot = shots[i]
+				shot.visible = !!fact
+				if (!fact) continue
+				shot.material.uniforms.aim.value.copy(fact.aim)
+				shot.material.uniforms.hit.value.copy(fact)
+				shot.material.uniforms.outward.value.copy(fact.normal)
+				shot.material.uniforms.bullseye.value = fact.precision
 				shot.renderOrder = 20 + i
 				shot.material.uniforms.fade.value = [0.27, 0.4, 0.62, 1][i]
-			})
+			}
 		},
 		reset() {
 			for (const shot of shots) shot.visible = false

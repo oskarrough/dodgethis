@@ -1,0 +1,155 @@
+import { sweepObstacles } from '../obstacles.js'
+import { createPathPlanner } from '../path.js'
+import { tune } from '../tune.js'
+
+export const snapperRadius = 0.69,
+	toothRadius = 0.4
+const windup = 0.43,
+	rush = 0.35,
+	slide = 0.55
+const clamp = (x) => Math.min(1, Math.max(0, x))
+const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+const ahead = (p, yaw, d) => ({ x: p.x + Math.sin(yaw) * d, z: p.z + Math.cos(yaw) * d })
+
+// The figure, thrown balls and bite all use the same height and jaw extension.
+export function snapperPose(s, t) {
+	const age = s.attackAt === null ? -1 : (s.downAt ?? t) - s.attackAt
+	const skid = Math.max(0, age - windup - rush)
+	const launch = clamp((age - windup) / 0.14)
+	const coil = clamp(age / windup) * (1 - launch)
+	const chomp = launch * (1 - clamp(skid / 0.06))
+	const stride = skid ? Math.round(s.stride / Math.PI) * Math.PI : s.stride
+	const hop = Math.abs(Math.sin(stride)) * (1 - coil) * (1 - chomp)
+	const center = 0.96 + 0.24 * hop - 0.24 * coil + 0.12 * chomp
+	return { stride, center, coil, chomp, skid, deathAge: s.downAt === null ? null : t - s.downAt }
+}
+
+export function teeth(s, pose) {
+	return { ...ahead(s, s.yaw, 0.35 + 0.4 * pose.chomp), y: pose.center }
+}
+
+// Distance along the locked bearing. After the teeth shut, only momentum remains.
+function travel(age) {
+	const brake = clamp((age - rush) / slide)
+	return 3.65 * clamp(age / rush) + 1.15 * brake * (2 - brake)
+}
+
+// A quarter-metre grid fits the narrow turn in the seventh court. Plan in
+// court coordinates so entering a portal needn't rasterize the entire mesa.
+function pursuit(spawn, obstacles) {
+	const x = Math.round(spawn.x),
+		z = Math.round(spawn.z)
+	const local = (p) => ({ x: p.x - x, z: p.z - z })
+	const near = (p) => Math.abs(p.x) < 15 && Math.abs(p.z) < 15
+	const settings = { radius: snapperRadius, clearance: 0, grid: 0.25 }
+	const walls = obstacles
+		.map((o) => ({ ...o, ...local(o) }))
+		.filter((o) => Math.abs(o.x) < 17 + (o.r ?? o.halfX) && Math.abs(o.z) < 17 + (o.r ?? o.halfZ))
+	let court, mesa
+	return (from, to) => {
+		const a = local(from),
+			b = local(to)
+		if (near(a) && near(b)) {
+			court ??= createPathPlanner(settings, walls, { halfX: 16, halfZ: 16 })
+			const p = court(a, b)[0]
+			if (p) return { x: p.x + x, z: p.z + z }
+		}
+		// An editor draft can span the whole map.
+		mesa ??= createPathPlanner(settings, obstacles, tune.altamesa)
+		return mesa(from, to)[0]
+	}
+}
+
+export function createSnappers(starts, player, obstacles, jars, { emit, touches, miss, checkWin }) {
+	const snappers = starts.map(({ x, z }, i) => ({
+		x,
+		z,
+		yaw: Math.atan2(player.x - x, player.z - z),
+		stride: i * Math.PI,
+		attackAt: null,
+		downAt: null,
+	}))
+	// Use the mesa's existing corner planner only when the direct run is blocked.
+	const route = pursuit(player, obstacles)
+	function chase(s, dt) {
+		let goal = player
+		if (sweepObstacles(s, player, snapperRadius, obstacles) !== null) {
+			goal = route(s, player)
+			if (!goal) return
+		}
+		const step = Math.min(4.9 * dt, gap(s, goal))
+		const heading = Math.atan2(goal.x - s.x, goal.z - s.z)
+		// Skirt a live pot or a partner on the turn; never shove Kappa into cover.
+		for (const angle of [heading, heading + Math.PI / 2, heading - Math.PI / 2]) {
+			const next = ahead(s, angle, step)
+			if (sweepObstacles(s, next, snapperRadius - 1e-5, obstacles) !== null) continue
+			const closer = (o, r) => gap(next, o) < Math.min(r + snapperRadius, gap(s, o))
+			if (
+				jars.some((j) => j.alive && closer(j, j.r)) ||
+				snappers.some((b) => b !== s && b.downAt === null && closer(b, snapperRadius))
+			)
+				continue
+			s.x = next.x
+			s.z = next.z
+			s.yaw = heading
+			const foot = Math.floor(s.stride / Math.PI)
+			s.stride += (step * Math.PI) / 1.15
+			if (Math.floor(s.stride / Math.PI) !== foot) emit('tick', { x: s.x, z: s.z })
+			return
+		}
+	}
+
+	function step(t, dt) {
+		for (const s of snappers) {
+			if (s.downAt !== null) continue
+			if (s.attackAt === null) {
+				const distance = gap(s, player)
+				if (distance > 3.55 || sweepObstacles(s, player, toothRadius, obstacles) !== null) {
+					chase(s, dt)
+					continue
+				}
+				s.yaw = Math.atan2(player.x - s.x, player.z - s.z)
+				if (snappers.some((b) => b.attackAt !== null && t - b.attackAt < 1.02)) {
+					if (distance > 2.65) chase(s, dt)
+					continue
+				}
+				s.attackAt = t
+				emit('ratchet', { x: s.x, z: s.z })
+				continue
+			}
+			const age = t - s.attackAt - windup
+			if (age <= 0) continue
+			const distance = travel(age) - travel(age - dt)
+			const next = ahead(s, s.yaw, distance)
+			const from = teeth(s, snapperPose(s, t - dt))
+			const pose = snapperPose(s, t)
+			const to = teeth({ ...next, yaw: s.yaw }, pose)
+			const wall = Math.min(
+				sweepObstacles(s, next, snapperRadius, obstacles) ?? Infinity,
+				sweepObstacles(from, to, toothRadius, obstacles) ?? Infinity,
+			)
+			const bite = age - dt < rush ? touches(from, to, toothRadius) : null
+			if (bite !== null && bite < wall) {
+				Object.assign(s, ahead(s, s.yaw, distance * bite))
+				return { ...teeth(s, pose), shooter: { x: s.x, y: pose.center, z: s.z } }
+			}
+			Object.assign(s, ahead(s, s.yaw, distance * Math.min(1, wall)))
+			if (wall <= 1) {
+				s.downAt = t
+				if (age - dt < rush) emit('clack', { x: s.x, z: s.z })
+				emit('pop', teeth(s, pose))
+				checkWin()
+				continue
+			}
+			if (age >= rush && age - dt < rush) {
+				emit('clack', { x: s.x, z: s.z })
+				miss()
+			}
+			if (age >= rush + slide) {
+				s.attackAt = null
+				s.stride = pose.stride
+			}
+		}
+	}
+	return { snappers, step }
+}
