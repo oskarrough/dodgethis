@@ -1,7 +1,13 @@
 // The address bar follows the screen: one present-phase system writes the URL that reopens it.
 // Splash is `/`, a lobby `/?mode=moba&map&hero&bots`, a match adds `play`, a room is `/CODE`, dodgeball `?mode=dodgeball`.
-// Leaving the splash pushes an entry. Advancing a level replaces the current one.
+// Opening Other games or leaving either menu pushes an entry. Advancing a level replaces it.
 // `route(url)` is main.js's boot routing, rerun when Back or Forward lands on another screen.
+
+const OTHER_GAMES = '/other-games'
+
+export function isOtherGames(pathname) {
+	return pathname === OTHER_GAMES || pathname === `${OTHER_GAMES}/`
+}
 
 // A room link is the bare code as the path: dodgethis.0sk.ar/ABCDE.
 export function roomCode(pathname) {
@@ -25,13 +31,14 @@ const KEEP_IN_DODGEBALL = [
 	'infiniteAmmo',
 ]
 
-export function addressFor({ mode, screen, setup, room, level, editing }, from) {
+export function addressFor({ mode, screen, others, setup, room, level, editing }, from) {
 	const url = new URL('/', from)
 	const keep = (keys) => {
 		for (const key of keys)
 			if (from.searchParams.has(key)) url.searchParams.set(key, from.searchParams.get(key))
 	}
 	if (room) url.pathname = `/${room}`
+	else if (mode === 'moba-front' && others) url.pathname = OTHER_GAMES
 	else if (mode === 'jars') {
 		url.searchParams.set('mode', 'jars')
 		if (level === undefined) keep(['level', 'tower'])
@@ -52,22 +59,24 @@ export function addressFor({ mode, screen, setup, room, level, editing }, from) 
 	}
 	keep(KEEP)
 	// Flags read bare: `?debug`, not `?debug=`.
-	return url.href.replace(/=(?=&|$)/g, '')
+	return url.href.replace(/=(?=&|$)/g, '') + (mode === 'moba-front' && !room ? from.hash : '')
 }
 
 export function followScreen(app, route) {
-	let lastMode = null
 	let backing = false
-	let routing = 0
+	let routing = null
 	// What the last address was built from; a frame that changes none of it builds nothing.
-	let seenMode, seenScreen, seenRoom, seenMap, seenHero, seenBots, seenLevel, seenEditing, seenHref
+	let seenMode = app.modes.active
+	let seenOthers = !!app.debug.game.front?.others
+	let seenScreen, seenRoom, seenMap, seenHero, seenBots, seenLevel, seenEditing, seenHref
 	window.addEventListener(
 		'popstate',
 		() => {
 			backing = false
-			const token = ++routing
-			Promise.resolve(route(new URL(location.href))).finally(() => {
-				if (routing === token) routing = 0
+			const pending = Promise.resolve(route(new URL(location.href)))
+			routing = pending
+			pending.finally(() => {
+				if (routing === pending) routing = null
 			})
 		},
 		{ signal: app.signal },
@@ -77,11 +86,16 @@ export function followScreen(app, route) {
 		// A replay is opened by its own link and never writes one.
 		if (!mode || mode === 'moba-replay' || backing || routing) return
 		const game = app.debug.game
+		// A direct game link can return through a loading stub. It has no menu to address yet.
+		const menu = mode === 'moba-front'
+		if (menu && !game.front) return
+		const others = !!game.front?.others
 		const { screen, room } = game
 		const { level, editing } = game.jars ?? {}
 		const setup = game.moba?.setup ?? game.portalParty?.setup
 		if (
 			mode === seenMode &&
+			others === seenOthers &&
 			screen === seenScreen &&
 			room === seenRoom &&
 			level === seenLevel &&
@@ -92,18 +106,23 @@ export function followScreen(app, route) {
 			location.href === seenHref
 		)
 			return
-		const href = addressFor({ mode, screen, setup, room, level, editing }, new URL(location.href))
-		const left = lastMode === 'moba-front' && mode !== 'moba-front'
-		lastMode = mode
+		const from = new URL(location.href)
+		const href = addressFor({ mode, screen, others, setup, room, level, editing }, from)
 		if (href !== location.href) {
-			if (left && !history.state?.fromSplash) history.pushState({ fromSplash: true }, '', href)
-			else if (mode === 'moba-front' && history.state?.fromSplash) {
-				// Step back to the menu we pushed from rather than stacking a duplicate.
+			const { fromSplash, fromHome } = history.state ?? {}
+			const wasMenu = seenMode === 'moba-front'
+			if (menu && (fromSplash || (!others && fromHome))) {
+				// Return to the entry we pushed from, not a second copy of it.
 				backing = true
 				history.back()
+			} else if (wasMenu && !menu && !fromSplash) {
+				history.pushState({ fromSplash: true, fromOthers: seenOthers }, '', href)
+			} else if (wasMenu && !seenOthers && others && from.pathname === '/') {
+				history.pushState({ fromHome: true }, '', href)
 			} else history.replaceState(history.state, '', href)
 		}
 		seenMode = mode
+		seenOthers = others
 		seenScreen = screen
 		seenRoom = room
 		seenLevel = level

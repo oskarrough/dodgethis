@@ -1,4 +1,4 @@
-import { followScreen, roomCode } from './address.js'
+import { followScreen, isOtherGames, roomCode } from './address.js'
 import { createBrowserApp, reportBootError } from './core/browser.js'
 
 // Retryable once-loader: deduplicates in-flight calls, caches the resolved value, and resets on rejection.
@@ -89,8 +89,12 @@ try {
 		pendingFrontArgs = null
 		disposeFrontStub?.()
 		disposeFrontStub = null
-		app.use((scope) => mobaFront(scope, mapHandle, openCourt, openMode))
+		let front
+		app.use((scope) => {
+			front = mobaFront(scope, mapHandle, openCourt, openMode)
+		})
 		if (wasStub && handoff) app.modes.start('moba-front', handoff)
+		return front
 	})
 
 	const ensureDodgeball = lazy(async () => {
@@ -210,9 +214,14 @@ try {
 			app.modes.start('dodgeball')
 			return
 		}
-		await ensureFront()
-		if (token !== navToken || app.modes.active === 'moba-front') return
-		app.modes.start('moba-front')
+		const others = isOtherGames(url.pathname)
+		const front = await ensureFront()
+		if (token !== navToken) return
+		if (app.modes.active === 'moba-front' && app.modes.current.switchPage)
+			return app.modes.current.switchPage(others)
+		// Keep the game mounted until the destination can replace it in one step.
+		if (others) await front.loadOtherGames()
+		if (token === navToken) app.modes.start('moba-front', { options: { others } })
 	}
 
 	await route(new URL(location.href), true)

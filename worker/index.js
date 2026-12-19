@@ -4,6 +4,10 @@ export default {
 		if (url.pathname === '/api/lobbies') {
 			return env.LOBBIES.get(env.LOBBIES.idFromName('public')).fetch(request)
 		}
+		if (/^\/other-games\/?$/.test(url.pathname)) {
+			url.pathname = '/'
+			return env.ASSETS.fetch(new Request(url, request))
+		}
 		// A room link (/ABCDE) is the game page; the page reads the code from its path.
 		const room = /^\/([A-HJ-NP-Z2-9]{5})\/?$/i.exec(url.pathname)
 		if (room)

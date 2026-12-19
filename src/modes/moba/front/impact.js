@@ -43,8 +43,8 @@ export function mountImpact(home, signal, knock) {
 	const gold = el('div', 'front-gold', ball)
 	let scale, drag, spring, tick, last, knockTimer
 	let loading = false
-	let hold = 0,
-		target = 0,
+	let whole = false
+	let target = 0,
 		time = 0,
 		shown = 0
 
@@ -106,22 +106,26 @@ export function mountImpact(home, signal, knock) {
 		drag = spring = null
 		cancelAnimationFrame(tick)
 		clearTimeout(knockTimer)
-		strip.classList.remove('whole')
 		tick = last = null
-		hold = time = target = 0
-		draw(0)
+		time = target = whole ? 1 : 0
+		draw(time * 24)
 		center()
 	}
-	// Let a flick finish the repair. When the glaze catches the light, something
-	// knocks from inside the jar. Hold that beat before the ball bursts out again.
+	// The repaired jar takes over the ball's grab target until a fresh leftward pull.
+	function mend() {
+		whole = true
+		drag = null
+		ball.style.cssText = 'left:1085px;top:315px;width:555px;height:540px'
+		strip.classList.add('whole')
+		knockTimer = setTimeout(knock, 300)
+	}
 	function advance(now) {
 		tick = null
 		const dt = Math.min(50, now - (last ?? now - 16))
 		last = now
-		if (!drag && hold && now >= hold) target = 0
 		if (target > time) time = Math.min(target, time + dt / 250)
-		else time = Math.max(target, time - dt / (hold ? 460 : 240))
-		const step = Math.round(time * 24)
+		else time = Math.max(target, time - dt / (drag ? 240 : 380))
+		const step = time === 1 ? 24 : Math.min(23, Math.round(time * 24))
 		draw(drag || spring ? Math.max(1, step) : step)
 		if (spring) {
 			const progress = Math.min(1, (now - spring.start) / 380)
@@ -133,15 +137,8 @@ export function mountImpact(home, signal, knock) {
 			}
 		} else if (step <= 5 && (!drag || target > 5 / 24)) moveGold(step * 12, -step)
 
-		if (time === 1 && !hold) {
-			hold = now + 1100
-			strip.classList.add('whole')
-			knockTimer = setTimeout(knock, 300)
-		} else if (time < 1 && hold) {
-			strip.classList.remove('whole')
-			clearTimeout(knockTimer)
-		}
-		if (spring || time !== target || (!drag && time)) tick = requestAnimationFrame(advance)
+		if (time === 1 && !whole) mend()
+		if (spring || time !== target) tick = requestAnimationFrame(advance)
 		else last = null
 	}
 	function seek(value) {
@@ -151,23 +148,17 @@ export function mountImpact(home, signal, knock) {
 	ball.addEventListener(
 		'pointerdown',
 		(event) => {
-			if (drag || spring || event.button !== 0 || !event.isPrimary || time) return
+			if (drag || spring || event.button !== 0 || !event.isPrimary || (time && !whole)) return
 			event.preventDefault()
 			ball.setPointerCapture(event.pointerId)
+			drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY }
+			if (whole) return
 			const rect = ball.getBoundingClientRect()
 			const base = frame.getBoundingClientRect()
 			const x = (rect.left - base.left) / scale - 990
 			const y = (rect.top - base.top) / scale - 467
-			drag = {
-				id: event.pointerId,
-				startX: event.clientX,
-				startY: event.clientY,
-				x,
-				y,
-				pan: x,
-				lift: y,
-			}
-			hold = 0
+			drag.x = drag.pan = x
+			drag.y = drag.lift = y
 			center()
 			moveGold(x, y)
 			draw(1)
@@ -178,6 +169,10 @@ export function mountImpact(home, signal, knock) {
 		'lostpointercapture',
 		(event) => {
 			if (drag?.id !== event.pointerId) return
+			if (whole) {
+				drag = null
+				return
+			}
 			if (shown <= 5 && target <= 5 / 24)
 				spring = { start: performance.now(), x: drag.x, y: drag.y }
 			drag = null
@@ -193,6 +188,16 @@ export function mountImpact(home, signal, knock) {
 				if (event.pointerId !== drag.id) return
 				const dx = (event.clientX - drag.startX) / scale
 				const dy = (event.clientY - drag.startY) / scale
+				if (whole) {
+					if (-dx < 80 || -dx < Math.abs(dy)) return
+					whole = false
+					drag = null
+					ball.style.cssText = ''
+					strip.classList.remove('whole')
+					clearTimeout(knockTimer)
+					seek(0)
+					return
+				}
 				// Pull into the break only when level with it. A pass above or
 				// below the vase keeps the ball in hand, even on a long throw.
 				const pull = Math.max(0, Math.min(1, dx / 55, (155 - Math.abs(dy)) / 85))

@@ -218,10 +218,44 @@
 	}
 }
 /* The moment of impact is composed twice: the menu sits beside the jar or under it. */
-.front-home {
+.front-home,
+.front-catalog {
 	--margin: 6vw;
 	--impact-x: 58%;
-	background: #12222c url('/splash/impact.webp') var(--impact-x) center / cover no-repeat;
+	background: #12222c var(--studio) var(--impact-x) center / cover no-repeat;
+}
+.front-home {
+	--studio: url('/splash/impact.webp');
+}
+.front-catalog {
+	--studio: url('/splash/impact-empty.webp');
+}
+/* The two prints dissolve in place. Only the lettering and cards move. */
+@media (prefers-reduced-motion: no-preference) {
+	:is(.front-home, .front-catalog) > .front-chrome {
+		view-transition-name: studio-menu;
+	}
+	:is(.front-home, .front-catalog) .front-heading {
+		view-transition-name: studio-title;
+	}
+	::view-transition-old(studio-menu) {
+		animation: studio-away 145ms ease-in both;
+	}
+	::view-transition-new(studio-menu) {
+		animation: studio-in 210ms 90ms ease-out both;
+	}
+}
+@keyframes studio-away {
+	to {
+		opacity: 0;
+		translate: 0 -12px;
+	}
+}
+@keyframes studio-in {
+	from {
+		opacity: 0;
+		translate: 0 18px;
+	}
 }
 /* Scale the whole sheet around the still's cover anchor, never its individual cutouts. */
 .front-impact {
@@ -350,16 +384,18 @@
 .front-home .front-heading {
 	position: static;
 	font-size: min(8.7vw, 15vh);
+}
+:is(.front-home, .front-catalog) .front-heading {
+	color: var(--ui-paper);
 	letter-spacing: -0.035em;
 	-webkit-text-stroke: 0;
 	text-shadow: none;
 	transform: none;
-	color: inherit;
 }
-.front-home .front-letter {
+:is(.front-home, .front-catalog) .front-letter {
 	letter-spacing: inherit;
 }
-.front-home .front-ball {
+:is(.front-home, .front-catalog) .front-ball {
 	color: #ffc044;
 }
 .front-start {
@@ -382,9 +418,6 @@
 }
 .front-home .front-chrome button:active {
 	transform: scale(0.96);
-}
-.front-home .front-play {
-	font: 400 clamp(30px, min(3.65vw, 7vh), 64px) / 1 var(--action-font);
 }
 .front-start ol {
 	list-style: none;
@@ -425,7 +458,8 @@
 	color: #d3d5ce;
 }
 @media (max-aspect-ratio: 5/4) {
-	.front-home {
+	.front-home,
+	.front-catalog {
 		--impact-x: 55%;
 	}
 	.front-start ol {
@@ -439,7 +473,13 @@
 }
 @media (max-aspect-ratio: 4/5) {
 	.front-home {
-		background-image: url('/splash/impact-tall.webp');
+		--studio: url('/splash/impact-tall.webp');
+	}
+	.front-catalog {
+		--studio: url('/splash/impact-empty-tall.webp');
+	}
+	.front-home,
+	.front-catalog {
 		background-position: center 44%;
 	}
 	.front-home .front-chrome {
@@ -455,8 +495,8 @@
 	}
 	.front-start {
 		justify-items: center;
-		gap: 1vh;
-		margin-bottom: max(8vh, 58px);
+		gap: 2vh;
+		margin-bottom: max(10vh, 64px);
 	}
 	.front-start ol {
 		width: min(96vw, 690px);
@@ -467,9 +507,6 @@
 	.front-home .front-other {
 		left: auto;
 		bottom: 1.4vh;
-	}
-	.front-home .front-play {
-		font-size: min(9vw, 5.5vh);
 	}
 	.front-start li button {
 		font-size: min(5.35vw, 38px);

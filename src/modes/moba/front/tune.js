@@ -169,15 +169,13 @@ export const tune = {
 		light: { overthrow: 'day', flagfall: 'night', altamesa: 'mesa', bonus: 'day' },
 	},
 	// Home is a small instrument: each control holds one note, in semitones above `root` (D4, the
-	// theme's key). Play is the root, the levels climb `scale` (D major pentatonic) a step each,
-	// Freeplay and Editor sit just under Play (A3, B3) and Other games on the G below, the one
-	// note outside the scale, which falls home to D when the cursor wraps to Play. Each note is a
+	// theme's key). The levels climb `scale` (D major pentatonic) from the first step above D.
+	// Freeplay and Editor sit below the root (A3, B3) and Other games on the G below. Each note is a
 	// soft bar: a sine with a `tick` (a partial `ratio` times up, `dur` s, `gain` of the note) for
 	// the mallet; `tilt` quietens the high notes.
 	note: {
 		root: 293.66,
 		scale: [0, 2, 4, 7, 9],
-		play: 0,
 		tools: [-5, -3],
 		other: -7,
 		music: 28,

@@ -3,21 +3,38 @@ import { mountImpact } from './impact.js'
 import { tune } from './tune.js'
 import { unitResolver } from './units.js'
 import { playUse } from './sounds.js'
-import { currentLevel, towerLevel } from '../jars/campaign.js'
+import { currentLevel, finaleLevel } from '../jars/campaign.js'
 import { applyTiles, tileControls } from './tiles.js'
 import './front.css'
 
 function homeHtml() {
-	const entries = Array.from({ length: towerLevel }, (_, i) => {
+	const entries = Array.from({ length: finaleLevel }, (_, i) => {
 		const level = i + 1
 		return `<li><button data-court="level=${level}" aria-label="Level ${level}"${level === currentLevel ? ' aria-current="step"' : ''}>${level}</button></li>`
 	})
 	return `<div class="front-start front-modes">
-		<button class="front-play" data-court="level=${currentLevel}">Play</button>
 		<ol aria-label="Levels">${entries.join('')}</ol>
 		<div class="front-tools"><button data-court="">Freeplay</button><button data-court="editor">Editor</button></div>
 	</div>
 	<button class="front-other" data-switch>Other games</button>`
+}
+
+// Wait for the matching print, not a frame of bare canvas between the two pages.
+async function changeStudio(others, signal, switchPage) {
+	const print = new Image()
+	const tall = matchMedia('(max-aspect-ratio: 4/5)').matches
+	print.src = `/splash/impact${others ? '-empty' : ''}${tall ? '-tall' : ''}.webp`
+	try {
+		await print.decode()
+	} catch {
+		// The studio colour alone still leaves the menu readable.
+	}
+	if (signal.aborted) return
+	if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches)
+		return switchPage()
+	await document.startViewTransition(() => {
+		if (!signal.aborted) switchPage()
+	}).updateCallbackDone
 }
 
 // The splash is the only menu before the playable lobby.
@@ -145,7 +162,8 @@ export function mobaFront(
 					validFact: () => false,
 				}
 			}
-			const others = !!(options.others || options.backdrop || options.notice)
+			const others =
+				options.others ?? !!(options.backdrop || options.notice || history.state?.fromOthers)
 			const catalog = others ? otherGames : null
 			if (others && !catalog) {
 				run.renderDemand(() => false)
@@ -180,7 +198,7 @@ export function mobaFront(
 			el.className = 'moba-front'
 			el.dataset.screen = 'modes'
 			el.setAttribute('aria-label', others ? 'Other games' : 'DodgeThis')
-			if (!others) el.classList.add('front-home')
+			el.classList.add(others ? 'front-catalog' : 'front-home')
 			// Everything but the backdrop moves as one sticker sheet: it flies out under the lobby
 			// shot and pops back in on return.
 			// The title's o is the Ball; now and then one letter sidesteps a throw you never saw.
@@ -212,10 +230,9 @@ export function mobaFront(
 			}
 			notice.textContent = options.notice ?? ''
 			notice.hidden = !options.notice
-			// The lobby hands its backdrop back on Esc; only a cold entry builds one.
-			const backdrop = options.backdrop ?? (others ? catalog.createBackdrop() : null)
+			// The lobby hands back its sky on Esc. Keep it offstage until a map is picked.
+			let backdrop = options.backdrop ?? null
 			activeBackdrop = backdrop
-			if (backdrop) el.prepend(backdrop.el)
 			const letters = [...el.querySelectorAll('.front-letter')]
 			const ball = el.querySelector('.front-ball')
 			let blip = 0
@@ -241,8 +258,7 @@ export function mobaFront(
 			next()
 			run.signal.addEventListener('abort', () => clearTimeout(blip))
 			let pop = null
-			if (options.backdrop) {
-				// The lobby's exit has usually started the shot and the dawn home already.
+			if (options.backdrop && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
 				if (backdrop.shotName !== 'splash') {
 					backdrop.shot('splash')
 					backdrop.tint(0, tune.shot.splash.time)
@@ -280,24 +296,30 @@ export function mobaFront(
 			front.retune()
 			let transferred = false
 			let leaving = false
-			async function switchPage() {
-				if (leaving) return
-				const nextOthers = !others
-				playUse(app.audio, others ? 'lobby.back' : 'splash.mode')
-				if (nextOthers && !otherGames) {
-					leaving = true
-					el.ariaBusy = 'true'
-					try {
-						await loadOtherGames()
-					} finally {
-						leaving = false
-						el.removeAttribute('aria-busy')
-					}
-					if (run.signal.aborted) return
+			// History names the destination; menu controls toggle it. A newer traversal wins
+			// even while the old page is waiting for its print or the catalog to load.
+			let pageChange = 0
+			async function switchPage(destination) {
+				if (leaving && destination === undefined) return
+				const change = ++pageChange
+				const nextOthers = destination ?? !others
+				if (nextOthers === others) return
+				leaving = true
+				el.ariaBusy = 'true'
+				try {
+					if (destination === undefined) playUse(app.audio, others ? 'lobby.back' : 'splash.mode')
+					if (nextOthers) await loadOtherGames()
+					if (run.signal.aborted || change !== pageChange) return
+					await changeStudio(nextOthers, run.signal, () => {
+						if (change !== pageChange) return
+						app.modes.start('moba-front', {
+							options: { others: nextOthers, setup, heldKeys: [...heldKeys] },
+						})
+					})
+				} finally {
+					leaving = false
+					el.removeAttribute('aria-busy')
 				}
-				app.modes.start('moba-front', {
-					options: { others: nextOthers, setup, heldKeys: [...heldKeys] },
-				})
 			}
 			async function activate(index) {
 				if (leaving) return
@@ -317,6 +339,8 @@ export function mobaFront(
 						el.removeAttribute('aria-busy')
 					}
 				} else if (mode === 'moba') {
+					backdrop ??= catalog.createBackdrop()
+					activeBackdrop = backdrop
 					const previousMap = setup.map
 					setup.map = buttons[index].dataset.map
 					if (setup.map !== previousMap) {
@@ -417,20 +441,38 @@ export function mobaFront(
 			// Home plays like a small instrument: one note per control (tune.note), heard once when
 			// the pointer, keys or pad land on it and again when the pointer leaves and returns,
 			// never on entry or while it stays there.
+			const levels = [...el.querySelectorAll('.front-start ol button')]
 			const noteOf = (button) => {
-				const { scale, play, tools, other } = tune.note
-				if (button.matches('.front-play')) return play
+				const { scale, tools, other } = tune.note
 				if (button.matches('.front-other')) return other
 				const tool = [...el.querySelectorAll('.front-tools button')].indexOf(button)
 				if (tool >= 0) return tools[tool % tools.length]
-				const rung = [...el.querySelectorAll('.front-start ol button')].indexOf(button) + 1
+				const rung = levels.indexOf(button) + 1
 				return scale[rung % scale.length] + 12 * Math.floor(rung / scale.length)
 			}
 			let held = null
+			let climbed = 0
 			const note = (control, step, silent = false) => {
 				if (held === control) return
 				held = control
 				if (!silent) playUse(app.audio, 'splash.note', null, 1, step)
+				// Play the scale from 1 and the Ball in the title gives a little shiver, just once.
+				const count = tune.note.scale.length
+				if (climbed === count) return
+				if (control === levels[climbed]) climbed++
+				else climbed = control === levels[0] ? 1 : 0
+				if (climbed !== count || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+				ball.animate(
+					[
+						{ transform: 'none' },
+						{ transform: 'translate(-0.035em, -0.07em) rotate(-9deg)' },
+						{ transform: 'translate(0.03em, -0.1em) rotate(7deg)' },
+						{ transform: 'translate(-0.024em, -0.04em) rotate(-5deg)' },
+						{ transform: 'translate(0.014em, 0.01em) rotate(3deg)' },
+						{ transform: 'none' },
+					],
+					{ duration: 440, easing: 'ease-out' },
+				)
 			}
 			if (!others) {
 				// A pointer that left a control and came back strikes its note again; entering never
@@ -461,8 +503,10 @@ export function mobaFront(
 				back: others ? switchPage : deny,
 				device: setDevice,
 			})
-			// Back from the lobby, the chosen map is still the one in hand.
-			const previous = options.backdrop ? buttons.findIndex((b) => b.dataset.map === setup.map) : 0
+			// Start on the circled level, or on the chosen map when returning from the lobby.
+			let previous = 0
+			if (!others) previous = buttons.findIndex((b) => b.getAttribute('aria-current') === 'step')
+			else if (options.backdrop) previous = buttons.findIndex((b) => b.dataset.map === setup.map)
 			controls.point(Math.max(0, previous))
 			window.addEventListener(
 				'keydown',
@@ -491,6 +535,7 @@ export function mobaFront(
 			run.debug.expose({
 				screen: 'splash',
 				front: {
+					others,
 					crossfade: backdrop?.crossfade,
 					get screen() {
 						return 'modes'
@@ -512,6 +557,7 @@ export function mobaFront(
 				{ once: true },
 			)
 			return {
+				switchPage,
 				epoch: 0,
 				snapshot: () => ({ screen: 'modes' }),
 				apply: () => false,
@@ -519,4 +565,5 @@ export function mobaFront(
 			}
 		},
 	})
+	return { loadOtherGames }
 }
