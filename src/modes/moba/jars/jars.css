@@ -206,9 +206,11 @@
 	clip-path: polygon(4% 6%, 60% 0%, 100% 8%, 97% 100%, 38% 96%, 0% 100%);
 }
 .jars-tools:not([hidden]) {
+	--tools-bottom: 12px;
+	--panel-bottom: 56px;
+	--panel-room: calc(100dvh - var(--tools-bottom) - var(--panel-bottom));
 	position: absolute;
-	left: 12px;
-	bottom: 12px;
+	inset: auto 12px var(--tools-bottom);
 	display: flex;
 	gap: 10px;
 	color: var(--ui-text);
@@ -216,14 +218,11 @@
 .jars-tools > * {
 	pointer-events: auto;
 }
-/* The tuner opens over the left controls. Keep the practice target on the right. */
+.jars-lens {
+	margin-left: auto;
+}
 .jars-hud.replaying .jars-range {
 	display: none;
-}
-.jars-range {
-	position: fixed;
-	right: 12px;
-	bottom: 12px;
 }
 .jars-tools :is(summary, .jars-edit, .jars-range) {
 	box-sizing: content-box;
@@ -249,14 +248,14 @@
 .jars-hint dl {
 	--key-size: 13px;
 	position: absolute;
-	bottom: 56px;
+	bottom: var(--panel-bottom);
 	left: 0;
 	display: grid;
 	grid-template-columns: auto 1fr;
 	align-items: center;
 	gap: 5px 12px;
 	width: max-content;
-	max-height: calc(100dvh - 186px);
+	max-height: calc(var(--panel-room) - 118px);
 	overflow: auto;
 	padding: 20px;
 	margin: 0;

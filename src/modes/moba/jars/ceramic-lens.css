@@ -8,8 +8,8 @@
 	--cut: polygon(0.5% 2%, 36% 0, 98% 1%, 100% 34%, 99% 98%, 61% 100%, 1% 99%, 0 64%);
 	position: absolute;
 	isolation: isolate;
-	bottom: 56px;
-	left: 0;
+	bottom: var(--panel-bottom);
+	right: 0;
 	width: min(250px, calc(100vw - 56px));
 	padding: 12px 14px;
 	color: var(--ui-text);
@@ -77,7 +77,7 @@
 	margin-top: 10px;
 	padding: 4px;
 	border-top: var(--line-thin) solid;
-	max-height: max(42px, calc(100dvh - 220px));
+	max-height: max(42px, calc(var(--panel-room) - 152px));
 	overflow: auto;
 	overscroll-behavior: contain;
 	scrollbar-width: thin;

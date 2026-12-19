@@ -101,6 +101,7 @@ export function createJarHud(
 		)
 		pencil.setAttribute('aria-keyshortcuts', 'E')
 	}
+	const lens = createCeramicLens(signal, tools)
 	if (range !== undefined) {
 		const practice = tool(
 			'jars-range',
@@ -126,7 +127,7 @@ export function createJarHud(
 		apply(value)
 	}
 	return {
-		lens: createCeramicLens(signal, tools),
+		lens,
 		scrubber,
 		covers(x, y) {
 			// These overlays let the pointer through but obscure the scene beneath.
