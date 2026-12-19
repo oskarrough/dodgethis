@@ -49,17 +49,18 @@ function solveShardBurst(fact, spec, seed, tower, count = 34) {
 	const rand = seeded(
 		(seed ^ Math.imul((fact.jar ?? 0) + 1, 0x9e3779b1) ^ Math.round(fact.t * 10000)) >>> 0,
 	)
-	const height = spec ? spec.mouth * spec.scale : 1.8
+	const size = spec?.scale ?? 1
+	const height = spec?.mouth ?? 1.8 // already in world metres
 	const shards = []
 	const h = 1 / 120
 	for (let i = 0; i < count; i++) {
 		const material = i % 5 === 0 ? 1 : 0
 		const a = rand() * Math.PI * 2
 		const out = 2.5 + rand() * 5
-		let x0 = fact.x + Math.cos(a) * 0.5
-		let y0 = (fact.y ?? 0) + 0.3 + rand() * height
-		let z0 = fact.z + Math.sin(a) * 0.5
-		const scale = 0.6 + rand() * 1.4
+		let x0 = fact.x + Math.cos(a) * 0.5 * size
+		let y0 = (fact.y ?? 0) + (0.15 + rand() * 0.8) * height
+		let z0 = fact.z + Math.sin(a) * 0.5 * size
+		const scale = (0.6 + rand() * 1.4) * size
 		let vx = Math.cos(a) * out
 		let vy = 2 + rand() * 6
 		let vz = Math.sin(a) * out
@@ -469,6 +470,23 @@ export function createJarTimeline({ seed = 1, tower = null, zonesCount = 0 } = {
 		return bursts
 	}
 
+	function frameFraction(t, start, span) {
+		return span > 1e-7 ? Math.max(0, Math.min(1, (t - start) / span)) : 0
+	}
+
+	// The scarf samples a trail of poses without reconstructing the whole court.
+	function playerAt(t, out) {
+		const i = lowerFrame(t)
+		const a = frameAtIndex(i)
+		const b = frameAtIndex(i + 1) ?? a
+		const k = frameFraction(t, a.t, b.t - a.t)
+		out.x = a.p[0] + (b.p[0] - a.p[0]) * k
+		out.y = a.p[1] + (b.p[1] - a.p[1]) * k
+		out.z = a.p[2] + (b.p[2] - a.p[2]) * k
+		out.yaw = lerpAngle(a.p[3], b.p[3], k)
+		return out
+	}
+
 	function at(requestedT, { liveKnock = null, tail = 0 } = {}) {
 		const n = frameCount()
 		if (!n) return null
@@ -479,7 +497,7 @@ export function createJarTimeline({ seed = 1, tower = null, zonesCount = 0 } = {
 		const a = frameAtIndex(i)
 		const b = i + 1 < n ? frameAtIndex(i + 1) : a
 		const span = b.t - a.t
-		const k = span > 1e-7 ? Math.max(0, Math.min(1, (t - a.t) / span)) : 0
+		const k = frameFraction(t, a.t, span)
 		const mix = (x, y) => x + (y - x) * k
 
 		const p = [
@@ -576,6 +594,7 @@ export function createJarTimeline({ seed = 1, tower = null, zonesCount = 0 } = {
 		return {
 			t,
 			p,
+			playerAt,
 			velocity: {
 				vx: mix(a.velocity.vx, b.velocity.vx),
 				vy: mix(a.velocity.vy, b.velocity.vy),

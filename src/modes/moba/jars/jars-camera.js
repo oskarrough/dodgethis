@@ -41,13 +41,17 @@ function pick(canvas, camera, court, x, y) {
 	if (!hit) return null
 	const { object, point, face, barycoord, instanceId } = hit
 	if (object.geometry.userData.transient) return null
-	// A catch replaces the projectile mesh with a ball in the replay frog's palm.
+	// A catch replaces the projectile mesh with a ball in the replay traveller's palm.
 	const ball = object.userData.ballId
 	if (ball != null)
-		return { ball, held: court.view.frog.held, point: object.getWorldPosition(new THREE.Vector3()) }
+		return {
+			ball,
+			held: court.view.traveller.held,
+			point: object.getWorldPosition(new THREE.Vector3()),
+		}
 	for (let parent = object; parent; parent = parent.parent) {
 		if (parent === court.view.hand.rig) return null
-		if (parent === court.view.frog.root) return { frog: true }
+		if (parent === court.view.traveller.root) return { traveller: true }
 	}
 	const normal = face.normal
 		.clone()
@@ -59,7 +63,7 @@ function pick(canvas, camera, court, x, y) {
 // Recorded eyes and chase follow time. Orbit and flight use their own clock.
 export function createJarCamera(canvas, signal, pickScene) {
 	let mode = 'pov'
-	let focus = null // null follows the frog; pan plants a fixed point
+	let focus = null // null follows the traveller; pan plants a fixed point
 	let yaw = 0
 	let pitch = -0.22
 	let distance = 0
@@ -214,7 +218,7 @@ export function createJarCamera(canvas, signal, pickScene) {
 			const scene = pickScene(e.clientX, e.clientY)
 			if (!scene) return
 			const subject = pick(canvas, scene.camera, scene.court, e.clientX, e.clientY)
-			if (subject) orbit(subject.frog ? null : subject)
+			if (subject) orbit(subject.traveller ? null : subject)
 		},
 		{ signal },
 	)
@@ -533,7 +537,7 @@ export function createJarCamera(canvas, signal, pickScene) {
 			return mode !== 'pov'
 		},
 		get dragging() {
-			return !!drag?.moved
+			return !!drag?.moved || touches.size >= 2
 		},
 		resetToPov: () => reset('pov'),
 		startChase: () => reset('chase'),

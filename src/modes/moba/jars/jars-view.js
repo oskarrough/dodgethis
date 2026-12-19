@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass.js'
 import { hex } from '../../../core/style.js'
-import { createReplayFrog } from './replay-frog.js'
+import { createReplaySalvia } from './replay-salvia.js'
 import {
 	airbrush,
 	glowMaterial,
@@ -369,6 +369,7 @@ export function createJarView(scene, tower = null, range = false, { level, light
 	const pieces = []
 	const keep = (thing) => (pieces.push(thing), thing)
 	let risingClay
+	let scarfWalls = []
 	function clearLayout() {
 		layout.clear()
 		for (const piece of pieces) piece.dispose()
@@ -376,6 +377,7 @@ export function createJarView(scene, tower = null, range = false, { level, light
 	}
 	function setLayout({ boxes, zones = [] }) {
 		clearLayout()
+		scarfWalls = tower ? [...tower.stonework, ...boxes] : boxes
 		if (boxes.length && hasCourtyard(level)) {
 			addCourtyard(layout, keep, level, boxes, light)
 		} else if (boxes.length) {
@@ -510,8 +512,8 @@ export function createJarView(scene, tower = null, range = false, { level, light
 	sky.add(sunDisc)
 	root.add(sky)
 
-	const frog = createReplayFrog()
-	root.add(frog.root)
+	const traveller = createReplaySalvia()
+	root.add(traveller.root)
 	const rollAxis = new THREE.Vector3(0, 0, 1)
 	const viewForward = new THREE.Vector3()
 
@@ -554,8 +556,8 @@ export function createJarView(scene, tower = null, range = false, { level, light
 	// Tracking a moving surface must use the requested pose, never the last draw.
 	function poseCast(slice, fallen) {
 		if (fallen != null) {
-			frog.draw(slice, fallen)
-			frog.held.userData.ballId = slice.held
+			traveller.draw(slice, fallen, scarfWalls)
+			traveller.held.userData.ballId = slice.held
 		}
 		flock?.draw(slice)
 		const count = slice.snappers?.length ?? 0
@@ -710,7 +712,7 @@ export function createJarView(scene, tower = null, range = false, { level, light
 			)
 		}
 
-		frog.root.visible = !preview && !cameraState.showHand && !cameraState.hideBody
+		traveller.root.visible = !preview && !cameraState.showHand && !cameraState.hideBody
 
 		drawShards(slice.shards ?? [])
 		timeEffects.draw(slice.effects ?? [], specs)
@@ -760,7 +762,7 @@ export function createJarView(scene, tower = null, range = false, { level, light
 
 	return {
 		hand,
-		frog,
+		traveller,
 		poseCast,
 		draw,
 		tellHand,
@@ -778,7 +780,7 @@ export function createJarView(scene, tower = null, range = false, { level, light
 			for (const figure of snappers) figure.dispose()
 			clearTower?.()
 			sunDisc.clear()
-			frog.dispose()
+			traveller.dispose()
 			scene.remove(root)
 			for (const thing of owned) thing.dispose()
 		},

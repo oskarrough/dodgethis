@@ -3,7 +3,7 @@ import { makeStyleMaterial } from '../../../core/stylepass.js'
 import T from './jars-tune.js'
 
 // Drawings in eye space: palm xyz, pitch/yaw/roll, finger curl, spread, thumb opposition.
-// Local +Y is out of the palm, -Z runs along the fingers. The rig mirrors the drawings for Kappa's left hand.
+// Local +Y is out of the palm, -Z runs along the fingers. The rig mirrors the drawings for Salvia's left hand.
 const ready = [0.33, -0.29, -0.6, 0.53, 0.36, 0.6, 0.17, 0.32, 0.18]
 // Palm up, little finger tucked. The two longer fingers lead the wrist.
 const dare = [0.222, -0.176, -0.57, 0.62, 0.59, 0.07, 0.53, 0.18, 0.38]
@@ -37,21 +37,12 @@ const elbow = new THREE.Vector3(0.54, -0.6, -0.38)
 const axis = new THREE.Vector3(0, 0, 1)
 const ballScale = 0.275
 
-export function createJarHand(root, own, ballGeometry, ballMaterial) {
-	const rig = new THREE.Group()
-	// Keep the forearm in front of nearby walls without changing its apparent size.
-	rig.scale.set(-0.44, 0.44, 0.44)
-	root.add(rig)
-	const palm = new THREE.Group(),
-		arm = new THREE.Group()
-	// Keep the airborne offset above the recorded drawing, including the ball.
-	// Applying it to the saved palm or orb coordinates would double it on replay.
-	const sway = new THREE.Group()
-	rig.add(sway)
-	sway.add(arm, palm)
-	const green = own(makeStyleMaterial('courtShade'))
+// The traveller wears the same glove in both cameras. The rig reflects this
+// drawing for the left hand; the fingers read the same eleven pose channels.
+export function createGlove(own) {
+	const palm = new THREE.Group()
+	const leather = own(makeStyleMaterial('cream'))
 	const butter = own(makeStyleMaterial('yours'))
-	const ink = own(makeStyleMaterial('ink', { flat: true }))
 	function part(parent, geometry, material, x = 0, y = 0, z = 0) {
 		const mesh = new THREE.Mesh(own(geometry), material)
 		mesh.position.set(x, y, z)
@@ -59,18 +50,20 @@ export function createJarHand(root, own, ballGeometry, ballMaterial) {
 		return mesh
 	}
 
-	// The belly colour runs up into a single pale shield on the underside of the hand.
+	// A warm palm patch, a rolled cuff and three round-ended glove fingers.
 	const oval = (x, y, z) => new THREE.IcosahedronGeometry(1, 1).scale(x, y, z)
-	part(palm, oval(0.103, 0.04, 0.096), green)
-	part(palm, oval(0.084, 0.023, 0.075), butter, 0, 0.021, -0.003)
-	const forearm = part(
-		arm,
-		new THREE.CylinderGeometry(0.084, 0.047, 1, 10).rotateX(Math.PI / 2).translate(0, 0, 0.5),
-		green,
+	part(palm, oval(0.103, 0.044, 0.103), leather)
+	part(
+		palm,
+		new THREE.CylinderGeometry(0.069, 0.062, 0.048, 10).rotateX(Math.PI / 2),
+		leather,
+		0,
+		-0.003,
+		0.083,
 	)
-	// The fingers curl as continuous arcs. Each has a broad root, a thin neck and
-	// a flat sucking disc that rides the tangent at the end of the arc.
-	const widths = [1.12, 1, 0.83, 0.71, 0.62, 0.88]
+	part(palm, oval(0.084, 0.023, 0.075), butter, 0, 0.021, -0.003)
+	// Taper only at the seam where the padded fingertip rounds off.
+	const widths = [1.27, 1.21, 1.16, 1.1, 1.05, 0.99]
 	const ring = Array.from(
 		{ length: 8 },
 		(_, i) => new THREE.Vector2(Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)),
@@ -104,10 +97,8 @@ export function createJarHand(root, own, ballGeometry, ballMaterial) {
 		const base = new THREE.Group()
 		base.position.set(x, y, z)
 		palm.add(base)
-		const stalk = skin(base, green, widths.length * ring.length, triangles)
-		const disc = part(base, oval(radius * 1.46, radius * 0.68, radius * 1.34), green)
-		part(disc, oval(radius * 1.12, radius * 0.38, radius), butter, 0, radius * 0.45, 0)
-		const web = new THREE.Vector3()
+		const stalk = skin(base, leather, widths.length * ring.length, triangles)
+		const tip = part(base, oval(radius, radius * 0.8, radius), leather)
 		function bend(angle) {
 			const arc = length / angle
 			for (let i = 0; i < widths.length; i++) {
@@ -121,13 +112,12 @@ export function createJarHand(root, own, ballGeometry, ballMaterial) {
 					const h = ring[j].y * r * 0.79
 					stalk.positions.setXYZ(i * ring.length + j, ring[j].x * r, cy + h * c, cz + h * s)
 				}
-				if (i === 3) web.set(0, cy, cz).applyQuaternion(base.quaternion).add(base.position)
-				if (i === widths.length - 1) disc.position.set(0, cy, cz)
+				if (i === widths.length - 1) tip.position.set(0, cy, cz)
 			}
-			disc.rotation.x = angle
+			tip.rotation.x = angle
 			stalk.update()
 		}
-		return { base, bend, web }
+		return { base, bend }
 	}
 	const fingers = [
 		digit(-0.06, 0, -0.036, 0.119, 0.024),
@@ -136,21 +126,40 @@ export function createJarHand(root, own, ballGeometry, ballMaterial) {
 	]
 	const thumb = digit(0.064, 0.01, 0.034, 0.128, 0.028)
 
-	// Scallop the membrane between each pair. The outer corners follow the fingers
-	// even when a catch interrupts the reach, or the whole hand turns over to brace.
-	const membrane = own(makeStyleMaterial('courtShade', { side: THREE.DoubleSide }))
-	const webs = [0, 1].map(() => skin(palm, membrane, 5, [0, 1, 2, 0, 2, 4, 4, 2, 3]))
-	const notch = new THREE.Vector3()
-	function spread(i) {
-		const a = fingers[i],
-			b = fingers[i + 1]
-		notch.lerpVectors(a.web, b.web, 0.5).multiplyScalar(0.76)
-		const sheet = webs[i]
-		const points = [a.base.position, a.web, notch, b.web, b.base.position]
-		for (let j = 0; j < points.length; j++)
-			sheet.positions.setXYZ(j, points[j].x, points[j].y, points[j].z)
-		sheet.update()
+	function flex(p, relax = 0) {
+		const fan = p[7],
+			oppose = p[8]
+		for (let i = 0; i < fingers.length; i++) {
+			const side = i - 1
+			const curl = p[6] + (i === 0 ? 0 : p[8 + i]) - relax
+			const splay = 0.12 + fan * 0.54 - curl * 0.24
+			fingers[i].base.rotation.set(curl * 0.83, -side * splay, side * curl * 0.12, 'ZXY')
+			fingers[i].bend(0.28 + curl * 2.69 + (2 - i) * 0.052)
+		}
+		thumb.base.rotation.set(0.24 + oppose * 1.16, -1.08 - oppose * 0.86, 0, 'YXZ')
+		thumb.bend(0.37 + oppose * 2.13)
 	}
+	return { palm, flex }
+}
+
+export function createJarHand(root, own, ballGeometry, ballMaterial) {
+	const rig = new THREE.Group()
+	// Keep the forearm in front of nearby walls without changing its apparent size.
+	rig.scale.set(-0.44, 0.44, 0.44)
+	root.add(rig)
+	const { palm, flex } = createGlove(own)
+	const arm = new THREE.Group()
+	// Keep the airborne offset above the recorded drawing, including the ball.
+	// Applying it to the saved palm or orb coordinates would double it on replay.
+	const sway = new THREE.Group()
+	rig.add(sway)
+	sway.add(arm, palm)
+	const ink = own(makeStyleMaterial('ink', { flat: true }))
+	const forearm = new THREE.Mesh(
+		own(new THREE.CylinderGeometry(0.089, 0.049, 1, 10).rotateX(Math.PI / 2).translate(0, 0, 0.5)),
+		own(makeStyleMaterial('leafDeep')),
+	)
+	arm.add(forearm)
 	const ball = new THREE.Mesh(ballGeometry, ballMaterial)
 	sway.add(ball)
 
@@ -205,21 +214,9 @@ export function createJarHand(root, own, ballGeometry, ballMaterial) {
 		meeting = new THREE.Vector3(),
 		direction = new THREE.Vector3()
 	function poseFingers(p = pose, relax = 0) {
-		const fan = p[7],
-			oppose = p[8]
-		for (let i = 0; i < fingers.length; i++) {
-			const side = i - 1
-			const curl = p[6] + (i === 0 ? 0 : p[8 + i]) - relax
-			const splay = 0.12 + fan * 0.54 - curl * 0.24
-			fingers[i].base.rotation.set(curl * 0.83, -side * splay, side * curl * 0.12, 'ZXY')
-			fingers[i].bend(0.28 + curl * 2.69 + (2 - i) * 0.052)
-		}
-		thumb.base.rotation.set(0.24 + oppose * 1.16, -1.08 - oppose * 0.86, 0, 'YXZ')
-		thumb.bend(0.37 + oppose * 2.13)
-		spread(0)
-		spread(1)
+		flex(p, relax)
 	}
-	// The middle pad hooks first. Keep the crook for a beat, then let the web open slowly.
+	// The middle pad hooks first. Keep the crook for a beat, then let the glove open slowly.
 	function pull(t) {
 		return THREE.MathUtils.smoothstep(t, 0.06, 0.32) - THREE.MathUtils.smoothstep(t, 0.43, 0.86)
 	}
