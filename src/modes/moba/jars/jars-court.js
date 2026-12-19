@@ -3,7 +3,7 @@ import { floorOutline } from '../lobby-floor.js'
 import { buildMap } from '../map.js'
 import { mapLayout, matchRecipe } from '../maps/all-maps.js'
 import { tune } from '../tune.js'
-import { finaleLevel, towerLevel } from './campaign.js'
+import { towerLevel } from './campaign.js'
 import levels from './jars-levels.json'
 import { createJarSim, freeplay } from './jars-sim.js'
 import T from './jars-tune.js'
@@ -71,35 +71,6 @@ function createMesaTerrain(scene) {
 }
 
 export function jarCourtEncounter(level, ceramic) {
-	if (level === finaleLevel) {
-		// The same balcony, already drawing breath as the causeway appears.
-		const balcony = ceramic.jars.find((jar) => jar.opening?.flight)
-		const [, viaduct, east, west] = ceramic.floors
-		return {
-			title: String(level),
-			seed: ceramic.seed,
-			spawn: { ...ceramic.spawn, pitch: 0.21 },
-			boxes: [],
-			jars: [
-				{ ...balcony, fireAt: 0.24, opening: { range: 32, z: 38, flight: 1.35 } },
-				// The centre sees the gate. The others cover the west flight,
-				// the far side of the red piers and the turn onto the east stair.
-				{ preset: 'tall', x: 0, y: viaduct, z: -3.72, fireAt: 2, opening: { range: 12 } },
-				{ preset: 'big', x: -7.25, y: viaduct, z: -6.4, fireAt: 3.1, opening: { range: 9 } },
-				{ preset: 'small', x: -3.35, y: viaduct, z: -7.6, fireAt: 4.2, opening: { range: 5 } },
-				{ preset: 'tall', x: 6.85, y: viaduct, z: -7.5, fireAt: 5.3, opening: { range: 8 } },
-				// A low throw from the inner shelf, a puffer behind the return,
-				// then the long bill of Botijo through the window on the right.
-				{ preset: 'big', x: 3, y: east, z: 1.45, fireAt: 6.4, opening: { range: 5.7 } },
-				{ preset: 'small', x: 5.6, y: east, z: 6.65, fireAt: 7.5, opening: { range: 5.2 } },
-				{ preset: 'tall', x: 12.35, y: east, z: 7.45, fireAt: 8.6, opening: { range: 7.2 } },
-				// Return fire across the well, over the gate and from the west turn.
-				{ preset: 'tall', x: -2.65, y: west, z: -2.95, fireAt: 9.7, opening: { range: 11 } },
-				{ preset: 'tall', x: -2.05, y: west, z: 12.22, fireAt: 10.8, opening: { range: 7.2 } },
-				{ preset: 'small', x: -7.85, y: west, z: 7.75, fireAt: 11.9, opening: { range: 5.5 } },
-			],
-		}
-	}
 	if (level === towerLevel && ceramic) {
 		const { seed, spawn, jars, boxes, zones } = ceramic
 		return { title: String(level), seed, spawn, jars, boxes, zones }
@@ -111,8 +82,12 @@ export function jarCourtEncounter(level, ceramic) {
 export function jarCourtSimInput(draft, ceramic, range) {
 	const layout = ceramic ? { ...ceramic, zones: [], ...draft } : draft
 	if (!range) return layout
-	// A waves-only draft still gets stationary targets, one at each zone centre.
-	const jars = draft.jars.length ? draft.jars : (draft.zones ?? [])
+	// Keep targets on the upper walk and roof even with the waves switched off.
+	const jars = ceramic?.herons
+		? [...draft.jars, ...(draft.zones ?? [])]
+		: draft.jars.length
+			? draft.jars
+			: (draft.zones ?? [])
 	return { ...layout, range, jars }
 }
 
@@ -133,11 +108,7 @@ export function createJarCourt(
 	scene,
 	{ level, range = false, draft = null, sharedTerrain = null, visible = true },
 ) {
-	const ceramic =
-		level === towerLevel || level === finaleLevel
-			? createTower(level === finaleLevel)
-			: createCourt(level)
-	if (level === finaleLevel) ceramic.herons = true
+	const ceramic = level === towerLevel ? createTower() : createCourt(level)
 	if (ceramic) ceramic.range = range
 	const palette = ceramic ? towerPalette : matchRecipe(T.map).palette
 	const ownsTerrain = !ceramic && !sharedTerrain

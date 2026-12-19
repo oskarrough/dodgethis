@@ -131,54 +131,115 @@
 	display: none;
 }
 
-/* Keep Play in the same slot as Resume, even before the first recorded frame.
-   Only the level and action catch clicks; the empty rule stays out of the way. */
-.jars-dock {
-	position: absolute;
-	inset-inline: 0;
-	margin-inline: auto;
-	bottom: 12px;
-	width: min(680px, calc(100vw - 390px));
-	z-index: 2;
-}
-.jars-hud:not(.replaying) .jars-dock {
-	container-type: inline-size;
-}
-.jars-hud:not(.replaying) .jars-dock .jars-inscription {
-	position: absolute;
-	top: auto;
-	left: 4px;
-	bottom: 59px;
-	translate: none;
-	max-width: calc(100% - 190px);
-	font-size: clamp(21px, 3.7vw, 32px);
-	z-index: 1;
-}
-.jars-dock h1 {
+.jars-inscription h1 {
+	/* Redaction's serifs and the ink stroke extend beyond the glyph advances. */
+	box-sizing: border-box;
+	max-width: min(80vw, 28ch);
+	padding: 0.1em 0.3em;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-/* Pointer capture keeps the vertical fine-scrub gesture on the time rule. */
-.jars-hud:not(.replaying) .jars-dock:has(.dragging) .jars-inscription {
+.jars-inscription[data-action='Play'] {
+	top: auto;
+	bottom: 71px;
+	translate: -50% 0;
+	max-width: calc(100vw - 24px);
+	font-size: clamp(21px, 3.7vw, 32px);
+}
+
+/* Resume belongs to the scene, not to the recording's transport. */
+.jars-inscription[data-action='Resume'] {
+	flex-direction: column;
+	width: max-content;
+	max-width: calc(100vw - 40px);
+	gap: 2px;
+	top: max(25%, 108px);
+	font-size: clamp(28px, min(5vw, 6dvh), 40px);
+}
+.jars-inscription[data-action='Resume'] h1 {
+	font-size: 0.65em;
+}
+.jars-inscription[data-action='Resume'] > span {
+	display: none;
+}
+.jars-inscription[data-action='Resume'] button {
+	--paper: var(--ui-paper);
+	isolation: isolate;
+	position: relative;
+	box-sizing: border-box;
+	width: max-content;
+	max-width: 100%;
+	min-height: 54px;
+	padding: 0.2em 0.95em 0.36em;
+	overflow: visible;
+	color: var(--ui-text);
+	-webkit-text-stroke: 0;
+	rotate: -1deg;
+	filter: drop-shadow(2px 3px 0 #16233a);
+}
+.jars-inscription[data-action='Resume'] button::before,
+.jars-inscription[data-action='Resume'] button::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background: var(--ui-text);
+	clip-path: polygon(
+		1% 6%,
+		28% 2%,
+		64% 5%,
+		99% 1%,
+		98% 56%,
+		100% 96%,
+		74% 94%,
+		31% 99%,
+		0 96%,
+		2% 49%
+	);
+}
+.jars-inscription[data-action='Resume'] button::after {
+	inset: 2px;
+	background: var(--paper);
+}
+.jars-inscription[data-action='Resume'] button:is(:hover, :focus-visible) {
+	--paper: #ffda78;
+	text-decoration: none;
+}
+.jars-inscription[data-action='Resume'] button:focus-visible {
+	outline: 3px solid #fff7e6;
+	outline-offset: 5px;
+}
+.jars-inscription[data-action='Resume'] button:active {
+	translate: 2px 3px;
+	filter: none;
+}
+.jars-hud:is(.camera-dragging, :has(.jars-scrubber.dragging)) [data-action='Resume'] {
 	visibility: hidden;
 }
-@media (max-width: 880px) {
-	.jars-dock {
-		width: min(680px, calc(100vw - 24px));
-		bottom: 70px;
+@media (prefers-reduced-motion: no-preference) {
+	.jars-inscription[data-action='Resume'] {
+		animation: jars-resume-in 180ms ease-out;
+	}
+	.jars-inscription[data-action='Resume'] button:hover {
+		transform: translateY(-2px);
 	}
 }
-@container (min-width: 640px) {
-	.jars-hud:not(.replaying) .jars-dock .jars-inscription {
-		inset-inline: 0;
-		width: max-content;
-		max-width: calc(100% - 380px);
-		margin-inline: auto;
+@keyframes jars-resume-in {
+	from {
+		opacity: 0;
+		transform: translateY(12px);
 	}
 }
-@media (max-width: 510px) {
-	.jars-hud:not(.replaying) .jars-dock .jars-inscription {
-		max-width: calc(100% - 92px);
+@media (max-height: 440px) and (min-width: 560px) {
+	.jars-inscription[data-action='Resume'] {
+		top: 54px;
+	}
+}
+@media (max-height: 350px) and (max-width: 559px) {
+	.jars-inscription[data-action='Resume'] {
+		flex-direction: row;
+		top: 90px;
+		font-size: 24px;
 	}
 }
 .jars-tone {

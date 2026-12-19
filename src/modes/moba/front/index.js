@@ -3,12 +3,12 @@ import { mountImpact } from './impact.js'
 import { tune } from './tune.js'
 import { unitResolver } from './units.js'
 import { playUse } from './sounds.js'
-import { currentLevel, finaleLevel } from '../jars/campaign.js'
+import { currentLevel, towerLevel } from '../jars/campaign.js'
 import { applyTiles, tileControls } from './tiles.js'
 import './front.css'
 
 function homeHtml() {
-	const entries = Array.from({ length: finaleLevel }, (_, i) => {
+	const entries = Array.from({ length: towerLevel }, (_, i) => {
 		const level = i + 1
 		return `<li><button data-court="level=${level}" aria-label="Level ${level}"${level === currentLevel ? ' aria-current="step"' : ''}>${level}</button></li>`
 	})
@@ -17,6 +17,43 @@ function homeHtml() {
 		<div class="front-tools"><button data-court="">Freeplay</button><button data-court="editor">Editor</button></div>
 	</div>
 	<button class="front-other" data-switch>Other games</button>`
+}
+
+// The Moog comes in after eight bars of dodgethis-theme. The two A4s fall on the
+// downbeat and the snare one beat later. Leave the 1–5 shiver's transform alone.
+function trumpet(ball, duration) {
+	const hop = ball.animate(
+		[
+			{ offset: 0, translate: '0 0', scale: '1', rotate: '0deg' },
+			{ offset: 0.12, translate: '0 0.035em', scale: '1.08 0.88', rotate: '-4deg' },
+			{
+				offset: 0.15,
+				translate: '0 -0.02em',
+				scale: '0.94 1.12',
+				rotate: '-6deg',
+				easing: 'ease-out',
+			},
+			{ offset: 0.23, translate: '0 -0.16em', scale: '1', rotate: '5deg', easing: 'ease-in' },
+			{ offset: 0.34, translate: '0 0.02em', scale: '1.06 0.93', rotate: '2deg' },
+			{ offset: 0.42, translate: '0 0', scale: '1', rotate: '0deg' },
+			{ offset: 0.52, translate: '0 0.02em', scale: '1.04 0.93', rotate: '3deg' },
+			{
+				offset: 0.55,
+				translate: '0 -0.01em',
+				scale: '0.96 1.07',
+				rotate: '4deg',
+				easing: 'ease-out',
+			},
+			{ offset: 0.61, translate: '0 -0.09em', scale: '1', rotate: '-4deg', easing: 'ease-in' },
+			{ offset: 0.7, translate: '0 0.012em', scale: '1.04 0.95', rotate: '-3deg' },
+			{ offset: 0.79, translate: '0 0', scale: '1', rotate: '3deg' },
+			{ offset: 0.89, translate: '0 0', scale: '1', rotate: '-1deg' },
+			{ offset: 1, translate: '0 0', scale: '1', rotate: '0deg' },
+		],
+		{ duration: duration * 1000, composite: 'add' },
+	)
+	hop.pause()
+	return hop
 }
 
 // Wait for the matching print, not a frame of bare canvas between the two pages.
@@ -235,6 +272,27 @@ export function mobaFront(
 			activeBackdrop = backdrop
 			const letters = [...el.querySelectorAll('.front-letter')]
 			const ball = el.querySelector('.front-ball')
+			const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+			let hop = null
+			if (!others) {
+				const beat = 60 / 112
+				const breath = 0.375 * beat
+				const duration = 2.5 * beat
+				// Reserve the length of one idle dodge before the breath, even across a loop.
+				const quiet = 0.62
+				run.system('present', () => {
+					const at = reduced.matches ? null : app.audio.musicPosition('theme', breath + quiet)
+					if (at === null || at < 0 || at >= quiet + duration) {
+						hop?.cancel()
+						hop = null
+						return
+					}
+					// Never catch up on a missed downbeat when returning or unmuting.
+					if (!hop && at > quiet + breath) return
+					hop ??= trumpet(ball, duration)
+					hop.currentTime = (at - quiet) * 1000
+				})
+			}
 			let blip = 0
 			const play = (target, name) => {
 				target.classList.remove(name)
@@ -244,6 +302,7 @@ export function mobaFront(
 			const next = () => {
 				blip = setTimeout(
 					() => {
+						if (hop || reduced.matches) return next()
 						if (Math.random() < 0.3) play(ball, 'front-glint')
 						else {
 							const letter = letters[Math.floor(Math.random() * letters.length)]
@@ -256,9 +315,12 @@ export function mobaFront(
 				)
 			}
 			next()
-			run.signal.addEventListener('abort', () => clearTimeout(blip))
+			run.signal.addEventListener('abort', () => {
+				clearTimeout(blip)
+				hop?.cancel()
+			})
 			let pop = null
-			if (options.backdrop && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			if (options.backdrop && !reduced.matches) {
 				if (backdrop.shotName !== 'splash') {
 					backdrop.shot('splash')
 					backdrop.tint(0, tune.shot.splash.time)
@@ -461,7 +523,7 @@ export function mobaFront(
 				if (climbed === count) return
 				if (control === levels[climbed]) climbed++
 				else climbed = control === levels[0] ? 1 : 0
-				if (climbed !== count || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+				if (climbed !== count || reduced.matches) return
 				ball.animate(
 					[
 						{ transform: 'none' },

@@ -14,14 +14,14 @@ const controls = [
 	['←→', 'Turn / scrub'],
 	['Space', 'Jump'],
 	['Shift', 'Dash / fine scrub'],
-	['Esc', 'Pause / back'],
+	['Esc', 'Pause / home'],
 	[', .', 'Step frame'],
 	['[ ]', 'Jump event'],
 	['V', 'Orbit / eyes'],
 	['Drag', 'Left: orbit · right: look'],
 	['Wheel', 'Zoom · middle drag: pan'],
 	['2× click', 'Set orbit centre'],
-	['G', 'Centre on the frog'],
+	['G', 'Centre on Salvia'],
 	['WASD', 'Fly · Shift for speed'],
 	['Q E', 'Fly down / up'],
 	['Space', 'Skip replay'],
@@ -54,11 +54,9 @@ export function createJarHud(
 			</svg>
 		</button>
 		<div class="jars-inscription" hidden></div>
-		<div class="jars-dock">
-			<section class="jars-inscription" hidden>
-				<h1></h1><span aria-hidden="true">→</span><button type="button"></button>
-			</section>
-		</div>
+		<section class="jars-inscription" hidden>
+			<h1></h1><span aria-hidden="true">→</span><button type="button" aria-keyshortcuts="Enter"></button>
+		</section>
 		<div class="jars-tools" hidden>
 		<details class="jars-hint" name="jars-tools">
 			<summary aria-label="Controls" title="Controls"><svg viewBox="0 0 30 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2">
@@ -68,8 +66,10 @@ export function createJarHud(
 		</details></div>`
 	document.body.append(el)
 	signal.addEventListener('abort', () => el.remove(), { once: true })
-	const nav = createCornerNav(el, { label: 'Back to home' })
+	const nav = createCornerNav(el, { label: 'Home' })
 	nav.online.remove()
+	nav.back.title = 'Home (Esc)'
+	nav.back.setAttribute('aria-keyshortcuts', 'Escape')
 	nav.back.hidden = true
 	nav.back.onclick = onBack
 	const pauseBtn = el.querySelector('.jars-pause')
@@ -80,8 +80,7 @@ export function createJarHud(
 		onPause()
 	}
 	const cross = el.querySelector('.jars-cross')
-	const dock = el.querySelector('.jars-dock')
-	const card = dock.querySelector('section')
+	const card = el.querySelector('section.jars-inscription')
 	const completion = el.querySelector('.jars-inscription')
 	const tools = el.querySelector('.jars-tools')
 	function tool(name, label, icon, onclick) {
@@ -113,7 +112,7 @@ export function createJarHud(
 		)
 		practice.setAttribute('aria-pressed', String(range))
 	}
-	const scrubber = createJarScrubber(dock, signal, {
+	const scrubber = createJarScrubber(el, signal, {
 		onToggleCamera,
 	})
 	const hint = el.querySelector('.jars-hint')
@@ -164,6 +163,7 @@ export function createJarHud(
 			aim,
 			completed,
 			inspecting,
+			cameraDragging,
 			title,
 			action,
 			replay,
@@ -182,7 +182,7 @@ export function createJarHud(
 				if (v) edit?.removeAttribute('aria-keyshortcuts')
 				else edit?.setAttribute('aria-keyshortcuts', 'E')
 			})
-			set('card', !!action, (visible) => (card.hidden = !visible))
+			set('cameraDragging', cameraDragging, (v) => el.classList.toggle('camera-dragging', v))
 			set('waiting', waiting, (waiting) => {
 				nav.back.hidden = tools.hidden = !waiting
 				if (!waiting) hint.open = false
@@ -195,7 +195,11 @@ export function createJarHud(
 			set('replay', replay, (v) => el.classList.toggle('replaying', v))
 			const label = !replay && /^\d+$/.test(title) ? `Level ${title}` : title
 			set('title', label, (text) => (card.querySelector('h1').textContent = text ?? ''))
-			set('action', action, (text) => (button.textContent = text ?? ''))
+			set('action', action, (text) => {
+				card.hidden = !text
+				card.dataset.action = text ?? ''
+				button.textContent = text ?? ''
+			})
 		},
 	}
 }

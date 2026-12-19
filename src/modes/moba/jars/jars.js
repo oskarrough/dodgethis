@@ -10,8 +10,7 @@ import { createJarCamera } from './jars-camera.js'
 import { createJarHud } from './jars-hud.js'
 import { createJarSounds } from './jars-sounds.js'
 import T from './jars-tune.js'
-import levels from './jars-levels.json'
-import { finaleLevel, rememberLevel, towerLevel } from './campaign.js'
+import { campaignLevel, rememberLevel, towerLevel } from './campaign.js'
 import { openJarEditor } from './jars-editor.js'
 
 // ?mode=jars opens freeplay; &level=1 starts the first puzzle.
@@ -46,12 +45,11 @@ export function jarsMode(app, map) {
 		scheme: 'direct',
 		start(run, { options }) {
 			const params = new URLSearchParams(location.search)
-			const requested = params.has('tower') ? towerLevel : Number(params.get('level'))
-			let level =
-				options.level ??
-				(levels[requested - 1] || requested === towerLevel || requested === finaleLevel
-					? requested
-					: 0)
+			const requested =
+				options.level ?? (params.has('tower') ? towerLevel : Number(params.get('level')))
+			let level = campaignLevel(requested)
+			// Old tower links can reopen their own edits without replacing the other draft.
+			let draftKey = level ? requested : 0
 			const range = params.has('range')
 			function toggleRange() {
 				// Use a fresh run in both directions: targets, marks and the held ball all belong to it.
@@ -59,7 +57,7 @@ export function jarsMode(app, map) {
 				if (range) url.searchParams.delete('range')
 				else url.searchParams.set('range', '')
 				history.replaceState(history.state, '', url)
-				app.modes.start('jars', { options: { level, draft: encounter } })
+				app.modes.start('jars', { options: { level: draftKey, draft: encounter } })
 			}
 			map?.dispose()
 			restyle()
@@ -190,7 +188,7 @@ export function jarsMode(app, map) {
 						timeline,
 						replay ? replayTime : timeline.end,
 						replay ? replayEnd : timeline.end,
-						replay ? 'End' : 'Live',
+						replay,
 					)
 				}
 				active = false
@@ -235,7 +233,7 @@ export function jarsMode(app, map) {
 					snappers: undefined,
 				}
 				const walk = createJarSim(cleared, obstacles, onFloor)
-				const nextLevel = level === finaleLevel ? null : level + 1
+				const nextLevel = level === towerLevel ? null : level + 1
 				const prepared =
 					nextLevel === null
 						? null
@@ -316,6 +314,7 @@ export function jarsMode(app, map) {
 				portal = null
 				court.dispose({ keepTerrain })
 				mountCourt(prepared)
+				draftKey = level
 				encounter = court.encounter
 				if (level && !range) rememberLevel(level)
 				sim = court.sim
@@ -349,6 +348,7 @@ export function jarsMode(app, map) {
 				closeEditor = openJarEditor({
 					onHome,
 					level,
+					draftKey,
 					encounter,
 					tower: ceramic,
 					obstacles,
@@ -422,7 +422,7 @@ export function jarsMode(app, map) {
 				turn += Math.abs(angle)
 			}
 			// Escape can also cause pointerlockchange. Only a distinct press with
-			// Back already on screen can leave, never the unlock notification.
+			// Home already on screen can leave, never the unlock notification.
 			window.addEventListener(
 				'keydown',
 				(e) => {
@@ -853,6 +853,7 @@ export function jarsMode(app, map) {
 				hud.update({
 					completed: winning ? `Level ${level} · ${sim.endedAt.toFixed(1)} s` : null,
 					inspecting,
+					cameraDragging: rig.dragging,
 					title,
 					action,
 					knocked: camera.lockedPov && !!frame.knock,

@@ -93,6 +93,19 @@ export function syncMusic() {
 	)
 }
 
+// Seconds into the audible loop (negative during the intro), or null while quiet.
+export function musicPosition(scene, lookahead = 0) {
+	if (
+		!music ||
+		ctx.state !== 'running' ||
+		!volumes.music ||
+		!tune.output.volume ||
+		!buses.music.gain.value
+	)
+		return null
+	return music.position(scene, lookahead)
+}
+
 export function setMusicScene(scene) {
 	if (scene !== 'paused') sceneBeforePause = scene
 	musicScene = scene

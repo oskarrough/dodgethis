@@ -7,7 +7,7 @@ import './jars-scrubber.css'
 // - Pulling upward (or holding Shift) unfurls a cylindrical vernier drum whose tick spacing stretches
 //   continuously down to 1/32x, rolling 1:1 under your finger without jumping on entry or release.
 // - Magnetic impact detents in fine gear, flywheel inertia on a flick,
-//   1x / 1/4x hands-free preview, and a direct toggle between Kappa's eyes and independent 3D camera.
+//   1x / 1/4x hands-free preview, and a direct toggle between Salvia's eyes and independent 3D camera.
 
 const INK = '#26445f'
 const MUTED = '#5f7897'
@@ -31,9 +31,10 @@ function gearLabel(gear) {
 	return '1⁄32×'
 }
 
-function formatTime(t, gear) {
-	const digits = gear <= 0.14 ? 3 : gear <= 0.58 ? 2 : 1
-	return `${Math.max(0, t).toFixed(t < 0.1 ? 3 : digits)} s`
+// A short recording reads as “28 / 28 ms”, not a pair of near-zero decimals.
+function timeReadout(t, end) {
+	if (end < 1) return `${Math.round(t * 1000)} / ${Math.round(end * 1000)} ms`
+	return `${t.toFixed(1)} / ${end.toFixed(1)} s`
 }
 
 export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
@@ -42,29 +43,30 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 	root.setAttribute('aria-label', 'Time scrubber')
 	root.hidden = true
 	root.innerHTML = `
-		<i class="jars-tone" aria-hidden="true"></i>
 		<div class="jars-scrub-row">
-			<button type="button" class="jars-scrub-play" data-quiet aria-label="Preview recording" title="Preview recording">
-				<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"></svg>
-			</button>
-			<button type="button" class="jars-scrub-speed" data-quiet aria-label="Preview speed" title="Toggle slow-motion preview">1×</button>
 			<div class="jars-scrub-stage">
 				<small class="jars-scrub-hint">Pull up for finer control</small>
 				<canvas class="jars-scrub-canvas" tabindex="0" role="slider" aria-label="Fight time" title="Drag up for finer control"></canvas>
 				<div class="jars-scrub-loupe" aria-hidden="true">
-					<span class="jars-scrub-now">0.0 s</span>
-					<span class="jars-scrub-delta"></span>
+					<span class="jars-scrub-now"></span>
 					<span class="jars-scrub-gear" hidden></span>
 				</div>
 			</div>
-			<button type="button" class="jars-scrub-cam" data-quiet aria-label="Independent 3D camera (V)" title="Toggle Kappa POV / Free 3D camera (V)" aria-pressed="false">
+			<div class="jars-scrub-clock">
+				<span class="jars-scrub-time" aria-hidden="true"></span>
+				<button type="button" class="jars-scrub-end" data-quiet hidden>
+					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5">
+						<path d="M3 12h12m-5-6 6 6-6 6M21 5v14"/>
+					</svg>
+				</button>
+			</div>
+			<button type="button" class="jars-scrub-play" data-quiet>Preview</button>
+			<button type="button" class="jars-scrub-speed" data-quiet aria-label="Preview speed" title="Toggle slow-motion preview">1×</button>
+			<button type="button" class="jars-scrub-cam" data-quiet aria-label="Independent 3D camera (V)" title="Toggle Salvia POV / Free 3D camera (V)" aria-pressed="false">
 				<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 					<path d="M2 12s3.8-6 10-6 10 6 10 6-3.8 6-10 6-10-6-10-6Z"/>
 					<circle cx="12" cy="12" r="3"/>
 				</svg>
-			</button>
-			<button type="button" class="jars-scrub-live" data-quiet aria-label="Jump to live moment" title="Return to live edge" aria-current="true">
-				<i aria-hidden="true"></i><span>LIVE</span>
 			</button>
 		</div>`
 	parent.append(root)
@@ -80,25 +82,17 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 		root.addEventListener(type, (e) => e.stopPropagation(), { signal })
 
 	const playBtn = root.querySelector('.jars-scrub-play')
-	const playSvg = playBtn.querySelector('svg')
 	const speedBtn = root.querySelector('.jars-scrub-speed')
 	const camBtn = root.querySelector('.jars-scrub-cam')
-	const liveBtn = root.querySelector('.jars-scrub-live')
+	const endBtn = root.querySelector('.jars-scrub-end')
+	const readout = root.querySelector('.jars-scrub-time')
 	const stage = root.querySelector('.jars-scrub-stage')
 	const canvas = root.querySelector('.jars-scrub-canvas')
 	const loupeNow = root.querySelector('.jars-scrub-now')
-	const loupeDelta = root.querySelector('.jars-scrub-delta')
 	const loupeGear = root.querySelector('.jars-scrub-gear')
 	const ctx = canvas.getContext('2d')
 
-	const PLAY_PATH = '<path d="M6 4.5L19 12L6 19.5Z"/>'
-	const PAUSE_PATH =
-		'<rect x="5.5" y="4.5" width="4.2" height="15" rx="1"/><rect x="14.3" y="4.5" width="4.2" height="15" rx="1"/>'
-	playSvg.innerHTML = PLAY_PATH
-
 	let timeline = null
-	let edgeName = 'Live'
-
 	let markers = []
 	let currentT = 0
 	let rawT = 0
@@ -129,7 +123,10 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 	signal.addEventListener('abort', unwatch, { once: true })
 
 	let cssW = 0,
-		cssH = 86,
+		cssH = 0,
+		faceH = 0,
+		laneH = 0,
+		trackPad = 0,
 		dpr = 1
 	function measure() {
 		const rect = canvas.getBoundingClientRect()
@@ -139,6 +136,9 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 			return
 		cssW = rect.width
 		cssH = rect.height
+		faceH = stage.getBoundingClientRect().height
+		laneH = clamp(Math.round(faceH * 0.26), 20, 34)
+		trackPad = Math.round(laneH * 0.55) + 5
 		dpr = nextDpr
 		canvas.width = Math.round(cssW * dpr)
 		canvas.height = Math.round(cssH * dpr)
@@ -149,7 +149,6 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 	ro.observe(stage)
 	signal.addEventListener('abort', () => ro.disconnect(), { once: true })
 
-	const trackPad = 12
 	const trackWidth = () => Math.max(40, cssW - trackPad * 2)
 	const xForTime = (t) => {
 		const span = Math.max(1e-4, endT - startT)
@@ -193,9 +192,7 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 	function setPreviewPlaying(on) {
 		if (previewPlaying === on) return
 		previewPlaying = on
-		playSvg.innerHTML = on ? PAUSE_PATH : PLAY_PATH
-		playBtn.setAttribute('aria-pressed', String(on))
-		playBtn.title = on ? 'Pause preview' : 'Preview recording'
+		playBtn.textContent = on ? 'Pause preview' : 'Preview'
 		root.classList.toggle('previewing', on)
 		dirty = true
 	}
@@ -221,9 +218,10 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 		onToggleCamera?.()
 	}
 
-	liveBtn.onclick = () => {
+	endBtn.onclick = () => {
 		setPreviewPlaying(false)
 		velocity = 0
+		gear = 1
 		springTarget = endT
 	}
 
@@ -241,7 +239,7 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 			const rect = canvas.getBoundingClientRect()
 			const localX = e.clientX - rect.left
 			const thumbX = xForTime(currentT)
-			const grabbedThumb = Math.abs(localX - thumbX) <= 22
+			const grabbedThumb = rect.bottom - e.clientY <= laneH + 12 && Math.abs(localX - thumbX) <= 22
 			if (!grabbedThumb) {
 				rawT = timeForX(localX)
 
@@ -255,7 +253,8 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 				grabOffset: grabbedThumb ? thumbX - localX : 0,
 				lastX: e.clientX,
 				lastMoveAt: performance.now(),
-				trackCenterY: rect.bottom - 22,
+				// A press anywhere in the graph starts in coarse gear.
+				startY: e.clientY,
 				fineEngaged: e.shiftKey,
 			}
 			gear = e.shiftKey ? 0.16 : 1
@@ -285,8 +284,8 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 			drag.lastMoveAt = now
 
 			// Vertical distance pulled away from the track groove (upward into the court, or downward, or Shift).
-			const upPull = Math.max(0, drag.trackCenterY - e.clientY)
-			const downPull = Math.max(0, e.clientY - (drag.trackCenterY + 26))
+			const upPull = Math.max(0, drag.startY - e.clientY)
+			const downPull = Math.max(0, e.clientY - (drag.startY + 26))
 			const lift = Math.max(upPull, downPull) + (e.shiftKey ? 105 : 0)
 			const pull = Math.max(0, lift - T.time.fineStart)
 			gear = pull <= 0 ? 1 : Math.max(T.time.minGear, 1 / (1 + (pull / T.time.fineScale) ** 1.65))
@@ -368,7 +367,7 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 	// - `,` / `.` : exact 1/60 s frame step (Shift: 1/240 s micro-step)
 	// - `←` / `→` : tap steps 1/30 s, hold shuttles smoothly
 	// - `[` / `]` : jump between recorded fight events
-	// - `V`       : toggle Kappa POV / Free 3D camera
+	// - `V`       : toggle Salvia POV / Free 3D camera
 	window.addEventListener(
 		'keydown',
 		(e) => {
@@ -580,12 +579,12 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 		const w = trackWidth()
 		const left = trackPad
 		const right = left + w
-		const grooveH = 20
-		const grooveY = cssH - 28
-		const grooveMidY = grooveY + grooveH / 2
+		const grooveY = cssH - faceH + 2
+		const grooveH = faceH - 6 - laneH
+		const laneY = grooveY + grooveH + laneH / 2
 		const needleX = xForTime(currentT)
 
-		// 1. Unfurled Cylindrical Vernier Drum (when pulling upward for fine-seeking)
+		// Pulling up unfolds the fine scale above the main graph.
 		if (fineVisual > 0.015) {
 			const fv = fineVisual
 			const drumW = Math.min(w, Math.max(180, w * 0.88))
@@ -708,55 +707,53 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 			g.restore()
 		}
 
-		// 2. Main Inlaid Timeline Groove
+		// The whole window scrubs. Keep the graduations and event rail off the speed trace.
 		g.save()
-		roundRectPath(g, left, grooveY, w, grooveH, 6)
+		roundRectPath(g, 1, grooveY, cssW - 2, faceH - 4, 6)
 		g.fillStyle = CREAM
 		g.fill()
 		g.clip()
+		g.fillStyle = '#fff0cc'
+		g.fillRect(0, grooveY, needleX, grooveH)
+		g.fillStyle = 'rgba(38, 68, 95, 0.1)'
+		g.fillRect(0, grooveY, cssW, 3)
 
-		// Warm wash fill up to `currentT`
-		g.fillStyle = WASH
-		g.fillRect(left, grooveY, Math.max(0, needleX - left), grooveH)
-
-		// Subtle recessed top lip inside the groove
-		g.fillStyle = 'rgba(38, 68, 95, 0.08)'
-		g.fillRect(left, grooveY, w, 2.5)
-
-		profile ??= speedProfile(grooveY, grooveH)
-		g.save()
-		g.fillStyle = g.strokeStyle = INK
-		g.globalAlpha = 0.12
-		g.fill(profile.wash)
-		g.globalAlpha = 0.45
-		g.lineJoin = 'round'
-		g.lineWidth = 1.25
-		g.stroke(profile.line)
-		g.restore()
-
-		// Ruled time graduations along the groove floor
-		const pxPerSecMain = w / span
-		const mainSteps = [0.2, 0.5, 1, 2, 5, 10, 15, 30]
-		const tickStep = mainSteps.find((s) => s * pxPerSecMain >= 12) ?? 30
-		const majorMult = tickStep < 1 ? Math.round(1 / tickStep) : 5
-		const firstMain = Math.ceil(startT / tickStep) * tickStep
-		g.strokeStyle = INK
-		for (let t = firstMain; t <= endT + 1e-7; t += tickStep) {
-			const tx = xForTime(t)
-			const isMajor = Math.round(t / tickStep) % majorMult === 0
-			g.globalAlpha = isMajor ? 0.48 : 0.22
-			g.lineWidth = isMajor ? 1.3 : 1
-			g.beginPath()
-			g.moveTo(tx, grooveY + grooveH)
-			g.lineTo(tx, grooveY + grooveH - (isMajor ? 6.5 : 3.5))
-			g.stroke()
+		// Keep ticks at least six pixels apart, even on a sub-second recording.
+		const step = (span * 6) / w
+		const decade = 10 ** Math.floor(Math.log10(step))
+		const tick = [1, 2, 5, 10].find((n) => n * decade >= step) * decade
+		const rulerH = Math.round(faceH * 0.12)
+		g.fillStyle = INK
+		for (let i = Math.ceil(startT / tick); i * tick <= endT + 1e-8; i++) {
+			const major = i % 10 === 0
+			const size = major ? 1 : i % 5 === 0 ? 0.72 : 0.4
+			g.globalAlpha = major ? 0.9 : 0.52
+			g.fillRect(
+				Math.round(xForTime(i * tick)),
+				grooveY + 2,
+				major ? 2 : 1,
+				Math.round(size * rulerH),
+			)
 		}
-		g.restore()
-
-		// Groove ink border
-		roundRectPath(g, left, grooveY, w, grooveH, 6)
+		g.globalAlpha = 1
+		profile ??= speedProfile(grooveY + rulerH + 2, grooveH - rulerH - 2)
+		g.fillStyle = 'rgba(38, 68, 95, 0.22)'
+		g.fill(profile.wash)
 		g.strokeStyle = INK
-		g.lineWidth = 1.5
+		g.lineJoin = 'round'
+		g.lineWidth = clamp(faceH / 42, 1.8, 2.8)
+		g.stroke(profile.line)
+
+		g.fillStyle = PAPER
+		g.fillRect(0, grooveY + grooveH, cssW, laneH + 2)
+		g.fillStyle = 'rgba(38, 68, 95, 0.3)'
+		g.fillRect(0, grooveY + grooveH, cssW, 1)
+		g.fillStyle = INK
+		g.fillRect(left, laneY - 1, w, 2)
+		g.restore()
+		roundRectPath(g, 1, grooveY, cssW - 2, faceH - 4, 6)
+		g.strokeStyle = INK
+		g.lineWidth = 1.75
 		g.stroke()
 
 		// Hover preview hairline
@@ -773,7 +770,6 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 			g.restore()
 		}
 
-		// 3. Inlaid Fight Event Gems along the Groove
 		// Draw subtle events first, major impacts on top so shatters and catches always read cleanly.
 		for (const pass of [0, 1]) {
 			for (const m of markers) {
@@ -786,91 +782,82 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 				if ((pass === 1) !== major) continue
 				if (m.t < startT || m.t > endT) continue
 				const mx = xForTime(m.t)
-				drawMarkerGem(g, m.kind, mx, grooveMidY, 0.88, !!m.precision)
+				drawMarkerGem(g, m.kind, mx, laneY, laneH / 21, !!m.precision)
 			}
 		}
 
-		// 4. Physical Gnomon Thumb / Playhead Needle
-		const pressed = !!drag
-		const thumbW = 13
-		const thumbH = 28
-		const thumbX = needleX - thumbW / 2
-		const thumbY = grooveMidY - thumbH / 2 + (pressed ? 1 : 0)
-
-		// Offset physical shadow under the thumb
-		if (!pressed) {
-			roundRectPath(g, thumbX + 1.5, thumbY + 2, thumbW, thumbH, 4)
-			g.fillStyle = INK
-			g.fill()
-		}
-
-		// Thumb body (warm Ball gold when at live or dragging, paper-cream otherwise)
-		const atLive = endT - currentT < 0.0001
-		roundRectPath(g, thumbX, thumbY, thumbW, thumbH, 4)
-		g.fillStyle = pressed || atLive ? GOLD : PAPER
-		g.fill()
-		g.strokeStyle = INK
-		g.lineWidth = 1.6
+		// A hairline gives the exact time without hiding the trace behind a wide handle.
+		g.beginPath()
+		g.moveTo(needleX, grooveY + 1)
+		g.lineTo(needleX, laneY)
+		g.strokeStyle = CREAM
+		g.lineWidth = 4
 		g.stroke()
-
-		// 3 knurled grip grooves cut into the thumb face
 		g.strokeStyle = INK
-		g.lineWidth = 1.15
-		g.globalAlpha = 0.72
-		for (const dy of [-4, 0, 4]) {
-			g.beginPath()
-			g.moveTo(needleX - 3.2, grooveMidY + dy + (pressed ? 1 : 0))
-			g.lineTo(needleX + 3.2, grooveMidY + dy + (pressed ? 1 : 0))
-			g.stroke()
-		}
-		g.globalAlpha = 1
+		g.lineWidth = 1.8
+		g.stroke()
+		g.beginPath()
+		g.moveTo(needleX - 5, grooveY)
+		g.lineTo(needleX + 5, grooveY)
+		g.lineTo(needleX, grooveY + 7)
+		g.closePath()
+		g.fillStyle = INK
+		g.fill()
 
-		// Subtle upward pull-chevron cue when idle or dragging coarsely
-		if (fineVisual < 0.35) {
-			g.save()
-			g.globalAlpha = (1 - fineVisual / 0.35) * (pressed ? 0.85 : 0.45)
-			g.strokeStyle = INK
-			g.lineWidth = 1.5
-			g.lineCap = 'round'
-			g.lineJoin = 'round'
-			const cy = thumbY - 5.5
-			g.beginPath()
-			g.moveTo(needleX - 3.6, cy + 2.2)
-			g.lineTo(needleX, cy - 1.2)
-			g.lineTo(needleX + 3.6, cy + 2.2)
-			g.stroke()
-			g.restore()
+		const thumbW = 2 * trackPad - 6
+		const thumbX = needleX - thumbW / 2
+		const thumbY = laneY - laneH / 2 - (drag ? 0 : 2)
+		roundRectPath(g, thumbX, thumbY + (drag ? 0 : 2), thumbW, laneH, 5)
+		g.fillStyle = INK
+		g.fill()
+		roundRectPath(g, thumbX, thumbY, thumbW, laneH, 5)
+		g.fillStyle = GOLD
+		g.fill()
+		g.lineWidth = 2
+		g.stroke()
+		g.fillStyle = '#fff2ac'
+		g.fillRect(thumbX + 4, thumbY + 2, thumbW - 8, 2)
+		g.fillStyle = '#df952d'
+		g.fillRect(thumbX + 3, thumbY + laneH - 4, thumbW - 6, 2)
+		for (let i = -1; i <= 1; i++) {
+			const x = needleX + i * Math.round(thumbW / 5)
+			g.fillStyle = '#fff2ac'
+			g.fillRect(x, thumbY + 6, 2, laneH - 11)
+			g.fillStyle = INK
+			g.fillRect(x - 1.5, thumbY + 5, 2, laneH - 11)
 		}
-
 		g.restore()
 
 		// Update floating Loupe readout position & numbers
-		const loupePct = clamp(needleX, 46, Math.max(46, cssW - 46))
+		const loupePct = clamp(needleX, 72, Math.max(72, cssW - 72))
 		stage.style.setProperty('--loupe-x', `${loupePct.toFixed(1)}px`)
 		stage.style.setProperty('--loupe-lift', `${(8 + fineVisual * 34).toFixed(1)}px`)
+		const time = timeReadout(currentT, endT)
 		canvas.setAttribute('aria-valuenow', currentT.toFixed(3))
-		loupeNow.textContent = formatTime(currentT, gear)
-		const behind = endT - currentT
-		loupeDelta.textContent =
-			behind < 0.0001 ? edgeName : `-${formatTime(behind, gear > 0.5 ? 1 : gear)}`
+		canvas.setAttribute('aria-valuetext', time)
+		readout.textContent = time
+		endBtn.hidden = endT - currentT < 0.0001
+		loupeNow.textContent =
+			currentT < 1
+				? `${Math.round(currentT * 1000)} ms`
+				: `${currentT.toFixed(gear <= 0.14 ? 3 : 2)} s`
 		const gl = gearLabel(gear)
 		loupeGear.hidden = !gl
 		if (gl) loupeGear.textContent = gl
 	}
 
-	function open(source, time, end, label) {
+	function open(source, time, end, replay) {
 		timeline = source
 		startT = source.start
 		endT = end
 		currentT = rawT = time
-		edgeName = label
 		markers = source.timelineMarkers()
 		profile = null
 		canvas.setAttribute('aria-valuemin', startT.toFixed(3))
 		canvas.setAttribute('aria-valuemax', endT.toFixed(3))
-		liveBtn.querySelector('span').textContent = label
-		liveBtn.title = `Return to ${label.toLowerCase()}`
-		liveBtn.setAttribute('aria-label', liveBtn.title)
+		endBtn.title = replay ? 'Jump to end of replay' : 'Return to pause point'
+		endBtn.setAttribute('aria-label', endBtn.title)
+		endBtn.hidden = end - time < 0.0001
 		visible = true
 		root.hidden = false
 		measure()
@@ -921,7 +908,7 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 			}
 		}
 
-		// Smooth spring glide (LIVE button or `[` / `]` event jump)
+		// Smooth spring glide to the end or an event, never a request to resume.
 		if (springTarget !== null && !drag) {
 			const diff = springTarget - currentT
 			if (Math.abs(diff) < 0.004) {
@@ -958,10 +945,7 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 			dirty = true
 		}
 
-		const atLive = endT - currentT < 0.0001
-		liveBtn.setAttribute('aria-current', String(atLive))
 		camBtn.setAttribute('aria-pressed', String(cameraDetached))
-		root.classList.toggle('scrubbed', !atLive || cameraDetached)
 
 		if (dirty) paintCanvas()
 		return currentT

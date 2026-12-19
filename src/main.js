@@ -186,7 +186,8 @@ try {
 			app.modes.start('moba-replay', { options: { replay } })
 			return
 		}
-		if (query.get('mode') === 'jars') {
+		const oldTower = url.pathname === '/' && !query.has('mode') && query.get('level') === '12'
+		if (query.get('mode') === 'jars' || oldTower) {
 			if (booting) ensureFrontStub()
 			await ensureJars()
 			if (token !== navToken || app.modes.active === 'jars') return

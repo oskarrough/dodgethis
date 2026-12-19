@@ -126,7 +126,7 @@ const ochre = 'biscuit',
 	dark = 'umber'
 
 // A single stair winds clockwise around Heltborg's light well.
-export function createTower(finale = false) {
+export function createTower() {
 	const { block, dome, vault, backdrop, geometry } = clayWorld()
 	// The slate lip carries the west tower's splayed foot. The causeway meets it at z = 12.
 	block('slate', 0, 0, 24, 24, -11, 0, 0.22)
@@ -238,27 +238,25 @@ export function createTower(finale = false) {
 		lights: [-1, 0, 1].map((x) => [x, 27.8, 0.27, 28.9, 0.3]),
 	})
 
-	if (finale) {
-		// East flight: an inner shelf on the biscuit jamb, and a detached
-		// watch post looking back through the narrow porcelain window.
-		const east = 2 * tier,
-			west = 3 * tier
-		block(ochre, 4.38, 4.08, 1.55, 1.1, east - 1.65, east - 0.78)
-		block(red, 3.94, 3.36, 1.95, 2.5, east - 0.86, east - 0.38)
-		block(pale, 3.23, 2.22, 3.18, 3.94, east - 0.45, east, 0.08)
-		block(red, 12.55, 7.45, 1.62, 1.88, -8, east - 0.8)
-		block(ochre, 12.46, 7.45, 2.12, 2.32, east - 0.95, east - 0.34)
-		block(white, 12.35, 7.45, 2.7, 2.72, east - 0.4, east, 0.08)
+	// East flight: an inner shelf on the biscuit jamb, and a detached
+	// watch post looking back through the narrow porcelain window.
+	const east = 2 * tier,
+		west = 3 * tier
+	block(ochre, 4.38, 4.08, 1.55, 1.1, east - 1.65, east - 0.78)
+	block(red, 3.94, 3.36, 1.95, 2.5, east - 0.86, east - 0.38)
+	block(pale, 3.23, 2.22, 3.18, 3.94, east - 0.45, east, 0.08)
+	block(red, 12.55, 7.45, 1.62, 1.88, -8, east - 0.8)
+	block(ochre, 12.46, 7.45, 2.12, 2.32, east - 0.95, east - 0.34)
+	block(white, 12.35, 7.45, 2.7, 2.72, east - 0.4, east, 0.08)
 
-		// The high bridge is watched along two diagonals. Carry the north
-		// perch off the red arcade and the south one out over the gate.
-		block(red, -2.22, -5.42, 1.4, 1.8, west - 1.7, west - 0.83)
-		block(ochre, -2.52, -4.55, 1.84, 2.78, west - 0.92, west - 0.34)
-		block(celadon, -2.65, -3.68, 2.56, 4, west - 0.42, west, 0.08)
-		block(celadon, -2.05, 11.12, 1.65, 1.72, west - 1.31, west - 0.66)
-		block(red, -2.05, 11.63, 2.04, 2.04, west - 0.77, west - 0.34)
-		block(pale, -2.05, 12.05, 2.66, 3.08, west - 0.42, west, 0.08)
-	}
+	// The high bridge is watched along two diagonals. Carry the north
+	// perch off the red arcade and the south one out over the gate.
+	block(red, -2.22, -5.42, 1.4, 1.8, west - 1.7, west - 0.83)
+	block(ochre, -2.52, -4.55, 1.84, 2.78, west - 0.92, west - 0.34)
+	block(celadon, -2.65, -3.68, 2.56, 4, west - 0.42, west, 0.08)
+	block(celadon, -2.05, 11.12, 1.65, 1.72, west - 1.31, west - 0.66)
+	block(red, -2.05, 11.63, 2.04, 2.04, west - 0.77, west - 0.34)
+	block(pale, -2.05, 12.05, 2.66, 3.08, west - 0.42, west, 0.08)
 
 	// A second family beyond the walkable plinth, across a deep slot of sky.
 	backdrop()
@@ -275,23 +273,37 @@ export function createTower(finale = false) {
 
 	return {
 		seed: 319,
-		spawn: { x: 0, z: 34, pitch: 0.35 },
+		herons: true,
+		spawn: { x: 0, z: 34, pitch: 0.21 },
 		boxes: [],
 		jars: [
-			// Botijo's first low drive clears both arches and meets a walker on the causeway.
-			{ preset: 'tall', x: 0, y: tier, z: -3.72, fireAt: 0.8, opening: { range: 30 } },
-			// Tinaja leads the first stretch of the causeway, before Botijo's drive.
+			// Only the balcony has a shot at the approach through the flock.
 			{
 				preset: 'big',
 				x: 6.3,
-				y: 2 * tier,
+				y: east,
 				z: 11.95,
-				fireAt: 0.9,
-				opening: { z: 31, range: 29, flight: 1.35 },
+				fireAt: 0.24,
+				opening: { range: 32, z: 38, flight: 1.35 },
 			},
-			{ preset: 'small', x: -6.75, y: 3 * tier, z: 7.23, fireAt: 1.6 },
-			{ preset: 'small', x: 6.75, y: span, z: -3.75, fireAt: 7.5 },
-			{ preset: 'big', x: 6.95, y: gallery, z: 7.6, fireAt: 9 },
+			// The centre sees the gate. The others cover the west flight,
+			// the far side of the red piers and the turn onto the east stair.
+			{ preset: 'tall', x: 0, y: tier, z: -3.72, fireAt: 2, opening: { range: 12 } },
+			{ preset: 'big', x: -7.25, y: tier, z: -6.4, fireAt: 3.1, opening: { range: 9 } },
+			{ preset: 'small', x: -3.35, y: tier, z: -7.6, fireAt: 4.2, opening: { range: 5 } },
+			{ preset: 'tall', x: 6.85, y: tier, z: -7.5, fireAt: 5.3, opening: { range: 8 } },
+			// A low throw from the inner shelf, a puffer behind the return,
+			// then the long bill of Botijo through the window on the right.
+			{ preset: 'big', x: 3, y: east, z: 1.45, fireAt: 6.4, opening: { range: 5.7 } },
+			{ preset: 'small', x: 5.6, y: east, z: 6.65, fireAt: 7.5, opening: { range: 5.2 } },
+			{ preset: 'tall', x: 12.35, y: east, z: 7.45, fireAt: 8.6, opening: { range: 7.2 } },
+			// Return fire across the well, over the gate and from the west turn.
+			{ preset: 'tall', x: -2.65, y: west, z: -2.95, fireAt: 9.7, opening: { range: 11 } },
+			{ preset: 'tall', x: -2.05, y: west, z: 12.22, fireAt: 10.8, opening: { range: 7.2 } },
+			{ preset: 'small', x: -7.85, y: west, z: 7.75, fireAt: 11.9, opening: { range: 5.5 } },
+			// Above the bridge the gallery and eastern end of the span are occupied.
+			{ preset: 'small', x: 6.75, y: span, z: -3.75, fireAt: 7.5, opening: { range: 10 } },
+			{ preset: 'big', x: 6.95, y: gallery, z: 7.6, fireAt: 9, opening: { range: 10 } },
 		],
 		zones: [
 			{

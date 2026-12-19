@@ -206,6 +206,15 @@ export function createMusic(
 		tick()
 	}
 	return {
+		// The scheduler's cue runs ahead. Read the output clock instead, relative to the first loop.
+		position(forScene, lookahead = 0) {
+			if (!song || scene !== forScene) return null
+			const { intro, loop } = song.song
+			if (!loop.dur) return null
+			const now = context.getOutputTimestamp?.().contextTime ?? context.currentTime
+			const elapsed = now + lookahead - song.start - intro.dur
+			return elapsed < 0 ? elapsed : elapsed % loop.dur
+		},
 		refreshVolume() {
 			if (wind) wind.gain.gain.setValueAtTime(0.055 * volume(), context.currentTime)
 			if (jukebox) jukebox.level.gain.setValueAtTime(SONG_LEVEL * volume(), context.currentTime)
