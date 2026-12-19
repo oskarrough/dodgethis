@@ -32,10 +32,10 @@ const brace = [
 	[0.62, [0.155, -0.332, -0.655, -0.09, 1.1, 2.86, 0.04, 0.72, 0.12]],
 	[0.82, [0.193, -0.387, -0.65, -0.1, 1.17, 2.91, 0.12, 0.55, 0.19]],
 ]
-const seat = new THREE.Vector3(0, 0.087, -0.009)
+const ballScale = 0.275
+const seat = new THREE.Vector3(0, 0.0276 + T.heldRadius * ballScale, -0.009)
 const elbow = new THREE.Vector3(0.54, -0.6, -0.38)
 const axis = new THREE.Vector3(0, 0, 1)
-const ballScale = 0.275
 
 // The traveller wears the same glove in both cameras. The rig reflects this
 // drawing for the left hand; the fingers read the same eleven pose channels.

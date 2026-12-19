@@ -1,6 +1,7 @@
 // The jar court (`?mode=jars`): numbers in metres, seconds of world time and m/s unless noted.
 const bigScale = 0.765
 const tallScale = 0.846
+const ballRadius = 0.1377
 
 export default {
 	// Tagoror, Altamesa's central court, between its four council pillars, looking north into the shade wing.
@@ -115,8 +116,8 @@ export default {
 	zoneShotDelay: 0.65, // seconds after each arrival, including the windup
 	ballSpeed: 11, // across the ground
 	ballGravity: 9,
-	ballRadius: 0.162,
-	heldRadius: 0.216,
+	ballRadius,
+	heldRadius: (ballRadius * 4) / 3,
 	arcDots: 5, // steps of flight to show ahead of an incoming ball in slow time
 	weave: 0.65, // seconds the jars remember a reversal
 	melee: 3.5, // within this distance of the mouth, always intercept Kappa
