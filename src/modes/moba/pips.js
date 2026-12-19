@@ -44,7 +44,7 @@ export function createPips() {
 					pip.style.cssText = `position:absolute;border:2px solid ${hex('ink')};border-radius:50%;background:${hex(unit.label ? 'cream' : unit.team === 'A' ? 'teamA' : 'teamB')};transform:translate(-50%,-50%)`
 					if (unit.label) {
 						pip.dataset.marker = unit.label
-						pip.style.cssText += `;border-width:${look.pips.markerBorder}px;border-radius:${look.pips.markerCorner}px;padding:${look.pips.markerPadding}px ${look.pips.markerPadding * 2}px;white-space:nowrap;box-shadow:${look.pips.markerBorder}px ${look.pips.markerBorder}px 0 ${hex('ink')};font:${look.pips.markerFont}px/1 var(--ui-font);color:${hex('ink')}`
+						pip.style.cssText += `;border-width:${look.pips.markerBorder}px;border-radius:${look.pips.markerCorner}px;padding:${look.pips.markerPadding}px ${look.pips.markerPadding * 2}px;white-space:nowrap;box-shadow:${look.pips.markerBorder}px ${look.pips.markerBorder}px 0 ${hex('ink')};font:${look.pips.markerFont}px/1 var(--body-font);color:${hex('ink')}`
 					}
 					pips.set(unit.id, pip)
 				}

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { PALETTE } from './style.js'
+import { lensShader } from './lens.js'
 import { createStylePresets } from './style-presets.js'
 
 // Opaque shade/role/normal/depth → ink, highlights and halftone → layer-1 effects against copied depth; creators own materials.
@@ -282,7 +283,7 @@ export function createStylePass(canvas) {
 		stencilBuffer: false,
 		generateMipmaps: false,
 	}
-	// Separate sampled depth from composed's renderbuffer; styling copies depth without a feedback loop or extra blit.
+	// Keep sampled depth separate from composed's depth; styling copies it without a feedback loop or extra blit.
 	const data = new THREE.WebGLRenderTarget(2, 2, targetOpts)
 	const composed = new THREE.WebGLRenderTarget(2, 2, {
 		type: THREE.HalfFloatType,
@@ -385,15 +386,42 @@ export function createStylePass(canvas) {
 			uniform sampler2D tGlow;
 			uniform float uGlow;
 			uniform float uEncode;
+			#ifdef FILM_LENS
+				${lensShader}
+			#endif
 			void main() {
 				vec4 image = texture2D(tImage, vUv);
+				#ifdef FILM_LENS
+					image.rgb = defocus(image.rgb);
+				#endif
 				vec3 c = image.rgb + texture2D(tGlow, vUv).rgb * uGlow;
 				// linear -> sRGB
 				vec3 lo = c * 12.92;
 				vec3 hi = 1.055 * pow(max(c, vec3(0.0031308)), vec3(1.0 / 2.4)) - 0.055;
 				vec3 shown = mix(hi, lo, step(c, vec3(0.0031308)));
+				#ifdef FILM_LENS
+					shown = printFilm(shown);
+				#endif
 				gl_FragColor = vec4(mix(c, shown, uEncode) * image.a, image.a);
 			}`,
+		depthTest: false,
+		depthWrite: false,
+	})
+	// A second variant of the same blit, compiled only when a palette requests it.
+	let lens
+	const photo = new THREE.ShaderMaterial({
+		defines: { FILM_LENS: 1 },
+		uniforms: {
+			...blit.uniforms,
+			tOpaqueDepth: { value: depthTexture },
+			tSceneDepth: { value: null },
+			uNear: post.uniforms.uNear,
+			uFar: post.uniforms.uFar,
+			uFocus: { value: 0 },
+			uFilm: { value: new THREE.Vector4() },
+		},
+		vertexShader: postVert,
+		fragmentShader: blit.fragmentShader,
 		depthTest: false,
 		depthWrite: false,
 	})
@@ -428,6 +456,13 @@ export function createStylePass(canvas) {
 		// `glow` is optional: { strength, radius } for the bloom, per map.
 		glow.strength = worldColors.glow?.strength ?? 1
 		glow.radius = worldColors.glow?.radius ?? 1
+		// The lens needs depth *after* forward scenery draws. Other palettes keep the renderbuffer.
+		lens = worldColors.lens
+		if (!!lens !== !!composed.depthTexture) {
+			composed.dispose()
+			composed.depthTexture = lens ? new THREE.DepthTexture(composed.width, composed.height) : null
+			photo.uniforms.tSceneDepth.value = composed.depthTexture
+		}
 	}
 
 	// `target` (optional) takes the styled frame still linear, for a view drawn inside the next frame (a portal's far side).
@@ -502,6 +537,13 @@ export function createStylePass(canvas) {
 		renderer.setRenderTarget(target)
 		renderer.clear(true, true, false)
 		blit.uniforms.uEncode.value = target ? 0 : 1
+		blitQuad.material = blit
+		if (lens?.enabled && !target && !post.uniforms.uImpact.value && !post.uniforms.uAlpha.value) {
+			const { focus, blur, grain, scratches, warmth } = lens
+			photo.uniforms.uFocus.value = focus
+			photo.uniforms.uFilm.value.set(blur, grain, scratches, warmth)
+			blitQuad.material = photo
+		}
 		renderer.render(blitScene, postCam)
 	}
 
@@ -522,6 +564,7 @@ export function createStylePass(canvas) {
 		depthTexture.dispose()
 		post.dispose()
 		blit.dispose()
+		photo.dispose()
 		quad.geometry.dispose()
 		blitQuad.geometry.dispose()
 		renderer.dispose()

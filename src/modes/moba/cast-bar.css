@@ -10,7 +10,7 @@
 	gap: 8px;
 	padding: 0 10px;
 	overflow: hidden;
-	font: var(--fs-base) / 1 var(--ui-font);
+	font: var(--fs-base) / 1 var(--subtitle-font);
 	color: var(--ui-text);
 	background: var(--ui-cream);
 	border: 2px solid var(--ui-text);
@@ -46,6 +46,9 @@
 .moba-castbar.interrupted .moba-castbar-fill {
 	background: #e0473f;
 	transform: scaleX(1) !important;
+}
+.moba-castbar:not(.interrupted) .moba-castbar-left {
+	font-family: var(--number-font);
 }
 .moba-castbar.interrupted .moba-castbar-left {
 	font-weight: bold;

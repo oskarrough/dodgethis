@@ -1,3 +1,4 @@
+import { fontFamily, watchFont } from '../../core/fonts.js'
 import * as THREE from 'three'
 import { sfx } from '../../core/audio.js'
 import { hex } from '../../core/style.js'
@@ -21,22 +22,29 @@ function makeLabel(enemies, color) {
 	g.textBaseline = 'middle'
 	g.lineJoin = 'round'
 
-	for (const [label, size, y] of [
-		[String(enemies), 138, 84],
-		[enemies === 1 ? 'FOE' : 'FOES', 72, 184],
-	]) {
-		g.font = `${size}px "Darumadrop One", "Comico", "Apfel Grotezk", system-ui, sans-serif`
-		g.lineWidth = size * 0.2
-		g.strokeStyle = CREAM
-		g.strokeText(label, 128, y)
-		g.lineWidth = size * 0.09
-		g.strokeStyle = INK
-		g.strokeText(label, 128, y)
-		g.fillStyle = color
-		g.fillText(label, 128, y)
-	}
-
 	const tex = new THREE.CanvasTexture(c)
+	const draw = () => {
+		g.clearRect(0, 0, 256, 256)
+		for (const [label, size, y, role] of [
+			[String(enemies), 138, 84, 'number'],
+			[enemies === 1 ? 'FOE' : 'FOES', 72, 184, 'title'],
+		]) {
+			g.font = `${size}px ${fontFamily(role)}`
+			g.lineWidth = size * 0.2
+			g.strokeStyle = CREAM
+			g.strokeText(label, 128, y)
+			g.lineWidth = size * 0.09
+			g.strokeStyle = INK
+			g.strokeText(label, 128, y)
+			g.fillStyle = color
+			g.fillText(label, 128, y)
+		}
+
+		tex.needsUpdate = true
+	}
+	draw()
+	tex.addEventListener('dispose', watchFont('title', draw))
+	tex.addEventListener('dispose', watchFont('number', draw))
 	tex.colorSpace = THREE.SRGBColorSpace
 	const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }))
 	sprite.layers.set(FORWARD_LAYER)

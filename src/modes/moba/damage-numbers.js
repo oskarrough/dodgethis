@@ -1,3 +1,4 @@
+import { fontFamily } from '../../core/fonts.js'
 import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../core/stylepass.js'
 import { look } from './look.js'
@@ -17,7 +18,7 @@ export function createDamageNumbers(parent) {
 		const label = String(text)
 		const canvas = document.createElement('canvas')
 		const context = canvas.getContext('2d')
-		const font = `bold ${t.font}px ${t.family}`
+		const font = `${t.font}px ${fontFamily('number')}`
 		context.font = font
 		context.letterSpacing = `${t.spacing}px`
 		canvas.width = Math.ceil(context.measureText(label).width + t.outline * 2)

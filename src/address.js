@@ -4,7 +4,7 @@
 // `route(url)` is main.js's boot routing, rerun when Back or Forward lands on another screen.
 
 // Dev and look switches outlive every screen; match switches only outlive lobby and match.
-const KEEP = ['debug', 'skin']
+const KEEP = ['debug', 'skin', 'fonts']
 const KEEP_IN_MATCH = ['seed', 'edgePan', 'bots-only', 'lobby']
 // A dodgeball debug scenario (dodgeball/scenario.js) reads these on reload.
 const KEEP_IN_DODGEBALL = [
@@ -19,14 +19,19 @@ const KEEP_IN_DODGEBALL = [
 	'infiniteAmmo',
 ]
 
-export function addressFor({ mode, screen, setup, room }, from) {
+export function addressFor({ mode, screen, setup, room, level }, from) {
 	const url = new URL('/', from)
 	const keep = (keys) => {
 		for (const key of keys)
 			if (from.searchParams.has(key)) url.searchParams.set(key, from.searchParams.get(key))
 	}
 	if (room) url.pathname = `/${room}`
-	else if (mode === 'dodgeball') {
+	else if (mode === 'jars') {
+		url.searchParams.set('mode', 'jars')
+		if (from.searchParams.has('tower')) keep(['tower', 'lens'])
+		else if (level === undefined) keep(['level'])
+		else if (level) url.searchParams.set('level', String(level))
+	} else if (mode === 'dodgeball') {
 		url.searchParams.set('mode', 'dodgeball')
 		keep(KEEP_IN_DODGEBALL)
 	} else if ((mode === 'moba-lobby' || mode === 'moba') && setup) {
@@ -47,7 +52,7 @@ export function followScreen(app, route) {
 	let lastMode = null
 	let backing = false
 	// What the last address was built from; a frame that changes none of it builds nothing.
-	let seenMode, seenScreen, seenRoom, seenMap, seenHero, seenBots, seenHref
+	let seenMode, seenScreen, seenRoom, seenMap, seenHero, seenBots, seenLevel, seenHref
 	window.addEventListener('popstate', () => {
 		backing = false
 		route(new URL(location.href))
@@ -58,18 +63,20 @@ export function followScreen(app, route) {
 		if (!mode || mode === 'moba-replay' || backing) return
 		const game = app.debug.game
 		const { screen, room } = game
+		const level = game.jars?.level
 		const setup = game.moba?.setup ?? game.portalParty?.setup
 		if (
 			mode === seenMode &&
 			screen === seenScreen &&
 			room === seenRoom &&
+			level === seenLevel &&
 			setup?.map === seenMap &&
 			setup?.heroId === seenHero &&
 			setup?.difficulty === seenBots &&
 			location.href === seenHref
 		)
 			return
-		const href = addressFor({ mode, screen, setup, room }, new URL(location.href))
+		const href = addressFor({ mode, screen, setup, room, level }, new URL(location.href))
 		const left = lastMode === 'moba-front' && mode !== 'moba-front'
 		lastMode = mode
 		if (href !== location.href) {
@@ -83,6 +90,7 @@ export function followScreen(app, route) {
 		seenMode = mode
 		seenScreen = screen
 		seenRoom = room
+		seenLevel = level
 		seenMap = setup?.map
 		seenHero = setup?.heroId
 		seenBots = setup?.difficulty

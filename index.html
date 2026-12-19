@@ -3,24 +3,37 @@
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<link rel="preconnect" href="https://fonts.googleapis.com" />
-		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-		<link
-			href="https://fonts.googleapis.com/css2?family=Darumadrop+One&display=swap"
-			rel="stylesheet"
-		/>
-		<!-- Comico is on Fontshare only; self-host it once we have the file. -->
-		<link href="https://api.fontshare.com/v2/css?f[]=comico@400&display=swap" rel="stylesheet" />
 		<link
 			rel="preload"
-			href="/fonts/sniglet-latin-400-normal.woff2"
+			href="/fonts/Redaction-50-Bold.woff2"
 			as="font"
 			type="font/woff2"
 			crossorigin
 		/>
 		<link
 			rel="preload"
-			href="/fonts/sniglet-latin-800-normal.woff2"
+			href="/fonts/Redaction-35-Regular.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin
+		/>
+		<link
+			rel="preload"
+			href="/fonts/Redaction-35-Bold.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin
+		/>
+		<link
+			rel="preload"
+			href="/fonts/Redaction-20-Regular.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin
+		/>
+		<link
+			rel="preload"
+			href="/fonts/Redaction-70-Bold.woff2"
 			as="font"
 			type="font/woff2"
 			crossorigin
@@ -44,39 +57,48 @@
 		<meta property="og:image:height" content="630" />
 		<meta name="twitter:card" content="summary_large_image" />
 		<style>
-			/* Self-hosted faces for the two stacks below (OFL, licences in public/fonts). */
+			/* Each family is one real cut, even inside a heading or a bold keycap. */
 			@font-face {
-				font-family: 'Sniglet';
-				font-weight: 400;
+				font-family: Redaction-50-Bold;
 				font-display: swap;
-				src: url('/fonts/sniglet-latin-400-normal.woff2') format('woff2');
+				src: url('/fonts/Redaction-50-Bold.woff2') format('woff2');
 			}
 			@font-face {
-				font-family: 'Sniglet';
-				font-weight: 800;
+				font-family: Redaction-35-Regular;
 				font-display: swap;
-				src: url('/fonts/sniglet-latin-800-normal.woff2') format('woff2');
+				src: url('/fonts/Redaction-35-Regular.woff2') format('woff2');
 			}
 			@font-face {
-				font-family: 'Apfel Grotezk';
-				font-weight: 400;
+				font-family: Redaction-35-Bold;
 				font-display: swap;
-				src: url('/fonts/apfel-grotezk-latin-400-normal.woff2') format('woff2');
+				src: url('/fonts/Redaction-35-Bold.woff2') format('woff2');
 			}
 			@font-face {
-				font-family: 'Apfel Grotezk';
-				font-weight: 700;
+				font-family: Redaction-20-Regular;
 				font-display: swap;
-				src: url('/fonts/apfel-grotezk-latin-700-normal.woff2') format('woff2');
+				src: url('/fonts/Redaction-20-Regular.woff2') format('woff2');
+			}
+			@font-face {
+				font-family: Redaction-70-Bold;
+				font-display: swap;
+				src: url('/fonts/Redaction-70-Bold.woff2') format('woff2');
 			}
 			:root {
 				color-scheme: light;
-				--ui-font: 'Darumadrop One', 'Comico', 'Apfel Grotezk', system-ui, sans-serif;
+				font-synthesis: none;
+				--title-font: Redaction-50-Bold, serif;
+				--subtitle-font: Redaction-35-Regular, serif;
+				--action-font: Redaction-35-Bold, serif;
+				--body-font: Redaction-20-Regular, serif;
+				--key-font: Redaction-70-Bold, serif;
+				--number-font: Redaction-35-Bold, serif;
 				--page-bg: #8fd7ff;
 				--court-bg: #69d66f;
 				--court-line: #fff7c7;
 				--court-rim: #ffd35d;
 				--ui-cream: #fffdf4;
+				--ui-paper: #fbf0d9; /* cut-paper controls (corner tiles, jar court) */
+				--ui-wash: #f6cf9c; /* the apricot wash a paper control takes when you're on it */
 				--ui-text: #26445f;
 				--ui-muted: #5f7897;
 				--ui-panel: rgba(255, 249, 213, 0.9);
@@ -89,9 +111,6 @@
 				--ui-gold: #ff9f1c;
 
 				/* Shared shapes (docs/ui.md, primitives): one per role, never typed per component. */
-				--text-font: 'Sniglet', 'Josefin Sans', system-ui, sans-serif;
-				--key-font:
-					'Apfel Grotezk', 'Josefin Sans', system-ui, sans-serif; /* key labels: plain, legible (core/keycap.js) */
 				--line-thin: 1.5px; /* readouts and cards */
 				--radius-pill: 999px;
 				--radius-card: 14px;
@@ -103,10 +122,10 @@
 				/* HUD cards: the sentence, and the quieter labelled facts and keyword cards. */
 				--tip-width: 300px;
 				--kw-width: 240px;
-				--tip-text: 400 15px / 1.4 var(--text-font);
-				--tip-fact: 400 13.5px / 1.35 var(--text-font);
+				--tip-text: 400 15px / 1.4 var(--body-font);
+				--tip-fact: 400 13.5px / 1.35 var(--body-font);
 
-				/* Font sizes. Darumadrop reads small, so we run large — base 20px.
+				/* Font sizes. Base 20px.
 				   Everything points at the base for now; tune each token individually. */
 				--fs-base: 20px;
 				--fs-hud: var(--fs-base);
@@ -139,8 +158,19 @@
 				height: 100%;
 				overflow: hidden;
 				background: var(--page-bg);
-				font-family: var(--ui-font);
+				font-family: var(--body-font);
 				font-size: var(--fs-base);
+			}
+			button {
+				font-family: var(--action-font);
+			}
+			kbd {
+				font-family: var(--key-font);
+			}
+			h1,
+			h2,
+			h3 {
+				font-family: var(--title-font);
 			}
 			.app {
 				width: 100vw;
@@ -158,7 +188,7 @@
 				top: 10px;
 				left: 10px;
 				z-index: 2;
-				font: 12px/1.35 var(--text-font);
+				font: 12px/1.35 var(--body-font);
 				color: rgba(38, 68, 95, 0.55);
 				pointer-events: none;
 				white-space: pre;
@@ -172,7 +202,7 @@
 				width: 360px;
 				max-height: 38vh;
 				overflow: hidden;
-				font: var(--fs-combat)/1.5 var(--text-font);
+				font: var(--fs-combat)/1.5 var(--body-font);
 				color: var(--ui-text);
 				pointer-events: none;
 				display: flex;
@@ -190,6 +220,7 @@
 				color: var(--ui-red);
 			}
 			.combat .win {
+				font-family: var(--title-font);
 				color: var(--ui-gold);
 				font-weight: bold;
 			}
@@ -212,7 +243,7 @@
 				gap: 18px;
 				align-items: center;
 				padding: 7px 18px 9px;
-				font: var(--fs-score)/1 var(--ui-font);
+				font: var(--fs-score)/1 var(--number-font);
 				color: var(--ui-text);
 				letter-spacing: 0.14em;
 				pointer-events: none;
@@ -297,7 +328,7 @@
 				transform: translateX(-50%);
 				z-index: 4;
 				pointer-events: none;
-				font: 28px/1 var(--ui-font);
+				font: 28px/1 var(--title-font);
 				color: var(--ui-text);
 				-webkit-text-stroke: 5px #fffdf4;
 				paint-order: stroke fill;
@@ -389,7 +420,7 @@
 			.dialog-card {
 				text-align: center;
 				color: var(--ui-text);
-				font: var(--fs-base)/1.6 var(--ui-font);
+				font: var(--fs-base)/1.6 var(--body-font);
 				max-width: 60ch;
 				padding: 28px 44px;
 				background: var(--ui-panel);
@@ -399,13 +430,14 @@
 			}
 			.dialog-card h1 {
 				margin: 0;
-				font-family: var(--ui-font);
+				font-family: var(--title-font);
 				font-size: var(--fs-title);
 				font-weight: 400;
 				letter-spacing: 0.18em;
 				color: var(--ui-text);
 			}
 			.dialog-card .sub {
+				font-family: var(--subtitle-font);
 				margin: 8px 0 0;
 				color: var(--ui-muted);
 				text-transform: uppercase;
@@ -439,7 +471,7 @@
 				display: inline-flex;
 				align-items: center;
 				justify-content: center;
-				font-family: var(--ui-font);
+				font-family: var(--action-font);
 				line-height: 1;
 				letter-spacing: 0.04em;
 				text-transform: uppercase;
@@ -525,7 +557,7 @@
 				flex-direction: column;
 				align-items: center;
 				gap: 8px;
-				font: var(--fs-base)/1.3 var(--ui-font);
+				font: var(--fs-base)/1.3 var(--action-font);
 				pointer-events: auto;
 			}
 			.weapons[hidden] {
@@ -554,7 +586,7 @@
 				}
 			}
 			.controls {
-				font: 12px/1.4 var(--text-font);
+				font: 12px/1.4 var(--body-font);
 				color: var(--ui-text);
 			}
 			.weapons .armed.off {
@@ -654,11 +686,15 @@
 			}
 
 			/* Mute, fullscreen and the controls preset, top-right and always reachable (above the
-			   overlay): the same square tile as the corner row on the left, mute outermost, fullscreen
-			   beside it (edge panning needs the real screen edge), then controls, which closes the gap
-			   when fullscreen is unavailable. */
+			   overlay), mute outermost, fullscreen beside it (edge panning needs the real screen edge),
+			   then controls, which closes the gap when fullscreen is unavailable. These and the lobby's
+			   corner row are paper cutouts in the illustrated-book style Oskar approved on the jar court:
+			   an irregular cream scrap with one thin hand-inked edge, a patch of halftone where a drop
+			   shadow would be, and the icon drawn straight onto it. Each tile is three layers: the dots
+			   are its own background, the paper is ::before cut by clip-path, and the ink is ::after traced
+			   along the same points, so the line always sits on the cut. The whole square stays clickable. */
 			:is(.mute, .fullscreen, .controls-toggle, .feedback-toggle) {
-				--corner-size: clamp(38px, 3.2vw, 52px);
+				--corner-size: clamp(44px, 3.6vw, 58px);
 				position: fixed;
 				top: 12px;
 				right: 12px;
@@ -669,13 +705,66 @@
 				height: var(--corner-size);
 				margin: 0;
 				padding: 0;
-				border: 3px solid var(--ui-text);
-				border-radius: 10px;
-				background: var(--ui-cream);
-				box-shadow: 3px 4px 0 var(--ui-text);
+			}
+			:is(
+				.mute,
+				.fullscreen,
+				.controls-toggle,
+				.feedback-toggle,
+				.corner-nav :is(.back-button, .online-entry)
+			) {
+				--paper-tint: var(--ui-paper);
+				isolation: isolate;
+				border: 0;
+				border-radius: 0;
+				background-color: transparent;
+				background-repeat: no-repeat;
+				background-size: 100% 100%;
 				color: var(--ui-text);
 				cursor: pointer;
-				transition: transform 0.12s cubic-bezier(0.2, 1.9, 0.45, 1);
+				transition:
+					transform 0.14s cubic-bezier(0.2, 1.9, 0.45, 1),
+					rotate 0.14s;
+			}
+			:is(
+				.mute,
+				.fullscreen,
+				.controls-toggle,
+				.feedback-toggle,
+				.corner-nav :is(.back-button, .online-entry)
+			)::before,
+			:is(
+				.mute,
+				.fullscreen,
+				.controls-toggle,
+				.feedback-toggle,
+				.corner-nav :is(.back-button, .online-entry)
+			)::after {
+				content: '';
+				position: absolute;
+				inset: 0 5px 5px 0;
+				pointer-events: none;
+				background-repeat: no-repeat;
+				background-size: 100% 100%;
+			}
+			:is(
+				.mute,
+				.fullscreen,
+				.controls-toggle,
+				.feedback-toggle,
+				.corner-nav :is(.back-button, .online-entry)
+			)::before {
+				z-index: -1;
+				background-color: var(--paper-tint);
+				transition: background-color 0.12s;
+			}
+			:is(.mute, .fullscreen, .controls-toggle, .feedback-toggle, .corner-nav .back-button) svg {
+				display: block;
+				width: 50%;
+				height: 50%;
+				translate: -2.5px -2.5px;
+				stroke-width: 2;
+				overflow: visible;
 			}
 			.fullscreen {
 				right: calc(24px + var(--corner-size));
@@ -700,25 +789,173 @@
 			:is(.fullscreen, .controls-toggle)[hidden] {
 				display: none;
 			}
-			:is(.mute, .fullscreen, .controls-toggle, .feedback-toggle):hover,
-			:is(.mute, .fullscreen, .controls-toggle, .feedback-toggle):focus-visible {
+			.mute {
+				rotate: -2deg;
+				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='18.0,22 100.0,16 97.0,100 12.0,97'/></svg>");
+			}
+			.mute::before {
+				clip-path: polygon(5% 9%, 48% 4%, 95% 7%, 92% 47%, 97% 93%, 52% 97%, 6% 94%, 2% 52%);
+			}
+			.mute::after {
+				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='5,9 48,4 95,7 92,47 97,93 52,97 6,94 2,52'/><path vector-effect='non-scaling-stroke' d='M95 7 99 3'/></svg>");
+			}
+			.mute:focus-visible::after {
+				background-image:
+					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 116 116' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.8' stroke-linecap='round'><path vector-effect='non-scaling-stroke' d='M56 -4C90 -3 104 18 104 50 103 87 82 104 47 104 11 103 -5 82 -4 47 -3 15 17 -3 63 0'/></svg>"),
+					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='5,9 48,4 95,7 92,47 97,93 52,97 6,94 2,52'/><path vector-effect='non-scaling-stroke' d='M95 7 99 3'/></svg>");
+			}
+			.fullscreen {
+				rotate: 1.5deg;
+				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='22.0,14 100.0,20 100.0,100 16.0,100'/></svg>");
+			}
+			.fullscreen::before {
+				clip-path: polygon(8% 4%, 93% 8%, 97% 54%, 92% 96%, 50% 91%, 4% 97%, 7% 47%);
+			}
+			.fullscreen::after {
+				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='8,4 93,8 97,54 92,96 50,91 4,97 7,47'/><path vector-effect='non-scaling-stroke' d='M4 97 1 99.5'/></svg>");
+			}
+			.fullscreen:focus-visible::after {
+				background-image:
+					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 116 116' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.8' stroke-linecap='round'><path vector-effect='non-scaling-stroke' d='M56 -4C90 -3 104 18 104 50 103 87 82 104 47 104 11 103 -5 82 -4 47 -3 15 17 -3 63 0'/></svg>"),
+					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='8,4 93,8 97,54 92,96 50,91 4,97 7,47'/><path vector-effect='non-scaling-stroke' d='M4 97 1 99.5'/></svg>");
+			}
+			.controls-toggle {
+				rotate: -1deg;
+				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='14.0,20 100.0,12 98.0,100 20.0,100'/></svg>");
+			}
+			.controls-toggle::before {
+				clip-path: polygon(3% 7%, 52% 2%, 96% 5%, 98% 92%, 10% 98%, 5% 51%);
+			}
+			.controls-toggle::after {
+				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='3,7 52,2 96,5 98,92 10,98 5,51'/><path vector-effect='non-scaling-stroke' d='M96 5 99.5 2'/></svg>");
+			}
+			.controls-toggle:focus-visible::after {
+				background-image:
+					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 116 116' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.8' stroke-linecap='round'><path vector-effect='non-scaling-stroke' d='M56 -4C90 -3 104 18 104 50 103 87 82 104 47 104 11 103 -5 82 -4 47 -3 15 17 -3 63 0'/></svg>"),
+					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='3,7 52,2 96,5 98,92 10,98 5,51'/><path vector-effect='non-scaling-stroke' d='M96 5 99.5 2'/></svg>");
+			}
+			.feedback-toggle {
+				rotate: 2.5deg;
+				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='20.0,18 100.0,10 100.0,96 10.0,100'/></svg>");
+			}
+			.feedback-toggle::before {
+				clip-path: polygon(6% 8%, 45% 4%, 97% 2%, 93% 58%, 96% 95%, 5% 93%, 9% 51%, 2% 30%);
+			}
+			.feedback-toggle::after {
+				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='6,8 45,4 97,2 93,58 96,95 5,93 9,51 2,30'/><path vector-effect='non-scaling-stroke' d='M5 93 1.5 97'/></svg>");
+			}
+			.feedback-toggle:focus-visible::after {
+				background-image:
+					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 116 116' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.8' stroke-linecap='round'><path vector-effect='non-scaling-stroke' d='M56 -4C90 -3 104 18 104 50 103 87 82 104 47 104 11 103 -5 82 -4 47 -3 15 17 -3 63 0'/></svg>"),
+					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='6,8 45,4 97,2 93,58 96,95 5,93 9,51 2,30'/><path vector-effect='non-scaling-stroke' d='M5 93 1.5 97'/></svg>");
+			}
+			.corner-nav .back-button {
+				rotate: 1deg;
+				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='16.0,20 100.0,14 99.0,100 14.0,98'/></svg>");
+			}
+			.corner-nav .back-button::before {
+				clip-path: polygon(4% 5%, 55% 8%, 97% 3%, 94% 50%, 98% 95%, 45% 92%, 3% 97%, 7% 44%);
+			}
+			.corner-nav .back-button::after {
+				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='4,5 55,8 97,3 94,50 98,95 45,92 3,97 7,44'/><path vector-effect='non-scaling-stroke' d='M3 97 0.5 99.5'/></svg>");
+			}
+			.corner-nav .back-button:focus-visible::after {
+				background-image:
+					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 116 116' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.8' stroke-linecap='round'><path vector-effect='non-scaling-stroke' d='M56 -4C90 -3 104 18 104 50 103 87 82 104 47 104 11 103 -5 82 -4 47 -3 15 17 -3 63 0'/></svg>"),
+					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='4,5 55,8 97,3 94,50 98,95 45,92 3,97 7,44'/><path vector-effect='non-scaling-stroke' d='M3 97 0.5 99.5'/></svg>");
+			}
+			.corner-nav .online-entry {
+				rotate: -1deg;
+				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 380 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='30.4,22 380.0,14 376.2,100 19.0,100'/></svg>");
+			}
+			.corner-nav .online-entry::before {
+				clip-path: polygon(
+					1.5% 10%,
+					34% 3%,
+					70% 8%,
+					98.5% 2%,
+					97% 56%,
+					99% 94%,
+					60% 97%,
+					24% 92%,
+					2% 97%,
+					0.5% 50%
+				);
+			}
+			.corner-nav .online-entry::after {
+				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='1.5,10 34,3 70,8 98.5,2 97,56 99,94 60,97 24,92 2,97 0.5,50'/><path vector-effect='non-scaling-stroke' d='M98.5 2 100 0'/></svg>");
+			}
+			.corner-nav .online-entry:focus-visible::after {
+				background-image:
+					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 116 116' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.8' stroke-linecap='round'><path vector-effect='non-scaling-stroke' d='M56 -4C90 -3 104 18 104 50 103 87 82 104 47 104 11 103 -5 82 -4 47 -3 15 17 -3 63 0'/></svg>"),
+					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='1.5,10 34,3 70,8 98.5,2 97,56 99,94 60,97 24,92 2,97 0.5,50'/><path vector-effect='non-scaling-stroke' d='M98.5 2 100 0'/></svg>");
+			}
+			/* Flat colour drawn on: the speaker and the speech bubble are filled, the screen and the dial sit on a painted plane. */
+			.mute svg path:first-child {
+				fill: #e39d7a;
+			}
+			.feedback-toggle svg path {
+				fill: #bcd3a2;
+			}
+			.fullscreen::before {
+				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path fill='%23c9b6dc' d='M30 33 71 29 69 70 32 68Z'/></svg>");
+			}
+			.controls-toggle::before {
+				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path fill='%23e8c98f' d='M27 31 74 27 71 72 30 70Z'/></svg>");
+			}
+			.mute[aria-pressed='true'] {
+				--paper-tint: #ddd5e3;
+			}
+			.mute[aria-pressed='true'] svg path + path {
+				visibility: hidden;
+			}
+			.mute[aria-pressed='true']::before {
+				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%2326445f' stroke-width='9' stroke-linecap='round'><path d='M12 18 86 84M84 14 20 88'/></svg>");
+				background-size: 26% 26%;
+				background-position: 72% 50%;
+			}
+			:is(
+				.mute,
+				.fullscreen,
+				.controls-toggle,
+				.feedback-toggle,
+				.corner-nav :is(.back-button, .online-entry)
+			):is(:hover, :focus-visible) {
+				--paper-tint: var(--ui-wash);
 				outline: none;
-				background: var(--ui-button);
-				transform: translate(-1px, -2px) rotate(4deg);
+				transform: translate(-1px, -3px);
+				rotate: -4deg;
 			}
-			:is(.mute, .fullscreen, .controls-toggle, .feedback-toggle):active {
-				transform: translate(2px, 3px) scale(0.95);
+			:is(
+					.mute,
+					.fullscreen,
+					.controls-toggle,
+					.feedback-toggle,
+					.corner-nav :is(.back-button, .online-entry)
+				):focus-visible::after {
+				inset: -7px -2px -2px -7px;
+				background-size:
+					100% 100%,
+					calc(100% - 14px) calc(100% - 14px);
+				background-position:
+					0 0,
+					7px 7px;
+			}
+			:is(
+				.mute,
+				.fullscreen,
+				.controls-toggle,
+				.feedback-toggle,
+				.corner-nav :is(.back-button, .online-entry)
+			):active {
+				transform: translate(2px, 2px) scale(0.96);
+				rotate: 0deg;
 				transition-duration: 0.06s;
-			}
-			:is(.mute, .fullscreen, .controls-toggle, .feedback-toggle) svg {
-				display: block;
-				width: 55%;
-				height: 55%;
 			}
 			/* The feedback box hangs under the corner tiles (core/player-feedback.js). */
 			.player-feedback {
 				position: fixed;
-				top: calc(24px + clamp(38px, 3.2vw, 52px));
+				top: calc(26px + clamp(44px, 3.6vw, 58px));
 				right: 12px;
 				z-index: 20;
 				width: min(360px, calc(100vw - 24px));
@@ -754,6 +991,7 @@
 			}
 			.player-feedback button {
 				font: inherit;
+				font-family: var(--action-font);
 				padding: 6px 16px;
 				border: 2px solid var(--ui-text);
 				border-radius: 8px;
@@ -789,7 +1027,7 @@
 			}
 			.splash-title {
 				margin: 0;
-				font-family: var(--ui-font);
+				font-family: var(--title-font);
 				font-weight: 400;
 				grid-area: 1 / 1;
 				font-size: clamp(40px, 5vw, 88px);
@@ -849,7 +1087,7 @@
 			.splash-hint {
 				margin: 0;
 				grid-area: 2 / 1;
-				font: 400 clamp(16px, 1.3vw, 22px) / 1.3 var(--text-font);
+				font: 400 clamp(16px, 1.3vw, 22px) / 1.3 var(--subtitle-font);
 				text-transform: uppercase;
 				letter-spacing: 0.04em;
 				color: var(--ui-text);
@@ -859,6 +1097,7 @@
 
 			/* Teleport fade — a full-screen black flash that hides the hub→match swap. */
 			.fade {
+				font-family: var(--title-font);
 				position: fixed;
 				inset: 0;
 				z-index: 30;
@@ -927,7 +1166,7 @@
 			   online beside it, 12px in, level with fullscreen and mute on the right. Keys stick on
 			   the outer corners like the ability slots. */
 			.corner-nav {
-				--corner-size: clamp(38px, 3.2vw, 52px);
+				--corner-size: clamp(44px, 3.6vw, 58px);
 				position: fixed;
 				top: 12px;
 				left: 12px;
@@ -940,18 +1179,12 @@
 				position: relative;
 				height: var(--corner-size);
 				margin: 0;
-				border: 3px solid var(--ui-text);
-				border-radius: 10px;
-				background: var(--ui-cream);
-				box-shadow: 3px 4px 0 var(--ui-text);
-				color: var(--ui-text);
-				cursor: pointer;
 				pointer-events: auto;
-				transition: transform 0.12s cubic-bezier(0.2, 1.9, 0.45, 1);
 			}
 			.corner-nav :is(.back-button, .online-entry)[hidden] {
 				display: none;
 			}
+			/* The key that opens each one, inked on a small tag pinned to the outer corner. */
 			.corner-nav :is(.back-button, .online-entry) kbd {
 				position: absolute;
 				top: -10px;
@@ -959,24 +1192,15 @@
 				min-width: 0;
 				margin: 0;
 				padding: 0.1em 0.35em 0;
-				border: 2px solid var(--ui-text);
-				border-radius: 0.55em;
-				background: var(--ui-cream);
-				box-shadow: 2px 3px 0 var(--ui-text);
-				font: 400 clamp(12px, 0.9vw, 15px) / 1.2 var(--ui-font);
+				border: 1px solid var(--ui-text);
+				border-radius: 3px 6px 4px 7px / 6px 3px 7px 4px;
+				background: var(--ui-paper);
+				z-index: 1;
+				font: 400 clamp(12px, 0.9vw, 15px) / 1.2 var(--key-font);
 				rotate: -8deg;
 			}
 			.corner-nav :is(.back-button, .online-entry) kbd:empty {
 				display: none;
-			}
-			.corner-nav :is(.back-button, .online-entry):hover,
-			.corner-nav :is(.back-button, .online-entry):focus-visible {
-				outline: none;
-				background: var(--ui-button);
-			}
-			.corner-nav :is(.back-button, .online-entry):active {
-				transform: translate(2px, 3px) scale(0.95);
-				transition-duration: 0.06s;
 			}
 			.corner-nav .back-button {
 				display: grid;
@@ -984,22 +1208,14 @@
 				width: var(--corner-size);
 				padding: 0;
 			}
-			.corner-nav .back-button svg {
-				display: block;
-				width: 55%;
-				height: 55%;
-			}
-			.corner-nav .back-button:hover,
-			.corner-nav .back-button:focus-visible {
-				transform: translate(-1px, -2px) rotate(-4deg);
-			}
 			.corner-nav .online-entry {
 				display: flex;
 				align-items: center;
 				gap: 0.45em;
-				/* This font's caps ride low; lift the label like every sticker does. */
-				padding: 0 0.9em 0.26em 0.6em;
-				font: 400 clamp(15px, 1.2vw, 20px) / 1 var(--ui-font);
+				/* This font's caps ride low; lift the label like every sticker does. 5px more on the right and
+				   below leaves room for the halftone. */
+				padding: 0 calc(0.9em + 5px) calc(0.26em + 5px) 0.6em;
+				font: 400 clamp(15px, 1.2vw, 20px) / 1 var(--action-font);
 				letter-spacing: 0.04em;
 				text-transform: uppercase;
 			}
@@ -1010,12 +1226,8 @@
 			}
 			.corner-nav .online-entry kbd {
 				left: auto;
-				right: -9px;
+				right: -4px;
 				rotate: 8deg;
-			}
-			.corner-nav .online-entry:hover,
-			.corner-nav .online-entry:focus-visible {
-				transform: translate(1px, -2px) rotate(2deg);
 			}
 			.online-panel {
 				width: min(520px, 92vw);
@@ -1219,6 +1431,9 @@
 			</p>
 		</div>
 		<div class="fade" aria-hidden="true"></div>
+		<script type="module">
+			if (new URLSearchParams(location.search).has('fonts')) import('/src/font-preview.js')
+		</script>
 		<script type="module" src="/src/main.js"></script>
 	</body>
 </html>

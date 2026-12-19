@@ -10,7 +10,7 @@
 	top: 0;
 	width: var(--width);
 	color: var(--ui-text);
-	font: var(--font) / 1 var(--ui-font);
+	font: var(--font) / 1 var(--body-font);
 	text-align: center;
 }
 .moba-unit-health[hidden],

@@ -8,7 +8,7 @@
 	--cream: var(--ui-cream);
 	--gold: var(--ui-gold);
 	--stone: #d9d2bd;
-	font: var(--fs-base) / 1 var(--ui-font);
+	font: var(--fs-base) / 1 var(--body-font);
 	color: var(--ink);
 }
 .moba-top [data-team='A'],
@@ -220,7 +220,7 @@
 	box-sizing: border-box;
 	pointer-events: none;
 	white-space: nowrap;
-	font-family: var(--text-font);
+	font-family: var(--number-font);
 }
 .moba-objective {
 	position: absolute;
@@ -484,6 +484,7 @@
 }
 /* The level: a big index numeral inked on the mark's corner, haloed in paper so it reads over it. */
 .moba-lv {
+	font-family: var(--number-font);
 	position: absolute;
 	right: -7px;
 	bottom: -13px;
@@ -496,6 +497,7 @@
 	font-variant-numeric: tabular-nums;
 }
 .moba-respawn {
+	font-family: var(--number-font);
 	position: absolute;
 	inset: 0;
 	display: none;
@@ -522,6 +524,7 @@
 	width: 190px;
 }
 .moba-name {
+	font-family: var(--subtitle-font);
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -532,7 +535,7 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 2px;
-	font: 700 11px / 1 var(--text-font);
+	font: 700 11px / 1 var(--body-font);
 }
 .moba-trait.none {
 	display: none;
@@ -573,7 +576,7 @@
 .moba-meter span {
 	position: relative;
 	z-index: 1;
-	font: 700 11px / 1 var(--text-font);
+	font: 700 11px / 1 var(--number-font);
 	color: var(--ink);
 	text-shadow:
 		0 0 2px var(--cream),
@@ -652,6 +655,7 @@
 	overflow: hidden;
 	color: var(--ink);
 	font: inherit;
+	font-family: var(--action-font);
 	transition:
 		transform 0.06s,
 		box-shadow 0.06s;
@@ -689,6 +693,7 @@
 	--key-size: 12px;
 }
 .moba-slot .left {
+	font-family: var(--number-font);
 	position: absolute;
 	inset: 0;
 	display: grid;
@@ -786,7 +791,7 @@
 	pointer-events: none;
 	perspective: 240px;
 	perspective-origin: 100% 50%;
-	font: 19px / 1.25 var(--ui-font);
+	font: 19px / 1.25 var(--body-font);
 	color: var(--ui-cream);
 	-webkit-text-stroke: 3px var(--ui-text);
 	paint-order: stroke fill;
@@ -843,11 +848,11 @@
 	gap: 8px;
 }
 .moba-tip-title {
-	font: 22px / 1.05 var(--ui-font);
+	font: 22px / 1.05 var(--title-font);
 }
 /* The tag (key, level, countdown) is printed in ink, never a side's colour. */
 .moba-tip-tag {
-	font: 22px / 1 var(--ui-font);
+	font: 22px / 1 var(--number-font);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }

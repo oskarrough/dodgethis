@@ -1,0 +1,431 @@
+.jars-editor {
+	--print: radial-gradient(circle, var(--ui-text) 1px, transparent 1.4px) 0 0 / 5px 5px;
+	--gutter: clamp(12px, 2vw, 36px);
+	--edge: 4px 8px 5px 9px / 8px 3px 8px 4px;
+	--key-size: 15px;
+	width: min(96vw, 1700px);
+	height: 94dvh;
+	max-width: none;
+	max-height: none;
+	box-sizing: border-box;
+	padding: var(--gutter);
+	border: 0;
+	color: var(--ui-text);
+	background: transparent;
+	font: clamp(16px, 1.3vw, 20px)/1.2 var(--body-font);
+	grid-template: 'head head' auto 'plan side' minmax(0, 1fr) 'time side' auto / minmax(
+			0,
+			1fr
+		) clamp(254px, 22vw, 350px);
+	gap: calc(var(--gutter)*0.7) var(--gutter);
+}
+.jars-editor[open] {
+	display: grid;
+}
+.jars-editor::backdrop {
+	background:
+		radial-gradient(circle, #fff7e637 0.8px, transparent 1.3px) 0 0 / 5px 5px,
+		#263957db;
+}
+.jars-editor::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border-image: url('/splash/paper.webp') 64 fill / 22px / 0 stretch;
+}
+.jars-editor :is(header, footer, .je-actions, .je-zoom, .je-transfer) {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.jars-editor header {
+	grid-area: head;
+}
+.jars-editor button {
+	position: relative;
+	isolation: isolate;
+	padding: 8px 13px;
+	color: inherit;
+	font: 700 1em / 1.15 var(--action-font);
+	white-space: nowrap;
+	border: 0;
+	border-radius: var(--edge);
+	background: var(--print);
+	cursor: pointer;
+	transition: translate 0.12s;
+}
+.jars-editor button::before {
+	content: '';
+	position: absolute;
+	inset: 0 3px 3px 0;
+	z-index: -1;
+	background: var(--ui-paper);
+	border: var(--line-thin) solid currentColor;
+	border-radius: inherit;
+}
+.jars-editor button:not(:disabled):hover {
+	translate: 0 -2px;
+}
+.jars-editor button:is(:hover:not(:disabled), [aria-pressed='true'], [data-act='play'])::before {
+	background: var(--ui-wash);
+}
+.jars-editor button:disabled {
+	opacity: 0.46;
+	cursor: default;
+}
+.jars-editor button[data-act='play'] {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	font-size: 1.26em;
+	padding-inline: 24px;
+	rotate: 1deg;
+}
+.jars-editor input:not([type='range'], [type='checkbox']),
+.je-selection select,
+.je-json textarea {
+	color: inherit;
+	background: var(--ui-cream);
+	border: var(--line-thin) solid currentColor;
+	border-radius: var(--edge);
+	font: 1.1em var(--number-font);
+	padding: 4px 6px;
+	min-width: 0;
+}
+.jars-editor .je-title {
+	flex: 1;
+	min-width: 0;
+}
+.jars-editor .je-title input:not([type='range']) {
+	box-sizing: border-box;
+	width: min(100%, 22ch);
+	border: 0;
+	border-image: url('/splash/wash-day.webp') 0 48 fill / 0 24px / 0 stretch;
+	background: none;
+	font: clamp(23px, 3vw, 44px)/1 var(--title-font);
+	padding: 4px 16px 7px;
+}
+.je-map {
+	grid-area: plan;
+	position: relative;
+	min-height: 0;
+	isolation: isolate;
+}
+.je-map::before {
+	content: '';
+	position: absolute;
+	inset: 4px -5px -5px 4px;
+	z-index: -1;
+	background: var(--print);
+	border-radius: var(--edge);
+}
+.je-plan {
+	display: block;
+	position: absolute;
+	inset: 0;
+	box-sizing: border-box;
+	width: 100%;
+	height: 100%;
+	color: inherit;
+	background: radial-gradient(ellipse at 42% 38%, #fff5dc, #edcda9);
+	border: var(--line-thin) solid currentColor;
+	border-radius: var(--edge);
+	overflow: hidden;
+	touch-action: none;
+	cursor: grab;
+	outline: none;
+}
+.je-plan:active {
+	cursor: grabbing;
+}
+.je-plan.placing {
+	cursor: crosshair;
+}
+.je-plan :is(.je-paths, .je-ghost, .je-stone) {
+	pointer-events: none;
+}
+.je-plan .je-stone {
+	opacity: 0.7;
+}
+.je-plan [data-piece]:hover {
+	filter: drop-shadow(0 0 3px var(--ui-cream));
+}
+.je-plan text {
+	font-family: var(--number-font);
+	fill: currentColor;
+	paint-order: stroke;
+	stroke: var(--ui-paper);
+	stroke-width: 4;
+	stroke-linejoin: round;
+	vector-effect: non-scaling-stroke;
+}
+.je-paths polyline {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2.5;
+	stroke-dasharray: 1 6;
+	stroke-linecap: round;
+	vector-effect: non-scaling-stroke;
+	opacity: 0.73;
+}
+.je-zoom {
+	position: absolute;
+	bottom: 12px;
+	left: 12px;
+	font-size: 16px;
+}
+.je-scale {
+	position: absolute;
+	right: 18px;
+	bottom: 14px;
+	pointer-events: none;
+	font: 16px var(--number-font);
+	text-align: center;
+}
+.je-scale::after {
+	content: '';
+	display: block;
+	width: var(--meter);
+	height: 5px;
+	margin: auto;
+	border: 2px solid currentColor;
+	border-top: 0;
+	box-sizing: border-box;
+}
+.je-notice {
+	position: absolute;
+	top: 14px;
+	left: 50%;
+	translate: -50%;
+	background: var(--ui-cream);
+	padding: 6px 12px;
+	border-radius: var(--radius-tile);
+	pointer-events: none;
+	box-shadow: var(--shadow-float);
+	width: max-content;
+	max-width: 90%;
+}
+.je-notice:empty {
+	display: none;
+}
+.jars-editor aside {
+	grid-area: side;
+	display: flex;
+	flex-direction: column;
+	gap: 1em;
+	overflow: auto;
+	padding: 3px 3px 4px;
+}
+.je-tools {
+	display: grid;
+	grid-template-columns: repeat(6, minmax(0, 1fr));
+	gap: 10px;
+}
+.je-tools button:nth-child(n + 4) {
+	grid-column: span 3;
+}
+.je-tools button {
+	grid-column: span 2;
+	padding-inline: 4px;
+	display: grid;
+	place-items: center;
+	gap: 4px;
+}
+.je-tools svg {
+	width: clamp(34px, 5.6vh, 60px);
+	height: auto;
+	color: inherit;
+}
+.je-selection {
+	display: grid;
+	gap: 10px;
+}
+.je-selection h2 {
+	margin: 0;
+	font: 1.5em var(--subtitle-font);
+}
+.je-selection label {
+	display: grid;
+	grid-template-columns: 1fr 4.3em 1em;
+	align-items: center;
+	gap: 6px;
+}
+.jars-editor .je-actions {
+	flex-wrap: wrap;
+	gap: 6px;
+	font-size: 0.95em;
+}
+.je-actions button,
+.je-transfer button {
+	flex: 1;
+	padding-inline: 8px;
+}
+.je-transfer {
+	margin-top: auto;
+	font-size: 0.93em;
+}
+.jars-editor footer {
+	grid-area: time;
+	flex-wrap: wrap;
+	min-width: 0;
+}
+.je-time {
+	width: 5.8ch;
+	white-space: nowrap;
+	font: 1.28em var(--number-font);
+}
+.je-track {
+	min-width: 0;
+	position: relative;
+	flex: 1;
+	display: grid;
+	align-items: center;
+}
+.je-track input {
+	width: 100%;
+	min-width: 0;
+	margin: 0;
+	height: 32px;
+	cursor: ew-resize;
+	accent-color: var(--ui-text);
+	position: relative;
+}
+.je-track div {
+	position: absolute;
+	inset: 3px 8px;
+	pointer-events: none;
+}
+.je-track i {
+	position: absolute;
+	height: 100%;
+	width: 2px;
+	background: #ae5d3b;
+	transform: rotate(5deg);
+}
+.je-json {
+	width: min(80vw, 560px);
+	color: inherit;
+	background: var(--ui-paper);
+	border: 2px solid currentColor;
+	border-radius: var(--edge);
+}
+.je-json::backdrop {
+	background: #26445f99;
+}
+.je-json label {
+	font: 1.35em var(--subtitle-font);
+}
+.jars-editor .je-json textarea {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	margin-top: 0.6em;
+	font: 16px/1.35 var(--body-font);
+}
+@media (max-height: 590px) {
+	.jars-editor {
+		--gutter: 12px;
+		height: 98dvh;
+	}
+	.je-tools svg {
+		width: 32px;
+	}
+	.jars-editor aside {
+		gap: 12px;
+	}
+}
+@media (max-width: 740px) and (orientation: portrait) {
+	.jars-editor {
+		width: 100vw;
+		height: 100dvh;
+		grid-template: 'head' auto 'plan' minmax(230px, 1fr) 'time' auto 'side' auto / minmax(0, 1fr);
+		font-size: 15px;
+	}
+	.jars-editor :is(header, footer, .je-zoom) {
+		gap: 6px;
+	}
+	.jars-editor button,
+	.jars-editor button[data-act='play'] {
+		padding-inline: 9px;
+	}
+	.jars-editor aside {
+		gap: 10px;
+		max-height: 38dvh;
+	}
+	.je-tools {
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 6px;
+	}
+	.je-tools svg {
+		width: 32px;
+	}
+	.je-selection {
+		grid-template-columns: auto 1fr;
+		align-items: center;
+		gap: 6px;
+	}
+	.je-selection label {
+		grid-column: 2;
+		grid-template-columns: 1fr 4em 1em;
+	}
+	.je-actions {
+		grid-column: 1/-1;
+	}
+	.je-tools button:nth-child(n) {
+		grid-column: auto;
+		padding-inline: 0;
+	}
+	.je-selection h2 {
+		font-size: 1.22em;
+	}
+}
+
+.je-selection .je-wait {
+	display: flex;
+	gap: 8px;
+	cursor: pointer;
+	grid-column: 1/-1;
+}
+.je-wait input {
+	accent-color: var(--ui-text);
+	width: 1.2em;
+	height: 1.2em;
+}
+.je-selection select {
+	grid-column: 2/-1;
+	font: 1em var(--action-font);
+	cursor: pointer;
+}
+.je-selection:has(.je-wait) {
+	gap: 6px;
+}
+
+.je-track .hit {
+	background: var(--ui-text);
+	width: 4px;
+}
+.je-track .due {
+	background: #387369;
+	transform: none;
+	width: 3px;
+}
+.je-schedule:empty {
+	display: none;
+}
+.je-schedule:not(:empty) {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	flex-wrap: wrap;
+	flex-basis: 100%;
+	font-size: clamp(14px, 1.12vw, 18px);
+}
+.jars-editor .je-schedule button {
+	padding: 5px 6px 6px 4px;
+	min-width: 2em;
+	font-family: var(--number-font);
+}
+.je-schedule output {
+	margin-left: 5px;
+}

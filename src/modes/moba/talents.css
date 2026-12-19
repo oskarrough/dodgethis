@@ -12,7 +12,7 @@
 	/* Over the damage meter while open: you asked for the tree. */
 	z-index: 4;
 	color: var(--ink);
-	font: var(--fs-base) / 1 var(--ui-font);
+	font: var(--fs-base) / 1 var(--action-font);
 }
 .moba-talent-chip[hidden],
 .moba-talents[hidden] {
@@ -47,6 +47,7 @@
 	animation: moba-talent-wake 0.5s ease-out 1;
 }
 .moba-talent-chip.awake .level {
+	font-family: var(--number-font);
 	display: grid;
 	place-items: center;
 	width: 24px;
@@ -101,7 +102,7 @@
 .moba-talents h2 {
 	grid-column: 1 / 3;
 	margin: 0;
-	font: 400 30px / 1 var(--ui-font);
+	font: 400 30px / 1 var(--title-font);
 }
 .moba-talents .lede {
 	grid-column: 1 / 3;
@@ -115,7 +116,7 @@
 	width: 30px;
 	height: 30px;
 	padding: 0 0 2px;
-	font: 700 20px / 1 var(--text-font);
+	font: 700 20px / 1 var(--action-font);
 	color: var(--ink);
 	background: var(--cream);
 	border: 3px solid var(--ink);
@@ -148,10 +149,10 @@
 	padding-top: 2px;
 }
 .moba-talents .index b {
-	font: 400 38px / 0.9 var(--ui-font);
+	font: 400 38px / 0.9 var(--number-font);
 }
 .moba-talents .index span {
-	font: 400 12px / 1 var(--text-font);
+	font: 400 12px / 1 var(--body-font);
 }
 
 .moba-talents .talent {
@@ -194,7 +195,7 @@
 	stroke-linecap: round;
 }
 .moba-talents .talent .name {
-	font: 700 14px / 1.15 var(--text-font);
+	font: 700 14px / 1.15 var(--action-font);
 }
 .moba-talents .talent .key-cap:empty {
 	display: none;
@@ -202,7 +203,7 @@
 .moba-talents .talent .text {
 	grid-column: 1 / -1;
 	margin: 0;
-	font: 400 12.5px / 1.3 var(--text-font);
+	font: 400 12.5px / 1.3 var(--body-font);
 }
 .moba-talents .moba-kw {
 	position: relative;

@@ -266,7 +266,11 @@ function preload() {
 }
 
 // gain is relative (× tune.output.volume); rate sets base playback speed/pitch; rateJitter detunes by ±frac so repeats don't sound mechanical.
-export async function sample(url, { gain = 1, rate = 1, rateJitter = 0, point = null } = {}) {
+// A moving camera can supply its own listener-relative stereo mix instead of an overview point.
+export async function sample(
+	url,
+	{ gain = 1, rate = 1, rateJitter = 0, point = null, spatial } = {},
+) {
 	if (!tune.output.sound) return
 	const generation = soundGeneration
 	const c = ac()
@@ -283,7 +287,7 @@ export async function sample(url, { gain = 1, rate = 1, rateJitter = 0, point = 
 	const jitter = rateJitter ? (Math.random() * 2 - 1) * rateJitter : 0
 	if (rate !== 1 || jitter) src.playbackRate.value = Math.max(0.05, rate + jitter)
 	const g = c.createGain()
-	const mix = spatialMix(point)
+	const mix = spatial ?? spatialMix(point)
 	g.gain.value = Math.max(0.0001, gain * tune.output.volume * mix.gain)
 	const panner = c.createStereoPanner()
 	panner.pan.value = mix.pan
@@ -309,6 +313,7 @@ export function blip({
 	slideTo = null,
 	delay = 0,
 	point = null,
+	spatial,
 }) {
 	if (!tune.output.sound) return
 	const c = ac()
@@ -318,7 +323,7 @@ export function blip({
 	osc.type = type
 	osc.frequency.setValueAtTime(freq, t0)
 	if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur)
-	const mix = spatialMix(point)
+	const mix = spatial ?? spatialMix(point)
 	const peak = Math.max(0.0001, gain * tune.output.volume * mix.gain)
 	g.gain.setValueAtTime(0.0001, t0)
 	g.gain.exponentialRampToValueAtTime(peak, t0 + 0.005)
@@ -337,7 +342,16 @@ export function blip({
 
 let noiseBuffer = null
 // Bandpass-filtered white noise swept from `from` to `to` Hz over `dur`; the one shared buffer serves every scuff, dash and whoosh.
-function noise({ point = null, from, to, dur, gain: level, q = 0.7 }) {
+export function noise({
+	point = null,
+	spatial,
+	from,
+	to,
+	dur,
+	gain: level,
+	q = 0.7,
+	attack = 0.008,
+}) {
 	if (!tune.output.sound) return
 	const c = ac()
 	if (!noiseBuffer) {
@@ -353,12 +367,12 @@ function noise({ point = null, from, to, dur, gain: level, q = 0.7 }) {
 	const now = c.currentTime
 	filter.frequency.setValueAtTime(from, now)
 	filter.frequency.exponentialRampToValueAtTime(to, now + dur)
-	const mix = spatialMix(point)
+	const mix = spatial ?? spatialMix(point)
 	const gain = c.createGain()
 	gain.gain.setValueAtTime(0.0001, now)
 	gain.gain.exponentialRampToValueAtTime(
 		Math.max(0.0001, level * tune.output.volume * mix.gain),
-		now + 0.008,
+		now + attack,
 	)
 	gain.gain.exponentialRampToValueAtTime(0.0001, now + dur)
 	const pan = c.createStereoPanner()

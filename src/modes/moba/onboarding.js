@@ -65,7 +65,7 @@ export function createOnboarding({ scene, sim, hero }) {
 	const sticker = (name, text) => {
 		const node = el('div', name, root)
 		node.textContent = text
-		node.style.cssText = `position:absolute;background:${hex('cream')};color:${hex('ink')};border:${t.stickerBorder}px solid ${hex('ink')};border-radius:${t.stickerCorner}px;padding:${t.stickerPadding}px;box-shadow:0 3px 10px rgba(38,68,95,${t.stickerShadow});font:bold ${t.font}px/1.2 var(--ui-font);text-align:center`
+		node.style.cssText = `position:absolute;background:${hex('cream')};color:${hex('ink')};border:${t.stickerBorder}px solid ${hex('ink')};border-radius:${t.stickerCorner}px;padding:${t.stickerPadding}px;box-shadow:0 3px 10px rgba(38,68,95,${t.stickerShadow});font:bold ${t.font}px/1.2 var(--body-font);text-align:center`
 		return node
 	}
 	const pointer = sticker('moba-ball-pointer', '')

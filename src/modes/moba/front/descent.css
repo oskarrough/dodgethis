@@ -20,7 +20,7 @@
 	right: 4%;
 	margin: 0;
 	text-align: center;
-	font: 400 clamp(40px, 7vw, 132px) / 1.1 var(--ui-font);
+	font: 400 clamp(40px, 7vw, 132px) / 1.1 var(--title-font);
 	color: var(--sky-name, var(--ui-text));
 	pointer-events: none;
 }

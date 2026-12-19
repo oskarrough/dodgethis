@@ -74,7 +74,7 @@
 	margin: auto;
 }
 .portal-picker .moba-slot small {
-	font: 400 11px / 1 var(--ui-font);
+	font: 400 11px / 1 var(--action-font);
 	text-transform: capitalize;
 }
 .portal-picker .moba-slot[data-remove] {
@@ -88,7 +88,7 @@
 	padding: 6px 10px;
 }
 .portal-picker [data-remove] .icon {
-	font: 400 20px / 1 var(--ui-font);
+	font: 400 20px / 1 var(--action-font);
 }
 .portal-picker [data-remove] small {
 	font-size: 14px;
@@ -106,7 +106,7 @@
 	position: relative;
 }
 .portal-seat[data-kind='empty'] .lobby-hero-strip-face {
-	font: 400 calc(var(--tile) * 0.42) / 1 var(--ui-font);
+	font: 400 calc(var(--tile) * 0.42) / 1 var(--action-font);
 }
 .portal-seat:has(.skin-card[aria-pressed='true']) {
 	transform: translateX(10px) rotate(-4deg) scale(1.06);
@@ -127,7 +127,7 @@
 	border-radius: 4px;
 	background: color-mix(in srgb, var(--ui-cream) 92%, transparent);
 	color: var(--ui-text);
-	font: 400 12px / 1.1 var(--ui-font);
+	font: 400 12px / 1.1 var(--subtitle-font);
 	letter-spacing: 0.12em;
 	text-transform: uppercase;
 	rotate: -7deg;
@@ -167,7 +167,7 @@
 	pointer-events: none;
 }
 .portal-map b {
-	font: 400 clamp(26px, 2.4vw, 40px) / 1 var(--ui-font);
+	font: 400 clamp(26px, 2.4vw, 40px) / 1 var(--title-font);
 }
 /* The difficulty gallery: each word is cut into its stone, the stone's own shade a little darker (or lighter on
    basalt) with a lip of the opposite catching the light, and when its stone is picked it stands up and glows. */
@@ -180,7 +180,7 @@
 	text-shadow:
 		0 1.5px 0 rgb(255 250 232 / 0.75),
 		0 -1px 0 rgb(60 40 20 / 0.35);
-	font: 400 clamp(18px, 1.6vw, 26px) / 1 var(--ui-font);
+	font: 400 clamp(18px, 1.6vw, 26px) / 1 var(--action-font);
 	letter-spacing: 0.04em;
 	white-space: nowrap;
 	opacity: 0.88;

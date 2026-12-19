@@ -13,6 +13,12 @@ Rules for every screen. [look.md](look.md) sets the direction; this says how to 
 7. Show, don't tell.
 8. Give instant (sub 50ms) response to user interactions. If you can't do the thing that fast, present an indicator that their request has been received.
 
+## Type
+
+Choose the role, not the face. Use `var(--title-font)` for headings and level names, `--subtitle-font` for taglines and secondary headings, `--action-font` for controls, `--body-font` for prose and instructions, `--key-font` for keys, and `--number-font` for scores, timers, damage and cooldowns. Keep sizes local. Canvas reads the same roles through `fontFamily` in `src/core/fonts.js`; use `watchFont` to redraw cached labels.
+
+The Redaction defaults in `index.html` are 50 Bold for titles, 35 Regular for subtitles, 35 Bold for actions and numbers, 20 Regular for body text and 70 Bold for keys. Open `?fonts` to try other cuts and share the link. Each family names one real face; the browser never fakes bold or italic.
+
 ## What a screen says
 
 - **Never repeat what is already on screen.** A tooltip explains the thing you hovered; it does not echo its value. The clock's card never prints the clock.

@@ -1,0 +1,80 @@
+#font-preview {
+	position: fixed;
+	top: 82px;
+	right: 14px;
+	z-index: 1010;
+	color: #26445f;
+	font:
+		600 14px/1.2 system-ui,
+		sans-serif;
+	background: #fbf0d9;
+	border: 1.5px solid currentColor;
+	border-radius: 4px 9px 5px 8px;
+	max-height: calc(100dvh - 100px);
+	overflow: auto;
+}
+#font-preview section {
+	padding: 12px;
+	width: min(300px, calc(100vw - 64px));
+	display: grid;
+	gap: 9px;
+}
+#font-preview :is(header, div, footer) {
+	display: flex;
+	gap: 3px;
+}
+#font-preview header {
+	align-items: center;
+	justify-content: space-between;
+	font:
+		bold 23px Georgia,
+		serif;
+}
+#font-preview button {
+	cursor: pointer;
+	color: inherit;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: 4px;
+	font:
+		600 13px/1.2 system-ui,
+		sans-serif;
+	padding: 7px 3px;
+	flex: 1;
+}
+#font-preview header button,
+#font-toggle {
+	flex: none;
+	padding-inline: 8px;
+}
+#font-preview .font-roles {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	margin-bottom: 3px;
+}
+#font-preview small {
+	display: block;
+	font-weight: 400;
+	font-size: 12px;
+	margin-top: 3px;
+}
+#font-preview footer {
+	border-top: 1px solid #26445f55;
+	padding-top: 5px;
+}
+#font-preview button:hover {
+	border-color: currentColor;
+}
+#font-preview button[aria-pressed='true'] {
+	background: #f6cf9c;
+	border-color: currentColor;
+}
+#font-preview button[data-role][aria-pressed='true'] {
+	background: #26445f;
+	color: #fbf0d9;
+}
+#font-preview output:empty,
+#font-preview.folded section,
+#font-preview:not(.folded) #font-toggle {
+	display: none;
+}

@@ -15,20 +15,14 @@
 	display: none;
 }
 .warden-card small {
-	font:
-		16px 'Josefin Sans',
-		sans-serif;
+	font: 16px var(--subtitle-font);
 }
 .warden-card h2 {
-	font:
-		34px/1.05 'Darumadrop One',
-		sans-serif;
+	font: 34px/1.05 var(--title-font);
 	margin: 5px 0 10px;
 }
 .warden-card p {
-	font:
-		17px/1.35 'Sniglet',
-		sans-serif;
+	font: 17px/1.35 var(--body-font);
 	margin: 0;
 }
 @media (max-width: 700px) {

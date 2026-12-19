@@ -20,6 +20,7 @@ try {
 	app.use((scope) => online(scope, { join: room }))
 	// Registered last so app teardown aborts every run before freeing the shared world.
 	app.use(() => () => map.dispose())
+	let jarsLoaded = false
 	// Boot, and Back or Forward onto another screen, open the screen the URL names.
 	async function route(url, booting = false) {
 		const query = url.searchParams
@@ -29,6 +30,15 @@ try {
 			const { mobaReplay, loadReplay } = await import('./modes/moba/replay.js')
 			app.use(mobaReplay)
 			app.modes.start('moba-replay', { options: { replay: await loadReplay(query.get('replay')) } })
+			return
+		}
+		// Load the jar court only when someone opens it.
+		if (query.get('mode') === 'jars') {
+			if (app.modes.active === 'jars') return
+			const { jarsMode } = await import('./modes/moba/jars/jars.js')
+			if (!jarsLoaded) app.use((scope) => jarsMode(scope, map))
+			jarsLoaded = true
+			app.modes.start('jars')
 			return
 		}
 		const room = booting && roomCode(url.pathname)

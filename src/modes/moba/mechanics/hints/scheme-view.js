@@ -1,3 +1,4 @@
+import { watchFont } from '../../../../core/fonts.js'
 import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../../../core/stylepass.js'
 import { controls, onPreset } from '../../../../core/controls.js'
@@ -99,12 +100,10 @@ export function schemeCard({ scene, hero, slots = 4 }) {
 		texture.needsUpdate = true
 	}
 	// The face may land after the first card is drawn; draw it again once it does.
-	Promise.all([document.fonts?.load('700 64px "Apfel Grotezk"'), document.fonts?.ready]).then(
-		() => {
-			drawn = ''
-			if (shown) draw()
-		},
-	)
+	const unwatch = watchFont('key', () => {
+		drawn = ''
+		if (shown) draw()
+	})
 	const off = onPreset(() => (wanted = true))
 
 	const toCamera = new THREE.Vector3()
@@ -150,6 +149,7 @@ export function schemeCard({ scene, hero, slots = 4 }) {
 			material.opacity = t.opacity * fade
 		},
 		dispose() {
+			unwatch()
 			off()
 			plate.removeFromParent()
 			geometry.dispose()

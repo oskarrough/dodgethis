@@ -1,0 +1,171 @@
+/* The waiting card is also the pause signal for keyboard play, which never locks the pointer. */
+body:has(.jars-hud[hidden], .jars-hud .jars-card[hidden]) .ceramic-lens {
+	display: none;
+}
+.ceramic-lens {
+	--top: 80px;
+	--cut: polygon(0.5% 2%, 36% 0, 98% 1%, 100% 34%, 99% 98%, 61% 100%, 1% 99%, 0 64%);
+	position: fixed;
+	z-index: 6;
+	top: var(--top);
+	left: 14px;
+	width: min(250px, calc(100vw - 56px));
+	padding: 12px 14px;
+	color: var(--ui-text);
+	font: 15px/1.2 var(--body-font);
+}
+.ceramic-lens::before,
+.ceramic-lens::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -2;
+	clip-path: var(--cut);
+	background: var(--ui-text);
+}
+.ceramic-lens::after {
+	inset: var(--line-thin);
+	z-index: -1;
+	background: var(--ui-paper);
+}
+.ceramic-lens :is(header, footer) {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+.ceramic-lens button {
+	color: inherit;
+	background: var(--ui-cream);
+	border: var(--line-thin) solid;
+	border-radius: 3px 6px 4px 7px / 6px 3px 7px 4px;
+	box-shadow: 1px 2px 0;
+	font: 15px/1 var(--action-font);
+	padding: 6px 10px;
+	cursor: pointer;
+}
+.ceramic-lens button:hover:not([aria-pressed='true']) {
+	background: var(--ui-wash);
+}
+.ceramic-lens button:active {
+	translate: 1px 2px;
+	box-shadow: none;
+}
+.ceramic-lens :focus-visible {
+	outline: 2px solid var(--ui-text);
+	outline-offset: 2px;
+}
+.ceramic-lens button[aria-expanded] {
+	font: 22px/1 var(--title-font);
+	padding: 4px 8px;
+	background: var(--ui-wash);
+}
+.ceramic-lens button[aria-expanded]::after {
+	content: '';
+	display: inline-block;
+	width: 6px;
+	height: 6px;
+	margin: 0 2px 5px 9px;
+	border: solid currentColor;
+	border-width: 0 2px 2px 0;
+	rotate: -45deg;
+}
+.ceramic-lens button[aria-expanded='true']::after {
+	rotate: 45deg;
+}
+.ceramic-lens [role='group'] {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.ceramic-lens button[aria-pressed] {
+	padding-inline: 5px;
+}
+.ceramic-lens [aria-pressed='true'] {
+	color: var(--ui-cream);
+	background: var(--ui-text);
+	border-color: var(--ui-text);
+	box-shadow: none;
+	translate: 1px 2px;
+}
+#lens-controls {
+	margin-top: 10px;
+	padding: 4px;
+	border-top: var(--line-thin) solid;
+	max-height: max(42px, calc(60dvh - var(--top) - 84px));
+	overflow: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+}
+.ceramic-lens label {
+	display: grid;
+	align-items: center;
+	grid-template-columns: 67px 1fr 44px;
+	gap: 6px;
+	font: 16px/1.2 var(--subtitle-font);
+}
+.ceramic-lens label:nth-of-type(3),
+.ceramic-lens footer {
+	margin-top: 5px;
+	padding-top: 5px;
+	border-top: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+}
+.ceramic-lens label span {
+	font: 15px/1 var(--number-font);
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+.ceramic-lens input[type='range'] {
+	appearance: none;
+	width: 100%;
+	min-width: 0;
+	height: 30px;
+	margin: 0;
+	cursor: ew-resize;
+	color: var(--ui-text);
+	background:
+		linear-gradient(currentColor 0 0) center / 100% var(--line-thin) no-repeat,
+		repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 10%) center / 100% 6px
+			no-repeat;
+}
+.ceramic-lens input::-webkit-slider-thumb {
+	appearance: none;
+	width: 12px;
+	height: 18px;
+	border-radius: 6px 6px 2px 2px;
+	background: var(--ui-wash);
+	border: 2px solid var(--ui-text);
+}
+.ceramic-lens input::-moz-range-thumb {
+	width: 8px;
+	height: 14px;
+	border-radius: 6px 6px 2px 2px;
+	background: var(--ui-wash);
+	border: 2px solid var(--ui-text);
+}
+.ceramic-lens footer {
+	padding-top: 9px;
+}
+.ceramic-lens > input {
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+}
+@media (max-width: 640px) {
+	.ceramic-lens {
+		--top: 108px;
+	}
+	body:has(#font-preview:not(.folded)) .ceramic-lens {
+		display: none;
+	}
+	body:has(#font-preview.folded) .ceramic-lens {
+		--top: 120px;
+	}
+	#lens-controls {
+		max-height: max(42px, calc(46dvh - var(--top) - 84px));
+	}
+}
+@media (max-width: 1000px) {
+	body:has(.jars-hud.replaying) .ceramic-lens {
+		display: none;
+	}
+}

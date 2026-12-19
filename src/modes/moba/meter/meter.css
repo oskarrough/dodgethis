@@ -13,7 +13,7 @@
 	border-radius: 14px;
 	box-shadow: 0 3px 10px rgba(38, 68, 95, 0.22);
 	color: var(--ink);
-	font: 400 13px / 1.15 var(--text-font);
+	font: 400 13px / 1.15 var(--body-font);
 	user-select: none;
 }
 .moba-tally[hidden] {
@@ -21,6 +21,7 @@
 }
 .moba-tally button {
 	font: inherit;
+	font-family: var(--action-font);
 	color: inherit;
 	background: none;
 	border: 0;
@@ -126,6 +127,7 @@
 }
 .moba-tally .meter-value {
 	white-space: nowrap;
+	font-family: var(--number-font);
 }
 .moba-tally .meter-value small,
 .moba-tally .meter-note {

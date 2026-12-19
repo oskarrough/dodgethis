@@ -10,13 +10,27 @@ import { parseMatchSetup } from '../setup.js'
 import { playableMaps, mapLayout, maps as mapManifests } from '../maps/all-maps.js'
 import './front.css'
 
-// The MOBA maps are the front door; Dodgeball is a bonus sticker under them, last in the cursor order.
-const bonus = {
-	mode: 'dodgeball',
-	name: 'Dodgeball',
-	glyph:
-		'<circle cx="32" cy="32" r="22" class="front-glyph-fill"/><path d="M12 25 Q34 27 41 53 M25 10 Q24 33 11 41 M41 11 Q38 34 53 41"/>',
-}
+// The bonus games sit under the maps, last in the cursor order.
+const bonuses = [
+	{
+		mode: 'dodgeball',
+		name: 'Dodgeball',
+		glyph:
+			'<circle cx="32" cy="32" r="22"/><path fill="none" d="M12 25 Q34 27 41 53 M25 10 Q24 33 11 41 M41 11 Q38 34 53 41"/>',
+	},
+	{
+		mode: 'jars',
+		name: 'Tempo',
+		glyph:
+			'<circle cx="32" cy="35" r="21"/><path fill="none" d="M26 6H38 M32 6V14 M47 20L52 15 M32 21V35L43 40"/>',
+	},
+]
+const bonusHtml = ({ mode, name, glyph }) =>
+	`<button type="button" class="front-bonus" data-mode="${mode}">
+		<svg class="front-paper" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon vector-effect="non-scaling-stroke" points="2,5 55,8 98,3 97,50 99,95 45,92 1,97 3,44"/></svg>
+		<svg class="front-glyph" viewBox="0 0 64 64" aria-hidden="true">${glyph}</svg>
+		<small class="front-bonus-kicker">Bonus</small><span class="front-bonus-name">${name}</span>
+	</button>`
 const maps = playableMaps
 	.filter((id) => mapManifests[id].splash !== false)
 	.map((id) => {
@@ -173,7 +187,7 @@ export function mobaFront(app, map) {
 					)
 					.join('')}</div>
 				<p class="front-brief" aria-live="polite" hidden></p>
-				<button type="button" class="front-bonus skin-card" data-mode="${bonus.mode}" data-light="${tune.skin.light.bonus}" style="--wash: ${tune.skin.wash.bonus}">${paintedCard(maps.length)}<span class="skin-sheet"></span><span class="skin-ring"></span><span class="skin-face"></span>${paintedWash(maps.length)}<svg viewBox="0 0 64 64" aria-hidden="true">${bonus.glyph}</svg><small class="front-bonus-kicker">Bonus</small><span class="front-bonus-name">${bonus.name}</span></button></div>`
+				<div class="front-bonuses">${bonuses.map(bonusHtml).join('')}</div></div>`
 			const chrome = el.querySelector('.front-chrome')
 			const notice = el.querySelector('.front-notice')
 			const brief = el.querySelector('.front-brief')
@@ -268,6 +282,15 @@ export function mobaFront(app, map) {
 			function activate(index) {
 				if (leaving) return
 				const mode = buttons[index].dataset.mode
+				if (mode === 'jars') {
+					playUse(app.audio, 'splash.mode')
+					const url = new URL('/?mode=jars&level=1', location.href)
+					const query = new URLSearchParams(location.search)
+					for (const key of ['debug', 'skin', 'fonts'])
+						if (query.has(key)) url.searchParams.set(key, query.get(key))
+					location.assign(url)
+					return
+				}
 				leaving = true
 				if (mode === 'moba') {
 					const previousMap = setup.map

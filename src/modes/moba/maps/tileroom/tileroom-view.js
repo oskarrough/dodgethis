@@ -1,3 +1,4 @@
+import { fontFamily, watchFont } from '../../../../core/fonts.js'
 import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../../../core/stylepass.js'
 import { tune } from '../../tune.js'
@@ -66,12 +67,18 @@ function label(text, height, own) {
 	canvas.width = 1024
 	canvas.height = 128
 	const ctx = canvas.getContext('2d')
-	ctx.font = '800 84px Sniglet, Josefin Sans, sans-serif'
-	ctx.fillStyle = '#26445f'
-	ctx.textAlign = 'center'
-	ctx.textBaseline = 'middle'
-	ctx.fillText(text, 512, 68)
 	const texture = own(new THREE.CanvasTexture(canvas))
+	const draw = () => {
+		ctx.clearRect(0, 0, canvas.width, canvas.height)
+		ctx.font = `84px ${fontFamily('body')}`
+		ctx.fillStyle = '#26445f'
+		ctx.textAlign = 'center'
+		ctx.textBaseline = 'middle'
+		ctx.fillText(text, 512, 68)
+		texture.needsUpdate = true
+	}
+	draw()
+	texture.addEventListener('dispose', watchFont('body', draw))
 	texture.colorSpace = THREE.SRGBColorSpace
 	const material = own(
 		new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }),

@@ -1,4 +1,4 @@
-// YOU/FOE pips imply best-of; CSS dots avoid Darumadrop's fallback glyph shapes.
+// YOU/FOE pips imply best-of; CSS dots avoid fallback glyphs.
 // Filled marks count survivors; beyond MAX_MARKS use one mark plus a number so debug-sized teams still fit.
 const MAX_MARKS = 6
 

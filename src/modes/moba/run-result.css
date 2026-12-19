@@ -88,7 +88,7 @@
 	align-items: center;
 	gap: 0.32em;
 	margin: 0;
-	font: 400 clamp(30px, 3.4vw, 56px) / 1 var(--ui-font);
+	font: 400 clamp(30px, 3.4vw, 56px) / 1 var(--number-font);
 	font-variant-numeric: tabular-nums;
 	color: var(--ui-text);
 }
@@ -147,7 +147,7 @@
 	justify-items: center;
 	gap: 4px;
 	width: clamp(64px, 6vw, 96px);
-	font: 400 clamp(12px, 0.95vw, 15px) / 1.15 var(--text-font);
+	font: 400 clamp(12px, 0.95vw, 15px) / 1.15 var(--body-font);
 	text-align: center;
 	color: var(--ui-text);
 }

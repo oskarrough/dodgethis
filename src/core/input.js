@@ -141,7 +141,8 @@ canvas.addEventListener('pointerdown', (e) => {
 	pointer.y = -(e.clientY / window.innerHeight) * 2 + 1
 	const wasHeld = pointerHeld || padShootHeld
 	activePointerId = e.pointerId
-	canvas.setPointerCapture(e.pointerId)
+	// A locked pointer (the jar court's mouse look) can't also be captured; it already goes nowhere else.
+	if (document.pointerLockElement !== canvas) canvas.setPointerCapture(e.pointerId)
 	pointerHeld = true
 	if (!wasHeld) pressQueued = true
 })

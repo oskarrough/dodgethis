@@ -1,3 +1,4 @@
+import { fontFamily, watchFont } from '../../../../core/fonts.js'
 import * as THREE from 'three'
 import { PALETTE, hex } from '../../../../core/style.js'
 import { FORWARD_LAYER } from '../../../../core/stylepass.js'
@@ -50,8 +51,7 @@ export function drawGlyph(canvas, glyph, pressed) {
 	const ink = hex('ink')
 	const cream = hex('cream')
 	// The key face (core/keycap.js), so a floor key reads like the ones on the bar.
-	const font =
-		getComputedStyle(document.documentElement).getPropertyValue('--key-font').trim() || 'sans-serif'
+	const font = fontFamily('key')
 	g.lineJoin = 'round'
 	g.lineCap = 'round'
 	const cap = (x, y, w, h, r, lip, line, label, size) => {
@@ -99,7 +99,7 @@ export function drawGlyph(canvas, glyph, pressed) {
 		}
 		g.textAlign = 'center'
 		g.textBaseline = 'middle'
-		g.font = `700 ${size}px ${font}`
+		g.font = `${size}px ${font}`
 		g.fillText(label, x + w / 2, y + sink + h / 2 + size * 0.06, w - line * 3)
 	}
 	if (glyph.kind === 'key') {
@@ -164,7 +164,7 @@ export function drawGlyph(canvas, glyph, pressed) {
 		g.fillStyle = cream
 		g.textAlign = 'center'
 		g.textBaseline = 'middle'
-		g.font = `400 60px ${font}`
+		g.font = `60px ${font}`
 		g.fillText('L', 128, 128 + (pressed ? 12 : 0))
 	}
 }
@@ -191,13 +191,11 @@ export function hints({ scene, sim, hero, onPresent }) {
 		return texture
 	}
 	// The face may land after the first glyph is drawn; redraw once it does.
-	Promise.all([document.fonts?.load('700 64px "Apfel Grotezk"'), document.fonts?.ready]).then(
-		() => {
-			for (const texture of textures.values()) texture.dispose()
-			textures.clear()
-			if (shown) plate.material.map = textureFor(shown.glyph, shown.answered)
-		},
-	)
+	const unwatch = watchFont('key', () => {
+		for (const texture of textures.values()) texture.dispose()
+		textures.clear()
+		if (shown) plate.material.map = textureFor(shown.glyph, shown.answered)
+	})
 	const printed = (geometry, color, map = null) => {
 		const material = new THREE.MeshBasicMaterial({
 			color,
@@ -441,6 +439,7 @@ export function hints({ scene, sim, hero, onPresent }) {
 			}
 		},
 		dispose() {
+			unwatch()
 			group.removeFromParent()
 			for (const resource of owned) resource.dispose()
 			for (const texture of textures.values()) texture.dispose()

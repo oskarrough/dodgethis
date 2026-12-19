@@ -1,0 +1,632 @@
+import * as THREE from 'three'
+import { mapLayout, matchRecipe } from '../maps/all-maps.js'
+import { look } from '../look.js'
+import { floorOutline } from '../lobby-floor.js'
+import { tune } from '../tune.js'
+import { restyle } from '../restyle.js'
+import { createJarSim, forwardOf, freeplay, previewEncounter } from './jars-sim.js'
+import { createJarView } from './jars-view.js'
+import { createJarHud } from './jars-hud.js'
+import { createJarSounds } from './jars-sounds.js'
+import T from './jars-tune.js'
+import levels from './jars-levels.json'
+import { createTower } from './tower.js'
+import { towerPalette } from './tower-light.js'
+import { createCeramicLens } from './ceramic-lens.js'
+import { openJarEditor } from './jars-editor.js'
+
+// Tempo: ?mode=jars opens freeplay; &level=1 starts the first puzzle.
+// Time moves when Kappa does. Win or lose, the round replays at true speed
+// from behind her. One button: catch what is near, throw what is held. R starts over at any moment.
+const HELP = {
+	play: '<kbd>Mouse</kbd> aim · <kbd>Click</kbd> or <kbd>C</kbd> catch and throw · <kbd>WASD</kbd> walk · <kbd>↑↓</kbd> forward/back · <kbd>←→</kbd> turn · <kbd>Space</kbd> jump · <kbd>Shift</kbd> dash · <kbd>Esc</kbd> pause · <kbd>R</kbd> retry',
+	replay: 'Replay · <kbd>Click</kbd>, <kbd>C</kbd> or <kbd>Space</kbd> skip · <kbd>R</kbd> retry',
+	done: '<kbd>Click</kbd>, <kbd>C</kbd>, <kbd>Space</kbd> or <kbd>R</kbd> retry',
+	next: '<kbd>Click</kbd> or <kbd>C</kbd> next · <kbd>R</kbd> retry',
+}
+
+// The printed paving stops before the cliff. Use the same jagged outline as the visible isle.
+function mesaFloor({ halfX, halfZ }) {
+	const { margin, jag, step, seed } = tune.overthrowTerrain
+	const rim = floorOutline({
+		halfX: halfX + margin + jag,
+		halfZ: halfZ + margin + jag,
+		jag,
+		step,
+		seed,
+	})
+	return ({ x, z }) => {
+		if (Math.abs(x) <= halfX && Math.abs(z) <= halfZ) return true
+		let inside = false
+		let a = rim.at(-1)
+		for (const b of rim) {
+			if (a.z > z !== b.z > z && x < a.x + ((z - a.z) * (b.x - a.x)) / (b.z - a.z)) inside = !inside
+			a = b
+		}
+		return inside
+	}
+}
+
+export function jarsMode(app, map) {
+	app.modes.define('jars', {
+		scheme: 'direct',
+		start(run) {
+			const params = new URLSearchParams(location.search)
+			const tower = params.has('tower') ? createTower() : null
+			restyle()
+			if (tower) {
+				const lens = createCeramicLens(run.signal)
+				app.setPalette({ ...towerPalette, glow: look.glow, lens })
+				run.signal.addEventListener('abort', () => app.setPalette({}))
+			} else {
+				app.setPalette({ ...matchRecipe(T.map).palette, glow: look.glow })
+				map.start(run, () => ({ dispose() {} }), T.map)
+			}
+			const canvas = document.querySelector('.app')
+			const hud = createJarHud(() => app.modes.start('moba-front'))
+			const sounds = createJarSounds()
+			const layout = tower ?? mapLayout(T.map)
+			const onFloor = tower?.onFloor ?? mesaFloor(layout.bounds)
+			const stone = tune.altamesa.view.waystone
+			const m = tune.map
+			const obstacles = tower?.stonework ?? [
+				...layout.boxes.map((b) => ({
+					...b,
+					height: b.kind === 'hedge' ? m.hedgeHeight : m.wallHeight,
+				})),
+				...layout.pillars.map((p) => ({
+					...p,
+					height: p.ruin === 'well' ? 0.62 : m.pillarHeight + m.capHeight,
+				})),
+				...layout.waystones.map((w) => ({ ...w, r: stone.radius, height: stone.height })),
+			]
+			const requested = tower ? 0 : Number(params.get('level'))
+			let level = levels[requested - 1] ? requested : 0
+			let encounter, view, camera
+			let closeEditor = null
+			let sim, frames, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
+			let turn, turnSpeed, knock, rimHold, stairOffset
+			let beckoning = false
+			let active = false // keyboard play needs no pointer lock
+			const arrows = new Set()
+			let turnAge = 0
+			const chase = { yaw: 0, eye: new THREE.Vector3(), target: new THREE.Vector3(), fov: 62 }
+
+			function resetTurn() {
+				arrows.clear()
+				turnAge = 0
+				beckoning = false
+				turn = turnSpeed = 0
+				scale = T.idle
+			}
+
+			function begin(layout = encounter) {
+				sim = createJarSim(layout, obstacles, onFloor)
+				if (layout !== encounter) {
+					view?.dispose()
+					encounter = layout
+					view = createJarView(app.scene, layout.boxes, layout.zones, tower)
+				}
+				camera = view.firstPersonCamera()
+				if (phase === 'done') active = true
+				frames = [sim.frame()]
+				told = 0
+				phase = 'play'
+				knock = null
+				rimHold = 0
+				resetTurn()
+				burst = 0
+				replayTime = 0
+				beat = 0
+				yaw = sim.player.yaw
+				pitch = sim.player.pitch
+				walked = 0
+				stairOffset = 0
+				view.reset(sim.jars)
+				app.intents.drain('local')
+			}
+			begin(tower ?? levels[level - 1] ?? freeplay())
+
+			const bob = () => Math.sin(walked * 2.2) * 0.035 + stairOffset
+			const locked = () => document.pointerLockElement === canvas
+			function pause() {
+				active = false
+				resetTurn()
+				sim.cancelGrab()
+				if (locked()) document.exitPointerLock()
+			}
+			// Only a win in the numbered sequence advances. R always reuses this very layout.
+			const hasNext = () => level > 0 && level < levels.length && sim.over === 'won'
+			function edit() {
+				pause()
+				run.intents.cancel('local')
+				hud.hide(true)
+				closeEditor = openJarEditor({
+					encounter,
+					obstacles,
+					preview: (draft) => previewEncounter(draft, obstacles, onFloor),
+					onPlay(edited) {
+						closeEditor()
+						closeEditor = null
+						hud.hide(false)
+						run.intents.cancel('local')
+						begin(edited)
+						active = true
+						canvas.requestPointerLock?.()?.catch?.(() => {})
+					},
+				})
+			}
+			run.intents.suspend(() => !!closeEditor)
+			function act() {
+				if (closeEditor) return
+				if (phase === 'replay') return skip()
+				if (phase === 'done') {
+					if (!hasNext()) return begin()
+					level++
+					return begin(levels[level - 1])
+				}
+				if (phase !== 'play') return
+				beckoning = false
+				const did = sim.click(bob(), performance.now() / 1000)
+				if (did) burst = T.burst
+				if (did === 'throw') app.camera.kick(0.35)
+			}
+			function skip() {
+				replayTime = Infinity
+			}
+			const release = () => {
+				beckoning = false
+			}
+			const onDown = (e) => {
+				if (closeEditor) return
+				// Core already suppresses the canvas menu. Only a fresh press in play can beckon.
+				if (e.button === 2 && phase === 'play' && active && locked()) {
+					beckoning = sim.player.held === null
+					return
+				}
+				if (e.button !== 0) return
+				if (!locked() && (phase === 'play' || phase === 'done')) {
+					canvas.requestPointerLock?.()?.catch?.(() => {})
+					if (!active && phase === 'play') return
+				}
+				act()
+			}
+			const onMove = (e) => {
+				if (!active || !locked() || phase !== 'play') return
+				const before = pitch
+				yaw -= e.movementX * T.look
+				pitch = THREE.MathUtils.clamp(pitch - e.movementY * T.look, -1.35, 1.35)
+				turn += Math.hypot(e.movementX * T.look, pitch - before)
+			}
+			function turnBy(angle) {
+				yaw += angle
+				turn += Math.abs(angle)
+			}
+			const onKey = (e) => {
+				if (closeEditor || e.ctrlKey || e.metaKey || e.altKey) return
+				// Leave native controls their defaults without passing movement keys to the game.
+				if (
+					e.target?.closest?.(
+						'input, textarea, select, [contenteditable], button, a[href], [role="button"]',
+					)
+				) {
+					if (/^(Space|ShiftLeft|ShiftRight|Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code))
+						e.stopPropagation()
+					return
+				}
+				// Only horizontal arrows belong to the camera. Up and Down still reach core movement.
+				const horizontal = e.code === 'ArrowLeft' || e.code === 'ArrowRight'
+				if (horizontal) e.stopPropagation()
+				if (e.isComposing || e.defaultPrevented) return
+				if (active && phase === 'play' && e.code.startsWith('Arrow')) e.preventDefault()
+				if (e.code === 'Space' && phase !== 'play') {
+					e.stopPropagation() // Retrying with Space mustn't also queue a jump.
+					e.preventDefault()
+				}
+				if (e.repeat) return
+				if (horizontal && active && phase === 'play') {
+					arrows.add(e.code)
+					turnAge = 0
+					if (arrows.size === 1) turnBy(e.code === 'ArrowLeft' ? T.arrow.tap : -T.arrow.tap)
+				} else if (!tower && e.code === 'KeyE') return edit()
+				if (e.code === 'KeyC') {
+					if (!active && phase === 'play') {
+						active = true
+						return
+					}
+					act()
+				} else if (e.code === 'Escape' && phase === 'play') pause()
+				else if (e.code === 'KeyR') begin()
+				else if (e.code === 'Space' && phase === 'replay') skip()
+				else if (e.code === 'Space' && phase === 'done') begin()
+			}
+			document.addEventListener('keydown', onKey, { signal: run.signal })
+			window.addEventListener('keyup', (e) => arrows.delete(e.code), {
+				capture: true,
+				signal: run.signal,
+			})
+			document.addEventListener(
+				'pointerlockchange',
+				() => {
+					if (locked() && !closeEditor && phase !== 'done') active = true
+					else pause()
+				},
+				{ signal: run.signal },
+			)
+			window.addEventListener(
+				'mouseup',
+				(e) => {
+					if (e.button === 2) release()
+				},
+				{ signal: run.signal },
+			)
+			window.addEventListener('blur', pause, { signal: run.signal })
+			canvas.addEventListener('pointercancel', release, { signal: run.signal })
+			canvas.addEventListener('mousedown', onDown)
+			window.addEventListener('mousemove', onMove)
+			run.signal.addEventListener('abort', () => {
+				canvas.removeEventListener('mousedown', onDown)
+				window.removeEventListener('mousemove', onMove)
+				closeEditor?.()
+				if (locked()) document.exitPointerLock()
+				view.dispose()
+				hud.dispose()
+			})
+
+			// Take the last displayed look, not any mouse motion queued for the hit frame.
+			// The turn is fixed once: it cannot change sides around the 180° seam.
+			function knockout(fact) {
+				const start = camera.eye.clone()
+				const look = camera.target.clone().sub(start)
+				const yaw = Math.atan2(-look.x, -look.z)
+				const pitch = Math.atan2(look.y, Math.hypot(look.x, look.z))
+				const { x, z } = sim.player
+				const side = Math.sign((fact.x - x) * Math.cos(yaw) - (fact.z - z) * Math.sin(yaw)) || 1
+				const floor = new THREE.Vector3(x, fact.ground + 0.25, z)
+				floor.lerp(start, 1 - sim.cameraReach(start, floor))
+				const shooter = sim.shooter(fact.jar, floor)
+				let turn = 0,
+					tilt = 0
+				if (shooter) {
+					const dx = shooter.x - floor.x,
+						dz = shooter.z - floor.z
+					const delta = Math.atan2(-dx, -dz) - yaw
+					turn = Math.atan2(Math.sin(delta), Math.cos(delta))
+					if (Math.abs(turn) < 0.055) turn = 0
+					tilt = Math.atan2(shooter.y - floor.y, Math.hypot(dx, dz))
+				}
+				const duration = 0.26 + (0.34 * Math.abs(turn)) / Math.PI
+				return {
+					start,
+					floor,
+					yaw,
+					pitch,
+					turn,
+					tilt,
+					duration,
+					side,
+					ball: fact.ball,
+					age: 0,
+					bounce: null,
+				}
+			}
+
+			// Only the live knockout cuts away from the court's regular sounds and marks.
+			function tellUpTo(t) {
+				while (told < sim.facts.length && sim.facts[told].t <= t) {
+					const fact = sim.facts[told++]
+					if (fact.kind === 'knock' && phase === 'play') {
+						knock = knockout(fact)
+						view.tell(fact, true)
+						sounds.impact()
+						continue
+					}
+					if (knock) {
+						if (fact.kind === 'bounce' && fact.ball === knock.ball && knock.bounce === null) {
+							knock.bounce = knock.age
+							view.tell({ ...fact, hard: true })
+							sounds.hop()
+						}
+						continue
+					}
+					view.tell(fact, phase === 'play')
+					// A replay hears each cue from Kappa's ears, not the chase camera.
+					const recorded = phase === 'replay' ? frameAt(fact.t) : null
+					const listener = recorded
+						? { x: recorded.p[0], z: recorded.p[2], yaw: recorded.p[3] }
+						: sim.player
+					let source = fact.x === undefined ? undefined : { x: fact.x, z: fact.z }
+					if (fact.kind === 'windup' || fact.kind === 'spit') {
+						const jar = sim.jars[fact.jar]
+						source = { x: recorded ? recorded.jars[fact.jar][3] : jar.x, z: jar.z }
+					}
+					if (fact.kind !== 'won' || phase === 'play') sounds.play(fact, listener, source)
+					if (fact.kind === 'shatter') {
+						if (fact.precision && phase === 'play') rimHold = T.rimHold
+						app.camera.shake(phase === 'play' ? 0.5 : 0.3)
+					}
+					if (fact.kind === 'knock') app.camera.shake(0.6)
+				}
+			}
+
+			function stepWorld(seconds, input) {
+				const now = performance.now() / 1000
+				let left = seconds
+				let first = true
+				while (left > 1e-6) {
+					const dt = Math.min(left, 1 / 120)
+					const before = sim.facts.length
+					const foot = sim.player.y
+					sim.step(dt, first ? input : { ...input, jump: false, dash: false })
+					// The foot lands on each tread; ease the eye and the reticle together.
+					if (tower) {
+						if (sim.player.grounded)
+							stairOffset = THREE.MathUtils.clamp(stairOffset + foot - sim.player.y, -0.3, 0.3)
+						stairOffset = THREE.MathUtils.damp(stairOffset, 0, 20, dt)
+					}
+					// A collision on this step wins over a closing glove.
+					left -= dt
+					if (phase === 'play') sim.finishGrab(now - left / scale, bob())
+					first = false
+					// Record the exact pose at a spit or a mid-air shatter, even between samples.
+					if (sim.facts.length !== before || sim.t - frames.at(-1).t >= 1 / 60)
+						frames.push(sim.frame())
+				}
+			}
+
+			function play(dt) {
+				const intent = app.intents.drain('local')
+				if (!active) return
+				if (arrows.size === 1) {
+					const direction = arrows.has('ArrowLeft') ? 1 : -1
+					const speed =
+						T.arrow.speed * THREE.MathUtils.smoothstep(turnAge + dt / 2, 0, T.arrow.ramp)
+					turnBy(direction * speed * dt)
+					turnAge += dt
+				}
+				const pressed = (action) => intent.pressed.some((p) => p.action === action)
+				const input = {
+					move: intent.move,
+					jump: pressed('jump'),
+					dash: pressed('dash'),
+					yaw,
+					pitch,
+				}
+				sim.player.yaw = yaw
+				sim.player.pitch = pitch
+				const moving = sim.moving(input) || input.jump || input.dash
+				burst = Math.max(0, burst - dt)
+				// Average the camera's angular travel over real time before pricing a turn.
+				// The smoothstep leaves tiny aim corrections close to idle.
+				turnSpeed = Math.min(
+					T.sweepSpeed,
+					THREE.MathUtils.damp(turnSpeed, dt > 0 ? turn / dt : 0, 32, dt),
+				)
+				turn = 0
+				const look =
+					T.idle + (T.sweep - T.idle) * THREE.MathUtils.smoothstep(turnSpeed, 0, T.sweepSpeed)
+				const target = moving || burst > 0 ? 1 : look
+				const rate = target > scale ? T.rise : T.fall
+				scale += (target - scale) * Math.min(1, rate * dt)
+				const before = { x: sim.player.x, z: sim.player.z }
+				stepWorld(Math.min(dt, 1 / 30) * scale, input)
+				if (sim.player.grounded)
+					walked += Math.hypot(sim.player.x - before.x, sim.player.z - before.z)
+				tellUpTo(sim.t)
+				if (sim.over) {
+					phase = 'beat'
+					beckoning = false
+					beat = T.beat
+				}
+			}
+
+			// Replay frames at world time `t`, blended between the two recorded either side.
+			function frameAt(t) {
+				let lo = 0,
+					hi = frames.length - 1
+				if (t >= frames[hi].t) return frames[hi]
+				while (hi - lo > 1) {
+					const mid = (lo + hi) >> 1
+					if (frames[mid].t <= t) lo = mid
+					else hi = mid
+				}
+				const a = frames[lo],
+					b = frames[hi]
+				const k = (t - a.t) / (b.t - a.t || 1)
+				const mix = (x, y) => x + (y - x) * k
+				const angle = (x, y) => x + Math.atan2(Math.sin(y - x), Math.cos(y - x)) * k
+				return {
+					...a,
+					t,
+					p: [
+						mix(a.p[0], b.p[0]),
+						mix(a.p[1], b.p[1]),
+						mix(a.p[2], b.p[2]),
+						angle(a.p[3], b.p[3]),
+						mix(a.p[4], b.p[4]),
+					],
+					jars: a.jars.map(([alive, windup, yaw, x, y, coil, cracked], i) => {
+						const next = b.jars[i]
+						return [
+							alive,
+							windup,
+							angle(yaw, next[2]),
+							mix(x, next[3]),
+							mix(y, next[4]),
+							mix(coil, next[5]),
+							cracked,
+						]
+					}),
+					balls: a.balls.map((ball) => {
+						const next = b.balls.find((n) => n[0] === ball[0])
+						return next
+							? [
+									ball[0],
+									mix(ball[1], next[1]),
+									mix(ball[2], next[2]),
+									mix(ball[3], next[3]),
+									...ball.slice(4),
+								]
+							: ball
+					}),
+				}
+			}
+
+			function startReplay() {
+				phase = 'replay'
+				// Play the extra bounce through the usual replay tail instead of extending it.
+				replayEnd = (knock ? sim.endedAt + T.beat * 0.35 : sim.t) + T.replayTail
+				knock = null
+				replayTime = 0
+				told = 0
+				view.reset()
+				chase.yaw = frames[0].p[3]
+			}
+
+			function chaseCamera(frame, dt) {
+				const [px, py, pz, faceYaw] = frame.p
+				chase.yaw +=
+					Math.atan2(Math.sin(faceYaw - chase.yaw), Math.cos(faceYaw - chase.yaw)) *
+					Math.min(1, dt * 3)
+				const f = forwardOf(chase.yaw, 0)
+				chase.eye.set(px - f.x * 6, py + 4.6, pz - f.z * 6)
+				const shoulder = { x: px, y: py + T.eye, z: pz }
+				const reach = sim.cameraReach(shoulder, chase.eye)
+				chase.eye.lerp(shoulder, 1 - reach)
+				chase.target.set(px + f.x * 5, py + 0.6, pz + f.z * 5)
+				return chase
+			}
+
+			run.system('present', ({ dt }) => {
+				if (closeEditor) return
+				// Keep the contact drawing for a few real milliseconds, never in the replay.
+				if (rimHold > 0) {
+					rimHold -= dt
+					if (rimHold > 0) return
+				}
+				let frame
+				if (phase === 'play') {
+					play(dt)
+					frame = sim.frame()
+				} else if (phase === 'beat') {
+					let seconds = dt * 0.35
+					if (knock) {
+						const before = knock.age
+						knock.age += dt
+						seconds = Math.max(0, knock.age - Math.max(T.impact, before))
+						const floor = T.impact + T.drop
+						if (before < floor && knock.age >= floor) sounds.collapse()
+						const bounce = knock.bounce ?? T.impact + T.rebound + 0.15
+						// An early bounce on a stair must not cut off the reveal.
+						beat =
+							Math.max(bounce + T.aftermath, T.impact + Math.max(T.drop, knock.duration) + 0.3) -
+							knock.age
+					} else beat -= dt
+					stepWorld(seconds, { move: { x: 0, z: 0 }, yaw, pitch })
+					tellUpTo(sim.t)
+					frame = sim.frame()
+					if (beat <= 0) startReplay()
+				}
+				if (phase === 'replay' || phase === 'done') {
+					replayTime += dt
+					if (replayTime >= replayEnd) {
+						if (phase === 'replay') {
+							// Skipping lands on the end: tell everything at once so the court shows how it finished.
+							tellUpTo(Infinity)
+							phase = 'done'
+							pause()
+						}
+						replayTime = replayEnd
+					}
+					tellUpTo(replayTime)
+					frame = frameAt(replayTime)
+					camera = chaseCamera(frame, dt)
+				}
+				const firstPerson = phase === 'play' || phase === 'beat'
+				const catchable = phase === 'play' ? sim.catchable(bob()) : null
+				view.draw(frame, {
+					firstPerson,
+					beckoning,
+					knock,
+					catchable: catchable?.id ?? null,
+					realDt: dt,
+					dt: firstPerson && !knock ? dt * Math.max(scale, 0.35) : dt,
+					bob: firstPerson ? bob() : 0,
+					arc: phase === 'play' && scale < 0.4 ? sim.arc() : [],
+					fallen:
+						sim.over === 'lost' && !firstPerson
+							? Math.min(1, Math.max(0, (replayTime - sim.endedAt) / 0.35))
+							: 0,
+				})
+				if (firstPerson) camera = view.firstPersonCamera()
+				if (!tower) map.update(dt)
+				app.camera.update(dt)
+				if (knock) app.camera.view.rotateZ(camera.roll)
+				const won = sim.over === 'won'
+				const seconds = (sim.endedAt ?? sim.t).toFixed(1)
+				let card = [null, '']
+				let help = HELP[phase] ?? HELP.play
+				if (phase === 'play' && !active) {
+					card =
+						frames.length > 1
+							? ['Paused', 'Click or press C to resume']
+							: ['Click or press C to play', 'Time moves when you move']
+				} else if (phase === 'done') {
+					const count = sim.jars.length
+					const result = `${count} ${count === 1 ? 'jar' : 'jars'} in ${seconds} s`
+					if (hasNext()) {
+						card = [result, `Next: ${levels[level].title}`]
+						help = HELP.next
+					} else if (won && level) card = ['Victory', result]
+					else card = [won ? result : 'Kappa is out', 'Click, C or R to go again']
+				}
+				hud.update({
+					level: level ? `${level} / ${levels.length} · ${encounter.title}` : (tower?.title ?? ''),
+					knocked: !!knock,
+					impact: knock?.age < T.impact,
+					aim: sim.player.held !== null ? 'held' : catchable ? 'catch' : 'idle',
+					title: card[0],
+					line: card[1],
+					help: card[0] && !tower ? `${help} · <kbd>E</kbd> edit` : help,
+					replay: !firstPerson,
+				})
+			})
+			run.camera.frame(() => camera)
+
+			run.debug.expose({
+				jars: {
+					get level() {
+						return level
+					},
+					get sim() {
+						return sim
+					},
+					get phase() {
+						return phase
+					},
+					// Automation has no pointer lock: stand in for it, turn the eye, press the button.
+					play() {
+						active = true
+					},
+					aimAt(x, y, z) {
+						const p = sim.player
+						const dx = x - p.x,
+							dy = y - (p.y + T.eye),
+							dz = z - p.z
+						yaw = Math.atan2(-dx, -dz)
+						pitch = Math.atan2(dy, Math.hypot(dx, dz))
+					},
+					click: act,
+					restart: begin,
+					skip,
+				},
+			})
+
+			return {
+				snapshot: () => ({ screen: phase }),
+				apply: () => false,
+				validFact: () => false,
+			}
+		},
+	})
+}

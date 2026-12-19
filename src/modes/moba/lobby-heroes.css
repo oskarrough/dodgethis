@@ -10,11 +10,12 @@
 	align-items: flex-start;
 	gap: calc(var(--tile) * 0.14);
 	translate: 0 -50%;
-	font: 400 calc(var(--tile) * 0.2) / 1 var(--ui-font);
+	font: 400 calc(var(--tile) * 0.2) / 1 var(--action-font);
 	color: var(--ui-text);
 }
 /* One key badge for the whole strip, stuck on its top-left corner. */
 .moba-front .lobby-hero-strip-key {
+	font-family: var(--key-font);
 	position: absolute;
 	top: -0.9em;
 	left: -0.6em;

@@ -1,0 +1,708 @@
+import { keyCapHtml } from '../../../core/keycap.js'
+import { tune } from '../tune.js'
+import T from './jars-tune.js'
+import './jars-editor.css'
+
+const presets = T.jars.map((j) => j.preset)
+const names = { big: 'Big', tall: 'Tall', small: 'Small', wall: 'Wall', zone: 'Zone' }
+const firstPiece = (d) => d.jars[0] ?? d.zones?.[0]
+const kindOf = (p) => (p.r ? 'zone' : (p.preset ?? 'wall'))
+const labelOf = (kind) => names[kind] + (presets.includes(kind) ? ' jar' : '')
+const total = (list) => list.reduce((n, p) => n + (p.count ?? (p.preset ? 1 : 0)), 0)
+const limit = 'Use up to 40 jars, including those from zones.'
+const snap = (n) => Math.round(n * 4) / 4
+const clamp = (n, low, high) => Math.max(low, Math.min(n, high))
+const seconds = (t) => `${t.toFixed(2)} s`
+// Copy in the level file’s field order, including pieces placed in the editor.
+const json = (draft) =>
+	JSON.stringify(
+		draft,
+		[
+			'title',
+			'seed',
+			'spawn',
+			'jars',
+			'boxes',
+			'zones',
+			'r',
+			'count',
+			'interval',
+			'waitForDefeat',
+			'firstAt',
+			'preset',
+			'x',
+			'z',
+			'fireAt',
+			'halfX',
+			'halfZ',
+			'height',
+		],
+		2,
+	)
+const pieces = (draft) => [draft.spawn, ...draft.jars, ...draft.boxes, ...(draft.zones ?? [])]
+function footprint(p) {
+	if (p.halfX || p.r) return p
+	return { ...p, r: p.preset ? T.jarRadius * T.jars[presets.indexOf(p.preset)].scale : T.radius }
+}
+
+// A wall can butt up against another wall. Only the starting footprints need clearance.
+function overlaps(a, b) {
+	const x = Math.abs(a.x - b.x) - (a.halfX ?? 0) - (b.halfX ?? 0)
+	const z = Math.abs(a.z - b.z) - (a.halfZ ?? 0) - (b.halfZ ?? 0)
+	if (!a.r && !b.r) return x < -1e-6 && z < -1e-6
+	return Math.hypot(Math.max(0, x), Math.max(0, z)) < (a.r ?? 0) + (b.r ?? 0) - 1e-6
+}
+
+function placement(p, others) {
+	const shape = footprint(p)
+	const { halfX, halfZ } = tune.altamesa
+	if (
+		Math.abs(p.x) + (shape.r ?? shape.halfX) > halfX ||
+		Math.abs(p.z) + (shape.r ?? shape.halfZ) > halfZ
+	)
+		return 'Keep the piece on the mesa.'
+	if (others.some((other) => overlaps(shape, footprint(other)))) return 'That spot is taken.'
+	return ''
+}
+
+// Only the encounter's own fields cross the clipboard, never a sim, a view or editor state.
+function readDraft(text, obstacles) {
+	const { title, seed, spawn, jars = [], boxes, zones = [] } = JSON.parse(text)
+	if (
+		typeof title !== 'string' ||
+		!title.trim() ||
+		!Number.isSafeInteger(seed) ||
+		!Array.isArray(jars) ||
+		!Array.isArray(zones) ||
+		(!jars.length && !zones.length) ||
+		!Array.isArray(boxes)
+	)
+		throw Error('Include a title, seed, spawn, boxes and at least one jar or zone.')
+	const point = ({ x, z }) => {
+		if (![x, z].every(Number.isFinite)) throw Error('Each piece needs an x and z position.')
+		return { x, z }
+	}
+	const draft = {
+		title,
+		seed,
+		spawn: point(spawn),
+		jars: jars.map(({ preset, fireAt, ...p }) => {
+			if (!presets.includes(preset) || !Number.isFinite(fireAt) || fireAt < 0)
+				throw Error('Use big, tall or small jars firing at 0.00 s or later.')
+			return { preset, ...point(p), fireAt }
+		}),
+		boxes: boxes.map(({ halfX, halfZ, height, ...p }) => {
+			if (![halfX, halfZ, height].every((v) => Number.isFinite(v) && v > 0))
+				throw Error('Give each wall positive dimensions.')
+			return { ...point(p), halfX, halfZ, height }
+		}),
+	}
+	if (zones.length)
+		draft.zones = zones.map(({ r, preset, firstAt, interval, count, waitForDefeat, ...p }) => {
+			if (
+				!presets.includes(preset) ||
+				![r, firstAt, interval].every(Number.isFinite) ||
+				r < 1.5 ||
+				firstAt < 0 ||
+				interval < 0.1 ||
+				!Number.isInteger(count) ||
+				count < 1 ||
+				count > 12 ||
+				typeof waitForDefeat !== 'boolean'
+			)
+				throw Error(
+					'Each zone needs a jar, radius ≥ 1.5 m, start ≥ 0 s, interval ≥ 0.1 s, count 1–12 and a wait setting.',
+				)
+			return { ...point(p), r, preset, firstAt, interval, count, waitForDefeat }
+		})
+	if (total(pieces(draft)) > 40) throw Error(limit)
+	const solids = [...obstacles]
+	for (const part of pieces(draft)) {
+		const error = placement(part, solids)
+		if (error) throw Error(error)
+		solids.push(part)
+	}
+	return draft
+}
+
+// The same little clay stamps on the palette and the plan, in a two-metre square.
+function stamp(kind) {
+	if (kind === 'zone')
+		return `<circle r="1.1" stroke-dasharray=".27 .14" fill="#9ecac0"/><g transform="scale(.7)">${stamp('big')}</g>`
+	if (kind === 'wall')
+		return '<path d="M-1-.46H1V.58H-1Z" fill="#958599"/><path fill="#d3c6d1" d="M-1-.62H1V.29H-1ZM-.15-.62V.29"/>'
+	if (kind === 'kappa')
+		return `<circle r=".69" fill="var(--ui-cream)"/><path fill="#73a999" d="M-.55.22L-.53-.26 0-.53 .56-.25 .55.2 0 .51Z"/><path d="M-.29-.75L0-1.11 .29-.75Z"/><path fill="#d37d57" d="M.3.16L.64-.24 .92-.16 .98.33 .69.61Z"/>`
+	const tall = kind === 'tall'
+	return `<g fill="#d77b52" stroke-linejoin="round">
+		${tall ? '<path fill="none" stroke-width=".16" d="M.32-.55Q1.18-.6.48.32"/><path d="M-.3-.82H.3L.53-.1 .5.54 .31.93H-.31L-.52.54-.55-.1Z"/>' : '<path d="M-.51-.57H.51L.87-.22 .95.22 .78.62 .47.86H-.47L-.78.62-.95.22-.87-.22Z"/>'}
+		<ellipse cy="${tall ? '-.82' : '-.61'}" rx="${tall ? '.34' : '.57'}" ry=".2" fill="currentColor" stroke="#ffe0a6" stroke-width=".12"/>
+		<path stroke-width=".13" d="M-.36-.06L0 .03 .36-.06"/><path stroke="white" stroke-width=".13" d="M-.25.13h.12M.13.13h.12"/>
+		<path fill="none" stroke="#f9b37c" d="M-.31.52L0 .65 .31.52"/></g>`
+}
+
+function block(p, fixed) {
+	if (p.r)
+		return `<g transform="translate(${p.x} ${p.z}) scale(${p.r})" stroke-width=".055" stroke="currentColor">
+		<path d="M-.45-1H.45L1-.45V.45L.45 1H-.45L-1 .45V-.45Z" fill="#d9b795"/>
+		<circle r=".73" fill="var(--ui-paper)"/><path fill="#bc927d" d="M-.46 0L0-.46 .46 0 0 .46Z"/></g>`
+	return `<g transform="translate(${p.x} ${p.z})"><rect x="${-p.halfX}" y="${-p.halfZ}" width="${2 * p.halfX}" height="${2 * p.halfZ}" fill="${fixed ? '#dcc1a7' : '#c6bccb'}" stroke="currentColor" stroke-width="${fixed ? 1 : 2}" vector-effect="non-scaling-stroke"/>
+	<rect x="${-p.halfX}" y="${-p.halfZ}" width="${2 * p.halfX}" height="${2 * p.halfZ}" fill="url(#jar-hatch)"/></g>`
+}
+
+export function openJarEditor({ encounter, obstacles, onPlay, preview }) {
+	const root = document.createElement('dialog')
+	root.className = 'jars-editor'
+	root.setAttribute('aria-label', 'Encounter editor')
+	root.innerHTML = `
+		<header><label class="je-title"><input aria-label="Encounter title" spellcheck="false"></label>
+			<button data-act="undo" disabled title="Undo (Ctrl Z)">Undo</button>
+			<button data-act="play">Play ${keyCapHtml('E')}</button></header>
+		<div class="je-map">
+			<svg class="je-plan" aria-label="Court plan" tabindex="0">
+				<defs>
+					<pattern id="jar-grid" patternUnits="userSpaceOnUse" width="1" height="1"><path d="M0 1V0H1" fill="none" stroke="#af825f" stroke-width=".035" opacity=".55"/><circle r=".053" fill="#ae8a6e"/></pattern>
+					<pattern id="jar-hatch" patternUnits="userSpaceOnUse" width=".22" height=".22" patternTransform="rotate(40)"><path d="M0 0V.22" stroke="currentColor" opacity=".35" stroke-width=".07"/></pattern>
+				</defs>
+				<rect x="${-tune.altamesa.halfX}" y="${-tune.altamesa.halfZ}" width="${2 * tune.altamesa.halfX}" height="${2 * tune.altamesa.halfZ}" fill="url(#jar-grid)"/>
+				<g class="je-stone">${obstacles.map((o) => block(o, true)).join('')}</g>
+				<g class="je-paths"></g><g class="je-pieces"></g><g class="je-balls"></g>
+			</svg>
+			<div class="je-zoom"><button data-act="out" aria-label="Zoom out">−</button><button data-act="fit">Fit</button><button data-act="in" aria-label="Zoom in">+</button></div>
+			<span class="je-scale">1 m</span><output class="je-notice" aria-live="polite"></output>
+		</div>
+		<aside>
+			<section class="je-tools">${Object.keys(names)
+				.map(
+					(kind) =>
+						`<button data-tool="${kind}" title="Place ${labelOf(kind).toLowerCase()}"><svg viewBox="-1.25 -1.25 2.5 2.5" stroke="currentColor" stroke-width=".1"><g transform="scale(${kind === 'small' ? 0.74 : 1})">${stamp(kind)}</g></svg>${names[kind]}</button>`,
+				)
+				.join('')}</section>
+			<section class="je-selection"></section>
+			<section class="je-transfer"><button data-act="copy">Copy JSON</button><button data-act="paste">Paste JSON</button></section>
+		</aside>
+		<footer><output class="je-time"></output><div class="je-track"><div></div><input aria-label="Preview time" type="range" min="0" step="any" value="0"></div><button data-act="hit"></button><div class="je-schedule"></div></footer>
+		<dialog class="je-json"><label>Encounter JSON<textarea rows="10" spellcheck="false"></textarea></label><p role="alert"></p><button data-act="close">Cancel</button> <button data-act="import">Load</button></dialog>`
+	const find = (selector) => root.querySelector(selector)
+	const board = find('.je-plan')
+	const title = find('.je-title input')
+	const clock = find('input[type=range]')
+	const notice = find('.je-notice')
+	const schedule = find('.je-schedule')
+	let pathStart,
+		hit,
+		markedZone,
+		arrivals,
+		marks = []
+	const panel = find('.je-json')
+	const text = find('textarea')
+	const history = []
+	let draft = encounter
+	let selected = firstPiece(draft)
+	let tool, drag, ghost, timer, frames, zoom, cx, cz, unit
+
+	function say(message) {
+		clearTimeout(timer)
+		notice.textContent = message
+		timer = setTimeout(() => {
+			notice.textContent = ''
+		}, 2200)
+	}
+	function fit() {
+		cx = -6
+		cz = 0
+		zoom = 1
+		viewport()
+	}
+	function viewport() {
+		const w = board.clientWidth,
+			h = board.clientHeight
+		if (!w || !h) return
+		let x = 12,
+			z = 12.5
+		for (const p of pieces(draft).map(footprint)) {
+			x = Math.max(x, Math.abs(p.x + 6) + (p.r ?? p.halfX) + 1)
+			z = Math.max(z, Math.abs(p.z) + (p.r ?? p.halfZ) + 1)
+		}
+		unit = Math.min(w / (2 * x), h / (2 * z)) * zoom
+		find('.je-scale').style.setProperty('--meter', `${unit}px`)
+		board.setAttribute(
+			'viewBox',
+			`${cx - w / (2 * unit)} ${cz - h / (2 * unit)} ${w / unit} ${h / unit}`,
+		)
+		draw()
+	}
+	function magnify(factor, point = { x: cx, z: cz }) {
+		const next = clamp(zoom * factor, 0.6, 8)
+		cx += (point.x - cx) * (1 - zoom / next)
+		cz += (point.z - cz) * (1 - zoom / next)
+		zoom = next
+		viewport()
+	}
+
+	// The slider is in seconds: the sim adds exact hit and arrival frames between regular samples.
+	function jump(t) {
+		clock.value = t
+		draw()
+	}
+	function markZone(zone) {
+		markedZone = zone
+		marks = []
+		const end = frames.at(-1).t
+		const tick = (t, kind) =>
+			t > end || !end ? '' : `<i class="${kind}" style="left:${(100 * t) / end}%"></i>`
+		const ticks = find('.je-track div')
+		ticks.innerHTML =
+			draft.jars.map((p) => tick(p.fireAt, 'shot')).join('') + (hit ? tick(hit.t, 'hit') : '')
+		schedule.replaceChildren()
+		if (!zone) return
+		const actual = arrivals.get(draft.zones.indexOf(zone)) ?? []
+		// Reserve a numbered button for every due time, even where ticks would overlap.
+		const count = zone.waitForDefeat ? 1 : Math.min(zone.count, 12)
+		for (let i = 0; i < count; i++) {
+			const due = zone.firstAt + zone.interval * i
+			const n = i + 1
+			const beyond = due > end + 1e-8
+			const button = document.createElement('button')
+			button.textContent = n
+			button.disabled = beyond
+			button.dataset.due = due
+			const label = beyond ? `#${n} beyond ${seconds(end)}` : `#${n} due ${seconds(due)}`
+			const status = beyond
+				? label
+				: `${label} · ${actual[i] === undefined ? 'not spawned in preview' : 'spawned ' + seconds(actual[i])}`
+			button.title = status
+			button.setAttribute('aria-label', status)
+			marks.push({ button, due, status })
+		}
+		ticks.insertAdjacentHTML('beforeend', marks.map((m) => tick(m.due, 'due')).join(''))
+		schedule.append('Spawns', ...marks.map((m) => m.button), document.createElement('output'))
+	}
+	function updateSchedule(t) {
+		const zone = selected?.r ? selected : draft.zones?.length === 1 ? draft.zones[0] : undefined
+		if (zone !== markedZone) markZone(zone)
+		if (!zone) return
+		const active = marks.findLast((m) => m.due <= t + 1e-8)
+		for (const m of marks) m.button.setAttribute('aria-pressed', m === active)
+		const status = (active ?? marks[0]).status
+		const note =
+			zone.waitForDefeat && zone.count > 1
+				? ' · Next after defeat'
+				: marks.at(-1).button.disabled && active
+					? ` · Preview ends at ${seconds(frames.at(-1).t)}`
+					: ''
+		schedule.lastChild.textContent = status + note
+	}
+	function rehearse() {
+		const t = clock.valueAsNumber
+		frames = preview(draft)
+		const last = frames.at(-1)
+		clock.max = last.t
+		clock.value = Math.min(t, last.t)
+		hit = frames.find((f) => f.hit)
+		find('[data-act=hit]').textContent = hit
+			? `First hit ${seconds(hit.t)}`
+			: `Clear to ${seconds(last.t)}`
+		arrivals = new Map()
+		let seen = draft.jars.length
+		for (const frame of frames) {
+			while (seen < frame.jars.length) {
+				const { zoneIndex } = frame.jars[seen++]
+				if (!arrivals.has(zoneIndex)) arrivals.set(zoneIndex, [])
+				arrivals.get(zoneIndex).push(frame.t)
+			}
+		}
+		markedZone = null
+		pathStart = null
+	}
+	// Keep the plan readable on long schedules: only ink nearby flight paths.
+	function paths(t) {
+		const start = frames.at(-1).t <= 6 ? 0 : Math.max(0, Math.floor(t) - 1)
+		if (start === pathStart) return
+		pathStart = start
+		const lines = new Map()
+		for (const frame of frames) {
+			if (frame.t < start) continue
+			if (frame.t > start + 6) break
+			for (const { id, x, z } of frame.balls) {
+				if (!lines.has(id)) lines.set(id, [])
+				lines.get(id).push(`${x},${z}`)
+			}
+		}
+		find('.je-paths').innerHTML = [...lines.values()]
+			.map((points) => `<polyline points="${points.join(' ')}"/>`)
+			.join('')
+	}
+
+	function marker(p, index, at, active) {
+		const kind = p.preset ?? 'kappa'
+		const r = footprint(p).r
+		const focus = active && !tool
+		const handle = 6 / unit
+		if (p.r)
+			return `<g data-piece="${index}" transform="translate(${p.x} ${p.z})">
+			<circle r="${p.r}" fill="#67b6a4" fill-opacity="${focus ? 0.4 : 0.22}" stroke="currentColor" stroke-width="${(focus ? 3 : 2) / unit}" stroke-dasharray=".35 .18"/>
+			<text text-anchor="middle" y="${-p.r - 7 / unit}" font-size="${clamp(unit * 0.6, 14, 20) / unit}">${names[p.preset]} × ${p.count} · ${seconds(p.firstAt)}</text>
+			${focus ? `<circle data-edge="radius" cx="${p.r}" r="${handle}" fill="var(--ui-cream)" stroke="currentColor" stroke-width="${2 / unit}" style="cursor:ew-resize"/>` : ''}</g>`
+		const wall = p.halfX !== undefined
+		const edges =
+			wall && focus
+				? [
+						[-1, 0],
+						[1, 0],
+						[0, -1],
+						[0, 1],
+					]
+						.map(
+							([x, z]) =>
+								`<circle data-edge="${x},${z}" cx="${x * p.halfX}" cy="${z * p.halfZ}" r="${handle}" fill="var(--ui-cream)" stroke="currentColor" stroke-width="${2 / unit}" style="cursor:${x ? 'ew' : 'ns'}-resize"/>`,
+						)
+						.join('')
+				: ''
+		const size = p.preset ? r : Math.max(0.83, 13 / unit)
+		const mark = wall
+			? block({ ...p, x: 0, z: 0 }, false) + edges
+			: `
+			<circle r="${size + 0.1}" fill="${focus ? 'var(--ui-cream)' : 'transparent'}" stroke="${focus ? 'currentColor' : 'none'}" stroke-width="${2 / unit}" stroke-dasharray=".21 .1"/>
+			<g transform="scale(${size})" stroke="currentColor" stroke-width=".095" fill="currentColor">${stamp(kind)}</g>
+			${p.preset ? `<text y="${-size - 6 / unit}" text-anchor="middle" font-size="${clamp(unit * 0.6, 14, 20) / unit}">${seconds(p.fireAt)}</text>` : ''}`
+		return `<g data-piece="${index}" transform="translate(${at.x} ${at.z})">${mark}</g>`
+	}
+	function draw() {
+		if (!unit) return
+		const t = clock.valueAsNumber
+		const frame = frames.find((f) => f.t + 1e-8 >= t) ?? frames.at(-1)
+		updateSchedule(t)
+		paths(t)
+		const moving = ghost || tool
+		const list = pieces(draft)
+		const part = (p, i) => {
+			if (ghost && !tool && p === selected) return ''
+			const at = !moving && p.fireAt !== undefined ? frame.jars[i - 1] : p
+			if (at.alive === false) return ''
+			return marker(p, i, at, p === selected)
+		}
+		find('.je-pieces').innerHTML =
+			list.map(part).join('') +
+			(moving
+				? ''
+				: frame.jars
+						.slice(draft.jars.length)
+						.filter((j) => j.alive)
+						.map(
+							(j) =>
+								`<g pointer-events="none" transform="translate(${j.x} ${j.z}) scale(${footprint({ preset: j.preset }).r})" stroke="currentColor" stroke-width=".095" fill="currentColor">${stamp(j.preset)}</g>`,
+						)
+						.join('')) +
+			(ghost
+				? `<g class="je-ghost" opacity=".82" color="${blocked(ghost) ? '#b43639' : 'currentColor'}">${marker(ghost, -1, ghost, true)}</g>`
+				: '')
+		find('.je-paths').style.visibility = moving ? 'hidden' : 'visible'
+		find('.je-balls').innerHTML = moving
+			? ''
+			: frame.balls
+					.map(
+						({ x, z, y }) =>
+							`<g transform="translate(${x} ${z})"><circle r=".28" fill="currentColor" opacity=".2"/><circle r="${Math.max(0.24, 6 / unit)}" fill="#ffd35d" stroke="currentColor" stroke-width="${2 / unit}"><title>${y.toFixed(2)} m high</title></circle></g>`,
+					)
+					.join('')
+		find('.je-time').textContent = seconds(frame.t)
+		board.classList.toggle('placing', !!tool)
+	}
+
+	function inspect() {
+		const p = selected
+		const wall = p?.halfX !== undefined
+		const field = (label, key, min, step, suffix) =>
+			`<label>${label}<input type="number" data-field="${key}" min="${min}" step="${step}" value="${p[key] * (key.startsWith('half') ? 2 : 1)}"> ${suffix}</label>`
+		for (const b of root.querySelectorAll('[data-tool]'))
+			b.setAttribute('aria-pressed', b.dataset.tool === tool?.kind)
+		const panel = find('.je-selection')
+		if (tool) {
+			panel.innerHTML = `<h2>Place ${labelOf(tool.kind).toLowerCase()}</h2><button data-act="cancel">Cancel</button>`
+			return
+		}
+		if (!p) {
+			panel.replaceChildren()
+			return
+		}
+		if (p === draft.spawn) {
+			panel.innerHTML = '<h2>Kappa</h2>'
+			return
+		}
+		const last = !wall && draft.jars.length + (draft.zones?.length ?? 0) === 1
+		const settings = p.r
+			? `
+			<label>Jar<select data-field="preset">${presets.map((k) => `<option value="${k}" ${p.preset === k ? 'selected' : ''}>${names[k]}</option>`).join('')}</select></label>
+			${field('Radius', 'r', 1.5, 0.25, 'm')}
+			${field('Count', 'count', 1, 1, '')}
+			${field('First spawn', 'firstAt', 0, 0.1, 's')}
+			${field('Interval', 'interval', 0.1, 0.1, 's')}
+			<label class="je-wait" title="Start the interval when the previous jar from this zone breaks."><input type="checkbox" data-field="waitForDefeat" ${p.waitForDefeat ? 'checked' : ''}>Wait for defeat</label>`
+			: wall
+				? field('Width', 'halfX', 0.25, 0.25, 'm') +
+					field('Depth', 'halfZ', 0.25, 0.25, 'm') +
+					field('Height', 'height', 0.1, 0.1, 'm')
+				: field('First shot', 'fireAt', 0, 0.01, 's')
+		panel.innerHTML = `<h2>${p.r ? 'Spawn zone' : labelOf(kindOf(p))}</h2>${settings}
+			<div class="je-actions">${wall ? '<button data-act="turn">Rotate</button>' : ''}<button data-act="duplicate">Duplicate</button><button data-act="delete" ${last ? 'disabled' : ''}>Delete</button></div>`
+		if (p.r) panel.querySelector('[data-field=count]').max = 12
+	}
+	function refresh(keepFields = false) {
+		tool = drag = ghost = null
+		title.value = draft.title
+		find('[data-act=undo]').disabled = !history.length
+		if (!keepFields) inspect()
+		rehearse()
+		draw()
+	}
+	function commit(next, focus, keepFields) {
+		history.push(draft)
+		draft = next
+		selected = focus
+		refresh(keepFields)
+	}
+	function blocked(p) {
+		const others = pieces(draft).filter((other) => tool || other !== selected)
+		if (total([...others, p]) > 40) return limit
+		return placement(p, [...obstacles, ...others])
+	}
+	function edit(p, keepFields) {
+		const error = p && blocked(p)
+		if (error) {
+			say(error)
+			inspect()
+			draw()
+			return
+		}
+		const next = { ...draft }
+		if (selected === draft.spawn && !tool) next.spawn = p
+		else {
+			const part = tool?.piece ?? selected
+			const key = part.r ? 'zones' : part.preset ? 'jars' : 'boxes'
+			next[key] = draft[key]?.slice() ?? []
+			if (tool) next[key].push(p)
+			else next[key].splice(next[key].indexOf(selected), 1, ...(p ? [p] : []))
+		}
+		commit(next, p, keepFields)
+	}
+	function arm(kind, piece) {
+		tool = kind ? { kind, piece } : null
+		ghost = null
+		inspect()
+		draw()
+		board.focus()
+	}
+	function world(e) {
+		const { x, y } = new DOMPoint(e.clientX, e.clientY).matrixTransform(
+			board.getScreenCTM().inverse(),
+		)
+		return { x, z: y }
+	}
+	function move(p, x, z) {
+		const dx = p.halfX ?? 0,
+			dz = p.halfZ ?? 0
+		return { ...p, x: snap(x - dx) + dx, z: snap(z - dz) + dz }
+	}
+	board.onwheel = (e) => {
+		e.preventDefault()
+		if (!drag) magnify(Math.exp(-e.deltaY * 0.0015), world(e))
+	}
+	board.onpointerdown = (e) => {
+		if (e.button || drag) return
+		board.focus()
+		const point = world(e)
+		if (tool) return edit(move(tool.piece, point.x, point.z))
+		selected = pieces(draft)[e.target.closest('[data-piece]')?.dataset.piece]
+		drag = {
+			id: e.pointerId,
+			point,
+			edge: e.target.dataset.edge,
+			x: e.clientX,
+			y: e.clientY,
+			cx,
+			cz,
+		}
+		board.setPointerCapture(e.pointerId)
+		inspect()
+		draw()
+	}
+	board.onpointermove = (e) => {
+		const at = world(e)
+		if (tool) ghost = move(tool.piece, at.x, at.z)
+		else if (drag?.id !== e.pointerId) return
+		else if (!ghost && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 3) return
+		else if (!selected) {
+			cx = drag.cx - (e.clientX - drag.x) / unit
+			cz = drag.cz - (e.clientY - drag.y) / unit
+			return viewport()
+		} else if (drag.edge === 'radius') {
+			ghost = {
+				...selected,
+				r: Math.max(1.5, snap(Math.hypot(at.x - selected.x, at.z - selected.z))),
+			}
+		} else if (drag.edge) {
+			const [x, z] = drag.edge.split(',').map(Number)
+			const axis = x ? 'x' : 'z',
+				half = x ? 'halfX' : 'halfZ',
+				sign = x || z
+			const anchor = selected[axis] - sign * selected[half]
+			const size = Math.max(0.25, (snap(at[axis]) - anchor) * sign) / 2
+			ghost = { ...selected, [half]: size, [axis]: anchor + sign * size }
+		} else
+			ghost = move(selected, selected.x + at.x - drag.point.x, selected.z + at.z - drag.point.z)
+		draw()
+	}
+	board.onpointerup = (e) => {
+		if (drag?.id !== e.pointerId) return
+		const p = ghost
+		ghost = drag = null
+		if (
+			p &&
+			(p.r !== selected.r ||
+				p.x !== selected.x ||
+				p.z !== selected.z ||
+				p.halfX !== selected.halfX ||
+				p.halfZ !== selected.halfZ)
+		)
+			edit(p)
+		else draw()
+	}
+	board.onlostpointercapture = board.onpointerleave = () => {
+		if (drag && board.hasPointerCapture(drag.id)) return
+		ghost = drag = null
+		draw()
+	}
+	clock.oninput = draw
+	title.onchange = () =>
+		commit({ ...draft, title: title.value.trim() || draft.title }, selected, true)
+	find('.je-selection').onchange = (e) => {
+		const key = e.target.dataset.field
+		if (key === 'preset') return edit({ ...selected, preset: e.target.value }, true)
+		if (key === 'waitForDefeat') return edit({ ...selected, waitForDefeat: e.target.checked }, true)
+		const value = e.target.valueAsNumber
+		if (key === 'count' && (!Number.isInteger(value) || value < 1 || value > 12)) {
+			say('Use 1 to 12 jars.')
+			return inspect()
+		}
+		if (!Number.isFinite(value) || value < Number(e.target.min)) {
+			say(`Minimum: ${e.target.min}`)
+			return inspect()
+		}
+		edit({ ...selected, [key]: value / (key.startsWith('half') ? 2 : 1) }, true)
+	}
+
+	function exchange(copy) {
+		find('.je-json p').textContent = ''
+		find('[data-act=import]').hidden = copy
+		find('[data-act=close]').textContent = copy ? 'Done' : 'Cancel'
+		text.value = copy ? json(draft) : ''
+		text.readOnly = copy
+		panel.showModal()
+		text.focus()
+		text.select()
+		if (copy && document.execCommand('copy')) {
+			panel.close()
+			say('Copied JSON')
+		}
+	}
+	function load() {
+		try {
+			const next = readDraft(text.value, obstacles)
+			commit(next, firstPiece(next))
+			fit()
+			panel.close()
+		} catch (error) {
+			find('.je-json p').textContent =
+				error instanceof SyntaxError || error instanceof TypeError
+					? 'Paste a complete encounter.'
+					: error.message
+		}
+	}
+	const actions = {
+		play: () => onPlay(draft),
+		undo() {
+			if (history.length) {
+				draft = history.pop()
+				selected = firstPiece(draft)
+				refresh()
+			}
+		},
+		fit,
+		in: () => magnify(1.35),
+		out: () => magnify(1 / 1.35),
+		hit: () => jump(hit?.t ?? clock.max),
+		cancel: () => arm(null),
+		turn: () => edit({ ...selected, halfX: selected.halfZ, halfZ: selected.halfX }),
+		duplicate: () => arm(kindOf(selected), selected),
+		delete: () => edit(null),
+		async copy() {
+			try {
+				await navigator.clipboard.writeText(json(draft))
+				say('Copied JSON')
+			} catch {
+				if (root.open) exchange(true)
+			}
+		},
+		paste: () => exchange(false),
+		import: load,
+		close: () => panel.close(),
+	}
+	root.onclick = (e) => {
+		const b = e.target.closest('button')
+		if (!b || drag) return
+		if (b.dataset.due !== undefined) return jump(Number(b.dataset.due))
+		const { act, tool: kind } = b.dataset
+		if (act) return actions[act]()
+		arm(
+			tool?.kind === kind ? null : kind,
+			kind === 'zone'
+				? { r: 2.5, preset: 'big', firstAt: 0.5, interval: 2, count: 3, waitForDefeat: false }
+				: kind === 'wall'
+					? { halfX: 2, halfZ: 0.5, height: 2.5 }
+					: { preset: kind, fireAt: 0.75 },
+		)
+	}
+	root.oncancel = (e) => {
+		if (e.target === root) {
+			e.preventDefault()
+			arm(null)
+		}
+	}
+	function key(e) {
+		e.stopPropagation()
+		if (panel.open || e.isComposing || drag) return
+		if (e.target.closest?.('input:not([type=range]), textarea, select, [contenteditable]')) {
+			if (e.key === 'Enter') {
+				e.preventDefault()
+				board.focus()
+			}
+			return
+		}
+		if (e.repeat || e.altKey) return
+		if (e.ctrlKey || e.metaKey) {
+			if (e.code === 'KeyZ') {
+				e.preventDefault()
+				actions.undo()
+			}
+		} else if (e.code === 'KeyE') {
+			e.preventDefault()
+			actions.play()
+		} else if (e.code === 'Delete' && !tool && selected && find('[data-act=delete]:enabled'))
+			actions.delete()
+	}
+	document.body.append(root)
+	root.showModal()
+	board.focus()
+	window.addEventListener('keydown', key, true)
+	refresh()
+	fit()
+	const observer = new ResizeObserver(viewport)
+	observer.observe(board)
+	return () => {
+		window.removeEventListener('keydown', key, true)
+		observer.disconnect()
+		clearTimeout(timer)
+		root.remove()
+	}
+}

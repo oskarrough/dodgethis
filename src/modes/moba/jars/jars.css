@@ -1,0 +1,202 @@
+.jars-hud {
+	position: fixed;
+	inset: 0;
+	pointer-events: none;
+	font-family: var(--body-font);
+	color: var(--ink, #26445f);
+	z-index: 5;
+}
+.jars-level {
+	align-self: center;
+	max-width: 42vw;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	padding: 5px 12px;
+	font: 16px var(--subtitle-font);
+	background: var(--ui-paper);
+	clip-path: polygon(1% 5%, 68% 0, 100% 4%, 98% 95%, 32% 100%, 0 96%);
+}
+@media (max-width: 640px) {
+	.jars-level {
+		position: fixed;
+		top: 68px;
+		left: 12px;
+	}
+}
+.jars-level:empty,
+.knocked .jars-level,
+.jars-impact,
+.knocked .jars-cross,
+.knocked .jars-hint {
+	display: none;
+}
+.impact .jars-impact {
+	display: block;
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	translate: -50% -50%;
+	width: min(94vw, 100vh);
+}
+.jars-cross {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	translate: -50% -50%;
+}
+.jars-cross i {
+	display: block;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: #fff7e6;
+	box-shadow: 0 0 0 2px #26445f;
+	transition:
+		width 0.08s,
+		height 0.08s,
+		background 0.08s;
+}
+.jars-cross[data-aim='catch'] i {
+	width: 26px;
+	height: 26px;
+	background: transparent;
+	box-shadow:
+		0 0 0 3px #fff7e6,
+		0 0 0 5px #26445f;
+}
+.jars-cross[data-aim='held'] i {
+	width: 12px;
+	height: 12px;
+	background: #ffd35d;
+}
+
+/* The jar court's paper: the card and the hint are cutouts like the corner tiles (index.html),
+   torn cream paper with one thin inked edge and halftone where a shadow would be. */
+.replaying .jars-card {
+	top: 14%;
+}
+.replaying .jars-cross {
+	display: none;
+}
+/* The card that waits on you: a torn sheet with its title on a wash, leaning a little, dots behind. */
+.jars-card {
+	position: absolute;
+	left: 50%;
+	top: 62%;
+	transition: top 0.2s;
+	translate: -50% 0;
+	rotate: -1.2deg;
+	isolation: isolate;
+	box-sizing: border-box;
+	max-width: calc(100vw - 32px);
+	padding: 18px 34px 20px;
+	text-align: center;
+	text-wrap: balance;
+}
+.jars-card::before,
+.jars-card::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.jars-card::before {
+	z-index: -2;
+	background: var(--ui-paper);
+	clip-path: polygon(
+		1.5% 9%,
+		21% 2.5%,
+		47% 5.5%,
+		73% 1%,
+		98% 6%,
+		99.5% 50%,
+		97.5% 94%,
+		71% 98.5%,
+		42% 95.5%,
+		16% 99.5%,
+		2% 93%,
+		0% 46%
+	);
+}
+.jars-card::after {
+	background: no-repeat 0 0 / 100% 100%
+		url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='1.5,9 21,2.5 47,5.5 73,1 98,6 99.5,50 97.5,94 71,98.5 42,95.5 16,99.5 2,93 0,46'/><path vector-effect='non-scaling-stroke' d='M98 6 99.5 1.5'/><path vector-effect='non-scaling-stroke' d='M16 99.5 13 100'/></svg>");
+}
+.jars-tone {
+	position: absolute;
+	inset: 10px -10px -11px 10px;
+	z-index: -3;
+	background: radial-gradient(circle, var(--ui-text) 0 1.15px, transparent 1.6px) 0 0 / 5px 5px;
+	clip-path: polygon(4% 6%, 60% 0%, 100% 8%, 97% 100%, 38% 96%, 0% 100%);
+}
+.jars-card b {
+	font-family: var(--title-font);
+	position: relative;
+	display: inline-block;
+	padding: 2px 16px 4px;
+	font-size: clamp(26px, 4.2vw, 36px);
+	line-height: 1.1;
+	letter-spacing: 0.01em;
+}
+.jars-card b::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background: var(--ui-wash);
+	clip-path: polygon(0% 14%, 38% 0%, 100% 8%, 97% 88%, 55% 100%, 3% 92%);
+}
+.jars-card span {
+	font-family: var(--subtitle-font);
+	display: block;
+	margin-top: 8px;
+	font-size: clamp(15px, 1.6vw, 18px);
+}
+/* The controls on a strip of paper pinned low on the left. */
+.jars-hint {
+	position: absolute;
+	left: 20px;
+	bottom: 16px;
+	isolation: isolate;
+	max-width: calc(100vw - 40px);
+	margin: 0;
+	padding: 8px 18px 9px;
+	rotate: 0.6deg;
+	font-size: 15px;
+	line-height: 1.7;
+}
+.jars-hint::before,
+.jars-hint::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.jars-hint::before {
+	z-index: -1;
+	background: var(--ui-paper);
+	clip-path: polygon(0.5% 14%, 31% 3%, 68% 8%, 99.5% 0%, 98% 86%, 63% 100%, 24% 93%, 1% 100%);
+}
+.jars-hint::after {
+	background: no-repeat 0 0 / 100% 100%
+		url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.3' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='0.5,14 31,3 68,8 99.5,0 98,86 63,100 24,93 1,100'/><path vector-effect='non-scaling-stroke' d='M99.5 0 100 4'/></svg>");
+}
+/* Keys inked as tiny tags. */
+.jars-hint kbd {
+	font-family: var(--key-font);
+	font-weight: 700;
+	padding: 0 5px;
+	border: 1px solid var(--ui-text);
+	border-radius: 3px 6px 4px 7px / 6px 3px 7px 4px;
+	background: #fff8ea;
+}
+@media (max-width: 640px) {
+	.jars-hint {
+		left: 10px;
+		bottom: 10px;
+		max-width: calc(100vw - 20px);
+		font-size: 13px;
+		line-height: 1.6;
+	}
+}

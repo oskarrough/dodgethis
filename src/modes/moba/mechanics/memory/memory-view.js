@@ -1,3 +1,4 @@
+import { fontFamily, watchFont } from '../../../../core/fonts.js'
 import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../../../core/stylepass.js'
 import { PALETTE } from '../../../../core/style.js'
@@ -65,7 +66,6 @@ export function view(scene) {
 	// This run's falls go into a run of their own, made only when the first hero falls, so a clean
 	// run pushes no older chalk off the mesa.
 	let falls = null
-	let disposed = false
 	const owned = []
 
 	const chalkMaterial = new THREE.MeshBasicMaterial({
@@ -148,7 +148,7 @@ export function view(scene) {
 		const size = n().letter * px
 		const radius = n().radius * px
 		const centre = canvas.width / 2
-		context.font = `${size}px 'Apfel Grotezk', 'Josefin Sans', sans-serif`
+		context.font = `${size}px ${fontFamily('subtitle')}`
 		context.textAlign = 'center'
 		context.textBaseline = 'middle'
 		const track = size * 0.18
@@ -182,11 +182,7 @@ export function view(scene) {
 		dialMaterial.opacity = n().opacity
 	}
 	carve()
-	// The carving font may arrive after the first cut; cut again once it has.
-	document.fonts?.load(`64px 'Apfel Grotezk'`).then(
-		() => !disposed && carve(),
-		() => {},
-	)
+	const unwatch = watchFont('subtitle', carve)
 
 	// Heroes by id, from the last look, so a death fact can tell a hero's fall from a pack's.
 	let heroIds = new Set()
@@ -224,7 +220,7 @@ export function view(scene) {
 			}
 		},
 		dispose() {
-			disposed = true
+			unwatch()
 			scene.remove(chalk, dial)
 			chalk.geometry.dispose()
 			for (const o of owned) o.dispose()
