@@ -710,7 +710,9 @@
 				.fullscreen,
 				.controls-toggle,
 				.feedback-toggle,
-				.corner-nav :is(.back-button, .online-entry)
+				.corner-nav :is(.back-button, .online-entry),
+				.jars-pause,
+				.jars-tools :is(summary, .jars-edit, .jars-range)
 			) {
 				--paper-tint: var(--ui-paper);
 				isolation: isolate;
@@ -730,14 +732,18 @@
 				.fullscreen,
 				.controls-toggle,
 				.feedback-toggle,
-				.corner-nav :is(.back-button, .online-entry)
+				.corner-nav :is(.back-button, .online-entry),
+				.jars-pause,
+				.jars-tools :is(summary, .jars-edit, .jars-range)
 			)::before,
 			:is(
 				.mute,
 				.fullscreen,
 				.controls-toggle,
 				.feedback-toggle,
-				.corner-nav :is(.back-button, .online-entry)
+				.corner-nav :is(.back-button, .online-entry),
+				.jars-pause,
+				.jars-tools :is(summary, .jars-edit, .jars-range)
 			)::after {
 				content: '';
 				position: absolute;
@@ -751,13 +757,26 @@
 				.fullscreen,
 				.controls-toggle,
 				.feedback-toggle,
-				.corner-nav :is(.back-button, .online-entry)
+				.corner-nav :is(.back-button, .online-entry),
+				.jars-pause,
+				.jars-tools :is(summary, .jars-edit, .jars-range)
 			)::before {
 				z-index: -1;
 				background-color: var(--paper-tint);
 				transition: background-color 0.12s;
 			}
-			:is(.mute, .fullscreen, .controls-toggle, .feedback-toggle, .corner-nav .back-button) svg {
+			:is(
+					.mute,
+					.fullscreen,
+					.controls-toggle,
+					.feedback-toggle,
+					.corner-nav .back-button,
+					.jars-pause,
+					.jars-tools summary,
+					.jars-edit,
+					.jars-range
+				)
+				svg {
 				display: block;
 				width: 50%;
 				height: 50%;
@@ -938,7 +957,9 @@
 				.fullscreen,
 				.controls-toggle,
 				.feedback-toggle,
-				.corner-nav :is(.back-button, .online-entry)
+				.corner-nav :is(.back-button, .online-entry),
+				.jars-pause,
+				.jars-tools :is(summary, .jars-edit, .jars-range)
 			):is(:hover, :focus-visible) {
 				--paper-tint: var(--ui-wash);
 				outline: none;
@@ -950,7 +971,9 @@
 					.fullscreen,
 					.controls-toggle,
 					.feedback-toggle,
-					.corner-nav :is(.back-button, .online-entry)
+					.corner-nav :is(.back-button, .online-entry),
+					.jars-pause,
+					.jars-tools :is(summary, .jars-edit, .jars-range)
 				):focus-visible::after {
 				inset: -7px -2px -2px -7px;
 				background-size:
@@ -965,7 +988,9 @@
 				.fullscreen,
 				.controls-toggle,
 				.feedback-toggle,
-				.corner-nav :is(.back-button, .online-entry)
+				.corner-nav :is(.back-button, .online-entry),
+				.jars-pause,
+				.jars-tools :is(summary, .jars-edit, .jars-range)
 			):active {
 				transform: translate(2px, 2px) scale(0.96);
 				rotate: 0deg;

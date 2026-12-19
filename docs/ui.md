@@ -1,6 +1,6 @@
 # UI
 
-Rules for every screen. [look.md](look.md) sets the direction; this says how to apply it to anything you build. If the two disagree, this doc wins.
+Home and Tempo set the example for every screen in DodgeThis. See [Look](look.md#ui-skin) for the paper, ink and light.
 
 ## Oskar's rules
 
@@ -13,44 +13,28 @@ Rules for every screen. [look.md](look.md) sets the direction; this says how to 
 7. Show, don't tell.
 8. Give instant (sub 50ms) response to user interactions. If you can't do the thing that fast, present an indicator that their request has been received.
 
-## Type
-
-Choose the role, not the face. Use `var(--title-font)` for headings and level names, `--subtitle-font` for taglines and secondary headings, `--action-font` for controls, `--body-font` for prose and instructions, `--key-font` for keys, and `--number-font` for scores, timers, damage and cooldowns. Keep sizes local. Canvas reads the same roles through `fontFamily` in `src/core/fonts.js`; use `watchFont` to redraw cached labels.
-
-The Redaction defaults in `index.html` are 50 Bold for titles, 35 Regular for subtitles, 35 Bold for actions and numbers, 20 Regular for body text and 70 Bold for keys. Open `?fonts` to try other cuts and share the link. Each family names one real face; the browser never fakes bold or italic.
-
 ## What a screen says
 
-- **Never repeat what is already on screen.** A tooltip explains the thing you hovered; it does not echo its value. The clock's card never prints the clock.
-- **Sentence first.** A card leads with one plain sentence that carries the numbers the decision needs ("Shoots an arrow up to 11 m that hits the first unit for 230 damage"). What it leaves out comes after as a short labelled fact (Cooldown 4 s), only if it adds something.
-- **Keywords explain themselves.** A game term in a sentence (Slow, Stun, Momentum) is a keyword: ink, a little heavier, dotted underline, never a pill or a team colour. Hover, focus or tap opens its one-sentence definition, with numbers, from the one glossary (`glossary.js`, plus each folder's own `terms`); a card never redefines a term inline.
-- **Cards are for the HUD.** A unit in the world shows itself; it gets no hover card and no second nameplate.
-- **One question per card.** A tooltip answers what the player wants to know right now (when is the next wave, what's in it). Tuning numbers (growth per minute, late-game multipliers) belong in the manual or nowhere.
-- **No jargon without a referent.** "Late game from 6:00" means nothing unless the game shows what changes at 6:00. Name the effect or cut the line.
-- **Label every number.** "90 · 5.5 m · 1/s" is three values pretending to be one; give each its own label.
-- **Team colour means a side, nothing else.** A level, a stat or a title is ink, never blue or red. Units wear their own colour with team colour as an accent; you are marked in cream (look.md, Units).
-- **Plain words.** "Enemy takedowns" with "Your heroes downed" underneath reads backwards; say who did what to whom.
-- **One reading order.** In a label and value list, the eye goes down the values; labels are quieter than values but never so faint that it zigzags back to decode them.
+Give the player one primary action. On [Home](../src/modes/moba/front/index.js), the level numbers start the game. The circled level has focus when you arrive. There is no need for a second Play button.
 
-## Keep
+Make the same choice easy by touch, pointer, keyboard and pad. Give each control a visible focus mark and a generous hit area that stops short of its neighbour. A bare numeral still needs an accessible name.
 
-- Titles inked on a watercolour brush stroke (death recap, result, pause). This is the front end's signature; new pages use it.
-- Torn paper edges on sheets and cards (result, Tab scoreboard, death recap). HUD chips and readouts stay smooth.
-- The small painted buttons of the result page; every page's actions use them.
+Back undoes one thing at a time. Escape cancels a drag or closes a panel before it takes you away. The press that pauses a fight must never also leave the court.
 
-## Layout
+## Time machine
 
-- **Responsive first.** Tables and pages work from phone width to 2560 px; fix alignment, don't fix widths.
+Group controls by what they act on. Preview belongs with the recording. Resume belongs over the paused court, because it returns you to the instant you paused, wherever the needle happens to be.
 
-## How it is built
+Give the [instrument](../src/modes/moba/jars/jars-scrubber.js) room where the hand needs precision. A wider screen buys more space between events. On a phone the graph can take a row of its own rather than shrink the keys. Dock it to the bottom edge as one plain casing, its keys in a single bank under the clock, and keep every key the same size whatever it says, so nothing shifts when the preview runs or the return arrow appears.
 
-- **Primitives, not values.** Shared shapes are CSS custom properties, never numbers typed per component, so siblings can't drift. One radius per role (pill, card, tile); one ink line per weight from look.md, thin for readouts and cards, thick for pressables and units; one shadow for what floats and one offset shadow for what you press. A tooltip, a pill and a tile are each one class used everywhere; a variant changes a token, not the recipe.
-- **One keycap.** Every key label is `core/keycap.js`: dark ink in the key face on a small cream cap, never the display face or an outline. Space, a click and the stick are drawn, not spelled. Floor hints draw the same cap on a canvas (`hints-view.js`).
-- **Caps only for a few words.** A sentence in capitals reads as shouting; hints and instructions are sentence case.
-- **Row rules whisper.** Lines between rows of one list are faint guides; only the rule under a heading is full ink.
-- **No grey tracked uppercase.** Dimmed, letter-spaced small caps read as generated filler. Labels are sentence case in the ink colour; hierarchy comes from size and weight. Let long values wrap rather than shrink or truncate.
-- **No one-sided borders.** A coloured stripe on one edge of a card is a template tell. A card's edge is the same all the way round.
-- **Shadows mean something.** Offset shadows are for things you press; a tooltip floats with a soft shadow, never an offset one.
-- **One text style per role.** No italic footnotes or extra voices; a note is set like the summary.
-- **Cards don't cover their source.** A tooltip opens beside what you hovered, never over it.
-- **One layer order.** Readouts, cards and overlays each have a fixed stacking level as a token; nothing peeks out from behind another readout, and two readouts never share a spot.
+## Cards and readouts
+
+A [HUD card](../src/modes/moba/tooltip.js) opens beside its source and answers one question. The clock's card tells you when the next wave comes. It never prints the clock. A creature on the court needs neither a hover card nor a second nameplate.
+
+Lead with a plain sentence carrying the numbers that matter. Give any remaining stat a label. A dotted underline marks a term you can hover, focus or tap for its [definition](../src/modes/moba/glossary.js).
+
+Keep values in one column and labels dark enough to read on the way down. Reserve space for changing digits so the clock stands still as it ticks. Let long names wrap rather than shrink or disappear. The same table must read from phone width to 2560 px.
+
+## Type
+
+Use sentence case and let size and weight do the work. Choose a Redaction role, not a cut: title, subtitle, action, body, key or number. The roles and shared shapes live in [the page styles](../index.html). Use the same [fonts on canvas](../src/core/fonts.js) and the same [keycaps](../src/core/keycap.js) throughout.

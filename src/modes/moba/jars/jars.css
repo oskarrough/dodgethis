@@ -37,21 +37,63 @@
 	padding: 0;
 	display: grid;
 	place-items: center;
-	color: var(--ui-text);
-	background: var(--ui-paper);
-	border: var(--line-thin) solid currentColor;
-	border-radius: 3px 6px 4px 7px / 6px 3px 7px 4px;
 	rotate: -1.5deg;
-	cursor: pointer;
 }
 .jars-pause[hidden] {
 	display: none;
 }
-.jars-pause:is(:hover, :focus-visible) {
-	background: var(--ui-wash);
-}
 .jars-pause svg {
 	width: 21px;
+	height: 21px;
+}
+
+/* Floating tools are the same paper scraps as the corner tiles (index.html): halftone
+   dots behind a cut sheet of paper, one pen line on the cut. */
+.jars-pause,
+.jars-tools :is(summary, .jars-edit, .jars-range) {
+	background-image: var(--scrap-dots);
+}
+.jars-pause::before,
+.jars-tools :is(summary, .jars-edit, .jars-range)::before {
+	clip-path: var(--scrap-cut);
+}
+.jars-pause::after,
+.jars-tools :is(summary, .jars-edit, .jars-range)::after {
+	background-image: var(--scrap-ink);
+}
+.jars-pause:focus-visible::after,
+.jars-tools :is(summary, .jars-edit, .jars-range):focus-visible::after {
+	background-image:
+		url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 116 116' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.8' stroke-linecap='round'><path vector-effect='non-scaling-stroke' d='M56 -4C90 -3 104 18 104 50 103 87 82 104 47 104 11 103 -5 82 -4 47 -3 15 17 -3 63 0'/></svg>"),
+		var(--scrap-ink);
+}
+.jars-pause {
+	--scrap-dots: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='18,22 100,16 97,100 12,97'/></svg>");
+	--scrap-cut: polygon(5% 9%, 48% 4%, 95% 7%, 92% 47%, 97% 93%, 52% 97%, 6% 94%, 2% 52%);
+	--scrap-ink: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='5,9 48,4 95,7 92,47 97,93 52,97 6,94 2,52'/><path vector-effect='non-scaling-stroke' d='M95 7 99 3'/></svg>");
+}
+.jars-hint summary {
+	--scrap-dots: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='14,20 100,12 98,100 20,100'/></svg>");
+	--scrap-cut: polygon(3% 7%, 52% 2%, 96% 5%, 98% 92%, 10% 98%, 5% 51%);
+	--scrap-ink: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='3,7 52,2 96,5 98,92 10,98 5,51'/><path vector-effect='non-scaling-stroke' d='M96 5 99.5 2'/></svg>");
+	rotate: -1deg;
+}
+.jars-edit {
+	--scrap-dots: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='20,18 100,10 100,96 10,100'/></svg>");
+	--scrap-cut: polygon(6% 4%, 48% 7%, 95% 3%, 97% 48%, 93% 96%, 52% 93%, 4% 97%, 2% 52%);
+	--scrap-ink: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='6,4 48,7 95,3 97,48 93,96 52,93 4,97 2,52'/><path vector-effect='non-scaling-stroke' d='M4 97 1.5 99.5'/></svg>");
+	rotate: 1.5deg;
+}
+.jars-range {
+	--scrap-dots: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='16,20 100,14 99,100 14,98'/></svg>");
+	--scrap-cut: polygon(4% 6%, 96% 3%, 93% 48%, 98% 95%, 52% 92%, 3% 97%, 6% 50%);
+	--scrap-ink: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='4,6 96,3 93,48 98,95 52,92 3,97 6,50'/><path vector-effect='non-scaling-stroke' d='M3 97 0.5 99.5'/></svg>");
+	rotate: -1deg;
+}
+.jars-lens summary {
+	--scrap-dots: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='18,22 100,16 100,100 12,100'/></svg>");
+	--scrap-cut: polygon(5% 7%, 45% 3%, 94% 8%, 97% 55%, 92% 96%, 47% 93%, 6% 95%, 2% 48%);
+	--scrap-ink: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='5,7 45,3 94,8 97,55 92,96 47,93 6,95 2,48'/><path vector-effect='non-scaling-stroke' d='M94 8 98 4'/></svg>");
 }
 .jars-cross i {
 	display: block;
@@ -91,6 +133,8 @@
 	position: fixed;
 	left: 50%;
 	top: max(25%, 84px);
+	width: max-content;
+	max-width: calc(100vw - 24px);
 	translate: -50% -50%;
 	display: flex;
 	align-items: center;
@@ -107,6 +151,7 @@
 	font: inherit;
 	color: inherit;
 }
+/* The whole line takes the click, though only the verb answers the pointer. */
 .jars-inscription button::after {
 	content: '';
 	position: absolute;
@@ -118,14 +163,24 @@
 .jars-inscription button {
 	flex: none;
 	pointer-events: auto;
-	min-height: 44px;
+	min-height: 50px;
+	overflow: visible;
 	border: none;
 	background: none;
 	cursor: pointer;
+	transition:
+		color 0.12s,
+		translate 0.14s cubic-bezier(0.2, 1.9, 0.45, 1);
 }
+.jars-inscription button b {
+	font: inherit;
+	color: var(--ui-button);
+}
+/* On the verb the cream warms to apricot and lifts a hair; no underline. */
 .jars-inscription button:is(:hover, :focus-visible) {
-	text-decoration: underline;
-	text-underline-offset: 0.12em;
+	outline: none;
+	color: var(--ui-wash);
+	translate: 0 -2px;
 }
 .replaying .jars-cross {
 	display: none;
@@ -139,108 +194,9 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-.jars-inscription[data-action='Play'] {
-	top: auto;
-	bottom: 71px;
-	translate: -50% 0;
-	max-width: calc(100vw - 24px);
-	font-size: clamp(21px, 3.7vw, 32px);
-}
-
-/* Resume belongs to the scene, not to the recording's transport. */
-.jars-inscription[data-action='Resume'] {
-	flex-direction: column;
-	width: max-content;
-	max-width: calc(100vw - 40px);
-	gap: 2px;
-	top: max(25%, 108px);
-	font-size: clamp(28px, min(5vw, 6dvh), 40px);
-}
-.jars-inscription[data-action='Resume'] h1 {
-	font-size: 0.65em;
-}
-.jars-inscription[data-action='Resume'] > span {
-	display: none;
-}
-.jars-inscription[data-action='Resume'] button {
-	--paper: var(--ui-paper);
-	isolation: isolate;
-	position: relative;
-	box-sizing: border-box;
-	width: max-content;
-	max-width: 100%;
-	min-height: 54px;
-	padding: 0.2em 0.95em 0.36em;
-	overflow: visible;
-	color: var(--ui-text);
-	-webkit-text-stroke: 0;
-	rotate: -1deg;
-	filter: drop-shadow(2px 3px 0 #16233a);
-}
-.jars-inscription[data-action='Resume'] button::before,
-.jars-inscription[data-action='Resume'] button::after {
-	content: '';
-	position: absolute;
-	inset: 0;
-	z-index: -1;
-	background: var(--ui-text);
-	clip-path: polygon(
-		1% 6%,
-		28% 2%,
-		64% 5%,
-		99% 1%,
-		98% 56%,
-		100% 96%,
-		74% 94%,
-		31% 99%,
-		0 96%,
-		2% 49%
-	);
-}
-.jars-inscription[data-action='Resume'] button::after {
-	inset: 2px;
-	background: var(--paper);
-}
-.jars-inscription[data-action='Resume'] button:is(:hover, :focus-visible) {
-	--paper: #ffda78;
-	text-decoration: none;
-}
-.jars-inscription[data-action='Resume'] button:focus-visible {
-	outline: 3px solid #fff7e6;
-	outline-offset: 5px;
-}
-.jars-inscription[data-action='Resume'] button:active {
-	translate: 2px 3px;
-	filter: none;
-}
-.jars-hud:is(.camera-dragging, :has(.jars-scrubber.dragging)) [data-action='Resume'] {
+.jars-hud:is(.camera-dragging, :has(.jars-scrubber.dragging))
+	:is([data-action='Play'], [data-action='Resume']) {
 	visibility: hidden;
-}
-@media (prefers-reduced-motion: no-preference) {
-	.jars-inscription[data-action='Resume'] {
-		animation: jars-resume-in 180ms ease-out;
-	}
-	.jars-inscription[data-action='Resume'] button:hover {
-		transform: translateY(-2px);
-	}
-}
-@keyframes jars-resume-in {
-	from {
-		opacity: 0;
-		transform: translateY(12px);
-	}
-}
-@media (max-height: 440px) and (min-width: 560px) {
-	.jars-inscription[data-action='Resume'] {
-		top: 54px;
-	}
-}
-@media (max-height: 350px) and (max-width: 559px) {
-	.jars-inscription[data-action='Resume'] {
-		flex-direction: row;
-		top: 90px;
-		font-size: 24px;
-	}
 }
 .jars-tone {
 	position: absolute;
@@ -278,21 +234,17 @@
 	cursor: pointer;
 	width: 46px;
 	height: 44px;
-	rotate: -2deg;
-	border: var(--line-thin) solid;
-	border-radius: 3px 6px 4px 7px / 6px 3px 7px 4px;
-	background: var(--ui-paper);
 }
 .jars-tools summary::-webkit-details-marker {
 	display: none;
 }
-.jars-tools :is(summary, .jars-edit, .jars-range):is(:hover, :focus-visible),
 .jars-range[aria-pressed='true'],
 .jars-tools details[open] summary {
-	background: var(--ui-wash);
+	--paper-tint: var(--ui-wash);
 }
 .jars-tools :is(summary, .jars-edit, .jars-range) svg {
 	width: 27px;
+	height: 27px;
 }
 .jars-hint dl {
 	--key-size: 13px;

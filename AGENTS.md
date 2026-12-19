@@ -14,7 +14,7 @@ Dodgeball, the MOBA and the first-person campaign share one web game engine.
 
 - Screens: `/` home (splash) → lobby → match, plus paused and result. For `dt.screen()` on production, open with `?debug` or press Backquote. When measuring ordinary startup, wait for the visible screen.
 - `?mode=moba|dodgeball`, `&play` skips the lobby, `&map=overthrow|flagfall`, `&hero=ibis`
-- Campaign, Freeplay and Editor (`src/modes/moba/jars/`) open from home. `?mode=jars&level=1` starts the campaign; level 11 is the tower (`&range` for practice). `?mode=jars` opens Freeplay, `?mode=jars&editor` opens the editor.
+- Campaign, Freeplay and Editor (`src/modes/moba/jars/`) open from home. `?mode=jars&level=1` starts the campaign; level 11 is the tower (`&range` for practice). `?mode=jars` opens Freeplay, `?mode=jars&editor` opens the editor. `&pause=2` plays two seconds, then pauses into the time machine; `game.jars` has `play()`, `pause()`, `restart()`.
 - `&bots=easy|normal|hard`, `&seed=2`, `&debug` for the panel, `&bots-only`, `&fog=0`, `&replay=<tape>`
 - `/CODE` joins an online room
 - Direct Altamesa play currently starts with one bot; check `sim.bots.brains.length` and add the requested party before profiling a four-bot fight.

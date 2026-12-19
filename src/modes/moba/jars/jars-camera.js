@@ -539,6 +539,17 @@ export function createJarCamera(canvas, signal, pickScene) {
 		get dragging() {
 			return !!drag?.moved || touches.size >= 2
 		},
+		cancelDrag() {
+			if (!drag && !touches.size) return false
+			const ids = new Set(touches.keys())
+			if (drag) ids.add(drag.id)
+			for (const id of ids) {
+				if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
+			}
+			touches.clear()
+			drag = null
+			return true
+		},
 		resetToPov: () => reset('pov'),
 		startChase: () => reset('chase'),
 		toggleMode,

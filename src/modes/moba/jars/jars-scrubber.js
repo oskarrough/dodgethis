@@ -60,14 +60,21 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 					</svg>
 				</button>
 			</div>
-			<button type="button" class="jars-scrub-play" data-quiet>Preview</button>
-			<button type="button" class="jars-scrub-speed" data-quiet aria-label="Preview speed" title="Toggle slow-motion preview">1×</button>
-			<button type="button" class="jars-scrub-cam" data-quiet aria-label="Independent 3D camera (V)" title="Toggle Salvia POV / Free 3D camera (V)" aria-pressed="false">
-				<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-					<path d="M2 12s3.8-6 10-6 10 6 10 6-3.8 6-10 6-10-6-10-6Z"/>
-					<circle cx="12" cy="12" r="3"/>
-				</svg>
-			</button>
+			<div class="jars-scrub-keys">
+				<button type="button" class="jars-scrub-play" data-quiet aria-label="Preview" aria-pressed="false" title="Play the recording from the needle">
+					<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+						<path class="jars-scrub-icon-play" d="M7 4.5v15l12.5-7.5z"/>
+						<path class="jars-scrub-icon-pause" d="M6 4.5h4.2v15H6zm7.8 0H18v15h-4.2z"/>
+					</svg>
+				</button>
+				<button type="button" class="jars-scrub-speed" data-quiet aria-label="Preview speed" title="Toggle slow-motion preview" aria-pressed="false">1×</button>
+				<button type="button" class="jars-scrub-cam" data-quiet aria-label="Independent 3D camera (V)" title="Toggle Salvia POV / Free 3D camera (V)" aria-pressed="false">
+					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+						<path d="M2 12s3.8-6 10-6 10 6 10 6-3.8 6-10 6-10-6-10-6Z"/>
+						<circle cx="12" cy="12" r="3"/>
+					</svg>
+				</button>
+			</div>
 		</div>`
 	parent.append(root)
 	root.addEventListener(
@@ -145,8 +152,13 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 		profile = null
 		dirty = true
 	}
-	const ro = new ResizeObserver(() => measure())
+	// The HUD lifts its corner keys over the docked instrument on a phone.
+	const ro = new ResizeObserver(() => {
+		measure()
+		parent.style.setProperty('--jars-scrub-h', `${Math.round(root.offsetHeight)}px`)
+	})
 	ro.observe(stage)
+	ro.observe(root)
 	signal.addEventListener('abort', () => ro.disconnect(), { once: true })
 
 	const trackWidth = () => Math.max(40, cssW - trackPad * 2)
@@ -192,7 +204,8 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 	function setPreviewPlaying(on) {
 		if (previewPlaying === on) return
 		previewPlaying = on
-		playBtn.textContent = on ? 'Pause preview' : 'Preview'
+		playBtn.setAttribute('aria-pressed', String(on))
+		playBtn.title = on ? 'Pause the preview' : 'Play the recording from the needle'
 		root.classList.toggle('previewing', on)
 		dirty = true
 	}
@@ -548,8 +561,10 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 		timeline.forEachSpeed((time, speed) => {
 			const nextY = bottom - 2 - clamp(speed, 0, 1) * (height - 5)
 			const nextX = xForTime(time)
-			if (y === undefined) line.moveTo(nextX, nextY)
-			else if (Math.abs(nextY - y) < 0.1) {
+			if (y === undefined) {
+				line.moveTo(0, nextY)
+				line.lineTo(nextX, nextY)
+			} else if (Math.abs(nextY - y) < 0.1) {
 				x = nextX
 				return
 			} else {
@@ -559,10 +574,12 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 			x = nextX
 			y = nextY
 		})
+		// The trace runs on flat to both edges of its cell, so the graph meets the casing.
 		line.lineTo(x, y)
+		line.lineTo(cssW, y)
 		const wash = new Path2D(line)
-		wash.lineTo(x, bottom)
-		wash.lineTo(trackPad, bottom)
+		wash.lineTo(cssW, bottom)
+		wash.lineTo(0, bottom)
 		wash.closePath()
 		return { line, wash }
 	}
@@ -620,23 +637,13 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 			g.stroke()
 			g.restore()
 
-			// Physical paper & brass cylinder body
+			// Paper drum: a flat cut strip with one pen line, like the rest of the sheet
 			g.save()
 			g.globalAlpha = clamp(fv * 1.15, 0, 1)
-			roundRectPath(g, drumLeft, drumY, drumW, drumH, 6)
+			roundRectPath(g, drumLeft, drumY, drumW, drumH, 4)
 			g.fillStyle = CREAM
 			g.fill()
 			g.clip()
-
-			// Cylindrical edge shading so spinning ticks feel wrapped around a real wheel
-			const cyl = g.createLinearGradient(drumLeft, 0, drumRight, 0)
-			cyl.addColorStop(0, 'rgba(38, 68, 95, 0.22)')
-			cyl.addColorStop(0.14, 'rgba(246, 207, 156, 0.16)')
-			cyl.addColorStop(0.5, 'rgba(255, 253, 244, 0)')
-			cyl.addColorStop(0.86, 'rgba(246, 207, 156, 0.16)')
-			cyl.addColorStop(1, 'rgba(38, 68, 95, 0.22)')
-			g.fillStyle = cyl
-			g.fillRect(drumLeft, drumY, drumW, drumH)
 
 			// Vernier tick spacing stretches 1:1 with `1 / gear`
 			const pxPerSec = w / (span * Math.max(T.time.minGear, gear))
@@ -700,23 +707,20 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 
 			g.save()
 			g.globalAlpha = clamp(fv * 1.15, 0, 1)
-			roundRectPath(g, drumLeft, drumY, drumW, drumH, 6)
+			roundRectPath(g, drumLeft, drumY, drumW, drumH, 4)
 			g.strokeStyle = INK
-			g.lineWidth = 1.5
+			g.lineWidth = 1.2
 			g.stroke()
 			g.restore()
 		}
 
 		// The whole window scrubs. Keep the graduations and event rail off the speed trace.
 		g.save()
-		roundRectPath(g, 1, grooveY, cssW - 2, faceH - 4, 6)
-		g.fillStyle = CREAM
-		g.fill()
+		g.beginPath()
+		g.rect(0, grooveY, cssW, faceH - 4)
 		g.clip()
-		g.fillStyle = '#fff0cc'
+		g.fillStyle = 'rgba(246, 207, 156, 0.38)'
 		g.fillRect(0, grooveY, needleX, grooveH)
-		g.fillStyle = 'rgba(38, 68, 95, 0.1)'
-		g.fillRect(0, grooveY, cssW, 3)
 
 		// Keep ticks at least six pixels apart, even on a sub-second recording.
 		const step = (span * 6) / w
@@ -737,24 +741,16 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 		}
 		g.globalAlpha = 1
 		profile ??= speedProfile(grooveY + rulerH + 2, grooveH - rulerH - 2)
-		g.fillStyle = 'rgba(38, 68, 95, 0.22)'
+		g.fillStyle = 'rgba(38, 68, 95, 0.16)'
 		g.fill(profile.wash)
 		g.strokeStyle = INK
 		g.lineJoin = 'round'
-		g.lineWidth = clamp(faceH / 42, 1.8, 2.8)
+		g.lineWidth = clamp(faceH / 58, 1.2, 2)
 		g.stroke(profile.line)
 
-		g.fillStyle = PAPER
-		g.fillRect(0, grooveY + grooveH, cssW, laneH + 2)
-		g.fillStyle = 'rgba(38, 68, 95, 0.3)'
-		g.fillRect(0, grooveY + grooveH, cssW, 1)
 		g.fillStyle = INK
-		g.fillRect(left, laneY - 1, w, 2)
+		g.fillRect(0, laneY - 0.6, cssW, 1.2)
 		g.restore()
-		roundRectPath(g, 1, grooveY, cssW - 2, faceH - 4, 6)
-		g.strokeStyle = INK
-		g.lineWidth = 1.75
-		g.stroke()
 
 		// Hover preview hairline
 		if (hoverX !== null && !drag) {
@@ -790,41 +786,34 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 		g.beginPath()
 		g.moveTo(needleX, grooveY + 1)
 		g.lineTo(needleX, laneY)
-		g.strokeStyle = CREAM
-		g.lineWidth = 4
+		g.strokeStyle = PAPER
+		g.lineWidth = 3.5
 		g.stroke()
 		g.strokeStyle = INK
-		g.lineWidth = 1.8
+		g.lineWidth = 1.4
 		g.stroke()
 		g.beginPath()
-		g.moveTo(needleX - 5, grooveY)
-		g.lineTo(needleX + 5, grooveY)
-		g.lineTo(needleX, grooveY + 7)
+		g.moveTo(needleX - 4, grooveY)
+		g.lineTo(needleX + 4, grooveY)
+		g.lineTo(needleX, grooveY + 6)
 		g.closePath()
 		g.fillStyle = INK
 		g.fill()
 
+		// Flat gold paper tab, one pen line, three grip marks
 		const thumbW = 2 * trackPad - 6
 		const thumbX = needleX - thumbW / 2
 		const thumbY = laneY - laneH / 2 - (drag ? 0 : 2)
-		roundRectPath(g, thumbX, thumbY + (drag ? 0 : 2), thumbW, laneH, 5)
-		g.fillStyle = INK
-		g.fill()
-		roundRectPath(g, thumbX, thumbY, thumbW, laneH, 5)
+		roundRectPath(g, thumbX, thumbY, thumbW, laneH, 4)
 		g.fillStyle = GOLD
 		g.fill()
-		g.lineWidth = 2
+		g.strokeStyle = INK
+		g.lineWidth = 1.4
 		g.stroke()
-		g.fillStyle = '#fff2ac'
-		g.fillRect(thumbX + 4, thumbY + 2, thumbW - 8, 2)
-		g.fillStyle = '#df952d'
-		g.fillRect(thumbX + 3, thumbY + laneH - 4, thumbW - 6, 2)
+		g.fillStyle = INK
 		for (let i = -1; i <= 1; i++) {
 			const x = needleX + i * Math.round(thumbW / 5)
-			g.fillStyle = '#fff2ac'
-			g.fillRect(x, thumbY + 6, 2, laneH - 11)
-			g.fillStyle = INK
-			g.fillRect(x - 1.5, thumbY + 5, 2, laneH - 11)
+			g.fillRect(x - 0.7, thumbY + 5, 1.4, laneH - 10)
 		}
 		g.restore()
 

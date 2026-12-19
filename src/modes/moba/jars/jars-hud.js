@@ -14,7 +14,7 @@ const controls = [
 	['←→', 'Turn / scrub'],
 	['Space', 'Jump'],
 	['Shift', 'Dash / fine scrub'],
-	['Esc', 'Pause / home'],
+	['Esc', 'Pause / resume'],
 	[', .', 'Step frame'],
 	['[ ]', 'Jump event'],
 	['V', 'Orbit / eyes'],
@@ -68,8 +68,6 @@ export function createJarHud(
 	signal.addEventListener('abort', () => el.remove(), { once: true })
 	const nav = createCornerNav(el, { label: 'Home' })
 	nav.online.remove()
-	nav.back.title = 'Home (Esc)'
-	nav.back.setAttribute('aria-keyshortcuts', 'Escape')
 	nav.back.hidden = true
 	nav.back.onclick = onBack
 	const pauseBtn = el.querySelector('.jars-pause')
@@ -147,14 +145,16 @@ export function createJarHud(
 			}
 			return false
 		},
-		escape() {
+		escape(paused) {
 			const open = tools.querySelector('details[open]')
 			if (open) {
 				open.open = false
 				open.querySelector('summary').focus()
 				return
 			}
-			if (!nav.back.hidden && !el.hidden && !scrubber.cancelGesture()) nav.back.click()
+			if (scrubber.cancelGesture()) return
+			if (paused) onConfirm(false)
+			else if (!nav.back.hidden && !el.hidden) nav.back.click()
 		},
 		hide(hidden) {
 			el.hidden = hidden
@@ -196,9 +196,20 @@ export function createJarHud(
 			const label = !replay && /^\d+$/.test(title) ? `Level ${title}` : title
 			set('title', label, (text) => (card.querySelector('h1').textContent = text ?? ''))
 			set('action', action, (text) => {
+				const resume = text === 'Resume'
+				const retry = text === 'Retry'
+				button.setAttribute(
+					'aria-keyshortcuts',
+					resume ? 'Enter Escape' : retry ? 'Enter R' : 'Enter',
+				)
+				nav.back.title = resume ? 'Home' : 'Home (Esc)'
+				if (resume) nav.back.removeAttribute('aria-keyshortcuts')
+				else nav.back.setAttribute('aria-keyshortcuts', 'Escape')
 				card.hidden = !text
 				card.dataset.action = text ?? ''
-				button.textContent = text ?? ''
+				// R restarts the fight, so Retry wears its key letter in gold.
+				button.textContent = retry ? text.slice(1) : (text ?? '')
+				if (retry) button.prepend(Object.assign(document.createElement('b'), { textContent: 'R' }))
 			})
 		},
 	}

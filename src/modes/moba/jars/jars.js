@@ -105,7 +105,7 @@ export function jarsMode(app, map) {
 			let sim, timeline, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
 			let turn, turnSpeed, knock, rimHold, stairOffset
 			let inspecting = false
-			let releasingForRetry = false
+			let paused = false
 			let clock = 0
 			let playedScale = 0
 			let terrainTime = 0
@@ -116,6 +116,13 @@ export function jarsMode(app, map) {
 			let turnAge = 0
 			const bob = () => Math.sin(walked * 2.2) * 0.035 + stairOffset
 			const locked = () => document.pointerLockElement === canvas
+			let mouseCaptured = locked()
+			let unlockedAt = -Infinity
+			function releaseMouse() {
+				// An intentional release can report back after play has already resumed.
+				mouseCaptured = false
+				if (locked()) document.exitPointerLock()
+			}
 			const inControl = () => phase === 'play' || phase === 'portal'
 
 			function resetTurn() {
@@ -165,6 +172,7 @@ export function jarsMode(app, map) {
 			begin(court.encounter, court.sim)
 
 			function startTimeline() {
+				paused = false
 				inspecting = false
 				hud.scrubber.close()
 				rig.resetToPov()
@@ -181,6 +189,8 @@ export function jarsMode(app, map) {
 			// The scrubber owns a read head, not the clock that brought us here. Even in
 			// the automatic replay its transport and the sound cursor stay parked together.
 			function pause() {
+				// Even before the first recorded frame, a paused fight isn't the Play card.
+				if (active) paused = phase !== 'done'
 				if (active && !portal && timeline.duration > 0) {
 					inspecting = true
 					const replay = phase === 'replay' || phase === 'done'
@@ -196,10 +206,11 @@ export function jarsMode(app, map) {
 				turnAge = 0
 				beckoning = false
 				run.intents.cancel('local')
-				if (locked()) document.exitPointerLock()
+				releaseMouse()
 			}
 
 			function resume() {
+				paused = false
 				if (inspecting) {
 					hud.scrubber.close()
 					inspecting = false
@@ -421,8 +432,8 @@ export function jarsMode(app, map) {
 				yaw += angle
 				turn += Math.abs(angle)
 			}
-			// Escape can also cause pointerlockchange. Only a distinct press with
-			// Home already on screen can leave, never the unlock notification.
+			// A native unlock can precede its Escape keydown. Keyup ends that gesture;
+			// expire the guard too, since some browsers swallow both keyboard events.
 			window.addEventListener(
 				'keydown',
 				(e) => {
@@ -436,12 +447,12 @@ export function jarsMode(app, map) {
 						e.altKey
 					)
 						return
-					if (e.target.closest?.('dialog[open]')) return
+					if (e.target.closest?.('dialog[open], .player-feedback, .tuner')) return
 					e.preventDefault()
 					e.stopPropagation()
-					if (e.repeat) return
-					if (active || locked()) pause()
-					else hud.escape()
+					if (e.repeat || e.timeStamp - unlockedAt < 120) return
+					if (active) pause()
+					else if (!rig.cancelDrag()) hud.escape(paused)
 				},
 				{ capture: true, signal: run.signal },
 			)
@@ -481,19 +492,24 @@ export function jarsMode(app, map) {
 				else if (e.code === 'Space' && phase === 'done') begin()
 			}
 			document.addEventListener('keydown', onKey, { signal: run.signal })
-			window.addEventListener('keyup', (e) => arrows.delete(e.code), {
-				capture: true,
-				signal: run.signal,
-			})
+			window.addEventListener(
+				'keyup',
+				(e) => {
+					arrows.delete(e.code)
+					if (e.code === 'Escape') unlockedAt = -Infinity
+				},
+				{ capture: true, signal: run.signal },
+			)
 			document.addEventListener(
 				'pointerlockchange',
-				() => {
-					if (!locked() && releasingForRetry) {
-						releasingForRetry = false
-						return
+				(e) => {
+					if (locked()) {
+						if (closeEditor || !active) releaseMouse()
+						else mouseCaptured = true
+					} else if (mouseCaptured) {
+						unlockedAt = e.timeStamp
+						pause()
 					}
-					if (!locked()) pause()
-					else if (closeEditor || !active) document.exitPointerLock()
 				},
 				{ signal: run.signal },
 			)
@@ -701,10 +717,7 @@ export function jarsMode(app, map) {
 			function startReplay() {
 				phase = 'replay'
 				// The loss inscription is actionable from the first replay frame.
-				if (sim.over === 'lost' && locked()) {
-					releasingForRetry = true
-					document.exitPointerLock()
-				}
+				if (sim.over === 'lost') releaseMouse()
 				// Play the extra bounce through the usual replay tail instead of extending it.
 				replayEnd = (knock ? sim.endedAt + T.beat * 0.35 : sim.t) + T.replayTail
 				knock = null
@@ -835,7 +848,7 @@ export function jarsMode(app, map) {
 				let title, action
 				if (!active && phase !== 'done') {
 					title = encounter.title
-					action = portal || inspecting ? 'Resume' : 'Play'
+					action = paused ? 'Resume' : 'Play'
 				} else if (
 					(phase === 'done' && frame.t >= replayEnd) ||
 					(phase === 'replay' && sim.over === 'lost')
@@ -896,8 +909,15 @@ export function jarsMode(app, map) {
 					click: act,
 					restart: begin,
 					skip,
+					pause,
 				},
 			})
+			// `&pause=2` plays two seconds untouched, then pauses into the time machine: a state to screenshot.
+			if (params.has('pause')) {
+				confirmCard(false)
+				const wait = setTimeout(pause, (Number(params.get('pause')) || 2) * 1000)
+				run.signal.addEventListener('abort', () => clearTimeout(wait), { once: true })
+			}
 
 			return {
 				snapshot: () => ({ screen: phase }),

@@ -49,6 +49,21 @@ Replay uses the CLI's WASM build and validates its final state.
 
 ## Browser proofs
 
+### Screenshot a state
+
+Put the state in the URL, wait for its element, shoot, crop. The time machine, for example:
+
+```sh
+export AGENT_BROWSER_SESSION=$BB_THREAD_ID
+agent-browser set viewport 1600 900   # 390 844 for a phone
+agent-browser open "<url>/?mode=jars&level=1&pause=3"
+agent-browser wait --fn "document.querySelector('.jars-scrubber:not([hidden])')"
+agent-browser screenshot /tmp/shot.png
+magick /tmp/shot.png -crop 1160x150+220+755 +repage /tmp/crop.png
+```
+
+Wait on a selector that only exists in that state: `!el?.hidden` passes when the element is missing. A state no URL reaches gets a parameter or a `game.<mode>` verb next to its peers, so the next agent can reach it in one line too.
+
 Back-to-back headless screenshots alternate between a frame with the forward layer (floor hints, the hero's ring) at full ink and one where it is pale; take two and keep the one with more contrast before judging a floor print.
 
 1. `uptime`: load past 12 makes timing failures random; go headless or wait.
