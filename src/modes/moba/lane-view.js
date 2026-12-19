@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../core/stylepass.js'
+import { clearGlows, FORWARD_LAYER, glows, makeStyleMaterial } from '../../core/stylepass.js'
 import { STEP } from '../../core/app.js'
 import { tune } from './tune.js'
 import { look } from './look.js'
@@ -627,6 +627,7 @@ export function createLaneView(scene, smooth = null, layout = null, mapView = nu
 					if (dome) dome.visible = false
 					return
 				}
+				clearGlows(crystal)
 				if (kind === 'core') {
 					crystal.visible = false
 					if (float) float.under.visible = false
@@ -687,6 +688,7 @@ export function createLaneView(scene, smooth = null, layout = null, mapView = nu
 			},
 			dispose() {
 				unsmooth?.()
+				clearGlows(crystal)
 				scene.remove(mesh)
 				if (shadow) scene.remove(shadow)
 				if (helpTether) scene.remove(helpTether)

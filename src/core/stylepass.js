@@ -213,7 +213,7 @@ export const GLOW_LAYER = 2
 const glowMaterials = new Map()
 let glowTwins = 0 // live twins; the bloom pass is skipped while there are none
 // A glow twin follows its source. Sprites retain their alpha mask and live opacity; a shader
-// source can supply a rim-only material. Clear the source's children before disposing it.
+// source can supply a rim-only material. Call `clearGlows(object)` (or clear a leaf) before disposing.
 // Supplied materials belong to the caller; sprite copies are released when their twin is removed.
 export function glows(object, color, { material: supplied } = {}) {
 	const meshes = []
@@ -246,14 +246,24 @@ export function glows(object, color, { material: supplied } = {}) {
 		twin.userData.glowTwin = true
 		twin.layers.set(GLOW_LAYER)
 		twin.frustumCulled = false
-		twin.addEventListener('removed', () => {
+		const release = () => {
+			twin.removeEventListener('removed', release)
 			glowTwins--
 			if (mesh.isSprite && !supplied) material.dispose()
-		})
+		}
+		twin.addEventListener('removed', release)
 		glowTwins++
 		mesh.add(twin)
 	}
 	return object
+}
+
+// Remove every glow twin under `object`, releasing sprite copies and lowering the bloom count.
+export function clearGlows(object) {
+	if (!object) return
+	const twins = []
+	object.traverse((o) => o.userData.glowTwin && twins.push(o))
+	for (const twin of twins) twin.removeFromParent()
 }
 
 export function createStylePass(canvas) {

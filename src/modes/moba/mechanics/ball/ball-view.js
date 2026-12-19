@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { glows, makeStyleMaterial } from '../../../../core/stylepass.js'
+import { clearGlows, glows, makeStyleMaterial } from '../../../../core/stylepass.js'
 import { STEP } from '../../../../core/app.js'
 import { tune } from '../../tune.js'
 import { look } from '../../look.js'
@@ -235,6 +235,7 @@ export function createBallView(scene, { rng = Math.random } = {}) {
 			}
 		},
 		dispose() {
+			clearGlows(ball)
 			root.removeFromParent()
 			for (const item of owned) item.dispose()
 		},
