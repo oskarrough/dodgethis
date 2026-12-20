@@ -10,8 +10,14 @@ import { makeStyleMaterial } from '../../../core/stylepass.js'
 // sound rolling out over the paving the way its old master's toll does, and once you wander off
 // it runs to hide again.
 //
+// Alone, it calls now and then, low and a little lost. Out on the lookout a smaller one, shut in a
+// cage, answers faintly. Stand on the lookout's plate and the cage opens: the small one goes still,
+// calls out, and both hurry to meet, too fast to stop cleanly, so they clink, lean together and
+// settle. From then on the small one follows the big one about, and the big one looks back for it.
+//
 // Hook: `const bell = littleBell(scene, archipelago, signal)`, then `bell(dt, player, camera)`
-// each frame, with `camera` null and `dt` 0 while the walk is paused.
+// each frame, with `camera` null and `dt` 0 while the walk is paused. The captive is a second one,
+// `littleBell(scene, archipelago, signal, { cage, leader: bell, freed })`; `release()` opens it.
 
 const LEVEL = 6
 const VOICE = '/sfx/kept/warden.carillon.arrival--bell-heavy-004.ogg' // Carillon's own bronze
@@ -26,6 +32,19 @@ const STEP = 0.17 // m per footfall
 const HOME = 0 // the nook behind the head wall, on the lookout's plate
 const HOMEWARD = 3.0 // its pace there after a won fight, slow enough to be heard all the way
 const SETTLE = 6 // seconds it trusts its nook after getting home, whoever is looking
+// The reunion, in seconds and metres.
+const CALLS = [9, 13] // between the lonely calls
+const ANSWER = 0.9 // before the faint answer from the cage
+const WAKE = 0.4 // the captive's still moment when the cage door sinks, before it calls out
+const KNOW = 0.5 // the beat of recognition, both of them, before they run
+const HURRY = [4.4, 3.8] // the big one's pace and the small one's
+const TOUCH = 0.56 // centre to centre: they meet here, a touch too fast to stop
+const CLINK = 0.28
+const LEAN = 1.9
+const BEHIND = 0.75 // how far the small one keeps behind, once together
+const SMALL = 0.82 // of the big one's size
+// Just inside the lookout's door, where the big one waits if the small one is still outside.
+const THRESHOLD = [23.6, -8.95]
 
 // The Sluice in its own court coordinates: two halves split by the lock cheeks, one throat between.
 // Each nook faces into its corner, with `out` the way it pads when it peeks.
@@ -60,7 +79,14 @@ const passes = ([ax, az], [bx, bz], px, pz) => {
 }
 const turn = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k
 
-export function littleBell(scene, archipelago, signal) {
+export function littleBell(
+	scene,
+	archipelago,
+	signal,
+	{ cage = null, leader = null, freed = false } = {},
+) {
+	const captive = !!cage
+	const radius = captive ? RADIUS * SMALL : RADIUS
 	const island = archipelago.islands.find((i) => i.level === LEVEL)
 	const { offset } = island
 	const floorY = offset.y
@@ -115,6 +141,24 @@ export function littleBell(scene, archipelago, signal) {
 	const marks = [...NOOKS.map((n) => [n.x, n.z]), ...WAYPOINTS]
 	function routes(x, z) {
 		const nodes = [[x, z], ...marks]
+		const { dist, prev } = shortest(nodes)
+		return NOOKS.map((_, to) => {
+			const path = []
+			for (let i = to + 1; i >= 0; i = prev[i]) path.unshift(nodes[i])
+			return { path: path[0] === nodes[0] ? path : null, length: dist[to + 1] }
+		})
+	}
+	// The shortest walk to any open point, as a path of {x, z}.
+	function routeTo(x, z, tx, tz) {
+		const nodes = [[x, z], ...marks, [tx, tz]]
+		const { prev } = clear(x, z, tx, tz, RADIUS)
+			? { prev: nodes.map((_, i) => (i === nodes.length - 1 ? 0 : -1)) }
+			: shortest(nodes)
+		const way = []
+		for (let i = nodes.length - 1; i >= 0; i = prev[i]) way.unshift(nodes[i])
+		return (way[0] === nodes[0] ? way : [nodes[0], nodes.at(-1)]).map(([x, z]) => ({ x, z }))
+	}
+	function shortest(nodes) {
 		const dist = nodes.map(() => Infinity)
 		const prev = nodes.map(() => -1)
 		const done = new Set()
@@ -136,11 +180,7 @@ export function littleBell(scene, archipelago, signal) {
 				}
 			}
 		}
-		return NOOKS.map((_, to) => {
-			const path = []
-			for (let i = to + 1; i >= 0; i = prev[i]) path.unshift(nodes[i])
-			return { path: path[0] === nodes[0] ? path : null, length: dist[to + 1] }
-		})
+		return { dist, prev }
 	}
 
 	// The figure: Carillon's bell made small, with two eyes where its slit was and two feet.
@@ -155,6 +195,7 @@ export function littleBell(scene, archipelago, signal) {
 	const crownY = 3 * SIZE
 	body.position.y = crownY
 	root.add(body)
+	root.scale.setScalar(captive ? SMALL : 1)
 	scene.add(root)
 	const part = (geometry, role, x, y, z, parent = body, flat = false) => {
 		const mesh = new THREE.Mesh(own(geometry), material(role, flat))
@@ -207,8 +248,10 @@ export function littleBell(scene, archipelago, signal) {
 
 	// What it is doing: hiding, peeking, startled, running, found, ringing or pleased.
 	const first = NOOKS[3] // the corner you see first through the west door, of course
-	const bell = { x: first.x, z: first.z, yaw: first.face, nook: 3 }
-	let mode = 'hiding'
+	const bell = captive
+		? { x: cage.x, z: cage.z, yaw: Math.PI, nook: -1 } // looking out towards the door
+		: { x: first.x, z: first.z, yaw: first.face, nook: 3 }
+	let mode = captive ? 'caged' : 'hiding'
 	let age = 0
 	let t = 0
 	let flights = 0
@@ -224,6 +267,17 @@ export function littleBell(scene, archipelago, signal) {
 	let homeward = false // a won fight sends it scurrying to its favourite nook
 	let settling = false // on its way there
 	let calm = 0 // and once there it sits tight until this time, seen or not
+	let partner = null // the other bell, once they have found each other
+	let calls = 0 // the lonely calls so far, which the captive listens for
+	let nextCall = 5
+	let callAt = -10
+	let heardCalls = 0
+	let answerAt = Infinity
+	let outside = captive // the small one, until it is through the lookout's door
+	let reroute = 0
+	let gap = Infinity // to the partner
+	let toward = 0
+	let glance = 0
 	const heard = { gain: 0, pan: 0 }
 	const eye = new THREE.Vector3()
 	const right = new THREE.Vector3()
@@ -269,7 +323,7 @@ export function littleBell(scene, archipelago, signal) {
 	function jingle(level, rate) {
 		if (!heard.gain) return
 		playSample(VOICE, {
-			rate,
+			rate: rate * (captive ? 1.3 : 1),
 			rateJitter: 0.25,
 			spatial: { gain: level * heard.gain, pan: heard.pan },
 		})
@@ -321,6 +375,22 @@ export function littleBell(scene, archipelago, signal) {
 			ringAt = 0
 		}
 
+		if (partner) {
+			const o = partner.state()
+			const [tx, tz] = o.outside && !captive ? THRESHOLD : [o.x, o.z]
+			gap = Math.hypot(o.x - bell.x, o.z - bell.z)
+			toward = Math.atan2(tx - bell.x, tz - bell.z)
+			if (reunion(dt, o, tx, tz)) return
+		}
+		if (captive) return caged(dt, near, far, facing)
+		// Alone, a low call now and then, wherever it hides.
+		if (!partner && heard.gain && t > nextCall && /hiding|peeking|found/.test(mode)) {
+			calls++
+			callAt = t
+			nextCall = t + CALLS[0] + Math.random() * (CALLS[1] - CALLS[0])
+			jingle(0.24, 0.95)
+		}
+
 		if (homeward) {
 			homeward = false
 			settling = true
@@ -368,7 +438,12 @@ export function littleBell(scene, archipelago, signal) {
 				flights++
 			}
 		} else if (mode === 'running') {
-			if (patter(dt)) {
+			// Together, it slows and looks back whenever the small one falls behind.
+			const pace = speed
+			if (partner && gap > 1.7) speed *= 0.5
+			const there = patter(dt)
+			speed = pace
+			if (there) {
 				set('hiding')
 				nextPeek = 4 + Math.random() * 3
 				if (settling) calm = t + SETTLE
@@ -402,9 +477,128 @@ export function littleBell(scene, archipelago, signal) {
 		}
 	}
 
+	// The captive in its cage: it looks out towards the door, droops, and answers the big one's calls.
+	function caged(dt, near, far, facing) {
+		if (mode !== 'caged') return
+		const called = leader.state().calls
+		if (called > heardCalls) {
+			heardCalls = called
+			answerAt = t + ANSWER + Math.random() * 0.3
+		}
+		if (t > answerAt) {
+			answerAt = Infinity
+			callAt = t
+			jingle(0.2, 0.95)
+		}
+		const watching = near && far < 6
+		bell.yaw = turn(bell.yaw, watching ? facing : Math.PI, 1 - Math.exp(-(watching ? 5 : 2) * dt))
+	}
+
+	// Recognition, the run to meet, the clink, the lean, and after it the small one at the big
+	// one's heels. True while that owns this step.
+	function reunion(dt, other, tx, tz) {
+		if (mode === 'waking') {
+			// The cage door sinks; a held breath, then a call out to the court.
+			if (age > WAKE) {
+				jingle(0.45, 1.05)
+				callAt = t
+				leader.meet(update)
+				set('knowing')
+			}
+		} else if (mode === 'knowing') {
+			bell.yaw = turn(bell.yaw, toward, 1 - Math.exp(-14 * dt))
+			if (age > KNOW) {
+				path = captive ? exitPath() : routeTo(bell.x, bell.z, tx, tz)
+				reroute = 0.25
+				speed = HURRY[captive ? 1 : 0]
+				set('hurrying')
+			}
+		} else if (mode === 'hurrying') {
+			if (gap < TOUCH && !other.outside === !outside) {
+				// Too fast to stop: they knock together, and the big one rings with it.
+				if (!captive) jingle(0.4, 2.3)
+				set('clink')
+				return true
+			}
+			reroute -= dt
+			if (!(captive && outside) && reroute <= 0) {
+				reroute = 0.25
+				path = routeTo(bell.x, bell.z, tx, tz)
+			}
+			if (path.length > 1) {
+				if (patter(dt)) outside = false
+			} else bell.yaw = turn(bell.yaw, toward, 1 - Math.exp(-10 * dt))
+		} else if (mode === 'clink') {
+			// A step back from the knock, still facing.
+			const back = 0.35 * (1 - age / CLINK)
+			bell.x -= Math.sin(toward) * back * dt
+			bell.z -= Math.cos(toward) * back * dt
+			bell.yaw = turn(bell.yaw, toward, 1 - Math.exp(-20 * dt))
+			if (age > CLINK) set('leaning')
+		} else if (mode === 'leaning') {
+			bell.yaw = turn(bell.yaw, toward, 1 - Math.exp(-8 * dt))
+			if (age > LEAN) {
+				if (captive) set('together')
+				else {
+					flights = 0
+					shy = t + 1.5
+					set('pleased')
+				}
+			}
+		} else if (mode === 'together' && captive) {
+			// Never more than a few steps behind; a little quicker the further it has fallen.
+			reroute -= dt
+			if (gap > BEHIND + 0.25 && reroute <= 0) {
+				reroute = 0.25
+				path = routeTo(bell.x, bell.z, tx, tz)
+				speed = gap > 3 ? 4.6 : 3.4
+			}
+			if (gap <= BEHIND) path = []
+			if (path.length > 1) patter(dt)
+			else
+				bell.yaw = turn(
+					bell.yaw,
+					other.mode === 'hiding' ? toward : other.yaw,
+					1 - Math.exp(-4 * dt),
+				)
+		} else return false
+		return true
+	}
+	// Out of the cage, past whoever stands on the plate, through the lookout's door and just inside.
+	function exitPath() {
+		return [
+			[bell.x, bell.z],
+			[cage.x - cage.half - 0.45, cage.z],
+			[22.95, -5.9],
+			[23.15, -7.05],
+			[23.4, -7.9],
+			[23.6, -8.9],
+		].map(([x, z]) => ({ x, z }))
+	}
+
 	function pose(dt) {
-		const running = mode === 'running' || (mode === 'peeking' && path.length > 1)
-		lean = THREE.MathUtils.damp(lean, running ? 0.2 : 0, 12, dt)
+		const running =
+			mode === 'running' ||
+			((mode === 'peeking' || mode === 'hurrying' || mode === 'together') && path.length > 1)
+		const calling = t - callAt < 0.9 // a call lifts its face
+		const leanTo =
+			mode === 'clink'
+				? -0.32
+				: mode === 'leaning'
+					? 0.24 * ease(age / 0.4)
+					: mode === 'hurrying' && running
+						? 0.3
+						: running
+							? 0.2
+							: calling
+								? -0.16
+								: mode === 'caged'
+									? 0.12 // head down
+									: 0
+		lean = THREE.MathUtils.damp(lean, leanTo, mode === 'clink' ? 30 : 12, dt)
+		const looking = partner && !captive && mode === 'running' && gap > 1.7
+		const back = Math.atan2(Math.sin(toward - bell.yaw), Math.cos(toward - bell.yaw))
+		glance = THREE.MathUtils.damp(glance, looking ? back * 0.8 : 0, 6, dt)
 		const footfall = running ? Math.abs(Math.sin(stride * Math.PI * 0.5)) : 0
 		let hop = 0.035 * footfall
 		let swing = Math.sin(stride * Math.PI * 0.5) * (running ? 0.12 : 0)
@@ -428,9 +622,29 @@ export function littleBell(scene, archipelago, signal) {
 		} else if (mode === 'hiding') {
 			// Smug, it thinks: a slow tilt now and then towards the open.
 			swing = Math.max(0, Math.sin(t * 0.9)) ** 6 * 0.18
+		} else if (mode === 'caged') {
+			// A slow, low sway; a hop to the bars when it answers.
+			swing = Math.sin(t * 0.8) * 0.05
+			hop = calling ? 0.06 * Math.sin(Math.min(1, (t - callAt) * 2.2) * Math.PI) : 0
+		} else if (mode === 'waking') {
+			shiver = Math.sin(age * 80) * 0.012
+			squash = 1 - 0.05 * ease(age / WAKE)
+		} else if (mode === 'knowing') {
+			const k = age / KNOW
+			hop = 0.12 * Math.sin(Math.min(1, k * 2.5) * Math.PI)
+			squash = k < 0.2 ? 0.94 : 1 + 0.05 * Math.sin(Math.min(1, k * 2.5) * Math.PI)
+		} else if (mode === 'clink') {
+			swing = Math.sin((age / CLINK) * Math.PI * 3) * 0.3 * (1 - age / CLINK)
+			squash = 1 - 0.07 * (1 - age / CLINK)
+		} else if (mode === 'leaning') {
+			// Pressed together, swaying as one.
+			swing = Math.sin(t * 2.2) * 0.04
+			squash = 1 + Math.sin(t * 2.2 + 1) * 0.015
 		}
+		if (calling && mode !== 'caged')
+			swing += Math.sin((t - callAt) * 9) * 0.1 * (0.9 - (t - callAt))
 		root.position.set(bell.x + offset.x + shiver, floorY + hop, bell.z + offset.z)
-		root.rotation.y = bell.yaw
+		root.rotation.y = bell.yaw + glance
 		body.rotation.set(lean, 0, swing)
 		body.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash))
 		clapper.rotation.z = -swing * 1.6 + (running ? Math.sin(t * 31) * 0.3 : 0)
@@ -488,14 +702,44 @@ export function littleBell(scene, archipelago, signal) {
 	update.goHome = () => {
 		homeward = true
 	}
+	// The captive's cage door has sunk. True the first time.
+	update.release = () => {
+		if (mode !== 'caged') return false
+		partner = leader
+		set('waking')
+		return true
+	}
+	// The small one has called out: a beat of recognition, then away to meet it.
+	update.meet = (other) => {
+		partner = other
+		homeward = false
+		set('knowing')
+	}
+	// From the cage door sinking until it is through the lookout's: the walk keeps both gates down.
+	update.crossing = () => captive && outside && mode !== 'caged'
+	update.befriend = (other) => {
+		partner = other
+	}
 	// For the plates: it weighs what any bronze its size weighs. The lookout's plate lies in its nook.
-	update.weight = () => ({ x: bell.x + offset.x, y: floorY, z: bell.z + offset.z, r: RADIUS })
+	update.weight = () => ({ x: bell.x + offset.x, y: floorY, z: bell.z + offset.z, r: radius })
 	update.state = () => ({
 		mode,
+		calls,
+		outside,
+		yaw: bell.yaw,
 		flights,
 		nook: bell.nook,
 		x: bell.x,
 		z: bell.z,
 	})
+	if (captive && freed) {
+		// Already together, from an earlier walk: at the big one's side in its first corner.
+		Object.assign(bell, { x: first.x + 0.55, z: first.z - 0.5, yaw: first.face })
+		mode = 'together'
+		outside = false
+		partner = leader
+		leader.befriend(update)
+		pose(0)
+	}
 	return update
 }

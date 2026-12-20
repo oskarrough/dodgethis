@@ -8,7 +8,13 @@ import { aqueduct, buildHeltborg, clayWorld, pottersYard } from './architecture.
 import { pigment } from './architecture-view.js'
 import { courtyardTree, courtyardWall } from './courtyard.js'
 import { lowerCourts } from './lower-courts.js'
-import { sluiceLookout, sluiceLookoutDevices, upperCourts } from './upper-courts.js'
+import {
+	buildSluiceCage,
+	sluiceLanding,
+	sluiceLookout,
+	sluiceLookoutDevices,
+	upperCourts,
+} from './upper-courts.js'
 import { clayColors, clayPalette } from './light.js'
 import { buildArchRoute } from './arch-route.js'
 
@@ -650,17 +656,22 @@ export function buildArchipelago() {
 		{
 			name: 'bridges-east',
 			build(local) {
-				// The Sluice's lookout, behind its door in the south wall, over the valley and the yard.
+				// The Sluice's lookout, behind its door in the south wall, and the little cage on it.
+				const sluice = islands.find((i) => i.level === 6).offset
 				addLanding(local, collision, {
-					cx: sluiceLookout.x - 1.5,
-					cz: 84,
-					y: 3.6,
-					w: 3.2,
-					d: 3,
+					cx: sluiceLanding.x + sluice.x,
+					cz: sluiceLanding.z + sluice.z,
+					y: sluice.y,
+					w: sluiceLanding.w,
+					d: sluiceLanding.d,
 					clay: 'sand',
 					kerb: 'biscuit',
 					open: ['north'],
 				})
+				const cage = mirrorWorld(local, collision, { x: 0, y: 0, z: 0 })
+				buildSluiceCage((clay, x, z, w, d, low, top, bevel) =>
+					cage.block(clay, x + sluice.x, z + sluice.z, w, d, low + sluice.y, top + sluice.y, bevel),
+				)
 				addBridge(local, collision, { from: [34, 3.6, 70], to: [46.8, 3.6, 70] })
 				addLanding(local, collision, {
 					cx: 49,

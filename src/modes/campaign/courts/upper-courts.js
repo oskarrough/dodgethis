@@ -16,7 +16,10 @@ export function upperCourts(level, boxes, kit) {
 // pocket behind the low head wall, the bell's favourite nook (creatures/little-bell.js), so the door
 // stands open whenever the bell is hiding there and shuts the moment it is flushed out. Leave it be
 // and walk round; a second plate on the landing lets you back in. Court coordinates, as in levels.json.
+// Out there, in an iron cage, sits a smaller bell. That same plate sinks the cage door.
 export const sluiceLookout = { x: 23.6, z: -7.75, width: 1.6, height: 2.75 } // the lintel's foot
+export const sluiceLanding = { x: 23.5, z: -5.5, w: 4, d: 4 } // flush with the wall's outer face
+export const sluiceCage = { x: 24.2, z: -4.6, half: 0.55, top: 1.15, id: 'sluice:cage-door' } // door on its west face
 const nookPlate = { x: 33.45, z: -9.25 } // under the bell, hidden or peeking
 
 export function sluiceLookoutDevices({ x, y, z }) {
@@ -39,9 +42,36 @@ export function sluiceLookoutDevices({ x, y, z }) {
 			x: door.x + x,
 			y,
 			z: door.z + 0.25 + 0.75 + z,
-			to: [id],
+			to: [id, sluiceCage.id],
 		}, // meets the door's outer face
+		{
+			device: 'door',
+			id: sluiceCage.id,
+			x: sluiceCage.x - sluiceCage.half + x,
+			y,
+			z: sluiceCage.z + z,
+			halfX: 0.06,
+			halfZ: sluiceCage.half - 0.04,
+			height: sluiceCage.top,
+		},
 	]
+}
+
+// Bars you can see the captive through on three sides, and a rail round the top. `block` takes
+// court coordinates, with heights from the deck.
+export function buildSluiceCage(block) {
+	const { x, z, half, top } = sluiceCage
+	const bar = 0.07
+	for (let i = 0; i <= 5; i++) {
+		const u = -half + (2 * half * i) / 5
+		block(red, x + u, z - half, bar, bar, -0.02, top, 0.02)
+		block(red, x + u, z + half, bar, bar, -0.02, top, 0.02)
+		block(red, x + half, z + u, bar, bar, -0.02, top, 0.02)
+	}
+	for (const side of [-1, 1]) {
+		block(ochre, x, z + side * half, 2 * half + 0.12, 0.12, top, top + 0.1, 0.03)
+		block(ochre, x + side * half, z, 0.12, 2 * half + 0.12, top, top + 0.1, 0.03)
+	}
 }
 
 function sluice([north, south, west, east, left, right, tail, head], { wall, on }) {

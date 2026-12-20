@@ -20,6 +20,7 @@ import { rememberWorld, worldMemory } from './progress.js'
 import { littleBell } from './creatures/little-bell.js'
 import { stoneFollower } from './creatures/stone-follower.js'
 import { statueRoom } from './courts/statue-room.js'
+import { sluiceCage } from './courts/upper-courts.js'
 import { clayPalette } from './courts/light.js'
 import { copyText } from '../../core/player-feedback.js'
 import { createHud } from './hud.js'
@@ -320,6 +321,20 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const currents = createAqueductCurrent(archipelago, T.ballRadius)
 	const toll = bellCall(archipelago.islands.find((island) => island.level === 2).offset)
 	const bell = littleBell(walk, archipelago, run.signal)
+	// The smaller bell caged on the Sluice's lookout, and whether an ordinary walk has freed it.
+	const rescueKey = 'dodgethis.tempo.sluice-bells'
+	const rescued = () => {
+		try {
+			return !preview && localStorage.getItem(rescueKey) === 'freed'
+		} catch {
+			return false
+		}
+	}
+	const captive = littleBell(walk, archipelago, run.signal, {
+		cage: sluiceCage,
+		leader: bell,
+		freed: rescued(),
+	})
 	const statue = stoneFollower(
 		walk,
 		archipelago.islands.find((island) => island.level === 2).offset,
@@ -426,6 +441,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const authored = deviceGroups(archipelago.devices)
 	const bellTarget = authored.targets.findIndex((d) => d.to?.includes(bellDoorId))
 	const bellDoor = authored.doors.findIndex((d) => d.id === bellDoorId)
+	const cagePlate = authored.plates.findIndex((d) => d.to?.includes(sluiceCage.id))
 	function makeSim(carry, rebuilt = null) {
 		for (const solid of solids)
 			architecture.stonework.splice(architecture.stonework.indexOf(solid), 1)
@@ -443,7 +459,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				currents,
 				ballPassage: portals.ballPassage,
 				devices,
-				weights: () => [statue.weight(), bell.weight()],
+				weights: () => [
+					statue.weight(),
+					bell.weight(),
+					captive.weight(),
+					// While the small bell crosses, its plate stays down whoever steps off it.
+					...(captive.crossing() ? [{ ...authored.plates[cagePlate], r: 0.1 }] : []),
+				],
 				spawn: { x: spawn.x, y: spawn.y, z: spawn.z, pitch: spawn.pitch },
 				boxes: [],
 				jars: [],
@@ -1033,6 +1055,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (active) water(camera)
 		if (active && !flying && !closeEditor) toll(camera, dt, !!sim.deviceState().targets[bellTarget])
 		bell(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
+		captive(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
+		if (sim.deviceState().plates[cagePlate] && captive.release() && !preview)
+			try {
+				localStorage.setItem(rescueKey, 'freed')
+			} catch {
+				// It stays freed for this walk.
+			}
 		statue.step(
 			active && !flying && !closeEditor ? dt : 0,
 			sim.player,
