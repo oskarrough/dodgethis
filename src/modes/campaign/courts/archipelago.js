@@ -125,9 +125,12 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 	const w = collision ? mirrorWorld(local, collision, offset) : local
 	const parts = []
 
-	// Deep clay plinth underneath the court, flush at local y = 0 so walls press into it cleanly.
+	// The plinth projects under the bridges. Draw its lip halfway between the bridge
+	// and the paving so the two stones never fight for depth. Footing stays at y = 0.
+	const pavingY = 0.018
 	const deckClay = level === 5 ? 'celadon' : level >= 9 ? 'slate' : 'biscuit'
 	w.block(deckClay, midX, midZ, sizeX + 0.9, sizeZ + 0.9, -11, 0, 0.18)
+	if (doors.length) local.geometry.forms.at(-1).top = pavingY / 2
 
 	// Convert doorway specs (given in world XZ) into local court coordinates with generous depth.
 	const localDoors = doors.map((d) => ({
@@ -241,7 +244,7 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 
 	// Staggered paving sheet on the courtyard floor, matching courtyard.js.
 	const floor = new THREE.PlaneGeometry(sizeX, sizeZ).toNonIndexed()
-	floor.rotateX(-Math.PI / 2).translate(midX, 0.018, midZ)
+	floor.rotateX(-Math.PI / 2).translate(midX, pavingY, midZ)
 	parts.push(pigment(floor, level === 5 ? '#eddcc8' : level >= 9 ? '#e7d5bc' : '#f1cc9e', -2))
 
 	// The four council pillars are part of the mesa beneath level 10, not editable walls.
