@@ -207,7 +207,7 @@ export async function writeShortlists(rows) {
 		for (const candidate of lists[id].slice(0, 2)) taken.get(source).add(candidate.file)
 	}
 	writeFileSync(path, JSON.stringify(lists, null, '\t'))
-	syncCandidates()
+	syncCandidates({ write: true })
 	return lists
 }
 

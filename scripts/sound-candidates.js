@@ -1,5 +1,6 @@
 // Keep the deploy's small, read-only library in step with the dev box's shortlists.
-// CI has no sounds/osk-sfx/: it validates and ships the committed snapshot instead.
+// A build only validates the committed snapshot, on every machine; `sound:sync` and
+// `bun scripts/sound-candidates.js` are the only things that rewrite it.
 import {
 	copyFileSync,
 	existsSync,
@@ -17,8 +18,8 @@ const MANIFEST = join(ROOT, 'shortlists.json')
 const SOURCE = 'sounds/shortlists.json'
 const LIBRARY = 'sounds/osk-sfx'
 
-export function syncCandidates() {
-	const local = existsSync(SOURCE) && existsSync(LIBRARY)
+export function syncCandidates({ write = false } = {}) {
+	const local = write && existsSync(SOURCE) && existsSync(LIBRARY)
 	const lists = JSON.parse(readFileSync(local ? SOURCE : MANIFEST, 'utf8'))
 	const shortlists = Object.fromEntries(
 		Object.entries(lists).map(([id, list]) => [id, list.slice(0, 5)]),
@@ -64,4 +65,4 @@ export function syncCandidates() {
 	)
 }
 
-if (import.meta.main) syncCandidates()
+if (import.meta.main) syncCandidates({ write: true })
