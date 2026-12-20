@@ -27,9 +27,12 @@ bun run capture -- sh -ec '
   agent-browser set viewport 1600 900
   agent-browser open "$1/?mode=jars&level=1&pause=3"
   agent-browser wait ".jars-scrubber:not([hidden])"
-  agent-browser screenshot "/tmp/$AGENT_BROWSER_SESSION.png"
+  mkdir -p "$PWD/runs/screenshots"
+  agent-browser screenshot "$PWD/runs/screenshots/$AGENT_BROWSER_SESSION.png"
 ' preview "$URL"
 ```
+
+Show the result by attaching it in your reply as `![](<absolute path under runs/screenshots/>)`, never as a bare path.
 
 Wait for the visible state, not elapsed time. `!el?.hidden` passes for a missing element. For ordinary startup, leave diagnostics off. For inspection, `agent-browser errors` and `agent-browser eval 'dt.screen()'` distinguish a boot error from a missing control. Production exposes [window.dt](../src/core/proof.js) with `?debug` or Backquote. Press Backquote again to hide the Tuner.
 

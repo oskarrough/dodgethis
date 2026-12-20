@@ -1,3 +1,7 @@
+// The public directory has a global limit; individual courts can fill up sooner.
+const accepting = (state) =>
+	state.phase === 'lobby' && (state.capacity == null || state.humans.length < state.capacity)
+
 export function createLobbyDirectory({ request = globalThis.fetch.bind(globalThis) } = {}) {
 	let listing = null
 	let timer = null
@@ -28,7 +32,7 @@ export function createLobbyDirectory({ request = globalThis.fetch.bind(globalThi
 				code: state.code,
 				token: uuid(),
 				players: state.humans.length,
-				accepting: state.phase === 'lobby',
+				accepting: accepting(state),
 			}
 			const current = listing
 			queue = queue.catch(() => {}).then(() => send('PUT', current)) // prior failure already went to its own caller
@@ -42,7 +46,7 @@ export function createLobbyDirectory({ request = globalThis.fetch.bind(globalThi
 		update(state) {
 			if (!listing) return
 			listing.players = state.humans.length
-			listing.accepting = state.phase === 'lobby'
+			listing.accepting = accepting(state)
 			const current = { ...listing }
 			queue = queue.catch(() => {}).then(() => send('PUT', current))
 			queue.catch(reportError)

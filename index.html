@@ -111,6 +111,7 @@
 				--ui-gold: #ff9f1c;
 
 				/* Shared shapes (docs/ui.md, primitives): one per role, never typed per component. */
+				--court-stroke: 0.107em #16233a;
 				--line-thin: 1.5px; /* readouts and cards */
 				--radius-pill: 999px;
 				--radius-card: 14px;
@@ -228,97 +229,93 @@
 				color: var(--ui-green);
 			}
 
-			/* Match chrome — a printed scoreboard sticker. Two kinds of mark, and
-			   they must not be confused: a round pip is a round WON (best-of, so
-			   the pip count implies the format), a capsule is a unit still
-			   STANDING. Both are CSS shapes, never glyphs — the display font
-			   substitutes odd fallbacks for ● and ○. */
+			/* Each filled dot is a round won. The small marks under each name
+			   show who is still standing. */
 			.score {
 				position: fixed;
-				top: 14px;
+				top: 8px;
 				left: 50%;
 				transform: translateX(-50%);
 				z-index: 3;
 				display: flex;
-				gap: 18px;
 				align-items: center;
-				padding: 7px 18px 9px;
-				font: var(--fs-score)/1 var(--number-font);
+				gap: 0.6em;
+				padding: 0.7em 1em 0.75em;
+				font: min(var(--fs-score), 5.7vw)/1 var(--number-font);
 				color: var(--ui-text);
-				letter-spacing: 0.14em;
+				white-space: nowrap;
 				pointer-events: none;
-				text-transform: uppercase;
-				background-color: var(--ui-cream);
-				/* A printed halftone, echoing the one the renderer puts on the
-				   world. Kept faint so it never competes with the numbers. */
-				background-image: radial-gradient(
-					color-mix(in srgb, var(--ui-text) 22%, transparent) 0.5px,
-					transparent 0.6px
-				);
-				background-size: 4px 4px;
-				border: 3px solid var(--ui-text);
-				border-radius: 999px;
-				box-shadow: 3px 3px 0 var(--ui-text);
+				border-image: url('/splash/paper.webp') 64 fill / 16px / 0 stretch;
+				filter: drop-shadow(2px 4px 3px color-mix(in srgb, var(--ui-text) 22%, transparent));
 			}
 			.score[hidden] {
 				display: none;
 			}
 			.score .side {
-				display: inline-flex;
-				align-items: center;
-				gap: 0.5em;
-			}
-			.score .a {
+				display: grid;
+				grid-template-areas: 'name wins' 'crew wins';
+				place-items: center;
+				gap: 0.12em 0.5em;
 				color: var(--ui-blue);
 			}
 			.score .b {
+				grid-template-areas: 'wins name' 'wins crew';
 				color: var(--ui-red);
 			}
-			.score .pips,
-			.score .crew {
-				display: inline-flex;
-				gap: 0.22em;
+			.score .name {
+				grid-area: name;
+				color: color-mix(in srgb, currentColor 65%, var(--ui-text));
+			}
+			.score .crew,
+			.score .pips {
+				display: flex;
+				justify-content: center;
 				align-items: center;
-				letter-spacing: 0;
+				gap: 0.2em;
+			}
+			.score .pips {
+				grid-area: wins;
+			}
+			.score .crew {
+				grid-area: crew;
+				min-width: 2.6em;
+				height: 0.55em;
 			}
 			.score .pip {
-				display: inline-block;
-				width: 0.5em;
-				height: 0.5em;
-				border: 2px solid currentColor;
+				width: 0.68em;
+				height: 0.68em;
+				border: 0.1em solid;
 				border-radius: 50%;
 				box-sizing: border-box;
-				vertical-align: middle;
 			}
 			.score .pip.on {
 				background: currentColor;
 			}
-			/* A standing unit, shaped like the capsule it represents. Hollow once
-			   that unit is out, so the mark stays and only its state changes. */
 			.score .unit {
-				display: inline-block;
-				width: 0.3em;
-				height: 0.62em;
-				border: 2px solid currentColor;
-				border-radius: 999px;
-				box-sizing: border-box;
-				opacity: 0.45;
+				width: 0.25em;
+				height: 0.48em;
+				border-radius: 0.12em;
+				background: currentColor;
+				opacity: 0.25;
 			}
 			.score .unit.up {
-				background: currentColor;
 				opacity: 1;
 			}
-			/* Big rosters collapse to one mark plus a count — 20 capsules is not a
-			   number anyone reads, and it would not fit. */
 			.score .count {
-				font-size: 0.82em;
-				letter-spacing: 0.04em;
+				font-size: 0.75em;
 			}
 			.score .mid {
-				color: var(--ui-text);
-				letter-spacing: 0.08em;
-				font-size: 0.72em;
-				opacity: 0.72;
+				font: 400 0.96em/1.35 var(--title-font);
+				border-image: url('/splash/wash-day.webp') 0 48 fill / 0 16px / 0 8px stretch;
+			}
+			/* On a phone the corner tiles need the first row to themselves. */
+			@media (max-width: 780px) {
+				.score {
+					top: 60px;
+				}
+				.score:not([hidden]) + .hit-confirmation {
+					top: 126px;
+				}
 			}
 
 			.hit-confirmation {
@@ -421,12 +418,17 @@
 				text-align: center;
 				color: var(--ui-text);
 				font: var(--fs-base)/1.6 var(--body-font);
-				max-width: 60ch;
-				padding: 28px 44px;
-				background: var(--ui-panel);
-				border: 3px solid var(--ui-text);
-				border-radius: 24px;
-				box-shadow: 6px 6px 0 var(--ui-text);
+				max-width: min(760px, 90vw);
+				box-sizing: border-box;
+				padding: 28px clamp(16px, 4vw, 44px);
+				border: 0;
+				background: transparent;
+				border-image: url('/splash/paper.webp') 64 fill / 22px / 0 stretch;
+			}
+			.overlay > .dialog-card:not(.moba-page) {
+				max-width: min(60ch, 96vw);
+				max-height: 96dvh;
+				overflow: auto;
 			}
 			.dialog-card h1 {
 				margin: 0;
@@ -450,101 +452,67 @@
 			.dialog-card .actions {
 				margin-top: 22px;
 				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
 				gap: 12px;
 				justify-content: center;
 			}
-			/* Comic-sticker buttons: thick navy outline + a hard offset shadow,
-			   no blur. Hover lifts toward the light; press slams into the shadow.
-			   Label is flex-centered; ▶ cursor is out of flow so it can't shove
-			   the text off optical vertical center. */
-			/* Every clickable surface in the game is one sticker: cream fill, hard
-			   ink outline, hard offset shadow, no blur. Variants below set only
-			   what differs — radius, shadow depth, padding, font. Defining this
-			   four times is how the splash buttons ended up with text sitting
-			   2px low while the others were fine. */
-			.sticker {
-				--sticker-lift: 3px;
-				--sticker-radius: 999px;
-				--sticker-pad-x: 16px;
-				--sticker-pad-y: 8px;
-				position: relative;
+			/* The verb over the court takes the campaign's cream lettering. On a sheet,
+			   print the other choices in ink and brush a wash under the one you pick. */
+			.court-action,
+			.ink-action {
 				display: inline-flex;
 				align-items: center;
 				justify-content: center;
-				font-family: var(--action-font);
-				line-height: 1;
-				letter-spacing: 0.04em;
-				text-transform: uppercase;
+				gap: 0.32em;
+				max-width: 100%;
+				min-height: 46px;
+				padding: 0 10px;
+				border: 0;
+				background: none;
 				color: var(--ui-text);
-				background: var(--ui-cream);
-				border: 3px solid var(--ui-text);
-				border-radius: var(--sticker-radius);
-				/* Off-centre by 0.13em, measured not guessed: this display font's
-				   caps ride low in a line-height:1 box, so even padding reads
-				   bottom-heavy. Measured 2px of lift needed at 16px and 3px at
-				   20px, hence em, so every variant corrects by the same ratio. */
-				padding: calc(var(--sticker-pad-y) - 0.13em) var(--sticker-pad-x)
-					calc(var(--sticker-pad-y) + 0.13em);
+				font: 400 clamp(22px, 2vw, 28px)/1.1 var(--action-font);
 				cursor: pointer;
-				box-shadow: var(--sticker-lift) var(--sticker-lift) 0 var(--ui-text);
 				transition:
-					transform 0.07s ease,
-					box-shadow 0.07s ease,
-					background 0.12s,
-					color 0.12s;
+					translate 0.12s,
+					color 0.12s,
+					scale 0.08s;
 			}
-			.sticker:hover:not(:disabled) {
-				background: var(--ui-button-hover);
-				transform: translate(-1px, -1px);
-				box-shadow: calc(var(--sticker-lift) + 2px) calc(var(--sticker-lift) + 2px) 0 var(--ui-text);
+			.court-action {
+				font-size: clamp(30px, 3.2vw, 46px);
+				color: var(--ui-paper);
+				-webkit-text-stroke: var(--court-stroke);
+				paint-order: stroke fill;
 			}
-			.sticker:active:not(:disabled) {
-				transform: translate(var(--sticker-lift), var(--sticker-lift));
-				box-shadow: 0 0 0 var(--ui-text);
+			.court-action::before {
+				content: '→' / '';
+				color: var(--ui-button);
 			}
-			.dialog-card button {
-				--sticker-lift: 4px;
-				--sticker-pad-x: 32px;
-				--sticker-pad-y: 12px;
-				font-size: var(--fs-button);
-			}
-			.overlay .actions button .label {
-				display: block;
-				line-height: 1;
-				/* Clear of the ▶ cursor. Applied to every button, selected or not, so
-				   moving the selection never nudges the text. */
-				margin-left: 0.2rem;
-			}
-			/* The keyboard cursor: one action is always selected — a blinking ▶
-			   marker plus a gold fill. Arrow keys / WASD move it, Enter/Space pick. */
-			.overlay .actions button .cursor {
-				position: absolute;
-				left: 14px;
-				top: 50%;
-				transform: translateY(-50%);
+			.overlay .court-action:not(.selected)::before {
 				visibility: hidden;
-				line-height: 1;
-				pointer-events: none;
 			}
-			.overlay .actions button.selected {
-				background: var(--ui-button);
+			.court-action:is(:hover, :focus-visible):enabled {
+				color: var(--ui-wash);
 			}
-			.overlay .actions button.selected:hover {
-				background: var(--ui-button-hover);
+			:is(.ink-action, .court-action):enabled:is(:hover, :focus-visible) {
+				outline: none;
+				translate: 0 -2px;
 			}
-			.overlay .actions button.selected .cursor {
-				visibility: visible;
-				animation: cursor-blink 1.1s step-end infinite;
+			:is(.ink-action, .court-action):enabled:active {
+				scale: 0.95;
 			}
-			@keyframes cursor-blink {
-				0%,
-				49% {
-					opacity: 1;
-				}
-				50%,
-				100% {
-					opacity: 0;
-				}
+			/* The overlay follows its keyboard or pad selection, even under a still pointer. */
+			.overlay .ink-action.selected:not(.pause-check),
+			.ink-action[aria-pressed='true'],
+			.ink-action:not(.overlay *, [aria-pressed]):enabled:is(:hover, :focus-visible) {
+				border-image: var(--wash, url('/splash/wash-day.webp')) 0 48 fill / 0 20px / 0 stretch;
+			}
+			.ink-action:not(.overlay *):focus-visible {
+				text-decoration: underline;
+				text-underline-offset: 0.15em;
+			}
+			.actions .key-cap {
+				--key-size: clamp(12px, 0.45em, 16px);
 			}
 
 			/* Weapon picker — bottom-center, visible during play. */
@@ -597,19 +565,14 @@
 				gap: 6px;
 			}
 			.weapons .slot {
-				--sticker-radius: 16px;
-				--sticker-pad-x: 12px;
-				--sticker-pad-y: 10px;
-				flex-direction: column;
+				min-width: 96px;
+				font-size: 14px;
+				padding: 5px 12px;
 				gap: 6px;
-				min-width: 84px;
-				font-size: var(--fs-slot);
+				border-image: url('/splash/paper.webp') 64 fill / 14px / 0 stretch;
 			}
 			.weapons .slot.active {
-				background: color-mix(in srgb, var(--accent) 42%, var(--ui-cream));
-				box-shadow:
-					var(--sticker-lift) var(--sticker-lift) 0 var(--ui-text),
-					0 0 16px color-mix(in srgb, var(--accent) 55%, transparent);
+				border-image: url('/splash/wash-day.webp') 0 48 fill / 0 20px / 0 stretch;
 			}
 			.weapons .slot .key {
 				display: grid;
@@ -1167,12 +1130,6 @@
 				gap: 5px;
 				bottom: 10px;
 			}
-			.weapons .slot {
-				flex-direction: row;
-				min-width: 96px;
-				--sticker-pad-y: 5px;
-				font-size: 14px;
-			}
 			.weapons .charge {
 				width: 248px;
 				padding: 5px 9px;
@@ -1187,14 +1144,6 @@
 			}
 			.weapons .armed {
 				font-size: 11px;
-			}
-			.dialog-card .actions {
-				flex-wrap: wrap;
-				justify-content: center;
-			}
-			.dialog-card {
-				max-width: min(760px, 90vw);
-				box-sizing: border-box;
 			}
 			@media (max-width: 600px) {
 				.controls {
@@ -1256,7 +1205,7 @@
 				display: flex;
 				align-items: center;
 				gap: 0.45em;
-				/* This font's caps ride low; lift the label like every sticker does. 5px more on the right and
+				/* This font's caps ride low; lift the label. 5px more on the right and
 				   below leaves room for the halftone. */
 				padding: 0 calc(0.9em + 5px) calc(0.26em + 5px) 0.6em;
 				font: 400 clamp(15px, 1.2vw, 20px) / 1 var(--action-font);
@@ -1275,20 +1224,27 @@
 			}
 			.online-panel {
 				width: min(520px, 92vw);
+				padding-inline: clamp(24px, 4vw, 44px);
 				max-height: calc(100dvh - 32px);
 			}
-			.dialog-card .online-close {
-				--sticker-pad-x: 0px;
-				--sticker-pad-y: 0px;
+			.online-close {
 				position: absolute;
-				top: 16px;
-				right: 16px;
-				width: 44px;
-				height: 44px;
-				font-size: 30px;
+				top: 12px;
+				right: 12px;
+				width: 48px;
+				padding: 0;
+				font-size: 0;
+			}
+			.online-close::before {
+				content: '';
+				width: 32px;
+				height: 32px;
+				background: currentColor;
+				mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M3 3 Q7 2 11 7 L28 27 L24 28 Q13 18 3 3 M2 26 Q13 12 28 3 L29 6 Q19 14 6 29Z'/></svg>");
 			}
 			.online-panel h1 {
-				font-size: clamp(28px, 5vw, 40px);
+				font-size: clamp(21px, 5vw, 40px);
+				padding-inline: 30px;
 				letter-spacing: 0.04em;
 			}
 			.online-choices {
@@ -1304,41 +1260,23 @@
 				border-top: 1px solid var(--ui-text);
 				padding-top: 24px;
 			}
-			.online-choices p {
-				margin: 0;
-				line-height: 1.4;
+			.online-primary {
+				flex-basis: 100%;
 			}
-			.online-choices section:first-child > button:first-child {
-				--sticker-pad-y: 18px;
-				--sticker-pad-x: 24px;
-				font-size: 1.5em;
+			.online-share button,
+			.online-panel .actions:has(.online-primary) button:not(.online-primary) {
+				font-size: var(--fs-button);
 			}
 			.online-host {
 				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				justify-content: center;
 				gap: 12px;
-			}
-			.online-host > .sticker {
-				flex: 1;
 			}
 			.online-visibility {
 				display: flex;
-			}
-			.online-visibility button {
-				--sticker-pad-x: 14px;
-				font-size: 0.85em;
-				box-shadow: none;
-			}
-			.online-visibility button:first-child {
-				border-radius: 999px 0 0 999px;
-			}
-			.online-visibility button:last-child {
-				border-radius: 0 999px 999px 0;
-				margin-left: -2px;
-			}
-			/* Picked is the deeper shade of the hover yellow, and stays put under the pointer. */
-			.online-visibility .sticker[aria-pressed='true'] {
-				background: var(--ui-button);
-				transform: none;
+				gap: 14px;
 			}
 			.online-choices form {
 				display: flex;
@@ -1348,25 +1286,50 @@
 				flex: 1;
 				min-width: 0;
 				width: 0;
+				border: 0;
+				background: transparent;
+				color: var(--ui-text);
+				font: 400 clamp(22px, 2vw, 28px)/1 var(--number-font);
+				border-image: url('/splash/wash-day.webp') 0 48 fill / 0 22px / 0 stretch;
 				text-transform: uppercase;
 				letter-spacing: 0.08em;
 			}
-			.online-share {
+			.online-share,
+			.online-panel .online-players {
 				display: flex;
-				gap: 12px;
-				margin-top: 20px;
+				justify-content: center;
+				align-items: center;
+				flex-wrap: wrap;
+				gap: 6px 16px;
+				margin-top: 14px;
 			}
-			.online-panel .online-share input {
-				flex: 1;
+			.online-share .selectable {
+				font: 1.4em/1.2 var(--number-font);
+				letter-spacing: 0.08em;
+				overflow-wrap: anywhere;
+			}
+			.online-share button {
+				min-width: 8.5em;
+			}
+			.online-share textarea {
 				min-width: 0;
-				width: 0;
-				font-size: 0.8em;
+				flex-basis: 100%;
+				font: inherit;
+				margin-top: 12px;
+			}
+			.online-panel .online-players {
+				font-size: 0.9em;
+				color: var(--ui-muted);
+			}
+			.online-names {
+				color: var(--ui-text);
+				overflow-wrap: anywhere;
 			}
 			.online-choices input::placeholder {
 				text-transform: none;
 				letter-spacing: normal;
 			}
-			.online-panel :focus-visible {
+			.online-panel :is(input, select, textarea):focus-visible {
 				outline: 3px solid var(--ui-blue);
 				outline-offset: 4px;
 			}

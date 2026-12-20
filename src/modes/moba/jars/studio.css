@@ -1,10 +1,17 @@
-/* The Studio's card: the sitter's name, its movements and the roster, on cut paper. */
-.studio-card {
+/* Two pieces of stationery: a cut-paper label for who is sitting and its movements, and
+   below it the roster card carrying the list and its side tabs. */
+.studio-side {
 	position: absolute;
 	top: calc(24px + clamp(44px, 3.6vw, 58px));
 	left: 12px;
 	width: clamp(208px, 15vw, 260px);
 	max-height: calc(100dvh - 210px);
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	pointer-events: none;
+}
+.studio-card {
 	display: flex;
 	flex-direction: column;
 	box-sizing: border-box;
@@ -19,29 +26,107 @@
 	margin: 0 16px 10px;
 	font: 400 clamp(24px, 1.8vw, 32px) / 1.05 var(--title-font);
 }
-.studio-row {
-	display: flex;
-	align-items: flex-start;
-	gap: 6px;
-	margin: 0 8px 14px 16px;
+.studio-now {
+	position: relative;
+	z-index: 1;
+	isolation: isolate;
+	flex: none;
+	box-sizing: border-box;
+	margin: 0 -8px;
+	padding: 10px 14px 14px;
+	background: transparent no-repeat 100% 100% / 100% 100%;
+	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='5,9 100,5 100,100 5,100'/></svg>");
+	border: 0;
+	border-radius: 0;
 }
+.studio-now::before,
+.studio-now::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+	background: no-repeat 0 0 / 100% 100%;
+}
+.studio-now::before {
+	background-color: var(--ui-paper);
+	clip-path: polygon(1.5% 5%, 18% 1.5%, 41% 4%, 63% 1%, 84% 3.5%, 99% 1%, 100% 100%, 0% 100%);
+}
+.studio-now::after {
+	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='1.5,5 18,1.5 41,4 63,1 84,3.5 99,1 98.5,95 84,98 55,96 28,99 4,97 0.5,50'/></svg>");
+}
+.studio-now .studio-name {
+	margin: 0 2px 8px;
+}
+.studio-roster {
+	position: relative;
+	flex: 0 1 auto;
+	min-height: 0;
+	padding-top: 12px;
+}
+/* The two steps are paper tabs bolted to the roster's side, pointing up and down the list. */
 .studio-steps {
+	position: absolute;
+	top: 50%;
+	right: -30px;
+	translate: 0 -50%;
 	display: flex;
-	flex: none;
-	margin-left: auto;
+	flex-direction: column;
+	gap: 2px;
+	pointer-events: auto;
 }
-.studio-card .studio-step {
+.studio-steps .studio-step {
+	appearance: none;
+	position: relative;
+	color: var(--ui-text);
+	cursor: pointer;
 	flex: none;
-	width: 32px;
-	height: 32px;
-	text-align: center;
-	font: 400 26px / 1 var(--action-font);
-	border-radius: 6px;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	padding: 0 4px 4px 0;
+}
+.studio-step svg {
+	width: 22px;
+	height: 22px;
+}
+/* Copy link rides with the other corner tools, on the same cut paper. */
+.studio-share {
+	--corner-size: clamp(44px, 3.6vw, 58px);
+	appearance: none;
+	position: fixed;
+	top: 12px;
+	right: calc(48px + 3 * var(--corner-size));
+	z-index: 20;
+	display: grid;
+	place-items: center;
+	width: var(--corner-size);
+	height: var(--corner-size);
+	margin: 0;
+	padding: 0;
+	rotate: 1deg;
+	color: var(--ui-text);
+	cursor: pointer;
+	pointer-events: auto;
+}
+.studio-share svg {
+	display: block;
+	width: 50%;
+	height: 50%;
+	translate: -2px -2px;
+	stroke-width: 2;
+	overflow: visible;
 }
 .studio-actions {
-	display: flex;
-	flex-wrap: wrap;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	align-content: center;
 	gap: 6px;
+	margin: 0 2px;
+}
+.studio-actions button:only-child {
+	grid-column: 1 / -1;
 }
 .studio-card button {
 	appearance: none;
@@ -52,22 +137,25 @@
 	text-align: left;
 }
 .studio-actions button {
-	padding: 4px 10px 5px;
-	font: 400 15px / 1.2 var(--action-font);
-	border: var(--line-thin) solid var(--ui-text);
-	border-radius: 999px;
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 40px;
+	box-sizing: border-box;
+	padding: 6px 6px 8px;
+	font: 400 15px / 1.1 var(--action-font);
+	text-align: center;
 }
-.studio-actions button[aria-pressed='true'],
+.studio-actions button[aria-pressed='true'] {
+	--paper-tint: var(--ui-wash);
+	transform: translate(2px, 2px);
+}
 .studio-list button[aria-current] {
 	background: var(--ui-wash);
 }
-.studio-share svg {
-	width: 18px;
-	height: 18px;
-	vertical-align: middle;
-}
 .studio-share.copied {
-	background: var(--ui-wash);
+	--paper-tint: var(--ui-wash);
 }
 .studio-link {
 	margin: 0 16px 12px;
@@ -86,13 +174,14 @@
 	outline-offset: 1px;
 }
 .studio-list {
+	flex: 1 1 auto;
+	padding-top: 8px;
+	min-height: 0;
 	overflow-y: auto;
-	border-top: var(--line-thin) solid var(--ui-text);
-	padding-top: 6px;
 }
 .studio-list h2 {
 	margin: 10px 16px 2px;
-	font: 400 13px / 1.2 var(--subtitle-font);
+	font: inherit;
 	color: var(--ui-muted);
 }
 .studio-list ul {
@@ -108,9 +197,11 @@
 	font: 400 17px / 1.25 var(--body-font);
 }
 @media (hover: hover) {
-	.studio-list button:hover,
-	.studio-actions button:hover {
+	.studio-list button:hover {
 		background: color-mix(in srgb, var(--ui-wash) 55%, transparent);
+	}
+	.studio-actions button:not([aria-pressed='true']):hover {
+		--paper-tint: color-mix(in srgb, var(--ui-wash) 45%, var(--ui-cream));
 	}
 }
 /* Without the eyes key the bank holds play and speed only. */
@@ -119,21 +210,29 @@
 }
 /* On a phone the roster folds into one swipeable row so the sitter keeps the screen. */
 @media (max-width: 600px) {
-	.studio-card {
+	.studio-side {
 		width: auto;
 		right: 12px;
+	}
+	.studio-card {
 		padding-top: 10px;
 	}
 	.studio-name {
 		font-size: 24px;
 	}
-	.studio-name,
-	.studio-row {
+	.studio-name {
 		margin-bottom: 8px;
+	}
+	.studio-roster {
+		margin-right: 48px;
+	}
+	.studio-steps {
+		right: -46px;
 	}
 	.studio-list {
 		display: flex;
 		align-items: baseline;
+		min-width: 0;
 		overflow: auto hidden;
 		padding: 4px 8px 0;
 		scrollbar-width: none;

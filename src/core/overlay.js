@@ -1,4 +1,5 @@
 // Full-screen non-playing modal with persistent cursor navigation by keyboard or gamepad; actions are { label, key?, keyLabel?, onSelect }, where key is a KeyboardEvent.code and keyLabel is its button hint; `volumes: true` adds the music and sound sliders under them.
+import './keycap.css'
 import { ui } from './audio.js'
 import { el as make } from './dom.js'
 import { createMusicToggle, createVolumes } from './volume.js'
@@ -67,9 +68,9 @@ export function createOverlay(selector = '.overlay') {
 		if (acts.length) {
 			const row = make('div', 'actions')
 			acts.forEach((a, i) => {
-				const b = make('button', 'sticker')
-				make('span', 'cursor', b, '▶').setAttribute('aria-hidden', 'true')
+				const b = make('button', i === 0 ? 'court-action' : 'ink-action')
 				make('span', 'label', b)
+				if (a.keyLabel) make('span', 'key-cap', b)
 				b.addEventListener('pointerenter', () => {
 					if (guardPointer && !pointerMoved) return
 					setIndex(i)
@@ -154,8 +155,8 @@ export function createOverlay(selector = '.overlay') {
 		const pad = device === 'gamepad'
 		buttons.forEach((b, i) => {
 			const action = actions[i]
-			b.querySelector('.label').textContent =
-				!pad && action.keyLabel ? `${action.label}  (${action.keyLabel})` : action.label
+			b.querySelector('.label').textContent = action.label
+			if (action.keyLabel) b.querySelector('.key-cap').textContent = pad ? '' : action.keyLabel
 		})
 	}
 

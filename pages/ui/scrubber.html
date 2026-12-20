@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Time machine · DodgeThis</title>
+		<style>
+			body {
+				background: transparent;
+			}
+			body .jars-scrubber {
+				width: 100%;
+			}
+		</style>
+	</head>
+	<body>
+		<script type="module">
+			// The scrubber listens on window, so keep its shortcuts in this frame.
+			import './shell.js'
+			import { createJarScrubber } from '../../src/modes/moba/jars/jars-scrubber.js'
+			const markers = [
+				{ t: 1, kind: 'catch' },
+				{ t: 2.2, kind: 'throw' },
+				{ t: 3, kind: 'shatter' },
+				{ t: 4.5, kind: 'catch' },
+				{ t: 6.2, kind: 'throw' },
+				{ t: 7, kind: 'shatter' },
+			]
+			const recording = {
+				start: 0,
+				timelineMarkers: () => markers,
+				nearestMarker(t, direction = 0) {
+					if (direction < 0) return markers.findLast((m) => m.t < t)
+					if (direction > 0) return markers.find((m) => m.t > t)
+					return markers.reduce((a, b) => (Math.abs(a.t - t) < Math.abs(b.t - t) ? a : b))
+				},
+				forEachSpeed(point) {
+					for (const [i, speed] of [
+						1, 1, 0.33, 0.06, 0.06, 1, 0.4, 0.06, 0.1, 0.33, 1, 0.06, 0.06, 1, 1, 0.4, 0.06,
+					].entries())
+						point(i / 2, speed)
+				},
+			}
+			let camera = false
+			const scrubber = createJarScrubber(document.body, new AbortController().signal, {
+				onToggleCamera: () => (camera = !camera),
+			})
+			scrubber.open(recording, 3.6, 8, false)
+			let last = performance.now()
+			function draw(now) {
+				scrubber.update(Math.min((now - last) / 1000, 0.1), camera)
+				last = now
+				requestAnimationFrame(draw)
+			}
+			requestAnimationFrame(draw)
+		</script>
+	</body>
+</html>

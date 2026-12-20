@@ -338,11 +338,9 @@ export function createPortalLobby({
 			who,
 		}
 	})
-	// Choices are spell-bar buttons (hud.css .moba-slot): paper is who, buttons are do.
 	const choice = (face, name) => {
 		const button = document.createElement('button')
 		button.type = 'button'
-		button.className = 'moba-slot'
 		button.innerHTML = `<span class="icon">${face}</span><small>${name}</small>`
 		picker.append(button)
 		return button
@@ -522,8 +520,7 @@ export function createPortalLobby({
 			for (const button of pickerCards)
 				button.setAttribute('aria-pressed', String(button.dataset.hero === current))
 			remove.hidden = !seat.occupant.bot
-			// Beside the seat, facing the middle, centred on it as far as the screen allows; the
-			// notch keeps pointing at the seat when the clamp moves the box.
+			// Beside the seat, facing the middle, centred on it as far as the screen allows.
 			const at = seatViews[readySeats.seats.indexOf(seat)].button.getBoundingClientRect()
 			const gap = 14
 			const x = seat.team === 'A' ? at.right + gap : at.left - picker.offsetWidth - gap
@@ -532,10 +529,8 @@ export function createPortalLobby({
 				8,
 				Math.min(innerHeight - picker.offsetHeight - 8, mid - picker.offsetHeight / 2),
 			)
-			picker.dataset.side = seat.team === 'A' ? 'left' : 'right'
 			picker.style.left = `${x}px`
 			picker.style.top = `${y}px`
-			picker.style.setProperty('--notch', `${mid - y}px`)
 		}
 	}
 	function loadLane() {

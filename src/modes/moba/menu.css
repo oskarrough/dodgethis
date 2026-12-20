@@ -1,8 +1,7 @@
 /* The pages that stop play (pause, result) and the two cards over a stopped hero (death recap,
    Tab scoreboard) are front end, drawn in its ligne claire (docs/look.md, Front end and match):
    the splash's deckled paper, one thin navy line for the rules, titles inked on a watercolour
-   wash, and the lobby's painted cards for the actions. Readouts are printed; actions are the only
-   frames. `paper()` in menu.js adds `.moba-paper` and sets `--page-wash`, the team inks and
+   wash, and bare lettering for the actions. `paper()` in menu.js adds `.moba-paper` and sets `--page-wash`, the team inks and
    `data-light` from the map. */
 /* The pages' Japanese in a rounded face cut to just the glyphs menu.js prints, so a machine
    without a Japanese font draws words, not empty boxes. A new glyph there needs the font cut again. */
@@ -31,12 +30,10 @@
 	/* DEFEAT's wash: a rust tone, warm and never the enemy's team red. */
 	--wash-defeat: #cf6f4f;
 	--wash: url('/splash/wash-day.webp');
-	--frame: url('/splash/frame-day.webp');
 	color: var(--ui-text);
 }
 .moba-paper[data-light='night'] {
 	--wash: url('/splash/wash-night.webp');
-	--frame: url('/splash/frame-night.webp');
 }
 .moba-paper [lang='ja'] {
 	margin-left: 0.7em;
@@ -323,76 +320,15 @@ body:has(> .overlay[data-theme='moba-pause']:not([hidden])) > .moba-top {
 	-webkit-text-stroke: 0;
 	transform: none;
 }
-/* The actions: a row of the lobby's painted cards, one size on every page, under the page's
-   content. */
+/* The same actions on the result sheet and the pause print. */
 .overlay .moba-page .actions {
 	align-self: start;
 	flex-wrap: wrap;
 	justify-content: flex-start;
-	align-items: flex-start;
+	align-items: center;
 	gap: clamp(12px, 1.6vw, 22px);
 	margin: clamp(18px, 2.4vw, 34px) 0 0;
 }
-/* The lobby's painted card: paper under a hand-inked frame; the one you're on lifts and the
-   map's wash bleeds out behind it. Focus never changes its size. */
-.overlay .moba-page .actions button:not(.pause-check) {
-	--frame-w: 18px;
-	isolation: isolate;
-	justify-content: flex-start;
-	align-items: stretch;
-	padding: 0;
-	font-size: clamp(22px, 2.2vw, 36px);
-	letter-spacing: 0;
-	text-transform: none;
-	background: none;
-	border: var(--frame-w) solid transparent;
-	border-image: var(--frame) 80 / var(--frame-w) / 0 stretch;
-	border-radius: 0;
-	box-shadow: none;
-	transform: rotate(-0.4deg);
-	transition:
-		transform var(--tile-snap, 0.18s) cubic-bezier(0.2, 1.9, 0.45, 1),
-		filter var(--tile-snap, 0.18s);
-}
-.overlay .moba-page .actions button:not(.pause-check):nth-child(2) {
-	transform: rotate(0.5deg);
-}
-.overlay .moba-page .actions button:not(.pause-check)::after {
-	content: '';
-	position: absolute;
-	inset: calc(var(--frame-w) * -0.8);
-	z-index: -1;
-	border: 22px solid transparent;
-	border-image: url('/splash/paper.webp') 64 fill / 22px / 0 stretch;
-	box-shadow: 0 0 0 0 transparent;
-	transition: box-shadow var(--tile-snap, 0.18s) ease-out;
-}
-.overlay .moba-page .actions .label {
-	flex: 1;
-	margin: 0;
-	text-align: left;
-	padding: 0.2em 0.6em 0.34em;
-}
-.overlay .moba-page .actions .cursor {
-	display: none;
-}
-.overlay .moba-page .actions button:not(.pause-check):focus-visible {
-	outline: none;
-}
-.overlay .moba-page .actions button.selected:not(.pause-check) {
-	background: none;
-	transform: translate(-2px, -5px) rotate(0deg);
-	box-shadow: none;
-	filter: var(--float);
-}
-.overlay .moba-page .actions button.selected:not(.pause-check)::after {
-	box-shadow: 0 0 34px 16px color-mix(in srgb, var(--page-wash) 75%, transparent);
-}
-.overlay .moba-page .actions button:active:not(.pause-check) {
-	transform: translate(-1px, -2px) rotate(0deg);
-	transition-duration: var(--tile-press, 0.06s);
-}
-
 /* The stopped world as a two-ink print, navy on yellow: three blend layers laid straight over
    the canvas (the first drains its colour, the second prints its lights yellow, the third its
    darks in ink) and a field of flat yellow at the left for the menu to stand on. They sit under

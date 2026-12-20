@@ -20,7 +20,7 @@ The first-person campaign (`src/modes/moba/jars/`), the MOBA and Dodgeball share
 ## Proving
 
 - No new unit tests. Iterate with `bun test <file>`. Run `bun run collect-mods` after adding or removing a mod folder, `bun run check` often and `bun run test` before every push.
-- When asked or when Oskar must judge a look or feel, send one screenshot, clip or number directly in the thread. Publish a [review page](docs/verify.md#review-pages) only if he wants one to keep or share.
+- When asked or when Oskar must judge a look or feel, send one screenshot, clip or number directly in the thread. Save screenshots under the current checkout's ignored `runs/screenshots/`, never `/tmp`, and embed them inline with `![](absolute-path)`, even in handoffs, never as a bare path. Publish a [review page](docs/verify.md#review-pages) only if he wants one to keep or share.
 
 ## Voice
 

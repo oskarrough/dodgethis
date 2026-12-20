@@ -4,17 +4,50 @@ import { el } from '../core/dom.js'
 import { MAX_BOTS } from './online-session.js'
 import { MAX_PLAYERS } from './net.js'
 
+// Show the short code. The full link only needs a field if the clipboard is unavailable.
+function roomInvite(code) {
+	const share = el('div', 'online-share')
+	const link = `${location.origin}/${code}`
+	el('span', 'selectable', share).textContent = code
+	const copy = el('button', 'ink-action', share)
+	copy.type = 'button'
+	copy.textContent = 'Copy link'
+	copy.setAttribute('aria-live', 'polite')
+	copy.onblur = () => (copy.textContent = 'Copy link')
+	copy.onclick = async () => {
+		try {
+			await navigator.clipboard.writeText(link)
+		} catch {
+			// Plain HTTP has no async clipboard. Leave a usable selection if copying fails too.
+			if (!share.closest('dialog[open]')) return
+			const field = share.querySelector('textarea') ?? el('textarea', '', share)
+			field.readOnly = true
+			field.value = link
+			field.setAttribute('aria-label', 'Copy this room link')
+			field.focus()
+			field.select()
+			try {
+				if (!document.execCommand?.('copy')) return
+			} catch {
+				return // The link stays selected for manual copying.
+			}
+			copy.focus()
+		}
+		share.querySelector('textarea')?.remove()
+		copy.textContent = 'Copied'
+	}
+	return share
+}
+
 // `inMatch()` is true while a match runs under the panel: Escape then resumes it rather than leaving.
 export function createOnlineUi(session, { inMatch = () => false, signal } = {}) {
 	const panel = el('dialog', 'online-panel dialog-card', document.body)
 	panel.setAttribute('aria-labelledby', 'online-title')
 	const music = createMusicToggle(panel)
-	let busy = false
+	let busy = null
 	let error = ''
 	let joinCode = ''
-	let noGames = false
 	let hostPublic = true
-	let copiedCode = ''
 	// This page's build is older than the room's: the only way in is a reload.
 	let stale = false
 	// Screens own their entry markup; delegation also reaches entries in fresh mode runs.
@@ -23,7 +56,7 @@ export function createOnlineUi(session, { inMatch = () => false, signal } = {}) 
 		(event) => {
 			if (!event.target.closest('.online-entry')) return
 			error = ''
-			noGames = false
+			stale = false
 			render()
 			open()
 		},
@@ -32,11 +65,11 @@ export function createOnlineUi(session, { inMatch = () => false, signal } = {}) 
 	signal?.addEventListener('abort', () => panel.remove(), { once: true })
 	// The result card's curtain marks every other body child inert, this panel included; opening over it must lift that.
 	function open() {
+		panel.inert = false
 		if (!panel.open) {
 			panel.showModal()
 			ui('menuOpen')
 		}
-		panel.inert = false
 	}
 	panel.addEventListener('close', () => ui('menuClose'))
 	panel.addEventListener('cancel', (event) => {
@@ -56,56 +89,55 @@ export function createOnlineUi(session, { inMatch = () => false, signal } = {}) 
 	)
 	panel.addEventListener('keyup', (event) => event.stopPropagation())
 	function leave() {
+		busy = null
 		session.leave()
 		panel.close()
 	}
 	function button(text, action, disabled = false) {
-		const btn = el('button', 'sticker')
+		const btn = el('button', 'ink-action')
 		btn.type = 'button'
 		btn.textContent = text
-		btn.disabled = disabled || busy
+		btn.disabled = disabled || !!busy
 		btn.onclick = async () => {
+			if (busy || !btn.isConnected) return
 			error = ''
-			busy = true
+			stale = false
+			busy = btn
 			render()
 			try {
 				await action()
 			} catch (e) {
-				if (e.code === 'NO_PUBLIC_LOBBIES') noGames = true
-				else error = e.message
+				if (busy !== btn) return
+				error = e.message
 				stale = e.code === 'stale-build'
 			}
-			busy = false
+			if (busy !== btn) return
+			busy = null
 			render()
 		}
 		return btn
 	}
+	function primary(text, action) {
+		const btn = button(text, action)
+		btn.className = 'court-action online-primary'
+		btn.autofocus = true
+		return btn
+	}
 	function render(state = session.state, message = '') {
 		if (message) error = message
+		// A public host publishes its roster before registration and startup finish.
+		if (busy && !inMatch()) state = null
 		const children = []
-		const sameLobby = state && panel.dataset.lobbyCode === state.code
+		const sameLobby = panel.open && state && panel.dataset.lobbyCode === state.code
 		const heading = document.createElement('h1')
 		heading.id = 'online-title'
-		heading.textContent = state
-			? `${state.public ? 'Public' : 'Private'} lobby · ${state.code}`
-			: 'Play online'
+		heading.textContent = state ? `${state.public ? 'Public' : 'Private'} lobby` : 'Play online'
 		children.push(heading)
 		const actions = el('div', 'actions')
 		if (!state) {
 			const choices = el('div', 'online-choices')
 			const quick = document.createElement('section')
-			quick.append(
-				button('Play', () => {
-					noGames = false
-					return session.quickJoin()
-				}),
-			)
-			if (noGames) {
-				const empty = document.createElement('p')
-				empty.setAttribute('role', 'status')
-				empty.textContent = 'No games yet. Make a new one!'
-				quick.append(empty)
-			}
+			quick.append(primary('Play', () => session.quickJoin()))
 			const join = document.createElement('form')
 			const input = document.createElement('input')
 			input.name = 'code'
@@ -117,11 +149,11 @@ export function createOnlineUi(session, { inMatch = () => false, signal } = {}) 
 			input.autocapitalize = 'characters'
 			input.spellcheck = false
 			input.required = true
-			input.disabled = busy
+			input.disabled = !!busy
 			const joinButton = button('Join', () => session.join(joinCode.trim()), !joinCode.trim())
 			input.oninput = () => {
 				joinCode = input.value
-				joinButton.disabled = busy || !joinCode.trim()
+				joinButton.disabled = !!busy || !joinCode.trim()
 			}
 			join.onsubmit = (event) => {
 				event.preventDefault()
@@ -136,10 +168,10 @@ export function createOnlineUi(session, { inMatch = () => false, signal } = {}) 
 				['Public', true],
 				['Private', false],
 			]) {
-				const choice = el('button', 'sticker', visibility)
+				const choice = el('button', 'ink-action', visibility)
 				choice.type = 'button'
 				choice.textContent = name
-				choice.disabled = busy
+				choice.disabled = !!busy
 				choice.setAttribute('aria-pressed', String(hostPublic === isPublic))
 				choice.onclick = () => {
 					hostPublic = isPublic
@@ -150,44 +182,24 @@ export function createOnlineUi(session, { inMatch = () => false, signal } = {}) 
 			choices.append(quick, join, host)
 			children.push(choices)
 		} else {
-			// The link is the invitation; the code inside it still works typed into Join.
-			const share = el('div', 'online-share')
-			const url = el('input', 'selectable', share)
-			url.readOnly = true
-			url.value = `${location.origin}/${state.code}`
-			url.setAttribute('aria-label', 'Room link')
-			url.onfocus = () => url.select()
-			const copy = el('button', 'sticker', share)
-			copy.type = 'button'
-			copy.textContent = copiedCode === state.code ? 'Copied' : 'Copy link'
-			copy.onclick = async () => {
-				try {
-					await navigator.clipboard.writeText(url.value)
-				} catch {
-					// Plain-http LAN play has no async clipboard.
-					url.select()
-					document.execCommand('copy')
-				}
-				copiedCode = state.code
-				copy.textContent = 'Copied'
-			}
-			const hint = el('p', 'line')
-			hint.textContent = `${state.humans.length}/${state.capacity ?? MAX_PLAYERS} humans connected.`
-			children.push(share, hint)
+			const share = sameLobby && panel.querySelector('.online-share')
+			const players = el('p', 'line online-players')
+			const count = `${state.humans.length}/${state.capacity ?? MAX_PLAYERS}`
+			players.textContent = `${count} players`
+			children.push(share || roomInvite(state.code), players)
 			const who = (human) => human.data?.name ?? `Player ${state.humans.indexOf(human) + 1}`
 			// A walk-around lobby has no roster rows, so the names stand alone.
 			if (state.liveLobby || state.phase === 'match') {
-				const names = el('p', 'line online-names')
+				const names = el('span', 'online-names', players)
 				names.textContent = state.humans
 					.map(
 						(human) =>
 							`${who(human)}${human.peerId === session.net.id ? ' (you)' : human.peerId === state.hostId ? ' (host)' : ''}`,
 					)
 					.join(', ')
-				children.push(names)
 			}
 			const editable = session.net.isHost && state.phase === 'lobby'
-			// A walk-around lobby picks teams by box and fills empty boxes with bots, so it needs neither control.
+			// A walk-around lobby manages its own teams and bots.
 			for (const human of state.liveLobby ? [] : state.humans) {
 				const label = document.createElement('label')
 				label.textContent = `${who(human)}${human.peerId === session.net.id ? ' (you)' : human.peerId === state.hostId ? ' (host)' : ''} `
@@ -235,11 +247,10 @@ export function createOnlineUi(session, { inMatch = () => false, signal } = {}) 
 				if (!existing) label.append(input)
 				children.push(label)
 			}
-			if (state.liveLobby && inMatch()) {
-				actions.append(button('Resume', () => panel.close()))
-				const hint = el('p', 'line')
-				hint.textContent = 'Stand in a box to ready up. Empty boxes play as bots.'
-				children.push(hint)
+			if (inMatch() && (state.liveLobby || state.phase === 'match')) {
+				actions.append(primary('Resume', () => panel.close()))
+				if (session.net.isHost && state.phase === 'match')
+					actions.append(button('Back to lobby', () => session.backToLobby()))
 			} else if (state.phase === 'lobby') {
 				const canStart = ['A', 'B'].every(
 					(team) => state.bots[team] > 0 || state.humans.some((p) => p.team === team),
@@ -255,20 +266,16 @@ export function createOnlineUi(session, { inMatch = () => false, signal } = {}) 
 							: 'Start everyone in the host’s game.'
 						: 'Waiting for the host to start.'
 				children.push(hint)
-			} else if (inMatch()) {
-				actions.append(button('Resume', () => panel.close()))
-				if (session.net.isHost) actions.append(button('Back to lobby', () => session.backToLobby()))
 			}
 		}
 		const status = el('p', 'line')
 		status.setAttribute('role', 'status')
 		status.textContent = error || (busy ? 'Connecting…' : state?.message || '')
 		// Out of a lobby the panel is only a menu, so it closes from the corner; leaving a lobby stays a real button.
-		const back = button(
-			state ? (state.phase === 'match' ? 'Leave match' : 'Leave lobby') : '×',
-			leave,
-		)
-		back.disabled = false
+		const back = el('button', 'ink-action')
+		back.type = 'button'
+		back.textContent = state ? (state.phase === 'match' ? 'Leave match' : 'Leave lobby') : '×'
+		back.onclick = leave
 		if (state) actions.append(back)
 		else {
 			if (stale) actions.append(button('Reload', () => location.reload()))
@@ -277,13 +284,15 @@ export function createOnlineUi(session, { inMatch = () => false, signal } = {}) 
 			children.unshift(back)
 		}
 		children.push(status, actions, music)
-		// Keep bot controls mounted so typing and held spinner buttons survive roster updates.
+		// Keep the invite and bot controls mounted across roster updates.
+		const focusPrimary = sameLobby && document.activeElement?.classList.contains('online-primary')
 		const previousChildren = [...panel.children]
 		for (const child of previousChildren) if (!children.includes(child)) child.remove()
 		children.forEach((child, index) => {
 			if (panel.children[index] !== child) panel.insertBefore(child, panel.children[index] || null)
 		})
 		panel.dataset.lobbyCode = state?.code || ''
+		if (focusPrimary) actions.querySelector('.online-primary')?.focus()
 	}
 	return {
 		render,

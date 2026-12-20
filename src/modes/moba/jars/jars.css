@@ -141,7 +141,7 @@
 	white-space: nowrap;
 	font: 400 clamp(24px, 5vw, 48px) / 1.1 var(--action-font);
 	color: #fbf0d9;
-	-webkit-text-stroke: 0.107em #16233a;
+	-webkit-text-stroke: var(--court-stroke);
 	paint-order: stroke fill;
 }
 .jars-inscription h1,
@@ -158,6 +158,7 @@
 	inset: 0;
 }
 .jars-inscription > span {
+	color: var(--ui-button);
 	margin-inline: 0.32em;
 }
 .jars-inscription button {

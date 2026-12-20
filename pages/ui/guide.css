@@ -1,0 +1,472 @@
+/* The guide supplies the grid and the ground. The controls keep their own ink. */
+body.guide {
+	--rule: color-mix(in srgb, var(--ui-text) 28%, transparent);
+	--label: color-mix(in srgb, var(--ui-text) 65%, var(--ui-muted));
+	--ground: color-mix(in srgb, var(--ui-text) 7%, var(--ui-cream));
+	height: auto;
+	overflow: visible;
+	background: var(--ui-cream);
+	color: var(--ui-text);
+	user-select: text;
+}
+.guide main {
+	width: min(94%, 1460px);
+	margin: 0 auto;
+	counter-reset: row;
+}
+.mast,
+.mast nav,
+.row > h2,
+.guide figcaption {
+	display: flex;
+	align-items: baseline;
+}
+.mast {
+	justify-content: space-between;
+	gap: 20px;
+	flex-wrap: wrap;
+	padding: 32px 0 25px;
+	border-bottom: 3px solid;
+}
+.mast h1 {
+	margin: 0;
+	font: 400 clamp(min(12vw, 46px), 5vw, 78px)/1 var(--title-font);
+	letter-spacing: -0.035em;
+}
+.mast h1 span {
+	color: var(--ui-muted);
+	font: 400 0.52em/1 var(--subtitle-font);
+	letter-spacing: -0.02em;
+}
+.mast nav {
+	gap: 6px clamp(14px, 2vw, 34px);
+	flex-wrap: wrap;
+}
+.guide a {
+	font: 400 18px/1.5 var(--action-font);
+	color: inherit;
+	text-decoration: underline var(--rule);
+	text-underline-offset: 5px;
+}
+.guide a:hover {
+	text-decoration-color: currentColor;
+}
+.guide main > footer {
+	text-align: right;
+	border-top: 2px solid;
+	padding: 18px 0 40px;
+}
+.guide .row {
+	counter-increment: row;
+	display: grid;
+	grid-template-columns: clamp(136px, 12vw, 185px) repeat(3, minmax(0, 1fr));
+	gap: clamp(14px, 1.5vw, 26px);
+	padding: 20px 0;
+}
+.guide .row + .row {
+	border-top: 1px solid var(--rule);
+}
+.row > h2 {
+	flex-direction: column;
+	gap: 8px;
+	margin: 0;
+	font: 400 clamp(23px, 2vw, 31px)/1 var(--title-font);
+}
+.row > h2::before {
+	content: counter(row, decimal-leading-zero);
+	font: 400 19px/1 var(--number-font);
+	color: var(--ui-muted);
+}
+.guide figure {
+	margin: 0;
+	min-width: 0;
+}
+.guide figcaption {
+	margin-top: 8px;
+	gap: 8px;
+	font: 400 17px/1.15 var(--action-font);
+}
+.guide figcaption span,
+.swatches small {
+	margin-left: auto;
+	font: 400 15px/1.15 var(--body-font);
+	color: var(--label);
+}
+.guide figcaption em {
+	font: 400 14px/1 var(--body-font);
+	color: #924628;
+}
+.wide {
+	grid-column: 2/-1;
+}
+.guide .sample {
+	display: flex;
+	position: relative;
+	align-items: center;
+	justify-content: center;
+	isolation: isolate;
+	container-type: inline-size;
+	box-sizing: border-box;
+	gap: 12px;
+	width: 100%;
+	max-width: none;
+	height: 100px;
+	padding: 12px;
+	background: var(--ground);
+	user-select: none;
+}
+#play .sample {
+	height: 142px;
+}
+.guide .sky,
+.guide iframe {
+	background: url('/splash/plate-960.webp') left 50% / 180% auto;
+}
+.guide iframe {
+	display: block;
+	width: 100%;
+	height: 154px;
+	border: 0;
+	background-size: cover;
+	background-position: center 45%;
+}
+/* Undock the specimens from the game viewport. */
+.guide .sample.front-home {
+	background: #12222c url('/splash/impact.webp') left center / 122% auto;
+}
+.guide .front-home .front-chrome {
+	padding: 0;
+	align-items: flex-start;
+	justify-content: center;
+	padding-left: 6%;
+}
+.guide .front-start {
+	margin: 0;
+	width: 57%;
+}
+.guide .front-start ol {
+	width: 100%;
+	margin: 0;
+	grid-auto-flow: column;
+	grid-template-columns: none;
+}
+#secondary .front-home {
+	background-image: url('/splash/impact-empty.webp');
+}
+#secondary .front-chrome {
+	padding: 0;
+	align-items: center;
+}
+.guide .front-tools {
+	gap: clamp(10px, 1.35vw, 22px);
+	flex-wrap: wrap;
+	justify-content: center;
+}
+.guide .front-tools button {
+	font-size: min(7cqi, clamp(20px, 1.9vw, 30px));
+}
+.guide .jars-inscription:not([hidden]) {
+	font-size: min(48px, 10cqi);
+	position: relative;
+	inset: auto;
+	translate: none;
+	max-width: 100%;
+}
+.guide .sample.dialog-card {
+	border: none;
+	box-shadow: none;
+	border-radius: 0;
+	padding-inline: clamp(18px, 2vw, 36px);
+	background: var(--ui-paper) url('/splash/paper.webp') center / 120% 400px no-repeat;
+}
+.guide
+	.sample
+	:is(
+		.corner-nav,
+		.jars-pause,
+		.mute,
+		.fullscreen,
+		.feedback-toggle,
+		.online-close,
+		.score,
+		.moba-tip,
+		.jars-hint dl
+	) {
+	position: relative;
+	inset: auto;
+}
+.guide .sample .score {
+	transform: none;
+	font-size: min(var(--fs-score), 6cqi);
+}
+.guide .jars-editor::before {
+	display: none;
+}
+.guide .sample.jars-editor {
+	background: var(--ui-paper);
+}
+.guide .jars-editor header {
+	flex-wrap: wrap;
+	justify-content: center;
+}
+#choices .je-schedule {
+	flex-basis: auto;
+}
+.guide .sample.overlay {
+	background: var(--ground);
+}
+#choices .moba-pause .actions {
+	display: flex;
+	gap: 0;
+}
+#choices .moba-pause .actions button.pause-check {
+	margin: 0;
+	padding-top: 4px;
+}
+.guide .online-choices,
+.guide .volumes {
+	margin: 0;
+	min-width: 0;
+}
+.guide .online-choices {
+	width: 100%;
+}
+#hud .sample {
+	height: 200px;
+}
+.guide .moba-tip {
+	max-width: 100%;
+}
+.swatches,
+.roles {
+	display: grid;
+	gap: 20px;
+	grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.swatches {
+	font: 400 17px/1.3 var(--action-font);
+	user-select: text;
+}
+.swatches div div {
+	height: 55px;
+	margin-bottom: 5px;
+	box-shadow: inset 0 0 0 1px var(--rule);
+}
+.swatches small {
+	display: block;
+	font-size: 14px;
+}
+.roles {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.roles figure div {
+	display: flex;
+	align-items: center;
+	min-height: 88px;
+	font-size: clamp(25px, 2.4vw, 38px);
+	line-height: 1;
+	border-bottom: 1px solid var(--rule);
+}
+.roles figcaption {
+	text-transform: capitalize;
+}
+@media (max-width: 1230px) {
+	.guide .row {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.row > h2,
+	.wide {
+		grid-column: 1/-1;
+	}
+	.row > h2 {
+		display: block;
+	}
+	.row > h2::before {
+		margin-right: 10px;
+	}
+	.row > h2 br {
+		display: none;
+	}
+}
+@media (max-width: 1080px) {
+	.guide .jars-editor header {
+		gap: 4px;
+	}
+	.guide .sample.dialog-card {
+		padding-inline: 12px;
+	}
+}
+@media (max-width: 900px) {
+	.guide main {
+		width: min(92%, 560px);
+	}
+	.guide .row,
+	.roles {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 18px;
+	}
+	.mast {
+		display: block;
+		padding: 22px 0 14px;
+	}
+	.mast nav {
+		justify-content: space-between;
+		margin-top: 15px;
+		gap: 6px;
+	}
+	.guide a {
+		font-size: min(4.3vw, 16px);
+	}
+	.guide .sample,
+	#play .sample {
+		height: 94px;
+	}
+	.guide .jars-editor header {
+		gap: 8px;
+	}
+	.guide .jars-editor .je-title {
+		text-align: center;
+	}
+	.guide figcaption {
+		margin-top: 5px;
+	}
+	#hud .sample {
+		height: auto;
+		min-height: 100px;
+		padding-block: 18px;
+	}
+	.swatches {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 16px 10px;
+	}
+	.roles figure div {
+		min-height: 54px;
+	}
+}
+
+#games .front-catalog {
+	flex-direction: column;
+	height: auto;
+	gap: 30px;
+	padding: 34px max(3%, 32px) 22px;
+	background: #12222c url('/splash/impact-empty.webp') center / cover;
+}
+#games .front-maps {
+	/* Keep each card's paint inside the specimen, even when the map sits at the edge. */
+	overflow: clip;
+	overflow-clip-margin: 16px;
+	width: 100%;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 20px;
+	grid-auto-flow: row;
+}
+.map-links {
+	display: flex;
+	align-items: center;
+	gap: 32px;
+}
+.map-links .front-home {
+	background: none;
+}
+#games .front-chrome,
+#games .front-other {
+	white-space: nowrap;
+	position: static;
+	padding: 0;
+}
+#lobby .seats {
+	grid-column: span 2;
+}
+#lobby .sample {
+	height: 236px;
+}
+#lobby .portal-lobby {
+	gap: 55px;
+	background: var(--ui-paper);
+}
+#lobby .portal-team,
+#lobby .portal-picker,
+#splash .splash {
+	position: relative;
+	inset: auto;
+	translate: none;
+}
+#lobby .portal-picker {
+	--cols: 4;
+}
+#lobby .portal-team {
+	--tile: clamp(68px, 7vw, 96px);
+}
+#splash .splash-title {
+	font-size: min(52px, 13cqi);
+}
+#splash .splash-hint {
+	font-size: min(18px, 5cqi);
+}
+#results .sample {
+	height: 130px;
+}
+#play .online-panel {
+	background: url('/splash/plate-960.webp') right 40% / 180% auto;
+}
+#results .sky {
+	background-size: 306% auto;
+}
+#results figure:nth-of-type(2) .sky {
+	background-position: center;
+}
+#results figure:last-child .sky {
+	background-position: right center;
+}
+#results .court-action {
+	font-size: min(46px, 10.5cqi);
+}
+@media (max-width: 900px) {
+	#games .front-maps {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 16px;
+	}
+	#games .front-catalog {
+		padding: 24px 16px 16px;
+		gap: 16px;
+	}
+	.map-links {
+		gap: 12px;
+		font-size: 14px;
+	}
+	#lobby .seats {
+		grid-column: auto;
+	}
+	#lobby .portal-lobby {
+		gap: 38px;
+		height: auto;
+		padding: 24px 12px;
+	}
+	#splash.sample {
+		height: 170px;
+	}
+	#lobby .portal-picker {
+		--cols: 3;
+	}
+}
+@media (max-width: 475px) {
+	.mast nav {
+		display: grid;
+		grid-template-columns: repeat(4, max-content);
+	}
+}
+@media (max-width: 450px) {
+	#lobby .portal-picker {
+		--cols: 2;
+	}
+	#lobby .portal-lobby {
+		gap: 30px;
+		padding-inline: 5px;
+	}
+}
+@media (max-width: 380px) {
+	.map-links {
+		flex-direction: column;
+		gap: 2px;
+	}
+}

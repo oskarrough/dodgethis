@@ -34,7 +34,7 @@ function gearLabel(gear) {
 // A short recording reads as “28 / 28 ms”, not a pair of near-zero decimals.
 function timeReadout(t, end) {
 	if (end < 1) return `${Math.round(t * 1000)} / ${Math.round(end * 1000)} ms`
-	return `${t.toFixed(1)} / ${end.toFixed(1)} s`
+	return `${t.toFixed(2)} / ${end.toFixed(2)} s`
 }
 
 // `loop` wraps a preview that reaches the end back to the start; `autoplay` starts one on open.

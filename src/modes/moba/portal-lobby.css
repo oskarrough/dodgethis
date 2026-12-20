@@ -13,8 +13,6 @@
 	left: auto;
 	align-items: flex-end;
 }
-/* The hero popover: a readout (hud.css, cream, thin line, soft shadow) holding spell-bar buttons,
-   3-6 a row with the screen, beside the seat it edits with a notch pointing at it. */
 .portal-picker {
 	--cols: 3;
 	--tone: var(--cream); /* just the heroes: no team colour, like on the seat cards */
@@ -24,10 +22,7 @@
 	grid-template-columns: repeat(var(--cols), auto);
 	gap: 10px;
 	padding: 12px;
-	background: var(--cream);
-	border: 1.5px solid var(--ink);
-	border-radius: 18px;
-	box-shadow: 0 3px 10px rgba(38, 68, 95, 0.22);
+	border-image: url('/splash/paper.webp') 64 fill / 20px / 0 stretch;
 }
 @media (min-width: 900px) {
 	.portal-picker {
@@ -42,42 +37,28 @@
 .portal-picker[hidden] {
 	display: none;
 }
-.portal-picker::before {
-	content: '';
-	position: absolute;
-	top: calc(var(--notch, 50%) - 8px);
-	left: -9px;
-	width: 14px;
-	height: 14px;
-	background: var(--cream);
-	border: 1.5px solid var(--ink);
-	border-width: 0 0 1.5px 1.5px;
-	rotate: 45deg;
-}
-.portal-picker[data-side='right']::before {
-	right: -9px;
-	left: auto;
-	rotate: -135deg;
-}
-.portal-picker .moba-slot {
-	border: 3px solid var(--ink); /* front.css strips borders off every .moba-front button */
-	width: clamp(48px, 4.4vw, 62px);
+.portal-picker button {
+	display: grid;
+	place-items: center;
+	background: none;
+	width: min(72px, 18vw);
+	transition: transform 0.1s;
 	height: auto;
 	aspect-ratio: 1 / 1.15;
 	grid-template-rows: 1fr auto;
 	padding: 4px 2px 3px;
-	rotate: 0deg;
 }
-.portal-picker .moba-slot .icon svg {
+.portal-picker button .icon svg {
+	display: block;
 	width: 70%;
 	height: auto;
 	margin: auto;
 }
-.portal-picker .moba-slot small {
-	font: 400 11px / 1 var(--action-font);
+.portal-picker button small {
+	font: 400 min(13px, 3.2vw) / 1 var(--action-font);
 	text-transform: capitalize;
 }
-.portal-picker .moba-slot[data-remove] {
+.portal-picker button[data-remove] {
 	grid-column: 1 / -1;
 	grid-template-rows: none;
 	grid-auto-flow: column;
@@ -93,14 +74,15 @@
 .portal-picker [data-remove] small {
 	font-size: 14px;
 }
-.portal-picker .moba-slot[hidden] {
+.portal-picker button[hidden] {
 	display: none;
 }
-/* The hero you're on is pressed in, the way a held key looks. */
-.portal-picker .moba-slot[aria-pressed='true'] {
-	transform: translate(3px, 4px);
-	box-shadow: 0 0 0 var(--ink);
-	background: #9fe3d6;
+.portal-picker button[aria-pressed='true'] {
+	border-image: url('/splash/wash-day.webp') 0 48 fill / 0 20px / 0 stretch;
+}
+.portal-picker button:is(:hover, :focus-visible) {
+	transform: translateY(-3px);
+	text-decoration: underline;
 }
 .portal-seat {
 	position: relative;

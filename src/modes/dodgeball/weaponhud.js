@@ -25,7 +25,7 @@ export function createWeaponHud({ onSelect } = {}) {
 		const def = WEAPONS[id]
 		const btn = el(
 			'button',
-			'slot sticker',
+			'slot ink-action',
 			row,
 			`<span class="key">${def.key}</span>` + `<span class="name">${def.label}</span>`,
 		)

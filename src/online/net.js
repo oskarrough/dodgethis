@@ -309,7 +309,7 @@ export class Net {
 						typeof message.d.reason === 'string'
 							? message.d.reason.slice(0, 200)
 							: 'The lobby refused the connection'
-					return finish(new Error(reason))
+					return finish(Object.assign(new Error(reason), { code: 'refused' }))
 				}
 				if (conn.peer !== this.hostId || message.d.hostId !== this.hostId)
 					return finish(new Error('Lobby returned an invalid host identity'))

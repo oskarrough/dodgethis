@@ -21,6 +21,10 @@ Make the same choice easy by touch, pointer, keyboard and pad. Give each control
 
 Back undoes one thing at a time. Escape cancels a drag or closes a panel before it takes you away. The press that pauses a fight must never also leave the court.
 
+## Buttons
+
+Play, Resume and Rematch take the campaign’s cream lettering and gold arrow (`.court-action`). On paper, print the other choices in navy and brush a wash under the selection (`.ink-action`). Keep the little cut-paper tiles for corner tools such as Pause, Sound and Fullscreen. The [guide](../pages/ui/index.html) shows the same controls the player gets, with no second set of styles to choose from.
+
 ## Time machine
 
 Group controls by what they act on. Preview belongs with the recording. Resume belongs over the paused court, because it returns you to the instant you paused, wherever the needle happens to be.

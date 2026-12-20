@@ -45,8 +45,6 @@
 .jars-editor .corner-nav {
 	position: static;
 }
-/* The same cut-paper scrap as the corner tiles (index.html): halftone dots behind,
-   a sheet cut to the points, one pen line on the cut. Hover washes the sheet, never lifts it. */
 .jars-editor button:where(:not(.back-button)) {
 	position: relative;
 	isolation: isolate;
@@ -59,27 +57,14 @@
 	background: none;
 	cursor: pointer;
 }
-.jars-editor button:where(:not(.back-button))::before,
-.jars-editor button:where(:not(.back-button))::after {
-	content: '';
-	position: absolute;
-	inset: 0 3px 3px 0;
-	z-index: -1;
-	pointer-events: none;
-	background-repeat: no-repeat;
-	background-size: 100% 100%;
-}
-.jars-editor button:where(:not(.back-button))::before {
-	background-color: var(--ui-paper);
-	clip-path: polygon(1.4% 3%, 98.6% 1%, 99.2% 97.4%, 0.8% 99.2%);
-	transition: background-color 0.12s;
-}
-.jars-editor button:where(:not(.back-button))::after {
-	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.4' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='1.4,3 98.6,1 99.2,97.4 0.8,99.2'/></svg>");
-}
 .jars-editor
-	button:is(:hover:not(:disabled, .back-button), [aria-pressed='true'], [data-act='play'])::before {
-	background-color: var(--ui-wash);
+	button:not(.back-button):enabled:is(
+		:hover,
+		:focus-visible,
+		[aria-pressed='true'],
+		[data-act='play']
+	) {
+	border-image: url('/splash/wash-day.webp') 0 48 fill / 0 20px / 0 stretch;
 }
 .jars-editor button:disabled {
 	opacity: 0.46;

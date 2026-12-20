@@ -55,9 +55,9 @@ export function createOnlineSession(
 	}
 	const notify = () => onChange(state)
 	function publish() {
-		directory.update(state)
 		state.revision = ++revision
 		state.capacity = net.capacity?.() ?? MAX_PLAYERS
+		directory.update(state)
 		net.send('lobby', state)
 		notify()
 	}
@@ -305,6 +305,7 @@ export function createOnlineSession(
 			const operation = ++generation
 			const lobbies = await directory.list()
 			if (operation !== generation) throw new Error('Connection attempt cancelled')
+			let failure
 			for (const { code } of lobbies) {
 				const attempt = generation + 1
 				try {
@@ -312,9 +313,15 @@ export function createOnlineSession(
 					return
 				} catch (error) {
 					if (generation !== attempt || state) throw error
+					// A listing can outlive its room. Don't mistake connection trouble for an empty list.
+					if (error.type !== 'peer-unavailable' && !['refused', 'old-room'].includes(error.code))
+						failure ??= error
 				}
 			}
-			throw Object.assign(new Error('No public lobbies available.'), { code: 'NO_PUBLIC_LOBBIES' })
+			if (failure) throw failure
+			// Only a walk-around lobby can start with one human and fill its own bot seats.
+			if (hasRoomLobby()) return this.host(true)
+			throw new Error('No public lobbies available. Choose New game to host one.')
 		},
 		async join(code) {
 			directory.stop()

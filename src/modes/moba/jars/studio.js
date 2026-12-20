@@ -44,27 +44,34 @@ export function startStudio(app, run, back, params) {
 	const el = document.createElement('div')
 	el.className = 'jars-hud studio'
 	el.innerHTML = `
-		<aside class="studio-card">
-			<h1 class="studio-name"></h1>
-			<div class="studio-row">
+		<div class="studio-side">
+			<aside class="studio-card studio-now">
+				<h1 class="studio-name"></h1>
 				<div class="studio-actions" role="group" aria-label="Movement"></div>
+				<input class="studio-link" type="text" readonly hidden aria-label="Link to this moment">
+			</aside>
+			<aside class="studio-card studio-roster">
+				<nav class="studio-list" aria-label="Creatures"></nav>
 				<div class="studio-steps">
-					<button type="button" class="studio-step studio-share" aria-label="Copy link to this moment" title="Copy link to this moment">
-						<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+					<button type="button" class="studio-step" data-step="-1" aria-label="Previous creature" aria-keyshortcuts="ArrowUp">
+						<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 14.5 12 8l6.5 6.5"/></svg>
 					</button>
-					<button type="button" class="studio-step" data-step="-1" aria-label="Previous creature" aria-keyshortcuts="ArrowUp">‹</button>
-					<button type="button" class="studio-step" data-step="1" aria-label="Next creature" aria-keyshortcuts="ArrowDown">›</button>
+					<button type="button" class="studio-step" data-step="1" aria-label="Next creature" aria-keyshortcuts="ArrowDown">
+						<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 9.5 12 16l6.5-6.5"/></svg>
+					</button>
 				</div>
-			</div>
-			<input class="studio-link" type="text" readonly hidden aria-label="Link to this moment">
-			<nav class="studio-list" aria-label="Creatures"></nav>
-		</aside>`
+			</aside>
+		</div>
+		<button type="button" class="studio-share" aria-label="Copy link to this moment" title="Copy link to this moment">
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+		</button>`
+
 	document.body.append(el)
 	signal.addEventListener('abort', () => el.remove(), { once: true })
 	const nav = createCornerNav(el)
 	nav.online.remove()
 	nav.back.onclick = back
-	const cardEl = el.querySelector('.studio-card')
+	const cardEl = el.querySelector('.studio-side')
 	const nameEl = el.querySelector('.studio-name')
 	const actionsEl = el.querySelector('.studio-actions')
 	const listEl = el.querySelector('.studio-list')
@@ -281,20 +288,50 @@ export function startStudio(app, run, back, params) {
 		sitter.draw(now, action.id)
 	}
 
-	function paint() {
-		nameEl.textContent = subject.name
-		actionsEl.innerHTML = subject.actions
+	let reserved = false
+	// Hold the room the longest name and the fullest set of movements need, so nothing below jumps.
+	function reserve() {
+		nameEl.style.minHeight = actionsEl.style.minHeight = ''
+		const keep = [nameEl.textContent, actionsEl.innerHTML]
+		let nameH = 0,
+			actionsH = 0
+		for (const s of subjects) {
+			nameEl.textContent = s.name
+			actionsEl.innerHTML = actionButtons(s, null)
+			nameH = Math.max(nameH, nameEl.offsetHeight)
+			actionsH = Math.max(actionsH, actionsEl.offsetHeight)
+		}
+		nameEl.textContent = keep[0]
+		actionsEl.innerHTML = keep[1]
+		nameEl.style.minHeight = nameH + 'px'
+		actionsEl.style.minHeight = actionsH + 'px'
+	}
+	addEventListener('resize', reserve, { signal })
+	function actionButtons(s, current) {
+		return s.actions
 			.map(
 				(a, i) =>
-					`<button type="button" data-action="${a.id}" aria-pressed="${a === action}" aria-keyshortcuts="${i + 1}">${escapeHtml(a.name)}</button>`,
+					`<button type="button" data-action="${a.id}" aria-pressed="${a === current}" aria-keyshortcuts="${i + 1}">${escapeHtml(a.name)}</button>`,
 			)
 			.join('')
+	}
+
+	function paint() {
+		nameEl.textContent = subject.name
+		actionsEl.innerHTML = actionButtons(subject, action)
+		if (!reserved) {
+			reserved = true
+			reserve()
+		}
 		for (const button of listEl.querySelectorAll('button')) {
 			const on = button.dataset.subject === subject.id
 			if (on) button.setAttribute('aria-current', 'true')
 			else button.removeAttribute('aria-current')
 		}
-		listEl.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+		const narrow = matchMedia('(max-width: 600px)').matches
+		listEl
+			.querySelector('[aria-current]')
+			?.scrollIntoView(narrow ? { block: 'nearest', inline: 'center' } : { block: 'center' })
 	}
 
 	function step(dir) {
