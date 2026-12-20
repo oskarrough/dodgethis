@@ -156,6 +156,11 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const locked = () => document.pointerLockElement === canvas
 			let mouseCaptured = locked()
 			let unlockedAt = -Infinity
+			let usedMouse = false
+			// A key that starts play again takes the mouse back for a player who was using it.
+			const regainMouse = () => {
+				if (usedMouse && !locked()) canvas.requestPointerLock?.()?.catch?.(() => {})
+			}
 			function releaseMouse() {
 				// An intentional release can report back after play has already resumed.
 				mouseCaptured = false
@@ -557,7 +562,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					if (phase === 'replay') active = true
 					begin()
 				} else if (e.code === 'Space' && phase === 'replay') skip()
-				else if (e.code === 'Space' && phase === 'done') begin()
+				else if (e.code === 'Space' && phase === 'done') {
+					regainMouse()
+					begin()
+				}
 			}
 			document.addEventListener('keydown', onKey, { signal: run.signal })
 			window.addEventListener(
@@ -573,7 +581,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				(e) => {
 					if (locked()) {
 						if (closeEditor || !active) releaseMouse()
-						else mouseCaptured = true
+						else {
+							mouseCaptured = true
+							usedMouse = true
+						}
 					} else if (mouseCaptured) {
 						unlockedAt = e.timeStamp
 						pause()
