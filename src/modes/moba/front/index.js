@@ -386,33 +386,26 @@ export function mobaFront(
 			async function activate(index) {
 				if (leaving) return
 				if (buttons[index].hasAttribute('data-switch')) return switchPage()
-				const { mode, court } = buttons[index].dataset
+				const { mode, court, map: mapId } = buttons[index].dataset
 				leaving = true
-				if (court !== undefined) {
-					const url = new URL(location.href)
-					url.searchParams.set('mode', 'jars')
-					for (const [key, value] of new URLSearchParams(court)) url.searchParams.set(key, value)
-					el.ariaBusy = 'true'
-					try {
+				el.ariaBusy = 'true'
+				try {
+					if (court !== undefined) {
+						const url = new URL(location.href)
+						url.searchParams.set('mode', 'jars')
+						for (const [key, value] of new URLSearchParams(court)) url.searchParams.set(key, value)
 						playUse(app.audio, 'splash.enter')
 						await openCourt(url, run.signal)
-					} finally {
-						leaving = false
-						el.removeAttribute('aria-busy')
-					}
-				} else if (mode === 'moba') {
-					backdrop ??= catalog.createBackdrop()
-					activeBackdrop = backdrop
-					const previousMap = setup.map
-					setup.map = buttons[index].dataset.map
-					if (setup.map !== previousMap) {
-						// Rosters belong to a map: don't carry four party picks into a 3v3.
-						delete setup.picks
-						setup.heroId = catalog.suggestedHero(setup.map) ?? setup.heroId
-					}
-					playUse(app.audio, 'splash.enter')
-					el.ariaBusy = 'true'
-					try {
+					} else if (mode === 'moba') {
+						backdrop ??= catalog.createBackdrop()
+						activeBackdrop = backdrop
+						if (setup.map !== mapId) {
+							// Rosters belong to a map: don't carry four party picks into a 3v3.
+							setup.map = mapId
+							delete setup.picks
+							setup.heroId = catalog.suggestedHero(mapId) ?? setup.heroId
+						}
+						playUse(app.audio, 'splash.enter')
 						await openMode(
 							'moba-lobby',
 							{
@@ -425,19 +418,13 @@ export function mobaFront(
 							run.signal,
 						)
 						if (transferred) document.body.append(sheet)
-					} finally {
-						leaving = false
-						el.removeAttribute('aria-busy')
-					}
-				} else {
-					playUse(app.audio, 'splash.mode')
-					el.ariaBusy = 'true'
-					try {
+					} else {
+						playUse(app.audio, 'splash.mode')
 						await openMode(mode, {}, run.signal)
-					} finally {
-						leaving = false
-						el.removeAttribute('aria-busy')
 					}
+				} finally {
+					leaving = false
+					el.removeAttribute('aria-busy')
 				}
 			}
 			function dropTiles() {
