@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { playSample } from '../../../core/audio.js'
-import { makeStyleMaterial } from '../../../core/stylepass.js'
+import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
 
 // Rosca, a small lidded pot that stands in the east bay of High Bastion (level 9) on the walk. A
 // rosca is a screw's thread, and to go past it is to be overwound. Its feet never move. Its lid is
@@ -41,6 +41,85 @@ const ease = (u) => {
 	return k * k * (3 - 2 * k)
 }
 
+// Three firings: shade and sun for each, the paler colour where glaze runs thin over an edge, and
+// for the lid a painted line (its height, half-width and colour).
+const GLAZES = {
+	petrol: { deep: [0.01, 0.07, 0.13], lit: [0.03, 0.21, 0.31], thin: [0.2, 0.5, 0.56] },
+	jade: { deep: [0.1, 0.32, 0.29], lit: [0.4, 0.7, 0.56], thin: [0.72, 0.88, 0.74] },
+	porcelain: {
+		deep: [0.66, 0.56, 0.56],
+		lit: [0.98, 0.93, 0.83],
+		thin: [1, 0.97, 0.9],
+		line: [0.04, 0.007, 0.05, 0.3, 0.38],
+	},
+}
+
+function firing({ deep, lit, thin, line = [0, -1, 0, 0, 0] }, light) {
+	return new THREE.ShaderMaterial({
+		uniforms: {
+			uLightDir: light,
+			uDeep: { value: new THREE.Vector3(...deep) },
+			uLit: { value: new THREE.Vector3(...lit) },
+			uThin: { value: new THREE.Vector3(...thin) },
+			uLine: { value: new THREE.Vector2(line[0], line[1]) },
+			uLineColor: { value: new THREE.Vector3(...line.slice(2)) },
+		},
+		transparent: true,
+		depthWrite: false,
+		polygonOffset: true,
+		polygonOffsetUnits: -1,
+		vertexShader: /* glsl */ `
+			attribute float aLow;
+			attribute float aHigh;
+			varying vec3 p, n, eye;
+			varying float low, high;
+			void main() {
+				p = position;
+				low = aLow;
+				high = aHigh;
+				n = normalMatrix * normal;
+				vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+				eye = -mvPosition.xyz;
+				gl_Position = projectionMatrix * mvPosition;
+			}`,
+		fragmentShader: /* glsl */ `
+			uniform vec3 uLightDir, uDeep, uLit, uThin, uLineColor;
+			uniform vec2 uLine;
+			varying vec3 p, n, eye;
+			varying float low, high;
+			void main() {
+				vec3 N = normalize(n), V = normalize(eye);
+				float round = atan(p.x, p.z);
+				float sun = smoothstep(-.45, .85, dot(N, uLightDir));
+				float gleam = dot(reflect(-V, N), uLightDir);
+				float inkEdge = smoothstep(.02, .3, dot(N, V));
+				// Dipped by hand: the glaze stops in a wavering line a little above the foot,
+				// pools darker low down and breaks pale over the lip.
+				float h = (p.y - low) / max(high - low, .001);
+				float dip = .13 + .05 * sin(round * 3. + low * 40.) + .03 * sin(round * 7.);
+				float cover = smoothstep(dip, dip + .05, h);
+				vec3 c = mix(uDeep, uLit, sun) * (.78 + .22 * smoothstep(.1, .7, h));
+				c = mix(c, mix(uThin * .62, uThin, sun), smoothstep(.8, .93, h) * .8);
+				c = mix(c, uLineColor, step(abs(p.y - uLine.x), uLine.y));
+				c += vec3(.6, .64, .62) * smoothstep(.93, .995, gleam);
+				gl_FragColor = vec4(c, .93 * cover * inkEdge);
+			}`,
+	})
+}
+
+// Flat sides, and each vertex told how low and high its piece runs, for the glaze line.
+function faceted(geometry) {
+	const flat = geometry.toNonIndexed()
+	geometry.dispose()
+	flat.computeVertexNormals()
+	flat.computeBoundingBox()
+	const { min, max } = flat.boundingBox
+	const n = flat.attributes.position.count
+	flat.setAttribute('aLow', new THREE.BufferAttribute(new Float32Array(n).fill(min.y), 1))
+	flat.setAttribute('aHigh', new THREE.BufferAttribute(new Float32Array(n).fill(max.y), 1))
+	return flat
+}
+
 export function roscaFigure(scene, archipelago, signal) {
 	const floorY = archipelago.islands.find((i) => i.level === LEVEL).offset.y
 	const bodyTop = FOOT + RINGS.length * RING
@@ -56,6 +135,26 @@ export function roscaFigure(scene, archipelago, signal) {
 		parent.add(mesh)
 		return mesh
 	}
+	// The glaze lies over the biscuit as the jars' does: the ink pass still draws the clay beneath,
+	// and the coat thins to nothing at the outline so the line survives it.
+	const light = material('driftwood').uniforms.uLightDir
+	const glazes = {}
+	const glaze = (name) => (glazes[name] ??= own(firing(GLAZES[name], light)))
+	const glazed = (geometry, name, parent, x = 0, y = 0, z = 0, biscuit = 'driftwood') => {
+		const mesh = part(geometry, biscuit, parent, x, y, z)
+		const coat = new THREE.Mesh(geometry, glaze(name))
+		coat.layers.set(FORWARD_LAYER)
+		mesh.add(coat)
+		return mesh
+	}
+	// A turned profile with eight flat sides, each side catching the sun by itself.
+	const thrown = (profile) =>
+		faceted(
+			new THREE.LatheGeometry(
+				profile.map(([r, y]) => new THREE.Vector2(r, y)),
+				8,
+			),
+		)
 
 	const root = new THREE.Group()
 	root.name = 'rosca'
@@ -63,42 +162,121 @@ export function roscaFigure(scene, archipelago, signal) {
 	root.rotation.y = REST
 	scene.add(root)
 
-	// Planted: a foot ring and two flat feet that never move.
-	part(new THREE.CylinderGeometry(0.19, 0.22, FOOT, 8), 'driftwood', root, 0, FOOT / 2, 0)
-	for (const side of [-1, 1])
-		part(new THREE.BoxGeometry(0.1, 0.05, 0.16), 'ink', root, side * 0.1, 0.025, 0.2)
+	// Planted: an unglazed foot ring and two flat clogs with a brass strap each, which never move.
+	part(
+		thrown([
+			[0, 0],
+			[0.21, 0],
+			[0.225, 0.02],
+			[0.2, FOOT],
+			[0, FOOT],
+		]),
+		'driftwood',
+		root,
+	)
+	for (const side of [-1, 1]) {
+		part(new THREE.BoxGeometry(0.1, 0.05, 0.17), 'ink', root, side * 0.1, 0.025, 0.2)
+		part(new THREE.BoxGeometry(0.108, 0.02, 0.035), 'ammoShaft', root, side * 0.1, 0.046, 0.21)
+	}
 	const shadow = part(new THREE.CircleGeometry(0.34, 16), 'courtShade', root, 0, 0.022, 0, true)
 	shadow.rotation.x = -Math.PI / 2
 
-	// The belly: five thrown rings, each with its piece of the painted seam, so the twist shows.
+	// The belly: five rings, each thrown by itself with a rolled lip and dipped by hand, so a line
+	// of bare clay shows under every one. Petrol, with the two raised rings in jade. Each carries its
+	// tile of the cream seam on the front and a stud behind, both unshaded so the winding reads in
+	// the dark of the bay as well as in the sun.
 	const rings = RINGS.map((r, i) => {
 		const ring = new THREE.Group()
-		const upper = RINGS[i + 1] ?? r * 0.82
-		part(
-			new THREE.CylinderGeometry((r + upper) / 2, r, RING, 8),
-			i === 3 ? 'seaTeal' : i % 2 ? 'sand' : 'terracotta',
+		const raised = i % 2 ? 1.07 : 1
+		const top = (((RINGS[i + 1] ?? r * 0.8) + r) / 2) * raised
+		const low = r * raised
+		const h = RING / 2
+		glazed(
+			thrown([
+				[0, -h],
+				[low * 0.9, -h],
+				[low, -h + 0.014],
+				[(low + top) / 2 + 0.008, 0],
+				[top, h - 0.022],
+				[top + 0.007, h - 0.01],
+				[top - 0.012, h],
+				[0, h],
+			]),
+			i % 2 ? 'jade' : 'petrol',
 			ring,
 		)
-		part(new THREE.BoxGeometry(0.04, RING * 0.78, 0.03), 'ink', ring, 0, 0, r * 0.97)
+		const out = (low + top) / 2 + 0.006
+		part(new THREE.BoxGeometry(0.062, RING * 0.74, 0.02), 'ink', ring, 0, 0.004, out)
+		part(new THREE.BoxGeometry(0.036, RING * 0.5, 0.03), 'yours', ring, 0, 0.004, out, true)
+		part(new THREE.BoxGeometry(0.04, 0.04, 0.02), 'ink', ring, 0, 0.004, -out)
+		part(new THREE.BoxGeometry(0.022, 0.022, 0.03), 'yours', ring, 0, 0.004, -out, true)
 		root.add(ring)
 		return ring
 	})
+	// The pawl on the shoulder, which the lid's ratchet runs under.
+	part(
+		new THREE.BoxGeometry(0.03, 0.03, 0.05),
+		'ammoShaft',
+		rings.at(-1),
+		0,
+		RING / 2 + 0.008,
+		-0.14,
+	)
 
-	// The lid is the head: a rim, a dome, a knob, a short spout for a nose, two eyes under one brow.
+	// The lid is the head, in warm porcelain with one painted petrol line: a brass ratchet of twelve
+	// teeth under the rim (one for every tick), a dome, a jade bead on a brass collar, and
+	// two ink eyes under one brow, which are all the face it has.
 	const head = new THREE.Group()
 	root.add(head)
-	part(new THREE.CylinderGeometry(0.2, 0.17, 0.05, 8), 'sand', head, 0, 0.025, 0)
-	part(new THREE.CylinderGeometry(0.11, 0.19, 0.15, 8), 'terracotta', head, 0, 0.125, 0)
-	part(new THREE.CylinderGeometry(0.035, 0.05, 0.07, 6), 'ink', head, 0, 0.235, 0)
-	const nose = part(new THREE.CylinderGeometry(0.022, 0.04, 0.1, 6), 'sand', head, 0, 0.08, 0.19)
-	nose.rotation.x = 1.1
+	part(new THREE.CylinderGeometry(0.15, 0.15, 0.022, 12), 'ammoShaft', head, 0, 0.004, 0)
+	for (let i = 0; i < 12; i++) {
+		const a = (i / 12) * Math.PI * 2
+		const tooth = part(
+			new THREE.BoxGeometry(0.022, 0.022, 0.03),
+			'ammoShaft',
+			head,
+			Math.sin(a) * 0.158,
+			0.004,
+			Math.cos(a) * 0.158,
+		)
+		tooth.rotation.y = a + 0.5
+	}
+	glazed(
+		thrown([
+			[0, 0.015],
+			[0.185, 0.015],
+			[0.208, 0.028],
+			[0.208, 0.05],
+			[0.185, 0.068],
+			[0.165, 0.13],
+			[0.105, 0.2],
+			[0, 0.205],
+		]),
+		'porcelain',
+		head,
+		0,
+		0,
+		0,
+		'cream',
+	)
+	part(new THREE.CylinderGeometry(0.04, 0.052, 0.03, 8), 'ammoShaft', head, 0, 0.218, 0)
+	glazed(faceted(new THREE.OctahedronGeometry(0.042, 1)), 'jade', head, 0, 0.262, 0)
 	const eyes = [-1, 1].map((side) => {
-		const eye = part(new THREE.BoxGeometry(0.04, 0.05, 0.03), 'ink', head, side * 0.07, 0.135, 0.15)
-		eye.rotation.x = -0.45
+		const eye = part(
+			new THREE.CylinderGeometry(0.029, 0.029, 0.03, 12).rotateX(Math.PI / 2),
+			'ink',
+			head,
+			side * 0.072,
+			0.12,
+			0.16,
+			true,
+		)
+		eye.rotation.x = -0.32
+		part(new THREE.BoxGeometry(0.014, 0.014, 0.01), 'cream', eye, 0.009, 0.011, 0.014, true)
 		return eye
 	})
-	const brow = part(new THREE.BoxGeometry(0.2, 0.025, 0.04), 'ink', head, 0, 0.18, 0.135)
-	brow.rotation.x = -0.45
+	const brow = part(new THREE.BoxGeometry(0.21, 0.024, 0.04), 'ink', head, 0, 0.176, 0.142, true)
+	brow.rotation.x = -0.32
 
 	// The ring of dust the lid leaves on the paving when it goes.
 	const dust = part(
@@ -293,7 +471,7 @@ export function roscaFigure(scene, archipelago, signal) {
 		const blink = mode === 'watching' && k < 0.3 && t % 4.1 < 0.12 ? 0.15 : 1
 		eyes[0].scale.y = (wide + uneven) * blink
 		eyes[1].scale.y = (wide - uneven) * blink
-		brow.position.y = 0.18 + (wide - 1) * 0.022
+		brow.position.y = 0.176 + (wide - 1) * 0.022
 		brow.rotation.z = uneven * 0.25
 
 		const r = (t - poppedAt) / 0.8
