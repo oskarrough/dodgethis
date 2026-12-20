@@ -497,6 +497,9 @@ export function buildArchipelago() {
 	}
 
 	// 4. Levels 3–10 — West low-town/garden arc and East high waterworks/bastion arc.
+	// At the Baths a length of the basin edge sinks in line with the south bridge.
+	// In the Challenge the fish keep the whole parapet, as on the numbered level.
+	const basinGate = { axis: 'x', x: -52.5, z: 29.5, width: 2 }
 	const courtSpecs = [
 		{
 			level: 3,
@@ -527,6 +530,7 @@ export function buildArchipelago() {
 			doors: [
 				{ axis: 'x', x: -52.5, z: 39.5, width: 3.4 },
 				{ axis: 'z', x: -41.5, z: 32.5, width: 3.4 },
+				basinGate,
 			],
 		},
 		{
@@ -591,6 +595,22 @@ export function buildArchipelago() {
 	]
 	for (const spec of courtSpecs) islands.push(buildCourtIsland(collision, spec))
 	devices.push(...sluiceLookoutDevices(islands.find((i) => i.level === 6).offset))
+	// Jump for a sight of the bell, or bank a throw off the north wall from the east end.
+	const baths = islands.find((i) => i.level === 5).deck
+	const lip = levels[4].boxes.find((b) => b.id === 'lip')
+	devices.push(
+		{
+			device: 'door',
+			id: 'baths:basin',
+			x: basinGate.x,
+			y: baths.y,
+			z: basinGate.z,
+			halfX: basinGate.width / 2,
+			halfZ: lip.halfZ,
+			height: lip.height,
+		},
+		{ device: 'target', x: baths.x, y: baths.y, z: 26.75, to: ['baths:basin'] },
+	)
 
 	// 5. Bridges and landings (grouped into compact local sun-plates for crisp cast shadows).
 	const bridgeGroups = [
