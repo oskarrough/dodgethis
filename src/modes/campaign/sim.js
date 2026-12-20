@@ -1540,6 +1540,8 @@ export function createSimulation(
 	sim.step = (dt, input) => {
 		sim.t += dt
 		sim.walk(dt, input, fact)
+		// Only a foot on the far stone ends a Challenge. A leap over it is still in play.
+		if (!sim.over && player.grounded && encounter.leftIsland?.(player)) return endRound('retreated')
 		if (encounter.fallY == null && !sim.over && player.y <= 0 && !onFloor(player)) {
 			if (range)
 				Object.assign(player, {

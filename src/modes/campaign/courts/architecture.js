@@ -1,5 +1,6 @@
 import { placePieces } from './pieces.js'
 import T from '../tune.js'
+import { supported } from '../zone.js'
 import levels from '../levels.json'
 
 // From the causeway (+Z), west is left. The same sections cut the clay and stop shots.
@@ -339,6 +340,21 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 				waitForDefeat: true,
 			},
 		],
+		// Cross the causeway, then the bridge over the gate to the west stair.
+		// If a landing is under fire, the next quiet one still counts.
+		checkpoint({ player: p, balls, jars, herons }, previous) {
+			if (previous === 2 || !p.grounded || p.dash > 0) return
+			const lower = p.z <= 12 && (p.y === 0 || p.y === tier || p.y === east)
+			const upper = (p.y === west && p.x <= -4.5 && p.z >= 5) || p.y === span || p.y === gallery
+			if (!upper && (!lower || previous)) return
+			// Let go of the keys and the remaining stride must stop on stone.
+			if (Math.hypot(p.vx, p.vz) / T.accel > T.radius) return
+			if (balls.some((b) => b.owner === 'jar' && !b.bounced)) return
+			const close = ({ x, y, z }) => Math.hypot(x - p.x, y - p.y, z - p.z) < T.melee
+			if (herons.some((b) => b.downAt === null && (b.attackAt !== null || close(b)))) return
+			if (jars.some((j) => j.alive && (j.windup > 0 || close(j)))) return
+			if (supported(geometry, p.x, p.y, p.z, T.radius)) return upper ? 2 : 1
+		},
 		floors: [0, tier, 2 * tier, 3 * tier, span, gallery, roof],
 		...geometry,
 	}

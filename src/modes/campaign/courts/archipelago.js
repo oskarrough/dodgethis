@@ -428,15 +428,64 @@ function addLanding(
 	}
 }
 
+const BETWEEN = {
+	'bridge-approach': 'Bridge approach',
+	forecourt: 'Forecourt',
+	'aqueduct-spans': 'Aqueduct bridges',
+	'bridges-west': 'West bridges',
+	'bridges-east': 'East bridges',
+}
+
+export function placeName(island) {
+	if (!island) return 'the World'
+	if (island.heltborg) return 'Heltborg'
+	if (island.level === 1) return "Level 1, Potter's Yard"
+	return island.level ? `Level ${island.level}` : (BETWEEN[island.name] ?? 'Bridges')
+}
+
+// The island whose stone is nearest, by distance to its footprint (a form's offset is its corner
+// of the plan, not its middle). Level 0 is the bridges and landings between islands.
+export function nearestIsland(archipelago, at) {
+	let best = Infinity
+	let nearest = null
+	for (const island of archipelago.islands) {
+		const { x: ox, y: oy, z: oz } = island.offset
+		for (const f of island.forms) {
+			if (!f.w) continue
+			const d = Math.hypot(
+				Math.max(Math.abs(at.x - ox - f.x) - f.w / 2, 0),
+				Math.max(Math.abs(at.z - oz - f.z) - f.d / 2, 0),
+				Math.max(f.low + oy - at.y, at.y - (f.top + oy), 0),
+			)
+			if (d >= best) continue
+			best = d
+			nearest = island
+		}
+	}
+	return nearest
+}
+
 export function buildArchipelago() {
 	const collision = clayWorld()
 	const islands = []
 	const devices = [] // the world's own plates, bells and doors, in world coordinates
 
 	// 1. Heltborg stays at (0, 0, 0) so its sun plate, garden, inkcaps and Great Gate stay intact.
-	const heltborg = buildHeltborg()
-	for (const b of heltborg.base) collision.geometry.base.push(b)
-	for (const s of heltborg.stonework) collision.geometry.stonework.push(s)
+	const tower = buildHeltborg()
+	// The walk and the Challenge share the same treads, but only the walk continues
+	// past the spans. Keep the tower's own floor to tell which stone took the step.
+	const connected = clayWorld()
+	for (const ground of [collision.geometry, connected.geometry]) {
+		ground.base.push(...tower.base)
+		ground.stonework.push(...tower.stonework)
+	}
+	const approaches = mirrorWorld(connected, collision, { x: 0, y: 0, z: 0 })
+	const heltborg = {
+		...tower,
+		...connected.geometry,
+		forms: tower.forms,
+		leftIsland: ({ x, y, z }) => tower.floor(x, y, z) !== y,
+	}
 	islands.push({
 		name: 'heltborg',
 		level: heltborgLevel,
@@ -629,9 +678,8 @@ export function buildArchipelago() {
 		},
 		{
 			name: 'forecourt',
-			joins: [heltborgLevel],
 			build(local) {
-				addLanding(local, collision, {
+				addLanding(local, approaches, {
 					cx: 0,
 					cz: 41,
 					y: 0,
@@ -670,7 +718,7 @@ export function buildArchipelago() {
 				addBridge(local, collision, { from: [-52.5, -1.8, 51], to: [-52.5, 1.8, 39.5] })
 				addBridge(local, collision, { from: [-24.5, -1.8, 50.5], to: [-24.5, 0.9, 41.25] })
 				addBridge(local, collision, { from: [-41.5, 1.8, 32.5], to: [-34.5, 0.9, 32.5] })
-				addBridge(local, collision, { from: [-13.5, 0.9, 39.2], to: [-6, 0, 39.2] })
+				addBridge(local, approaches, { from: [-13.5, 0.9, 39.2], to: [-6, 0, 39.2] })
 			},
 		},
 		{
@@ -705,7 +753,7 @@ export function buildArchipelago() {
 				})
 				addBridge(local, collision, { from: [49, 3.6, 67.8], to: [49, 5.4, 59.5] })
 				addBridge(local, collision, { from: [42.5, 5.4, 45.5], to: [32.5, 1.8, 45.5] })
-				addBridge(local, collision, { from: [13.5, 1.8, 41.5], to: [6, 0, 41.5] })
+				addBridge(local, approaches, { from: [13.5, 1.8, 41.5], to: [6, 0, 41.5] })
 			},
 		},
 	]

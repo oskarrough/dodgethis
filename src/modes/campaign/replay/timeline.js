@@ -243,6 +243,31 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		return removed
 	}
 
+	// Keep one live edge, even if a long failed attempt slides past it. Completed
+	// drawings, shard paths and facts are immutable; damage and arrivals are not.
+	function checkpoint() {
+		const edge = frames.at(-1)
+		edge.pinned = true
+		const prefix = frames.slice(frameHead)
+		const events = facts.slice()
+		const damage = Array.from(jarInfo, ([i, info]) => [i, { ...info }])
+		const windows = structuredClone(zoneWindows)
+		return function rewind() {
+			frames = prefix.slice()
+			frameHead = 0
+			// The simulation owns this array. Even a click at the same time as
+			// the landing belongs to the discarded attempt.
+			facts.splice(0, facts.length, ...events)
+			factCursor = facts.length
+			jarInfo.clear()
+			for (const [i, info] of damage) jarInfo.set(i, { ...info })
+			zoneWindows.splice(0, zoneWindows.length, ...structuredClone(windows))
+			marks = edge.marks
+			lastLand = edge.lastLand
+			markers = knockRecord = null
+		}
+	}
+
 	function recordKnock(fact, meta) {
 		knockRecord = {
 			t: fact.t,
@@ -641,6 +666,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		get length() {
 			return frameCount()
 		},
+		checkpoint,
 		recordKnock,
 		captureSample,
 		at,

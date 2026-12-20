@@ -3,7 +3,7 @@ import { fontFamily, watchFont } from '../../core/fonts.js'
 import { createPortal } from '../../core/portal.js'
 import { FORWARD_LAYER } from '../../core/stylepass.js'
 import { createCamera } from './camera.js'
-import { buildArchipelago } from './courts/archipelago.js'
+import { buildArchipelago, nearestIsland, placeName } from './courts/archipelago.js'
 import { buildApproachCourt } from './courts/architecture.js'
 import { createArchipelagoView } from './courts/archipelago-view.js'
 import { createAqueductCurrent } from './courts/aqueduct-current.js'
@@ -26,7 +26,7 @@ import { clayPalette } from './courts/light.js'
 import { copyText } from '../../core/player-feedback.js'
 import { createHud } from './hud.js'
 import { deviceGroups } from './devices.js'
-import { createSimulation, fitsArchitecture, pufferPose, walkers } from './sim.js'
+import { createSimulation, fitsArchitecture, footprint, pufferPose, walkers } from './sim.js'
 import { createSounds } from './sounds.js'
 import { createLevelView } from './view.js'
 import { fitsChallenge, keptDraft, openEditor } from './editor/index.js'
@@ -594,39 +594,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		app.intents.drain('local')
 	}
 
-	// The nearest stone, by distance to its footprint (a form's offset is its corner of the plan, not
-	// its middle). Level 0 is the bridges and landings between islands.
-	const BETWEEN = {
-		'bridge-approach': 'Bridge approach',
-		forecourt: 'Forecourt',
-		'aqueduct-spans': 'Aqueduct bridges',
-		'bridges-west': 'West bridges',
-		'bridges-east': 'East bridges',
-	}
+	// The nearest stone's island (see nearestIsland); level 0 is the bridges and landings between them.
 	function nearestPlace(at) {
-		let best = Infinity
-		let name = 'the World'
-		for (const island of archipelago.islands) {
-			const { x: ox, y: oy, z: oz } = island.offset
-			for (const f of island.forms) {
-				if (!f.w) continue
-				const d = Math.hypot(
-					Math.max(Math.abs(at.x - ox - f.x) - f.w / 2, 0),
-					Math.max(Math.abs(at.z - oz - f.z) - f.d / 2, 0),
-					Math.max(f.low + oy - at.y, at.y - (f.top + oy), 0),
-				)
-				if (d >= best) continue
-				best = d
-				name = island.heltborg
-					? 'Heltborg'
-					: island.level === 1
-						? "Level 1, Potter's Yard"
-						: island.level
-							? `Level ${island.level}`
-							: (BETWEEN[island.name] ?? 'Bridges')
-			}
-		}
-		return name
+		return placeName(nearestIsland(archipelago, at))
 	}
 
 	// Where you stand and look; from Fly, the lens's eye and gaze (opened, the link lands you on the
@@ -819,7 +789,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (!active && e.button === 0) return confirmCard(true)
 		if (rig.detached || flying) return
 		if (e.button === 2 && active) {
-			const start = nearbyChallenger()
+			const { start } = nearbyChallenger()
 			if (start) return challenge(start)
 		}
 		if (e.button === 2 && active && locked()) {
@@ -864,7 +834,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		} else if (e.key === 'Enter') {
 			if (!active) confirmCard(false)
 			else {
-				const start = nearbyChallenger()
+				const { start } = nearbyChallenger()
 				if (start) challenge(start)
 			}
 		} else if (e.code === 'KeyC') {
@@ -975,9 +945,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		view.setTime(elapsed)
 		if (active && !flying && !closeEditor) stepWalk(dt)
 		hud.setEdit(Boolean(currentIsland()) && !flying && !closeEditor)
-		const nearby = nearbyChallenger()
+		const { start: nearby, hint } = nearbyChallenger()
 		if (challenging && nearby !== challenging.start) challenging = null
-		if (challenging?.nod != null) hud.invite('Challenge accepted', false)
+		if (hint) hud.invite(hint, false)
+		else if (challenging?.nod != null) hud.invite('Challenge accepted', false)
 		else
 			hud.invite(
 				nearby &&
@@ -1229,10 +1200,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const flock = island.heltborg ? createHerons().filter((bird) => bird.enterAt === 0) : []
 			const cast = [...flock, ...jars, ...snappers]
 			const first = cast[0]
+			// Use the same footprints as the fight, including a Puffer at full size.
+			// The causeway birds come straight from the flock, without a preset.
+			const bodies = cast.map(({ x, y = 0, z, preset = 'heron' }) => {
+				const walker = walkers[preset]
+				const jar = T.shooters.find((spec) => spec.preset === preset)
+				return { x, y, z, r: walker?.r ?? footprint(jar), top: y + (walker?.height ?? jar.mouth) }
+			})
 			const walls = [...flat.obstacles, ...boxes]
 			function clearOpening(p) {
-				if (cast.some((foe) => Math.hypot(p.x - foe.x, p.z - foe.z) < T.challengeSpace))
-					return false
 				if (stone) return fitsArchitecture(stone, p)
 				// A World doorway can close around us, or between us and the challenger.
 				const { sweepObstacles } = mesa.navigation
@@ -1294,6 +1270,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				island,
 				stone,
 				encounter,
+				bodies,
 				clearOpening,
 				figure,
 				at,
@@ -1347,8 +1324,17 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	}
 	function nearbyChallenger() {
 		const p = sim.player
-		if (!active || flying || closeEditor || !p.grounded) return
-		return starts.find(inReach)
+		if (!active || flying || closeEditor || !p.grounded) return {}
+		const start = starts.find(inReach)
+		if (!start) return {}
+		const { x, y, z } = localFeet(start.island)
+		const blocked = start.bodies.find(
+			(b) => y < b.top && y + T.height > b.y && Math.hypot(x - b.x, z - b.z) < T.radius + b.r,
+		)
+		if (!blocked) return { start }
+		return {
+			hint: blocked === start.bodies[0] ? 'Step back to challenge' : 'Step aside to challenge',
+		}
 	}
 
 	settle(memory?.at ?? spawn)
@@ -1445,7 +1431,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function startIslandRound(start) {
 		// A portal can move the player after the prompt was drawn. Never search for
 		// a different place to stand: the last frame of the greeting opens every retry.
-		if (nearbyChallenger() !== start) return cancelBeckon()
+		if (nearbyChallenger().start !== start) return cancelBeckon()
 		const { island, stone, encounter } = start
 		const opening = { ...localFeet(island), yaw, pitch }
 		const layout = challengeDevices(start)
@@ -1477,21 +1463,35 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					eye.copy(camera.eye).add(island.offset)
 					water(playing ? { eye, quaternion: camera.quaternion } : null)
 				},
-				leave(finish) {
+				leave(result = {}) {
 					stopRound()
 					round = null
 					view.focus(null)
 					walk.visible = true
-					if (finish) {
+					const { won, retreat } = result
+					if (!retreat) run.intents.cancel('local')
+					if (won || retreat) {
 						returnedAt = performance.now()
-						cleared.add(island.name)
-						if (island.level === 6) bell.goHome() // it heard the fight, and runs for its nook
-						const { x, y, z, yaw, pitch } = finish
-						const spot = new THREE.Vector3(x, y, z).add(island.offset)
-						settle({ ...spot, yaw, pitch })
+						const p = won ?? retreat
+						const spot = new THREE.Vector3().copy(p).add(island.offset)
+						if (won) {
+							cleared.add(island.name)
+							if (island.level === 6) bell.goHome() // it heard the fight, and runs for its nook
+							settle({ ...spot, yaw: p.yaw, pitch: p.pitch })
+						} else {
+							// Already standing on the walk. Keep the stride and dash, not the fight's ball.
+							Object.assign(sim.player, p, spot, { held: sim.player.held })
+							yaw = p.yaw
+							pitch = p.pitch
+							walked = result.walked
+							stairOffset = result.stairOffset
+							turnAge = result.turnAge
+							for (const key of result.arrows) arrows.add(key)
+							Object.assign(lastSafe, spot, { yaw, pitch })
+							portals.syncAll(sim.player, bob())
+						}
 						saveProgress()
 					} else settle(sim.player)
-					run.intents.cancel('local')
 					stopWalk = run.use(controlWalk)
 					presentWalk({ dt: 0 })
 				},

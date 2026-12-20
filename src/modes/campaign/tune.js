@@ -11,7 +11,6 @@ export default {
 	leverReach: 2, // metres from the eye to the handle
 	beckonBeat: 0.6, // real seconds until the fingers curl and the ball or challenger answers
 	challengeReach: 3, // metres beyond a resting creature's own size that it hears a challenge
-	challengeSpace: 2, // metres from each waking creature, enough room to see its first move
 	resetGuard: 0.35, // real seconds before R resets the walk after a winning replay
 	eye: 1.05,
 	look: 0.0022, // radians per pixel of mouse

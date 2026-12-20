@@ -14,7 +14,7 @@ import { startArchipelago } from './archipelago-walk.js'
 
 // ?mode=jars opens the Playground; &level=1 starts the first puzzle.
 // Time moves when you do. Win or lose, the round replays at true speed
-// from behind her. One button: catch what is near, throw what is held. R starts over at any moment.
+// from behind her. One button: catch what is near, throw what is held. R starts over during play.
 
 // Keep the opening sight line when possible. A draft can put a wall in it, or move
 // the start onto a balcony. Reserve the width of the gate and a stride beyond it.
@@ -164,6 +164,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let encounter, camera
 			let closeEditor = null
 			let portal = null
+			let checkpoint = null
 			let waitForRelease = false
 			let sim, timeline, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
 			let turn, turnSpeed, knock, rimHold, stairOffset
@@ -228,9 +229,22 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					encounter = layout
 					if (!preparedSim) view.setLayout(layout)
 				}
+				checkpoint = null
+				if (!preparedSim) view.reset(sim.jars)
+				startPlay()
+			}
+			function retryRound() {
+				if (!checkpoint || sim.over !== 'lost') return beginRound()
+				sim.restore(checkpoint.sim)
+				checkpoint.rewind()
+				view.reset(sim.jars)
+				view.hand.restore(checkpoint.hand)
+				startPlay()
+			}
+			function startPlay() {
 				if (phase === 'done' || phase === 'portal') active = true
 				endFlight()
-				told = 0
+				told = checkpoint ? sim.facts.length : 0
 				phase = 'play'
 				knock = null
 				rimHold = 0
@@ -240,9 +254,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				beat = 0
 				yaw = sim.player.yaw
 				pitch = sim.player.pitch
-				walked = island?.walked ?? 0
-				stairOffset = island?.stairOffset ?? 0
-				if (!preparedSim) view.reset(sim.jars)
+				walked = checkpoint?.walked ?? island?.walked ?? 0
+				stairOffset = checkpoint?.stairOffset ?? island?.stairOffset ?? 0
 				startTimeline()
 				app.intents.drain('local')
 			}
@@ -253,8 +266,9 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				inspecting = false
 				hud.scrubber.close()
 				rig.resetToPov()
-				clock = 0
+				clock = checkpoint?.clock ?? 0
 				playedScale = 0
+				if (checkpoint) return showRecorded(sim.t, 0)
 				timeline = createTimeline({
 					seed: encounter.seed,
 					architecture,
@@ -466,6 +480,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				activeLevel.dispose({ keepTerrain })
 				mountLevel(prepared)
 				draftKey = level
+				checkpoint = null
 				encounter = activeLevel.encounter
 				if (level && !range && !fromStudio) rememberLevel(level)
 				sim = activeLevel.sim
@@ -536,7 +551,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			function clickAction() {
 				if (closeEditor || portal || flying) return
 				if (phase === 'replay') return skipReplay()
-				if (phase === 'done') return beginRound()
+				if (phase === 'done') return retryRound()
 				if (!active || phase !== 'play') return
 				beckoning = false
 				callAt = null
@@ -560,7 +575,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				if (closeEditor || (active && !retry)) return
 				if (mouse && !flying && !locked() && (retry || phase !== 'replay' || sim.over !== 'lost'))
 					canvas.requestPointerLock?.()?.catch?.(() => {})
-				if (retry) beginRound()
+				if (retry) retryRound()
 				else resume()
 			}
 			const onDown = (e) => {
@@ -657,15 +672,15 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				else if (e.code === 'KeyC' && (phase === 'replay' || (phase === 'play' && active)))
 					clickAction()
 				else if (e.code === 'KeyR') {
-					if (island) {
+					if (island || (checkpoint && sim.over === 'lost')) {
 						regainMouse()
 						active = true
 					} else if (phase === 'replay') active = true
-					beginRound()
+					retryRound()
 				} else if (e.code === 'Space' && phase === 'replay') skipReplay()
 				else if (e.code === 'Space' && phase === 'done') {
 					regainMouse()
-					beginRound()
+					retryRound()
 				}
 			}
 			document.addEventListener('keydown', onKey, { signal: run.signal })
@@ -884,12 +899,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					return
 				}
 				tellFactsUpTo(sim.t)
-				if (sim.over) {
-					if (flying) endFlight()
-					phase = 'beat'
-					beckoning = false
-					beat = T.beat
-				}
+				return sim.over
 			}
 
 			function startReplay() {
@@ -954,8 +964,17 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						recordLive(0)
 					}
 				}
-				if (inControl()) play(dt)
-				else if (phase === 'beat') {
+				if (inControl()) {
+					const result = play(dt)
+					if (result === 'retreated')
+						return island.leave({ retreat: sim.player, walked, stairOffset, arrows, turnAge })
+					if (result) {
+						if (flying) endFlight()
+						phase = 'beat'
+						beckoning = false
+						beat = T.beat
+					}
+				} else if (phase === 'beat') {
 					let seconds = dt * 0.35
 					if (knock) {
 						const before = knock.age
@@ -981,7 +1000,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					replayTime = Math.min(replayTime + dt, replayEnd)
 					tellFactsUpTo(replayTime, { silent: skipping })
 					if (replayTime >= replayEnd) {
-						if (island && sim.over === 'won') return island.leave(sim.player)
+						if (island && sim.over === 'won') return island.leave({ won: sim.player })
 						if (level && !range && sim.over === 'won') openPortal()
 						else {
 							phase = 'done'
@@ -1002,7 +1021,21 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					view.stepLiveHand(slice, camera, dt, beckoning)
 					return drawFrame(slice, true)
 				}
-				return drawFrame(recordLive(dt), true)
+				const slice = recordLive(dt)
+				const landing =
+					phase === 'play' && !range && architecture?.checkpoint?.(sim, checkpoint?.landing)
+				if (landing) {
+					checkpoint = {
+						landing,
+						sim: sim.snapshot(),
+						hand: view.hand.snapshot(),
+						rewind: timeline.checkpoint(),
+						clock,
+						walked,
+						stairOffset,
+					}
+				}
+				return drawFrame(slice, true)
 			}
 
 			run.system('present', ({ dt }) => {
