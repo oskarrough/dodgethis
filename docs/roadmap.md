@@ -4,19 +4,37 @@ DodgeThis is a first-person playground high above the clouds. A ball hangs a han
 
 Read [Game design](../game-design.md) before laying out a level and [World](world.md) before giving the place a name or a face. Home and the campaign set the [look](look.md). Dodgeball and the MOBA still have their own doors under Other games.
 
-## The first walk
+## The walk
 
 > the game feels alive, in sackboy the menu IS the game. i love that.
 
-Oskar’s idea for the menu goes a long way here. Let the player choose the next level by walking towards something that caught their eye.
+Oskar’s idea for the menu has taken hold. The World is free to walk now, with the eleven levels in it, and you choose the next one by walking towards something that caught your eye. The numbered campaign stays intact.
 
-Try an archipelago of eleven levels. For the first walk, join levels 1, 2 and 3 to Heltborg. The distant aqueduct you see from level 1 should be the very one you walk across. Keep the numbered campaign intact. Leave the inhabitants asleep and the gates open. Let us see Heltborg from the first island, lose sight of it in an alley and find it again from a rooftop. Give us a fork in the path and a shortcut home. Save the portals for the long crossings.
+What we already have to build on:
 
-Stop there. Let Oskar walk it. Where did he go without being told? Where did he wish he could go instead?
+- The hand beckons. Beckon a resting creature and it wakes to challenge you.
+- A Stone follower creeps after you only while none of it is on your screen, and it presses plates like anyone.
+
+In local play on the eleven main decks: World memory, and the Map editor. The One ball trial is local too, and not settled.
+
+Where it goes next, in this order:
+
+- Levers and sockets.
+- Portals you can wire, for the player and for balls.
+- Those combined with creatures.
+- One handcrafted neighbourhood that mixes discovery, fights and puzzles.
+
+Platforms, deflectors, launchers and Water wait. Mirrors and Altamesa come later.
+
+Give a Snapper room to charge and a wall the player can trick it into biting. Let us meet a lone Heron before the flock. When considering an old friend like Espejo, ask what a reflection would let the player do. A new region owes us a new way to play, not a prescribed number of levels.
+
+Until now, on the walk, time passes freely and every throw has put another ball in your hand. In a fight, movement spends time and you begin empty-handed. One recoverable ball on the walk is the trial under way, not yet settled. Then put a Tinaja beside a switch and let her fire at it. When you stand still to judge the shot, what should slow down with her?
+
+Let Oskar walk each step. Where did he go without being told? Where did he wish he could go instead?
 
 ## The inhabitants
 
-Keep the time we have and the ball we have. Some levels need no enemies. Try a pressure plate, a lever or a shutter that yields to a well-aimed throw. Give each a rule we can use again somewhere else.
+Some levels need no enemies. Try a pressure plate, a lever or a shutter that yields to a well-aimed throw. Give each a rule we can use again somewhere else.
 
 Suppose a chair scuttles under the table whenever a ball whistles past. Now put a pressure plate under the table. The chair need know nothing about the door.
 

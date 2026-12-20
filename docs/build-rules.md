@@ -40,5 +40,6 @@
 ## Shared checkout
 
 - In a fresh workspace run `bun install --frozen-lockfile` before tests or linters. Only if already assigned a standalone bb worktree for a long solo job, use git there instead of jj. Delete its branch locally and on origin once it lands on `main`.
+- Check isolated releases in a clean standalone clone outside `.jj`, since Oxlint skips every file under `.jj/run`.
 - The leftovers lint reads `git ls-files`. If new tune keys look unread, run `jj st` to snapshot new files and check again. `autobot.toml` takes one space before a trailing comment or CI blocks deployment.
 - If another thread moves `@`, find your edits with `jj log -r 'files("<path>") & ~::main'` before committing. A commit on paths no longer in `@` comes out empty. The git pre-push hook runs the suite; jj skips hooks.
