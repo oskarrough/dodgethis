@@ -23,7 +23,7 @@ Back undoes one thing at a time. Escape cancels a drag or closes a panel before 
 
 ## Buttons
 
-Play, Resume and Rematch take the campaign’s cream lettering and gold arrow (`.court-action`). On paper, print the other choices in navy and brush a wash under the selection (`.ink-action`). Keep the little cut-paper tiles for corner tools such as Pause, Sound and Fullscreen. The [guide](../pages/ui/index.html) shows the same controls the player gets, with no second set of styles to choose from.
+Play, Resume and Rematch take the campaign’s cream lettering and gold arrow (`.court-action`). On paper, print the other choices in navy and brush a wash under the selection (`.ink-action`). Keep the little cut-paper tiles for corner tools such as Pause, Sound and Fullscreen. The [guide](../studio/interface/index.html) shows the same controls the player gets, with no second set of styles to choose from.
 
 ## Time machine
 

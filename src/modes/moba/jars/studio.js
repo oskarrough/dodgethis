@@ -8,7 +8,7 @@ import T from './jars-tune.js'
 import './jars.css'
 import './studio.css'
 
-// The Studio: one creature at a time on a plinth, in the campaign's own light, with the
+// Studio: one creature at a time on a plinth, in the campaign's own light, with the
 // Time machine's scrubber driving its real pose code. `?mode=jars&studio=heron&action=strike`.
 
 const FOV = 32
@@ -44,6 +44,14 @@ export function startStudio(app, run, back, params) {
 	const el = document.createElement('div')
 	el.className = 'jars-hud studio'
 	el.innerHTML = `
+		<nav class="studio-tabs" aria-label="Studio">
+			<a href="/?mode=jars&amp;studio" aria-current="page">Units</a>
+			<a href="/?mode=jars&amp;editor">Levels</a>
+			<a href="/studio/sound/">Sound</a>
+			<a href="/studio/type/">Type</a>
+			<a href="/studio/interface/">Interface</a>
+			<a href="/reviews/">Reviews</a>
+		</nav>
 		<div class="studio-side">
 			<aside class="studio-card studio-now">
 				<h1 class="studio-name"></h1>
@@ -392,7 +400,7 @@ export function startStudio(app, run, back, params) {
 		listEl.replaceChildren()
 		import('./studio-subjects.js').then(fill, () => {
 			if (signal.aborted) return
-			nameEl.textContent = 'The studio did not open'
+			nameEl.textContent = 'Studio did not open'
 			const retry = document.createElement('button')
 			retry.type = 'button'
 			retry.className = 'studio-retry'

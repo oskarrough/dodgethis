@@ -3,7 +3,7 @@ import { makeStyleMaterial } from '../../../../core/stylepass.js'
 import { chippedBlock } from '../../carve.js'
 
 // Altamesa's guards are the Wardens' servants, fired from the same clay and cut from the same
-// stone as their masters (concept: pages/art/mesa-guards/). Each kind has its own shape from
+// stone as their masters (concept: reviews/art/mesa-guards/). Each kind has its own shape from
 // above: the melee guard a round jar with a potsherd shield, the ranged guard a hooded standing
 // stone with a forked staff, the brute a lintel across its shoulders, a T. No team colour.
 // Sizes in metres from the guard's feet; the body faces -z.

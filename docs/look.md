@@ -48,7 +48,7 @@ Hold 60 fps on a midrange laptop in a crowded fight at 2560 × 1440. Cap the pix
 
 ## References
 
-Start with the [reference shelf](world.md#reference-shelf). Compare the depth of [floating pillars](../pages/vibes/oskar/floating-pillars-ref.webp) with the day and night studies in the [gallery](../pages/vibes/index.html) and their [prompts](../pages/vibes/prompts.json). Take the light and framing, not the ornament. Oskar's [Are.na board](https://www.are.na/don-leche/video-games-anhjn10fbwq) collects game references. `bun run refs` shows his private pictures, which stay out of the repo.
+Start with the [reference shelf](world.md#reference-shelf). Compare the depth of [floating pillars](../reviews/vibes/oskar/floating-pillars-ref.webp) with the day and night studies in the [gallery](../reviews/vibes/index.html) and their [prompts](../reviews/vibes/prompts.json). Take the light and framing, not the ornament. Oskar's [Are.na board](https://www.are.na/don-leche/video-games-anhjn10fbwq) collects game references. `bun run refs` shows his private pictures, which stay out of the repo.
 
 ## Concept art
 

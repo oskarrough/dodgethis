@@ -56,6 +56,6 @@ It boots a fresh Overthrow match, clears the field, stands a target and an ally 
 
 A full run looks like `bun run cast kappa --steps basic,slot1,slot1:miss,slot2,slot3 --clip --size 960x540 --budget 300`. The shared runner counts heal facts by `source`, preserves amount/status/contact details and allows resolved target selection to differ from the cursor. It does not stage support damage, an incoming catch, a dead cutout or a crowded fight; the existing proof-folder scripts show those specific setups.
 
-`bun pages/cast-feel/capture.js` stages one four-against-four encounter using the same capture and in-page stepping helpers. Undine uses real pointer and Q/W events, seven ordinary hard bots act around her. It asserts both local casts and at least four casting heroes, then writes the clip and facts. This is a staged fight without HUD, not a match outcome or hardware benchmark. Do not run it for routine edits.
+`bun reviews/cast-feel/capture.js` stages one four-against-four encounter using the same capture and in-page stepping helpers. Undine uses real pointer and Q/W events, seven ordinary hard bots act around her. It asserts both local casts and at least four casting heroes, then writes the clip and facts. This is a staged fight without HUD, not a match outcome or hardware benchmark. Do not run it for routine edits.
 
 Guest checks must exercise `snapshot({ wire: true })` through `createLaneReplica`, not merely inspect the unpacked snapshot: the compact wire columns can drop state (they once lost dash state) that the full snapshot still has.

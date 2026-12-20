@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Interface · DodgeThis</title>
+		<link rel="icon" href="data:," />
+		<script type="module" src="./guide.js"></script>
+	</head>
+	<body class="guide">
+		<main>
+			<header class="mast">
+				<h1><span>DodgeThis</span> Interface</h1>
+				<nav aria-label="Contents">
+					<a href="#play">Actions</a><a href="#choices">Choices</a><a href="#fields">Fields</a
+					><a href="#games">Other games</a><a href="#results">Results</a><a href="#hud">HUD</a
+					><a href="#colour">Colour</a><a href="#type">Type</a>
+				</nav>
+			</header>
+			<section class="row" id="play">
+				<h2>Play</h2>
+				<figure>
+					<div class="sample moba-front front-home">
+						<div class="front-chrome">
+							<div class="front-start"><ol aria-label="Levels"></ol></div>
+						</div>
+					</div>
+					<figcaption>Home <span>Levels</span></figcaption>
+				</figure>
+				<figure>
+					<div class="sample sky">
+						<section class="jars-inscription" data-action="Play">
+							<h1>Level 3</h1>
+							<span aria-hidden="true">→</span><button>Play</button>
+						</section>
+					</div>
+					<figcaption>Campaign <span>Play / Resume</span></figcaption>
+				</figure>
+				<figure>
+					<div class="sample online-panel dialog-card">
+						<button class="court-action online-primary">Play</button>
+					</div>
+					<figcaption>Online <em>Local</em><span>Play / Resume</span></figcaption>
+				</figure>
+			</section>
+			<section class="row" id="navigation">
+				<h2>Navigation</h2>
+				<figure>
+					<div class="sample">
+						<nav class="corner-nav" aria-label="Lobby">
+							<button class="back-button" aria-label="Back">
+								<svg viewBox="0 0 24 24" aria-hidden="true">
+									<path
+										d="M20 12H5m6-7-7 7 7 7"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="3.5"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+									/></svg
+								><kbd></kbd>
+							</button>
+							<button class="online-entry">
+								<svg viewBox="0 0 24 24" aria-hidden="true">
+									<g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+										<circle cx="12" cy="12" r="9" />
+										<path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18" />
+									</g></svg
+								>Play online<kbd></kbd>
+							</button>
+						</nav>
+					</div>
+					<figcaption>Lobby <span>Back / Online</span></figcaption>
+				</figure>
+				<figure>
+					<div class="sample" id="tiles">
+						<button class="jars-pause" aria-label="Pause (Esc)">
+							<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+								<rect x="6" y="5" width="3.8" height="14" rx="1" />
+								<rect x="14.2" y="5" width="3.8" height="14" rx="1" />
+							</svg>
+						</button>
+					</div>
+					<figcaption>Campaign <span>Cut-paper tiles</span></figcaption>
+				</figure>
+				<figure>
+					<div class="sample online-panel dialog-card">
+						<button class="ink-action online-close" aria-label="Close">×</button>
+					</div>
+					<figcaption>Online <em>Local</em><span>Close</span></figcaption>
+				</figure>
+			</section>
+			<section class="row" id="secondary">
+				<h2>
+					Secondary<br />
+					actions
+				</h2>
+				<figure>
+					<div class="sample moba-front front-home">
+						<div class="front-chrome">
+							<div class="front-tools">
+								<button>Freeplay</button><button>Editor</button><button>Studio</button>
+							</div>
+						</div>
+					</div>
+					<figcaption>Home <span>Tools</span></figcaption>
+				</figure>
+				<figure>
+					<div class="sample jars-editor">
+						<header>
+							<button data-act="undo">Undo</button><button data-act="redo" disabled>Redo</button
+							><button data-act="play">Play</button>
+						</header>
+					</div>
+					<figcaption>Editor <span>History / Play</span></figcaption>
+				</figure>
+				<figure>
+					<div class="sample online-panel dialog-card">
+						<div class="online-host"><button class="ink-action">New game</button></div>
+					</div>
+					<figcaption>Online <em>Local</em><span>Host</span></figcaption>
+				</figure>
+			</section>
+			<section class="row" id="choices">
+				<h2>Choices</h2>
+				<figure>
+					<div class="sample overlay clear">
+						<div class="moba-pause"><div class="actions"></div></div>
+					</div>
+					<figcaption>MOBA <span>Pause menu</span></figcaption>
+				</figure>
+				<figure>
+					<div class="sample jars-editor">
+						<div class="je-schedule" role="group" aria-label="Spawns">
+							Spawns<button aria-pressed="false">1</button><button aria-pressed="true">2</button
+							><button aria-pressed="false">3</button
+							><button disabled aria-pressed="false">4</button>
+						</div>
+					</div>
+					<figcaption>Editor <span>Spawn time</span></figcaption>
+				</figure>
+				<figure>
+					<div class="sample online-panel dialog-card">
+						<div class="online-visibility" role="group" aria-label="Who can join">
+							<button class="ink-action" aria-pressed="true">Public</button
+							><button class="ink-action" aria-pressed="false">Private</button>
+						</div>
+					</div>
+					<figcaption>Online <em>Local</em><span>Visibility</span></figcaption>
+				</figure>
+			</section>
+			<section class="row" id="fields">
+				<h2>Fields</h2>
+				<figure>
+					<div class="sample">
+						<div class="volumes">
+							<div class="volume">
+								<span class="volume-icon"
+									><svg viewBox="0 0 24 24" aria-hidden="true">
+										<circle cx="7" cy="17.5" r="3" />
+										<path d="M10 17.5V4.5c3.5 0 5.5 1.8 5.5 5" /></svg></span
+								><input
+									aria-label="Music volume"
+									class="volume-slider"
+									type="range"
+									min="0"
+									max="1"
+									step="0.05"
+									value="0.65"
+								/>
+							</div>
+						</div>
+					</div>
+					<figcaption>Menus <span>Music</span></figcaption>
+				</figure>
+				<figure>
+					<div class="sample jars-editor">
+						<label class="je-title"
+							><input aria-label="Encounter title" value="Freeplay" spellcheck="false"
+						/></label>
+					</div>
+					<figcaption>Editor <span>Title</span></figcaption>
+				</figure>
+				<figure>
+					<div class="sample online-panel dialog-card">
+						<div class="online-choices">
+							<form>
+								<input
+									aria-label="Lobby code"
+									placeholder="Code"
+									maxlength="12"
+									autocomplete="off"
+									autocapitalize="characters"
+									spellcheck="false"
+								/><button type="button" class="ink-action" disabled>Join</button>
+							</form>
+						</div>
+					</div>
+					<figcaption>Online <em>Local</em><span>Lobby code</span></figcaption>
+				</figure>
+			</section>
+			<section class="row" id="games">
+				<h2>Other games</h2>
+				<figure class="wide">
+					<div class="sample moba-front front-catalog">
+						<div class="front-maps" role="group" aria-label="Maps"></div>
+						<div class="map-links">
+							<div class="front-home">
+								<div class="front-chrome"><button class="front-other">Other games</button></div>
+							</div>
+							<button class="front-bonus" data-mode="dodgeball">
+								<svg class="front-glyph" viewBox="0 0 64 64" aria-hidden="true">
+									<circle cx="32" cy="32" r="22" />
+									<path
+										fill="none"
+										d="M12 25 Q34 27 41 53 M25 10 Q24 33 11 41 M41 11 Q38 34 53 41"
+									/>
+								</svg>
+								<span class="front-bonus-name">Dodgeball</span>
+							</button>
+						</div>
+					</div>
+					<figcaption>Home / Other games <span>Entry and map cards</span></figcaption>
+				</figure>
+			</section>
+			<section class="row" id="lobby">
+				<h2>Lobbies</h2>
+				<figure class="seats">
+					<div class="sample moba-front portal-lobby">
+						<nav class="lobby-hero-strip portal-team" data-team="A" aria-label="Your team"></nav>
+						<div class="portal-picker" role="group" aria-label="Choose a hero"></div>
+					</div>
+					<figcaption>MOBA <span>Seat and hero selection</span></figcaption>
+				</figure>
+				<figure>
+					<div class="sample" id="splash"></div>
+					<figcaption>Dodgeball <span>Lobby title and hint</span></figcaption>
+				</figure>
+			</section>
+			<section class="row" id="results">
+				<h2>Results</h2>
+				<figure>
+					<div class="sample sky">
+						<section class="jars-inscription" data-action="Retry">
+							<h1>8.4 s</h1>
+							<span aria-hidden="true">→</span><button><b>R</b>etry</button>
+						</section>
+					</div>
+					<figcaption>Campaign <span>Retry</span></figcaption>
+				</figure>
+				<figure>
+					<div class="sample sky">
+						<div class="actions">
+							<button class="court-action selected">
+								<span class="label">Again</span><span class="key-cap">R</span>
+							</button>
+						</div>
+					</div>
+					<figcaption>MOBA <span>Again</span></figcaption>
+				</figure>
+				<figure>
+					<div class="sample sky">
+						<div class="actions">
+							<button class="court-action selected">
+								<span class="label">Rematch</span><span class="key-cap">Enter</span>
+							</button>
+						</div>
+					</div>
+					<figcaption>Dodgeball <span>Rematch</span></figcaption>
+				</figure>
+			</section>
+			<section class="row" id="hud">
+				<h2>Panels and HUD</h2>
+				<figure>
+					<div class="sample">
+						<div class="jars-hint"><dl></dl></div>
+					</div>
+					<figcaption>Campaign <span>Controls / Keycaps</span></figcaption>
+				</figure>
+				<figure>
+					<div class="sample"><div class="moba-tip"></div></div>
+					<figcaption>MOBA <span>Clock card</span></figcaption>
+				</figure>
+				<figure>
+					<div class="sample"><div class="score"></div></div>
+					<figcaption>Dodgeball <span>Score</span></figcaption>
+				</figure>
+			</section>
+			<section class="row" id="time">
+				<h2>
+					Time<br />
+					machine
+				</h2>
+				<figure class="wide">
+					<iframe title="Campaign time scrubber" src="./scrubber.html"></iframe>
+					<figcaption>Campaign <em>Parked study</em><span>Sample recording</span></figcaption>
+				</figure>
+			</section>
+			<section class="row" id="colour">
+				<h2>Colour</h2>
+				<div class="wide swatches"></div>
+			</section>
+			<section class="row" id="type">
+				<h2>Redaction</h2>
+				<div class="wide roles"></div>
+			</section>
+			<footer><a href="#top">Back to top ↑</a></footer>
+		</main>
+		<script src="/reviews/viewer.js"></script>
+	</body>
+</html>

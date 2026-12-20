@@ -1,0 +1,5 @@
+/pages/sound/* /studio/sound/:splat 301
+/pages/type/* /studio/type/:splat 301
+/pages/ui/* /studio/interface/:splat 301
+/pages /reviews/ 301
+/pages/* /reviews/:splat 301

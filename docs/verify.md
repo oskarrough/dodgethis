@@ -7,7 +7,7 @@ Go straight to the state you changed. Start from `/` when the route itself matte
 `bun run dev:agent` prints the URL for this checkout. Port 5173 belongs to another project. Reload after edits; if the code still looks stale, check `readlink /proc/<vite pid>/cwd`. For a live test, `bun run dev:agent --lan [pagepath]` checks the page and its media and prints the tailnet URL. Give Oskar the shortest route and one thing to judge.
 
 - `/` opens Home. `/?mode=jars&level=1` opens the campaign. Level 11 is the tower; add `&range` for practice. `/?mode=jars` opens Freeplay, `/?mode=jars&editor` the Editor. Add `&pause=2` to play two seconds into the time machine. `game.jars` exposes `play()`, `aimAt(x, y, z)`, `click()`, `pause()` and `restart()` without pointer lock.
-- Choose The Studio beside Editor on Home or open `/?mode=jars&studio`. At `/?mode=jars&studio=heron&action=strike` you can turn the heron and scrub through its strike. Copy link opens the same movement paused at `t` seconds, with `view` giving the yaw, pitch and zoom.
+- Choose Studio beside Editor on Home or open `/?mode=jars&studio`. At `/?mode=jars&studio=heron&action=strike` you can turn the heron and scrub through its strike. Copy link opens the same movement paused at `t` seconds, with `view` giving the yaw, pitch and zoom.
 - `/other-games` shows the map cards and Dodgeball. `/?mode=dodgeball` opens the hub. From spawn, `await dt.key('KeyW', { until: () => dt.game.phase === 'playing' })` walks through the middle portal.
 - `/?mode=moba` opens the lobby. `/?mode=moba&play&map=overthrow&hero=ibis&bots=easy&seed=2` skips it. Try `flagfall` or `altamesa`, `&bots=normal` or `hard`, `&bots-only` or `&fog=0`. Before profiling a four-bot fight in Altamesa, check `sim.bots.brains.length` and add the requested party. Direct play starts with one bot.
 - `/CODE` joins an online room. See [network configuration](network.md) for signaling and TURN.
@@ -84,4 +84,4 @@ For a page Oskar wants to keep or share, shrink stills to WebP and clips to VP9,
 bun run review -- --title "…" --ask "…" --thread "$BB_THREAD_ID" --pair before.webp after.webp
 ```
 
-Pass individual files instead of `--pair` for a clip, `--body notes.md` for prose or `--update <slug>` to replace a page. The command writes `pages/items.json`. Once `main` deploys, send `https://dodgethis.0sk.ar/pages/<folder>/`, not a storage path or a dev address.
+Pass individual files instead of `--pair` for a clip, `--body notes.md` for prose or `--update <slug>` to replace a page. The command writes `reviews/items.json`. Once `main` deploys, send `https://dodgethis.0sk.ar/reviews/<folder>/`, not a storage path or a dev address.

@@ -170,7 +170,7 @@ export const tune = {
 	},
 	// Home is a small instrument: each control holds one note, in semitones above `root` (D4, the
 	// theme's key). The levels climb `scale` (D major pentatonic) from the first step above D.
-	// Freeplay, Editor and The Studio climb A3, B3, D4. Other games sits on G3. Each note is a
+	// Freeplay and Editor climb A3, B3; Studio sits on D4. Other games sits on G3. Each note is a
 	// soft bar: a sine with a `tick` (a partial `ratio` times up, `dur` s, `gain` of the note) for
 	// the mallet; `tilt` quietens the high notes.
 	note: {

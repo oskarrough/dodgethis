@@ -451,10 +451,15 @@
 .front-tools button {
 	font: 400 clamp(20px, 1.9vw, 30px) / 1 var(--body-font);
 }
-.front-home .front-other {
+/* Other games and Studio sit quietly in the corner, under the things a player came for. */
+.front-home .front-aside {
 	position: absolute;
 	left: var(--margin);
 	bottom: 4vh;
+	display: flex;
+	gap: min(3vw, 1.6em);
+}
+.front-aside button {
 	font: 400 clamp(16px, 1.25vw, 22px) / 1 var(--body-font);
 	color: #d3d5ce;
 }
@@ -505,7 +510,7 @@
 		grid-template-columns: none;
 		margin: 0;
 	}
-	.front-home .front-other {
+	.front-home .front-aside {
 		left: auto;
 		bottom: 1.4vh;
 	}
@@ -527,7 +532,7 @@
 	.front-start li button {
 		font-size: max(16px, 2.5vw);
 	}
-	.front-home .front-other {
+	.front-home .front-aside {
 		bottom: 1vh;
 	}
 }

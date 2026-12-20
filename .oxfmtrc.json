@@ -1,6 +1,11 @@
 {
 	"$schema": "./node_modules/oxfmt/configuration_schema.json",
-	"ignorePatterns": ["pages/archive/**", "pages/20*/**", "drune/engine.js", "src/core/jukebox/**"],
+	"ignorePatterns": [
+		"reviews/archive/**",
+		"reviews/20*/**",
+		"drune/engine.js",
+		"src/core/jukebox/**"
+	],
 	"semi": false,
 	"singleQuote": true,
 	"useTabs": true

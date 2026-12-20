@@ -32,7 +32,7 @@ import { syncCandidates } from './scripts/sound-candidates.js'
 // The payoff stands: the ~1.5 MB wasm is emitted as its own cacheable, streamable
 // asset instead of base64-inlined into the JS — the initial JS bundle drops from
 // ~906 kB gzip (the -compat build) to ~180 kB gzip.
-// Review pages (/pages/…) are folders with an index.html; without the
+// Review and Studio pages (/reviews/…, /studio/…) are folders with an index.html; without the
 // trailing slash Vite's SPA fallback serves the game instead.
 const folderSlash = {
 	name: 'folder-slash',
@@ -52,7 +52,7 @@ const folderSlash = {
 	},
 }
 
-// The sound board's Keep button (pages/sound/): a picked file lands in public/sfx/kept/ as Ogg and its swap
+// The sound board's Keep button (studio/sound/): a picked file lands in public/sfx/kept/ as Ogg and its swap
 // in src/core/sfx/kept.json, so it ships with the next commit. No file and no voice puts the use back on its
 // built-in sound.
 const soundKeep = {
@@ -62,7 +62,7 @@ const soundKeep = {
 	handleHotUpdate({ file }) {
 		if (
 			file.endsWith('src/core/sfx/kept.json') ||
-			file.endsWith('pages/sound/approved.json') ||
+			file.endsWith('studio/sound/approved.json') ||
 			file.includes('/public/sfx/kept/')
 		)
 			return []
@@ -230,13 +230,13 @@ const soundKeep = {
 			)
 		})
 		// The board's K on a sound nobody swapped: Oskar heard the built-in sound and it stays. A list of use ids in
-		// pages/sound/approved.json, which only the board reads; a Keep or a new swap takes the id back out.
+		// studio/sound/approved.json, which only the board reads; a Keep or a new swap takes the id back out.
 		server.middlewares.use('/__sound/approve', (req, res) => {
 			if (!sameOrigin(req)) return res.writeHead(403).end()
 			const q = new URL(req.url, 'http://board').searchParams
 			const id = q.get('use') ?? ''
 			if (req.method !== 'POST' || !/^[\w.-]+$/.test(id)) return res.writeHead(400).end()
-			const path = join(server.config.root, 'pages/sound/approved.json')
+			const path = join(server.config.root, 'studio/sound/approved.json')
 			const list = new Set(existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : [])
 			if (q.get('off')) list.delete(id)
 			else list.add(id)
@@ -327,7 +327,7 @@ const soundCandidates = {
 	transformIndexHtml: {
 		order: 'pre',
 		handler(html, context) {
-			return context.filename.endsWith('/pages/sound/index.html')
+			return context.filename.endsWith('/studio/sound/index.html')
 				? html.replace('src="./board.js"', 'src="./candidates.js"')
 				: html
 		},
@@ -335,7 +335,7 @@ const soundCandidates = {
 }
 
 // Sibling files Vite leaves behind (items.json, <a href> images, classic viewer.js)
-// and /pages/page.css so that path still works next to the hashed stylesheet.
+// and /reviews/page.css so that path still works next to the hashed stylesheet.
 // Cloudflare refuses a deploy holding any asset over 25 MiB, so a larger clip is left
 // out of the build (and named here) instead of failing it; shrink it to have it live.
 const MAX_ASSET = 24 * 1024 * 1024
@@ -343,21 +343,22 @@ const pages = {
 	name: 'pages',
 	apply: 'build',
 	closeBundle() {
-		cpSync('pages', join('dist', 'pages'), {
-			recursive: true,
-			filter: (src) => {
-				const stat = statSync(src)
-				if (stat.isDirectory()) return true
-				if (src.endsWith('.html')) return false
-				if (stat.size > MAX_ASSET) {
-					console.warn(
-						`pages: skipped ${src}, ${(stat.size / 1048576).toFixed(1)} MiB is over the 24 MiB deploy limit`,
-					)
-					return false
-				}
-				return true
-			},
-		})
+		for (const folder of ['reviews', 'studio'])
+			cpSync(folder, join('dist', folder), {
+				recursive: true,
+				filter: (src) => {
+					const stat = statSync(src)
+					if (stat.isDirectory()) return true
+					if (src.endsWith('.html')) return false
+					if (stat.size > MAX_ASSET) {
+						console.warn(
+							`pages: skipped ${src}, ${(stat.size / 1048576).toFixed(1)} MiB is over the 24 MiB deploy limit`,
+						)
+						return false
+					}
+					return true
+				},
+			})
 	},
 }
 
@@ -397,12 +398,14 @@ export default defineConfig({
 		target: 'esnext',
 		rollupOptions: {
 			treeshake: false,
-			// Every pages/**/*.html, so a new page ships without editing this list.
+			// Every reviews/**/*.html and studio/**/*.html, so a new page ships without editing this list.
 			input: [
 				'index.html',
-				...readdirSync('pages', { recursive: true })
-					.filter((name) => String(name).endsWith('.html'))
-					.map((name) => join('pages', name)),
+				...['reviews', 'studio'].flatMap((folder) =>
+					readdirSync(folder, { recursive: true })
+						.filter((name) => String(name).endsWith('.html'))
+						.map((name) => join(folder, name)),
+				),
 			],
 		},
 	},

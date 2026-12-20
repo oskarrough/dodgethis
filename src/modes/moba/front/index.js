@@ -17,10 +17,12 @@ function homeHtml() {
 		<div class="front-tools">
 			<button data-court="">Freeplay</button>
 			<button data-court="editor">Editor</button>
-			<button data-court="studio">The Studio</button>
 		</div>
 	</div>
-	<button class="front-other" data-switch>Other games</button>`
+	<div class="front-aside">
+		<button class="front-other" data-switch>Other games</button>
+		<button class="front-studio" data-court="studio">Studio</button>
+	</div>`
 }
 
 // The Moog comes in after eight bars of dodgethis-theme. The two A4s fall on the
@@ -68,7 +70,7 @@ async function changeStudio(others, signal, switchPage) {
 	try {
 		await print.decode()
 	} catch {
-		// The studio colour alone still leaves the menu readable.
+		// Studio's colour alone still leaves the menu readable.
 	}
 	if (signal.aborted) return
 	if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -498,6 +500,7 @@ export function mobaFront(
 			const noteOf = (button) => {
 				const { scale, tools, other } = tune.note
 				if (button.matches('.front-other')) return other
+				if (button.matches('.front-studio')) return tools[2]
 				const tool = [...el.querySelectorAll('.front-tools button')].indexOf(button)
 				if (tool >= 0) return tools[tool % tools.length]
 				const rung = levels.indexOf(button) + 1

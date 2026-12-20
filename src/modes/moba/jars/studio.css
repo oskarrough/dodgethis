@@ -252,3 +252,27 @@
 		border-radius: 6px;
 	}
 }
+
+/* HQ's tabs, across the top between the back tile and the corner tiles: the units sit here, the
+   rest open the editor or the tools pages. */
+.studio-tabs {
+	position: fixed;
+	top: 14px;
+	left: 50%;
+	translate: -50% 0;
+	z-index: 20;
+	display: flex;
+	gap: 6px;
+	pointer-events: auto;
+}
+.studio-tabs a {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	min-height: 40px;
+	box-sizing: border-box;
+	padding: 6px 16px 10px 12px;
+	font: 400 16px / 1 var(--action-font);
+	color: var(--ui-text);
+	text-decoration: none;
+}

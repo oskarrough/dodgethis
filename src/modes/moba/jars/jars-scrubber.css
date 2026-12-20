@@ -287,8 +287,8 @@
 }
 
 /* The keys are tiles of cut paper, like the corner tiles: a ragged outline, a halftone shadow
-   behind and a spring when pressed. The Studio's step tiles borrow the same cut. */
-:is(.jars-scrub-keys button, .studio-step, .studio-actions button, .studio-share) {
+   behind and a spring when pressed. Studio's step tiles and tabs borrow the same cut. */
+:is(.jars-scrub-keys button, .studio-step, .studio-actions button, .studio-share, .studio-tabs a) {
 	--paper-tint: var(--ui-cream);
 	isolation: isolate;
 	margin: 1px 0;
@@ -301,40 +301,75 @@
 		transform 0.14s cubic-bezier(0.2, 1.9, 0.45, 1),
 		rotate 0.14s;
 }
-:is(.jars-scrub-keys button, .studio-step, .studio-actions button, .studio-share)::before,
-:is(.jars-scrub-keys button, .studio-step, .studio-actions button, .studio-share)::after {
+:is(
+	.jars-scrub-keys button,
+	.studio-step,
+	.studio-actions button,
+	.studio-share,
+	.studio-tabs a
+)::before,
+:is(
+	.jars-scrub-keys button,
+	.studio-step,
+	.studio-actions button,
+	.studio-share,
+	.studio-tabs a
+)::after {
 	content: '';
 	position: absolute;
 	inset: 0 5px 5px 0;
 	pointer-events: none;
 	background: no-repeat 0 0 / 100% 100%;
 }
-:is(.jars-scrub-keys button, .studio-step, .studio-actions button, .studio-share)::before {
+:is(
+	.jars-scrub-keys button,
+	.studio-step,
+	.studio-actions button,
+	.studio-share,
+	.studio-tabs a
+)::before {
 	z-index: -1;
 	background-color: var(--paper-tint);
 	clip-path: polygon(4% 5%, 55% 8%, 97% 3%, 94% 50%, 98% 95%, 45% 92%, 3% 97%, 7% 44%);
 }
-:is(.jars-scrub-keys button, .studio-step, .studio-actions button, .studio-share)::after {
+:is(
+	.jars-scrub-keys button,
+	.studio-step,
+	.studio-actions button,
+	.studio-share,
+	.studio-tabs a
+)::after {
 	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='4,5 55,8 97,3 94,50 98,95 45,92 3,97 7,44'/></svg>");
 }
 .jars-scrub-keys button:nth-child(odd),
 .studio-step[data-step='-1'],
-.studio-actions button:nth-child(odd) {
+.studio-actions button:nth-child(odd),
+.studio-tabs a:nth-child(odd) {
 	rotate: -1deg;
 }
 .jars-scrub-keys button:nth-child(even),
 .studio-step[data-step='1'],
-.studio-actions button:nth-child(even) {
+.studio-actions button:nth-child(even),
+.studio-tabs a:nth-child(even) {
 	rotate: 1deg;
 }
-:is(.jars-scrub-keys button, .studio-step, .studio-actions button, .studio-share):is(
-	[aria-pressed='true'],
-	:active
-) {
+:is(
+	.jars-scrub-keys button,
+	.studio-step,
+	.studio-actions button,
+	.studio-share,
+	.studio-tabs a
+):is([aria-pressed='true'], [aria-current='page'], :active) {
 	--paper-tint: var(--ui-wash);
 	transform: translate(2px, 2px);
 }
-:is(.jars-scrub-keys button, .studio-step, .studio-actions button, .studio-share):focus-visible {
+:is(
+	.jars-scrub-keys button,
+	.studio-step,
+	.studio-actions button,
+	.studio-share,
+	.studio-tabs a
+):focus-visible {
 	outline: 2px solid var(--ui-text);
 	outline-offset: 2px;
 }

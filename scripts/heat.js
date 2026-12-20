@@ -1,4 +1,4 @@
-// bun run heat <map> [--matches 12] [--out pages/heat/<map>]
+// bun run heat <map> [--matches 12] [--out reviews/heat/<map>]
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -259,8 +259,8 @@ async function page(data, directory) {
 	await writeFile(
 		join(directory, 'index.html'),
 		`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} heat maps · Dodgethis</title><link rel="stylesheet" href="/pages/page.css"><style>.page section img { aspect-ratio: 16 / 9; } .page h2 { margin-top: 0; }</style></head>
-<body class="page"><main><p><a href="/pages/">Pinboard</a></p><h1>${title} heat maps</h1>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} heat maps · Dodgethis</title><link rel="stylesheet" href="/reviews/page.css"><style>.page section img { aspect-ratio: 16 / 9; } .page h2 { margin-top: 0; }</style></head>
+<body class="page"><main><p><a href="/reviews/">Pinboard</a></p><h1>${title} heat maps</h1>
 <p>${data.matches.length} matches · ${number(seconds)} simulated seconds · ${number(seconds / data.matches.length)} seconds per match · ${timeouts} timeouts.</p>
 <p>Six hard bots, with Kappa, Ibis and a seeded random hero on each team. Seeds 2–${data.matches.at(-1).seed}. The court is counted in 1 m squares; each colour grows stronger from zero to its own busiest square on a logarithmic scale. A soft blur joins neighbouring squares. Open an image to inspect the ground.</p>
 <section>${figures}</section><p>${number(data.unused)} of ${number(data.ground)} open squares (${((100 * data.unused) / data.ground).toFixed(1)}%) had no living hero sample. Walls and pillars are outlined at their ground footprints; raised stone in the photograph spreads beyond these outlines. The image top is −z, with team A at the left.</p>
@@ -283,7 +283,7 @@ async function main() {
 	})
 	if (values.help || !positionals.length) {
 		console.log(
-			'usage: bun run heat <map> [--matches 12] [--out pages/heat/<map>]\nRequires ImageMagick and agent-browser. Uses hard mixed bots, seeds from 2, and simulate’s duration cap.',
+			'usage: bun run heat <map> [--matches 12] [--out reviews/heat/<map>]\nRequires ImageMagick and agent-browser. Uses hard mixed bots, seeds from 2, and simulate’s duration cap.',
 		)
 		return
 	}
@@ -296,7 +296,7 @@ async function main() {
 	const count = Number(values.matches)
 	if (!Number.isSafeInteger(count) || count < 1)
 		throw new Error('--matches must be a positive integer')
-	const directory = resolve(values.out ?? join('pages', 'heat', map))
+	const directory = resolve(values.out ?? join('reviews', 'heat', map))
 	const data = await simulate(map, count)
 	await mkdir(directory, { recursive: true })
 	const work = await mkdtemp(join(tmpdir(), 'dodgethis-heat-'))

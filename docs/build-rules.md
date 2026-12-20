@@ -4,7 +4,7 @@
 
 - One concept, one spelling across code, docs and output. Use searchable names: `listedHeroes`, not `list`. Name helpers after their subject, not `utils.js`. In a [mod folder](extending.md#drop-a-folder-in) include the id in every filename.
 - Keep fact names, bot goals, tune keys and `--ui-*` tokens whole. Start errors with a unique literal so a log line leads back to its source.
-- Move definitions rather than copying them. Before removing an API, search the whole checkout for its factory and callers, including inline scripts in `pages/`.
+- Move definitions rather than copying them. Before removing an API, search the whole checkout for its factory and callers, including inline scripts in `reviews/`.
 - Register new MOBA facts in `FACTS` in [index.js](../src/modes/moba/index.js). Use plain keyed objects, not arrays. An unknown type or invalid payload costs guests the whole packet.
 - App and run debug keys share a namespace. Check both registrations, scope names by action or mode, keep duplicate protection and check re-entry after unregistering.
 - Update the docs line your change contradicts. For navigation changes update [routes](verify.md#routes) and the matching steps in the [browser smoke](../scripts/verify-moba-playability.mjs).

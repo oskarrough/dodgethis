@@ -21,4 +21,4 @@ Name the skill, visual target where relevant and cheapest [check](../../../docs/
 2. When ready, the builder runs `jj st`, sends the snapshot commit ID and paths, then pauses until the editor confirms pickup.
 3. The editor checks the diff against pending edits for overlap, resolves conflicts with the owner and brings only ready paths into shared `main` locally. Verify the combined result and play through any changed route before sharing it.
 
-The coordinator owns `AGENTS.md` and arranges [independent review](../../../AGENTS.md#coordinating) when needed. Follow [Proving](../../../AGENTS.md#proving) for screenshots, clips and pages. Give `pages/items.json` one owner.
+The coordinator owns `AGENTS.md` and arranges [independent review](../../../AGENTS.md#coordinating) when needed. Follow [Proving](../../../AGENTS.md#proving) for screenshots, clips and pages. Give `reviews/items.json` one owner.

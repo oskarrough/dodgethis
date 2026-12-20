@@ -15,7 +15,7 @@ import { createHeron, heronPose } from './heron.js'
 import { heronFigure } from './heron-figure.js'
 import { createReplaySalvia } from './replay-salvia.js'
 
-// The Studio's sitters. Each one is a real game figure driven by its real pose function at
+// Studio's sitters. Each one is a real game figure driven by its real pose function at
 // an absolute time, so the scrubber can seek anywhere and the figure answers exactly.
 // `build(holder)` → { draw(t, action), dispose() }; every action is a short clip from 0 to `end`.
 // `facing` is the yaw a sitter looks along, when it is not +z.

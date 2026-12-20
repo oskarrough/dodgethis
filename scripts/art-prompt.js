@@ -1,4 +1,4 @@
-// bun scripts/art-prompt.js --kind tile|plate|frame|inlay|sheet --brief "…" --out pages/art/<slug> [--ref img …] [--generate]
+// bun scripts/art-prompt.js --kind tile|plate|frame|inlay|sheet --brief "…" --out reviews/art/<slug> [--ref img …] [--generate]
 // Builds an image prompt from docs/look.md (the style block) and docs/world.md (keywords, avoid list),
 // writes <out>/prompt.md, and with --generate calls the images API (OPENAI_API_KEY, ART_MODEL).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -58,7 +58,7 @@ const { values } = parseArgs({
 const kind = kinds[values.kind]
 if (!kind || !values.brief || !values.out) {
 	console.error(
-		`usage: bun scripts/art-prompt.js --kind ${Object.keys(kinds).join('|')} --brief "…" --out pages/art/<slug> [--ref img] [--generate]`,
+		`usage: bun scripts/art-prompt.js --kind ${Object.keys(kinds).join('|')} --brief "…" --out reviews/art/<slug> [--ref img] [--generate]`,
 	)
 	process.exit(1)
 }

@@ -1,0 +1,72 @@
+// Shared by every page: the game's back tile (src/core/corner-nav.js, styled as in index.html)
+// and click any picture to see it large (← → browse, Esc or a click outside closes). A review
+// goes back to Reviews; Reviews and Studio's tools go back to Studio. The tile fills a page's own
+// `[data-back]` slot, else leads its first heading, so a page keeps one header.
+{
+	const review =
+		location.pathname.startsWith('/reviews/') &&
+		!/^\/reviews\/(index\.html)?$/.test(location.pathname)
+	const back = document.createElement('a')
+	back.className = 'page-back'
+	back.href = review ? '/reviews/' : '/?mode=jars&studio'
+	back.title = back.ariaLabel = review ? 'Back to Reviews' : 'Back to Studio'
+	back.innerHTML =
+		'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5m6-7-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+	const slot = document.querySelector('[data-back]')
+	const heading = document.querySelector('h1')
+	if (slot) slot.replaceWith(back)
+	else if (heading) {
+		back.classList.add('inline')
+		// In a flex header row the tile is one more item; otherwise it leads the heading's own line.
+		if (getComputedStyle(heading.parentElement).display.includes('flex')) heading.before(back)
+		else {
+			heading.classList.add('has-back')
+			heading.prepend(back)
+		}
+	} else document.body.prepend(back)
+}
+document.head.insertAdjacentHTML(
+	'beforeend',
+	`<style>
+.page-back{--corner-size:clamp(40px,3.2vw,52px);position:relative;isolation:isolate;display:grid;place-items:center;flex:none;width:var(--corner-size);height:var(--corner-size);margin:0 0 12px;color:#26445f!important;rotate:1deg;background:no-repeat 100% 100%/100% 100% url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='16.0,20 100.0,14 99.0,100 14.0,98'/></svg>");transition:transform .14s cubic-bezier(.2,1.9,.45,1)}
+.page-back.inline{margin:0}
+.has-back{display:flex;align-items:center;gap:.45em}
+.page-back::before,.page-back::after{content:'';position:absolute;inset:0 5px 5px 0;pointer-events:none;background:no-repeat 0 0/100% 100%}
+.page-back::before{z-index:-1;background-color:#fbf0d9;clip-path:polygon(4% 5%,55% 8%,97% 3%,94% 50%,98% 95%,45% 92%,3% 97%,7% 44%)}
+.page-back::after{background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='4,5 55,8 97,3 94,50 98,95 45,92 3,97 7,44'/><path vector-effect='non-scaling-stroke' d='M3 97 0.5 99.5'/></svg>")}
+.page-back svg{display:block;width:50%;translate:-2px -2px}
+.page-back:active{transform:translate(2px,2px)}
+.page-back:focus-visible{outline:2px solid #26445f;outline-offset:3px}
+.media{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.media :is(img,video){aspect-ratio:16/10}
+main img:not(a img),.media img{cursor:zoom-in}
+dialog.viewer{width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#111e;color:#ddd}
+dialog.viewer img{display:block;width:100%;height:calc(100% - 32px);object-fit:contain;margin:0;padding:0;cursor:default;border:0;background:none;aspect-ratio:auto}
+dialog.viewer p{margin:0;text-align:center;line-height:32px}
+</style>`,
+)
+const viewer = document.createElement('dialog')
+viewer.className = 'viewer'
+viewer.innerHTML = '<img /><p></p>'
+document.body.append(viewer)
+let imgs = []
+let index = 0
+const show = (i) => {
+	index = (i + imgs.length) % imgs.length
+	viewer.querySelector('img').src = imgs[index].currentSrc || imgs[index].src
+	viewer.querySelector('p').textContent =
+		`${index + 1} / ${imgs.length} · ${imgs[index].alt} · ← → to browse, Esc to close`
+}
+const viewable = (el) => el.tagName === 'IMG' && !el.closest('dialog, a, button')
+document.addEventListener('click', (e) => {
+	if (viewable(e.target)) {
+		imgs = [...document.querySelectorAll('img')].filter(viewable)
+		show(imgs.indexOf(e.target))
+		viewer.showModal()
+	} else if (e.target.closest('dialog.viewer')) viewer.close()
+})
+document.addEventListener('keydown', (e) => {
+	if (!viewer.open) return
+	if (e.key === 'ArrowRight') show(index + 1)
+	if (e.key === 'ArrowLeft') show(index - 1)
+})

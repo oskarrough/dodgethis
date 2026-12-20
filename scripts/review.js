@@ -2,13 +2,13 @@
 //   [--pair before.png after.png]  one side-by-side image, labelled before and after
 //   [--body notes.md]              prose shown under the ask (markdown)
 //   [--update <slug>]              change an existing page in place: new media and text replace the old
-// Copies media, writes pages/<date>-<slug>/index.html and appends a "To review" item to pages/items.json.
+// Copies media, writes reviews/<date>-<slug>/index.html and appends a "To review" item to reviews/items.json.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { lanPort } from './dev-agent-lan.js'
 
-const pages = join(import.meta.dir, '..', 'pages')
+const pages = join(import.meta.dir, '..', 'reviews')
 const itemsPath = join(pages, 'items.json')
 const isVideo = (file) => /\.(webm|mp4)$/i.test(file)
 
@@ -36,7 +36,7 @@ export function writePage(item) {
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${item.title} · dodgethis</title>
-<link rel="stylesheet" href="/pages/page.css" />
+<link rel="stylesheet" href="/reviews/page.css" />
 </head>
 <body class="page">
 <main>
@@ -106,7 +106,7 @@ if (import.meta.main) {
 	const root = join(import.meta.dir, '..')
 	const items = existsSync(itemsPath) ? JSON.parse(readFileSync(itemsPath, 'utf8')) : []
 	// --update takes the folder name or any unique part of it
-	const want = values.update?.replace(/^pages\//, '').replace(/\/$/, '')
+	const want = values.update?.replace(/^(reviews|pages)\//, '').replace(/\/$/, '')
 	const matches = want
 		? items.filter((entry) => entry.page.replace(/\/$/, '') === want).length
 			? items.filter((entry) => entry.page.replace(/\/$/, '') === want)
@@ -119,7 +119,7 @@ if (import.meta.main) {
 						.slice(0, 3)
 						.map((entry) => entry.page)
 						.join(' ')}`
-				: `review: no page matching "${want}" in pages/items.json`,
+				: `review: no page matching "${want}" in reviews/items.json`,
 		)
 		process.exit(1)
 	}
@@ -188,10 +188,10 @@ if (import.meta.main) {
 	const port = lanPort(root)
 	if (port) {
 		const check = Bun.spawnSync(
-			['bun', join(import.meta.dir, 'dev-agent-lan.js'), port, `/pages/${item.page}`],
+			['bun', join(import.meta.dir, 'dev-agent-lan.js'), port, `/reviews/${item.page}`],
 			{ stdout: 'inherit', stderr: 'inherit' },
 		)
 		process.exit(check.exitCode)
 	}
-	console.log(`https://dodgethis.0sk.ar/pages/${item.page} (live once pushed to main)`)
+	console.log(`https://dodgethis.0sk.ar/reviews/${item.page} (live once pushed to main)`)
 }
