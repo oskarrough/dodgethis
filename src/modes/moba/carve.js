@@ -286,6 +286,30 @@ export function carvedWalls(boxes, heightOf, c, rand) {
 	return { stone: joinCarving(stone), moss: joinCarving(moss) }
 }
 
+// Split carved walls into upward-facing caps and everything else, so the sunlit tops can take
+// a paler material than the carved faces. Disposes the joined geometry it was given.
+export function splitCaps(stone) {
+	const positions = [[], []],
+		normals = [[], []]
+	const p = stone.attributes.position,
+		n = stone.attributes.normal
+	for (let i = 0; i < p.count; i += 3) {
+		const band = n.getY(i) > 0.5 ? 1 : 0
+		for (let j = i; j < i + 3; j++) {
+			positions[band].push(p.getX(j), p.getY(j), p.getZ(j))
+			normals[band].push(n.getX(j), n.getY(j), n.getZ(j))
+		}
+	}
+	stone.dispose()
+	const [faces, caps] = [0, 1].map((band) => {
+		const geometry = new THREE.BufferGeometry()
+		geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions[band], 3))
+		geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals[band], 3))
+		return geometry
+	})
+	return { faces, caps }
+}
+
 // A framed flower block centred at the origin, with its carving toward +z.
 export function carvedBlock(size, carving) {
 	const parts = [

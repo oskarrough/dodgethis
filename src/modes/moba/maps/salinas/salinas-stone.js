@@ -1,6 +1,5 @@
-import * as THREE from 'three'
 import { tune } from '../../tune.js'
-import { carvedWalls, flowerBand, chippedBlock } from '../../carve.js'
+import { carvedWalls, flowerBand, chippedBlock, splitCaps } from '../../carve.js'
 
 const random = () => {
 	let seed = 71
@@ -15,24 +14,9 @@ export function cover({ boxes, m, print, material }) {
 		c,
 		random(),
 	)
-	const positions = [[], []],
-		normals = [[], []]
-	const p = stone.attributes.position,
-		n = stone.attributes.normal
-	for (let i = 0; i < p.count; i += 3) {
-		const band = n.getY(i) > 0.5 ? 1 : 0
-		for (let j = i; j < i + 3; j++) {
-			positions[band].push(p.getX(j), p.getY(j), p.getZ(j))
-			normals[band].push(n.getX(j), n.getY(j), n.getZ(j))
-		}
-	}
-	stone.dispose()
-	for (let band = 0; band < 2; band++) {
-		const geometry = new THREE.BufferGeometry()
-		geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions[band], 3))
-		geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals[band], 3))
-		print([geometry], material(band ? 'scenery' : 'courtShade'), `salinas-salt-wall-${band}`)
-	}
+	const { faces, caps } = splitCaps(stone)
+	print([faces], material('courtShade'), 'salinas-salt-wall-0')
+	print([caps], material('scenery'), 'salinas-salt-wall-1')
 	if (moss) print([moss], material('scenery'), 'salinas-wall-salt')
 	return []
 }

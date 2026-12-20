@@ -1,7 +1,14 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { tune } from '../../tune.js'
-import { carvedWalls, chippedBlock, flowerPanel, lichenClump, sandstone } from '../../carve.js'
+import {
+	carvedWalls,
+	chippedBlock,
+	flowerPanel,
+	lichenClump,
+	sandstone,
+	splitCaps,
+} from '../../carve.js'
 
 function stoneRandom() {
 	let seed = 0
@@ -53,24 +60,9 @@ function wallStone(boxes, height, scale, print, material, kerb = false) {
 	const tops = []
 	const kerbMoss = []
 	if (stone) {
-		const positions = [[], []],
-			normals = [[], []]
-		const p = stone.attributes.position,
-			n = stone.attributes.normal
-		for (let i = 0; i < p.count; i += 3) {
-			const band = n.getY(i) > 0.5 ? 1 : 0
-			for (let v = i; v < i + 3; v++) {
-				positions[band].push(p.getX(v), p.getY(v), p.getZ(v))
-				normals[band].push(n.getX(v), n.getY(v), n.getZ(v))
-			}
-		}
-		for (let band = 0; band < 2; band++) {
-			const geometry = new THREE.BufferGeometry()
-			geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions[band], 3))
-			geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals[band], 3))
-			;(band ? tops : relief).push(geometry)
-		}
-		stone.dispose()
+		const { faces, caps } = splitCaps(stone)
+		relief.push(faces)
+		tops.push(caps)
 	}
 	const rust = []
 	for (const b of boxes) {

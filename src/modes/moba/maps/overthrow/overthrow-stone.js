@@ -1,7 +1,6 @@
-import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { tune } from '../../tune.js'
-import { carvedWalls, carvedPillar, flowerBand, lichenClump } from '../../carve.js'
+import { carvedWalls, carvedPillar, flowerBand, lichenClump, splitCaps } from '../../carve.js'
 
 function stoneRandom() {
 	let seed = 0
@@ -19,24 +18,9 @@ export function cover({ boxes, m, print, material }) {
 		stoneRandom(),
 	)
 	// Broad pale caps catch the sun; the camera-facing carved fields stay lavender.
-	const positions = [[], []],
-		normals = [[], []]
-	const p = stone.attributes.position,
-		n = stone.attributes.normal
-	for (let i = 0; i < p.count; i += 3) {
-		const band = n.getY(i) > 0.5 ? 1 : 0
-		for (let j = i; j < i + 3; j++) {
-			positions[band].push(p.getX(j), p.getY(j), p.getZ(j))
-			normals[band].push(n.getX(j), n.getY(j), n.getZ(j))
-		}
-	}
-	stone.dispose()
-	for (let band = 0; band < 2; band++) {
-		const geometry = new THREE.BufferGeometry()
-		geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions[band], 3))
-		geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals[band], 3))
-		print([geometry], material(band ? 'scenery' : 'courtShade'), `overthrow-wall-${band}`)
-	}
+	const { faces, caps } = splitCaps(stone)
+	print([faces], material('courtShade'), 'overthrow-wall-0')
+	print([caps], material('scenery'), 'overthrow-wall-1')
 	if (moss) print([moss], material('leaf'), 'overthrow-wall-moss')
 	return boxes.filter((b) => b.kind !== 'wall')
 }
