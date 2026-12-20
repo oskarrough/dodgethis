@@ -8,6 +8,7 @@ import { restyle } from '../modes/moba/restyle.js'
 import '../modes/campaign/hud.css'
 import { creatureStamp } from '../modes/campaign/stamps.js'
 import { studioNav } from '../../studio/nav.js'
+import './actions.css'
 import './studio.css'
 
 // Studio: one creature at a time on a plinth, in the campaign's own light, with the

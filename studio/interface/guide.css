@@ -20,10 +20,8 @@ body.guide {
 .guide main {
 	width: min(94%, 1460px);
 	margin: 0 auto;
-	counter-reset: row;
 }
 .mast,
-.mast nav,
 .row > h2,
 .guide figcaption {
 	display: flex;
@@ -46,10 +44,6 @@ body.guide {
 	font: 400 0.52em/1 var(--subtitle-font);
 	letter-spacing: -0.02em;
 }
-.mast nav {
-	gap: 6px clamp(14px, 2vw, 34px);
-	flex-wrap: wrap;
-}
 .guide a {
 	font: 400 18px/1.5 var(--action-font);
 	color: inherit;
@@ -65,7 +59,6 @@ body.guide {
 	padding: 18px 0 40px;
 }
 .guide main > .row {
-	counter-increment: row;
 	display: grid;
 	grid-template-columns: clamp(136px, 12vw, 185px) repeat(3, minmax(0, 1fr));
 	gap: clamp(14px, 1.5vw, 26px);
@@ -76,14 +69,8 @@ body.guide {
 }
 .row > h2 {
 	flex-direction: column;
-	gap: 8px;
 	margin: 0;
 	font: 400 clamp(23px, 2vw, 31px)/1 var(--title-font);
-}
-.row > h2::before {
-	content: counter(row, decimal-leading-zero);
-	font: 400 19px/1 var(--number-font);
-	color: var(--ui-muted);
 }
 .guide figure {
 	margin: 0;
@@ -289,9 +276,6 @@ body.guide {
 	.row > h2 {
 		display: block;
 	}
-	.row > h2::before {
-		margin-right: 10px;
-	}
 	.row > h2 br {
 		display: none;
 	}
@@ -316,11 +300,6 @@ body.guide {
 	.mast {
 		display: block;
 		padding: 22px 0 14px;
-	}
-	.mast nav {
-		justify-content: space-between;
-		margin-top: 15px;
-		gap: 6px;
 	}
 	.guide a {
 		font-size: min(4.3vw, 16px);
@@ -457,12 +436,6 @@ body.guide {
 		--cols: 3;
 	}
 }
-@media (max-width: 475px) {
-	.mast nav {
-		display: grid;
-		grid-template-columns: repeat(4, max-content);
-	}
-}
 @media (max-width: 450px) {
 	#lobby .portal-picker {
 		--cols: 2;
@@ -518,4 +491,19 @@ body.guide {
 	#match .moba-top b {
 		font-size: 19px;
 	}
+}
+#choices .sample.studio-ground {
+	height: auto;
+	min-height: 190px;
+	flex-wrap: wrap;
+	gap: clamp(24px, 4cqw, 48px);
+	justify-content: flex-start;
+	padding: 18px clamp(24px, 7cqw, 60px);
+	color: var(--ui-cream);
+}
+#choices .studio-name {
+	font: 400 clamp(28px, 2.6vw, 40px) / 1 var(--title-font);
+}
+#choices figure:nth-of-type(4) {
+	grid-column: 2;
 }

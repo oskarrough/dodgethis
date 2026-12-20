@@ -69,10 +69,10 @@ const SHADOW = (points) =>
 	`url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='${points}'/></svg>")`
 
 const CSS = `
-.studio-nav{--ink:var(--ui-text,#26445f);--paper:var(--ui-paper,#fbf0d9);--wash:var(--ui-wash,#f6cf9c);font:700 16px/1 var(--action-font,'Redaction page',Georgia,serif);color:var(--ink)}
+.studio-nav{--head:clamp(44px,3.6vw,58px);--ink:var(--ui-text,#26445f);--paper:var(--ui-paper,#fbf0d9);--wash:var(--ui-wash,#f6cf9c);font:700 15px/1 var(--action-font,'Redaction page',Georgia,serif);color:var(--ink)}
 .studio-nav-tabs{display:flex;flex-wrap:wrap;gap:6px}
 .studio-nav-fold{display:none;position:relative}
-.studio-nav-tab{--tint:var(--paper);position:relative;isolation:isolate;display:inline-flex;align-items:center;gap:8px;min-height:40px;box-sizing:border-box;padding:6px 16px 10px 12px;margin:1px 0;color:var(--ink)!important;text-decoration:none!important;cursor:pointer;list-style:none;background:no-repeat 100% 100%/100% 100% ${SHADOW('6,22 100,16 98,100 4,97')};transition:transform .14s cubic-bezier(.2,1.9,.45,1)}
+.studio-nav-tab{--tint:var(--paper);position:relative;isolation:isolate;display:inline-flex;align-items:center;gap:8px;min-height:36px;box-sizing:border-box;padding:6px 16px 10px 12px;margin:1px 0;color:var(--ink)!important;text-decoration:none!important;cursor:pointer;list-style:none;background:no-repeat 100% 100%/100% 100% ${SHADOW('6,22 100,16 98,100 4,97')};transition:transform .14s cubic-bezier(.2,1.9,.45,1)}
 .studio-nav .studio-nav-tab,.studio-nav .studio-nav-item{text-transform:none;letter-spacing:normal;border:0;border-radius:0;box-shadow:none;background-color:transparent}
 .studio-nav .studio-nav-tab{font:inherit}
 .studio-nav-tab::-webkit-details-marker{display:none}
@@ -93,8 +93,8 @@ const CSS = `
 .studio-nav.float .studio-nav-fold{display:block}
 .studio-nav.float .studio-nav-menu{left:auto;right:0}
 .studio-nav[hidden]{display:none}
-.studio-nav.fixed{position:fixed;top:14px;left:50%;translate:-50% 0;z-index:20;pointer-events:auto}
-@media (max-width:860px){.studio-nav.fixed{top:calc(20px + clamp(44px,3.6vw,58px));left:12px;translate:none}}
+.studio-nav.fixed{position:fixed;top:12px;left:calc(16px + var(--head) + 18px);height:var(--head);display:flex;align-items:center;z-index:20;pointer-events:auto}
+@media (max-width:860px){.studio-nav.fixed .studio-nav-tabs{display:none}.studio-nav.fixed .studio-nav-fold{display:block}}
 @media (max-width:480px){.studio-nav-tabs{display:none}.studio-nav-fold{display:block}}
 .studio-nav-tab:nth-child(1){rotate:-2deg}
 .studio-nav-tab:nth-child(1)::before{clip-path:polygon(3% 9%,40% 4%,97% 7%,95% 47%,98% 93%,55% 97%,4% 94%,1% 50%)}

@@ -1,0 +1,50 @@
+/* Studio's movement picker and its workshop ground, shared with the interface guide. */
+/* The proof sheet behind the sitter: workshop brown, a soft pool of light where it stands and a
+   faint cutting-mat grid. */
+.app.studio-sheet,
+.guide .sample.studio-ground {
+	background:
+		linear-gradient(#f6e3c80d 1px, transparent 1px) 0 0 / 40px 40px,
+		linear-gradient(90deg, #f6e3c80d 1px, transparent 1px) 0 0 / 40px 40px,
+		linear-gradient(#f6e3c818 1px, transparent 1px) 0 0 / 200px 200px,
+		linear-gradient(90deg, #f6e3c818 1px, transparent 1px) 0 0 / 200px 200px,
+		radial-gradient(ellipse 50% 45% at 62% 42%, #6b4e3a 0%, #3d2b20 45%, #1e1511 85%);
+}
+
+.studio-actions {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 2px;
+}
+.studio-actions button {
+	appearance: none;
+	position: relative;
+	margin: 0 0 0 -8px;
+	padding: 5px 8px 7px;
+	border: 0;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+	font: 400 clamp(17px, 1.3vw, 22px) / 1.1 var(--action-font);
+	text-align: left;
+}
+/* The chosen movement gets the brushed wash the paper menus use; focus gets the ink ring. */
+.studio-actions button[aria-pressed='true'] {
+	color: var(--ui-text);
+	background: no-repeat center / 100% 100%
+		url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'><path d='M3 22C8 9 30 6 52 8s40 0 45 10-6 17-30 16-52 3-60-2S-1 30 3 22Z' fill='%23f3c98b'/></svg>");
+}
+/* Unselected movements take the editor's painted brush on hover and keyboard focus; the lettering
+   turns to ink so it reads on the wash. */
+.studio-actions button:not([aria-pressed='true']):focus-visible {
+	color: var(--ui-text);
+	outline: 0;
+	border-image: var(--action-wash);
+}
+@media (hover: hover) {
+	.studio-actions button:not([aria-pressed='true']):hover {
+		color: var(--ui-text);
+		border-image: var(--action-wash);
+	}
+}

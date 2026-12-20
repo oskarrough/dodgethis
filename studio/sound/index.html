@@ -3,7 +3,7 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>Sound board · dodgethis</title>
+		<title>Sound board · DodgeThis</title>
 		<link rel="stylesheet" href="/reviews/page.css" />
 		<!-- The board is a tool, so it styles itself: a desktop app filling the window. A bar on top, the strip
 		     (every sound as a light, in the order a player meets them), then three panes: sources, the stage (the
@@ -136,10 +136,16 @@
 				align-items: center;
 				gap: 8px;
 			}
+			.board-title {
+				gap: 8px 18px;
+			}
 			.bar {
-				padding: 10px 16px;
+				padding: 12px 16px 10px;
 				background: var(--module);
 				border-bottom: 1px solid var(--edge);
+			}
+			.bar .page-back {
+				align-self: flex-start;
 			}
 			.bar h1 {
 				font-size: 15px;
@@ -740,11 +746,11 @@
 				font-size: 12px;
 				min-height: 1.45em;
 			}
-			.app details {
+			.app details:not(.studio-nav-fold) {
 				border-top: 1px solid var(--edge);
 				padding-top: 8px;
 			}
-			.app summary {
+			.app summary:not(.studio-nav-tab) {
 				cursor: pointer;
 				font-size: 10px;
 				font-weight: 700;
@@ -752,7 +758,7 @@
 				text-transform: uppercase;
 				color: var(--soft);
 			}
-			.app details[open] > summary {
+			.app details[open]:not(.studio-nav-fold) > summary {
 				margin-bottom: 8px;
 			}
 

@@ -50,10 +50,13 @@
 document.head.insertAdjacentHTML(
 	'beforeend',
 	`<style>
-.page-back{--corner-size:clamp(40px,3.2vw,52px);position:relative;isolation:isolate;display:grid;place-items:center;flex:none;width:var(--corner-size);height:var(--corner-size);margin:0 0 12px;color:#26445f!important;rotate:1deg;background:no-repeat 100% 100%/100% 100% url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='16.0,20 100.0,14 99.0,100 14.0,98'/></svg>");transition:transform .14s cubic-bezier(.2,1.9,.45,1)}
+.page-back{--corner-size:clamp(44px,3.6vw,58px);position:relative;isolation:isolate;display:grid;place-items:center;flex:none;width:var(--corner-size);height:var(--corner-size);margin:0 0 12px;color:#26445f!important;rotate:1deg;background:no-repeat 100% 100%/100% 100% url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='16.0,20 100.0,14 99.0,100 14.0,98'/></svg>");transition:transform .14s cubic-bezier(.2,1.9,.45,1)}
 .page-back.inline{margin:0}
 .page-top{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;margin:0 0 18px}
-.page-top .studio-nav-tab,.page-back+.studio-nav .studio-nav-tab{min-height:36px;font-size:15px}
+html{overflow-x:clip}
+body>.page-top{box-sizing:border-box;margin:0 calc(50% - 50vw) 18px;padding:12px 16px 0}
+.page:has(>.page-top:first-child){padding-top:0}
+.page-back+.studio-nav{display:flex;align-items:center;align-self:flex-start;height:var(--head)}
 .page-back::before,.page-back::after{content:'';position:absolute;inset:0 5px 5px 0;pointer-events:none;background:no-repeat 0 0/100% 100%}
 .page-back::before{z-index:-1;background-color:#fbf0d9;clip-path:polygon(4% 5%,55% 8%,97% 3%,94% 50%,98% 95%,45% 92%,3% 97%,7% 44%)}
 .page-back::after{background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='4,5 55,8 97,3 94,50 98,95 45,92 3,97 7,44'/><path vector-effect='non-scaling-stroke' d='M3 97 0.5 99.5'/></svg>")}

@@ -1,4 +1,5 @@
 import { chrome } from './shell.js'
+import '../../src/studio/actions.css'
 import { keyCapHtml } from '../../src/core/keycap.js'
 import { scoreSample, matchSample, kitSample } from './samples.js'
 import { tune } from '../../src/modes/moba/front/tune.js'
@@ -230,4 +231,12 @@ for (const [role, sample] of Object.entries({
 		'beforeend',
 		`<figure><div style="font-family:var(--${role}-font)">${sample}</div><figcaption>${role}<span>${face}</span></figcaption></figure>`,
 	)
+}
+
+// Units' movement picker: one choice at a time, the way the Studio card does it.
+for (const button of document.querySelectorAll('.studio-actions button')) {
+	button.onclick = () => {
+		for (const other of button.parentElement.children)
+			other.setAttribute('aria-pressed', String(other === button))
+	}
 }
