@@ -11,9 +11,55 @@ const word = args
 	.trim()
 if (!word || word === '--help') {
 	console.log(
-		'Usage: bun run where <word or phrase> [--all]\nFeature-map entries and source locations; --all shows every match.',
+		'Usage: bun run where <word or phrase | World location link> [--all]\nFeature-map entries and source locations; --all shows every match.\nA pasted World link (?mode=...&world&at=x,y,z,yaw,pitch) names the island, level-local and editor-plan coordinates and build source.',
 	)
 	process.exit(word ? 0 : 1)
+}
+const link = word.match(/(?:^|[?&])at=([^&\s]+)/)
+if (link && /(?:^|[?&])world(?:[=&]|$)/.test(word)) {
+	const at = decodeURIComponent(link[1]).split(',').map(Number)
+	if (at.length < 3 || at.slice(0, 3).some((n) => !Number.isFinite(n))) {
+		console.error('Link needs at=x,y,z,yaw,pitch with numeric x, y and z.')
+		process.exit(1)
+	}
+	const [x, y, z] = at
+	const { buildArchipelago, nearestIsland, placeName } = await import(
+		`${root}/src/modes/campaign/courts/archipelago.js`
+	)
+	const world = buildArchipelago()
+	const island = nearestIsland(world, { x, y, z })
+	const f = (n) => Number(n.toFixed(2))
+	console.log(`Island: ${placeName(island)} (${island?.name ?? 'none'})`)
+	if (island) {
+		const { x: ox, y: oy, z: oz } = island.offset
+		console.log(
+			`World ${f(x)}, ${f(y)}, ${f(z)}; level-local ${f(x - ox)}, ${f(y - oy)}, ${f(z - oz)} (offset ${ox}, ${oy}, ${oz})`,
+		)
+		const deck = world.editable.find(
+			(e) =>
+				Math.abs(x - e.x) <= e.halfX && Math.abs(z - e.z) <= e.halfZ && Math.abs(y - e.y) < 0.1,
+		)
+		console.log(
+			deck
+				? `Editor plan XZ (${deck.name}, draft world:${deck.key}): ${f(x - deck.x)}, ${f(z - deck.z)}`
+				: 'Editor plan XZ: not on an editable deck',
+		)
+		const src = readFileSync(`${root}/src/modes/campaign/courts/archipelago.js`, 'utf8').split('\n')
+		const key = island.heltborg
+			? 'buildHeltborg()'
+			: island.level === 1
+				? 'pottersYard('
+				: island.level === 2
+					? 'aqueduct(mirrorWorld'
+					: island.level
+						? `level: ${island.level},`
+						: `name: '${island.name}'`
+		const line = src.findIndex((t) => t.includes(key)) + 1
+		console.log(
+			`Build source: src/modes/campaign/courts/archipelago.js${line ? `:${line}` : ''} (${key})`,
+		)
+	}
+	process.exit(0)
 }
 const rows = readFileSync(`${root}/docs/feature-map.md`, 'utf8')
 	.split('\n')

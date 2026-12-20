@@ -6,7 +6,7 @@ History belongs in version control and compatibility code, not in the vocabulary
 
 ## Navigating
 
-- `bun run where <word>` searches the [feature map](docs/feature-map.md). Use `ast-grep outline` or `grep -n` on big files, never `cat`.
+- `bun run where <word>` searches the [feature map](docs/feature-map.md). Use `ast-grep outline` or `grep -n` on big files, never `cat`. Paste a World location link (`?mode=jars&world&at=…`) into `bun run where '<link>'` for its island, level-local and editor-plan XZ and build source.
 - Use the same noun in code that we use in the game. Prefer `spawnUnit` to `spawn` when it makes the job easier to find with `rg`.
 - Consult [build rules](docs/build-rules.md), [routes and previews](docs/verify.md), [MOBA design](docs/moba.md) or [roadmap](docs/roadmap.md) as needed. Use the matching skill: [map](.agents/skills/map/SKILL.md), [hero](.agents/skills/hero/SKILL.md), [ability feel](.agents/skills/ability-feel/SKILL.md).
 - Read [Game design](game-design.md) before designing, tuning or playtesting campaign levels, creatures or movement. Call them levels, not courts.
@@ -41,3 +41,5 @@ Everything we write for players or for each other (game text, tooltips, docs, pr
 Oskar owns the look. For several threads use [orchestrate](.agents/skills/orchestrate/SKILL.md). Get independent review for risky changes like collision or loading, not routine edits. The reviewer may use the same model. Don't request replay sweeps or probes unless Oskar does.
 
 During live iteration one editor alone writes to shared `main`, keeps it playable, makes immediate tweaks there and previews ready work locally without pushing. Builders run only static checks on their own files: no play, browser, proofs, commits or pushes. The editor verifies the combined result before sharing a link and runs `bun run check` and `bun run test` once before an authorised push.
+
+Keep handoffs to four lines or fewer: what changed, how you checked it, and any blocker, with paths or review evidence when needed.
