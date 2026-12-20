@@ -4,7 +4,7 @@ export const heronHeadRadius = 0.32
 export const rift = { x: 0, z: 14.5 }
 const patrol = [
 	[-1.45, 26.8, 1.35],
-	[2.15, 23.4, 4.96],
+	[2.15, 21.4, 4.96],
 	[-2.35, 19.6, 3.17],
 	[0.45, 16.1, 0.42],
 ]

@@ -293,7 +293,7 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 				x: 6.3,
 				y: east,
 				z: 11.95,
-				fireAt: 0.24,
+				fireAt: 4,
 				opening: { range: 32, z: 38, flight: 1.35 },
 			},
 			// The centre sees the gate. The others cover the west flight,
