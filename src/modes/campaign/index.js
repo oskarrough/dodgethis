@@ -477,7 +477,16 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				}
 				if (e.button !== 0) return
 				if (phase === 'done' || (inControl() && !active)) return confirmCard(true)
-				if (!locked() && inControl()) canvas.requestPointerLock?.()?.catch?.(() => {})
+				if (!locked() && inControl()) {
+					// Enter or R can leave play running without the mouse. That click takes the
+					// mouse back; throwing from an aim the player couldn't steer isn't the intent.
+					// Every fresh press asks again, so one refusal never strands the player.
+					// Only a device without pointer lock throws straight away; C still does.
+					if (canvas.requestPointerLock) {
+						canvas.requestPointerLock()?.catch?.(() => {})
+						return
+					}
+				}
 				act()
 			}
 			const onMove = (e) => {
