@@ -68,13 +68,23 @@ window.addEventListener('keydown', (e) => {
 	keys.add(e.code)
 })
 // Every key-up, in order, so a hold-to-aim scheme never misses a release. Blur clears them (and the held set) instead.
+// A panel that keeps its keys (feedback, tuner, online menu) still lets go of a held key:
+// the capture pass always drops it, but only a release that reaches the window casts.
 const keyUps = []
+const lifted = new WeakSet()
 export function consumeKeyUps() {
 	return keyUps.splice(0)
 }
 export const keyHeld = (code) => keys.has(code)
+window.addEventListener(
+	'keyup',
+	(e) => {
+		if (keys.delete(e.code)) lifted.add(e)
+	},
+	{ capture: true },
+)
 window.addEventListener('keyup', (e) => {
-	if (keys.delete(e.code) && keyUps.length < 16) keyUps.push(e.code)
+	if (lifted.has(e) && keyUps.length < 16) keyUps.push(e.code)
 })
 window.addEventListener('blur', () => {
 	pauseQueued = false
