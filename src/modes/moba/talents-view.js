@@ -1,6 +1,5 @@
 import './talents.css'
 import { el } from '../../core/dom.js'
-import { queueAction } from '../../core/input.js'
 import { treeOf, rowLevel, openRow } from './talents.js'
 import { renderCardTemplate, sentenceHtml } from './tooltip.js'
 import { HEROES } from './heroes.js'
@@ -17,7 +16,7 @@ const PAD_LEFT = 14
 const PAD_RIGHT = 15
 const DIGITS = ['Digit1', 'Digit2', 'Digit3']
 
-export function createTalentsView(parent = document.body) {
+export function createTalentsView(parent, onPick, keys = globalThis.window) {
 	const chip = el('button', 'moba-talent-chip', parent)
 	chip.type = 'button'
 	chip.tabIndex = -1
@@ -49,7 +48,7 @@ export function createTalentsView(parent = document.body) {
 			head,
 			`Each level from ${rowLevel(0)} to ${rowLevel(tree.rows.length - 1)} opens a row of three. ${HEROES[id].name} keeps one from each until the run ends.`,
 		)
-		const close = el('button', 'close', head)
+		const close = el('button', 'close ink-action ink-close', head)
 		close.type = 'button'
 		close.tabIndex = -1
 		close.setAttribute('aria-label', 'Close the talent tree')
@@ -89,7 +88,7 @@ export function createTalentsView(parent = document.body) {
 
 	function take(column) {
 		if (row < 0) return
-		queueAction(`talent${column + 1}`)
+		onPick(column)
 	}
 	function toggle(on = !open) {
 		open = on && !!heroId
@@ -113,7 +112,7 @@ export function createTalentsView(parent = document.body) {
 		e.preventDefault()
 		e.stopPropagation()
 	}
-	globalThis.window?.addEventListener('keydown', onKey, { capture: true })
+	keys?.addEventListener('keydown', onKey, { capture: true })
 
 	return {
 		// `frame.hero` is the local hero; `frame.pad` the pad's buttons; `frame.device` the last used.
@@ -173,7 +172,7 @@ export function createTalentsView(parent = document.body) {
 			})
 		},
 		dispose() {
-			globalThis.window?.removeEventListener('keydown', onKey, { capture: true })
+			keys?.removeEventListener('keydown', onKey, { capture: true })
 			chip.remove()
 			panel.remove()
 		},

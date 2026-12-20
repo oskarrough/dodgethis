@@ -23,7 +23,7 @@ Back undoes one thing at a time. Escape cancels a drag or closes a panel before 
 
 ## Buttons
 
-Play, Resume and Rematch take the campaign’s cream lettering and gold arrow (`.court-action`). On paper, print the other choices in navy and brush a wash under the selection (`.ink-action`). Keep the little cut-paper tiles for corner tools such as Pause, Sound and Fullscreen. The [guide](../studio/interface/index.html) shows the same controls the player gets, with no second set of styles to choose from.
+Play, Resume and Rematch take the campaign’s cream lettering and gold arrow (`.court-action`). On paper, print the other choices in navy and brush a wash under the selection (`.ink-action`). The ability keys and the corner tools share one cut-paper tile. The ink edge stays put while the cooldown sweeps across the face. The [guide](../studio/interface/index.html) shows the same controls the player gets, with no second set of styles to choose from.
 
 ## Time machine
 
@@ -32,6 +32,8 @@ Group controls by what they act on. Preview belongs with the recording. Resume b
 Give the [instrument](../src/modes/moba/jars/jars-scrubber.js) room where the hand needs precision. A wider screen buys more space between events. On a phone the graph can take a row of its own rather than shrink the keys. Dock it to the bottom edge as one plain casing, its keys in a single bank under the clock, and keep every key the same size whatever it says, so nothing shifts when the preview runs or the return arrow appears.
 
 ## Cards and readouts
+
+Print both scores on a strip of torn paper (`--score-paper`). In Dodgeball a filled dot marks a round won, and the short strokes under each name show who is still standing. In the MOBA, the clock sits on a wash between the two scores and the objective hangs beneath it.
 
 A [HUD card](../src/modes/moba/tooltip.js) opens beside its source and answers one question. The clock's card tells you when the next wave comes. It never prints the clock. A creature on the court needs neither a hover card nor a second nameplate.
 

@@ -1,11 +1,8 @@
-/* The talent tree (talents-view.js). The chip and the open row's talents are pressable, so they wear the
-   thick ink and the offset shadow; the panel is a readout like the unit frame above it: cream, thin line,
-   soft shadow. Rows sit on a grid with the level as a big index numeral. */
+/* The talent tree is one sheet. A wash follows the hand; a tick records the pick. */
 .moba-talent-chip,
 .moba-talents {
 	--ink: var(--ui-text);
 	--cream: var(--ui-cream);
-	--apricot: color-mix(in srgb, var(--ui-gold) 22%, var(--ui-cream));
 	--talent-top: calc(var(--unit-frame-bottom, calc(24px + clamp(38px, 3.2vw, 52px) + 82px)) + 8px);
 	position: fixed;
 	left: 12px;
@@ -24,13 +21,13 @@
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	height: 34px;
-	padding: 0 6px 0 12px;
+	height: 42px;
+	padding: 0 16px;
 	box-sizing: border-box;
-	background: var(--cream);
-	border: var(--line-thin) solid var(--ink);
-	border-radius: var(--radius-pill);
-	box-shadow: var(--shadow-float);
+	background: none;
+	border: 0;
+	border-image: var(--score-paper);
+	filter: var(--paper-shadow);
 	font-size: 17px;
 	cursor: pointer;
 	pointer-events: auto;
@@ -39,32 +36,18 @@
 .moba-talent-chip .level:empty {
 	display: none;
 }
-/* Awake: a row is open. Now it is a thing to press, and it says so with the frame. */
 .moba-talent-chip.awake {
-	background: var(--apricot);
-	border-width: 3px;
-	box-shadow: 3px 4px 0 var(--ink);
 	animation: moba-talent-wake 0.5s ease-out 1;
 }
-.moba-talent-chip.awake .level {
-	font-family: var(--number-font);
-	display: grid;
-	place-items: center;
-	width: 24px;
-	height: 24px;
-	margin-left: -6px;
-	font-size: 17px;
-	font-weight: 400;
-	background: var(--cream);
-	border: 2px solid var(--ink);
-	border-radius: 50%;
+.moba-talent-chip .level {
+	font: 400 22px/1 var(--number-font);
+	border-image: url('/splash/wash-day.webp') 0 48 fill / 0 10px / 0 8px stretch;
 }
-.moba-talent-chip:hover {
-	transform: translate(-1px, -2px);
+.moba-talent-chip:is(:hover, :focus-visible) {
+	transform: translateY(-2px);
 }
-.moba-talent-chip[aria-pressed='true'] {
-	transform: translate(2px, 3px);
-	box-shadow: 1px 1px 0 var(--ink);
+.moba-talent-chip:is(:hover, :focus-visible, [aria-pressed='true']) .text {
+	border-image: var(--action-wash);
 }
 @keyframes moba-talent-wake {
 	0% {
@@ -84,11 +67,10 @@
 	max-height: calc(100vh - var(--talent-top) - 56px);
 	overflow-y: auto;
 	box-sizing: border-box;
-	padding: 12px 14px 6px;
-	background: var(--cream);
-	border: var(--line-thin) solid var(--ink);
-	border-radius: var(--radius-card);
-	box-shadow: var(--shadow-float);
+	border: 20px solid transparent;
+	padding: 0 4px;
+	border-image: url('/splash/paper.webp') 64 fill / 22px / 0 stretch;
+	filter: var(--paper-shadow);
 	pointer-events: auto;
 }
 .moba-talents header {
@@ -113,19 +95,7 @@
 	grid-column: 3;
 	grid-row: 1 / 3;
 	align-self: start;
-	width: 30px;
-	height: 30px;
-	padding: 0 0 2px;
-	font: 700 20px / 1 var(--action-font);
-	color: var(--ink);
-	background: var(--cream);
-	border: 3px solid var(--ink);
-	border-radius: 50%;
-	box-shadow: 2px 3px 0 var(--ink);
-	cursor: pointer;
-}
-.moba-talents .close::before {
-	content: '×';
+	margin-top: -6px;
 }
 
 .moba-talents .row {
@@ -134,7 +104,6 @@
 	gap: 6px;
 	padding: 5px 6px;
 	margin: 0 -6px;
-	border-radius: var(--radius-tile);
 	/* Rules between rows whisper (docs/ui.md). */
 	border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
 }
@@ -168,8 +137,7 @@
 	color: var(--ink);
 	font: inherit;
 	background: transparent;
-	border: var(--line-thin) solid transparent;
-	border-radius: var(--radius-tile);
+	border: 0;
 	cursor: default;
 }
 .moba-talents .talent .icon svg {
@@ -221,22 +189,17 @@
 .moba-talents .row[data-state='locked'] .talent svg .tone {
 	fill: color-mix(in srgb, var(--ui-blue) 25%, var(--cream));
 }
-/* Open: the row you pick from now. Its three are pressable. */
-.moba-talents .row[data-state='open'] {
-	background: var(--apricot);
+.moba-talents .row[data-state='open'] .index b,
+.moba-talents .talent.picked .name,
+.moba-talents .talent:enabled:is(:hover, :focus-visible) .name {
+	border-image: url('/splash/wash-day.webp') 0 48 fill / 0 16px / 0 6px stretch;
 }
-.moba-talents .row[data-state='open'] .talent {
-	background: var(--cream);
-	border: 3px solid var(--ink);
-	box-shadow: 3px 4px 0 var(--ink);
+.moba-talents .talent:enabled {
 	cursor: pointer;
-	transition:
-		transform 0.06s,
-		box-shadow 0.06s;
+	transition: transform 0.1s;
 }
-.moba-talents .row[data-state='open'] .talent:hover {
-	transform: translate(-1px, -2px);
-	box-shadow: 4px 6px 0 var(--ink);
+.moba-talents .talent:enabled:is(:hover, :focus-visible) {
+	transform: translateY(-2px);
 }
 /* Done: the one you took stands; the other two step back. */
 .moba-talents .row[data-state='done'] .talent:not(.picked) {
@@ -244,10 +207,6 @@
 }
 .moba-talents .row[data-state='done'] .talent:not(.picked) svg .tone {
 	fill: color-mix(in srgb, var(--ui-blue) 25%, var(--cream));
-}
-.moba-talents .talent.picked {
-	background: var(--cream);
-	border: var(--line-thin) solid var(--ink);
 }
 .moba-talents .talent.picked::after {
 	content: '';

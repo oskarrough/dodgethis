@@ -56,14 +56,14 @@ body.guide {
 	border-top: 2px solid;
 	padding: 18px 0 40px;
 }
-.guide .row {
+.guide main > .row {
 	counter-increment: row;
 	display: grid;
 	grid-template-columns: clamp(136px, 12vw, 185px) repeat(3, minmax(0, 1fr));
 	gap: clamp(14px, 1.5vw, 26px);
 	padding: 20px 0;
 }
-.guide .row + .row {
+.guide main > .row + .row {
 	border-top: 1px solid var(--rule);
 }
 .row > h2 {
@@ -271,7 +271,7 @@ body.guide {
 	text-transform: capitalize;
 }
 @media (max-width: 1230px) {
-	.guide .row {
+	.guide main > .row {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
 	.row > h2,
@@ -300,7 +300,7 @@ body.guide {
 	.guide main {
 		width: min(92%, 560px);
 	}
-	.guide .row,
+	.guide main > .row,
 	.roles {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 18px;
@@ -468,5 +468,46 @@ body.guide {
 	.map-links {
 		flex-direction: column;
 		gap: 2px;
+	}
+}
+
+#match .sample {
+	height: 140px;
+}
+#match :is(.moba-top, .moba-hud, .moba-talent-chip, .moba-talents) {
+	position: relative;
+	inset: auto;
+	transform: none;
+	width: auto;
+}
+#match .moba-top {
+	min-width: 224px;
+	justify-content: center;
+	margin-bottom: 32px;
+}
+#match .moba-hud {
+	pointer-events: auto;
+}
+#match .moba-slot {
+	cursor: pointer;
+}
+#match .moba-talents {
+	width: min(100%, 1000px);
+	max-height: min(700px, 75dvh);
+	justify-self: center;
+}
+@container (max-width: 290px) {
+	#match .moba-top {
+		gap: 6px;
+		padding-inline: 18px;
+	}
+	#match .moba-side {
+		gap: 6px;
+	}
+	#match .moba-clock {
+		padding-inline: 6px;
+	}
+	#match .moba-top b {
+		font-size: 19px;
 	}
 }

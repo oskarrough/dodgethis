@@ -7,7 +7,10 @@ import { applyTiles, tileHtml, bonusPaper, cardLayers } from '../../src/modes/mo
 import { briefs } from '../../src/modes/moba/front/briefs.js'
 import { woodcut } from '../../src/modes/moba/front/woodcut.js'
 import { mapLayout, maps, playableMaps } from '../../src/modes/moba/maps/all-maps.js'
-import { listedHeroes } from '../../src/modes/moba/heroes.js'
+import { createTalentsView } from '../../src/modes/moba/talents-view.js'
+import { rowLevel, openRow } from '../../src/modes/moba/talents.js'
+import { presetKeys } from '../../src/core/intents.js'
+import { HEROES, listedHeroes } from '../../src/modes/moba/heroes.js'
 import '../../src/core/volume.css'
 import '../../src/modes/moba/front/front.css'
 import '../../src/modes/moba/jars/jars.css'
@@ -162,6 +165,58 @@ createScoreboard(find('.score'), { updateScore() {} }).render({
 	match: { needed: 2, wins: { A: 1, B: 0 }, round: 2 },
 	round: { units: ['A', 'A', 'B', 'B'].map((team, i) => ({ team, alive: i !== 3 })) },
 })
+
+// The two faces and the kit are drawn from the hero definitions, without a match.
+const ibis = HEROES.ibis
+find('.mine .moba-dots').innerHTML =
+	`<i class="you"><span class="moba-mate-face">${face(ibis)}</span><span class="moba-mate-hp" style="--f:.72"></span></i>`
+find('.theirs .moba-dots').innerHTML =
+	`<i><span class="moba-mate-face">${face(HEROES.kappa)}</span></i>`
+const keys = presetKeys('moba')
+for (const [i, ability] of Object.values(ibis.abilities).slice(0, 3).entries()) {
+	const tile = document.createElement('button')
+	tile.className = 'moba-slot'
+	tile.setAttribute('aria-label', ability.id)
+	tile.innerHTML = `<span class="icon">${ability.icon}</span><span class="sweep"></span>${keyCapHtml(keys[i])}<span class="left"></span>`
+	tile.onclick = () => {
+		if (tile.classList.contains('cooling')) return
+		const duration = ability.stats.cooldown
+		const start = performance.now()
+		tile.classList.remove('ready')
+		tile.classList.add('cooling')
+		function tick() {
+			const left = Math.max(0, duration - (performance.now() - start) / 1000)
+			tile.style.setProperty('--cd', `${left / duration}turn`)
+			tile.querySelector('.left').textContent =
+				left > 1 ? Math.ceil(left) : left ? left.toFixed(1) : ''
+			if (left) requestAnimationFrame(tick)
+			else tile.classList.replace('cooling', 'ready')
+		}
+		tick()
+	}
+	find('.moba-slots').append(tile)
+}
+// Give the real talent tree only this sample's key presses and a local set of picks.
+const box = find('#match')
+const hero = { heroId: 'ibis', talents: [], level: rowLevel(0) }
+const tree = createTalentsView(
+	box,
+	(column) => {
+		hero.talents[openRow(hero)] = column
+		hero.level++
+	},
+	box,
+)
+function updateTree() {
+	tree.update({ hero })
+}
+updateTree()
+const chip = box.querySelector('.moba-talent-chip')
+find('#talents').append(chip)
+chip.tabIndex = 0
+box.querySelector('.moba-talents').classList.add('wide')
+box.addEventListener('click', updateTree)
+box.addEventListener('keydown', updateTree, { capture: true })
 
 const tokens = getComputedStyle(document.documentElement)
 for (const name of [

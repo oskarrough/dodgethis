@@ -279,7 +279,7 @@ export function createOnlineUi(session, { inMatch = () => false, signal } = {}) 
 		if (state) actions.append(back)
 		else {
 			if (stale) actions.append(button('Reload', () => location.reload()))
-			back.classList.add('online-close')
+			back.classList.add('ink-close', 'online-close')
 			back.setAttribute('aria-label', 'Close')
 			children.unshift(back)
 		}

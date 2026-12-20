@@ -77,12 +77,11 @@
 .portal-picker button[hidden] {
 	display: none;
 }
-.portal-picker button[aria-pressed='true'] {
-	border-image: url('/splash/wash-day.webp') 0 48 fill / 0 20px / 0 stretch;
+.portal-picker button:is(:hover, :focus-visible, [aria-pressed='true']) {
+	border-image: var(--action-wash);
 }
 .portal-picker button:is(:hover, :focus-visible) {
 	transform: translateY(-3px);
-	text-decoration: underline;
 }
 .portal-seat {
 	position: relative;

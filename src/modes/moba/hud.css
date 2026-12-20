@@ -1,4 +1,4 @@
-/* Match HUD. Frame means press: ability tiles wear 3 px ink and a hard offset shadow; readouts are smooth cream with a thin line and a soft shadow (the top bar) or deckled paper (the unit frame). */
+/* Match status is printed on paper. The kit uses the corner buttons' cut and halftone. */
 .moba-top,
 .moba-hud,
 .moba-tip,
@@ -76,20 +76,14 @@
 	white-space: nowrap;
 }
 
-/* The readout panel, shared by the top bar, its objective line and the minimap. The minimap sits on
-   the body, outside the HUD's --cream/--ink scope, so the tokens come from --ui-*. */
 .moba-top,
-.moba-objective,
+.moba-objective {
+	border-image: var(--score-paper, url('/splash/paper.webp') 64 fill / 16px / 0 stretch);
+}
 .moba-minimap {
 	background: var(--ui-cream);
 	border: var(--line-thin) solid var(--ui-text);
-	border-radius: var(--radius-pill);
 	box-shadow: var(--shadow-float);
-}
-
-/* A readout like the top bar and unit frame: cream, thin ink line, soft shadow. Press or drag it to
-   move the camera. */
-.moba-minimap {
 	position: fixed;
 	bottom: 14px;
 	right: 14px;
@@ -205,7 +199,7 @@
 	}
 }
 
-/* --- Top bar: one slim cream pill, a readout, so a thin line and a soft shadow, never a button frame. --- */
+/* The clock and both scores stay still as the numbers change. */
 .moba-top {
 	position: fixed;
 	top: 12px;
@@ -214,9 +208,10 @@
 	z-index: 4;
 	display: flex;
 	align-items: center;
-	gap: 14px;
-	height: 40px;
-	padding: 0 16px;
+	gap: 12px;
+	height: 58px;
+	padding: 0 20px 4px;
+	filter: var(--paper-shadow);
 	box-sizing: border-box;
 	pointer-events: none;
 	white-space: nowrap;
@@ -224,10 +219,10 @@
 }
 .moba-objective {
 	position: absolute;
-	top: calc(100% + 6px);
+	top: calc(100% - 5px);
 	left: 50%;
 	transform: translateX(-50%);
-	padding: 5px 12px 4px;
+	padding: 8px 18px;
 	font: var(--tip-fact);
 	display: flex;
 	align-items: center;
@@ -283,7 +278,7 @@
 	background: var(--ink);
 	transform: rotate(-35deg);
 }
-/* Numbers sit in fixed-width boxes, centred, trimmed to their digits, so the pill never resizes or wobbles. */
+/* Reserve room for the widest number. */
 .moba-top b {
 	display: block;
 	line-height: 1;
@@ -364,8 +359,8 @@
 	align-items: center;
 	gap: 8px;
 	padding: 0 12px;
-	align-self: stretch;
-	border-inline: 1.5px solid rgba(38, 68, 95, 0.18);
+	min-height: 1.7em;
+	border-image: url('/splash/wash-day.webp') 0 48 fill / 0 22px / 0 stretch;
 }
 .moba-clock > b {
 	width: 2.9em; /* 00:00 */
@@ -648,17 +643,25 @@
 	box-sizing: border-box;
 	display: grid;
 	place-items: center;
-	background: var(--cream);
-	border: 3px solid var(--ink);
-	border-radius: 16px;
-	box-shadow: 3px 4px 0 var(--ink);
-	overflow: hidden;
+	isolation: isolate;
+	border: 0;
+	background: var(--tile-dots, none) center / 100% 100% no-repeat;
 	color: var(--ink);
 	font: inherit;
 	font-family: var(--action-font);
-	transition:
-		transform 0.06s,
-		box-shadow 0.06s;
+	transition: transform 0.1s;
+}
+.moba-slot::before {
+	content: '';
+	position: absolute;
+	inset: 0 4px 4px 0;
+	z-index: -1;
+	background: var(--tile-edge, none) center / 100% 100% no-repeat
+		var(--paper-tint, var(--ui-paper, var(--cream)));
+	clip-path: var(--tile-cut);
+}
+.moba-slot .icon {
+	translate: -2px -2px;
 }
 .moba-slot:nth-child(1) {
 	transform: rotate(-2deg);
@@ -666,9 +669,9 @@
 .moba-slot:nth-child(3) {
 	transform: rotate(2deg);
 }
-.moba-slot:hover {
+.moba-slot:is(:hover, :focus-visible) {
 	transform: translate(-1px, -2px) rotate(0deg);
-	box-shadow: 4px 6px 0 var(--ink);
+	--paper-tint: var(--ui-wash);
 }
 .moba-slot .icon svg {
 	width: 44px;
@@ -682,7 +685,8 @@
 }
 .moba-slot .sweep {
 	position: absolute;
-	inset: 0;
+	inset: 0 4px 4px 0;
+	clip-path: var(--tile-cut);
 	background: conic-gradient(rgba(38, 68, 95, 0.62) var(--cd, 0turn), transparent 0);
 }
 /* The bar's key badge is the shared keycap (core/keycap.js), tucked into the tile's top-left corner. */
@@ -719,7 +723,6 @@
 	width: 44px;
 	height: 44px;
 	align-self: flex-end;
-	border-radius: 12px;
 	transform: rotate(3deg);
 }
 .moba-attack {
@@ -758,13 +761,11 @@
 }
 @keyframes moba-recall-open {
 	to {
-		box-shadow:
-			3px 4px 0 var(--ink),
-			0 0 0 3px rgba(95, 240, 255, 0.8);
+		filter: drop-shadow(0 0 4px #5ff0ff);
 	}
 }
 .moba-slot.denied {
-	background: var(--ui-red);
+	--paper-tint: var(--ui-red);
 	transform: scale(1.08);
 }
 .moba-slot.ready {
@@ -772,9 +773,8 @@
 }
 @keyframes moba-ready {
 	from {
-		box-shadow:
-			0 0 0 8px var(--gold),
-			3px 4px 0 var(--ink);
+		filter: drop-shadow(0 0 8px var(--gold));
+		transform: translateY(-4px);
 	}
 }
 .moba-feed {
@@ -927,8 +927,8 @@
 	.moba-top {
 		top: 158px;
 		gap: 8px;
-		height: 34px;
-		padding: 0 10px;
+		height: 50px;
+		padding: 0 14px 4px;
 	}
 	.moba-side {
 		gap: 6px;
@@ -980,7 +980,6 @@
 	.moba-slot {
 		width: 50px;
 		height: 50px;
-		border-radius: 13px;
 	}
 	.moba-slot .icon svg {
 		width: 34px;

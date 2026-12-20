@@ -64,7 +64,7 @@
 		[aria-pressed='true'],
 		[data-act='play']
 	) {
-	border-image: url('/splash/wash-day.webp') 0 48 fill / 0 20px / 0 stretch;
+	border-image: var(--action-wash);
 }
 .jars-editor button:disabled {
 	opacity: 0.46;

@@ -6,6 +6,7 @@ import { tune } from './tune.js'
 import { createMinimap } from './minimap.js'
 import { el } from '../../core/dom.js'
 import { createCastBar } from './cast-bar.js'
+import { queueAction } from '../../core/input.js'
 import { createTalentsView } from './talents-view.js'
 import {
 	abilityCard,
@@ -132,7 +133,7 @@ export function createHud({ lobby = false, layout, mechanics, onMinimap } = {}) 
 	// Touch: a long press pins its card until the next tap outside it, so its keywords can be tapped.
 	let pinned = null
 	const sourceOf = new Map()
-	// One rect around one node or several (the top bar and the objective pill under it).
+	// One rect around one node or several (the top bar and the objective line under it).
 	const rectOf = (nodes) => {
 		const rects = [nodes]
 			.flat()
@@ -184,12 +185,12 @@ export function createHud({ lobby = false, layout, mechanics, onMinimap } = {}) 
 		return node
 	}
 
-	// One slim pill: who's alive on each side, the takedown score, the clock and each mechanic's timer.
-	// The next wave lives in the clock's card. Every number has a reserved width, so the pill never resizes.
+	// One strip of paper: who's alive on each side, the takedown score, the clock and each mechanic's timer.
+	// The next wave lives in the clock's card. Every number has a reserved width, so the strip never resizes.
 	const top = el('div', 'moba-score moba-top')
 	top.setAttribute('role', 'group')
 	top.setAttribute('aria-label', 'Match status')
-	// Cards from the top bar open below the bar and the pill together.
+	// Cards from the top bar open below the bar and its objective together.
 	const objective = el('span', 'moba-objective', top)
 	const topBar = [top, objective]
 	// A mechanic's view may say how its match is won instead (`goal`: line, card).
@@ -306,7 +307,9 @@ export function createHud({ lobby = false, layout, mechanics, onMinimap } = {}) 
 	document.body.append(top, root, ...(lobby ? [] : [unitFrame]), feed)
 	const bossBar = createCastBar(document.body, { kind: 'boss', min: 0 })
 	// The talent tree, in a dungeon run (talents.js); it stays hidden wherever a hero has no picks.
-	const talents = lobby ? null : createTalentsView(document.body)
+	const talents = lobby
+		? null
+		: createTalentsView(document.body, (column) => queueAction(`talent${column + 1}`))
 	const tip = createTooltip(document.body)
 	// A tap outside a pinned card lets it go.
 	const onDown = (e) => {

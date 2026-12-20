@@ -111,6 +111,14 @@
 				--ui-gold: #ff9f1c;
 
 				/* Shared shapes (docs/ui.md, primitives): one per role, never typed per component. */
+				--tile-dots: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='16.0,20 100.0,14 99.0,100 14.0,98'/></svg>");
+				--tile-cut: polygon(4% 5%, 55% 8%, 97% 3%, 94% 50%, 98% 95%, 45% 92%, 3% 97%, 7% 44%);
+				--tile-edge: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='4,5 55,8 97,3 94,50 98,95 45,92 3,97 7,44'/><path vector-effect='non-scaling-stroke' d='M3 97 0.5 99.5'/></svg>");
+				--action-wash: url('/splash/wash-day.webp') 0 48 fill / 0 20px / 0 stretch;
+				--score-paper: url('/splash/paper.webp') 64 fill / 16px / 0 stretch;
+				--paper-shadow: drop-shadow(
+					2px 4px 3px color-mix(in srgb, var(--ui-text) 22%, transparent)
+				);
 				--court-stroke: 0.107em #16233a;
 				--line-thin: 1.5px; /* readouts and cards */
 				--radius-pill: 999px;
@@ -245,8 +253,8 @@
 				color: var(--ui-text);
 				white-space: nowrap;
 				pointer-events: none;
-				border-image: url('/splash/paper.webp') 64 fill / 16px / 0 stretch;
-				filter: drop-shadow(2px 4px 3px color-mix(in srgb, var(--ui-text) 22%, transparent));
+				border-image: var(--score-paper);
+				filter: var(--paper-shadow);
 			}
 			.score[hidden] {
 				display: none;
@@ -572,7 +580,7 @@
 				border-image: url('/splash/paper.webp') 64 fill / 14px / 0 stretch;
 			}
 			.weapons .slot.active {
-				border-image: url('/splash/wash-day.webp') 0 48 fill / 0 20px / 0 stretch;
+				border-image: var(--action-wash);
 			}
 			.weapons .slot .key {
 				display: grid;
@@ -834,13 +842,13 @@
 			}
 			.corner-nav .back-button {
 				rotate: 1deg;
-				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='16.0,20 100.0,14 99.0,100 14.0,98'/></svg>");
+				background-image: var(--tile-dots);
 			}
 			.corner-nav .back-button::before {
-				clip-path: polygon(4% 5%, 55% 8%, 97% 3%, 94% 50%, 98% 95%, 45% 92%, 3% 97%, 7% 44%);
+				clip-path: var(--tile-cut);
 			}
 			.corner-nav .back-button::after {
-				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='4,5 55,8 97,3 94,50 98,95 45,92 3,97 7,44'/><path vector-effect='non-scaling-stroke' d='M3 97 0.5 99.5'/></svg>");
+				background-image: var(--tile-edge);
 			}
 			.corner-nav .back-button:focus-visible::after {
 				background-image:
@@ -1231,11 +1239,13 @@
 				position: absolute;
 				top: 12px;
 				right: 12px;
+			}
+			.ink-close {
 				width: 48px;
 				padding: 0;
 				font-size: 0;
 			}
-			.online-close::before {
+			.ink-close::before {
 				content: '';
 				width: 32px;
 				height: 32px;
