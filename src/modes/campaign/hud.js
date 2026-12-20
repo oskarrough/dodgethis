@@ -72,6 +72,7 @@ export function createHud(
 		<section class="jars-inscription" hidden>
 			<h1></h1><span aria-hidden="true">→</span><button type="button" aria-keyshortcuts="Enter"></button>
 		</section>
+		<p class="jars-tally"></p>
 		<div class="jars-tools" hidden>
 		<details class="jars-hint" name="jars-tools">
 			<summary aria-label="Controls" title="Controls"><svg viewBox="0 0 30 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2">
@@ -135,6 +136,8 @@ export function createHud(
 		}
 		tools.append(place)
 	}
+	// World pause: a quiet tally of won challenges under the pause inscription.
+	const tally = el.querySelector('.jars-tally')
 	const lens = createCeramicLens(signal, tools)
 	if (range !== undefined) {
 		const practice = tool(
@@ -254,6 +257,10 @@ export function createHud(
 			if (!place) return
 			place.dataset.name = name
 			place.textContent = `Copy location · ${name}`
+		},
+		setTally(won, total) {
+			if (!onPlace) return
+			tally.textContent = `${won} of ${total} ${total === 1 ? 'challenge' : 'challenges'} won`
 		},
 		hide(hidden) {
 			el.hidden = hidden

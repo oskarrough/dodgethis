@@ -354,6 +354,23 @@
 	font: 18px / 1 var(--action-font);
 	cursor: pointer;
 }
+.jars-tally {
+	display: none;
+	position: fixed;
+	left: 50%;
+	top: calc(max(25%, 84px) + clamp(24px, 5vw, 48px) * 0.85);
+	translate: -50%;
+	margin: 0;
+	white-space: nowrap;
+	pointer-events: none;
+	color: #fbf0d9;
+	font: 400 clamp(12px, 2.5vw, 24px) / 1.1 var(--action-font);
+	-webkit-text-stroke: var(--court-stroke);
+	paint-order: stroke fill;
+}
+.jars-inscription[data-action='Resume']:not([hidden]) + .jars-tally:not(:empty) {
+	display: block;
+}
 .jars-invitation.plain .key-cap {
 	display: none;
 }

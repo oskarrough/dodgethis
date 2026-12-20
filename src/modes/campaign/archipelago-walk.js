@@ -290,7 +290,15 @@ const worldTrials = new Map([
 			spawn: { x: -1.85, z: 0.25, yaw: -0.45, pitch: 0.02 },
 			devices: [
 				{ device: 'target', x: -1.5, z: -0.75, to: ['door1'] },
-				{ device: 'door', id: 'door1', x: 0.25, z: -1.5, halfX: 0.25, halfZ: 1.5, height: 2.5 },
+				{
+					device: 'door',
+					id: 'door1',
+					x: 0.25,
+					z: -1.5,
+					halfX: 0.25,
+					halfZ: 1.5,
+					height: 2.5,
+				},
 			],
 		},
 	],
@@ -312,7 +320,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const { architecture, fallY } = archipelago
 	const deck = trial && archipelago.editable.find((i) => i.key === trial.key)
 	const spawn = deck
-		? { ...trial.spawn, x: deck.x + trial.spawn.x, y: deck.y, z: deck.z + trial.spawn.z }
+		? {
+				...trial.spawn,
+				x: deck.x + trial.spawn.x,
+				y: deck.y,
+				z: deck.z + trial.spawn.z,
+			}
 		: archipelago.spawn
 	const view = createArchipelagoView(app.scene, archipelago, app.renderer)
 	const walk = new THREE.Group()
@@ -533,6 +546,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let challenging = null
 	// An empty hand's beckon calls the ball home at the same curl.
 	let calling = null
+	// After the first win in Potter's Yard, the beaten jar finishes its bow and leans towards the
+	// Aqueduct. The jar up there turns and hops once only when you can see it, then watches you a while.
+	let beckon = null
+	const BECKON_POINT = 1.2 // seconds after the win before the Yard jar turns away from you
+	const BECKON_HOP = 0.8 // seconds after the far jar comes into view until its hop lands
+	const BECKON_HOLD = 24
+	const BECKON_SIGHT = Math.cos((32 * Math.PI) / 180)
 	let yaw = spawn.yaw
 	let pitch = spawn.pitch
 	let walked = 0
@@ -598,7 +618,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 		rig.resetToPov()
 		rightHeld = false
-		challenging = calling = null
+		challenging = calling = beckon = null
 		statue.reset()
 		ferry.reset(spawn)
 		sim = makeSim()
@@ -640,6 +660,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function pause() {
 		saveProgress()
 		hud.setPlace(whereAmI().name)
+		hud.setTally(starts.filter((s) => cleared.has(s.island.name)).length, starts.length)
 		water()
 		ferry.quiet()
 		active = false
@@ -779,12 +800,59 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		resume()
 	}
 
+	function stepBeckon(dt, nearby) {
+		if (!beckon || !active || flying || closeEditor) return
+		beckon.age += dt
+		if (beckon.seen === null) {
+			if (beckon.age > BECKON_POINT + 0.6 && inSight(beckon.start)) beckon.seen = 0
+			return
+		}
+		const was = beckon.seen
+		beckon.seen += dt
+		const { at } = beckon.start
+		if (was < BECKON_HOP && beckon.seen >= BECKON_HOP)
+			sounds.play({ kind: 'arrive' }, sim.player, { x: at.x, z: at.z })
+		if (nearby === beckon.start || beckon.seen > BECKON_HOP + BECKON_HOLD) beckon = null
+	}
+
+	// Roughly ahead of the eye, with no stone and no Yard jar in the way of its body or its lid.
+	function inSight({ at, ground, scale }) {
+		const p = sim.player
+		const eye = { x: p.x, y: p.y + T.eye, z: p.z }
+		const dx = at.x - eye.x
+		const dz = at.z - eye.z
+		const distance = Math.hypot(dx, dz) || 1
+		if ((-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / distance < BECKON_SIGHT) return false
+		return [0.8, 1.6].some((h) => {
+			const target = { x: at.x, y: ground + h * scale, z: at.z }
+			return lineClear(eye, target) && !behindYardJar(eye, target)
+		})
+	}
+	function behindYardJar(a, b) {
+		const { island, bodies } = beckon.yard
+		const { offset } = island
+		const dx = b.x - a.x
+		const dz = b.z - a.z
+		return bodies.some((body) => {
+			const cx = body.x + offset.x - a.x
+			const cz = body.z + offset.z - a.z
+			const t = Math.max(0, Math.min(1, (cx * dx + cz * dz) / (dx * dx + dz * dz || 1)))
+			const y = a.y + t * (b.y - a.y)
+			return (
+				Math.hypot(cx - t * dx, cz - t * dz) < body.r &&
+				y > body.y + offset.y &&
+				y < body.top + offset.y
+			)
+		})
+	}
+
 	function challenge(start) {
 		if (challenging) return
 		rightHeld = false
 		calling = null
 		play.hand.beckon()
 		challenging = { start, age: 0, nod: null }
+		beckon = null
 	}
 
 	function throwBall() {
@@ -974,6 +1042,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					!challenging &&
 					(cleared.has(nearby.island.name) ? 'Challenge again' : 'Challenge'),
 			)
+		stepBeckon(dt, nearby)
 		// A resting creature is the invitation: in reach it turns to face you and rises a little.
 		for (const s of starts) {
 			const { figure, at, scale, rest } = s
@@ -983,18 +1052,35 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			// A hop or a step across the challenge line isn't a second visit.
 			if (s === nearby && cleared.has(s.island.name)) s.bowAge ??= 0
 			if (s.bowAge === 1 && distance > scale + T.challengeReach + 1.5) s.bowAge = null
-			const heed = s.bowAge !== null || s === nearby || inReach(s)
+			const called = beckon?.start === s && beckon.seen !== null
+			// Rematches stay open: step up to it and it turns back to you.
+			const pointing =
+				beckon?.yard === s &&
+				beckon.seen === null &&
+				beckon.age > BECKON_POINT &&
+				s !== nearby &&
+				(s.bowAge === null || s.bowAge >= 1)
+			const heed = s.bowAge !== null || s === nearby || called || inReach(s)
 			const k = 1 - Math.exp(-dt * 5)
 			s.heed += ((heed ? 1 : 0) - s.heed) * k
-			const want = heed ? Math.atan2(p.x - at.x, p.z - at.z) : rest
+			s.point = (s.point ?? 0) + ((pointing ? 1 : 0) - (s.point ?? 0)) * k
+			const far = pointing && beckon.start.at
+			const want = far
+				? Math.atan2(far.x - at.x, far.z - at.z)
+				: heed
+					? Math.atan2(p.x - at.x, p.z - at.z)
+					: rest
 			let turn = want - figure.root.rotation.y
 			turn = Math.atan2(Math.sin(turn), Math.cos(turn))
 			figure.root.rotation.y += turn * k
 			const answering = challenging?.start === s
 			const nodAge = answering ? challenging.nod : null
 			const nod = nodAge === null ? 0 : Math.sin(Math.PI * Math.min(nodAge / 0.36, 1))
-			figure.root.rotation.x = 0.2 * nod
-			figure.root.position.y = at.y + scale * (0.06 * s.heed - 0.04 * nod)
+			figure.root.rotation.x = 0.2 * nod + 0.24 * s.point
+			// The hop lands as its belly rings.
+			const hopAge = called ? beckon.seen - BECKON_HOP + 0.42 : -1
+			const hop = hopAge > 0 && hopAge < 0.42 ? Math.sin((Math.PI * hopAge) / 0.42) : 0
+			figure.root.position.y = at.y + scale * (0.06 * s.heed - 0.04 * nod + 0.55 * hop)
 			if (s.bowAge !== null && s.bowAge < 1) {
 				// Meet the player's eye, bow, hold, then rise. A beckon cuts the courtesy short.
 				if (nodAge !== null) s.bowAge = 1
@@ -1237,7 +1323,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const bodies = cast.map(({ x, y = 0, z, preset = 'heron' }) => {
 				const walker = walkers[preset]
 				const jar = T.shooters.find((spec) => spec.preset === preset)
-				return { x, y, z, r: walker?.r ?? footprint(jar), top: y + (walker?.height ?? jar.mouth) }
+				return {
+					x,
+					y,
+					z,
+					r: walker?.r ?? footprint(jar),
+					top: y + (walker?.height ?? jar.mouth),
+				}
 			})
 			const walls = [...flat.obstacles, ...boxes]
 			function clearOpening(p) {
@@ -1423,7 +1515,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const [x, y, z, ny, np] = view5
 		const spot = sim.landing({ x, y: y + 0.05, z })
 		if (spot) {
-			const facing = { yaw: ny, pitch: THREE.MathUtils.clamp(np, -1.35, Math.PI / 2 - 0.001) }
+			const facing = {
+				yaw: ny,
+				pitch: THREE.MathUtils.clamp(np, -1.35, Math.PI / 2 - 0.001),
+			}
 			placePlayer({ ...spot, ...facing })
 			Object.assign(lastSafe, spot, facing)
 		}
@@ -1470,7 +1565,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const opening = { ...localFeet(island), yaw, pitch }
 		const layout = challengeDevices(start)
 		// At arm's length even the quickest jar owes us its whole windup.
-		const jars = encounter.jars.map((jar) => ({ ...jar, fireAt: Math.max(T.windup, jar.fireAt) }))
+		const jars = encounter.jars.map((jar) => ({
+			...jar,
+			fireAt: Math.max(T.windup, jar.fireAt),
+		}))
 		stopWalk()
 		ferry.quiet()
 		if (!locked()) canvas.requestPointerLock?.()?.catch?.(() => {})
@@ -1510,6 +1608,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 						const p = won ?? retreat
 						const spot = new THREE.Vector3().copy(p).add(island.offset)
 						if (won) {
+							const aqueduct = starts.find((s) => s.island.level === 2)
+							if (
+								aqueduct &&
+								island.level === 1 &&
+								!cleared.has(island.name) &&
+								!cleared.has(aqueduct.island.name)
+							)
+								beckon = { yard: start, start: aqueduct, age: 0, seen: null }
 							cleared.add(island.name)
 							if (island.level === 6) bell.goHome() // it heard the fight, and runs for its nook
 							settle({ ...spot, yaw: p.yaw, pitch: p.pitch })
