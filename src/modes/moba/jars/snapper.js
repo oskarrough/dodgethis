@@ -3,6 +3,7 @@ import { createPathPlanner } from '../path.js'
 import { tune } from '../tune.js'
 
 export const snapperRadius = 0.69,
+	snapperHeight = 1.85,
 	toothRadius = 0.4
 const windup = 0.43,
 	rush = 0.35,
@@ -36,17 +37,18 @@ function travel(age) {
 
 // A quarter-metre grid fits the narrow turn in the seventh court. Plan in
 // court coordinates so entering a portal needn't rasterize the entire mesa.
-function pursuit(spawn, obstacles) {
+export function pursuit(spawn, obstacles, radius) {
 	const x = Math.round(spawn.x),
 		z = Math.round(spawn.z)
 	const local = (p) => ({ x: p.x - x, z: p.z - z })
 	const near = (p) => Math.abs(p.x) < 15 && Math.abs(p.z) < 15
-	const settings = { radius: snapperRadius, clearance: 0, grid: 0.25 }
+	const settings = { radius, clearance: 0, grid: 0.25 }
 	const walls = obstacles
 		.map((o) => ({ ...o, ...local(o) }))
 		.filter((o) => Math.abs(o.x) < 17 + (o.r ?? o.halfX) && Math.abs(o.z) < 17 + (o.r ?? o.halfZ))
 	let court, mesa
 	return (from, to) => {
+		if (sweepObstacles(from, to, radius, obstacles) === null) return to
 		const a = local(from),
 			b = local(to)
 		if (near(a) && near(b)) {
@@ -60,32 +62,43 @@ function pursuit(spawn, obstacles) {
 	}
 }
 
-export function createSnappers(starts, player, obstacles, jars, { emit, touches, miss, checkWin }) {
-	const snappers = starts.map(({ x, z }, i) => ({
-		x,
-		z,
-		yaw: Math.atan2(player.x - x, player.z - z),
-		stride: i * Math.PI,
-		attackAt: null,
-		downAt: null,
-	}))
-	// Use the mesa's existing corner planner only when the direct run is blocked.
-	const route = pursuit(player, obstacles)
-	function chase(s, dt) {
-		let goal = player
-		if (sweepObstacles(s, player, snapperRadius, obstacles) !== null) {
-			goal = route(s, player)
-			if (!goal) return
+export function createSnappers(
+	starts,
+	player,
+	obstacles,
+	jars,
+	{ emit, touches, miss, defeat, supported },
+) {
+	const snappers = []
+	function add({ x, z }) {
+		const s = {
+			x,
+			z,
+			yaw: Math.atan2(player.x - x, player.z - z),
+			stride: snappers.length * Math.PI,
+			readyAt: 0,
+			attackAt: null,
+			downAt: null,
 		}
+		snappers.push(s)
+		return s
+	}
+	starts.forEach(add)
+	// Use the mesa's existing corner planner only when the direct run is blocked.
+	const route = pursuit(player, obstacles, snapperRadius)
+	function chase(s, dt) {
+		const goal = route(s, player)
+		if (!goal) return
 		const step = Math.min(4.9 * dt, gap(s, goal))
 		const heading = Math.atan2(goal.x - s.x, goal.z - s.z)
 		// Skirt a live pot or a partner on the turn; never shove Kappa into cover.
 		for (const angle of [heading, heading + Math.PI / 2, heading - Math.PI / 2]) {
 			const next = ahead(s, angle, step)
-			if (sweepObstacles(s, next, snapperRadius - 1e-5, obstacles) !== null) continue
+			if (!supported(next) || sweepObstacles(s, next, snapperRadius - 1e-5, obstacles) !== null)
+				continue
 			const closer = (o, r) => gap(next, o) < Math.min(r + snapperRadius, gap(s, o))
 			if (
-				jars.some((j) => j.alive && closer(j, j.r)) ||
+				jars.some((j) => j.alive && j.y < snapperHeight && closer(j, j.r)) ||
 				snappers.some((b) => b !== s && b.downAt === null && closer(b, snapperRadius))
 			)
 				continue
@@ -109,7 +122,7 @@ export function createSnappers(starts, player, obstacles, jars, { emit, touches,
 					continue
 				}
 				s.yaw = Math.atan2(player.x - s.x, player.z - s.z)
-				if (snappers.some((b) => b.attackAt !== null && t - b.attackAt < 1.02)) {
+				if (t < s.readyAt || snappers.some((b) => b.attackAt !== null && t - b.attackAt < 1.02)) {
 					if (distance > 2.65) chase(s, dt)
 					continue
 				}
@@ -125,6 +138,7 @@ export function createSnappers(starts, player, obstacles, jars, { emit, touches,
 			const pose = snapperPose(s, t)
 			const to = teeth({ ...next, yaw: s.yaw }, pose)
 			const wall = Math.min(
+				supported(next) ? Infinity : 0,
 				sweepObstacles(s, next, snapperRadius, obstacles) ?? Infinity,
 				sweepObstacles(from, to, toothRadius, obstacles) ?? Infinity,
 			)
@@ -138,7 +152,7 @@ export function createSnappers(starts, player, obstacles, jars, { emit, touches,
 				s.downAt = t
 				if (age - dt < rush) emit('clack', { x: s.x, z: s.z })
 				emit('pop', teeth(s, pose))
-				checkWin()
+				defeat(s)
 				continue
 			}
 			if (age >= rush && age - dt < rush) {
@@ -151,5 +165,5 @@ export function createSnappers(starts, player, obstacles, jars, { emit, touches,
 			}
 		}
 	}
-	return { snappers, step }
+	return { snappers, add, step }
 }

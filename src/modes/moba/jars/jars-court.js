@@ -81,14 +81,7 @@ export function jarCourtEncounter(level, ceramic) {
 // Keep the fixed geometry out of the editable draft. A draft without zones has removed them all.
 export function jarCourtSimInput(draft, ceramic, range) {
 	const layout = ceramic ? { ...ceramic, zones: [], ...draft } : draft
-	if (!range) return layout
-	// Keep targets on the upper walk and roof even with the waves switched off.
-	const jars = ceramic?.herons
-		? [...draft.jars, ...(draft.zones ?? [])]
-		: draft.jars.length
-			? draft.jars
-			: (draft.zones ?? [])
-	return { ...layout, range, jars }
+	return range ? { ...layout, range } : layout
 }
 
 // Horizontal exit frame at the destination spawn so floors meet flush and crossing stays level.

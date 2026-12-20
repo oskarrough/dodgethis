@@ -343,7 +343,7 @@ export function createJarView(scene, tower = null, range = false, { level, light
 	const clearTower = tower && addTower(root, tower, towerTime)
 	const shots = range ? createShotMarks(root, own) : null
 	const snappers = []
-	const flock = tower?.herons ? createFlock(root, own, shots) : null
+	let flock
 	const timeEffects = createTimeEffects(root, own)
 
 	// Pottery shards: two instanced pools (terracotta and sand glaze) driven analytically from `slice.shards`.
@@ -559,6 +559,7 @@ export function createJarView(scene, tower = null, range = false, { level, light
 			traveller.draw(slice, fallen, scarfWalls)
 			traveller.held.userData.ballId = slice.held
 		}
+		if (slice.herons?.length) flock ??= createFlock(root, own, shots)
 		flock?.draw(slice)
 		const count = slice.snappers?.length ?? 0
 		while (snappers.length < count) {

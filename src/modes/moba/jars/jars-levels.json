@@ -264,6 +264,16 @@
 				"interval": 1,
 				"count": 1,
 				"waitForDefeat": false
+			},
+			{
+				"x": 22.5,
+				"z": -12.75,
+				"r": 1.75,
+				"preset": "snapper",
+				"firstAt": 1.1,
+				"interval": 1.15,
+				"count": 2,
+				"waitForDefeat": true
 			}
 		]
 	},

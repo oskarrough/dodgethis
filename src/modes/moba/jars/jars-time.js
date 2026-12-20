@@ -203,8 +203,7 @@ export function createJarTimeline({ seed = 1, tower = null, zonesCount = 0 } = {
 			if (spec?.id !== 'puffer') info.burst = solveShardBurst(fact, spec, seed, tower, 34)
 			jarInfo.set(fact.jar, info)
 		} else if (fact.kind === 'arrive') {
-			const spec = specs?.[fact.jar]
-			const zIndex = spec?.zone?.index
+			const zIndex = fact.zoneIndex
 			if (zIndex !== undefined && zoneWindows[zIndex]) {
 				const list = zoneWindows[zIndex]
 				const open = list.at(-1)

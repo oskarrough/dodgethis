@@ -272,6 +272,22 @@
 	flex: 1;
 	padding-inline: 8px;
 }
+.je-actions button:has(svg) {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 42px;
+	height: 40px;
+}
+.je-actions svg {
+	width: 22px;
+	height: 22px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
 .je-transfer {
 	margin-top: auto;
 	font-size: 0.93em;

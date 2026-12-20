@@ -20,27 +20,28 @@ const ease = (u) => {
 	return k * k * (3 - 2 * k)
 }
 
-export function createHerons() {
-	function bird(x, z, stride, lane = x, enterAt = 0) {
-		return {
-			x,
-			y: 0,
-			z,
-			yaw: Math.atan2(-x, 34 - z),
-			stride,
-			lane,
-			enterAt,
-			openAt: Infinity,
-			lastAttack: 0,
-			attackAt: null,
-			reach: 3,
-			hurt: false,
-			downAt: null,
-		}
+export function createHeron(x, z, stride, lane = x, enterAt = 0) {
+	return {
+		x,
+		y: 0,
+		z,
+		yaw: Math.atan2(-x, 34 - z),
+		stride,
+		lane,
+		enterAt,
+		openAt: Infinity,
+		lastAttack: 0,
+		attackAt: null,
+		reach: 3,
+		hurt: false,
+		downAt: null,
 	}
+}
+
+export function createHerons() {
 	return [
-		...patrol.map(([x, z, stride]) => bird(x, z, stride)),
-		...reserves.map((lane, i) => bird(rift.x, rift.z, 1.1 + i * 2.35, lane, Infinity)),
+		...patrol.map(([x, z, stride]) => createHeron(x, z, stride)),
+		...reserves.map((lane, i) => createHeron(rift.x, rift.z, 1.1 + i * 2.35, lane, Infinity)),
 	]
 }
 
@@ -84,7 +85,11 @@ function world(bird, p) {
 // occupied; the next opening is timed from actual entry, never the due time.
 function reinforce(birds, t, player, emit) {
 	const i = birds.findIndex((b) => b.enterAt === Infinity)
-	if (i < 0 || birds.filter((b) => b.downAt !== null).length <= i - patrol.length) return
+	if (
+		i < 0 ||
+		birds.filter((b) => b.lane !== null && b.downAt !== null).length <= i - patrol.length
+	)
+		return
 	const next = birds[i]
 	if (next.openAt === Infinity) {
 		if (i > patrol.length && t < birds[i - 1].enterAt + 1.05) return
@@ -109,7 +114,8 @@ function reinforce(birds, t, player, emit) {
 // planted neighbour will skirt its flank instead of walking into its back.
 function stalk(bird, birds, t, dt, player, blocked, supported) {
 	const dz = player.z - bird.z
-	const lane = Math.max(-2.65, Math.min(2.65, bird.lane + player.x * 0.22))
+	const lane =
+		bird.lane === null ? player.x : Math.max(-2.65, Math.min(2.65, bird.lane + player.x * 0.22))
 	const dx = player.x - bird.x + (lane - player.x) * ease((Math.abs(dz) - 2) / 3)
 	const step = 2.15 * dt
 	const heading = Math.atan2(dx, dz)
@@ -136,8 +142,14 @@ function stalk(bird, birds, t, dt, player, blocked, supported) {
 
 // Move on the same stone as the player, with an unobstructed strip for the bill.
 // Check the swept tip and the actual shaft even if the player dashes behind cover.
-export function stepHerons(birds, t, dt, player, { blocked, supported, touches, emit, miss }) {
-	if (birds.at(-1).enterAt === Infinity) reinforce(birds, t, player, emit)
+export function stepHerons(
+	birds,
+	t,
+	dt,
+	player,
+	{ blocked, supported, touches, emit, miss, chase, walkBlocked },
+) {
+	if (birds[flockSize - 1]?.enterAt === Infinity) reinforce(birds, t, player, emit)
 	const ready = !birds.some((b) => b.attackAt !== null && t - b.attackAt < 1.05)
 	let attacker, aim
 	for (const bird of birds) {
@@ -163,11 +175,19 @@ export function stepHerons(birds, t, dt, player, { blocked, supported, touches, 
 		const d = Math.hypot(dx, dz)
 		if (d < 0.001) continue
 		bird.yaw = Math.atan2(dx, dz)
-		if (d > 3.8) {
-			stalk(bird, birds, t, dt, player, blocked, supported)
+		// A zone bird has no causeway lane. Follow the same corners as the pack,
+		// but only the bill, not the whole bird, has to fit to strike.
+		const free = bird.lane === null
+		if (d > 3.8 || (free && blocked(bird, { ...player, y: 0 }, 0.12))) {
+			const goal = free ? chase(bird, player) : player
+			if (goal) stalk(bird, birds, t, dt, goal, free ? walkBlocked : blocked, supported)
 			continue
 		}
-		if (!ready || t < bird.enterAt + 0.5 || (attacker && attacker.lastAttack <= bird.lastAttack))
+		if (
+			!ready ||
+			t < (bird.readyAt ?? bird.enterAt + 0.5) ||
+			(attacker && attacker.lastAttack <= bird.lastAttack)
+		)
 			continue
 		const reach = Math.max(1.15, d)
 		const target = world(bird, { x: 0, y: 0.03, z: reach })
@@ -218,7 +238,7 @@ export function heronHit(bird, t, a, b, radius) {
 			y: a.y + (b.y - a.y) * time - normal.y * radius,
 			z: a.z + (b.z - a.z) * time - normal.z * radius,
 		}
-		hit = { time, point, normal, precision, bird }
+		hit = { time, point, normal, precision, foe: bird }
 	}
 	part(pose.head, heronHeadRadius, heronHeadRadius, heronHeadRadius, true)
 	part(pose.body, 0.5, 0.42, 0.69, pose.stuck === 1)

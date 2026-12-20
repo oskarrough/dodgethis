@@ -3,26 +3,59 @@ import { keyCapHtml } from '../../../core/keycap.js'
 import { tune } from '../tune.js'
 import { hasCourtyard, wallFinish } from './courtyard.js'
 import { createHerons, rift } from './heron.js'
-import { snapperRadius } from './snapper.js'
-import { fitsTower, footprint as presetRadius } from './jars-sim.js'
+import { fitsTower, footprint as presetRadius, walkers } from './jars-sim.js'
 import T from './jars-tune.js'
 import { clayColors } from './tower-light.js'
 import './jars-editor.css'
 
 const presets = T.jars.map((j) => j.preset)
+const zonePresets = [...presets, ...Object.keys(walkers)]
 const finishes = Object.keys(clayColors)
-const names = {
-	big: 'Big',
-	tall: 'Tall',
-	small: 'Puffer',
-	snapper: 'Snapper',
-	wall: 'Wall',
-	zone: 'Zone',
-	kappa: 'Start',
+// Everything the editor decides per kind: its name, the draft list it lives in, which
+// court offers its tool and the piece a fresh placement starts from. Order is palette order.
+const jar = (preset) => () => ({ preset, fireAt: 0.75 })
+const kinds = {
+	big: { name: 'Big', label: 'Big jar', list: 'jars', tool: 'both', fresh: jar('big') },
+	tall: { name: 'Tall', label: 'Tall jar', list: 'jars', tool: 'both', fresh: jar('tall') },
+	small: { name: 'Puffer', list: 'jars', tool: 'both', fresh: jar('small') },
+	snapper: {
+		name: 'Snapper',
+		list: 'snappers',
+		tool: 'mesa',
+		fresh: () => ({ preset: 'snapper' }),
+	},
+	heron: { name: 'Heron' }, // Only arrives from zones.
+	wall: {
+		name: 'Wall',
+		list: 'boxes',
+		tool: 'mesa',
+		fresh: () => ({ halfX: 2, halfZ: 0.5, height: 2.5 }),
+	},
+	zone: {
+		name: 'Zone',
+		list: 'zones',
+		tool: 'both',
+		fresh: (tower) => ({
+			r: tower ? 1.5 : 2.5,
+			preset: 'big',
+			firstAt: 0.5,
+			shotDelay: T.zoneShotDelay,
+			interval: 2,
+			count: 3,
+			waitForDefeat: false,
+		}),
+	},
+	kappa: { name: 'Start', tool: 'tower' }, // Moves draft.spawn.
 }
-const firstPiece = (d) => d.jars[0] ?? d.snappers?.[0] ?? d.zones?.[0]
+// The lists that hold enemies, in the order the editor looks for a first piece.
+const enemyLists = ['jars', 'snappers', 'zones']
+const enemies = (d) => enemyLists.flatMap((key) => d[key] ?? [])
+const firstPiece = (d) => enemies(d)[0]
 const kindOf = (p) => (p.r ? 'zone' : (p.preset ?? 'wall'))
-const labelOf = (kind) => names[kind] + (kind === 'big' || kind === 'tall' ? ' jar' : '')
+const labelOf = (kind) => kinds[kind].label ?? kinds[kind].name
+// A zone's limits, shared by the importer, the inspector and the radius handle.
+const zoneMin = { r: 1.5, count: 1, firstAt: 0, shotDelay: 0, interval: 0.1 }
+const zoneMaxCount = 12
 const total = (list) => list.reduce((n, p) => n + (p.count ?? (p.preset ? 1 : 0)), 0)
 const limit = 'Use up to 40 enemies, including those from zones.'
 const snap = (n) => Math.round(n * 4) / 4
@@ -62,16 +95,14 @@ const json = (draft) =>
 		],
 		2,
 	)
+// Jars come straight after the spawn: the plan indexes preview jars by position.
 const pieces = (draft) => [
 	draft.spawn,
-	...draft.jars,
-	...(draft.snappers ?? []),
-	...draft.boxes,
-	...(draft.zones ?? []),
+	...['jars', 'snappers', 'boxes', 'zones'].flatMap((key) => draft[key] ?? []),
 ]
 function footprint(p) {
 	if (p.halfX || p.r) return p
-	if (p.preset === 'snapper') return { ...p, r: snapperRadius }
+	if (walkers[p.preset]) return { ...p, r: walkers[p.preset].r }
 	return { ...p, r: p.preset ? presetRadius(T.jars[presets.indexOf(p.preset)]) : T.radius }
 }
 
@@ -93,6 +124,8 @@ const near = (a, b) => Math.abs(a - b) < 1e-5
 const atHeight = (p, y) => near(p.y ?? 0, y)
 function placement(p, others, tower) {
 	const shape = footprint(p)
+	if (walkers[p.preset] && (p.y ?? 0) !== 0)
+		return 'Snappers and herons need level ground on the lowest floor.'
 	if (tower) {
 		if (!tower.floors.some((y) => atHeight(p, y)) || !fitsTower(tower, p))
 			return 'Find clear, level stone on this floor.'
@@ -182,21 +215,22 @@ function readDraft(text, obstacles, tower) {
 				waitForDefeat,
 				...p
 			}) => {
-				if (!Number.isFinite(shotDelay) || shotDelay < 0)
-					throw Error('First shot must be 0 s or more after spawning.')
+				const m = zoneMin
+				if (!Number.isFinite(shotDelay) || shotDelay < m.shotDelay)
+					throw Error(`Allow ${m.shotDelay} s or more before the first attack.`)
 				if (
-					!presets.includes(preset) ||
+					!zonePresets.includes(preset) ||
 					![r, firstAt, interval].every(Number.isFinite) ||
-					r < 1.5 ||
-					firstAt < 0 ||
-					interval < 0.1 ||
+					r < m.r ||
+					firstAt < m.firstAt ||
+					interval < m.interval ||
 					!Number.isInteger(count) ||
-					count < 1 ||
-					count > 12 ||
+					count < m.count ||
+					count > zoneMaxCount ||
 					typeof waitForDefeat !== 'boolean'
 				)
 					throw Error(
-						'Each zone needs an enemy, radius ≥ 1.5 m, start ≥ 0 s, interval ≥ 0.1 s, count 1–12 and a wait setting.',
+						`Each zone needs an enemy, radius ≥ ${m.r} m, start ≥ ${m.firstAt} s, interval ≥ ${m.interval} s, count ${m.count}–${zoneMaxCount} and a wait setting.`,
 					)
 				return { ...point(p), r, preset, firstAt, shotDelay, interval, count, waitForDefeat }
 			},
@@ -309,7 +343,8 @@ export function openJarEditor({
 	root.setAttribute('aria-label', 'Encounter editor')
 	root.innerHTML = `
 		<header><label class="je-title"><input aria-label="Encounter title" spellcheck="false"></label>
-			<button data-act="undo" disabled title="Undo (Ctrl Z)">Undo</button>
+			<button data-act="undo" disabled aria-keyshortcuts="Control+Z Meta+Z" title="Undo (Ctrl/⌘ Z)">Undo</button>
+			<button data-act="redo" disabled aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" title="Redo (Ctrl/⌘ Shift Z or Ctrl Y)">Redo</button>
 			<button data-act="play">Play ${keyCapHtml('E')}</button></header>
 		<div class="je-map">
 			<svg class="je-plan" aria-label="Court plan" tabindex="0">
@@ -325,11 +360,11 @@ export function openJarEditor({
 		</div>
 		<aside>
 			${tower ? `<div class="je-floors"><button data-act="down" aria-label="Floor below">↓</button><select aria-label="Floor">${tower.floors.map((y, i) => `<option value="${y}">Floor ${i + 1} · ${Number(y.toFixed(2))} m</option>`).join('')}</select><button data-act="up" aria-label="Floor above">↑</button></div>` : ''}
-			<section class="je-tools">${Object.keys(names)
-				.filter((k) => (tower ? k !== 'wall' && k !== 'snapper' : k !== 'kappa'))
+			<section class="je-tools">${Object.keys(kinds)
+				.filter((k) => [tower ? 'tower' : 'mesa', 'both'].includes(kinds[k].tool))
 				.map(
 					(kind) =>
-						`<button data-tool="${kind}" title="Place ${labelOf(kind).toLowerCase()}"><svg viewBox="-1.25 -1.25 2.5 2.5" stroke="currentColor" stroke-width=".1">${stamp(kind)}</svg>${names[kind]}</button>`,
+						`<button data-tool="${kind}" title="Place ${labelOf(kind).toLowerCase()}"><svg viewBox="-1.25 -1.25 2.5 2.5" stroke="currentColor" stroke-width=".1">${stamp(kind)}</svg>${kinds[kind].name}</button>`,
 				)
 				.join('')}</section>
 			<section class="je-selection"></section>
@@ -358,6 +393,7 @@ export function openJarEditor({
 	const panel = find('.je-json')
 	const text = find('textarea')
 	const history = []
+	const future = []
 	let draft = encounter.zones
 		? {
 				...encounter,
@@ -371,10 +407,7 @@ export function openJarEditor({
 		!tower ||
 		(p.y >= floor - 1e-5 &&
 			p.y < (tower.floors[tower.floors.indexOf(floor) + 1] ?? Infinity) - 1e-5)
-	const pick = () =>
-		draft.jars.find(visible) ??
-		draft.zones?.find(visible) ??
-		(visible(draft.spawn) ? draft.spawn : null)
+	const pick = () => enemies(draft).find(visible) ?? (visible(draft.spawn) ? draft.spawn : null)
 	let selected = tower ? pick() : firstPiece(draft)
 	let tool, drag, ghost, timer, frames, zoom, cx, cz, unit
 
@@ -459,9 +492,9 @@ export function openJarEditor({
 		if (!zone) return
 		const actual = arrivals.get(draft.zones.indexOf(zone)) ?? []
 		// Reserve a numbered button for every due time, even where ticks would overlap.
-		const count = zone.waitForDefeat ? 1 : Math.min(zone.count, 12)
+		const count = zone.waitForDefeat ? Math.max(1, actual.length) : zone.count
 		for (let i = 0; i < count; i++) {
-			const due = zone.firstAt + zone.interval * i
+			const due = zone.waitForDefeat && i ? actual[i] : zone.firstAt + zone.interval * i
 			const n = i + 1
 			const beyond = due > end + 1e-8
 			const button = document.createElement('button')
@@ -488,7 +521,7 @@ export function openJarEditor({
 		for (const m of marks) m.button.setAttribute('aria-pressed', m === active)
 		const status = (active ?? marks[0]).status
 		const note =
-			zone.waitForDefeat && zone.count > 1
+			zone.waitForDefeat && zone.count > marks.length
 				? ' · Next after defeat'
 				: marks.at(-1).button.disabled && active
 					? ` · Preview ends at ${seconds(frames.at(-1).t)}`
@@ -506,10 +539,8 @@ export function openJarEditor({
 			? `First hit ${seconds(hit.t)}`
 			: `Clear to ${seconds(last.t)}`
 		arrivals = new Map()
-		let seen = draft.jars.length
 		for (const frame of frames) {
-			while (seen < frame.jars.length) {
-				const { zoneIndex } = frame.jars[seen++]
+			for (const { zoneIndex } of frame.arrivals) {
 				if (!arrivals.has(zoneIndex)) arrivals.set(zoneIndex, [])
 				arrivals.get(zoneIndex).push(frame.t)
 			}
@@ -554,7 +585,7 @@ export function openJarEditor({
 		if (p.r)
 			return `<g data-piece="${index}" transform="translate(${p.x} ${p.z})">
 			<circle r="${p.r}" fill="#67b6a4" fill-opacity="${focus ? 0.4 : 0.22}" stroke="currentColor" stroke-width="${(focus ? 3 : 2) / unit}" stroke-dasharray=".35 .18"/>
-			<text text-anchor="middle" y="${-p.r - 7 / unit}" font-size="${clamp(unit * 0.6, 14, 20) / unit}">${names[p.preset]} × ${p.count} · ${seconds(p.firstAt)}</text>
+			<text text-anchor="middle" y="${-p.r - 7 / unit}" font-size="${clamp(unit * 0.6, 14, 20) / unit}">${kinds[p.preset].name} × ${p.count} · ${seconds(p.firstAt)}</text>
 			${focus ? `<circle data-edge="radius" cx="${p.r}" r="${handle}" fill="var(--ui-cream)" stroke="currentColor" stroke-width="${2 / unit}" style="cursor:ew-resize"/>` : ''}</g>`
 		const wall = p.halfX !== undefined
 		const edges =
@@ -596,15 +627,21 @@ export function openJarEditor({
 			if (!visible(p) || (ghost && !tool && p === selected)) return ''
 			let at = p
 			if (!moving && p.fireAt !== undefined) at = frame.jars[i - 1]
-			if (!moving && p.preset === 'snapper') at = frame.snappers[draft.snappers.indexOf(p)]
+			if (!moving && !p.r && p.preset === 'snapper') at = frame.snappers[draft.snappers.indexOf(p)]
 			if (at.alive === false) return ''
 			return marker(p, i, at, p === selected)
 		}
 		const birds = (moving ? frames[0] : frame).herons
+		const spawned = [
+			...frame.jars.slice(draft.jars.length),
+			...(frame.snappers
+				?.slice(draft.snappers?.length ?? 0)
+				.map((s) => ({ ...s, preset: 'snapper' })) ?? []),
+		]
 		const patrol =
 			birds && floor === 0
 				? `<g pointer-events="none" stroke="currentColor" stroke-width=".07">
-			<ellipse cx="${rift.x}" cy="${rift.z}" rx=".86" ry=".22" fill="#f0ab38"><title>Heron rift</title></ellipse>
+			${tower?.herons ? `<ellipse cx="${rift.x}" cy="${rift.z}" rx=".86" ry=".22" fill="#f0ab38"><title>Heron rift</title></ellipse>` : ''}
 			${birds
 				.map(
 					(
@@ -619,8 +656,7 @@ export function openJarEditor({
 			list.map(part).join('') +
 			(moving
 				? ''
-				: frame.jars
-						.slice(draft.jars.length)
+				: spawned
 						.filter((j) => j.alive && visible(j))
 						.map(
 							(j) =>
@@ -664,20 +700,19 @@ export function openJarEditor({
 			panel.innerHTML = '<h2>Kappa</h2>'
 			return
 		}
-		const last =
-			!wall && draft.jars.length + (draft.zones?.length ?? 0) + (draft.snappers?.length ?? 0) === 1
+		const last = !wall && enemies(draft).length === 1
 		const finish =
 			wall && courtyard
 				? `<label>Finish<select data-field="finish"><option value="">Auto</option>${finishes.map((key) => `<option value="${key}" ${key === p.finish ? 'selected' : ''}>${key[0].toUpperCase() + key.slice(1)}</option>`).join('')}</select></label>`
 				: ''
 		const settings = p.r
 			? `
-			<label>Enemy<select data-field="preset">${presets.map((k) => `<option value="${k}" ${p.preset === k ? 'selected' : ''}>${names[k]}</option>`).join('')}</select></label>
-			${field('Radius', 'r', 1.5, 0.25, 'm')}
-			${field('Count', 'count', 1, 1, '')}
-			${field('First spawn', 'firstAt', 0, 0.1, 's')}
-			${field('First shot', 'shotDelay', 0, 0.01, 's')}
-			${field('Interval', 'interval', 0.1, 0.1, 's')}
+			<label>Enemy<select data-field="preset">${zonePresets.map((k) => `<option value="${k}" ${p.preset === k ? 'selected' : ''}>${kinds[k].name}</option>`).join('')}</select></label>
+			${field('Radius', 'r', zoneMin.r, 0.25, 'm')}
+			${field('Count', 'count', zoneMin.count, 1, '')}
+			${field('First spawn', 'firstAt', zoneMin.firstAt, 0.1, 's')}
+			${field(walkers[p.preset] ? 'May attack' : 'First shot', 'shotDelay', zoneMin.shotDelay, 0.01, 's')}
+			${field('Interval', 'interval', zoneMin.interval, 0.1, 's')}
 			<label class="je-wait" title="Start the interval when the previous enemy from this zone falls."><input type="checkbox" data-field="waitForDefeat" ${p.waitForDefeat ? 'checked' : ''}>Wait for defeat</label>`
 			: wall
 				? field('Width', 'halfX', 0.25, 0.25, 'm') +
@@ -688,25 +723,48 @@ export function openJarEditor({
 					? ''
 					: field('First shot', 'fireAt', 0, 0.01, 's')
 		panel.innerHTML = `<h2>${p.r ? 'Spawn zone' : labelOf(kindOf(p))}</h2>${settings}
-			<div class="je-actions">${wall ? '<button data-act="turn">Rotate</button>' : ''}<button data-act="duplicate">Duplicate</button><button data-act="delete" ${last ? 'disabled' : ''}>Delete</button></div>`
+			<div class="je-actions">${wall ? '<button data-act="turn">Rotate</button>' : ''}
+				<button data-act="duplicate" aria-label="Duplicate" title="Duplicate (Ctrl/⌘ D)" aria-keyshortcuts="Control+D Meta+D">
+					<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 16H3L3.4 3 16 2.7V6"/><path d="M8 8.5 21 8 20.7 21 8 21.3Z"/></svg>
+				</button>
+				<button data-act="delete" aria-label="Delete" title="${last ? 'Keep at least one enemy or zone.' : 'Delete (Del or Backspace)'}" aria-keyshortcuts="Delete Backspace" ${last ? 'disabled' : ''}>
+					<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6.4 21 6M9 6V3h6v3M5.5 6.4 7 21l10-.2 1.5-14.7M10 10l.4 7M14 10l-.4 7"/></svg>
+				</button>
+			</div>`
 		if (p.r) {
-			panel.querySelector('[data-field=count]').max = 12
-			panel.querySelector('[data-field=shotDelay]').title = 'Seconds after each enemy appears.'
+			panel.querySelector('[data-field=count]').max = zoneMaxCount
+			panel.querySelector('[data-field=shotDelay]').title = walkers[p.preset]
+				? 'Seconds before the first attack. The chase begins at once.'
+				: 'Seconds after each enemy appears.'
 		}
 	}
 	function refresh(keepFields = false) {
 		tool = drag = ghost = null
 		title.value = draft.title
 		find('[data-act=undo]').disabled = !history.length
+		find('[data-act=redo]').disabled = !future.length
 		if (!keepFields) inspect()
 		rehearse()
 		draw()
 	}
 	function commit(next, focus, keepFields) {
+		future.length = 0
 		history.push({ draft, floor, selected })
 		draft = next
 		selected = focus
 		refresh(keepFields)
+	}
+	function recall(from, to) {
+		if (!from.length) return
+		to.push({ draft, floor, selected })
+		const previous = from.pop()
+		const changed = previous.floor !== floor
+		draft = previous.draft
+		floor = previous.floor
+		selected = previous.selected
+		refresh()
+		if (changed) fit()
+		board.focus()
 	}
 	function blocked(p) {
 		const replaced = tool?.kind === 'kappa' ? draft.spawn : tool ? null : selected
@@ -725,14 +783,7 @@ export function openJarEditor({
 		const next = { ...draft }
 		if (tool?.kind === 'kappa' || (selected === draft.spawn && !tool)) next.spawn = p
 		else {
-			const part = tool?.piece ?? selected
-			const key = part.r
-				? 'zones'
-				: part.preset === 'snapper'
-					? 'snappers'
-					: part.preset
-						? 'jars'
-						: 'boxes'
+			const key = kinds[kindOf(tool?.piece ?? selected)].list
 			next[key] = draft[key]?.slice() ?? []
 			if (tool) next[key].push(p)
 			else next[key].splice(next[key].indexOf(selected), 1, ...(p ? [p] : []))
@@ -818,7 +869,7 @@ export function openJarEditor({
 		} else if (drag.edge === 'radius') {
 			ghost = {
 				...selected,
-				r: Math.max(1.5, snap(Math.hypot(at.x - selected.x, at.z - selected.z))),
+				r: Math.max(zoneMin.r, snap(Math.hypot(at.x - selected.x, at.z - selected.z))),
 			}
 		} else if (drag.edge) {
 			const [x, z] = drag.edge.split(',').map(Number)
@@ -863,11 +914,17 @@ export function openJarEditor({
 			else delete wall.finish
 			return edit(wall, true)
 		}
-		if (key === 'preset') return edit({ ...selected, preset: e.target.value }, true)
+		if (key === 'preset') {
+			edit({ ...selected, preset: e.target.value })
+			return board.focus()
+		}
 		if (key === 'waitForDefeat') return edit({ ...selected, waitForDefeat: e.target.checked }, true)
 		const value = e.target.valueAsNumber
-		if (key === 'count' && (!Number.isInteger(value) || value < 1 || value > 12)) {
-			say('Use 1 to 12 enemies.')
+		if (
+			key === 'count' &&
+			(!Number.isInteger(value) || value < zoneMin.count || value > zoneMaxCount)
+		) {
+			say(`Use ${zoneMin.count} to ${zoneMaxCount} enemies.`)
 			return inspect()
 		}
 		if (!Number.isFinite(value) || value < Number(e.target.min)) {
@@ -916,17 +973,8 @@ export function openJarEditor({
 		up: () => changeFloor(tower.floors.indexOf(floor) + 1),
 		down: () => changeFloor(tower.floors.indexOf(floor) - 1),
 		play,
-		undo() {
-			if (history.length) {
-				const previous = history.pop()
-				const changed = previous.floor !== floor
-				draft = previous.draft
-				floor = previous.floor
-				selected = previous.selected
-				refresh()
-				if (changed) fit()
-			}
-		},
+		undo: () => recall(history, future),
+		redo: () => recall(future, history),
 		fit,
 		in: () => magnify(1.35),
 		out: () => magnify(1 / 1.35),
@@ -954,24 +1002,7 @@ export function openJarEditor({
 		const { act, tool: kind } = b.dataset
 		if (act) return actions[act]()
 		if (kind === 'kappa') return arm(tool?.kind === kind ? null : kind, draft.spawn)
-		arm(
-			tool?.kind === kind ? null : kind,
-			kind === 'zone'
-				? {
-						r: tower ? 1.5 : 2.5,
-						preset: 'big',
-						firstAt: 0.5,
-						shotDelay: T.zoneShotDelay,
-						interval: 2,
-						count: 3,
-						waitForDefeat: false,
-					}
-				: kind === 'wall'
-					? { halfX: 2, halfZ: 0.5, height: 2.5 }
-					: kind === 'snapper'
-						? { preset: kind }
-						: { preset: kind, fireAt: 0.75 },
-		)
+		arm(tool?.kind === kind ? null : kind, kinds[kind].fresh(tower))
 	}
 	root.oncancel = (e) => {
 		if (e.target !== root) return
@@ -984,24 +1015,38 @@ export function openJarEditor({
 		e.stopPropagation()
 		if (e.key === 'Escape' && e.repeat) return e.preventDefault()
 		if (panel.open || e.isComposing || drag) return
-		if (e.target.closest?.('input:not([type=range]), textarea, select, [contenteditable]')) {
+		if (
+			e.target.closest?.(
+				'input:not([type=range], [type=checkbox]), textarea, select, [contenteditable]',
+			)
+		) {
 			if (e.key === 'Enter') {
 				e.preventDefault()
 				board.focus()
 			}
 			return
 		}
-		if (e.repeat || e.altKey) return
+		if (e.altKey) return
+		let action
+		const pressed = e.key?.toLowerCase() || e.code.replace(/^Key/, '').toLowerCase()
 		if (e.ctrlKey || e.metaKey) {
-			if (e.code === 'KeyZ') {
-				e.preventDefault()
-				actions.undo()
-			}
-		} else if (e.code === 'KeyE') {
-			e.preventDefault()
-			actions.play()
-		} else if (e.code === 'Delete' && !tool && selected && find('[data-act=delete]:enabled'))
-			actions.delete()
+			if (pressed === 'z') action = e.shiftKey ? 'redo' : 'undo'
+			else if (e.ctrlKey && pressed === 'y') action = 'redo'
+			else if (!e.shiftKey && pressed === 'd') action = 'duplicate'
+		} else if (e.code === 'KeyE') action = 'play'
+		else if (
+			['del', 'delete', 'backspace'].includes(pressed) ||
+			e.code === 'Delete' ||
+			e.code === 'Backspace'
+		)
+			action = 'delete'
+		if (!action) return
+		e.preventDefault()
+		if (e.repeat) return
+		// Use the very same guards as the buttons, including Start and the last enemy.
+		const button = find(`[data-act="${action}"]`)
+		if (button?.disabled && action === 'delete') say(button.title)
+		else button?.click()
 	}
 	document.body.append(root)
 	root.showModal()

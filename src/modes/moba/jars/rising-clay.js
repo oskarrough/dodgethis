@@ -115,7 +115,7 @@ export function createRisingClay(root, zones, own, geometry, material) {
 		if (frame.landings) {
 			for (const { fact: hit, progress: t } of frame.landings) {
 				for (let j = 0; j < 9; j++) {
-					const a = j * 2.39 + hit.jar
+					const a = j * 2.39 + (hit.jar ?? hit.zoneIndex)
 					const r = 0.72 + 0.11 * (j % 4) + t * (0.68 + 0.23 * (j % 5))
 					const h = (1 - t) * (0.13 + 0.09 * (j % 3) + t * (1.55 + 0.79 * (j % 3)))
 					flake(

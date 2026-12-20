@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
 import { glowMaterial } from '../effects.js'
 import { heronFigure } from './heron-figure.js'
-import { flockSize, heronPose, rift } from './heron.js'
+import { heronPose, rift } from './heron.js'
 
 // A narrow amber slit, distinct from the round, traversable campaign gate.
 export function createFlock(root, own, shots) {
@@ -19,14 +19,14 @@ export function createFlock(root, own, shots) {
 	layer(new THREE.CircleGeometry(1, 40), '#321832', 0.88)
 	layer(new THREE.RingGeometry(0.94, 1.03, 40), '#ffad37', 1).renderOrder = 2
 	layer(new THREE.RingGeometry(0.99, 1.01, 40), '#fff4bd', 1).renderOrder = 3
-	const flock = Array.from({ length: flockSize }, (_, i) => {
-		const figure = heronFigure(i)
-		root.add(figure.root)
-		const highlight = shots?.highlight(figure.root, 'heron')
-		return { figure, highlight }
-	})
+	const flock = []
 	return {
 		draw({ herons, t }) {
+			while (flock.length < (herons?.length ?? 0)) {
+				const figure = heronFigure(flock.length)
+				root.add(figure.root)
+				flock.push({ figure, highlight: shots?.highlight(figure.root, 'heron') })
+			}
 			let open = 0
 			for (const bird of herons ?? []) {
 				if (t < bird.openAt || t >= bird.enterAt + 0.8) continue

@@ -1,7 +1,15 @@
 import { sweepObstacles } from '../obstacles.js'
 import T from './jars-tune.js'
-import { createHerons, heronHit, stepHerons } from './heron.js'
-import { createSnappers, snapperPose, snapperRadius, teeth, toothRadius } from './snapper.js'
+import { createHeron, createHerons, heronHit, stepHerons } from './heron.js'
+import {
+	createSnappers,
+	pursuit,
+	snapperHeight,
+	snapperPose,
+	snapperRadius,
+	teeth,
+	toothRadius,
+} from './snapper.js'
 
 // The jar court's rules, free of three and the DOM: Kappa, the jars and the balls between them.
 // `step(dt, input)` runs `dt` seconds of world time; the mode decides how much time the frame earns.
@@ -41,6 +49,12 @@ export function pufferPose(windup) {
 	return { puff, center, radius, lipY: center + 0.12, lipZ: radius + 0.06 }
 }
 
+// Only these enemies need a continuous walk at ground level. Allow room for
+// the highest point of a hop or a raised head, even under an arch.
+export const walkers = {
+	snapper: { r: snapperRadius, height: snapperHeight },
+	heron: { r: 0.69, height: 3.2 },
+}
 const full = pufferPose(-0.001)
 const clearance = (spec) => (spec.id === 'puffer' ? full.center + full.radius : spec.mouth)
 export const footprint = (spec) => (spec.id === 'puffer' ? full.radius : T.jarRadius * spec.scale)
@@ -84,10 +98,11 @@ export function freeplay() {
 export function fitsTower(tower, point) {
 	const { x, y = 0, z, preset } = point
 	const spec = T.jars.find((j) => j.preset === preset)
-	const radius = point.r ?? (spec ? footprint(spec) : T.radius)
+	if (walkers[preset] && y !== 0) return false
+	const radius = point.r ?? walkers[preset]?.r ?? (spec ? footprint(spec) : T.radius)
 	const profile = spec && T.profiles[spec.id]
 	const foot = point.r ?? (profile ? profile[1][0] * spec.scale : radius)
-	const top = y + (spec ? clearance(spec) : T.height)
+	const top = y + (spec ? clearance(spec) : (walkers[preset]?.height ?? T.height))
 	for (const o of tower.stonework) {
 		if (o.height <= y + 1e-5 || o.bottom >= top - 1e-5) continue
 		const dx = Math.max(0, Math.abs(x - o.x) - o.halfX)
@@ -117,24 +132,27 @@ export function previewEncounter(draft, obstacles, onFloor) {
 	}
 	const ticks = Math.ceil(Math.min(90, horizon) * 30) * 4
 	for (let tick = 0; tick <= ticks; tick++) {
-		const count = sim.jars.length
+		const start = tick ? sim.facts.length : 0
 		if (tick) sim.step(1 / 120, idle)
+		const arrivals =
+			sim.facts.length > start ? sim.facts.slice(start).filter((f) => f.kind === 'arrive') : []
 		const hit =
 			sim.firstHit === sim.t || (sim.over === 'lost' && sim.facts.some((f) => f.kind === 'knock'))
-		if (tick % 4 === 0 || sim.over || hit || count !== sim.jars.length)
+		if (tick % 4 === 0 || sim.over || hit || arrivals.length)
 			frames.push({
 				t: sim.t,
+				arrivals,
 				snappers: sim.snappers?.map(({ x, z, downAt }) => ({ x, z, alive: downAt === null })),
 				herons: sim.herons
-					?.filter((b) => b.enterAt <= sim.t)
+					?.filter((b) => b.enterAt <= sim.t && b.downAt === null)
 					.map(({ x, y, z, yaw }) => ({ x, y, z, yaw })),
-				jars: sim.jars.map(({ x, base, z, alive, preset, zone }) => ({
+				jars: sim.jars.map(({ x, base, z, alive, preset, zoneIndex }) => ({
 					x,
 					y: base,
 					z,
 					alive,
 					preset,
-					zoneIndex: zone?.index,
+					zoneIndex,
 				})),
 				balls: sim.balls.map(({ x, y, z, id }) => ({ x, y, z, id })),
 				hit,
@@ -203,9 +221,11 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		}
 	}
 	const jars = encounter.jars.map(makeJar)
-	const herons = encounter.herons ? createHerons() : undefined
+	const rings = encounter.zones ?? []
+	const hasZone = (preset) => rings.some((z) => z.preset === preset)
+	const herons = encounter.herons ? createHerons() : hasZone('heron') ? [] : undefined
 	const copy = (actors) => actors?.map((actor) => ({ ...actor }))
-	const zones = (range ? [] : (encounter.zones ?? [])).map((zone, i) => ({
+	const zones = (range ? [] : rings).map((zone, i) => ({
 		...zone,
 		index: i,
 		next: zone.firstAt,
@@ -216,17 +236,30 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 	const facts = []
 	let nextId = 1
 	const fact = (kind, data = {}) => facts.push({ kind, t: sim.t, ...data })
-	const pack = encounter.snappers?.length
-		? createSnappers(encounter.snappers, player, obstacles, jars, {
-				emit: fact,
-				touches: playerContact,
-				checkWin,
-				miss() {
-					if (!jars.some((j) => j.alive)) chip()
-				},
-			})
-		: null
+	// Do not turn a bridge overhead into a wall across the approach below.
+	const walls = (kind) =>
+		tower ? obstacles.filter((o) => o.bottom < walkers[kind].height && o.height > 0) : obstacles
+	const pack =
+		encounter.snappers?.length || hasZone('snapper')
+			? createSnappers(encounter.snappers ?? [], player, walls('snapper'), jars, {
+					emit: fact,
+					touches: playerContact,
+					supported: onFloor,
+					defeat,
+					miss() {
+						if (!jars.some((j) => j.alive)) chip()
+					},
+				})
+			: null
 	const snappers = pack?.snappers
+	// Walking enemy groups with their walker sizes. A reserve heron still to enter
+	// counts as standing for the win but has no body to meet yet.
+	const foes = [
+		[walkers.snapper, snappers],
+		[walkers.heron, herons],
+	].filter(([, actors]) => actors)
+	const standing = (foe) => foe.downAt === null
+	const present = (foe) => standing(foe) && (foe.enterAt ?? 0) <= sim.t
 	const sim = { t: 0, player, jars, herons, snappers, balls, facts, over: null }
 
 	function windupAt(jar) {
@@ -472,7 +505,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 				const pose = snapperPose(snapper, sim.t)
 				const body = { x: snapper.x, y: pose.center, z: snapper.z }
 				const touch = roundHit(a, b, radius, [body, 0.65], [teeth(snapper, pose), toothRadius])
-				if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, snapper }
+				if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, foe: snapper }
 			}
 		if (herons)
 			for (const bird of herons) {
@@ -682,10 +715,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 
 	function slideJars(p) {
 		if (herons && p.y < 1.9)
-			for (const bird of herons) {
-				if (bird.enterAt <= sim.t && bird.downAt === null)
-					slide(p, { x: bird.x, z: bird.z, r: 0.55 })
-			}
+			for (const bird of herons) if (present(bird)) slide(p, { x: bird.x, z: bird.z, r: 0.55 })
 		for (const jar of jars) {
 			if (!jar.alive) continue
 			if (jar.id === 'puffer') {
@@ -814,65 +844,76 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		else if (jar.step) planHop(jar, jar.step.first)
 	}
 
-	function clearArrival(jar) {
+	function clearArrival(p, height) {
+		const { x, y, z, r } = p
+		const near = (other, radius) => Math.hypot(x - other.x, z - other.z) < r + radius
 		// Reserve Kappa's landing spot even at the crest of a jump over a small jar.
-		if (Math.hypot(jar.x - player.x, jar.z - player.z) < jar.r + T.radius + 0.35) {
+		if (near(player, T.radius + 0.35)) {
 			const ground = tower?.floor(player.x, player.y + 1e-5, player.z) ?? 0
-			if (player.y + T.height > jar.y && ground < jar.y + clearance(jar)) return false
+			if (player.y + T.height > y && ground < y + height) return false
 		}
 		for (const j of jars) {
-			if (!j.alive || j.y >= jar.y + clearance(jar) || j.y + clearance(j) <= jar.y) continue
-			if (Math.hypot(jar.x - j.x, jar.z - j.z) < jar.r + j.r) return false
+			if (!j.alive || j.y >= y + height || j.y + clearance(j) <= y) continue
+			if (near(j, j.r)) return false
 		}
-		if (
-			snappers?.some(
-				(s) => s.downAt === null && Math.hypot(s.x - jar.x, s.z - jar.z) < jar.r + snapperRadius,
-			)
-		)
-			return false
-		if (tower) return fitsTower(tower, jar)
-		if (sweepObstacles(jar, jar, jar.r, obstacles) !== null || !onFloor(jar)) return false
-		return [-1, 1].every((dx) =>
-			[-1, 1].every((dz) => onFloor({ x: jar.x + dx * jar.r, z: jar.z + dz * jar.r })),
-		)
+		for (const [walker, actors] of foes)
+			if (y < walker.height && actors.some((a) => present(a) && near(a, walker.r))) return false
+		if (tower) return fitsTower(tower, p)
+		if (sweepObstacles(p, p, r, obstacles) !== null || !onFloor(p)) return false
+		return [-1, 1].every((dx) => [-1, 1].every((dz) => onFloor({ x: x + dx * r, z: z + dz * r })))
 	}
 
-	// Pending jars have no body, target or replay index. Give each zone its own
-	// random stream so a blocked arrival cannot change the other jars' cadence.
+	function spawn({ preset, x, y = 0, z, shotDelay = T.zoneShotDelay }, zoneIndex) {
+		const readyAt = sim.t + shotDelay
+		let actor
+		if (preset === 'heron') {
+			actor = createHeron(x, z, herons.length * 2.35, null, sim.t)
+			actor.yaw = Math.atan2(player.x - x, player.z - z)
+			herons.push(actor)
+		} else if (preset === 'snapper') actor = pack.add({ x, z })
+		else {
+			actor = makeJar({ preset, x, y, z, fireAt: readyAt }, jars.length)
+			jars.push(actor)
+		}
+		if (walkers[preset]) actor.readyAt = readyAt
+		if (range) return
+		actor.zoneIndex = zoneIndex
+		fact('arrive', { zoneIndex, jar: actor.index, x, y, z })
+		// A short delay spends part of the windup offstage. Zero fires on this frame.
+		if (!walkers[preset] && actor.next <= sim.t)
+			startWindup(actor, jars.filter((j) => j.alive).length)
+	}
+
+	// Pending enemies have no body, target or replay index. Give each zone its own
+	// random stream so a blocked arrival cannot change the other zones' cadence.
 	function arrive() {
 		for (const zone of zones) {
 			if (sim.t + 1e-9 < zone.next) continue
-			const jar = makeJar(
-				{ ...zone, fireAt: sim.t + (zone.shotDelay ?? T.zoneShotDelay) },
-				jars.length,
-			)
+			const { preset } = zone
+			const walker = walkers[preset]
+			const spec = T.jars.find((j) => j.preset === preset)
+			const r = walker?.r ?? footprint(spec)
+			const height = walker?.height ?? clearance(spec)
 			const angle = zone.random() * Math.PI * 2
-			let clear = false
+			zone.next = sim.t + 0.1
 			// An even spiral from the rim in, including the centre as a fallback.
 			for (let i = 32; i >= 0; i--) {
-				const radius = (zone.r - jar.r) * Math.sqrt(i / 32)
-				jar.x = zone.x + Math.cos(angle + i * 2.4) * radius
-				jar.z = zone.z + Math.sin(angle + i * 2.4) * radius
-				if (!clearArrival(jar)) continue
-				clear = true
+				const radius = (zone.r - r) * Math.sqrt(i / 32)
+				const x = zone.x + Math.cos(angle + i * 2.4) * radius
+				const z = zone.z + Math.sin(angle + i * 2.4) * radius
+				if (!clearArrival({ x, y: zone.y ?? 0, z, r, preset }, height)) continue
+				spawn({ ...zone, x, z }, zone.index)
+				zone.remaining--
+				zone.next = zone.remaining && !zone.waitForDefeat ? sim.t + zone.interval : Infinity
 				break
 			}
-			if (!clear) {
-				zone.next = sim.t + 0.1
-				continue
-			}
-			jar.home = jar.x
-			jar.yaw = Math.atan2(player.x - jar.x, player.z - jar.z)
-			jar.zone = zone
-			jars.push(jar)
-			zone.remaining--
-			zone.next = zone.remaining && !zone.waitForDefeat ? sim.t + zone.interval : Infinity
-			fact('arrive', { jar: jar.index, x: jar.x, y: jar.base, z: jar.z })
-			// A short delay spends part of the windup offstage. Zero fires on this frame.
-			if (jar.next <= sim.t) startWindup(jar, jars.filter((j) => j.alive).length)
 		}
 	}
-	arrive()
+	// Practice keeps a stationary target at the centre, never a live wave.
+	if (range) {
+		for (const zone of rings)
+			if (walkers[zone.preset] || encounter.herons || !encounter.jars.length) spawn(zone)
+	} else arrive()
 
 	function stepJars(dt) {
 		const live = jars.filter((j) => j.alive).length
@@ -1196,22 +1237,22 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 
 	function landShot(ball, hit) {
 		if (range) return mark(ball, hit)
-		if (!hit.jar && !hit.bird && !hit.snapper) return bounceShot(ball, hit)
-		const { point: contact, precision, jar, bird, snapper } = hit
+		if (!hit.jar && !hit.foe) return bounceShot(ball, hit)
+		const { point: contact, precision, jar, foe } = hit
 		Object.assign(ball, along(contact, hit.normal, T.ballRadius))
 		ball.vx *= -0.25
 		ball.vz *= -0.25
 		ball.vy = 3
 		ball.bounced = true
-		if (bird || snapper) {
+		if (foe) {
 			fact('pop', { ball: ball.id, precision, ...contact })
-			if (bird && !precision && !bird.hurt) {
-				bird.hurt = true
+			// A body blow only staggers a foe that can be hurt; the next one drops it.
+			if (foe.hurt === false && !precision) {
+				foe.hurt = true
 				return
 			}
-			const target = bird ?? snapper
-			target.downAt = sim.t
-			checkWin()
+			foe.downAt = sim.t
+			defeat(foe)
 			return
 		}
 		if (!precision && !jar.cracked) {
@@ -1221,7 +1262,6 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		}
 		jar.alive = false
 		jar.windup = jar.id === 'puffer' ? windupAt(jar) : 0
-		if (jar.zone?.waitForDefeat && jar.zone.remaining) jar.zone.next = sim.t + jar.zone.interval
 		fact('shatter', {
 			jar: jar.index,
 			x: jar.x,
@@ -1232,12 +1272,13 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			...(jar.id === 'puffer' ? { puff: pufferPose(jar.windup).puff } : {}),
 			contact,
 		})
-		checkWin()
+		defeat(jar)
 	}
 
-	function checkWin() {
-		if (snappers?.some((s) => s.downAt === null)) return
-		if (herons?.some((bird) => bird.downAt === null)) return
+	function defeat(enemy) {
+		const zone = zones[enemy.zoneIndex]
+		if (zone?.waitForDefeat && zone.remaining) zone.next = sim.t + zone.interval
+		if (foes.some(([, actors]) => actors.some(standing))) return
 		if (jars.every((j) => !j.alive) && zones.every((z) => !z.remaining)) end('won')
 	}
 
@@ -1299,9 +1340,12 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		fact('catch', { ball: player.held, ...sim.hand() })
 	}
 
+	const birdWalls = hasZone('heron') && walls('heron')
 	const causeway = herons && {
+		chase: birdWalls && pursuit(player, birdWalls, walkers.heron.r),
+		walkBlocked: (a, b) => sweepObstacles(a, b, walkers.heron.r - 1e-5, birdWalls) !== null,
 		blocked: (a, b, radius) => obstacles.some((o) => crossing(a, b, o, radius) !== null),
-		supported: ({ x, z }) => tower.floor(x, 0.25, z) === 0,
+		supported: tower ? ({ x, z }) => tower.floor(x, 0.25, z) === 0 : onFloor,
 		touches: (a, b) => playerContact(a, b, 0.07) !== null,
 		emit: fact,
 		miss: chip,
@@ -1334,9 +1378,8 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		if (!sim.over && !range) {
 			stepJars(dt)
 			arrive()
-			const strike = herons
-				? stepHerons(herons, sim.t, dt, player, causeway)
-				: pack?.step(sim.t, dt)
+			const strike =
+				(herons && stepHerons(herons, sim.t, dt, player, causeway)) ?? pack?.step(sim.t, dt)
 			if (strike) {
 				if (previewWaves) sim.firstHit ??= sim.t
 				else {
@@ -1398,6 +1441,38 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		return cut
 	}
 
+	// A jar's stored state, in both directions. Its preset rebuilds the rest; the
+	// hop and a ball's sight are copied so a rewind never shares them with play.
+	const jarKeys = [
+		'preset',
+		'x',
+		'y',
+		'z',
+		'base',
+		'hover',
+		'home',
+		'stride',
+		'shots',
+		'opening',
+		'alive',
+		'cracked',
+		'next',
+		'windup',
+		'released',
+		'yaw',
+		'zoneIndex',
+	]
+	function storedJar(j) {
+		const s = {}
+		for (const key of jarKeys) s[key] = j[key]
+		s.hop = j.hop ? { ...j.hop } : null
+		return s
+	}
+	const copyBall = (b) => ({
+		...b,
+		sight: b.sight ? { eye: { ...b.sight.eye }, f: { ...b.sight.f }, at: b.sight.at } : undefined,
+	})
+
 	// Full reversible simulation state: foundation for branching / playable rewinding from any moment.
 	sim.snapshot = () => ({
 		t: sim.t,
@@ -1416,30 +1491,8 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 			remaining: zone.remaining,
 			rng: zone.random.state(),
 		})),
-		jars: jars.map((j) => ({
-			preset: j.preset,
-			x: j.x,
-			y: j.y,
-			z: j.z,
-			base: j.base,
-			hover: j.hover,
-			home: j.home,
-			stride: j.stride,
-			shots: j.shots,
-			opening: j.opening,
-			alive: j.alive,
-			cracked: j.cracked,
-			next: j.next,
-			windup: j.windup,
-			released: j.released,
-			yaw: j.yaw,
-			zoneIndex: j.zone ? j.zone.index : -1,
-			hop: j.hop ? { ...j.hop } : null,
-		})),
-		balls: balls.map((b) => ({
-			...b,
-			sight: b.sight ? { eye: { ...b.sight.eye }, f: { ...b.sight.f }, at: b.sight.at } : undefined,
-		})),
+		jars: jars.map(storedJar),
+		balls: balls.map(copyBall),
 	})
 
 	sim.restore = (snap) => {
@@ -1451,8 +1504,8 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		random.restore(snap.rng)
 		Object.assign(track, snap.track)
 		Object.assign(player, snap.player)
-		herons?.forEach((bird, i) => Object.assign(bird, snap.herons[i]))
-		snappers?.forEach((s, i) => Object.assign(s, snap.snappers[i]))
+		herons?.splice(0, herons.length, ...copy(snap.herons))
+		snappers?.splice(0, snappers.length, ...copy(snap.snappers))
 		for (let i = 0; i < zones.length; i++) {
 			zones[i].next = snap.zones[i].next
 			zones[i].remaining = snap.zones[i].remaining
@@ -1465,33 +1518,10 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 				{ preset: s.preset, x: s.x, y: s.base, z: s.z, fireAt: 0, opening: s.opening },
 				i,
 			)
-			Object.assign(jar, {
-				x: s.x,
-				y: s.y,
-				base: s.base,
-				hover: s.hover,
-				home: s.home,
-				stride: s.stride,
-				shots: s.shots,
-				alive: s.alive,
-				cracked: s.cracked,
-				next: s.next,
-				windup: s.windup,
-				released: s.released,
-				yaw: s.yaw,
-				zone: s.zoneIndex >= 0 ? zones[s.zoneIndex] : undefined,
-				hop: s.hop ? { ...s.hop } : null,
-			})
-			jars.push(jar)
+			jars.push(Object.assign(jar, storedJar(s)))
 		}
 		balls.length = 0
-		for (const b of snap.balls)
-			balls.push({
-				...b,
-				sight: b.sight
-					? { eye: { ...b.sight.eye }, f: { ...b.sight.f }, at: b.sight.at }
-					: undefined,
-			})
+		for (const b of snap.balls) balls.push(copyBall(b))
 		closing = snap.closing
 			? { ball: balls.find((b) => b.id === snap.closing.ballId) ?? null, until: snap.closing.until }
 			: null
