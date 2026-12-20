@@ -40,10 +40,14 @@ function adsr(param, t, d, { a = 0.01, dc = 0.1, s = 1, r = 0.1, peak = 1 }) {
 		tOff = Math.max(t + d, tOn + 0.003)
 	param.setValueAtTime(0, t)
 	param.linearRampToValueAtTime(peak, tOn)
-	if (s < 1) param.setTargetAtTime(peak * s, tOn, Math.max(0.002, dc / 3))
-	// Explicitly hold a flat sustain: node-web-audio-api otherwise extrapolates
-	// the attack ramp into the release target and can produce invalid samples.
-	else param.setValueAtTime(peak, tOff)
+	// Pin the level where the release starts: node-web-audio-api otherwise
+	// extrapolates the previous event into the release target and can produce
+	// invalid samples (a flat sustain, or a decay that has long since settled).
+	if (s < 1) {
+		const tau = Math.max(0.002, dc / 3)
+		param.setTargetAtTime(peak * s, tOn, tau)
+		param.setValueAtTime(peak * s + peak * (1 - s) * Math.exp(-(tOff - tOn) / tau), tOff)
+	} else param.setValueAtTime(peak, tOff)
 	param.setTargetAtTime(0, tOff, Math.max(0.002, r / 4))
 	return tOff + r * 1.8 + 0.03
 }
@@ -533,7 +537,10 @@ const INST = {
 			ng.gain.setValueAtTime(0, t)
 			ng.gain.linearRampToValueAtTime(v * 0.05, t + 0.03)
 			ng.gain.setTargetAtTime(v * 0.012, t + 0.03, 0.06)
-			ng.gain.setTargetAtTime(0, Math.max(t + d, t + 0.04), 0.03)
+			// pin the level where the breath stops (see adsr)
+			const tb = Math.max(t + d, t + 0.04)
+			ng.gain.setValueAtTime(v * 0.012 + v * 0.038 * Math.exp(-(tb - t - 0.03) / 0.06), tb)
+			ng.gain.setTargetAtTime(0, tb, 0.03)
 			n.connect(hp).connect(ng).connect(out)
 		},
 	},
@@ -791,7 +798,10 @@ const INST = {
 			ng.gain.setValueAtTime(0, t)
 			ng.gain.linearRampToValueAtTime(v * 0.16, t + 0.04)
 			ng.gain.setTargetAtTime(v * 0.06, t + 0.04, 0.1)
-			ng.gain.setTargetAtTime(0, Math.max(t + d, t + 0.05), 0.05)
+			// pin the level where the breath stops (see adsr)
+			const tb = Math.max(t + d, t + 0.05)
+			ng.gain.setValueAtTime(v * 0.06 + v * 0.1 * Math.exp(-(tb - t - 0.04) / 0.1), tb)
+			ng.gain.setTargetAtTime(0, tb, 0.05)
 			n.connect(bp).connect(ng).connect(out)
 		},
 	},
@@ -1408,6 +1418,60 @@ function makeIR(ctx, seconds, decayPow) {
 	return buf
 }
 
+// An echo for one voice: repeats `steps` steps apart, each `tail` as loud as
+// the one before and a little darker, bouncing between left and right around
+// `pan`. Feeds `out` (the mix) and `send` (the reverb send). Only built for a
+// voice that has an echo.
+function echo(S, input, out, send, { tail, pan }) {
+	const lead = G(S, tail)
+	const dark = F(S, 'lowpass', 3200, 0.5)
+	const left = S.ctx.createDelay(4)
+	const right = S.ctx.createDelay(4)
+	const back = (a, b) =>
+		a
+			.connect(F(S, 'lowpass', 3200, 0.5))
+			.connect(G(S, tail))
+			.connect(b)
+	const side = (delay, x) => {
+		const p = S.ctx.createStereoPanner()
+		p.pan.value = clamp(pan + x, -1, 1)
+		delay.connect(p).connect(out)
+		delay.connect(send)
+	}
+	const first = pan < 0 ? 0.55 : -0.55
+	input.connect(lead).connect(dark).connect(left)
+	back(left, right)
+	back(right, left)
+	side(left, first)
+	side(right, -first)
+	let sd = 0
+	return {
+		// The step length at `t`: a tempo change moves the repeats.
+		at(steps, stepDur, t) {
+			if (stepDur === sd) return
+			sd = stepDur
+			for (const d of [left, right]) d.delayTime.setValueAtTime(clamp(steps * stepDur, 0.001, 4), t)
+		},
+		// Lets go of everything, tails included.
+		end() {
+			for (const n of [lead, dark, left, right]) n.disconnect()
+		},
+	}
+}
+
+// A kick at `t` pulls every pumping voice down at once, by `pump` (softer for
+// a soft hit), and lets it swell back over about a beat, `ev.bt` long.
+function pump(voices, ev, t) {
+	for (const c of voices) {
+		// hits closer than this are one duck: the swell can't start before the next dip
+		if (t - c.last < 0.05) continue
+		c.last = t
+		const g = c.duck.gain
+		g.setTargetAtTime(1 - c.v.pump * Math.min(1, ev.vel / 0.8), t, 0.004)
+		g.setTargetAtTime(1, t + 0.03, (ev.bt ?? 0.5) / 4)
+	}
+}
+
 function createSynth(ctx, dest, opts = {}) {
 	const S = { ctx, nyq: ctx.sampleRate / 2, waves: {}, ks: {} }
 	const nlen = ctx.sampleRate * 3
@@ -1444,7 +1508,7 @@ function createSynth(ctx, dest, opts = {}) {
 	analyser.fftSize = 1024
 	out.connect(analyser)
 
-	const verb = ctx.createConvolver()
+	let verb = ctx.createConvolver()
 	verb.buffer = makeIR(ctx, 2.8, 3.4)
 	const verbIn = F(S, 'highpass', 220, 0.6)
 	const verbRet = G(S, 0.9)
@@ -1457,6 +1521,22 @@ function createSynth(ctx, dest, opts = {}) {
 		analyser,
 		verbIn,
 		verbRet,
+		// Drops the reverb's tail at once, for a hard stop: duck the return,
+		// then swap in a fresh, empty room.
+		cut() {
+			const level = verbRet.gain.value
+			verbRet.gain.setTargetAtTime(0, ctx.currentTime, 0.005)
+			setTimeout(() => {
+				const fresh = ctx.createConvolver()
+				fresh.buffer = verb.buffer
+				verb.disconnect()
+				verbIn.disconnect()
+				verbIn.connect(fresh).connect(verbRet)
+				verb = fresh
+				verbRet.gain.cancelScheduledValues(ctx.currentTime)
+				verbRet.gain.setValueAtTime(level, ctx.currentTime)
+			}, 40)
+		},
 		// a session bus lets "stop" silence everything already scheduled
 		// build plucked-string buffers ahead of time, a few at a time
 		warm(song, budgetMs = 12) {
@@ -1496,15 +1576,19 @@ function createSynth(ctx, dest, opts = {}) {
 			const ch = song.voices.map((v) => {
 				const def = v.drum ? DRUM[v.inst] : INST[v.inst]
 				const input = G(S, v.vol * def.level)
+				// A pumping voice goes out through a gain the kick pulls down.
+				const duck = v.pump > 0 ? G(S, 1) : null
+				duck?.connect(bus)
 				const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null
 				if (pan) {
 					pan.pan.value = v.pan
-					input.connect(pan).connect(bus)
-				} else input.connect(bus)
+					input.connect(pan).connect(duck ?? bus)
+				} else input.connect(duck ?? bus)
 				const send = G(S, v.rev != null ? v.rev : def.rev)
 				input.connect(send).connect(sendBus)
-				return { v, def, input }
+				return { v, def, input, duck, last: -1, echo: v.echo > 0 ? echo(S, input, duck ?? bus, send, v) : null }
 			})
+			const pumping = ch.filter((c) => c.duck)
 			return {
 				bus,
 				sendBus,
@@ -1513,6 +1597,8 @@ function createSynth(ctx, dest, opts = {}) {
 					const c = ch[ev.v]
 					if (!c) return
 					try {
+						if (c.echo && ev.sd) c.echo.at(c.v.echo, ev.sd, t)
+						if (pumping.length && c.v.inst === 'kick') pump(pumping, ev, t)
 						if (c.v.drum) {
 							c.def.hit(S, c.input, t, ev.vel)
 							return
@@ -1539,6 +1625,7 @@ function createSynth(ctx, dest, opts = {}) {
 						try {
 							bus.disconnect()
 							sendBus.disconnect()
+							for (const c of ch) c.echo?.end()
 						} catch (e) {}
 					}, 1500)
 				},
