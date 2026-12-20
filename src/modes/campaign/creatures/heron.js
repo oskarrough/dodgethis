@@ -151,6 +151,11 @@ export function stepHerons(
 ) {
 	if (birds[flockSize - 1]?.enterAt === Infinity) reinforce(birds, t, player, emit)
 	const ready = !birds.some((b) => b.attackAt !== null && t - b.attackAt < 1.05)
+	// The first bird owns the opening exchange: the others keep stalking but hold
+	// their bill until its first strike has landed, or 3 s of waiting at most.
+	const first = birds[0]?.lane === null ? undefined : birds[0]
+	if (first && first.lastAttack > 0 && t - first.lastAttack >= impact + 0.6) first.spent = true
+	if (first && (first.downAt !== null || t - (first.heldSince ?? Infinity) > 3)) first.spent = true
 	let attacker, aim
 	for (const bird of birds) {
 		if (bird.downAt !== null || t < bird.enterAt) continue
@@ -181,6 +186,10 @@ export function stepHerons(
 		if (d > 3.8 || (free && blocked(bird, { ...player, y: 0 }, 0.12))) {
 			const goal = free ? chase(bird, player) : player
 			if (goal) stalk(bird, birds, t, dt, goal, free ? walkBlocked : blocked, supported)
+			continue
+		}
+		if (first && bird !== first && bird.lane !== null && !first.spent) {
+			first.heldSince ??= t
 			continue
 		}
 		if (
