@@ -3,7 +3,7 @@
 ## Glossary
 
 - **core** (`src/core/`): the engine. Physics, loop, intents, camera, sound, screens. Imports nothing above it.
-- **mode** (`src/modes/<id>/`): a game you can play. Dodgeball and the MOBA have their own folders. The first-person campaign, Freeplay and Editor share the `jars` mode in [`moba/jars/`](../src/modes/moba/jars/).
+- **mode** (`src/modes/<id>/`): a game you can play. Dodgeball and the MOBA have their own folders. The first-person campaign, Freeplay, Editor and The Studio share the `jars` mode in [`moba/jars/`](../src/modes/moba/jars/).
 - **mod** (`src/modes/moba/<kind>/<id>/`): a piece dropped into a mode. A hero, ability, map, mechanic or encounter: three fixed files (an encounter needs two), found by folder. Today only moba has mods.
 - **online** (`src/online/`): networking. Not a mode and not core; it imports core and restarts whichever mode is running.
 - **plugin**: the mechanism, `function (app) { … }`. Modes and online are plugins; the word names how they attach, never a folder.

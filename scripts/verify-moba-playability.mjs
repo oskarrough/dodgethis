@@ -88,10 +88,12 @@ try {
 	timed('Splash and lobby', () => {
 		browser('set', 'viewport', '1440', '900')
 		browser('open', base)
-		browser('wait', '.front-tile')
+		browser('wait', '.front-home')
 		helpers()
 		evaluate(`proof.assert(dt.screen()==='splash','Fresh / did not open the splash'); return true;`)
 		shot('splash')
+		browser('click', '.front-other')
+		browser('wait', '.front-tile')
 		browser('click', '.front-tile[data-mode=moba]')
 		browser('wait', '.front-lobby')
 		evaluate(`

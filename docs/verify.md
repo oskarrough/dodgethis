@@ -7,6 +7,7 @@ Go straight to the state you changed. Start from `/` when the route itself matte
 `bun run dev:agent` prints the URL for this checkout. Port 5173 belongs to another project. Reload after edits; if the code still looks stale, check `readlink /proc/<vite pid>/cwd`. For a live test, `bun run dev:agent --lan [pagepath]` checks the page and its media and prints the tailnet URL. Give Oskar the shortest route and one thing to judge.
 
 - `/` opens Home. `/?mode=jars&level=1` opens the campaign. Level 11 is the tower; add `&range` for practice. `/?mode=jars` opens Freeplay, `/?mode=jars&editor` the Editor. Add `&pause=2` to play two seconds into the time machine. `game.jars` exposes `play()`, `aimAt(x, y, z)`, `click()`, `pause()` and `restart()` without pointer lock.
+- Choose The Studio beside Editor on Home or open `/?mode=jars&studio`. At `/?mode=jars&studio=heron&action=strike` you can turn the heron and scrub through its strike. Copy link opens the same movement paused at `t` seconds, with `view` giving the yaw, pitch and zoom.
 - `/other-games` shows the map cards and Dodgeball. `/?mode=dodgeball` opens the hub. From spawn, `await dt.key('KeyW', { until: () => dt.game.phase === 'playing' })` walks through the middle portal.
 - `/?mode=moba` opens the lobby. `/?mode=moba&play&map=overthrow&hero=ibis&bots=easy&seed=2` skips it. Try `flagfall` or `altamesa`, `&bots=normal` or `hard`, `&bots-only` or `&fog=0`. Before profiling a four-bot fight in Altamesa, check `sim.bots.brains.length` and add the requested party. Direct play starts with one bot.
 - `/CODE` joins an online room. See [network configuration](network.md) for signaling and TURN.
@@ -41,7 +42,7 @@ Use `dt.key(code, { hold, until })`, `dt.pad.press(name)` and `dt.pad.stick(x, y
 - `dt.key('Tab')` or `dt.pad.press('back')` toggles `.moba-scoreboard` outside overlays. Escape drops held aim or attack-move before pausing. Try Mode reset keeps pause state.
 - For a seeded bot result, call `dt.game.moba.fastForward({ ticks: 3600 }).winner` once per `eval` until non-null, then check `dt.screen()==='result'`. Don't fast-forward a whole Altamesa run in the browser; it wedges the tab. For a death, lower a hero's `hp` after `sim.dungeon.engaged()`.
 
-The [browser smoke](../scripts/verify-moba-playability.mjs) (`bun run verify:browser <preview URL> <shots directory>`) still expects map tiles on `/`, not behind Other games. Check the route above directly.
+The [browser smoke](../scripts/verify-moba-playability.mjs) (`bun run verify:browser <preview URL> <shots directory>`) starts at Home and opens Other games to reach the map tiles.
 
 ## Check and headless tools
 

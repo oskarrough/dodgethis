@@ -12,6 +12,7 @@ import { createJarSounds } from './jars-sounds.js'
 import T from './jars-tune.js'
 import { campaignLevel, rememberLevel, towerLevel } from './campaign.js'
 import { openJarEditor } from './jars-editor.js'
+import { startStudio } from './studio.js'
 
 // ?mode=jars opens freeplay; &level=1 starts the first puzzle.
 // Time moves when Kappa does. Win or lose, the round replays at true speed
@@ -45,6 +46,10 @@ export function jarsMode(app, map) {
 		scheme: 'direct',
 		start(run, { options }) {
 			const params = new URLSearchParams(location.search)
+			map?.dispose()
+			restyle()
+			const back = () => app.modes.start('moba-front')
+			if (params.has('studio')) return startStudio(app, run, back, params)
 			const requested =
 				options.level ?? (params.has('tower') ? towerLevel : Number(params.get('level')))
 			let level = campaignLevel(requested)
@@ -59,10 +64,7 @@ export function jarsMode(app, map) {
 				history.replaceState(history.state, '', url)
 				app.modes.start('jars', { options: { level: draftKey, draft: encounter } })
 			}
-			map?.dispose()
-			restyle()
 			const canvas = document.querySelector('.app')
-			const back = () => app.modes.start('moba-front')
 			const rig = createJarCamera(canvas, run.signal, (x, y) => {
 				if (!inspecting || closeEditor || hud.covers(x, y)) return null
 				return { court, camera: app.camera.view }

@@ -41,10 +41,13 @@ export function addressFor({ mode, screen, others, setup, room, level, editing }
 	else if (mode === 'moba-front' && others) url.pathname = OTHER_GAMES
 	else if (mode === 'jars') {
 		url.searchParams.set('mode', 'jars')
-		if (level === undefined) keep(['level', 'tower'])
-		else if (level) url.searchParams.set('level', String(level))
-		if (editing) url.searchParams.set('editor', '')
-		keep(['lens', 'biome', 'range'])
+		if (screen === 'studio') keep(['studio', 'action', 't', 'view'])
+		else {
+			if (level === undefined) keep(['level', 'tower'])
+			else if (level) url.searchParams.set('level', String(level))
+			if (editing) url.searchParams.set('editor', '')
+			keep(['lens', 'biome', 'range'])
+		}
 	} else if (mode === 'dodgeball') {
 		url.searchParams.set('mode', 'dodgeball')
 		keep(KEEP_IN_DODGEBALL)

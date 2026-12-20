@@ -14,7 +14,11 @@ function homeHtml() {
 	})
 	return `<div class="front-start front-modes">
 		<ol aria-label="Levels">${entries.join('')}</ol>
-		<div class="front-tools"><button data-court="">Freeplay</button><button data-court="editor">Editor</button></div>
+		<div class="front-tools">
+			<button data-court="">Freeplay</button>
+			<button data-court="editor">Editor</button>
+			<button data-court="studio">The Studio</button>
+		</div>
 	</div>
 	<button class="front-other" data-switch>Other games</button>`
 }

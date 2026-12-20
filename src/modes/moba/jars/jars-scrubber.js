@@ -37,7 +37,12 @@ function timeReadout(t, end) {
 	return `${t.toFixed(1)} / ${end.toFixed(1)} s`
 }
 
-export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
+// `loop` wraps a preview that reaches the end back to the start; `autoplay` starts one on open.
+export function createJarScrubber(
+	parent,
+	signal,
+	{ onToggleCamera, loop = false, autoplay = false } = {},
+) {
 	const root = document.createElement('section')
 	root.className = 'jars-scrubber'
 	root.setAttribute('aria-label', 'Time scrubber')
@@ -91,6 +96,7 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 	const playBtn = root.querySelector('.jars-scrub-play')
 	const speedBtn = root.querySelector('.jars-scrub-speed')
 	const camBtn = root.querySelector('.jars-scrub-cam')
+	camBtn.hidden = !onToggleCamera
 	const endBtn = root.querySelector('.jars-scrub-end')
 	const readout = root.querySelector('.jars-scrub-time')
 	const stage = root.querySelector('.jars-scrub-stage')
@@ -835,7 +841,7 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 		if (gl) loupeGear.textContent = gl
 	}
 
-	function open(source, time, end, replay) {
+	function open(source, time, end, replay, play = autoplay) {
 		timeline = source
 		startT = source.start
 		endT = end
@@ -851,6 +857,7 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 		root.hidden = false
 		measure()
 		dirty = true
+		if (play && endT > startT) setPreviewPlaying(true)
 	}
 
 	function close() {
@@ -887,7 +894,10 @@ export function createJarScrubber(parent, signal, { onToggleCamera } = {}) {
 			const rate = slowPreview ? 0.25 : 1
 			gear = slowPreview ? 0.25 : 1
 			const next = currentT + realDt * rate
-			if (next >= endT) {
+			if (next >= endT && loop) {
+				rawT = startT
+				emitSeek(startT)
+			} else if (next >= endT) {
 				rawT = endT
 				emitSeek(endT)
 				setPreviewPlaying(false)
