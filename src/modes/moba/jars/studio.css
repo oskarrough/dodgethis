@@ -1,3 +1,6 @@
+.studio[aria-busy='true'] :is(.studio-side, .studio-share, .jars-scrubber) {
+	visibility: hidden;
+}
 /* Two pieces of stationery: a cut-paper label for who is sitting and its movements, and
    below it the roster card carrying the list and its side tabs. */
 .studio-side {

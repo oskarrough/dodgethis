@@ -396,10 +396,12 @@ export function startStudio(app, run, back, params) {
 	})
 
 	function load() {
+		el.setAttribute('aria-busy', 'true')
 		nameEl.textContent = ''
 		listEl.replaceChildren()
 		import('./studio-subjects.js').then(fill, () => {
 			if (signal.aborted) return
+			el.removeAttribute('aria-busy')
 			nameEl.textContent = 'Studio did not open'
 			const retry = document.createElement('button')
 			retry.type = 'button'
@@ -425,6 +427,8 @@ export function startStudio(app, run, back, params) {
 			})
 			.join('')
 		show(params.get('studio'), params.get('action'), shared(params))
+		// Reveal the fitted creature and its controls together, never the empty plinth.
+		requestAnimationFrame(() => el.removeAttribute('aria-busy'))
 	}
 
 	// A shared link names a moment and a view; anything unreadable falls back to a plain open.

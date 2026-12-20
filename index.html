@@ -181,6 +181,14 @@
 			h3 {
 				font-family: var(--title-font);
 			}
+			/* Match the Altamesa sky from the first paint, before the renderer loads. */
+			body[data-booting='studio'],
+			body:has(> .studio[aria-busy='true']) {
+				--page-bg: #f1d2b4;
+				> .app {
+					visibility: hidden;
+				}
+			}
 			.app {
 				width: 100vw;
 				/* dvh tracks the visible area as mobile browser chrome shows/hides, so the box
@@ -1372,6 +1380,13 @@
 		</style>
 	</head>
 	<body data-booting>
+		<script>
+			{
+				const query = new URLSearchParams(location.search)
+				if (query.get('mode') === 'jars' && query.has('studio'))
+					document.body.dataset.booting = 'studio'
+			}
+		</script>
 		<canvas class="app"></canvas>
 		<div class="hud"></div>
 		<div class="combat"></div>
