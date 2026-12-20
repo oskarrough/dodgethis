@@ -153,18 +153,14 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const openingEditor = !island && !range && (options.editor || params.has('editor'))
 			const resumeDrawing =
 				fromStudio && openingEditor ? run.use((scope) => stillBackdrop(scope, canvas)) : null
-			// Each Playground trial reopens its own edit, never the main Playground's.
-			const trial = level ? undefined : trials.get(params.get('trial'))
-			const slot = trial ? `playground.trial-${params.get('trial')}` : 'playground'
-			const showContact = trial && trial === trials.get('1') && !range
-			const kept = () =>
-				level
-					? undefined
-					: keptDraft(slot, {
-							obstacles: mesa.ground().obstacles,
-							bounds: navigation.bounds,
-						})
-			loadLevel(options.draft ?? kept() ?? trial)
+			// A saved trial still belongs to its own slot after it leaves Studio.
+			const id = params.get('trial')
+			const kept = (slot) =>
+				keptDraft(slot, { obstacles: mesa.ground().obstacles, bounds: navigation.bounds })
+			const trialSlot = `playground.trial-${id}`
+			const trial = !level && id && (kept(trialSlot) ?? trials.get(id))
+			const slot = trial ? trialSlot : 'playground'
+			loadLevel(options.draft ?? (level ? undefined : trial || kept(slot)))
 			let encounter, camera
 			let closeEditor = null
 			let portal = null
@@ -936,10 +932,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				})
 				app.camera.update(0)
 				if (camera.roll) app.camera.view.rotateZ(camera.roll)
-				if (showContact) {
-					const aiming = live && sights && !flying && phase === 'play'
-					hud.contact(aiming ? sim.throwContact(slice.bob) : null, app.camera.view)
-				}
 				return slice
 			}
 

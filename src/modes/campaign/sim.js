@@ -658,7 +658,9 @@ export function createSimulation(
 		ball.bells?.clear()
 	}
 
-	function launch(ball, bob) {
+	function throwHeld(bob) {
+		const ball = balls.find((b) => b.id === player.held)
+		player.held = null
 		const eye = { x: player.x, y: player.y + T.eye + bob, z: player.z }
 		const f = forwardOf(player.yaw, player.pitch)
 		const far = along(eye, f, 80)
@@ -688,13 +690,6 @@ export function createSimulation(
 			rest: 0,
 		})
 		if (passage) carryBall(ball, passage)
-		return { eye, f, hit, blocked }
-	}
-
-	function throwHeld(bob) {
-		const ball = balls.find((b) => b.id === player.held)
-		player.held = null
-		const { eye, f, hit, blocked } = launch(ball, bob)
 		if (range) {
 			ball.sight = { eye, f, at: sim.t }
 			refillHand()
@@ -1372,21 +1367,6 @@ export function createSimulation(
 		if (passage) carryBall(ball, passage)
 		if (!hit && !ball.bounced) ball.vy -= ball.gravity * dt * 0.5
 		return hit
-	}
-
-	// Only the next second of free flight, stopping at the first contact. The ball
-	// never enters play: no strikes, bounces or recorded facts.
-	sim.throwContact = (bob = 0) => {
-		if (player.held === null || sim.over || sim.leverInReach(bob) !== undefined) return null
-		const ball = {}
-		let { blocked: hit } = launch(ball, bob)
-		for (let i = 0; !hit && i < 120; i++) {
-			flyBall(ball, 1 / 120)
-			hit = shotContact(ball, 1 / 120)
-		}
-		if (!hit || hit.jar || hit.foe || hit.target !== undefined || hit.socket !== undefined)
-			return null
-		return along(hit.point, hit.normal, T.ballRadius)
 	}
 
 	function shotStep(ball, dt) {

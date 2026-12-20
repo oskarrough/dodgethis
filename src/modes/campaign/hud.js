@@ -1,6 +1,4 @@
-import { Vector3 } from 'three'
 import { createCornerNav } from '../../core/corner-nav.js'
-import T from './tune.js'
 import { keyCapHtml } from '../../core/keycap.js'
 import { createCeramicLens } from './ceramic-lens.js'
 import { createScrubber } from './replay/scrubber.js'
@@ -189,7 +187,6 @@ export function createHud(
 		onConfirm(event.detail > 0)
 	}
 	let invitation
-	let ring
 	let shown = {}
 	const set = (key, value, apply) => {
 		if (shown[key] === value) return
@@ -260,27 +257,6 @@ export function createHud(
 		},
 		hide(hidden) {
 			el.hidden = hidden
-		},
-		// Project the whole ball, not the point where its skin brushes the wall.
-		contact(center, camera) {
-			if (!center) {
-				if (ring) ring.hidden = true
-				return
-			}
-			if (!ring) {
-				ring = document.createElement('div')
-				ring.className = 'jars-contact'
-				cross.before(ring)
-			}
-			camera.updateMatrixWorld()
-			const p = new Vector3().copy(center).applyMatrix4(camera.matrixWorldInverse)
-			ring.hidden = -p.z <= T.ballRadius
-			if (ring.hidden) return
-			const projection = camera.projectionMatrix
-			ring.style.width = `${(100 * T.ballRadius * projection.elements[5]) / -p.z}vh`
-			p.applyMatrix4(projection)
-			ring.style.left = `${50 + 50 * p.x}%`
-			ring.style.top = `${50 - 50 * p.y}%`
 		},
 		update({
 			aim,

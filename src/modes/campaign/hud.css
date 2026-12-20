@@ -24,18 +24,6 @@
 	top: 50%;
 	translate: -50% -50%;
 }
-.jars-contact {
-	position: absolute;
-	translate: -50% -50%;
-	box-sizing: border-box;
-	aspect-ratio: 1;
-	border-radius: 50%;
-	border: 2px solid #fff7e6;
-	box-shadow:
-		0 0 0 1px #26445f,
-		inset 0 0 0 1px #26445f;
-	opacity: 0.6;
-}
 .jars-cross[hidden] {
 	display: none;
 }
