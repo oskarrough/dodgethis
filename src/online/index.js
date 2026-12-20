@@ -168,6 +168,8 @@ export default function online(app, { join = null, open = false, ensureMode = nu
 		joining = code
 		try {
 			await session.join(code)
+			// A room that hasn't started has no link or lobby to show it; the panel is its waiting room.
+			if (session.state?.matchId === null) ui.show()
 		} catch (error) {
 			if (session.state) return
 			if (error.code === 'stale-build') ui.show(error.message, { reload: true })

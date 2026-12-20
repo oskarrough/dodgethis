@@ -962,25 +962,23 @@ export default function moba(app, map) {
 				epoch,
 				loadingHero: () => ({ x: hero.body.position.x, z: hero.body.position.z }),
 				roomLobby: isLobby,
-				roomOptions: () =>
-					party
+				// Every map travels with the room, so a guest and a restarted roster keep the host's choice.
+				roomOptions: () => ({
+					setup: {
+						map: setup.map,
+						light: setup.light,
+						difficulty: setup.difficulty,
+						seed: setup.seed,
+						seeded: true,
+					},
+					...(party && isLobby
 						? {
-								setup: {
-									map: setup.map,
-									light: setup.light,
-									difficulty: setup.difficulty,
-									seed: setup.seed,
-									seeded: true,
-								},
-								...(isLobby
-									? {
-											partyBots: sim.readySeats
-												.laneRoster(local, difficulty, setup.seed)
-												.filter((seat) => seat.controller === 'bot'),
-										}
-									: {}),
+								partyBots: sim.readySeats
+									.laneRoster(local, difficulty, setup.seed)
+									.filter((seat) => seat.controller === 'bot'),
 							}
-						: undefined,
+						: {}),
+				}),
 				roomRoster: () =>
 					sim.heroes
 						.filter(
