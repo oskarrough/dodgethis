@@ -10,7 +10,7 @@ import {
 	teeth,
 	toothRadius,
 } from './creatures/snapper.js'
-import { createDevices, target as bellSize } from './devices.js'
+import { createDevices, lever, socket, target as bellSize } from './devices.js'
 
 // Campaign rules, free of three and the DOM: the player, the jars and the balls between them.
 // `step(dt, input)` runs `dt` seconds of world time; the mode decides how much time the frame earns.
@@ -360,10 +360,11 @@ export function createSimulation(
 	// The World trial carries one ball: it comes back when spent, lost or called home.
 	const one = supply && !!encounter.oneBall
 
-	// A call takes the loose ball straight to the palm. It never flies the way back, so it
+	// A call takes the loose or seated ball straight to the palm. It never flies the way back, so it
 	// can't ring a bell or strike a target on the road home.
 	sim.callHome = () => {
 		if (!one || player.held !== null || sim.over) return false
+		devices.release()
 		for (const ball of balls) if (ball.owner === 'you') ball.gone = true
 		refillHand()
 		fact('call', { ball: player.held })
@@ -478,10 +479,23 @@ export function createSimulation(
 		return 'catch'
 	}
 
+	// The first thing under the reticle must be the handle, even with a ball in hand.
+	sim.leverInReach = (bob = 0) => {
+		if (sim.over || !devices.levers.length) return undefined
+		const eye = { x: player.x, y: player.y + T.eye + bob, z: player.z }
+		const tip = along(eye, forwardOf(player.yaw, player.pitch), T.leverReach)
+		return firstHit(eye, tip, 0)?.lever
+	}
+
 	// A miss can finish on the one incoming ball under the reticle at button-down.
 	sim.click = (bob = 0, now = 0) => {
 		closing = null
 		if (sim.over) return null
+		const handle = sim.leverInReach(bob)
+		if (handle !== undefined) {
+			devices.pull(handle, fact)
+			return 'lever'
+		}
 		if (player.held !== null) return throwHeld(bob)
 		const ball = sim.catchable(bob)
 		if (ball) return catchBall(ball)
@@ -537,9 +551,20 @@ export function createSimulation(
 			if (touch && (!hit || touch.time < hit.time)) hit = touch
 		}
 		devices.bells.forEach((bell, index) => {
-			const body = [bell, bellSize.r]
-			const touch = roundHit(a, b, radius, body, body)
+			const touch = roundHit(a, b, radius, [bell, bellSize.r])
 			if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, target: index }
+		})
+		devices.sockets.forEach((seat, index) => {
+			const touch = roundHit(a, b, radius, [seat, socket.r])
+			if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, socket: index }
+		})
+		devices.levers.forEach((pivot, index) => {
+			const tilt = pivot.on ? -lever.tilt : lever.tilt
+			const arm = { x: -Math.sin(tilt), y: Math.cos(tilt), z: 0 }
+			const grip = along(pivot, arm, lever.length)
+			const shaft = along(pivot, arm, lever.length * 0.4)
+			const touch = roundHit(a, b, radius, [grip, radius ? 0.15 : 0.26], [shaft, 0.2])
+			if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, lever: index }
 		})
 		return hit
 	}
@@ -1170,7 +1195,7 @@ export function createSimulation(
 			hit = { time, normal, point: along(center, normal, r), precision }
 		}
 		sphere(body)
-		sphere(mouth)
+		if (mouth) sphere(mouth)
 		return hit
 	}
 
@@ -1288,6 +1313,16 @@ export function createSimulation(
 
 	function bounceShot(ball, hit) {
 		const { point, normal } = hit
+		// Both a direct throw and a bank shot can settle. A second ball bounces off the occupied seat.
+		if (
+			hit.socket !== undefined &&
+			ball.owner === 'you' &&
+			!sim.over &&
+			devices.seat(hit.socket, fact)
+		) {
+			ball.gone = true
+			return
+		}
 		if (hit.target !== undefined) touchBell(ball, hit.target)
 		Object.assign(ball, along(point, normal, T.ballRadius + 1e-5))
 		if (normal.y === 1) {
@@ -1314,14 +1349,15 @@ export function createSimulation(
 	// Only the next second of free flight, stopping at the first contact. The ball
 	// never enters play: no strikes, bounces or recorded facts.
 	sim.throwContact = (bob = 0) => {
-		if (player.held === null || sim.over) return null
+		if (player.held === null || sim.over || sim.leverInReach(bob) !== undefined) return null
 		const ball = {}
 		let { blocked: hit } = launch(ball, bob)
 		for (let i = 0; !hit && i < 120; i++) {
 			flyBall(ball, 1 / 120)
 			hit = shotContact(ball, 1 / 120)
 		}
-		if (!hit || hit.jar || hit.foe || hit.target !== undefined) return null
+		if (!hit || hit.jar || hit.foe || hit.target !== undefined || hit.socket !== undefined)
+			return null
 		return along(hit.point, hit.normal, T.ballRadius)
 	}
 
@@ -1388,8 +1424,10 @@ export function createSimulation(
 				continue
 			}
 			const hit = stoneHit(rewind(ball, dt), ball, T.ballRadius, ball.owner === 'you')
-			if (hit) bounceShot(ball, hit)
-			else if (ball.y < ballLimit) {
+			if (hit) {
+				bounceShot(ball, hit)
+				if (ball.gone) continue
+			} else if (ball.y < ballLimit) {
 				ball.gone = true
 				continue
 			}
@@ -1411,7 +1449,8 @@ export function createSimulation(
 		}
 		// Forget spent balls, but keep the held one and anything still in the air.
 		for (let i = balls.length - 1; i >= 0; i--) if (balls[i].gone) balls.splice(i, 1)
-		if (one && player.held === null && !balls.some((b) => b.owner === 'you')) refillHand()
+		if (one && player.held === null && !devices.occupied() && !balls.some((b) => b.owner === 'you'))
+			refillHand()
 	}
 
 	function endRound(result) {
@@ -1544,10 +1583,17 @@ export function createSimulation(
 		}
 		devices.step(dt, weights, bodies, fact)
 	}
-	// Doors and bell posts, for a world that keeps its own collider.
+	// Doors and posts, for a world that keeps its own collider.
 	sim.deviceSolids = devices.solids
 	sim.deviceState = devices.frame
-	sim.restoreDevices = devices.restore
+	sim.restoreDevices = (state) => {
+		devices.restore(state)
+		// Rebuilding a different island mustn't give the walker a second ball.
+		if (one && devices.occupied()) {
+			player.held = null
+			balls.length = 0
+		}
+	}
 
 	// Walking, jumping and dashing all count as player movement.
 	sim.moving = (input) =>

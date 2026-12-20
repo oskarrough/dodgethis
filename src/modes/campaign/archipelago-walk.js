@@ -22,6 +22,7 @@ import { statueRoom } from './courts/statue-room.js'
 import { clayPalette } from './courts/light.js'
 import { copyText } from '../../core/player-feedback.js'
 import { createHud } from './hud.js'
+import { deviceGroups } from './devices.js'
 import { createSimulation, pufferPose, walkers } from './sim.js'
 import { createSounds } from './sounds.js'
 import { createLevelView } from './view.js'
@@ -266,10 +267,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		slot: `world:${island.key}`,
 		deck: { halfX: island.halfX, halfZ: island.halfZ, place: 'island' },
 		placed: [], // the island's devices, in plan coordinates
-		counts: { plates: 0, targets: 0, doors: 0 },
+		groups: deviceGroups([]),
 	}))
 	const home = editableIslands[0]
-	let solids = [] // live doors and bell posts shared with the world collider
+	let solids = [] // live doors and posts shared with the world collider
 	// Each draft's door ids and wires are its own; in the world they carry the island's name, so a
 	// pasted draft can never open another island's or one of the world's doors.
 	const local = (island, id) => `${island.key}:${id}`
@@ -282,11 +283,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			z: d.z + island.z,
 			y: island.y,
 		}))
-	const deviceCounts = (list) => ({
-		plates: list.filter((d) => d.device === 'plate').length,
-		targets: list.filter((d) => d.device === 'target').length,
-		doors: list.filter((d) => d.device === 'door').length,
-	})
 	// Authored doors (even when open or before sim exists) and portal landings stay reserved in
 	// fixedStone so drafts cannot place doors across them.
 	const fixedDoors = archipelago.devices
@@ -330,18 +326,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			})?.devices ?? []
 
 	// The world's own devices come first, so a draft rebuilt over them keeps them as they were.
-	const authored = {
-		plates: archipelago.devices.filter((d) => d.device === 'plate'),
-		targets: archipelago.devices.filter((d) => d.device === 'target'),
-		doors: archipelago.devices.filter((d) => d.device === 'door'),
-	}
+	const authored = deviceGroups(archipelago.devices)
 	const bellTarget = authored.targets.findIndex((d) => d.to?.includes(bellDoorId))
 	const bellDoor = authored.doors.findIndex((d) => d.id === bellDoorId)
 	function makeSim(carry, rebuilt = null) {
 		for (const solid of solids)
 			architecture.stonework.splice(architecture.stonework.indexOf(solid), 1)
-		const prevCounts = editableIslands.map((island) => island.counts)
-		const nextCounts = editableIslands.map((island) => deviceCounts(island.placed))
+		const nextGroups = editableIslands.map((island) => deviceGroups(island.placed))
 		const devices = [
 			...archipelago.devices,
 			...editableIslands.flatMap((island) => inWorld(island, island.placed)),
@@ -369,9 +360,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		)
 		solids = next.deviceSolids
 		architecture.stonework.push(...solids)
-		editableIslands.forEach((island, i) => {
-			island.counts = nextCounts[i]
-		})
 		if (carry) {
 			const state = next.deviceState()
 			for (const kind in authored) {
@@ -379,8 +367,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				let newAt = authored[kind].length
 				for (let i = 0; i < oldAt; i++) state[kind][i] = carry[kind][i]
 				editableIslands.forEach((island, idx) => {
-					const oldN = prevCounts[idx][kind]
-					const newN = nextCounts[idx][kind]
+					const oldN = island.groups[kind].length
+					const newN = nextGroups[idx][kind].length
 					if (island !== rebuilt)
 						for (let i = 0; i < oldN; i++) state[kind][newAt + i] = carry[kind][oldAt + i]
 					oldAt += oldN
@@ -394,6 +382,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			state.targets[bellTarget] = state.doors[bellDoor] = 1
 			next.restoreDevices(state)
 		}
+		editableIslands.forEach((island, i) => {
+			island.groups = nextGroups[i]
+		})
 		return next
 	}
 	let sim = makeSim()
@@ -404,7 +395,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let rightHeld = false
 	// A challenge beckons first, then wakes the fight once the fingers have plainly hooked.
 	let challenging = null
-	const challengeBeat = 0.6
 	// An empty hand's beckon calls the ball home at the same curl.
 	let calling = null
 	let yaw = spawn.yaw
@@ -686,7 +676,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		rightHeld = false
 		calling = null
 		play.hand.beckon()
-		challenging = { start, left: challengeBeat }
+		challenging = { start, left: T.beckonBeat }
 	}
 
 	function throwBall() {
@@ -710,7 +700,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (e.button === 2 && active && locked()) {
 			rightHeld = true
 			play.hand.beckon()
-			if (sim.player.held === null) calling ??= { left: challengeBeat }
+			if (sim.player.held === null) calling ??= { left: T.beckonBeat }
 			return
 		}
 		if (e.button !== 0) return
@@ -929,7 +919,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			action: active ? null : 'Resume',
 			knocked: false,
 			impact: false,
-			aim: 'idle',
+			aim: sim.leverInReach(bob()) !== undefined ? 'catch' : 'idle',
 			replay: false,
 			canPause: active && !locked(),
 			waiting: !active,

@@ -180,6 +180,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let terrainTime = 0
 			let holdingJump = false
 			let beckoning = false
+			let callAt = null
 			// Walk straight into the Playground and its trials, just as on the islands.
 			let active = !level ? !openingEditor : !!options.level && !options.draft
 			const arrows = new Set()
@@ -205,6 +206,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				arrows.clear()
 				turnAge = 0
 				beckoning = false
+				callAt = null
 				turn = turnSpeed = 0
 				scale = T.idle
 			}
@@ -286,6 +288,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				arrows.clear()
 				turnAge = 0
 				beckoning = false
+				callAt = null
 				run.intents.cancel('local')
 				releaseMouse()
 			}
@@ -538,6 +541,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				if (phase === 'done') return beginRound()
 				if (!active || phase !== 'play') return
 				beckoning = false
+				callAt = null
 				const did = sim.click(bob(), clock)
 				if (!did) return
 				burst = Math.max(burst, did === 'grab' ? T.grabBurst : T.burst)
@@ -571,6 +575,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				if (e.button === 2 && phase === 'play' && active && locked()) {
 					beckoning = true
 					view.hand.beckon()
+					if (encounter.oneBall && sim.player.held === null) callAt ??= clock + T.beckonBeat
 					return
 				}
 				if (e.button !== 0) return
@@ -949,6 +954,14 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 
 			function advance(dt) {
 				clock += dt
+				if (callAt !== null && clock >= callAt) {
+					callAt = null
+					if (sim.callHome()) {
+						burst = T.burst
+						tellFactsUpTo(sim.t)
+						recordLive(0)
+					}
+				}
 				if (inControl()) play(dt)
 				else if (phase === 'beat') {
 					let seconds = dt * 0.35
@@ -1059,7 +1072,14 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					action,
 					knocked: camera.lockedPov && !!frame.knock,
 					impact: camera.lockedPov && frame.knock?.age < T.impact,
-					aim: frame.held !== null ? 'held' : frame.catchable != null ? 'catch' : 'idle',
+					aim:
+						phase === 'play' && !inspecting && sim.leverInReach(bob()) !== undefined
+							? 'catch'
+							: frame.held !== null
+								? 'held'
+								: frame.catchable != null
+									? 'catch'
+									: 'idle',
 					replay: phase === 'done' || (phase === 'replay' && active),
 					canPause: active && !locked(),
 					waiting: !active,

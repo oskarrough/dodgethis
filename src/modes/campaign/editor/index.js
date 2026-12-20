@@ -48,19 +48,17 @@ const kinds = {
 			waitForDefeat: false,
 		}),
 	},
-	// Plates and targets open the doors they are wired to.
-	plate: {
-		name: 'Plate',
-		list: 'devices',
-		tool: 'mesa',
-		fresh: () => ({ device: 'plate', to: [] }),
-	},
-	target: {
-		name: 'Target',
-		list: 'devices',
-		tool: 'mesa',
-		fresh: () => ({ device: 'target', to: [] }),
-	},
+	...Object.fromEntries(
+		triggers.map((device) => [
+			device,
+			{
+				name: device[0].toUpperCase() + device.slice(1),
+				list: 'devices',
+				tool: 'mesa',
+				fresh: () => ({ device, to: [] }),
+			},
+		]),
+	),
 	door: {
 		name: 'Door',
 		list: 'devices',
@@ -123,6 +121,7 @@ const json = (draft) =>
 		[
 			'title',
 			'seed',
+			'oneBall',
 			'spawn',
 			'snappers',
 			'jars',
@@ -242,7 +241,7 @@ function footprint(p) {
 		return { ...p, x: p.x + f.x, z: p.z + f.z, halfX: f.halfX, halfZ: f.halfZ }
 	}
 	if (p.device === 'plate') return { ...p, halfX: plateHalf, halfZ: plateHalf }
-	if (p.device === 'target') return { ...p, r: 0.4 }
+	if (triggers.includes(p.device)) return { ...p, r: 0.4 }
 	if (p.halfX || p.r) return p
 	if (walkers[p.preset]) return { ...p, r: walkers[p.preset].r }
 	return { ...p, r: p.preset ? presetRadius(T.shooters[presets.indexOf(p.preset)]) : T.radius }
@@ -301,6 +300,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 	const {
 		title,
 		seed,
+		oneBall,
 		spawn,
 		jars = [],
 		boxes,
@@ -329,8 +329,8 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 			boxes.length ||
 			devices.some((d) => !islandTools.includes(d.device)))
 	)
-		throw Error('Only plates, targets and doors belong on the island.')
-	if (architecture && devices.length) throw Error('Place plates, targets and doors on the mesa.')
+		throw Error('Only devices belong on the island.')
+	if (architecture && devices.length) throw Error('Place devices on the mesa.')
 	if (architecture && boxes.length) throw Error('The tower walls are fixed.')
 	if (buildings !== undefined && (!architecture || !Array.isArray(buildings)))
 		throw Error('Only the ceramic courts take buildings.')
@@ -344,6 +344,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 	const draft = {
 		title,
 		seed,
+		...(oneBall === true && { oneBall }),
 		spawn: point(spawn),
 		jars: jars.map(({ preset, fireAt, ...p }) => {
 			if (!presets.includes(preset) || !Number.isFinite(fireAt) || fireAt < 0)
@@ -393,9 +394,9 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 				if (typeof id !== 'string' || !id) throw Error('Name each door with an id.')
 				return { device, id, ...point(p), halfX, halfZ, height }
 			}
-			if (!triggers.includes(device)) throw Error('A device is a plate, a target or a door.')
+			if (!triggers.includes(device)) throw Error('Choose a plate, target, lever, socket or door.')
 			if (!Array.isArray(to) || !to.every((door) => typeof door === 'string'))
-				throw Error('Wire a plate or a target to door ids.')
+				throw Error('Wire each switch to door ids.')
 			return { device, ...point(p), to }
 		})
 		const ids = doorsOf(draft).map((d) => d.id)
@@ -465,6 +466,10 @@ function stamp(kind) {
 		return '<rect x="-1" y="-1" width="2" height="2" rx=".25" fill="#d8c39a"/><circle r=".55" fill="var(--ui-cream)"/>'
 	if (kind === 'target')
 		return '<circle r="1" fill="var(--ui-cream)"/><circle r=".62" fill="none"/><circle r=".25" fill="#c98462"/>'
+	if (kind === 'lever')
+		return '<path fill="#d8c39a" d="M-1 .38H1V1H-1Z"/><path fill="#7fb5b0" d="M-.2 .46 .4-.7 .7-.54 .2 .46Z"/><circle cx=".57" cy="-.61" r=".41" fill="#d37d57"/>'
+	if (kind === 'socket')
+		return '<path fill="#c98462" d="M-.7 .54H.7L.88 1H-.88Z"/><circle cy="-.14" r=".88" fill="#7fb5b0"/><circle cy="-.14" r=".56" fill="var(--ui-cream)"/>'
 	if (kind === 'door')
 		return '<path d="M-1-.45H1V.45H-1Z" fill="#7fb5b0"/><path d="M-.6 .45V-.45M0 .45V-.45M.6 .45V-.45" stroke-width=".08"/>'
 	if (kind === 'spawn')
@@ -691,7 +696,7 @@ export function openEditor({
 	const pick = () => enemies(draft).find(visible) ?? (visible(draft.spawn) ? draft.spawn : null)
 	let selected = architecture ? pick() : firstPiece(draft)
 	let tool, drag, ghost, timer, frames, zoom, cx, cz, unit
-	let wiring = null // the plate or target waiting for a door
+	let wiring = null // the switch waiting for a door
 
 	function say(message) {
 		clearTimeout(timer)
@@ -957,7 +962,7 @@ export function openEditor({
 		// the draft indices for picking and for the preview's moving jars.
 		const order = [...list.keys()].sort((a, b) => (list[b].r ?? 0) - (list[a].r ?? 0))
 		const ring = !tool && selected?.r && visible(selected) && (ghost || selected)
-		// Each plate and target draws a thread to the doors it opens.
+		// Each switch draws a thread to the doors it opens.
 		const doors = new Map(doorsOf(draft).map((d) => [d.id, d]))
 		const wires = (draft.devices ?? [])
 			.flatMap((t) =>
@@ -1234,7 +1239,7 @@ export function openEditor({
 			z: snap(z - dz) + dz,
 		}
 	}
-	// A click on a door wires it to the waiting plate or target, or unwires it.
+	// A click on a door wires it to the waiting switch, or unwires it.
 	function wireToDoor(door) {
 		const trigger = wiring
 		wiring = null

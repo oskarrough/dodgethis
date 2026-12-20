@@ -1,44 +1,46 @@
-// Plates, targets and doors: pieces that feel a weight or a blow and open a door.
-// A plate or a target names the doors it opens; nothing else connects them.
-// A plate holds while something stands on it. A target flips between on and off with each fresh
-// blow and keeps its state until the court starts over.
-// A door sinks into its slot while anything wired to it holds, and rises again once its slot is clear.
+// A plate and a socket hold only while occupied. A target remembers each blow, a lever each pull.
+// A door sinks while any wired input holds, and rises again once its slot is clear.
 
 export const plateHalf = 0.75 // metres, a square slab
 export const target = { r: 0.32, y: 1.2, post: 0.1 } // the bell's radius and centre height, the post's half width
+export const lever = { y: 0.65, post: 0.17, length: 0.46, tilt: -0.52 }
+export const socket = { r: 0.33, y: 1.15, post: 0.15, stem: 0.87 }
 export const doorTravel = 0.15 // world seconds to sink or rise the whole way
 const sink = 0.05 // an open door sits just under the paving
 
-export const triggers = ['plate', 'target']
+export const triggers = ['plate', 'target', 'lever', 'socket']
+
+// State is indexed within each kind, in plan order, even when an island is rebuilt.
+export function deviceGroups(list) {
+	return Object.fromEntries(
+		[...triggers, 'door'].map((kind) => [kind + 's', list.filter((d) => d.device === kind)]),
+	)
+}
 
 // Live solids, moved in place, so every list that shares them sees the door where it is.
 // A piece stands on the floor at its own `y` (0 on the mesa; the deck's height on a raised island).
 export function createDevices(list = []) {
-	const doors = list
-		.filter((d) => d.device === 'door')
-		.map((d) => ({
-			id: d.id,
-			solid: { x: d.x, z: d.z, halfX: d.halfX, halfZ: d.halfZ, height: d.height, bottom: 0 },
-			base: d.y ?? 0,
-			full: d.height,
-			lift: 0,
-		}))
-	const plates = list
-		.filter((d) => d.device === 'plate')
-		.map((d) => ({ x: d.x, y: d.y ?? 0, z: d.z, to: d.to ?? [], down: false }))
-	const targets = list
-		.filter((d) => d.device === 'target')
-		.map((d) => ({ x: d.x, y: (d.y ?? 0) + target.y, z: d.z, to: d.to ?? [], on: false }))
-	const posts = list
-		.filter((d) => d.device === 'target')
-		.map((d) => ({
-			x: d.x,
-			z: d.z,
-			halfX: target.post,
-			halfZ: target.post,
-			height: (d.y ?? 0) + target.y - target.r * 0.6,
-			bottom: d.y ?? 0,
-		}))
+	const groups = deviceGroups(list)
+	const doors = groups.doors.map((d) => ({
+		id: d.id,
+		solid: { x: d.x, z: d.z, halfX: d.halfX, halfZ: d.halfZ, height: d.height, bottom: 0 },
+		base: d.y ?? 0,
+		full: d.height,
+		lift: 0,
+	}))
+	const posts = []
+	function mounted(pieces, spec, height) {
+		return pieces.map(({ x, y = 0, z, to = [] }) => {
+			posts.push({ x, z, halfX: spec.post, halfZ: spec.post, height: y + height, bottom: y })
+			return { x, y: y + spec.y, z, to, on: false }
+		})
+	}
+	const plates = groups.plates.map(({ x, y = 0, z, to = [] }) => ({ x, y, z, to, on: false }))
+	const targets = mounted(groups.targets, target, target.y - target.r * 0.6)
+	const levers = mounted(groups.levers, lever, lever.y)
+	const sockets = mounted(groups.sockets, socket, socket.stem)
+	const switches = { plates, targets, levers, sockets }
+	const inputs = Object.values(switches).flat()
 
 	function place(door) {
 		const travel = door.full + sink
@@ -59,7 +61,7 @@ export function createDevices(list = []) {
 		})
 	}
 
-	const on = (plate, b) =>
+	const presses = (plate, b) =>
 		Math.abs((b.y ?? 0) - plate.y) < 0.1 &&
 		Math.abs(b.x - plate.x) <= plateHalf &&
 		Math.abs(b.z - plate.z) <= plateHalf
@@ -69,6 +71,24 @@ export function createDevices(list = []) {
 		solids: [...doors.map((d) => d.solid), ...posts],
 		// Bells for the ball's contact test, by index. The caller decides what is a fresh blow.
 		bells: targets,
+		levers,
+		sockets,
+		pull(index, emit) {
+			const l = levers[index]
+			l.on = !l.on
+			emit('lever', { lever: index, on: l.on, x: l.x, y: l.y, z: l.z })
+		},
+		seat(index, emit) {
+			const s = sockets[index]
+			if (s.on) return false
+			s.on = true
+			emit('socket', { socket: index, x: s.x, y: s.y, z: s.z })
+			return true
+		},
+		occupied: () => sockets.some((s) => s.on),
+		release() {
+			for (const s of sockets) s.on = false
+		},
 		strike(index, emit) {
 			const t = targets[index]
 			if (!t) return
@@ -78,13 +98,12 @@ export function createDevices(list = []) {
 		// `weights` press plates; `bodies` are discs that hold a door open while they stand in it.
 		step(dt, weights, bodies, emit) {
 			plates.forEach((plate, index) => {
-				const down = weights.some((b) => on(plate, b))
-				if (down !== plate.down) emit('plate', { plate: index, down, x: plate.x, z: plate.z })
-				plate.down = down
+				const down = weights.some((b) => presses(plate, b))
+				if (down !== plate.on) emit('plate', { plate: index, down, x: plate.x, z: plate.z })
+				plate.on = down
 			})
 			const held = new Set()
-			for (const t of [...plates.filter((p) => p.down), ...targets.filter((t) => t.on)])
-				for (const id of t.to) held.add(id)
+			for (const t of inputs) if (t.on) for (const id of t.to) held.add(id)
 			doors.forEach((door, index) => {
 				const open = held.has(door.id)
 				const before = door.lift
@@ -98,18 +117,15 @@ export function createDevices(list = []) {
 			})
 		},
 		frame() {
-			return {
-				plates: plates.map((p) => (p.down ? 1 : 0)),
-				targets: targets.map((t) => (t.on ? 1 : 0)),
-				doors: doors.map((d) => d.lift),
-			}
+			const frame = { doors: doors.map((d) => d.lift) }
+			for (const kind in switches) frame[kind] = switches[kind].map((t) => (t.on ? 1 : 0))
+			return frame
 		},
 		snapshot() {
 			return this.frame()
 		},
 		restore(s) {
-			plates.forEach((p, i) => (p.down = !!s.plates[i]))
-			targets.forEach((t, i) => (t.on = !!s.targets[i]))
+			for (const kind in switches) switches[kind].forEach((t, i) => (t.on = !!s[kind]?.[i]))
 			doors.forEach((d, i) => {
 				d.lift = s.doors[i]
 				place(d)

@@ -377,7 +377,7 @@ export function createLevelView(
 	const keep = (thing) => (pieces.push(thing), thing)
 	let risingClay
 	let scarfWalls = []
-	const devices = createDeviceView(layout, keep)
+	const devices = createDeviceView(layout, keep, shotMesh)
 	function clearLayout() {
 		layout.clear()
 		for (const piece of pieces) piece.dispose()
@@ -553,6 +553,7 @@ export function createLevelView(
 	// Trigger live first-person hand animation on fresh gameplay facts.
 	function tellHand(fact) {
 		if (
+			fact.kind === 'lever' ||
 			fact.kind === 'grab' ||
 			fact.kind === 'catch' ||
 			fact.kind === 'throw' ||

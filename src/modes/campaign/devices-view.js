@@ -3,7 +3,7 @@ import { glows, makeStyleMaterial } from '../../core/stylepass.js'
 import { glowMaterial } from '../../core/marks.js'
 import { hex } from '../../core/style.js'
 import { sandstone } from '../../core/sandstone.js'
-import { plateHalf, target } from './devices.js'
+import { lever, plateHalf, socket, target } from './devices.js'
 
 // Plates sit a hand's breadth proud of the paving and settle when weighed. A bell
 // glows gold while it is on, and goes dull again with the next blow. A door is glazed teal, so it never passes for plain wall,
@@ -11,11 +11,13 @@ import { plateHalf, target } from './devices.js'
 const plateTop = 0.07
 const pressed = 0.02
 
-export function createDeviceView(parent, keep) {
+export function createDeviceView(parent, keep, shotMesh) {
 	const group = new THREE.Group()
 	group.name = 'devices'
 	let plates = [],
 		bells = [],
+		levers = [],
+		sockets = [],
 		doors = []
 
 	// The layout clears its children before each set; hang the group back on it.
@@ -24,6 +26,8 @@ export function createDeviceView(parent, keep) {
 		parent.add(group)
 		plates = []
 		bells = []
+		levers = []
+		sockets = []
 		doors = []
 		if (!list.length) return
 		const clay = keep(makeStyleMaterial('terracotta'))
@@ -47,6 +51,20 @@ export function createDeviceView(parent, keep) {
 		const bell = keep(new THREE.SphereGeometry(target.r, 24, 16))
 		const band = keep(new THREE.TorusGeometry(target.r * 1.02, 0.03, 8, 32))
 		const flat = keep(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
+
+		// Both fittings rise from a cut stone foot. The upper work turns about the pin or the ball.
+		function stand(d, spec, height) {
+			const head = new THREE.Group()
+			head.position.set(d.x, (d.y ?? 0) + spec.y, d.z)
+			const width = spec.post * 2
+			const stem = new THREE.Mesh(keep(sandstone(width, height, width)), sand)
+			stem.position.y = height / 2 - spec.y
+			const foot = new THREE.Mesh(keep(sandstone(0.52, 0.14, 0.52)), clay)
+			foot.position.y = 0.07 - spec.y
+			head.add(stem, foot)
+			group.add(head)
+			return head
+		}
 
 		for (const d of list) {
 			if (d.device === 'plate') {
@@ -75,6 +93,37 @@ export function createDeviceView(parent, keep) {
 				root.add(new THREE.Mesh(post, clay), head, girdle, lit)
 				group.add(root)
 				bells.push({ head, lit, cream, gold })
+			} else if (d.device === 'lever') {
+				const pivot = stand(d, lever, lever.y)
+				const pin = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.13, 0.13, 0.43, 12)), teal)
+				pin.rotation.x = Math.PI / 2
+				const arm = new THREE.Group()
+				const rod = new THREE.Mesh(keep(sandstone(0.11, lever.length, 0.11)), teal)
+				rod.position.y = lever.length / 2
+				const grip = new THREE.Mesh(keep(sandstone(0.23, 0.21, 0.45)), clay)
+				grip.position.y = lever.length
+				arm.add(rod, grip)
+				pivot.add(pin, arm)
+				levers.push({ arm, grip, clay, gold })
+			} else if (d.device === 'socket') {
+				const seat = stand(d, socket, socket.stem)
+				// Leave the throat open above the ball and tip the rim back in profile.
+				const arc = Math.PI * 1.4
+				const rim = new THREE.Mesh(
+					keep(new THREE.TorusGeometry(socket.r - 0.06, 0.065, 10, 32, arc)),
+					teal,
+				)
+				rim.rotation.z = -(Math.PI + arc) / 2
+				rim.rotation.x = 0.4
+				for (const angle of [0, arc]) {
+					const tip = new THREE.Mesh(bell, cream)
+					tip.scale.setScalar(0.28)
+					tip.position.set(Math.cos(angle), Math.sin(angle), 0).multiplyScalar(socket.r - 0.06)
+					rim.add(tip)
+				}
+				const ball = shotMesh()
+				seat.add(rim, ball)
+				sockets.push({ rim, ball, teal, gold })
 			} else if (d.device === 'door') {
 				const shutter = new THREE.Mesh(keep(sandstone(d.halfX * 2, d.height, d.halfZ * 2)), teal)
 				const mouth = new THREE.Mesh(flat, slot)
@@ -98,6 +147,15 @@ export function createDeviceView(parent, keep) {
 			const on = !!state?.targets[i]
 			b.head.material = on ? b.gold : b.cream
 			b.lit.visible = on
+		})
+		levers.forEach(({ arm, grip, clay, gold }, i) => {
+			const on = !!state?.levers[i]
+			arm.rotation.z = on ? -lever.tilt : lever.tilt
+			grip.material = on ? gold : clay
+		})
+		sockets.forEach(({ rim, ball, teal, gold }, i) => {
+			ball.visible = !!state?.sockets[i]
+			rim.material = ball.visible ? gold : teal
 		})
 		doors.forEach(({ shutter, d }, i) => {
 			const lift = state?.doors[i] ?? 0

@@ -174,6 +174,14 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		lift = beat = owed = 0
 		age = 0
 		action = fact.kind
+		if (action === 'lever') {
+			// Push with the heel of the glove. Keep the fingers curled round a carried ball.
+			keys = [
+				[0.09, [0.12, -0.13, -0.76, 0.63, 0.38, 0.97, 0.58, 0.1, 0.67]],
+				[0.3, ball.visible ? cradle : ready],
+			]
+			return
+		}
 		if (action !== 'catch') {
 			keys = action === 'knock' ? brace : action === 'throw' ? hurl : miss
 			return
@@ -272,7 +280,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		arm.quaternion.setFromUnitVectors(axis, direction.normalize())
 		ball.visible = held
 		if (held) {
-			const remaining = Math.max(0, 1 - age / contact)
+			const remaining = action === 'catch' ? Math.max(0, 1 - age / contact) : 0
 			if (remaining > 0) {
 				ball.position.lerpVectors(meeting, source, remaining)
 				ball.position.y += bob * 0.38 * (1 - remaining)

@@ -165,6 +165,8 @@ export function createSounds() {
 			else if (kind === 'lost') sfx.fall()
 			else if (kind === 'grab') sfx.whoosh(null, 0.32)
 			// A struck bell rings, higher when it comes on; a plate clicks under the foot; a door grinds in its slot.
+			else if (kind === 'lever') playSample(CATCH, { gain: 0.7, rate: fact.on ? 1.3 : 0.9 })
+			else if (kind === 'socket') playSample(POP, { gain: 0.6, rate: 1.4 })
 			else if (kind === 'strike') {
 				const pitch = fact.on ? 1 : 0.75
 				blip({ freq: 880 * pitch, slideTo: 860 * pitch, dur: 0.45, gain: 0.16 })
