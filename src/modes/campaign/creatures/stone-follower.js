@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { sample } from '../../../core/audio.js'
+import { playSample } from '../../../core/audio.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
 
 // The statue in the statue room (courts/statue-room.js): a small stone figure that comes after you,
@@ -148,7 +148,7 @@ export function stoneFollower(scene, offset, room, stonework) {
 		const d = Math.hypot(dx, dz, body.y + 0.4 - camera.eye.y)
 		if (d > 24) return
 		const pan = (0.8 * (dx * right.x + dz * right.z)) / Math.max(d, 1)
-		sample(SCUFF, {
+		playSample(SCUFF, {
 			rate: 1.55,
 			rateJitter: 0.12,
 			spatial: { gain: 0.5 / (1 + (d / 5) ** 2), pan },

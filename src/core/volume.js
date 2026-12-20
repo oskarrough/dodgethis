@@ -1,6 +1,6 @@
 // The music tile belongs to the menu, not the canvas behind it. The sliders and every menu
 // use the same levels; the speaker in a live game still cuts the whole output.
-import { auditionMusic, getVolume, onVolumeChange, setVolume, ui } from './audio.js'
+import { auditionMusic, getVolume, onVolumeChange, playUiSound, setVolume } from './audio.js'
 import { el } from './dom.js'
 import './volume.css'
 
@@ -108,14 +108,14 @@ export function createVolumes(parent, ref = null) {
 			const now = performance.now()
 			if (kind === 'sound' && now - nudged > 80) {
 				nudged = now
-				ui('nav')
+				playUiSound('nav')
 			}
 		})
 		if (kind === 'music') createMusicToggle(parent).addEventListener('click', () => hear())
 		else
 			symbol.addEventListener('click', () => {
 				toggleVolume(kind)
-				if (getVolume(kind) > 0) ui('switch')
+				if (getVolume(kind) > 0) playUiSound('switch')
 			})
 		return { kind, name, row, symbol, slider }
 	})

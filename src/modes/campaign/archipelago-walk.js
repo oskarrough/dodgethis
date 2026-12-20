@@ -38,7 +38,7 @@ function portalLabel(text) {
 	const ctx = canvas.getContext('2d')
 	const map = new THREE.CanvasTexture(canvas)
 	map.colorSpace = THREE.SRGBColorSpace
-	function print() {
+	function paintLabel() {
 		ctx.clearRect(0, 0, canvas.width, canvas.height)
 		ctx.font = `92px ${fontFamily('action')}`
 		ctx.textAlign = 'center'
@@ -51,8 +51,8 @@ function portalLabel(text) {
 		ctx.fillText(text, 384, 72, 740)
 		map.needsUpdate = true
 	}
-	print()
-	const stop = watchFont('action', print)
+	paintLabel()
+	const stop = watchFont('action', paintLabel)
 	// Give the lens the depth of the lettering, not the sky behind it or the whole canvas.
 	const label = new THREE.Sprite(new THREE.SpriteMaterial({ map, alphaTest: 1 / 255 }))
 	label.layers.set(FORWARD_LAYER)
@@ -303,8 +303,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		[pair.a.at, pair.b.at].map((at) => ({
 			x: at.x,
 			z: at.z,
-			halfX: 0.8,
-			halfZ: 0.8,
+			halfX: PORTAL_RADIUS + T.radius,
+			halfZ: PORTAL_RADIUS + T.radius,
 			bottom: at.y,
 			height: at.y + T.height,
 		})),
@@ -460,7 +460,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		Object.assign(lastSafe, spot, { yaw, pitch })
 	}
 
-	function checkpoint() {
+	function saveProgress() {
 		if (!memory || flying || closeEditor) return
 		rememberWorld({ ...lastSafe, yaw, pitch }, cleared, bellOpened)
 	}
@@ -541,7 +541,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const copyLocation = () => copyText(whereAmI().url)
 
 	function pause() {
-		checkpoint()
+		saveProgress()
 		hud.setPlace(whereAmI().name)
 		water()
 		active = false
@@ -577,7 +577,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function toggleFly(relock = true) {
 		if (!active) return
 		if (!flying) {
-			checkpoint()
+			saveProgress()
 			flying = true
 			lockedAtTakeoff = locked()
 			hud.setFly(true)
@@ -623,7 +623,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			) ?? null
 		)
 	}
-	function edit() {
+	function openIslandEditor() {
 		const island = currentIsland()
 		if (closeEditor || flying || !island) return
 		pause()
@@ -696,7 +696,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		sim.player.yaw = yaw
 		sim.player.pitch = pitch
 		sim.click(bob())
-		tell()
+		tellFacts()
 	}
 
 	const onDown = (e) => {
@@ -756,7 +756,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			throwBall()
 		} else if (e.code === 'KeyE') {
 			if (flying) toggleFly(false)
-			edit()
+			openIslandEditor()
 		} else if (e.code === 'KeyR') {
 			// A last retry as the replay ends mustn't reset every door in the World.
 			if (e.timeStamp - returnedAt < T.resetGuard * 1000) return
@@ -786,12 +786,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (active) pause()
 	}
 
-	function tell() {
+	function tellFacts() {
 		for (const fact of sim.facts) {
 			if (fact.kind === 'land') lastLand = fact.t
 			if (fact.kind === 'strike' && fact.target === bellTarget && fact.on && !bellOpened) {
 				bellOpened = true
-				checkpoint()
+				saveProgress()
 			}
 			play.tellHand(fact)
 			sounds.play(fact, sim.player, { x: fact.x, z: fact.z })
@@ -829,7 +829,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			first = false
 		}
 		stairOffset *= Math.exp(-16 * dt)
-		tell()
+		tellFacts()
 		if (p.grounded) {
 			walked += Math.hypot(p.x - beforeX, p.z - beforeZ)
 			if (p.y > fallY + 2) {
@@ -935,10 +935,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			waiting: !active,
 			hideCross: !camera.lockedPov,
 		})
-		if (challenging && (challenging.left -= dt) <= 0) wake(challenging.start)
+		if (challenging && (challenging.left -= dt) <= 0) startIslandRound(challenging.start)
 		if (calling && (calling.left -= dt) <= 0) {
 			calling = null
-			if (sim.callHome()) tell()
+			if (sim.callHome()) tellFacts()
 		}
 	}
 
@@ -946,14 +946,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// The walk itself (including doors, bells and the current) outlives each round.
 	function controlWalk(scope) {
 		// Leaving for Home or waking a fight ends this scope. The round never owns a bookmark.
-		scope.signal.addEventListener('abort', checkpoint, { once: true })
-		window.addEventListener('pagehide', checkpoint, { signal: scope.signal })
+		scope.signal.addEventListener('abort', saveProgress, { once: true })
+		window.addEventListener('pagehide', saveProgress, { signal: scope.signal })
 		rig = createCamera(canvas, scope.signal, () => null, architecture.floors[0])
 		hud = createHud(scope.signal, {
 			onBack: back,
 			onConfirm: confirmCard,
 			onPause: pause,
-			onEdit: edit,
+			onEdit: openIslandEditor,
 			editLabel: 'Edit island',
 			onFly: toggleFly,
 			onPlace: copyLocation,
@@ -1141,7 +1141,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	if (wanted !== null) {
 		const level = /^\d+$/.test(wanted) ? Number(wanted) : 0
 		const found = starts.find((s) => s.island.level === level)
-		const tell = (text) => {
+		const showStartNote = (text) => {
 			const note = document.createElement('p')
 			note.className = 'start-note'
 			note.setAttribute('role', 'status')
@@ -1152,7 +1152,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			run.signal.addEventListener('abort', () => note.remove(), { once: true })
 			setTimeout(() => note.remove(), 12000)
 		}
-		if (!found) tell(`No start "${wanted}" in the World; standing at the usual place.`)
+		if (!found) showStartNote(`No start "${wanted}" in the World; standing at the usual place.`)
 		else {
 			const { start } = found
 			const facing = {
@@ -1169,7 +1169,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				Object.assign(lastSafe, spot, facing)
 			} else {
 				const near = spot && `${Math.hypot(spot.x - start.x, spot.z - start.z).toFixed(1)} m away`
-				tell(
+				showStartNote(
 					`Level ${level}'s authored start (${start.x}, ${start.y}, ${start.z}) is obstructed; ${near ? `standing at the nearest clear ground, ${near}.` : 'no clear ground within 10 m, standing at the usual place.'}`,
 				)
 				if (spot) {
@@ -1192,7 +1192,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	}
 	let round = null
 	let stopWalk = run.use(controlWalk)
-	function wake(start) {
+	function startIslandRound(start) {
 		const { island } = start
 		stopWalk()
 		if (!locked()) canvas.requestPointerLock?.()?.catch?.(() => {})
@@ -1227,7 +1227,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 						const { x, y, z, yaw, pitch } = finish
 						const spot = new THREE.Vector3(x, y, z).add(island.offset)
 						settle({ ...spot, yaw, pitch })
-						checkpoint()
+						saveProgress()
 					} else settle(sim.player)
 					run.intents.cancel('local')
 					stopWalk = run.use(controlWalk)
@@ -1238,7 +1238,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	}
 
 	// The Studio link opens the island's editor straight away, as the Playground's does.
-	if (params.has('editor')) edit()
+	if (params.has('editor')) openIslandEditor()
 
 	return {
 		snapshot: () => round?.snapshot() ?? { screen: 'walk' },

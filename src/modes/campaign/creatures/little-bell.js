@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { sample } from '../../../core/audio.js'
+import { playSample } from '../../../core/audio.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
 
 // A little bell that strayed from Carillon's choir and now lives in the Sluice (level 6) on the
@@ -262,7 +262,7 @@ export function littleBell(scene, archipelago, signal) {
 
 	function jingle(level, rate) {
 		if (!heard.gain) return
-		sample(VOICE, {
+		playSample(VOICE, {
 			rate,
 			rateJitter: 0.25,
 			spatial: { gain: level * heard.gain, pan: heard.pan },

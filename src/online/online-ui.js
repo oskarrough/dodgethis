@@ -1,4 +1,4 @@
-import { ui } from '../core/audio.js'
+import { playUiSound } from '../core/audio.js'
 import { createMusicToggle } from '../core/volume.js'
 import { el } from '../core/dom.js'
 import { MAX_BOTS } from './online-session.js'
@@ -68,10 +68,10 @@ export function createOnlineUi(session, { inMatch = () => false, signal } = {}) 
 		panel.inert = false
 		if (!panel.open) {
 			panel.showModal()
-			ui('menuOpen')
+			playUiSound('menuOpen')
 		}
 	}
-	panel.addEventListener('close', () => ui('menuClose'))
+	panel.addEventListener('close', () => playUiSound('menuClose'))
 	panel.addEventListener('cancel', (event) => {
 		event.preventDefault()
 		if (inMatch()) panel.close()

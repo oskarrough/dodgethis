@@ -705,7 +705,7 @@ export function openEditor({
 		selected = pick()
 		ghost = drag = null
 		pathStart = markedZone = null
-		inspect()
+		renderInspector()
 		fit()
 		board.focus()
 	}
@@ -1004,7 +1004,7 @@ export function openEditor({
 		board.classList.toggle('wiring', !!wiring)
 	}
 
-	function inspect() {
+	function renderInspector() {
 		const p = selected
 		const wall = p?.halfX !== undefined
 		const field = (label, key, min, step, suffix) =>
@@ -1111,7 +1111,7 @@ export function openEditor({
 		title.value = draft.title
 		find('[data-act=undo]').disabled = !history.length
 		find('[data-act=redo]').disabled = !future.length
-		if (!keepFields) inspect()
+		if (!keepFields) renderInspector()
 		rehearse()
 		draw()
 	}
@@ -1123,7 +1123,7 @@ export function openEditor({
 		saveDraft()
 		refresh(keepFields)
 	}
-	function recall(from, to) {
+	function stepHistory(from, to) {
 		if (!from.length) return
 		to.push({ draft, floor, selected })
 		const previous = from.pop()
@@ -1158,7 +1158,7 @@ export function openEditor({
 		}
 		return ''
 	}
-	function changed(p) {
+	function draftWith(p) {
 		const next = { ...draft }
 		if (tool?.kind === 'spawn' || (selected === draft.spawn && !tool)) next.spawn = p
 		else {
@@ -1174,7 +1174,7 @@ export function openEditor({
 		}
 		return next
 	}
-	function blocked(p, next = changed(p)) {
+	function blocked(p, next = draftWith(p)) {
 		const replaced = tool?.kind === 'spawn' ? draft.spawn : tool ? null : selected
 		if (replaced?.piece && bears(replaced)) return carrying
 		if (total(pieces(next)) > 40) return limit
@@ -1197,24 +1197,24 @@ export function openEditor({
 		}
 		return zoneError(next)
 	}
-	function edit(p, keepFields) {
+	function editPiece(p, keepFields) {
 		// A new or copied door gets a name of its own for the wires to find.
 		if (p?.device === 'door' && (tool || !p.id)) p = { ...p, id: freshDoorId(draft) }
-		const next = changed(p)
+		const next = draftWith(p)
 		const error = blocked(p, next)
 		if (error) {
 			say(error)
-			inspect()
+			renderInspector()
 			draw()
 			return
 		}
 		commit(next, p, keepFields)
 	}
-	function arm(kind, piece) {
+	function armPlacement(kind, piece) {
 		wiring = null
 		tool = kind ? { kind, piece } : null
 		ghost = null
-		inspect()
+		renderInspector()
 		draw()
 		board.focus()
 	}
@@ -1235,19 +1235,19 @@ export function openEditor({
 		}
 	}
 	// A click on a door wires it to the waiting plate or target, or unwires it.
-	function wire(door) {
+	function wireToDoor(door) {
 		const trigger = wiring
 		wiring = null
 		if (door?.device !== 'door') {
 			say('Wire to a door.')
-			inspect()
+			renderInspector()
 			return draw()
 		}
 		const to = trigger.to.includes(door.id)
 			? trigger.to.filter((id) => id !== door.id)
 			: [...trigger.to, door.id]
 		selected = trigger
-		edit({ ...trigger, to }, false)
+		editPiece({ ...trigger, to }, false)
 	}
 	board.onwheel = (e) => {
 		e.preventDefault()
@@ -1264,26 +1264,26 @@ export function openEditor({
 			cz = held.cz
 			viewport()
 		}
-		arm(null)
+		armPlacement(null)
 	}
-	function secondary(e) {
+	function cancelOnRightClick(e) {
 		if (panel.open || e.button !== 2 || (!tool && !drag)) return
 		e.preventDefault()
 		cancelPlacement()
 	}
-	root.onmousedown = secondary
+	root.onmousedown = cancelOnRightClick
 	root.oncontextmenu = (e) => {
 		if (panel.open || e.target.closest('input, textarea, select')) return
 		e.preventDefault()
 		if (tool || drag) cancelPlacement()
 	}
 	board.onpointerdown = (e) => {
-		if (e.button === 2) return secondary(e)
+		if (e.button === 2) return cancelOnRightClick(e)
 		if (e.button || drag) return
 		board.focus()
 		const point = world(e)
-		if (tool) return edit(move(tool.piece, point.x, point.z))
-		if (wiring) return wire(pieces(draft)[e.target.closest('[data-piece]')?.dataset.piece])
+		if (tool) return editPiece(move(tool.piece, point.x, point.z))
+		if (wiring) return wireToDoor(pieces(draft)[e.target.closest('[data-piece]')?.dataset.piece])
 		selected = pieces(draft)[e.target.closest('[data-piece]')?.dataset.piece]
 		drag = {
 			id: e.pointerId,
@@ -1295,7 +1295,7 @@ export function openEditor({
 			cz,
 		}
 		board.setPointerCapture(e.pointerId)
-		inspect()
+		renderInspector()
 		draw()
 	}
 	board.onpointermove = (e) => {
@@ -1337,7 +1337,7 @@ export function openEditor({
 				p.halfX !== selected.halfX ||
 				p.halfZ !== selected.halfZ)
 		)
-			edit(p)
+			editPiece(p)
 		else draw()
 	}
 	board.onlostpointercapture = board.onpointerleave = () => {
@@ -1354,29 +1354,30 @@ export function openEditor({
 			const wall = { ...selected }
 			if (e.target.value) wall.finish = e.target.value
 			else delete wall.finish
-			return edit(wall, true)
+			return editPiece(wall, true)
 		}
 		if (key === 'preset') {
-			edit({ ...selected, preset: e.target.value })
+			editPiece({ ...selected, preset: e.target.value })
 			return board.focus()
 		}
-		if (key === 'waitForDefeat') return edit({ ...selected, waitForDefeat: e.target.checked }, true)
+		if (key === 'waitForDefeat')
+			return editPiece({ ...selected, waitForDefeat: e.target.checked }, true)
 		const value = e.target.valueAsNumber
 		if (
 			key === 'count' &&
 			(!Number.isInteger(value) || value < zoneMin.count || value > zoneMaxCount)
 		) {
 			say(`Use ${zoneMin.count} to ${zoneMaxCount} enemies.`)
-			return inspect()
+			return renderInspector()
 		}
 		if (!Number.isFinite(value) || value < Number(e.target.min)) {
 			say(`Minimum: ${e.target.min}`)
-			return inspect()
+			return renderInspector()
 		}
-		edit({ ...selected, [key]: value / (key.startsWith('half') ? 2 : 1) }, true)
+		editPiece({ ...selected, [key]: value / (key.startsWith('half') ? 2 : 1) }, true)
 	}
 
-	function exchange(copy) {
+	function openJsonPanel(copy) {
 		find('.je-json p').textContent = ''
 		find('[data-act=import]').hidden = copy
 		find('[data-act=close]').textContent = copy ? 'Done' : 'Cancel'
@@ -1390,7 +1391,7 @@ export function openEditor({
 			say('Copied JSON')
 		}
 	}
-	function load() {
+	function importJson() {
 		try {
 			const next = readDraft(text.value, obstacles, architecture, bounds, cut, island)
 			if (island) {
@@ -1423,8 +1424,8 @@ export function openEditor({
 		up: () => changeFloor(architecture.floors.indexOf(floor) + 1),
 		down: () => changeFloor(architecture.floors.indexOf(floor) - 1),
 		play,
-		undo: () => recall(history, future),
-		redo: () => recall(future, history),
+		undo: () => stepHistory(history, future),
+		redo: () => stepHistory(future, history),
 		fit,
 		in: () => magnify(1.35),
 		out: () => magnify(1 / 1.35),
@@ -1432,12 +1433,12 @@ export function openEditor({
 		cancel: cancelPlacement,
 		wire() {
 			wiring = wiring ? null : selected
-			inspect()
+			renderInspector()
 			draw()
 			board.focus()
 		},
 		turn: () =>
-			edit(
+			editPiece(
 				selected.piece
 					? { ...selected, turn: ((selected.turn ?? 0) + 1) % 4 }
 					: { ...selected, halfX: selected.halfZ, halfZ: selected.halfX },
@@ -1446,19 +1447,19 @@ export function openEditor({
 		duplicate: () => {
 			const copy = { ...selected }
 			delete copy.id
-			arm(kindOf(selected), copy)
+			armPlacement(kindOf(selected), copy)
 		},
-		delete: () => edit(null),
+		delete: () => editPiece(null),
 		async copy() {
 			try {
 				await navigator.clipboard.writeText(json(draft))
 				say('Copied JSON')
 			} catch {
-				if (root.open) exchange(true)
+				if (root.open) openJsonPanel(true)
 			}
 		},
-		paste: () => exchange(false),
-		import: load,
+		paste: () => openJsonPanel(false),
+		import: importJson,
 		close: () => panel.close(),
 	}
 	root.onclick = (e) => {
@@ -1466,11 +1467,11 @@ export function openEditor({
 		if (!b || drag) return
 		if (b.dataset.due !== undefined) return jump(Number(b.dataset.due))
 		if (b.dataset.door !== undefined)
-			return edit({ ...selected, to: selected.to.filter((id) => id !== b.dataset.door) })
+			return editPiece({ ...selected, to: selected.to.filter((id) => id !== b.dataset.door) })
 		const { act, tool: kind } = b.dataset
 		if (act) return actions[act]()
-		if (kind === 'spawn') return arm(tool?.kind === kind ? null : kind, draft.spawn)
-		arm(tool?.kind === kind ? null : kind, kinds[kind].fresh(architecture))
+		if (kind === 'spawn') return armPlacement(tool?.kind === kind ? null : kind, draft.spawn)
+		armPlacement(tool?.kind === kind ? null : kind, kinds[kind].fresh(architecture))
 	}
 	root.oncancel = (e) => {
 		if (e.target !== root) return
@@ -1480,7 +1481,7 @@ export function openEditor({
 		if (tool || drag) return cancelPlacement()
 		actions.back()
 	}
-	function key(e) {
+	function onKey(e) {
 		if (e.key === 'Escape' && find('.je-navigation details[open]')) {
 			e.preventDefault() // Let the menu close without also cancelling the editor dialog.
 			return
@@ -1527,7 +1528,7 @@ export function openEditor({
 	document.body.append(root)
 	root.showModal()
 	board.focus()
-	window.addEventListener('keydown', key, true)
+	window.addEventListener('keydown', onKey, true)
 	refresh()
 	fit()
 	const observer = new ResizeObserver(viewport)
@@ -1536,7 +1537,7 @@ export function openEditor({
 		if (history.length) drafts.set(draftSlot, draft)
 		removeNav?.()
 		window.removeEventListener('pagehide', finishField)
-		window.removeEventListener('keydown', key, true)
+		window.removeEventListener('keydown', onKey, true)
 		observer.disconnect()
 		clearTimeout(timer)
 		root.remove()

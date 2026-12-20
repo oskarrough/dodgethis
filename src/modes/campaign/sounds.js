@@ -1,4 +1,4 @@
-import { blip, noise, onBus, sample, sfx } from '../../core/audio.js'
+import { blip, noise, onBus, playSample, sfx } from '../../core/audio.js'
 
 // The court's sounds come from the shipped library: the twins' own breaking glaze for a shattered jar,
 // a wooden knock for a catch, the throw from the lane. Facts in, sounds out.
@@ -72,7 +72,7 @@ function creatureCue(kind, listener, source) {
 		// The lower register marks a jar behind her, even in mono.
 		if (forward < 0) pitch = 0.72
 	}
-	if (kind === 'tick') return sample(SPIT, { spatial, gain: 0.19, rate: 1.9 * pitch })
+	if (kind === 'tick') return playSample(SPIT, { spatial, gain: 0.19, rate: 1.9 * pitch })
 	if (kind === 'ratchet') {
 		for (let i = 0; i < 4; i++)
 			blip({
@@ -87,13 +87,13 @@ function creatureCue(kind, listener, source) {
 		return
 	}
 	if (kind === 'clack') {
-		sample(CATCH, { spatial, gain: 0.74, rate: 1.65 * pitch })
-		return sample(POP, { spatial, gain: 0.57, rate: 1.85 * pitch })
+		playSample(CATCH, { spatial, gain: 0.74, rate: 1.65 * pitch })
+		return playSample(POP, { spatial, gain: 0.57, rate: 1.85 * pitch })
 	}
 	if (source?.creature === 'puffer') return puffer(kind, spatial, pitch)
 	if (kind === 'arrive') {
 		// The rim ticks first, then the hollow belly rings as the foot meets the floor.
-		sample(ARRIVE, { spatial, gain: 0.52, rate: 1.86 * pitch })
+		playSample(ARRIVE, { spatial, gain: 0.52, rate: 1.86 * pitch })
 		blip({ spatial, delay: 0.075, freq: 350 * pitch, slideTo: 265 * pitch, dur: 0.29, gain: 0.22 })
 		blip({ spatial, delay: 0.075, freq: 835 * pitch, slideTo: 810 * pitch, dur: 0.17, gain: 0.1 })
 	} else if (kind === 'windup') {
@@ -106,7 +106,7 @@ function creatureCue(kind, listener, source) {
 			gain: 0.18,
 			q: 0.45,
 		})
-	} else sample(SPIT, { spatial, gain: 0.68, rate: pitch, rateJitter: 0.025 })
+	} else playSample(SPIT, { spatial, gain: 0.68, rate: pitch, rateJitter: 0.025 })
 }
 
 export function createSounds() {
@@ -129,7 +129,7 @@ export function createSounds() {
 		},
 		hop() {
 			blip({ freq: 590, slideTo: 290, dur: 0.12, gain: 0.18 })
-			sample(SPIT, { gain: 0.78, rate: 1.5 })
+			playSample(SPIT, { gain: 0.78, rate: 1.5 })
 		},
 		play(fact, listener, source) {
 			const { kind } = fact
@@ -139,7 +139,7 @@ export function createSounds() {
 			if (kind === 'pin') return sfx.thud(null, 8, 0.8)
 			if (kind === 'shatter' && fact.precision) {
 				// A precision shot rings out above both clay and scales.
-				sample(POP, { gain: 0.95, rate: 1.55 })
+				playSample(POP, { gain: 0.95, rate: 1.55 })
 				blip({ freq: 1340, slideTo: 1290, dur: 0.31, gain: 0.17 })
 				blip({ freq: 2760, slideTo: 2680, dur: 0.16, gain: 0.085 })
 			}
@@ -147,18 +147,18 @@ export function createSounds() {
 			if (fishHit || kind === 'arrive' || kind === 'windup' || kind === 'spit') {
 				onBus('world', () => creatureCue(kind, listener, source))
 			} else if (kind === 'crack') {
-				sample(POP, { gain: 0.55, rate: 0.7 })
+				playSample(POP, { gain: 0.55, rate: 0.7 })
 				sfx.thud(null, 5, 1.15)
 			} else if (kind === 'shatter') {
-				sample(BREAK[0], { gain: 1.1, rateJitter: 0.08 })
-				sample(BREAK[1 + (n++ % 2)], { gain: 0.8, rate: 0.8, rateJitter: 0.1 })
+				playSample(BREAK[0], { gain: 1.1, rateJitter: 0.08 })
+				playSample(BREAK[1 + (n++ % 2)], { gain: 0.8, rate: 0.8, rateJitter: 0.1 })
 			} else if (kind === 'pop') {
 				blip({ freq: 820, slideTo: 120, dur: 0.085, gain: 0.3 })
-				sample(POP, { gain: 0.65, rate: 1.6 })
+				playSample(POP, { gain: 0.65, rate: 1.6 })
 			} else if (kind === 'catch') {
 				sfx.thud(null, 7, 1.4)
-				sample(CATCH, { gain: 0.9, rateJitter: 0.05 })
-			} else if (kind === 'throw') sample(THROW, { gain: 0.8, rateJitter: 0.06 })
+				playSample(CATCH, { gain: 0.9, rateJitter: 0.05 })
+			} else if (kind === 'throw') playSample(THROW, { gain: 0.8, rateJitter: 0.06 })
 			else if (kind === 'knock') sfx.hit()
 			else if (kind === 'bounce' && fact.hard) sfx.thud(null, 4, 0.6)
 			else if (kind === 'won') sfx.win()

@@ -590,7 +590,7 @@ function update() {
 				key('', '▶', () =>
 					item.library
 						? preview(item.library, item.gain)
-						: audio.sample(swap.swapUrl(item), { gain: item.gain ?? 0.5 }),
+						: audio.playSample(swap.swapUrl(item), { gain: item.gain ?? 0.5 }),
 				),
 				el('span', { textContent: nameOf(item) }),
 				key('', '×', () => {

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { sample } from '../../../core/audio.js'
+import { playSample } from '../../../core/audio.js'
 
 // The bell stair: a stone stair-house on the Aqueduct's north edge, east of the channel, hung
 // over the drop right beside the ivory tower's fall. A bell stands on a plinth in its stairwell,
@@ -112,10 +112,10 @@ export function bellCall({ x, y, z }) {
 		const fade = 1 - THREE.MathUtils.smoothstep(distance, reach * 0.6, reach)
 		const gain = (fade * 0.95) / (1 + (distance / 9) ** 2)
 		const url = TOLLS[n++ % 2]
-		sample(url, { gain, rate: 0.5, rateJitter: 0.02, spatial: { pan, gain: 1 } })
+		playSample(url, { gain, rate: 0.5, rateJitter: 0.02, spatial: { pan, gain: 1 } })
 		// The stone gives it back a beat later, softer and from the same side.
 		setTimeout(
-			() => sample(url, { gain: gain * 0.3, rate: 0.47, spatial: { pan: pan * 0.6, gain: 1 } }),
+			() => playSample(url, { gain: gain * 0.3, rate: 0.47, spatial: { pan: pan * 0.6, gain: 1 } }),
 			420,
 		)
 	}

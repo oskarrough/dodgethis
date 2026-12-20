@@ -295,7 +295,7 @@ export function createSimulation(
 					navigation,
 					defeat,
 					miss() {
-						if (!jars.some((j) => j.alive)) chip()
+						if (!jars.some((j) => j.alive)) catchOnMiss()
 					},
 				})
 			: null
@@ -348,15 +348,15 @@ export function createSimulation(
 	}
 
 	// Every practice throw has its own identity, even with other shots in flight.
-	function reload() {
+	function refillHand() {
 		player.held = nextId++
 		balls.push({ id: player.held, owner: 'held', ...sim.hand(), vx: 0, vy: 0, vz: 0 })
 	}
-	if (range) reload()
+	if (range) refillHand()
 	// A court without enemies hands you a ball, and another after every throw.
 	const supply =
 		!range && !jars.length && !rings.length && !encounter.snappers?.length && !encounter.herons
-	if (supply) reload()
+	if (supply) refillHand()
 	// The World trial carries one ball: it comes back when spent, lost or called home.
 	const one = supply && !!encounter.oneBall
 
@@ -365,7 +365,7 @@ export function createSimulation(
 	sim.callHome = () => {
 		if (!one || player.held !== null || sim.over) return false
 		for (const ball of balls) if (ball.owner === 'you') ball.gone = true
-		reload()
+		refillHand()
 		fact('call', { ball: player.held })
 		return true
 	}
@@ -645,8 +645,8 @@ export function createSimulation(
 		const { eye, f, hit, blocked } = launch(ball, bob)
 		if (range) {
 			ball.sight = { eye, f, at: sim.t }
-			reload()
-		} else if (supply && !one) reload()
+			refillHand()
+		} else if (supply && !one) refillHand()
 		fact('throw', { ball: ball.id, x: ball.x, y: ball.y, z: ball.z, assisted: !!hit })
 		if (blocked) landShot(ball, blocked)
 		return 'throw'
@@ -654,7 +654,7 @@ export function createSimulation(
 
 	// Only commit to a lead after a steady run. Coasting and pushing into a wall don't count.
 	const track = { x: player.x, z: player.z, vx: 0, vz: 0, turned: -Infinity, steady: 0 }
-	function watch(dt, dx, dz, mx, mz) {
+	function trackPlayerMotion(dt, dx, dz, mx, mz) {
 		const cap = Math.max(dt, Math.hypot(dx, dz) / T.speed)
 		const vx = dx / cap,
 			vz = dz / cap
@@ -784,12 +784,12 @@ export function createSimulation(
 			const rising = p.vy > 0
 			if (architecture.walk(p, beforeY, slide)) emit?.('land', { x: p.x, y: p.y, z: p.z })
 			if (rising && p.vy === 0) p.jumping = false // A ceiling cut the climb short.
-			if (emit) watch(dt, p.x - beforeX, p.z - beforeZ, mx, mz)
+			if (emit) trackPlayerMotion(dt, p.x - beforeX, p.z - beforeZ, mx, mz)
 			return
 		}
 		for (const o of obstacles) if (p.y < o.height) slide(p, o)
 		slideJars(p)
-		if (emit) watch(dt, p.x - beforeX, p.z - beforeZ, mx, mz)
+		if (emit) trackPlayerMotion(dt, p.x - beforeX, p.z - beforeZ, mx, mz)
 		if (!onFloor(p)) {
 			p.grounded = false
 		} else if (p.y <= 0) {
@@ -891,7 +891,7 @@ export function createSimulation(
 		}
 	}
 
-	function release(jar) {
+	function releaseJarShot(jar) {
 		jar.windup = 0
 		throwFrom(jar)
 		if (jar.step) planHop(jar, sim.t + (jar.step.afterSpit ?? jar.step.rest))
@@ -922,7 +922,7 @@ export function createSimulation(
 		const pause = T.every[0] + random() * (T.every[1] - T.every[0])
 		jar.next = sim.t + jar.windup + pause * T.spite ** Math.min(2, jars.length - live)
 		if (jar.windup > 1e-9) fact('windup', { jar: jar.index })
-		else release(jar)
+		else releaseJarShot(jar)
 	}
 
 	// Some jars drew breath before the opening frame. At zero the ball is already
@@ -934,7 +934,7 @@ export function createSimulation(
 
 	const ground = { architecture, obstacles, bounds: navigation.bounds, onFloor }
 
-	function spawn({ preset, x, y = 0, z, shotDelay = T.zoneShotDelay }, zoneIndex) {
+	function spawnFoe({ preset, x, y = 0, z, shotDelay = T.zoneShotDelay }, zoneIndex) {
 		const readyAt = sim.t + shotDelay
 		let actor
 		if (walkers[preset]) {
@@ -954,7 +954,7 @@ export function createSimulation(
 
 	// Pending enemies have no body, target or replay index. Give each zone its own
 	// random stream so a blocked arrival cannot change the other zones' cadence.
-	function arrive() {
+	function spawnArrivals() {
 		for (const zone of zones) {
 			if (sim.t + 1e-9 < zone.next) continue
 			const point = findArrival(zone, ground, sim, zone.random() * Math.PI * 2)
@@ -962,7 +962,7 @@ export function createSimulation(
 				zone.next = sim.t + 0.1
 				continue
 			}
-			spawn({ ...zone, ...point }, zone.index)
+			spawnFoe({ ...zone, ...point }, zone.index)
 			zone.remaining--
 			zone.next = zone.remaining && !zone.waitForDefeat ? sim.t + zone.interval : Infinity
 		}
@@ -972,9 +972,9 @@ export function createSimulation(
 		for (const zone of rings) {
 			if (!walkers[zone.preset] && !encounter.herons && encounter.jars.length) continue
 			const point = findArrival(zone, ground, sim)
-			if (point) spawn({ ...zone, ...point })
+			if (point) spawnFoe({ ...zone, ...point })
 		}
-	} else arrive()
+	} else spawnArrivals()
 
 	function stepJars(dt) {
 		const live = jars.filter((j) => j.alive).length
@@ -984,12 +984,12 @@ export function createSimulation(
 			jar.yaw = Math.atan2(player.x - jar.x, player.z - jar.z)
 			if (jar.windup > 0) {
 				jar.windup -= dt
-				if (jar.windup <= 1e-9) release(jar)
+				if (jar.windup <= 1e-9) releaseJarShot(jar)
 			} else if (sim.t + 1e-9 >= jar.next) startWindup(jar, live)
 		}
 	}
 
-	function fly(ball, dt) {
+	function flyBall(ball, dt) {
 		const g = ball.bounced ? T.ballGravity : ball.gravity
 		// Use the midpoint velocity for a throw; shotContact completes the other half.
 		ball.vy -= g * dt * (ball.owner === 'you' && !ball.bounced && !sim.over ? 0.5 : 1)
@@ -1003,7 +1003,7 @@ export function createSimulation(
 		return Math.hypot(ball.x - player.x, ball.y - cy, ball.z - player.z) < T.radius + T.ballRadius
 	}
 
-	// fly has already advanced both balls when we test for an interception.
+	// flyBall has already advanced both balls when we test for an interception.
 	const rewind = (ball, dt) => ({
 		x: ball.x - dt * ball.vx,
 		y: ball.y - dt * ball.vy,
@@ -1032,7 +1032,7 @@ export function createSimulation(
 		if (!incoming) return dots
 		const next = { ...incoming }
 		for (let i = 1; i <= T.arcDots * 9; i++) {
-			fly(next, 1 / 120)
+			flyBall(next, 1 / 120)
 			if (
 				next.y <= T.ballRadius ||
 				touchesPlayer(next) ||
@@ -1044,7 +1044,7 @@ export function createSimulation(
 		return dots
 	}
 
-	// Sweep the two balls against each other over the straight step just taken by fly().
+	// Sweep the two balls against each other over the straight step just taken by flyBall().
 	// The first root is the instant their centres get within one diameter.
 	function contactTime(a, b, dt) {
 		const vx = a.vx - b.vx,
@@ -1062,7 +1062,7 @@ export function createSimulation(
 		return disc < 0 ? Infinity : (closing - Math.sqrt(disc)) / speed2
 	}
 
-	function intercept(dt) {
+	function interceptShots(dt) {
 		const hits = []
 		for (const shot of balls) {
 			if (shot.owner !== 'you' || shot.bounced) continue
@@ -1096,7 +1096,7 @@ export function createSimulation(
 
 	// Only after a knockout: send the same ball back across a clear patch of paving.
 	// Leave room for the second hop, even if a jar or the cliff is right behind it.
-	function rebound(ball) {
+	function reboundBall(ball) {
 		const bearing = Math.atan2(ball.x - player.x, ball.z - player.z)
 		let angle = bearing,
 			room = 0
@@ -1131,7 +1131,7 @@ export function createSimulation(
 		ball.vz = (z - ball.z) / T.rebound
 		ball.vy = (ground + T.ballRadius - ball.y) / T.rebound + 0.5 * T.ballGravity * T.rebound
 		ball.bounced = true
-		end('lost')
+		endRound('lost')
 	}
 
 	const crouchAt = (jar, t = sim.t) =>
@@ -1264,7 +1264,7 @@ export function createSimulation(
 	}
 
 	// Compare actual first contact to the frozen sight line at the same camera depth.
-	function mark(ball, { point, normal, precision = false }) {
+	function markRangeHit(ball, { point, normal, precision = false }) {
 		const { eye, f } = ball.sight
 		const aim = along(eye, f, dot(delta(eye, point), f))
 		fact('mark', { ball: ball.id, ...point, normal, aim, precision })
@@ -1278,7 +1278,7 @@ export function createSimulation(
 		touching.add(index)
 		devices.strike(index, fact)
 	}
-	function parting(ball) {
+	function clearBellContacts(ball) {
 		for (const index of ball.bells) {
 			const bell = devices.bells[index]
 			const gap = Math.hypot(ball.x - bell.x, ball.y - bell.y, ball.z - bell.z)
@@ -1318,7 +1318,7 @@ export function createSimulation(
 		const ball = {}
 		let { blocked: hit } = launch(ball, bob)
 		for (let i = 0; !hit && i < 120; i++) {
-			fly(ball, 1 / 120)
+			flyBall(ball, 1 / 120)
 			hit = shotContact(ball, 1 / 120)
 		}
 		if (!hit || hit.jar || hit.foe || hit.target !== undefined) return null
@@ -1332,7 +1332,7 @@ export function createSimulation(
 	}
 
 	function landShot(ball, hit) {
-		if (range) return mark(ball, hit)
+		if (range) return markRangeHit(ball, hit)
 		if (!hit.jar && !hit.foe) return bounceShot(ball, hit)
 		const { point: contact, precision, jar, foe } = hit
 		Object.assign(ball, along(contact, hit.normal, T.ballRadius))
@@ -1375,12 +1375,12 @@ export function createSimulation(
 		const zone = zones[enemy.zoneIndex]
 		if (zone?.waitForDefeat && zone.remaining) zone.next = sim.t + zone.interval
 		if (foes.some(([, actors]) => actors.some(standing))) return
-		if (jars.every((j) => !j.alive) && zones.every((z) => !z.remaining)) end('won')
+		if (jars.every((j) => !j.alive) && zones.every((z) => !z.remaining)) endRound('won')
 	}
 
 	function stepBalls(dt) {
-		for (const ball of balls) if (ball.owner !== 'held') fly(ball, dt)
-		if (!range && !sim.over && balls.length > 1) intercept(dt)
+		for (const ball of balls) if (ball.owner !== 'held') flyBall(ball, dt)
+		if (!range && !sim.over && balls.length > 1) interceptShots(dt)
 		for (const ball of balls) {
 			if (ball.gone || ball.owner === 'held') continue
 			if (ball.owner === 'you' && !ball.bounced && !sim.over) {
@@ -1406,15 +1406,15 @@ export function createSimulation(
 					sim.firstHit ??= sim.t
 					ball.bounced = true
 					ball.rest = T.linger
-				} else rebound(ball)
+				} else reboundBall(ball)
 			}
 		}
 		// Forget spent balls, but keep the held one and anything still in the air.
 		for (let i = balls.length - 1; i >= 0; i--) if (balls[i].gone) balls.splice(i, 1)
-		if (one && player.held === null && !balls.some((b) => b.owner === 'you')) reload()
+		if (one && player.held === null && !balls.some((b) => b.owner === 'you')) refillHand()
 	}
 
-	function end(result) {
+	function endRound(result) {
 		sim.over = result
 		sim.endedAt = sim.t
 		fact(result)
@@ -1431,10 +1431,10 @@ export function createSimulation(
 	}
 
 	// A missed attack chips loose a stone, even after the last jar falls.
-	function chip() {
+	function catchOnMiss() {
 		if (player.held !== null) return
 		closing = null
-		reload()
+		refillHand()
 		fact('catch', { ball: player.held, ...sim.hand() })
 	}
 
@@ -1446,7 +1446,7 @@ export function createSimulation(
 		supported: architecture ? ({ x, z }) => architecture.floor(x, 0.25, z) === 0 : onFloor,
 		touches: (a, b) => playerContact(a, b, 0.07) !== null,
 		emit: fact,
-		miss: chip,
+		miss: catchOnMiss,
 	}
 
 	// The nearest ground the player could stand on at or below a camera that comes down from
@@ -1503,11 +1503,11 @@ export function createSimulation(
 					grounded: true,
 					jumping: false,
 				})
-			else end('lost')
+			else endRound('lost')
 		}
 		if (!sim.over && !range) {
 			stepJars(dt)
-			arrive()
+			spawnArrivals()
 			const strike =
 				(herons && stepHerons(herons, sim.t, dt, player, causeway)) ?? pack?.step(sim.t, dt)
 			if (strike) {
@@ -1519,7 +1519,7 @@ export function createSimulation(
 							? Math.max(0, architecture.floor(player.x, player.y + 0.01, player.z))
 							: 0,
 					})
-					end('lost')
+					endRound('lost')
 				}
 			}
 		}
@@ -1539,7 +1539,7 @@ export function createSimulation(
 		const bodies = [...weights]
 		for (const ball of balls) {
 			if (ball.gone || ball.owner === 'held') continue
-			if (ball.bells?.size) parting(ball)
+			if (ball.bells?.size) clearBellContacts(ball)
 			bodies.push({ ...ball, r: T.ballRadius })
 		}
 		devices.step(dt, weights, bodies, fact)

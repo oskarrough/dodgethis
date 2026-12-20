@@ -376,7 +376,7 @@ export function createPortalLobby({
 			}
 		} else if (canEdit(seat)) {
 			open = open === seat.id ? null : seat.id
-			app.audio.ui(open ? 'menuOpen' : 'menuClose')
+			app.audio.playUiSound(open ? 'menuOpen' : 'menuClose')
 		}
 		drawn = ''
 		update()
@@ -450,7 +450,7 @@ export function createPortalLobby({
 				event.preventDefault()
 				if (open) {
 					open = null
-					app.audio.ui('menuClose')
+					app.audio.playUiSound('menuClose')
 					drawn = ''
 					update()
 				} else back()

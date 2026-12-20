@@ -17,7 +17,7 @@ export const frontUses = {
 		source: 'Splash and descent',
 		about: 'A knock from inside the mended jar',
 		play: (audio, point, gain) => {
-			audio.sample('/sfx/kept/loose.hit--impact-wood-light-001.ogg', {
+			audio.playSample('/sfx/kept/loose.hit--impact-wood-light-001.ogg', {
 				point,
 				gain: gain * 0.19,
 				rate: 0.8,
@@ -77,7 +77,7 @@ export const frontUses = {
 export function playEntry(audio, entry, bus, id, point = null, gain = 1, ...extra) {
 	if (!entry) return
 	audio.onBus(bus, () => {
-		if (audio.swapped(id, point, gain, ...extra)) return
+		if (audio.playSwappedSound(id, point, gain, ...extra)) return
 		if (entry.voice) voiceNamed(entry.voice)?.(point, gain, ...extra)
 		else if (entry.recipe) {
 			const recipe = entry.recipe()

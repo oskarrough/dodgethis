@@ -1,6 +1,6 @@
 // Full-screen non-playing modal with persistent cursor navigation by keyboard or gamepad; actions are { label, key?, keyLabel?, result?, onSelect }, where key is a KeyboardEvent.code and keyLabel is its button hint; `volumes: true` adds the music and sound sliders under them.
 import './keycap.css'
-import { ui } from './audio.js'
+import { playUiSound } from './audio.js'
 import { el as make } from './dom.js'
 import { createMusicToggle, createVolumes } from './volume.js'
 
@@ -75,17 +75,17 @@ export function createOverlay(selector = '.overlay') {
 				b.addEventListener('pointerenter', () => {
 					if (guardPointer && !pointerMoved) return
 					setIndex(i)
-					ui('hover')
+					playUiSound('hover')
 				})
 				b.addEventListener('pointermove', () => {
 					pointerMoved = true
 					setIndex(i)
 				})
 				b.addEventListener('focus', () => setIndex(i))
-				b.addEventListener('pointerdown', () => ui('press'))
+				b.addEventListener('pointerdown', () => playUiSound('press'))
 				b.addEventListener('click', (e) => {
 					e.stopPropagation()
-					ui('confirm')
+					playUiSound('confirm')
 					select(a)
 				})
 				row.append(b)
@@ -118,11 +118,11 @@ export function createOverlay(selector = '.overlay') {
 		}
 		render()
 		buttons[0]?.focus()
-		ui('menuOpen')
+		playUiSound('menuOpen')
 	}
 
 	function hide() {
-		if (!el.hidden) ui('menuClose')
+		if (!el.hidden) playUiSound('menuClose')
 		el.hidden = true
 		el.classList.remove('clear')
 		delete el.dataset.theme
@@ -171,10 +171,10 @@ export function createOverlay(selector = '.overlay') {
 		if (el.hidden || !actions.length) return
 		if (move) {
 			setIndex(index + move, true)
-			ui('nav')
+			playUiSound('nav')
 		}
 		if (confirm) {
-			ui('click')
+			playUiSound('click')
 			select(actions[index])
 		}
 	}
@@ -205,26 +205,26 @@ export function createOverlay(selector = '.overlay') {
 		) {
 			e.preventDefault()
 			setIndex(index + 1, true)
-			ui('nav')
+			playUiSound('nav')
 			return
 		}
 		if (e.code === 'ArrowUp' || e.code === 'ArrowLeft' || e.code === 'KeyW' || e.code === 'KeyA') {
 			e.preventDefault()
 			setIndex(index - 1, true)
-			ui('nav')
+			playUiSound('nav')
 			return
 		}
 		if (e.code === 'Enter' || e.code === 'Space') {
 			e.preventDefault()
 			if (e.repeat || (e.code === 'Space' && !allowSpace)) return
-			ui('click')
+			playUiSound('click')
 			select(actions[index])
 			return
 		}
 		const a = actions.find((x) => x.key === e.code)
 		if (a) {
 			e.preventDefault()
-			ui('click')
+			playUiSound('click')
 			select(a)
 		}
 	})

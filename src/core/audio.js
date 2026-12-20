@@ -282,7 +282,7 @@ function preload() {
 
 // gain is relative (× tune.output.volume); rate sets base playback speed/pitch; rateJitter detunes by ±frac so repeats don't sound mechanical.
 // A moving camera can supply its own listener-relative stereo mix instead of an overview point.
-export async function sample(
+export async function playSample(
 	url,
 	{ gain = 1, rate = 1, rateJitter = 0, point = null, spatial } = {},
 ) {
@@ -521,25 +521,25 @@ export const sfx = {
 	},
 
 	// Sample-backed cues (Ogg files in public/sfx/kept/) — the UI / character layer.
-	grab: (point, gain = 1) => sample(unboxUrl, { gain: 0.6 * gain, rateJitter: 0.05, point }),
-	menuOpen: () => sample(menuOpenUrl, { gain: 0.5 }),
-	menuClose: () => sample(menuCloseUrl, { gain: 0.5 }),
+	grab: (point, gain = 1) => playSample(unboxUrl, { gain: 0.6 * gain, rateJitter: 0.05, point }),
+	menuOpen: () => playSample(menuOpenUrl, { gain: 0.5 }),
+	menuClose: () => playSample(menuCloseUrl, { gain: 0.5 }),
 	// Menu buttons: hover whisper + mouse press/release pair; keyboard gets a single click.
-	hover: () => sample(clickSoftUrl, { gain: 0.3, rateJitter: 0.06 }),
-	press: () => sample(clickInUrl, { gain: 0.45, rateJitter: 0.05 }),
-	confirm: () => sample(clickOutUrl, { gain: 0.5, rateJitter: 0.05 }),
-	click: () => sample(clickUrl, { gain: 0.45, rateJitter: 0.06 }),
-	switch: () => sample(click2Url, { gain: 0.5, rateJitter: 0.05 }),
+	hover: () => playSample(clickSoftUrl, { gain: 0.3, rateJitter: 0.06 }),
+	press: () => playSample(clickInUrl, { gain: 0.45, rateJitter: 0.05 }),
+	confirm: () => playSample(clickOutUrl, { gain: 0.5, rateJitter: 0.05 }),
+	click: () => playSample(clickUrl, { gain: 0.45, rateJitter: 0.06 }),
+	switch: () => playSample(click2Url, { gain: 0.5, rateJitter: 0.05 }),
 	// Charge-meter ratchet: pitch rises with wind-up level (0→1); tickPerfect marks entering the band.
-	tick: (level = 0) => sample(tick1Url, { gain: 0.3, rate: 0.85 + level * 0.9 }),
-	tickPerfect: () => sample(tick2Url, { gain: 0.45, rate: 1.15 }),
+	tick: (level = 0) => playSample(tick1Url, { gain: 0.3, rate: 0.85 + level * 0.9 }),
+	tickPerfect: () => playSample(tick2Url, { gain: 0.45, rate: 1.15 }),
 	// At most one voice, including pending decodes, with space between phrases.
 	taunt: async (point) => {
 		if (!tune.output.sound || tauntPlaying || performance.now() < nextTaunt) return
 		tauntPlaying = true
 		nextTaunt = performance.now() + 1200
 		try {
-			await sample(pick(BOT_TALK), { gain: 0.18, rateJitter: 0.08, point })
+			await playSample(pick(BOT_TALK), { gain: 0.18, rateJitter: 0.08, point })
 		} finally {
 			tauntPlaying = false
 		}
@@ -575,7 +575,7 @@ export async function render(play, { seconds = 2, rate = 44100, warm = [] } = {}
 // A use the sound board swapped or kept (./sound-swap.js) plays that instead; returns whether it did.
 // A shuffle plays one of its sounds at random, never the same one twice in a row.
 const shuffled = new Map() // use id → last pick
-export function swapped(id, point = null, gain = 1, ...extra) {
+export function playSwappedSound(id, point = null, gain = 1, ...extra) {
 	let swap = swapOf(id)
 	if (!swap) return false
 	if (swap.shuffle?.length) {
@@ -586,14 +586,14 @@ export function swapped(id, point = null, gain = 1, ...extra) {
 		swap = swap.shuffle[pick]
 	}
 	const url = swapUrl(swap)
-	if (url) sample(url, { gain: (swap.gain ?? 0.5) * gain, point })
+	if (url) playSample(url, { gain: (swap.gain ?? 0.5) * gain, point })
 	else voiceNamed(swap.voice)?.(point, gain, ...extra)
 	return true
 }
 
 // Menu sounds are uses too (`ui.<name>` in the sound table), so the board can swap them.
-export function ui(name) {
-	onBus('ui', () => swapped(`ui.${name}`) || sfx[name]())
+export function playUiSound(name) {
+	onBus('ui', () => playSwappedSound(`ui.${name}`) || sfx[name]())
 }
 
 // Every button answers a click: one whose handler played nothing gets `ui.confirm`. `data-quiet` on a button or
@@ -605,7 +605,7 @@ export function clickSounds() {
 			const button = event.target.closest?.('button')
 			if (!button || button.closest('[data-quiet], .tuner')) return
 			const before = plays
-			setTimeout(() => plays === before && ui('confirm'))
+			setTimeout(() => plays === before && playUiSound('confirm'))
 		},
 		true,
 	)
