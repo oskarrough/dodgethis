@@ -7,6 +7,7 @@ import { buildArchipelago, nearestIsland, placeName } from './courts/archipelago
 import { buildApproachCourt } from './courts/architecture.js'
 import { createArchipelagoView } from './courts/archipelago-view.js'
 import { createAqueductCurrent } from './courts/aqueduct-current.js'
+import { createFerry } from './courts/aqueduct-ferry.js'
 import { aqueductSounds } from './courts/aqueduct-water.js'
 import { bellCall, bellDoorId } from './courts/aqueduct-bell.js'
 import { heronFigure } from './creatures/heron-figure.js'
@@ -27,6 +28,7 @@ import { copyText } from '../../core/player-feedback.js'
 import { createHud } from './hud.js'
 import { deviceGroups } from './devices.js'
 import { createSimulation, fitsArchitecture, footprint, pufferPose, walkers } from './sim.js'
+import { createRegionMusic } from './region-music.js'
 import { createSounds } from './sounds.js'
 import { createLevelView } from './view.js'
 import { fitsChallenge, keptDraft, openEditor } from './editor/index.js'
@@ -312,7 +314,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const spawn = deck
 		? { ...trial.spawn, x: deck.x + trial.spawn.x, y: deck.y, z: deck.z + trial.spawn.z }
 		: archipelago.spawn
-	const view = createArchipelagoView(app.scene, archipelago)
+	const view = createArchipelagoView(app.scene, archipelago, app.renderer)
 	const walk = new THREE.Group()
 	app.scene.add(walk)
 	const play = createLevelView(walk, null, false, { world: architecture })
@@ -331,10 +333,18 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			return false
 		}
 	}
+	let reunited = rescued()
+	const ferry = createFerry(
+		view.root,
+		architecture,
+		run.signal,
+		() => cleared.size + Number(bellOpened) + Number(reunited),
+		memory?.at,
+	)
 	const captive = littleBell(walk, archipelago, run.signal, {
 		cage: sluiceCage,
 		leader: bell,
-		freed: rescued(),
+		freed: reunited,
 	})
 	const statue = stoneFollower(
 		walk,
@@ -347,7 +357,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	architecture.stonework.push(rosca.solid)
 
 	const palette = { ...clayPalette, glow: mesa.glow }
-	app.audio.setMusicScene('lobby')
+	const regionMusic = createRegionMusic((scene) => app.audio.setMusicScene(scene))
+	let regionClock = 0
 
 	const portals = createArchipelagoPortals(app, walk, view, archipelago.portals, palette)
 	run.signal.addEventListener(
@@ -589,6 +600,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		rightHeld = false
 		challenging = calling = null
 		statue.reset()
+		ferry.reset(spawn)
 		sim = makeSim()
 		settle(spawn)
 		app.intents.drain('local')
@@ -629,6 +641,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		saveProgress()
 		hud.setPlace(whereAmI().name)
 		water()
+		ferry.quiet()
 		active = false
 		rig.freeze()
 		arrows.clear()
@@ -660,7 +673,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// Fly only during play. Landing puts the player on the nearest safe ground below the
 	// lens, facing where it looked; with none near they stay where flight began.
 	function toggleFly(relock = true) {
-		if (!active) return
+		if (!active || ferry.sailing) return
 		if (!flying) {
 			saveProgress()
 			flying = true
@@ -789,6 +802,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (!active && e.button === 0) return confirmCard(true)
 		if (rig.detached || flying) return
 		if (e.button === 2 && active) {
+			if (ferry.depart(sim.player)) return
 			const { start } = nearbyChallenger()
 			if (start) return challenge(start)
 		}
@@ -833,7 +847,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (arrows.size === 1) yaw += e.code === 'ArrowLeft' ? T.arrow.tap : -T.arrow.tap
 		} else if (e.key === 'Enter') {
 			if (!active) confirmCard(false)
-			else {
+			else if (!flying && !ferry.depart(sim.player)) {
 				const { start } = nearbyChallenger()
 				if (start) challenge(start)
 			}
@@ -893,14 +907,16 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			turnAge += dt
 		}
 		const pressed = (action) => intent.pressed.some((p) => p.action === action)
+		const sailing = ferry.sailing
 		const input = {
-			move: intent.move,
-			jump: pressed('jump'),
-			dash: pressed('dash'),
+			move: sailing ? { x: 0, z: 0 } : intent.move,
+			jump: !sailing && pressed('jump'),
+			dash: !sailing && pressed('dash'),
 			yaw,
 			pitch,
 		}
 		const p = sim.player
+		ferry.step(dt, p)
 		const beforeX = p.x,
 			beforeZ = p.z
 		let left = Math.min(dt, 1 / 30)
@@ -917,7 +933,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		tellFacts()
 		if (p.grounded) {
 			walked += Math.hypot(p.x - beforeX, p.z - beforeZ)
-			if (p.y > fallY + 2) {
+			if (!ferry.sailing && p.y > fallY + 2) {
 				lastSafe.x = p.x
 				lastSafe.y = p.y
 				lastSafe.z = p.z
@@ -926,6 +942,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			}
 		}
 		if (p.y < fallY) settle(lastSafe)
+		if (sailing && !ferry.sailing) saveProgress()
 	}
 
 	function currentSlice() {
@@ -947,7 +964,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		hud.setEdit(Boolean(currentIsland()) && !flying && !closeEditor)
 		const { start: nearby, hint } = nearbyChallenger()
 		if (challenging && nearby !== challenging.start) challenging = null
-		if (hint) hud.invite(hint, false)
+		const passage = active && !flying && ferry.invite(sim.player)
+		if (passage) hud.invite(passage)
+		else if (hint) hud.invite(hint, false)
 		else if (challenging?.nod != null) hud.invite('Challenge accepted', false)
 		else
 			hud.invite(
@@ -996,6 +1015,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 		// Both eyes see the current balls and doors. Only the near eye sees the glove.
 		play.draw(slice, { cameraState: camera, preview: true })
+		view.drawDrain(slice.devices)
 		const arrival = portals.update(dt, app.camera.view, sim.player, bob())
 		if (arrival && active && !flying) {
 			const p = sim.player
@@ -1031,12 +1051,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		bell(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		rosca(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		captive(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
-		if (sim.deviceState().plates[cagePlate] && captive.release() && !preview)
-			try {
-				localStorage.setItem(rescueKey, 'freed')
-			} catch {
-				// It stays freed for this walk.
-			}
+		if (sim.deviceState().plates[cagePlate] && captive.release()) {
+			reunited = true
+			if (!preview)
+				try {
+					localStorage.setItem(rescueKey, 'freed')
+				} catch {
+					// It stays freed for this walk.
+				}
+		}
 		statue.step(
 			active && !flying && !closeEditor ? dt : 0,
 			sim.player,
@@ -1044,6 +1067,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			app.camera.view.aspect,
 			sim.deviceSolids,
 		)
+		// A region's score follows where you stand, a few times a second; pause leaves the music alone.
+		if (active && !closeEditor && !round && (regionClock += dt) >= 0.25) {
+			const p = sim.player
+			regionMusic.tick(
+				regionClock,
+				p.grounded ? nearestIsland(archipelago, { x: p.x, y: p.y, z: p.z }) : null,
+			)
+			regionClock = 0
+		}
 		hud.update({
 			completed: null,
 			cameraDragging: rig.dragging,
@@ -1338,6 +1370,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	}
 
 	settle(memory?.at ?? spawn)
+	// Open on the score of the place you start in (the synth lobby only where no region has one).
+	if (!regionMusic.sync(nearestIsland(archipelago, sim.player))) app.audio.setMusicScene('lobby')
 
 	// ?start=4 stands at level 4's authored start, facing as its fight does, from where you walk to its creature.
 	// The same landing as the walk's decides the footing; a start that is not clear is said so.
@@ -1438,6 +1472,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		// At arm's length even the quickest jar owes us its whole windup.
 		const jars = encounter.jars.map((jar) => ({ ...jar, fireAt: Math.max(T.windup, jar.fireAt) }))
 		stopWalk()
+		ferry.quiet()
 		if (!locked()) canvas.requestPointerLock?.()?.catch?.(() => {})
 		arrows.clear()
 		turnAge = 0
@@ -1492,6 +1527,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 						}
 						saveProgress()
 					} else settle(sim.player)
+					// Back from a challenge, whatever played there gives way to the region's score at once.
+					regionMusic.sync(nearestIsland(archipelago, sim.player))
 					stopWalk = run.use(controlWalk)
 					presentWalk({ dt: 0 })
 				},

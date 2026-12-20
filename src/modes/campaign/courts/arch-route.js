@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { clayWorld } from './architecture.js'
+import { clayWorld, seatKerbs } from './architecture.js'
 import { clayPalette } from './light.js'
 
 const sun = new THREE.Vector3(...clayPalette.light.dir).divideScalar(clayPalette.light.dir[1])
@@ -85,7 +85,7 @@ function kerbEdge(
 }
 
 // Stone bridge or stepped flight with side kerbs and oxide viaduct arches underneath.
-function addSpan(
+export function addSpan(
 	local,
 	collision,
 	{
@@ -199,7 +199,7 @@ function addSpan(
 }
 
 // Terrace slab with deep masonry plinth and split-around-doorway perimeter kerbs.
-function addTerrace(
+export function addTerrace(
 	local,
 	collision,
 	{ cx, cz, y, w: width, d: depth, clay = 'slate', kerb = 'celadon', gaps = {}, plinthDepth = 15 },
@@ -207,6 +207,7 @@ function addTerrace(
 	const mw = mirrorWorld(local, collision)
 	const top = safeY(y)
 	mw.block(clay, cx, cz, width, depth, top - plinthDepth, top, 0.12)
+	const firstKerb = local.geometry.forms.length
 	const x0 = cx - width / 2
 	const x1 = cx + width / 2
 	const z0 = cz - depth / 2
@@ -243,6 +244,7 @@ function addTerrace(
 		y: top,
 		gaps: gaps.east,
 	})
+	seatKerbs(top, local.geometry.forms.slice(firstKerb))
 }
 
 // Register solid collision for the existing skyline greatGate piers and soffit without drawing
@@ -258,7 +260,7 @@ function addGreatGateCollision(collision) {
 	collision.block('porcelain', -1, -36, 6, 8, -18, 76.5)
 }
 
-function makeSegment(name, build) {
+export function makeSegment(name, build) {
 	const local = clayWorld()
 	build(local)
 	return {

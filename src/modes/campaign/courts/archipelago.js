@@ -3,8 +3,10 @@ import levels from '../levels.json'
 import { heltborgLevel } from '../progress.js'
 import { bellStairDevices, buildBellStair, kerbGap } from './aqueduct-bell.js'
 import { buildStatueRoom, statuePortal, statueRoomDevices } from './statue-room.js'
+import { buildDrainPool, drainDevices } from './aqueduct-drain.js'
+import { buildBasin, buildWaterLanding, ferryGap } from './aqueduct-ferry.js'
 import { channelOutletGap } from './aqueduct-current.js'
-import { aqueduct, buildHeltborg, clayWorld, pottersYard } from './architecture.js'
+import { aqueduct, buildHeltborg, clayWorld, pottersYard, seatKerbs } from './architecture.js'
 import { pigment } from './architecture-view.js'
 import { courtyardTree, courtyardWall } from './courtyard.js'
 import { lowerCourts } from './lower-courts.js'
@@ -17,6 +19,7 @@ import {
 } from './upper-courts.js'
 import { clayColors, clayPalette } from './light.js'
 import { buildArchRoute } from './arch-route.js'
+import { buildRegions, regionGaps, regionNames } from './regions.js'
 
 const sun = new THREE.Vector3(...clayPalette.light.dir).divideScalar(clayPalette.light.dir[1])
 
@@ -26,8 +29,8 @@ function mirrorWorld(local, collision, offset) {
 	const { x: ox, y: oy, z: oz } = offset
 	return {
 		block(clay, x, z, w, d, low, top, bevel) {
-			local.block(clay, x, z, w, d, low, top, bevel)
 			if (!scenery) collision.block(clay, x + ox, z + oz, w, d, low + oy, top + oy, bevel)
+			return local.block(clay, x, z, w, d, low, top, bevel)
 		},
 		dome(clay, x, z, y, radius) {
 			local.dome(clay, x, z, y, radius)
@@ -48,9 +51,9 @@ function mirrorWorld(local, collision, offset) {
 					options,
 				)
 		},
-		backdrop() {
-			scenery = true
-			local.backdrop()
+		backdrop(on = true) {
+			scenery = on
+			local.backdrop(on)
 		},
 		get geometry() {
 			return local.geometry
@@ -105,6 +108,16 @@ function wallGaps(x0, x1, z0, z1, alongZ, doors) {
 
 // Extra World-only plantings for islands that otherwise stand bare of trees. Every tree roots
 // in either an existing terrace or an outer stone bastion descending cleanly with the plinth.
+// Orchard's west pavilion (base, arched hall, tree roof), reachable from the wall tops:
+// its visible stone takes feet and balls, the arch stays open.
+const footedStone = {
+	7: [
+		[-16.12, 19.25],
+		[-16.14, 17.26],
+		[-16.16, 22.06],
+	],
+}
+
 const courtPlantings = {
 	3: {
 		blocks: [['biscuit', -12.0, 6.55, 3.3, 2.7, -11, 2.4, 0.14]],
@@ -172,8 +185,8 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 	// and the paving so the two stones never fight for depth. Footing stays at y = 0.
 	const pavingY = 0.018
 	const deckClay = level === 5 ? 'celadon' : level >= 9 ? 'slate' : 'biscuit'
-	w.block(deckClay, midX, midZ, sizeX + 0.9, sizeZ + 0.9, -11, 0, 0.18)
-	if (doors.length) local.geometry.forms.at(-1).top = pavingY / 2
+	const plinth = w.block(deckClay, midX, midZ, sizeX + 0.9, sizeZ + 0.9, -11, 0, 0.18)
+	if (doors.length) plinth.top = pavingY / 2
 
 	// Convert doorway specs (given in world XZ) into local court coordinates with generous depth.
 	const localDoors = doors.map((d) => ({
@@ -198,8 +211,20 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 		const segments = splitSpan(along ? z0 : x0, along ? z1 : x1, gaps)
 		for (const [a, b] of segments) {
 			const seg = along
-				? { x: box.x, z: (a + b) / 2, halfX: box.halfX, halfZ: (b - a) / 2, height: box.height }
-				: { x: (a + b) / 2, z: box.z, halfX: (b - a) / 2, halfZ: box.halfZ, height: box.height }
+				? {
+						x: box.x,
+						z: (a + b) / 2,
+						halfX: box.halfX,
+						halfZ: (b - a) / 2,
+						height: box.height,
+					}
+				: {
+						x: (a + b) / 2,
+						z: box.z,
+						halfX: (b - a) / 2,
+						halfZ: box.halfZ,
+						height: box.height,
+					}
 			courtyardWall(w.block, seg, clay, options)
 		}
 		// Tall walls frame their doorway with an overhead stone lintel; low walls stay open to sky.
@@ -260,6 +285,22 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 	for (const draw of elevations) {
 		draw({
 			block(clay, x, z, bw, bd, low, top, bevel) {
+				const footed = collision && footedStone[level]?.some(([fx, fz]) => fx === x && fz === z)
+				// Collision follows the stone as drawn, doorway cuts included.
+				const put = (px, pz, pw, pd, pl, pt) => {
+					local.block(clay, px, pz, pw, pd, pl, pt, bevel)
+					if (footed)
+						collision.block(
+							clay,
+							px + offset.x,
+							pz + offset.z,
+							pw,
+							pd,
+							pl + offset.y,
+							pt + offset.y,
+							bevel,
+						)
+				}
 				if (low < 2.6) {
 					const along = bd > bw
 					const x0 = x - bw / 2,
@@ -269,16 +310,33 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 					const gaps = wallGaps(x0, x1, z0, z1, along, localDoors)
 					if (gaps.length) {
 						for (const [a, b] of splitSpan(along ? z0 : x0, along ? z1 : x1, gaps)) {
-							if (along) local.block(clay, x, (a + b) / 2, bw, b - a, low, top, bevel)
-							else local.block(clay, (a + b) / 2, z, b - a, bd, low, top, bevel)
+							if (along) put(x, (a + b) / 2, bw, b - a, low, top)
+							else put((a + b) / 2, z, b - a, bd, low, top)
 						}
-						if (top > 3.1) local.block(clay, x, z, bw, bd, 2.85, top, bevel)
+						if (top > 3.1) put(x, z, bw, bd, 2.85, top)
 						return
 					}
 				}
-				local.block(clay, x, z, bw, bd, low, top, bevel)
+				put(x, z, bw, bd, low, top)
 			},
-			vault: (clay, x, z, ...rest) => local.vault(clay, x, z, ...rest),
+			vault(clay, x, z, ...rest) {
+				local.vault(clay, x, z, ...rest)
+				if (collision && footedStone[level]?.some(([fx, fz]) => fx === x && fz === z)) {
+					const [width, depth, low, top, radius, spring, options] = rest
+					collision.vault(
+						clay,
+						x + offset.x,
+						z + offset.z,
+						width,
+						depth,
+						low + offset.y,
+						top + offset.y,
+						radius,
+						spring + offset.y,
+						options,
+					)
+				}
+			},
 			dome: (clay, x, z, ...rest) => local.dome(clay, x, z, ...rest),
 			tree: (x, z, ty, size) => courtyardTree(parts, x, z, ty, size),
 		})
@@ -416,6 +474,7 @@ function addLanding(
 ) {
 	const mw = mirrorWorld(local, collision, { x: 0, y: 0, z: 0 })
 	mw.block(clay, cx, cz, width, depth, y - 10, y, 0.12)
+	const kerbs = []
 	const sides = {
 		north: [cx, cz - depth / 2 + 0.14, width, 0.28],
 		south: [cx, cz + depth / 2 - 0.14, width, 0.28],
@@ -424,13 +483,18 @@ function addLanding(
 	}
 	for (const [dir, [kx, kz, kw, kd]] of Object.entries(sides)) {
 		if (open.includes(dir)) continue
-		mw.block(kerb, kx, kz, kw, kd, y - 0.3, y + 0.35, 0.05)
+		kerbs.push(mw.block(kerb, kx, kz, kw, kd, y - 0.3, y + 0.35, 0.05))
 	}
+	seatKerbs(y, kerbs)
 }
 
 const BETWEEN = {
+	...regionNames,
 	'bridge-approach': 'Bridge approach',
 	forecourt: 'Forecourt',
+	basin: 'Aqueduct quay',
+	water: 'Water',
+	drain: 'Drowned Stair',
 	'aqueduct-spans': 'Aqueduct bridges',
 	'bridges-west': 'West bridges',
 	'bridges-east': 'East bridges',
@@ -523,18 +587,16 @@ export function buildArchipelago() {
 		const parts = []
 		aqueduct(mirrorWorld(local, collision, offset), 0, 0, levels[1].buildings, {
 			southGaps: [[-5, 1.9]],
-			westGaps: [[3, 1.9]],
+			westGaps: [[3, 1.9], ferryGap],
 			eastGaps: [[3, 1.9]],
-			northGaps: [channelOutletGap, kerbGap],
+			northGaps: [channelOutletGap, kerbGap, ...regionGaps.aqueductNorth],
 			skipChannel: true,
+			footedTower: true,
 		})
 		buildBellStair(mirrorWorld(local, collision, offset))
 		devices.push(...bellStairDevices(offset))
 		buildStatueRoom(mirrorWorld(local, collision, offset))
 		devices.push(...statueRoomDevices(offset))
-		local.backdrop()
-		local.block('biscuit', -17.5, 9.8, 2.8, 3.2, -22, 0.7, 0.14)
-		courtyardTree(parts, -17.5, 9.8, 0.7, 0.76)
 		islands.push({
 			name: 'island-level-2',
 			level: 2,
@@ -542,6 +604,26 @@ export function buildArchipelago() {
 			forms: local.geometry.forms,
 			parts,
 			print: localPrint(local.geometry.forms),
+		})
+	}
+
+	for (const [name, build] of [
+		['basin', buildBasin],
+		['water', buildWaterLanding],
+		['drain', buildDrainPool],
+	]) {
+		const offset = { x: 0, y: 0, z: 0 }
+		const local = clayWorld()
+		const parts = []
+		build(mirrorWorld(local, collision, offset), parts)
+		const { forms } = local.geometry
+		islands.push({
+			name,
+			level: 0,
+			offset,
+			forms,
+			parts,
+			print: localPrint(forms),
 		})
 	}
 
@@ -642,7 +724,10 @@ export function buildArchipelago() {
 			],
 		},
 	]
-	for (const spec of courtSpecs) islands.push(buildCourtIsland(collision, spec))
+	for (const spec of courtSpecs) {
+		const doors = [...spec.doors, ...(regionGaps.courts[spec.level] ?? [])]
+		islands.push(buildCourtIsland(collision, { ...spec, doors }))
+	}
 	devices.push(...sluiceLookoutDevices(islands.find((i) => i.level === 6).offset))
 	// Jump for a sight of the bell, or bank a throw off the north wall from the east end.
 	const baths = islands.find((i) => i.level === 5).deck
@@ -660,6 +745,8 @@ export function buildArchipelago() {
 		},
 		{ device: 'target', x: baths.x, y: baths.y, z: 26.75, to: ['baths:basin'] },
 	)
+
+	devices.push(...drainDevices())
 
 	// 5. Bridges and landings (grouped into compact local sun-plates for crisp cast shadows).
 	const bridgeGroups = [
@@ -695,14 +782,23 @@ export function buildArchipelago() {
 			name: 'aqueduct-spans',
 			joins: [2],
 			build(local) {
-				addBridge(local, collision, { from: [-11.25, 0.9, 76.5], to: [-19.25, 0.9, 76.5] })
-				addBridge(local, collision, { from: [11.25, 0.9, 76.5], to: [20, 3.6, 76.5] })
+				addBridge(local, collision, {
+					from: [-11.25, 0.9, 76.5],
+					to: [-19.25, 0.9, 76.5],
+				})
+				addBridge(local, collision, {
+					from: [11.25, 0.9, 76.5],
+					to: [20, 3.6, 76.5],
+				})
 			},
 		},
 		{
 			name: 'bridges-west',
 			build(local) {
-				addBridge(local, collision, { from: [-34.75, 0.9, 76.5], to: [-50.8, 0.9, 76.5] })
+				addBridge(local, collision, {
+					from: [-34.75, 0.9, 76.5],
+					to: [-50.8, 0.9, 76.5],
+				})
 				addLanding(local, collision, {
 					cx: -53,
 					cz: 76.5,
@@ -713,12 +809,30 @@ export function buildArchipelago() {
 					kerb: 'biscuit',
 					open: ['east', 'north'],
 				})
-				addBridge(local, collision, { from: [-53, 0.9, 74.3], to: [-53, -1.8, 63] })
-				addBridge(local, collision, { from: [-39, -1.8, 54.8], to: [-29, -1.8, 54.8] })
-				addBridge(local, collision, { from: [-52.5, -1.8, 51], to: [-52.5, 1.8, 39.5] })
-				addBridge(local, collision, { from: [-24.5, -1.8, 50.5], to: [-24.5, 0.9, 41.25] })
-				addBridge(local, collision, { from: [-41.5, 1.8, 32.5], to: [-34.5, 0.9, 32.5] })
-				addBridge(local, approaches, { from: [-13.5, 0.9, 39.2], to: [-6, 0, 39.2] })
+				addBridge(local, collision, {
+					from: [-53, 0.9, 74.3],
+					to: [-53, -1.8, 63],
+				})
+				addBridge(local, collision, {
+					from: [-39, -1.8, 54.8],
+					to: [-29, -1.8, 54.8],
+				})
+				addBridge(local, collision, {
+					from: [-52.5, -1.8, 51],
+					to: [-52.5, 1.8, 39.5],
+				})
+				addBridge(local, collision, {
+					from: [-24.5, -1.8, 50.5],
+					to: [-24.5, 0.9, 41.25],
+				})
+				addBridge(local, collision, {
+					from: [-41.5, 1.8, 32.5],
+					to: [-34.5, 0.9, 32.5],
+				})
+				addBridge(local, approaches, {
+					from: [-13.5, 0.9, 39.2],
+					to: [-6, 0, 39.2],
+				})
 			},
 		},
 		{
@@ -740,7 +854,10 @@ export function buildArchipelago() {
 				buildSluiceCage((clay, x, z, w, d, low, top, bevel) =>
 					cage.block(clay, x + sluice.x, z + sluice.z, w, d, low + sluice.y, top + sluice.y, bevel),
 				)
-				addBridge(local, collision, { from: [34, 3.6, 70], to: [46.8, 3.6, 70] })
+				addBridge(local, collision, {
+					from: [34, 3.6, 70],
+					to: [46.8, 3.6, 70],
+				})
 				addLanding(local, collision, {
 					cx: 49,
 					cz: 70,
@@ -749,11 +866,20 @@ export function buildArchipelago() {
 					d: 4.4,
 					clay: 'sand',
 					kerb: 'biscuit',
-					open: ['west', 'north'],
+					open: ['west', 'north', ...regionGaps.eastLanding],
 				})
-				addBridge(local, collision, { from: [49, 3.6, 67.8], to: [49, 5.4, 59.5] })
-				addBridge(local, collision, { from: [42.5, 5.4, 45.5], to: [32.5, 1.8, 45.5] })
-				addBridge(local, approaches, { from: [13.5, 1.8, 41.5], to: [6, 0, 41.5] })
+				addBridge(local, collision, {
+					from: [49, 3.6, 67.8],
+					to: [49, 5.4, 59.5],
+				})
+				addBridge(local, collision, {
+					from: [42.5, 5.4, 45.5],
+					to: [32.5, 1.8, 45.5],
+				})
+				addBridge(local, approaches, {
+					from: [13.5, 1.8, 41.5],
+					to: [6, 0, 41.5],
+				})
 			},
 		},
 	]
@@ -771,6 +897,9 @@ export function buildArchipelago() {
 		})
 	}
 	islands.push(...buildArchRoute(collision))
+	const regions = buildRegions(collision)
+	islands.push(...regions.islands)
+	devices.push(...regions.devices)
 
 	// Two-way same-scene portal pairs:
 	// 1) Heltborg's summit roof arch ↔ L2 Aqueduct north overlook (closes the grand loop)
@@ -784,10 +913,15 @@ export function buildArchipelago() {
 		},
 		{
 			name: 'bay-crossing',
-			a: { at: { x: -15.5, y: -1.8, z: 57 }, yaw: -Math.PI / 2, label: 'High Bastion' },
+			a: {
+				at: { x: -15.5, y: -1.8, z: 57 },
+				yaw: -Math.PI / 2,
+				label: 'High Bastion',
+			},
 			b: { at: { x: 51.5, y: 5.4, z: 42.2 }, yaw: 0, label: 'Orchard' },
 		},
 		statuePortal(islands.find((i) => i.level === 2).offset),
+		...regions.portals,
 	]
 
 	// Islands open to the editor: Potter's Yard first (the walk's fallback), then Aqueduct's main

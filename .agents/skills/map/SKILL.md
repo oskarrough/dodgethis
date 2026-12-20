@@ -48,6 +48,7 @@ The art skill paints a 4×4 sheet on magenta; `bun run decal-sheet <in.png> publ
 - Waterfalls as thin white pinstripes. Broad soft curtains, a bright lip and a mist puff at the foot.
 - Moss as grey cobble piles. Fewer, bigger, rounder lobes in a fresh green, hugging edges.
 - Lichen stuck in the middle of slabs like stickers. Put it at edges and corners.
+- Stripes that flicker as you turn in the World: check both the tread and the outside face. Stop the drawn post beneath its cap and use `seatKerbs` for flush rims. A buried kerb shares the slab’s vertical face, and two full-length runs share a corner. Leave the walking and shot boxes intact.
 - Pale on pale: court, walls and plinth in one value. Walls a step darker, tops lit, court lightest.
 - Repeating patterns: the same moss on every block. Randomize and skip most.
 - Decals or inlays that read as telegraphs or outshine a red ring.

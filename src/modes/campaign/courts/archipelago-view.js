@@ -5,10 +5,12 @@ import { glaze } from './light.js'
 import { addSkyline } from './skyline.js'
 import { addGarden } from './garden.js'
 import { addInkCaps } from './inkcaps.js'
+import { addDrainWater, drainDoorIndex } from './aqueduct-drain.js'
 import { addAqueductWater } from './aqueduct-water.js'
 import { addCrownLamp, heltborgCrown } from './heltborg-crown.js'
+import { addMirrorGlass } from './mirror-glass.js'
 
-export function createArchipelagoView(scene, archipelago) {
+export function createArchipelagoView(scene, archipelago, renderer) {
 	const root = new THREE.Group()
 	root.name = 'archipelago-view'
 	scene.add(root)
@@ -62,6 +64,7 @@ export function createArchipelagoView(scene, archipelago) {
 	const curvedShade = own(makeStyleMaterial('courtShade'))
 	const flatShade = own(makeStyleMaterial('courtShade', { flat: true }))
 
+	let drain
 	const stone = new Map()
 	for (const island of archipelago.islands) {
 		const group = new THREE.Group()
@@ -88,13 +91,20 @@ export function createArchipelagoView(scene, archipelago) {
 			clearers.push(addGarden(group, biome, island.forms, coat.uniforms, time))
 			if (biome !== 'dry') clearers.push(addInkCaps(group, island.forms, coat.uniforms))
 		}
+		if (island.name === 'drain') {
+			drain = addDrainWater(group, coat.uniforms, time, drainDoorIndex(archipelago.devices))
+			clearers.push(drain.dispose)
+		}
 		if (island.level === 2) {
 			clearers.push(addAqueductWater(group, coat.uniforms, time))
 		}
 	}
 
+	addMirrorGlass(root, stone, sky, renderer, own)
+
 	return {
 		root,
+		drawDrain: drain.draw,
 		// The round brings its own unbroken kerbs and uses the numbered level's coordinates.
 		// Draw back the spans it no longer walks on. The stream and sky stay in place.
 		focus(island) {
