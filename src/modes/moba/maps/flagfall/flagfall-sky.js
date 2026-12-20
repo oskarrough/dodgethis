@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { glows } from '../../../../core/stylepass.js'
-import { sandstone } from '../../carve.js'
+import { sandstone } from '../../../../core/sandstone.js'
 import { HAZE } from '../../isle.js'
 
 export function nightSky({ s, own, forward, around, rand, shared }, sky) {

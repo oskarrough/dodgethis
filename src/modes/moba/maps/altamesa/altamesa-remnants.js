@@ -1,4 +1,5 @@
-import { sandstone, carvedBlock, brokenArch, brokenColumn, ruinStair } from '../../carve.js'
+import { sandstone } from '../../../../core/sandstone.js'
+import { carvedBlock, brokenArch, brokenColumn, ruinStair } from '../../carve.js'
 
 // All standing stone is inside existing cover or beyond the walking bounds. The old
 // builders left capitals and tools on their walls, not invisible obstacles on the road.

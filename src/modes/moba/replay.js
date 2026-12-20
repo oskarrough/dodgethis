@@ -93,7 +93,7 @@ export function mobaReplay(app) {
 					actions: [
 						{ label: 'Resume', onSelect: resume },
 						{ label: 'Again', onSelect: restart },
-						{ label: 'Modes', onSelect: () => app.modes.start('moba-front') },
+						{ label: 'Modes', onSelect: () => app.modes.start('home') },
 					],
 				})
 			}
@@ -179,7 +179,7 @@ export function mobaReplay(app) {
 							: 'This build does not reproduce the recording',
 						actions: [
 							{ label: 'Again', onSelect: restart },
-							{ label: 'Modes', onSelect: () => app.modes.start('moba-front') },
+							{ label: 'Modes', onSelect: () => app.modes.start('home') },
 						],
 					})
 				}

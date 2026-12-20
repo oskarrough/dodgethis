@@ -1,0 +1,789 @@
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../core/stylepass.js'
+import { hex } from '../../core/style.js'
+import { createReplaySalvia } from './replay/salvia.js'
+import {
+	airbrush,
+	glowMaterial,
+	link,
+	linkGeometry,
+	shellMaterial,
+	spokeGeometry,
+} from '../../core/marks.js'
+import { sandstone } from '../../core/sandstone.js'
+import { jarPose, pufferPose } from './sim.js'
+import { jarFigure } from './creatures/jar-figure.js'
+import { pufferFigure } from './creatures/puffer-figure.js'
+import { createFlock } from './creatures/heron-view.js'
+import { snapperPose } from './creatures/snapper.js'
+import { snapperFigure } from './creatures/snapper-figure.js'
+import { createHand } from './hand.js'
+import { shardPoseAt } from './replay/timeline.js'
+import T from './tune.js'
+import { addArchitecture } from './courts/architecture-view.js'
+import { addCourtyard, hasCourtyard } from './courts/courtyard.js'
+import { wallGlaze } from './courts/light.js'
+import { createShotMarks } from './range-view.js'
+import { createRisingClay } from './rising-clay.js'
+
+// Pure time-addressed view of a level: given any `slice` from `replay/timeline.js` and any
+// `cameraState` from `camera.js`, every projectile, expression, hand finger, shard,
+// shockwave, flare and rising-clay seam belongs to that exact moment `slice.t`.
+
+// The editor permits up to forty jars. The glaze is every fifth chip.
+const MAX_TERRA_SHARDS = 40 * 27
+const MAX_SAND_SHARDS = 40 * 7
+const ink = hex('ink')
+const cream = '#fff7e6'
+const warmFlare = '#fff2cc'
+const gold = '#ffd35d'
+const clay = hex('terracotta')
+const easeOut = (x) => 1 - (1 - x) ** 3
+
+// Stateless pooled marks so scrubbing back and forth across impacts allocates zero WebGL objects.
+function createTimeEffects(parent, own) {
+	const ringGeometries = new Map()
+	const ringGeo = (width) => {
+		let g = ringGeometries.get(width)
+		if (!g) {
+			g = own(new THREE.RingGeometry(1 - width, 1, 64).rotateX(-Math.PI / 2))
+			ringGeometries.set(width, g)
+		}
+		return g
+	}
+	const spokeGeometries = new Map()
+	const spokeGeo = (count, inner, width) => {
+		const key = `${count}:${inner}:${width}`
+		let g = spokeGeometries.get(key)
+		if (!g) {
+			g = own(spokeGeometry(count, inner, width))
+			spokeGeometries.set(key, g)
+		}
+		return g
+	}
+	const sphereGeo = own(new THREE.SphereGeometry(1, 32, 20))
+
+	const flares = []
+	const shells = []
+	const rings = []
+	const spokePairs = []
+	let flareUsed = 0,
+		shellUsed = 0,
+		ringUsed = 0,
+		spokeUsed = 0
+
+	function getFlare() {
+		if (flareUsed < flares.length) return flares[flareUsed++]
+		const { glow, streak } = airbrush()
+		const bodyMat = own(
+			new THREE.SpriteMaterial({
+				map: glow,
+				color: warmFlare,
+				transparent: true,
+				depthTest: false,
+				depthWrite: false,
+				blending: THREE.AdditiveBlending,
+			}),
+		)
+		const lineMat = own(
+			new THREE.SpriteMaterial({
+				map: streak,
+				color: warmFlare,
+				transparent: true,
+				depthTest: false,
+				depthWrite: false,
+				blending: THREE.AdditiveBlending,
+			}),
+		)
+		const body = new THREE.Sprite(bodyMat)
+		const line = new THREE.Sprite(lineMat)
+		body.frustumCulled = line.frustumCulled = false
+		body.layers.set(FORWARD_LAYER)
+		line.layers.set(FORWARD_LAYER)
+		glows(body, new THREE.Color(warmFlare).multiplyScalar(0.35))
+		parent.add(body, line)
+		const item = { body, line }
+		flares.push(item)
+		flareUsed++
+		return item
+	}
+
+	function getShell() {
+		if (shellUsed < shells.length) return shells[shellUsed++]
+		const mat = own(shellMaterial(cream))
+		const mesh = new THREE.Mesh(sphereGeo, mat)
+		mesh.frustumCulled = false
+		mesh.layers.set(FORWARD_LAYER)
+		parent.add(mesh)
+		shells.push(mesh)
+		shellUsed++
+		return mesh
+	}
+
+	function getRing(width) {
+		if (ringUsed < rings.length) {
+			const mesh = rings[ringUsed++]
+			mesh.geometry = ringGeo(width)
+			return mesh
+		}
+		const mesh = new THREE.Mesh(ringGeo(width), own(glowMaterial(cream)))
+		mesh.frustumCulled = false
+		mesh.layers.set(FORWARD_LAYER)
+		parent.add(mesh)
+		rings.push(mesh)
+		ringUsed++
+		return mesh
+	}
+
+	function getSpokes(count, inner = 0.45, width = 0.22) {
+		if (spokeUsed < spokePairs.length) {
+			const pair = spokePairs[spokeUsed++]
+			pair.under.geometry = spokeGeo(count, inner, width + 0.14)
+			pair.over.geometry = spokeGeo(count, inner, width)
+			return pair
+		}
+		const under = new THREE.Mesh(spokeGeo(count, inner, width + 0.14), own(glowMaterial('#26445f')))
+		const over = new THREE.Mesh(spokeGeo(count, inner, width), own(glowMaterial(cream)))
+		under.frustumCulled = over.frustumCulled = false
+		under.layers.set(FORWARD_LAYER)
+		over.layers.set(FORWARD_LAYER)
+		parent.add(under, over)
+		const pair = { under, over }
+		spokePairs.push(pair)
+		spokeUsed++
+		return pair
+	}
+
+	function drawFlare(
+		at,
+		age,
+		{ color = warmFlare, size = 1.6, streak = 3, life = 0.28, y = 0.9, opacity = 1 },
+	) {
+		if (age < 0 || age >= life) return
+		const k = age / life
+		const { body, line } = getFlare()
+		const bloom = k < 0.2 ? easeOut(k / 0.2) : 1
+		body.visible = true
+		body.position.set(at.x, y, at.z)
+		body.scale.setScalar(size * (0.5 + 0.5 * bloom) * (1 + 0.15 * k))
+		body.material.color.set(color)
+		body.material.opacity = opacity * (k < 0.2 ? bloom : (1 - (k - 0.2) / 0.8) ** 2)
+		const lineLife = life * 0.7
+		if (age < lineLife) {
+			const lk = age / lineLife
+			line.visible = true
+			line.position.set(at.x, y, at.z)
+			line.scale.set(streak * (0.4 + 0.6 * easeOut(Math.min(1, lk * 3))), size * 0.08, 1)
+			line.material.color.set(color)
+			line.material.opacity = opacity * (1 - lk) ** 1.5
+		} else {
+			line.visible = false
+		}
+	}
+
+	function drawShell(at, age, { color, from = 1, to = 1.9, life = 0.35, y = 1, opacity = 1.4 }) {
+		if (age < 0 || age >= life) return
+		const k = age / life
+		const mesh = getShell()
+		mesh.visible = true
+		mesh.position.set(at.x, y, at.z)
+		mesh.scale.setScalar(from + (to - from) * easeOut(k))
+		mesh.material.uniforms.uColor.value.set(color)
+		mesh.material.uniforms.uOpacity.value = opacity * (1 - k) ** 2
+	}
+
+	function drawRing(
+		at,
+		age,
+		{ color, from = 0.5, to = 2, life = 0.4, width = 0.12, y = 0.04, opacity = 1 },
+	) {
+		if (age < 0 || age >= life) return
+		const k = age / life
+		const mesh = getRing(width)
+		mesh.visible = true
+		mesh.position.set(at.x, y, at.z)
+		mesh.scale.setScalar(from + (to - from) * easeOut(k))
+		mesh.material.color.set(color)
+		mesh.material.opacity = opacity * (1 - k)
+	}
+
+	function drawSpokes(
+		at,
+		age,
+		{ color, count = 10, from = 0.6, to = 2.2, life = 0.3, y = 0.05, opacity = 1, turn = 0 },
+	) {
+		if (age < 0 || age >= life) return
+		const k = age / life
+		const { under, over } = getSpokes(count)
+		const radius = from + (to - from) * easeOut(k)
+		const rot = turn + 0.25 * easeOut(k)
+		const alpha = opacity * (1 - k) ** 1.5
+		under.visible = over.visible = true
+		under.position.set(at.x, y, at.z)
+		over.position.set(at.x, y + 0.01, at.z)
+		under.rotation.y = over.rotation.y = rot
+		under.scale.setScalar(radius)
+		over.scale.setScalar(radius)
+		over.material.color.set(color)
+		under.material.opacity = over.material.opacity = alpha
+	}
+
+	function hideUnused(prevFlares, prevShells, prevRings, prevSpokes) {
+		for (let i = flareUsed; i < prevFlares; i++) {
+			flares[i].body.visible = false
+			flares[i].line.visible = false
+		}
+		for (let i = shellUsed; i < prevShells; i++) shells[i].visible = false
+		for (let i = ringUsed; i < prevRings; i++) rings[i].visible = false
+		for (let i = spokeUsed; i < prevSpokes; i++) {
+			spokePairs[i].under.visible = false
+			spokePairs[i].over.visible = false
+		}
+	}
+
+	return {
+		draw(entries, specs) {
+			const prevFlares = flareUsed,
+				prevShells = shellUsed,
+				prevRings = ringUsed,
+				prevSpokes = spokeUsed
+			flareUsed = shellUsed = ringUsed = spokeUsed = 0
+			for (const { fact, age } of entries) {
+				const at = { x: fact.x ?? 0, z: fact.z ?? 0 }
+				if (fact.kind === 'crack') {
+					drawFlare(at, age, { color: cream, size: 1.15, streak: 2, life: 0.16, y: fact.y })
+				} else if (fact.kind === 'shatter') {
+					const spec = specs?.[fact.jar]
+					if (spec?.id === 'puffer') {
+						const hit = fact.contact
+						drawFlare(hit, age, { color: cream, size: 1.25, streak: 2, life: 0.14, y: hit.y })
+						continue
+					}
+					const base = spec?.base ?? fact.y ?? 0
+					if (fact.precision) {
+						const hit = fact.contact
+						drawShell(hit, age, { color: cream, from: 0.22, to: 1.85, life: 0.2, y: hit.y })
+						drawFlare(hit, age, { color: cream, size: 4, streak: 7, life: 0.32, y: hit.y })
+					} else {
+						drawFlare(at, age, { size: 3.2, streak: 5, life: 0.35, y: (fact.y ?? 0) + 1.1 })
+					}
+					drawSpokes(at, age, {
+						color: cream,
+						y: base + 0.05,
+						count: 12,
+						from: 1,
+						to: 3.6,
+						life: 0.4,
+						turn: (fact.jar ?? 0) * 0.7,
+					})
+					drawRing(at, age, {
+						color: clay,
+						y: base + 0.04,
+						from: 0.8,
+						to: 4.5,
+						life: 0.5,
+						width: 0.16,
+					})
+				} else if (fact.kind === 'pop') {
+					drawShell(at, age, { color: gold, from: 0.14, to: 0.66, life: 0.21, y: fact.y })
+					drawFlare(at, age, { color: cream, size: 0.85, streak: 1.65, life: 0.13, y: fact.y })
+				} else if (fact.kind === 'catch') {
+					drawFlare(at, age, { size: 0.9, streak: 1.2, life: 0.18, y: fact.y })
+				} else if (fact.kind === 'knock') {
+					drawRing(at, age, {
+						color: cream,
+						from: 0.4,
+						to: 2,
+						life: 0.3,
+						y: (fact.ground ?? 0) + 0.05,
+					})
+				} else if (fact.kind === 'bounce' && fact.hard) {
+					drawRing(at, age, {
+						color: cream,
+						y: (fact.y ?? 0) + 0.04,
+						from: 0.2,
+						to: 0.9,
+						life: 0.25,
+						width: 0.06,
+						opacity: 0.6,
+					})
+				} else if (fact.kind === 'land' || fact.kind === 'pin' || fact.kind === 'dash') {
+					drawSpokes(at, age, {
+						color: cream,
+						y: (fact.y ?? 0) + 0.05,
+						count: 7,
+						from: 0.3,
+						to: 1.1,
+						life: 0.2,
+						opacity: 0.7,
+						turn: fact.t * 3.1,
+					})
+				}
+			}
+			hideUnused(prevFlares, prevShells, prevRings, prevSpokes)
+		},
+		reset() {
+			flareUsed = shellUsed = ringUsed = spokeUsed = 0
+			hideUnused(flares.length, shells.length, rings.length, spokePairs.length)
+		},
+		clearSprites() {
+			for (const { body } of flares) body.clear()
+		},
+	}
+}
+
+export function createLevelView(scene, architecture = null, range = false, { level, light } = {}) {
+	const owned = []
+	const own = (thing) => (owned.push(thing), thing)
+	const root = new THREE.Group()
+	root.name = 'level-view'
+	scene.add(root)
+	const architectureTime = { value: 0 }
+	const clearArchitecture = architecture && addArchitecture(root, architecture, architectureTime)
+	const shots = range ? createShotMarks(root, own) : null
+	const snappers = []
+	let flock
+	const timeEffects = createTimeEffects(root, own)
+
+	// Pottery shards: two instanced pools (terracotta and sand glaze) driven analytically from `slice.shards`.
+	const shardGeometry = own(new THREE.TetrahedronGeometry(0.16).scale(1.4, 0.45, 1))
+	shardGeometry.userData.transient = true
+	const shardMaterials = [own(makeStyleMaterial('terracotta')), own(makeStyleMaterial('sand'))]
+	const terraShards = own(
+		new THREE.InstancedMesh(shardGeometry, shardMaterials[0], MAX_TERRA_SHARDS),
+	)
+	const sandShards = own(new THREE.InstancedMesh(shardGeometry, shardMaterials[1], MAX_SAND_SHARDS))
+	for (const mesh of [terraShards, sandShards]) {
+		mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+		mesh.frustumCulled = false
+		mesh.visible = false
+		root.add(mesh)
+	}
+	const shardDummy = new THREE.Object3D()
+	const shardState = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, scale: 1, material: 0 }
+
+	// Only the walls and spawn zones belong to the editable encounter.
+	const layout = new THREE.Group()
+	root.add(layout)
+	const pieces = []
+	const keep = (thing) => (pieces.push(thing), thing)
+	let risingClay
+	let scarfWalls = []
+	function clearLayout() {
+		layout.clear()
+		for (const piece of pieces) piece.dispose()
+		pieces.length = 0
+	}
+	function setLayout({ boxes, zones = [] }) {
+		clearLayout()
+		scarfWalls = architecture ? [...architecture.stonework, ...boxes] : boxes
+		if (boxes.length && hasCourtyard(level)) {
+			addCourtyard(layout, keep, level, boxes, light)
+		} else if (boxes.length) {
+			const walls = boxes.map(({ x, z, halfX, halfZ, height }) =>
+				sandstone(2 * halfX, height, 2 * halfZ).translate(x, height / 2, z),
+			)
+			const geometry = keep(mergeGeometries(walls))
+			for (const wall of walls) wall.dispose()
+			// Flat underpainting keeps cover edges inked without printing the cast's dots.
+			const pale = keep(makeStyleMaterial('cream', { flat: true }))
+			const wash = new THREE.Mesh(geometry, keep(wallGlaze(pale.uniforms.uLightDir)))
+			wash.layers.set(FORWARD_LAYER)
+			wash.renderOrder = -5
+			layout.add(new THREE.Mesh(geometry, pale), wash)
+		}
+		risingClay = createRisingClay(
+			layout,
+			shots ? [] : zones,
+			keep,
+			shardGeometry,
+			shardMaterials[0],
+		)
+	}
+
+	const footprint = own(new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2))
+	const shade = own(glowMaterial(ink, 0.28))
+	let specs
+	const jars = new Map()
+	function jarAt(index) {
+		let jar = jars.get(index)
+		if (jar) return jar
+		const j = specs[index]
+		const fish = j.id === 'puffer'
+		const figure = fish ? pufferFigure(index, range ? null : shotMesh()) : jarFigure(j.id)
+		const holder = new THREE.Group()
+		if (!fish) holder.scale.setScalar(j.scale)
+		holder.add(figure.root)
+		const shadow = new THREE.Mesh(footprint, shade)
+		shadow.layers.set(FORWARD_LAYER)
+		root.add(holder, shadow)
+		const highlight = shots?.highlight(fish ? holder : figure.root, j.id)
+		jar = { figure, holder, shadow, highlight, spec: j }
+		jars.set(index, jar)
+		return jar
+	}
+
+	// Balls and the shadows that tell you where they are in depth.
+	const ballGeometry = own(new THREE.IcosahedronGeometry(T.ballRadius, 2))
+	const heldGeometry = own(new THREE.IcosahedronGeometry(T.heldRadius, 2))
+	const ballMaterial = own(makeStyleMaterial('ammo'))
+	const shadowGeometry = own(new THREE.CircleGeometry(T.ballRadius * 1.1, 20).rotateX(-Math.PI / 2))
+	const shadowMaterial = own(glowMaterial(ink, 0.42))
+	const ringGeometry = own(new THREE.RingGeometry(T.ballRadius * 1.16, T.ballRadius * 1.23, 48))
+	const ringMaterial = own(glowMaterial(cream))
+	const dotGeometry = own(new THREE.CircleGeometry(1, 12))
+	const dotMaterial = own(glowMaterial(cream, 0.9))
+	const dots = Array.from({ length: T.arcDots }, () => {
+		const dot = new THREE.Mesh(dotGeometry, dotMaterial)
+		dot.layers.set(FORWARD_LAYER)
+		root.add(dot)
+		return dot
+	})
+	const trailGeometry = own(linkGeometry())
+	const wake = trailGeometry.attributes.position
+	for (let i = 0; i < wake.count; i++) if (wake.getZ(i) === 0) wake.setXYZ(i, 0, 0, 0)
+	const trailMaterials = [own(glowMaterial(cream, 0.6)), own(glowMaterial(gold, 0.7))]
+	function shotMesh() {
+		const mesh = new THREE.Mesh(ballGeometry, ballMaterial)
+		glows(mesh, '#ffe9a8')
+		return mesh
+	}
+	const balls = new Map()
+	function ball(id) {
+		let b = balls.get(id)
+		if (b) return b
+		const mesh = shotMesh()
+		mesh.userData.ballId = id
+		const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial)
+		shadow.layers.set(FORWARD_LAYER)
+		const ring = new THREE.Mesh(ringGeometry, ringMaterial)
+		ring.layers.set(FORWARD_LAYER)
+		ring.renderOrder = 10
+		const trail = new THREE.Mesh(trailGeometry, trailMaterials[0])
+		trail.layers.set(FORWARD_LAYER)
+		root.add(mesh, shadow, ring, trail)
+		b = { mesh, shadow, ring, trail, seen: 0 }
+		balls.set(id, b)
+		return b
+	}
+
+	const hand = createHand(root, own, heldGeometry, ballMaterial)
+	let reload = 0
+
+	// The open sky: apricot at the horizon to violet overhead, and a huge pale sun low in the light's quarter.
+	const dome = own(new THREE.SphereGeometry(160, 32, 16))
+	const tones = [new THREE.Color('#f7d2a6'), new THREE.Color('#e8b8b4'), new THREE.Color('#9e8fc6')]
+	const colors = []
+	const tone = new THREE.Color()
+	for (let i = 0; i < dome.attributes.position.count; i++) {
+		const h = Math.max(0, dome.attributes.position.getY(i) / 160)
+		const k = Math.min(1, h * 2.2)
+		tone
+			.copy(tones[0])
+			.lerp(tones[1], Math.min(1, k * 2))
+			.lerp(tones[2], Math.max(0, k * 2 - 1))
+		colors.push(tone.r, tone.g, tone.b)
+	}
+	dome.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+	const sky = new THREE.Mesh(
+		dome,
+		own(
+			new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false }),
+		),
+	)
+	sky.layers.set(FORWARD_LAYER)
+	sky.renderOrder = -10
+	sky.frustumCulled = false
+	const sunDisc = new THREE.Mesh(
+		own(new THREE.CircleGeometry(9, 48)),
+		own(new THREE.MeshBasicMaterial({ color: '#fff4dc', depthWrite: false })),
+	)
+	sunDisc.layers.set(FORWARD_LAYER)
+	sunDisc.renderOrder = -9
+	glows(sunDisc, '#fff0cc')
+	const sunAt = (
+		architecture ? new THREE.Vector3(-0.78, 1, 0.29) : new THREE.Vector3(T.sun.x, T.sun.y, T.sun.z)
+	)
+		.normalize()
+		.multiplyScalar(140)
+	sunDisc.position.copy(sunAt)
+	sunDisc.lookAt(0, 0, 0)
+	sky.add(sunDisc)
+	root.add(sky)
+
+	const traveller = createReplaySalvia()
+	root.add(traveller.root)
+	const rollAxis = new THREE.Vector3(0, 0, 1)
+	const viewForward = new THREE.Vector3()
+
+	function drawShards(shardBursts) {
+		terraShards.count = 0
+		sandShards.count = 0
+		for (const { burst, age } of shardBursts) {
+			if (age < 0) continue
+			for (const shard of burst.shards) {
+				if (!shardPoseAt(shard, age, shardState)) continue
+				const target = shardState.material === 1 ? sandShards : terraShards
+				const limit = shardState.material === 1 ? MAX_SAND_SHARDS : MAX_TERRA_SHARDS
+				if (target.count >= limit) continue
+				shardDummy.position.set(shardState.x, shardState.y, shardState.z)
+				shardDummy.rotation.set(shardState.rx, shardState.ry, shardState.rz)
+				shardDummy.scale.setScalar(shardState.scale)
+				shardDummy.updateMatrix()
+				target.setMatrixAt(target.count++, shardDummy.matrix)
+			}
+		}
+		terraShards.visible = terraShards.count > 0
+		sandShards.visible = sandShards.count > 0
+		if (terraShards.visible) terraShards.instanceMatrix.needsUpdate = true
+		if (sandShards.visible) sandShards.instanceMatrix.needsUpdate = true
+	}
+
+	// Trigger live first-person hand animation on fresh gameplay facts.
+	function tellHand(fact) {
+		if (
+			fact.kind === 'grab' ||
+			fact.kind === 'catch' ||
+			fact.kind === 'throw' ||
+			fact.kind === 'knock'
+		) {
+			hand.start(fact)
+			if (fact.kind === 'throw' && shots) reload = 0.32
+		}
+	}
+
+	// Tracking a moving surface must use the requested pose, never the last draw.
+	function poseCast(slice, fallen) {
+		if (fallen != null) {
+			traveller.draw(slice, fallen, scarfWalls)
+			traveller.held.userData.ballId = slice.held
+		}
+		if (slice.herons?.length) flock ??= createFlock(root, own, shots)
+		flock?.draw(slice)
+		const count = slice.snappers?.length ?? 0
+		while (snappers.length < count) {
+			const figure = snapperFigure(snappers.length)
+			root.add(figure.root)
+			snappers.push(figure)
+		}
+		for (const [i, figure] of snappers.entries()) {
+			const s = slice.snappers?.[i]
+			figure.root.visible = !!s
+			if (!s) continue
+			figure.root.position.set(s.x, 0, s.z)
+			figure.root.rotation.y = s.yaw
+			figure.draw(snapperPose(s, slice.t), slice.t)
+		}
+
+		// A backward seek can cross several waves, not just the next arrival.
+		for (const [i, jar] of jars) {
+			if (i >= slice.jars.length) jar.holder.visible = jar.shadow.visible = false
+		}
+		slice.jars.forEach(
+			([alive, windup, jarYaw, x, y, crouch, cracked, ground, brokeAt = Infinity], i) => {
+				if (!specs[i]) return
+				const jar = jarAt(i)
+				jar.holder.visible = true
+				jar.holder.rotation.y = jarYaw
+				jar.shadow.visible = !!alive
+				const base = ground ?? jar.spec.base
+				jar.shadow.position.set(x, base + 0.03, jar.spec.z)
+				if (jar.spec.id === 'puffer') {
+					const pose = pufferPose(windup)
+					jar.highlight?.(pose)
+					jar.holder.position.set(x, y, jar.spec.z)
+					jar.shadow.scale.setScalar(pose.radius * (1 - 0.22 * (y - base + pose.center)))
+					const flight = alive ? 0 : Math.max(0, slice.t - brokeAt)
+					jar.figure.draw(slice.t, windup, pose, cracked, flight)
+					return
+				}
+				jar.figure.fracture.visible = !!cracked
+				jar.shadow.scale.setScalar(jar.spec.scale * (1 - (y - base) * 0.4))
+				if (alive) {
+					jar.figure.crack(0)
+					const { tilt, width, height } = jarPose(windup, crouch)
+					jar.figure.root.rotation.x = tilt
+					jar.figure.root.scale.set(width, height, width)
+					jar.holder.position.set(x, y, jar.spec.z)
+				} else {
+					const broke = Number.isFinite(brokeAt)
+						? Math.min(1, Math.max(0, (slice.t - brokeAt) * 5))
+						: 1
+					jar.figure.root.rotation.x = 0
+					jar.figure.root.scale.set(1, 1, 1)
+					jar.figure.crack(1 - (1 - broke) ** 3)
+					jar.holder.position.set(x, base + (y - base) * (1 - broke), jar.spec.z)
+				}
+			},
+		)
+	}
+
+	function draw(slice, { cameraState, live = false, preview = false, catchable = null, arc = [] }) {
+		if (architecture) architectureTime.value = slice.t
+		const knock = slice.knock
+		risingClay?.draw(slice, knock)
+		shots?.setMarks(slice.marks ?? [])
+		// Inspection already posed the cast to resolve the orbit centre.
+		if (live || preview) poseCast(slice)
+
+		const viewEye = cameraState.eye
+		const facing = cameraState.quaternion
+		viewForward.copy(cameraState.target).sub(viewEye).normalize()
+
+		// Slow-time incoming trajectory dots, sized in screen space relative to the active camera.
+		for (let i = 0; i < dots.length; i++) {
+			const dot = dots[i]
+			dot.visible = false
+			if (!arc[i]) continue
+			const depth = dot.position.copy(arc[i]).sub(viewEye).dot(viewForward)
+			if (depth < 0.5) continue
+			dot.visible = true
+			dot.position.copy(arc[i])
+			dot.quaternion.copy(facing)
+			dot.scale.setScalar(Math.min(0.065, depth * 0.007) * (1 - (0.6 * i) / dots.length))
+		}
+
+		// Balls and velocity wakes
+		for (const b of balls.values()) b.seen = 0
+		for (const entry of slice.balls) {
+			const [id, x, y, z, mine, vx, vy, vz, , , releasedAt = -Infinity] = entry
+			if (
+				id === slice.held ||
+				(cameraState.lockedPov && id === knock?.ball && knock.age < T.impact)
+			)
+				continue
+			const b = ball(id)
+			b.seen = 1
+			const culprit = id === knock?.ball
+			const squash =
+				culprit && knock.bounce !== null
+					? 1 - THREE.MathUtils.smoothstep(knock.age - knock.bounce, 0, 0.095)
+					: 0
+			b.mesh.scale.set(1 + 0.2 * squash, 1 - 0.3 * squash, 1 + 0.2 * squash)
+			b.mesh.position.set(x, y - T.ballRadius * 0.3 * squash, z)
+			const speed = Math.hypot(vx, vy, vz)
+			b.trail.visible = !culprit && speed > 3
+			if (b.trail.visible) {
+				const age =
+					cameraState.showHand && mine && Number.isFinite(releasedAt)
+						? Math.max(0, slice.t - releasedAt)
+						: Infinity
+				const back = Math.min(2.4 / speed, 0.12, age)
+				b.trail.material = trailMaterials[mine]
+				link(
+					b.trail,
+					{ x: x - vx * back, z: z - vz * back },
+					{ x, z },
+					y - vy * back,
+					T.ballRadius * 0.225,
+					y,
+				)
+			}
+			const floor = architecture?.floor(x, y, z) ?? 0
+			b.shadow.position.set(x, Math.max(0, floor) + 0.03, z)
+			const s = Number.isFinite(floor) ? Math.max(0.4, 1.4 - (y - floor) * 0.12) : 0
+			b.shadow.scale.setScalar(s)
+			b.ring.visible = id === catchable
+			if (b.ring.visible) {
+				b.ring.position.set(x, y, z)
+				b.ring.quaternion.copy(facing)
+			}
+		}
+		for (const [id, b] of balls) {
+			const visible = b.seen === 1
+			b.mesh.visible = b.shadow.visible = visible
+			if (!visible) b.ring.visible = b.trail.visible = false
+			if (!visible) {
+				b.mesh.clear()
+				root.remove(b.mesh, b.shadow, b.ring, b.trail)
+				balls.delete(id)
+			}
+		}
+
+		sky.position.copy(viewEye)
+		hand.rig.visible = !preview && cameraState.showHand
+		if (hand.rig.visible && !live && slice.hand) {
+			hand.applyPose(
+				cameraState.recordedEye,
+				cameraState.recordedQuat,
+				slice.hand,
+				cameraState.recordedRoll,
+				slice,
+			)
+		}
+
+		traveller.root.visible = !preview && !cameraState.showHand && !cameraState.hideBody
+
+		drawShards(slice.shards ?? [])
+		timeEffects.draw(slice.effects ?? [], specs)
+	}
+
+	function stepLiveHand(slice, camera, realDt, beckoning) {
+		const { knock, bob } = slice
+		if (reload > 0) reload -= realDt
+		hand.draw(
+			camera.eye,
+			camera.quaternion,
+			knock?.age === 0 ? 0 : realDt,
+			knock ? 0 : bob,
+			!knock && slice.held !== null && reload <= 0,
+			beckoning,
+			slice,
+		)
+		if (camera.roll) hand.rig.rotateOnAxis(rollAxis, camera.roll)
+	}
+
+	function reset(nextSpecs = specs) {
+		specs = nextSpecs
+		hand.reset()
+		shots?.reset()
+		risingClay?.reset()
+		reload = shots ? 0.06 : 0
+		timeEffects.reset()
+		terraShards.count = sandShards.count = 0
+		terraShards.visible = sandShards.visible = false
+		for (const b of balls.values()) {
+			b.mesh.clear()
+			root.remove(b.mesh, b.shadow, b.ring, b.trail)
+		}
+		balls.clear()
+		for (const [index, jar] of jars) {
+			const next = specs[index]
+			if (!next || next.id !== jar.spec.id || next.scale !== jar.spec.scale) {
+				root.remove(jar.holder, jar.shadow)
+				jar.figure.dispose()
+				jars.delete(index)
+				continue
+			}
+			jar.spec = next
+			jar.holder.visible = jar.shadow.visible = false
+		}
+	}
+
+	return {
+		hand,
+		traveller,
+		poseCast,
+		draw,
+		tellHand,
+		stepLiveHand,
+		setLayout,
+		reset,
+		skyAt(point) {
+			sky.position.copy(point)
+		},
+		dispose() {
+			reset([])
+			clearLayout()
+			timeEffects.clearSprites()
+			flock?.dispose()
+			for (const figure of snappers) figure.dispose()
+			clearArchitecture?.()
+			sunDisc.clear()
+			traveller.dispose()
+			scene.remove(root)
+			for (const thing of owned) thing.dispose()
+		},
+	}
+}

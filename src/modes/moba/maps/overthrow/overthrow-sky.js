@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { HAZE, NOISE } from '../../isle.js'
+import { NOISE } from '../../../../core/noise.js'
+import { HAZE } from '../../isle.js'
 import { bind, paint } from '../../restyle.js'
 import { cliffPillar, lichenClump } from '../../carve.js'
 

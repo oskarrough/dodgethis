@@ -10,7 +10,7 @@ A court can change from sandstone at dawn to a garden by moonlight. What holds t
 
 On Home, a ball has just broken a celadon vase. The curve of the glaze, the shadow under the vase and a few bright edges of exposed clay tell you where every piece belongs. Look for that much information in as few marks.
 
-A [courtyard](../src/modes/moba/jars/courtyard.js) can be small enough to cross in a few strides and still belong to a monumental [city](../src/modes/moba/jars/high-city.js). Build the clay wall as the foot of a building. Carry a gallery along its far side and let a tree stand on a landing. The little landing gives the measure of the great wall above it. Cut the arch right through so a distant belfry stands clear against the sky as you turn.
+A [courtyard](../src/modes/campaign/courts/courtyard.js) can be small enough to cross in a few strides and still belong to a monumental [city](../src/modes/campaign/courts/high-city.js). Build the clay wall as the foot of a building. Carry a gallery along its far side and let a tree stand on a landing. The little landing gives the measure of the great wall above it. Cut the arch right through so a distant belfry stands clear against the sky as you turn.
 
 ## Ground and maps
 
@@ -20,7 +20,7 @@ Check the view in grayscale at the camera the player uses. By day, a bright cour
 
 ## Units
 
-Give each creature a stance and one prop you can recognise in silhouette. From above you see the spread of Kappa's glove. At eye level you see a [heron](../src/modes/moba/jars/heron.js) draw its neck in before the bill strikes. Small eyes under a brow, a hard angle and wear on the edges give even a round creature weight.
+Give each creature a stance and one prop you can recognise in silhouette. From above you see the spread of Kappa's glove. At eye level you see a [heron](../src/modes/campaign/creatures/heron.js) draw its neck in before the bill strikes. Small eyes under a brow, a hard angle and wear on the edges give even a round creature weight.
 
 Keep the strongest red and blue for the two sides, gold for the Ball and its ammo. A blue night can lean violet. A waterfall can be white in lilac shade. A [hero](heroes.md) keeps the same coat on either side. Give team colour to the foot disc and at most one small accent. If the side is hard to read, widen the disc, not the sash. A cream ring edged in ink marks you among your allies.
 

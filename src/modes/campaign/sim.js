@@ -1,0 +1,1572 @@
+import T from './tune.js'
+import { createHeron, createHerons, heronHit, stepHerons } from './creatures/heron.js'
+import {
+	createSnappers,
+	pursuit,
+	snapperHeight,
+	snapperPose,
+	snapperRadius,
+	teeth,
+	toothRadius,
+} from './creatures/snapper.js'
+
+// Campaign rules, free of three and the DOM: Kappa, the jars and the balls between them.
+// `step(dt, input)` runs `dt` seconds of world time; the mode decides how much time the frame earns.
+// Facts (throw, catch, knock, shatter, …) are kept with their world time so a replay can retell them.
+
+export const forwardOf = (yaw, pitch) => ({
+	x: -Math.sin(yaw) * Math.cos(pitch),
+	y: Math.sin(pitch),
+	z: -Math.cos(yaw) * Math.cos(pitch),
+})
+
+// The lip moves with the windup. Drawing and contact use the same local transform.
+export function jarPose(windup, crouch) {
+	const k = windup > 0 ? 1 - windup / T.windup : 0
+	const coil = Math.sin(Math.min(1, k) * Math.PI * 0.9)
+	return {
+		tilt: -coil * 0.24,
+		width: 1 + coil * 0.08 + crouch * 0.09,
+		height: 1 - coil * 0.16 - crouch * 0.13,
+	}
+}
+
+// Shared by the contact tests and the practice overlays. Rim offsets are
+// relative to the last point of each clay profile, before scaling.
+export const precisionZones = { rimLow: -0.17, rimHigh: 0.02, lipRadius: 0.18, puff: 0.8 }
+
+// World metres above the pad. Positive is time to spit, negative is time
+// since release, zero is rest. A replay only needs the same windup channel.
+const linger = 0.22,
+	sink = 0.35
+export function pufferPose(windup) {
+	const k = windup > 0 ? 1 - windup / T.windup : windup < 0 ? 1 + (windup + linger) / sink : 0
+	const t = Math.max(0, Math.min(1, k))
+	const puff = t * t * (3 - 2 * t)
+	const center = 0.72 + 1.18 * puff
+	const radius = 0.55 + 0.39 * puff
+	return { puff, center, radius, lipY: center + 0.12, lipZ: radius + 0.06 }
+}
+
+// Only these enemies need a continuous walk at ground level. Allow room for
+// the highest point of a hop or a raised head, even under an arch.
+export const walkers = {
+	snapper: { name: 'Snapper', list: 'snappers', r: snapperRadius, height: snapperHeight },
+	heron: { name: 'Heron', list: 'herons', r: 0.69, height: 3.2 },
+}
+
+// Keep the named lists in frame order, independent of the editor palette.
+const walkerTypes = Object.keys(walkers).sort()
+export function walkerLists(read) {
+	const lists = {}
+	for (const preset of walkerTypes) {
+		const { list } = walkers[preset]
+		lists[list] = read(list, preset)
+	}
+	return lists
+}
+
+const full = pufferPose(-0.001)
+const clearance = (spec) => (spec.id === 'puffer' ? full.center + full.radius : spec.mouth)
+export const footprint = (spec) => (spec.id === 'puffer' ? full.radius : T.jarRadius * spec.scale)
+function pufferLip(jar, pose) {
+	return {
+		x: jar.x + Math.sin(jar.yaw) * pose.lipZ,
+		y: jar.y + pose.lipY,
+		z: jar.z + Math.cos(jar.yaw) * pose.lipZ,
+	}
+}
+
+function rng(seed) {
+	let a = seed >>> 0
+	const next = () => {
+		a = (a + 0x6d2b79f5) >>> 0
+		let t = a
+		t = Math.imul(t ^ (t >>> 15), t | 1)
+		t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+	}
+	next.state = () => a
+	next.restore = (s) => {
+		a = s >>> 0
+	}
+	return next
+}
+
+// Freeplay speaks the same little layout language as the puzzles and the editor.
+export function freeplay() {
+	return {
+		title: 'Freeplay',
+		seed: 7919,
+		spawn: { ...T.spawn },
+		boxes: [],
+		jars: T.shooters.map(({ preset, x, z }, i) => ({
+			preset,
+			x,
+			z,
+			fireAt: T.opening[i] + T.windup,
+		})),
+	}
+}
+
+// A jar can stand on a narrower ledge than its belly. A zone, on the other
+// hand, needs room under the whole ring so every seed has a way to arrive.
+export function fitsArchitecture(architecture, point) {
+	const { x, y = 0, z, preset } = point
+	const spec = T.shooters.find((j) => j.preset === preset)
+	if (walkers[preset] && y !== 0) return false
+	const radius = point.r ?? walkers[preset]?.r ?? (spec ? footprint(spec) : T.radius)
+	const profile = spec && T.profiles[spec.id]
+	const foot = point.r ?? (profile ? profile[1][0] * spec.scale : radius)
+	const top = y + (spec ? clearance(spec) : (walkers[preset]?.height ?? T.height))
+	for (const o of architecture.stonework) {
+		if (o.height <= y + 1e-5 || o.bottom >= top - 1e-5) continue
+		const dx = Math.max(0, Math.abs(x - o.x) - o.halfX)
+		const dz = Math.max(0, Math.abs(z - o.z) - o.halfZ)
+		if (dx * dx + dz * dz < (radius - 1e-5) ** 2) return false
+	}
+	const supported = (a, b) => Math.abs(architecture.floor(a, y + 1e-5, b) - y) < 1e-5
+	if (!supported(x, z)) return false
+	for (let i = 0; i < 16; i++) {
+		const a = (i * Math.PI) / 8
+		if (!supported(x + foot * Math.cos(a), z + foot * Math.sin(a))) return false
+	}
+	return true
+}
+
+// A fresh court, no camera or effects. Include the exact hit even between samples.
+export function previewEncounter(draft, obstacles, onFloor, navigation) {
+	const previewWaves = !!draft.zones?.length
+	const sim = createSimulation(draft, obstacles, onFloor, navigation, { previewWaves })
+	const idle = { move: { x: 0, z: 0 }, yaw: sim.player.yaw, pitch: sim.player.pitch }
+	const frames = []
+	let horizon = 6
+	for (const jar of draft.jars) horizon = Math.max(horizon, jar.fireAt + 3)
+	for (const zone of draft.zones ?? []) {
+		const last = zone.firstAt + (zone.waitForDefeat ? 0 : (zone.count - 1) * zone.interval)
+		horizon = Math.max(horizon, last + (zone.shotDelay ?? T.zoneShotDelay) + 3)
+	}
+	const ticks = Math.ceil(Math.min(90, horizon) * 30) * 4
+	for (let tick = 0; tick <= ticks; tick++) {
+		const start = tick ? sim.facts.length : 0
+		if (tick) sim.step(1 / 120, idle)
+		const arrivals =
+			sim.facts.length > start ? sim.facts.slice(start).filter((f) => f.kind === 'arrive') : []
+		const hit =
+			sim.firstHit === sim.t || (sim.over === 'lost' && sim.facts.some((f) => f.kind === 'knock'))
+		if (tick % 4 === 0 || sim.over || hit || arrivals.length)
+			frames.push({
+				t: sim.t,
+				arrivals,
+				...walkerLists((list, preset) => {
+					if (preset === 'heron')
+						return sim[list]
+							?.filter((b) => b.enterAt <= sim.t && b.downAt === null)
+							.map(({ x, y, z, yaw }) => ({ x, y, z, yaw }))
+					return sim[list]?.map(({ x, z, downAt }) => ({ x, z, alive: downAt === null }))
+				}),
+				jars: sim.jars.map(({ x, base, z, alive, preset, zoneIndex }) => ({
+					x,
+					y: base,
+					z,
+					alive,
+					preset,
+					zoneIndex,
+				})),
+				balls: sim.balls.map(({ x, y, z, id }) => ({ x, y, z, id })),
+				hit,
+			})
+		if (sim.over) break
+	}
+	return frames
+}
+
+export function createSimulation(
+	encounter,
+	stonework,
+	onFloor,
+	navigation,
+	{ previewWaves = false } = {},
+) {
+	const { sweepObstacles } = navigation
+	const obstacles = [...stonework, ...encounter.boxes]
+	const architecture = encounter.walk ? encounter : null
+	// The low courts share Heltborg's masonry, not its stationary sentries.
+	const sentries = architecture && !architecture.approach
+	const range = !!encounter.range
+	const random = rng(encounter.seed)
+	const player = {
+		x: encounter.spawn.x,
+		y: encounter.spawn.y ?? 0,
+		z: encounter.spawn.z,
+		vx: 0,
+		vy: 0,
+		vz: 0,
+		yaw: 0,
+		pitch: encounter.spawn.pitch ?? 0.05,
+		grounded: true,
+		jumping: false,
+		dash: 0,
+		dashCooldown: 0,
+		dashX: 0,
+		dashZ: 0,
+		held: null,
+	}
+	function makeShooter({ preset, x, y = 0, z, fireAt, opening }, index) {
+		const j = T.shooters.find((spec) => spec.preset === preset)
+		// Tinaja's low drive just skims the parapet in the seventh court.
+		// Lift the whole pot there, not the ball or its flight path.
+		const hover =
+			j.id === 'tinaja' &&
+			encounter.boxes.some(
+				(wall) =>
+					wall.height < j.mouth &&
+					Math.abs(x - wall.x) <= wall.halfX &&
+					Math.abs(z - wall.z) <= wall.halfZ + T.melee,
+			)
+				? 0.08
+				: 0
+		return {
+			...j,
+			index,
+			x,
+			z,
+			shots: 0,
+			opening,
+			hover,
+			y: y + hover,
+			base: y,
+			home: x,
+			r: footprint(j),
+			stride: j.step?.stride,
+			alive: true,
+			cracked: false,
+			next: range ? Infinity : fireAt - T.windup,
+			windup: 0,
+			yaw: Math.atan2(player.x - x, player.z - z),
+		}
+	}
+	const jars = encounter.jars.map(makeShooter)
+	const rings = encounter.zones ?? []
+	const hasZone = (preset) => rings.some((z) => z.preset === preset)
+	const herons = encounter.herons ? createHerons() : hasZone('heron') ? [] : undefined
+	const copy = (actors) => actors?.map((actor) => ({ ...actor }))
+	const zones = (range ? [] : rings).map((zone, i) => ({
+		...zone,
+		index: i,
+		next: zone.firstAt,
+		remaining: zone.count,
+		random: rng(encounter.seed + 7919 * (i + 1)),
+	}))
+	const balls = []
+	const facts = []
+	let nextId = 1
+	const fact = (kind, data = {}) => facts.push({ kind, t: sim.t, ...data })
+	// Do not turn a bridge overhead into a wall across the approach below.
+	const walls = (kind) =>
+		architecture
+			? obstacles.filter((o) => o.bottom < walkers[kind].height && o.height > 0)
+			: obstacles
+	const pack =
+		encounter.snappers?.length || hasZone('snapper')
+			? createSnappers(encounter.snappers ?? [], player, walls('snapper'), jars, {
+					emit: fact,
+					touches: playerContact,
+					supported: onFloor,
+					navigation,
+					defeat,
+					miss() {
+						if (!jars.some((j) => j.alive)) chip()
+					},
+				})
+			: null
+	const snappers = pack?.snappers
+	// Zones and stationary practice targets join the same lists as the opening cast.
+	const groups = {
+		snapper: pack,
+		heron: {
+			herons,
+			add({ x, z }) {
+				const bird = createHeron(x, z, herons.length * 2.35, null, sim.t)
+				bird.yaw = Math.atan2(player.x - x, player.z - z)
+				herons.push(bird)
+				return bird
+			},
+		},
+	}
+	const cast = walkerLists((list, preset) => groups[preset]?.[list])
+	const sim = { t: 0, player, jars, ...cast, balls, facts, over: null }
+	const copyWalkers = () => walkerLists((list) => copy(cast[list]))
+	const foes = Object.values(walkers)
+		.map((walker) => [walker, cast[walker.list]])
+		.filter(([, actors]) => actors)
+	// A reserve heron counts as standing for the win but has no body to meet yet.
+	const standing = (foe) => foe.downAt === null
+	const present = (foe) => standing(foe) && (foe.enterAt ?? 0) <= sim.t
+
+	function windupAt(jar) {
+		// Silent practice repeats the same vulnerable window without a spit.
+		if (range && jar.id === 'puffer') {
+			const elapsed = (sim.t + jar.index * 0.49) % 2.4
+			if (elapsed < T.windup) return T.windup - elapsed
+			return exhale(elapsed - T.windup)
+		}
+		if (jar.windup || jar.released === undefined) return jar.windup
+		return exhale(sim.t - jar.released)
+	}
+
+	function exhale(age) {
+		return age < linger + sink ? -Math.max(0.001, age) : 0
+	}
+
+	sim.hand = () => {
+		const f = forwardOf(player.yaw, player.pitch)
+		return {
+			x: player.x + f.x * 0.6,
+			y: player.y + T.eye - 0.25 + f.y * 0.6,
+			z: player.z + f.z * 0.6,
+		}
+	}
+
+	// Every practice throw has its own identity, even with other shots in flight.
+	function reload() {
+		player.held = nextId++
+		balls.push({ id: player.held, owner: 'held', ...sim.hand(), vx: 0, vy: 0, vz: 0 })
+	}
+	if (range) reload()
+
+	// Range belongs to the glove, but aim belongs to the reticle, even at arm's length.
+	function aim(ball, bob, hand) {
+		const eye = { x: player.x, y: player.y + T.eye + bob, z: player.z }
+		const f = forwardOf(player.yaw, player.pitch)
+		const dx = ball.x - eye.x,
+			dy = ball.y - eye.y,
+			dz = ball.z - eye.z
+		const distance = Math.hypot(dx, dy, dz)
+		if (distance <= T.ballRadius) return 0
+		const dot = (dx * f.x + dy * f.y + dz * f.z) / distance
+		const edge = Math.asin(T.ballRadius / distance)
+		if (dot <= 0 || dot < Math.cos(Math.max(T.catchAngle, edge + 0.04))) return 0
+		// Seeing over a low wall doesn't mean the glove can reach through it.
+		return screened(eye, ball) || screened(hand, ball) ? 0 : dot
+	}
+
+	function screened(from, to, except) {
+		if (obstacles.some((o) => crossing(from, to, o, 0) !== null)) return true
+		for (const jar of jars) {
+			if (!jar.alive || jar === except) continue
+			if (jar.id === 'puffer') {
+				if (pufferHit(from, to, jar, 0)) return true
+				continue
+			}
+			const r = jar.scale * (jar.id === 'botijo' ? 0.75 : 1.1)
+			const body = { x: jar.x, z: jar.z, r, height: jar.y + jar.mouth }
+			if (crossing(from, to, body, 0, jar.y) !== null) return true
+		}
+		return false
+	}
+
+	// The guilty jar may already be shards. Try its face and then its lip above cover;
+	// never reveal another jar standing between it and the fallen eye.
+	sim.shooter = (index, eye) => {
+		const jar = jars[index]
+		if (!jar?.alive) return null
+		if (jar.id === 'puffer') {
+			const lip = pufferLip(jar, pufferPose(windupAt(jar)))
+			return screened(eye, lip, jar) ? null : lip
+		}
+		for (const h of [0.6, 0.96]) {
+			const at = { x: jar.x, y: jar.y + jar.mouth * h, z: jar.z }
+			if (!screened(eye, at, jar)) return at
+		}
+		return null
+	}
+
+	// Clip to the solid's height before sweeping its footprint. Sight has no radius;
+	// a throw has to clear the whole ball on the way from Kappa to her fingertips.
+	function crossing(a, b, o, radius, bottom = o.bottom ?? 0) {
+		const low = bottom - radius,
+			high = o.height + radius
+		if (Math.min(a.y, b.y) > high || Math.max(a.y, b.y) < low) return null
+		const dy = b.y - a.y
+		const start = dy ? Math.max(0, ((dy > 0 ? low : high) - a.y) / dy) : 0
+		const end = dy ? Math.min(1, ((dy > 0 ? high : low) - a.y) / dy) : 1
+		const at = (t) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t })
+		const hit = sweepObstacles(at(start), at(end), radius, [o])
+		return hit === null ? null : start + (end - start) * hit
+	}
+
+	// Pull the replay eye in when a corridor wall would hide Kappa.
+	sim.cameraReach = (from, to) => {
+		let reach = 1
+		for (const o of obstacles) reach = Math.min(reach, crossing(from, to, o, 0.18) ?? 1)
+		return reach
+	}
+
+	function approaching(ball, hand) {
+		return (
+			(ball.x - hand.x) * ball.vx + (ball.y - hand.y) * ball.vy + (ball.z - hand.z) * ball.vz < 0
+		)
+	}
+
+	const distanceTo = (ball, hand) => Math.hypot(ball.x - hand.x, ball.y - hand.y, ball.z - hand.z)
+	sim.catchable = (bob = 0, early = false) => {
+		if (player.held !== null || sim.over) return null
+		const hand = sim.hand()
+		let best = null,
+			bestAim = 0
+		for (const ball of balls) {
+			if (ball.gone) continue
+			// Own returns need a fresh press in reach. No grab carries through a bounce or apex.
+			if (ball.owner === 'you') {
+				const returning = ball.bounced || (ball.toss && ball.vy < 0)
+				if (early || !returning || !approaching(ball, hand)) continue
+			}
+			if (early ? ball.bounced || !approaching(ball, hand) : distanceTo(ball, hand) > T.reach)
+				continue
+			const dot = aim(ball, bob, hand)
+			if (dot > bestAim) {
+				bestAim = dot
+				best = ball
+			}
+		}
+		return best
+	}
+
+	let closing = null
+	function catchBall(ball) {
+		ball.owner = 'held'
+		ball.gravity = T.ballGravity
+		player.held = ball.id
+		fact('catch', { ball: ball.id, x: ball.x, y: ball.y, z: ball.z, closing: !!closing })
+		closing = null
+		return 'catch'
+	}
+
+	// A miss can finish on the one incoming ball under the reticle at button-down.
+	sim.click = (bob = 0, now = 0) => {
+		closing = null
+		if (sim.over) return null
+		if (player.held !== null) return throwHeld(bob)
+		const ball = sim.catchable(bob)
+		if (ball) return catchBall(ball)
+		const incoming = sim.catchable(bob, true)
+		if (incoming) closing = { ball: incoming, until: now + T.grace }
+		fact('grab', { x: player.x, z: player.z })
+		return 'grab'
+	}
+
+	sim.cancelGrab = () => {
+		closing = null
+	}
+	sim.finishGrab = (now, bob) => {
+		if (!closing) return
+		const { ball, until } = closing
+		const hand = sim.hand()
+		if (
+			sim.over ||
+			now > until ||
+			ball.gone ||
+			ball.bounced ||
+			!approaching(ball, hand) ||
+			!aim(ball, bob, hand)
+		) {
+			closing = null
+		} else if (distanceTo(ball, hand) <= T.reach) catchBall(ball)
+	}
+
+	const along = (p, d, k) => ({ x: p.x + d.x * k, y: p.y + d.y * k, z: p.z + d.z * k })
+	const delta = (a, b) => ({ x: b.x - a.x, y: b.y - a.y, z: b.z - a.z })
+	const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z
+	const up = { x: 0, y: 1, z: 0 }
+
+	// First solid under the crosshair, or along a swept flight step. The contact
+	// point belongs to the surface; the orb's centre stops one radius before it.
+	function stoneHit(a, b, radius, thrown = false) {
+		const d = delta(a, b)
+		let hit = null
+		if (d.y < 0 && b.y <= radius) {
+			const time = Math.max(0, (radius - a.y) / d.y)
+			const center = along(a, d, time)
+			if (onFloor(center)) hit = { time, normal: up, point: { ...center, y: 0 } }
+		}
+		for (const o of obstacles) {
+			if (
+				Math.abs(b.x - o.x) > (o.r ?? o.halfX) + radius + Math.abs(d.x) ||
+				Math.abs(b.z - o.z) > (o.r ?? o.halfZ) + radius + Math.abs(d.z)
+			)
+				continue
+			const t = crossing(a, b, o, radius)
+			if (t === null || (hit && t >= hit.time)) continue
+			const touch = wallHit(a, d, o, t, thrown ? radius : 0)
+			if (touch && (!hit || touch.time < hit.time)) hit = touch
+		}
+		return hit
+	}
+
+	// The height clip and the swept disc enclose a cylinder. At a ledge the
+	// thrown sphere can still clear it. Advance to each nearest tangent plane
+	// until we touch the stone or start moving away from it.
+	function wallHit(a, d, wall, time, sphereRadius) {
+		while (time <= 1) {
+			const center = along(a, d, time)
+			const { x, z, gap } = sideContact(center, wall)
+			const above = center.y - wall.height,
+				below = (wall.bottom ?? 0) - center.y
+			const vertical = Math.max(above, below)
+			let distance = gap
+			let normal = { x, y: 0, z }
+			if (sphereRadius && gap > 0 && vertical > 0) {
+				distance = Math.hypot(gap, vertical)
+				normal = {
+					x: (x * gap) / distance,
+					y: (above > 0 ? above : -below) / distance,
+					z: (z * gap) / distance,
+				}
+			} else if (above >= gap && above >= below) {
+				distance = above
+				normal = up
+			} else if (below > gap) {
+				distance = below
+				normal = { x: 0, y: -1, z: 0 }
+			}
+			if (!sphereRadius || distance <= sphereRadius + 1e-7)
+				return { time, normal, point: along(center, normal, -distance) }
+			const closing = -dot(d, normal)
+			if (closing <= 0) return null
+			time += (distance - sphereRadius) / closing
+		}
+		return null
+	}
+
+	function firstHit(a, b, radius) {
+		let hit = stoneHit(a, b, radius, true)
+		if (snappers)
+			for (const snapper of snappers) {
+				if (snapper.downAt !== null) continue
+				const pose = snapperPose(snapper, sim.t)
+				const body = { x: snapper.x, y: pose.center, z: snapper.z }
+				const touch = roundHit(a, b, radius, [body, 0.65], [teeth(snapper, pose), toothRadius])
+				if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, foe: snapper }
+			}
+		if (herons)
+			for (const bird of herons) {
+				const touch = heronHit(bird, sim.t, a, b, radius)
+				if (touch && touch.time < (hit?.time ?? Infinity)) hit = touch
+			}
+		for (const jar of jars) {
+			if (!jar.alive) continue
+			// An aimed lead may set the depth. The actual sweep only sees clay where it is now.
+			let pose = jar
+			if (!radius && jar.hop) {
+				const arrival = sim.t + distanceTo(a, jar) / T.throwSpeed
+				if (arrival >= jar.hop.at) pose = { ...jar, ...hopAt(jar, arrival) }
+			}
+			const clay = jarHit(a, b, pose, radius)
+			if (clay && clay.time < (hit?.time ?? Infinity)) hit = { ...clay, jar }
+		}
+		return hit
+	}
+
+	function throwHeld(bob) {
+		const ball = balls.find((b) => b.id === player.held)
+		player.held = null
+		const eye = { x: player.x, y: player.y + T.eye + bob, z: player.z }
+		const f = forwardOf(player.yaw, player.pitch)
+		const far = along(eye, f, 80)
+		const hit = firstHit(eye, far, 0)
+		// Aim the ball's tangent at the sight point. Correct the lower release fully,
+		// but leave a tenth of the drop for Kappa to judge at range.
+		const target = hit ? along(hit.point, hit.normal, T.ballRadius) : along(eye, f, 14)
+		const origin = { x: player.x, y: player.y + T.eye - 0.25, z: player.z }
+		const hand = along(origin, f, Math.min(0.6, distanceTo(eye, target) * 0.45))
+		const blocked = firstHit(origin, hand, T.ballRadius)
+		// Only open sky within a degree of vertical gets a soft toss. One second
+		// to the apex; keep the exact heading and let gravity bring it back.
+		const toss = !hit && !blocked && player.pitch > Math.PI / 2 - Math.PI / 180
+		const time = Math.max(0.001, distanceTo(hand, target) / T.throwSpeed)
+		const lift = 0.9 * 0.5 * T.throwGravity * time
+		Object.assign(ball, {
+			owner: 'you',
+			releasedAt: sim.t,
+			toss,
+			gravity: toss ? T.ballGravity : T.throwGravity,
+			...hand,
+			vx: toss ? f.x * T.ballGravity : (target.x - hand.x) / time,
+			vy: toss ? f.y * T.ballGravity : (target.y - hand.y) / time + lift,
+			vz: toss ? f.z * T.ballGravity : (target.z - hand.z) / time,
+			bounced: false,
+			rest: 0,
+		})
+		if (range) {
+			ball.sight = { eye, f, at: sim.t }
+			reload()
+		}
+		fact('throw', { ball: ball.id, x: ball.x, y: ball.y, z: ball.z, assisted: !!hit })
+		if (blocked) landShot(ball, blocked)
+		return 'throw'
+	}
+
+	// Only commit to a lead after a steady run. Coasting and pushing into a wall don't count.
+	const track = { x: player.x, z: player.z, vx: 0, vz: 0, turned: -Infinity, steady: 0 }
+	function watch(dt, dx, dz, mx, mz) {
+		const cap = Math.max(dt, Math.hypot(dx, dz) / T.speed)
+		const vx = dx / cap,
+			vz = dz / cap
+		if (mx === 0 && mz === 0) {
+			track.x = player.x
+			track.z = player.z
+			track.turned = -Infinity
+		}
+		if (vx * track.vx + vz * track.vz < 0.9 * Math.hypot(vx, vz) * Math.hypot(track.vx, track.vz))
+			track.steady = 0
+		track.steady = vx * mx + vz * mz > 0.5 ? track.steady + dt : 0
+		track.vx = vx
+		track.vz = vz
+		const x = player.x - track.x,
+			z = player.z - track.z
+		if (track.vx * x + track.vz * z < -0.5) track.turned = sim.t
+		const k = 1 - Math.exp(-dt / T.weave)
+		track.x += x * k
+		track.z += z * k
+	}
+
+	function throwFrom(jar) {
+		const fish = jar.id === 'puffer'
+		const {
+			x,
+			y: mouthY,
+			z,
+		} = fish
+			? pufferLip(jar, full)
+			: {
+					x: jar.x + Math.sin(jar.yaw) * 0.6 * jar.scale,
+					y: jar.y + jar.mouth,
+					z: jar.z + Math.cos(jar.yaw) * 0.6 * jar.scale,
+				}
+		// Tinaja shoots straight. Botijo leads a run. The little one watches for a cutback.
+		const close = Math.hypot(player.x - x, player.z - z) <= T.melee
+		const running = track.steady >= 0.16
+		const cover =
+			!close &&
+			fish &&
+			running &&
+			sim.t - track.turned < T.weave &&
+			Math.hypot(track.x - x, track.z - z) > 1
+		const target = cover ? track : player
+		const dx = target.x - x,
+			dz = target.z - z
+		// A timed balcony lob leads the walk for its full hang time, once.
+		const flight = jar.shots === 0 ? jar.opening?.flight : undefined
+		const lead =
+			(close ? track.steady > 0 : (jar.id === 'botijo' || flight) && running) &&
+			Math.hypot(track.vx, track.vz) < T.ballSpeed
+		const vx = lead ? track.vx : 0,
+			vz = lead ? track.vz : 0
+		// |offset + velocity * t| = speed * t, measured from the mouth, not the jar's centre.
+		const a = T.ballSpeed ** 2 - vx ** 2 - vz ** 2
+		const b = dx * vx + dz * vz
+		const c = dx * dx + dz * dz
+		const time = flight ?? Math.max(0.001, (b + Math.sqrt(b * b + a * c)) / a)
+		const ty = player.y + T.eye - 0.35
+		const gravity = T.ballGravity * jar.loft[jar.shots++ % jar.loft.length]
+		const ball = {
+			gravity,
+			id: nextId++,
+			owner: 'jar',
+			from: jar.index,
+			x,
+			y: mouthY,
+			z,
+			vx: dx / time + vx,
+			vy: (ty - mouthY + 0.5 * gravity * time * time) / time,
+			vz: dz / time + vz,
+			bounced: false,
+			rest: 0,
+			gone: false,
+		}
+		// A close wall can sit between the fish and its outstretched lips.
+		if (fish) {
+			const wall = stoneHit({ x: jar.x, y: mouthY, z: jar.z }, ball, T.ballRadius)
+			if (wall) bounceShot(ball, wall)
+		}
+		balls.push(ball)
+		fact('spit', { jar: jar.index, ball: ball.id, x: ball.x, y: ball.y, z: ball.z })
+	}
+
+	function stepPlayer(dt, input, emit) {
+		const p = player
+		const beforeX = p.x,
+			beforeY = p.y,
+			beforeZ = p.z
+		p.yaw = input.yaw
+		p.pitch = input.pitch
+		const s = Math.sin(p.yaw),
+			c = Math.cos(p.yaw)
+		// Local move: x strafes right, z backs off; world forward is -z at yaw 0.
+		const mx = input.move.x * c + input.move.z * s
+		const mz = -input.move.x * s + input.move.z * c
+		if (input.dash && p.dashCooldown <= 0) {
+			const l = Math.hypot(mx, mz)
+			p.dashX = l > 0.01 ? mx / l : -s
+			p.dashZ = l > 0.01 ? mz / l : -c
+			p.dash = T.dash.time
+			p.dashCooldown = T.dash.cooldown
+			emit?.('dash', { x: p.x, y: p.y, z: p.z })
+		}
+		p.dashCooldown -= dt
+		if (p.dash > 0) {
+			p.dash -= dt
+			p.vx = p.dashX * T.dash.speed
+			p.vz = p.dashZ * T.dash.speed
+		} else {
+			const k = Math.min(1, T.accel * dt)
+			p.vx += (mx * T.speed - p.vx) * k
+			p.vz += (mz * T.speed - p.vz) * k
+		}
+		if (input.jump && p.grounded) {
+			p.vy = T.jump
+			p.jumping = true
+			p.grounded = false
+			emit?.('jump', { x: p.x, z: p.z })
+		}
+		if (!p.grounded) p.vy -= T.gravity * dt
+		p.x += p.vx * dt
+		p.y += p.vy * dt
+		p.z += p.vz * dt
+		if (architecture) {
+			slideJars(p)
+			const rising = p.vy > 0
+			if (architecture.walk(p, beforeY, slide)) emit?.('land', { x: p.x, y: p.y, z: p.z })
+			if (rising && p.vy === 0) p.jumping = false // A ceiling cut the climb short.
+			if (emit) watch(dt, p.x - beforeX, p.z - beforeZ, mx, mz)
+			return
+		}
+		for (const o of obstacles) if (p.y < o.height) slide(p, o)
+		slideJars(p)
+		if (emit) watch(dt, p.x - beforeX, p.z - beforeZ, mx, mz)
+		if (!onFloor(p)) {
+			p.grounded = false
+		} else if (p.y <= 0) {
+			if (!p.grounded) emit?.('land', { x: p.x, z: p.z })
+			p.y = 0
+			p.vy = 0
+			p.grounded = true
+		}
+	}
+
+	function slideJars(p) {
+		if (herons && p.y < 1.9)
+			for (const bird of herons) if (present(bird)) slide(p, { x: bird.x, z: bird.z, r: 0.55 })
+		for (const jar of jars) {
+			if (!jar.alive) continue
+			if (jar.id === 'puffer') {
+				const { center, radius } = pufferPose(windupAt(jar))
+				const dy = Math.max(0, jar.y + center - (p.y + T.height), p.y - jar.y - center)
+				if (dy < radius) slide(p, { x: jar.x, z: jar.z, r: Math.sqrt(radius * radius - dy * dy) })
+			} else if (!architecture || (p.y + T.height > jar.y && p.y < jar.y + jar.mouth)) slide(p, jar)
+		}
+	}
+
+	// Lose only the velocity into the face. The rest carries Kappa around it.
+	function slide(p, o) {
+		const n = sideContact(p, o, T.radius)
+		if (!n) return
+		p.x += n.x * (T.radius - n.gap)
+		p.z += n.z * (T.radius - n.gap)
+		const into = Math.min(0, p.vx * n.x + p.vz * n.z)
+		p.vx -= into * n.x
+		p.vz -= into * n.z
+	}
+
+	// A disc against a box touches the nearest point, not an inflated square corner.
+	function sideContact(at, o, radius = Infinity) {
+		const cx = o.r ? o.x : Math.max(o.x - o.halfX, Math.min(at.x, o.x + o.halfX))
+		const cz = o.r ? o.z : Math.max(o.z - o.halfZ, Math.min(at.z, o.z + o.halfZ))
+		const dx = at.x - cx,
+			dz = at.z - cz
+		const min = (o.r ?? 0) + radius
+		if (dx * dx + dz * dz >= min * min) return null
+		const d = Math.hypot(dx, dz)
+		if (d || o.r) return { x: d ? dx / d : 1, z: d ? dz / d : 0, gap: d - (o.r ?? 0) }
+		// Centre already inside the box: escape by the nearest face.
+		const x = at.x - o.x,
+			z = at.z - o.z
+		const gx = Math.abs(x) - o.halfX,
+			gz = Math.abs(z) - o.halfZ
+		return gx > gz
+			? { x: Math.sign(x) || 1, z: 0, gap: gx }
+			: { x: 0, z: Math.sign(z) || 1, gap: gz }
+	}
+
+	// Never cut a hop short for a throw. If it won't fit, plant until the spit.
+	function planHop(jar, at) {
+		jar.hop = null
+		if (!jar.step || range || sentries || at + jar.step.time > jar.next) return
+		const end = { x: jar.home + jar.stride, z: jar.z }
+		// Trim the hop before takeoff so the visible arc and the throw assist agree.
+		const walls = architecture
+			? obstacles.filter((o) => o.height > 0 && o.bottom < jar.mouth + jar.step.lift)
+			: obstacles
+		const edge = sweepObstacles(jar, end, jar.r - 1e-5, walls) ?? 1
+		const to = jar.x + (end.x - jar.x) * (edge === 1 ? 1 : Math.max(0, edge - 0.001))
+		jar.hop = { at, from: jar.x, to: onFloor({ x: to, z: jar.z }) ? to : jar.x }
+	}
+
+	function hopAt(jar, t) {
+		const { at, from, to } = jar.hop
+		const k = Math.min(1, (t - at) / jar.step.time)
+		return {
+			x: from + (to - from) * k * k * (3 - 2 * k),
+			y: jar.base + jar.hover + jar.step.lift * 4 * k * (1 - k),
+		}
+	}
+
+	function stepHop(jar) {
+		const hop = jar.hop
+		if (!hop || sim.t < hop.at) return
+		const { x, y } = hopAt(jar, sim.t)
+		// If Kappa steps into the path, land here instead of carrying her along.
+		if (
+			Math.hypot(player.x - x, player.z - jar.z) < T.radius + jar.r ||
+			jars.some(
+				(other) =>
+					other !== jar &&
+					other.alive &&
+					Math.hypot(other.x - x, other.z - jar.z) < other.r + jar.r,
+			)
+		) {
+			hop.from = hop.to = jar.x
+		} else jar.x = x
+		jar.y = y
+		if (sim.t >= hop.at + jar.step.time) {
+			jar.stride *= -1
+			if (jar.step.rest != null) planHop(jar, sim.t + jar.step.rest)
+			else jar.hop = null
+		}
+	}
+
+	function release(jar) {
+		jar.windup = 0
+		throwFrom(jar)
+		if (jar.step) planHop(jar, sim.t + (jar.step.afterSpit ?? jar.step.rest))
+		else jar.released = sim.t
+	}
+
+	function startWindup(jar, live) {
+		// Check sight even for a sentry set to fire at zero. Once the jar draws
+		// breath a dash behind the reveal still sends its shot into the clay.
+		if (sentries) {
+			const mouth =
+				jar.id === 'puffer' ? pufferLip(jar, full) : { x: jar.x, y: jar.y + jar.mouth, z: jar.z }
+			const eye = { x: player.x, y: player.y + T.eye, z: player.z }
+			const opening = jar.shots === 0 ? jar.opening : null
+			// Finale sentries take turns even when two sight lines open together.
+			if (
+				player.z > (opening?.z ?? Infinity) ||
+				distanceTo(mouth, eye) > (opening?.range ?? 17) ||
+				(herons && jars.some((other) => other.alive && other.windup > 0)) ||
+				obstacles.some((o) => crossing(mouth, eye, o, 0) !== null)
+			) {
+				jar.next = sim.t + 0.1
+				return
+			}
+		}
+		// Spend only the part still ahead of us. The next interval starts at release.
+		jar.windup = jar.next + T.windup - sim.t
+		const pause = T.every[0] + random() * (T.every[1] - T.every[0])
+		jar.next = sim.t + jar.windup + pause * T.spite ** Math.min(2, jars.length - live)
+		if (jar.windup > 1e-9) fact('windup', { jar: jar.index })
+		else release(jar)
+	}
+
+	// Some jars drew breath before the opening frame. At zero the ball is already
+	// at the mouth, in the first frame of play, the editor and the replay alike.
+	for (const jar of jars) {
+		if (jar.next < 0) startWindup(jar, jars.length)
+		else if (jar.step?.rest != null) planHop(jar, jar.step.rest)
+	}
+
+	function clearArrival(p, height) {
+		const { x, y, z, r } = p
+		const near = (other, radius) => Math.hypot(x - other.x, z - other.z) < r + radius
+		// Reserve Kappa's landing spot even at the crest of a jump over a small jar.
+		if (near(player, T.radius + 0.35)) {
+			const ground = architecture?.floor(player.x, player.y + 1e-5, player.z) ?? 0
+			if (player.y + T.height > y && ground < y + height) return false
+		}
+		for (const j of jars) {
+			if (!j.alive || j.y >= y + height || j.y + clearance(j) <= y) continue
+			if (near(j, j.r)) return false
+		}
+		for (const [walker, actors] of foes)
+			if (y < walker.height && actors.some((a) => present(a) && near(a, walker.r))) return false
+		if (architecture) return fitsArchitecture(architecture, p)
+		if (sweepObstacles(p, p, r, obstacles) !== null || !onFloor(p)) return false
+		return [-1, 1].every((dx) => [-1, 1].every((dz) => onFloor({ x: x + dx * r, z: z + dz * r })))
+	}
+
+	function spawn({ preset, x, y = 0, z, shotDelay = T.zoneShotDelay }, zoneIndex) {
+		const readyAt = sim.t + shotDelay
+		let actor
+		if (walkers[preset]) {
+			actor = groups[preset].add({ x, z })
+			actor.readyAt = readyAt
+		} else {
+			actor = makeShooter({ preset, x, y, z, fireAt: readyAt }, jars.length)
+			jars.push(actor)
+		}
+		if (range) return
+		actor.zoneIndex = zoneIndex
+		fact('arrive', { zoneIndex, jar: actor.index, x, y, z })
+		// A short delay spends part of the windup offstage. Zero fires on this frame.
+		if (!walkers[preset] && actor.next <= sim.t)
+			startWindup(actor, jars.filter((j) => j.alive).length)
+	}
+
+	// Pending enemies have no body, target or replay index. Give each zone its own
+	// random stream so a blocked arrival cannot change the other zones' cadence.
+	function arrive() {
+		for (const zone of zones) {
+			if (sim.t + 1e-9 < zone.next) continue
+			const { preset } = zone
+			const walker = walkers[preset]
+			const spec = T.shooters.find((j) => j.preset === preset)
+			const r = walker?.r ?? footprint(spec)
+			const height = walker?.height ?? clearance(spec)
+			const angle = zone.random() * Math.PI * 2
+			zone.next = sim.t + 0.1
+			// An even spiral from the rim in, including the centre as a fallback.
+			for (let i = 32; i >= 0; i--) {
+				const radius = (zone.r - r) * Math.sqrt(i / 32)
+				const x = zone.x + Math.cos(angle + i * 2.4) * radius
+				const z = zone.z + Math.sin(angle + i * 2.4) * radius
+				if (!clearArrival({ x, y: zone.y ?? 0, z, r, preset }, height)) continue
+				spawn({ ...zone, x, z }, zone.index)
+				zone.remaining--
+				zone.next = zone.remaining && !zone.waitForDefeat ? sim.t + zone.interval : Infinity
+				break
+			}
+		}
+	}
+	// Practice keeps a stationary target at the centre, never a live wave.
+	if (range) {
+		for (const zone of rings)
+			if (walkers[zone.preset] || encounter.herons || !encounter.jars.length) spawn(zone)
+	} else arrive()
+
+	function stepJars(dt) {
+		const live = jars.filter((j) => j.alive).length
+		for (const jar of jars) {
+			if (!jar.alive) continue
+			stepHop(jar)
+			jar.yaw = Math.atan2(player.x - jar.x, player.z - jar.z)
+			if (jar.windup > 0) {
+				jar.windup -= dt
+				if (jar.windup <= 1e-9) release(jar)
+			} else if (sim.t + 1e-9 >= jar.next) startWindup(jar, live)
+		}
+	}
+
+	function fly(ball, dt) {
+		const g = ball.bounced ? T.ballGravity : ball.gravity
+		// Use the midpoint velocity for a throw; shotStep completes the other half.
+		ball.vy -= g * dt * (ball.owner === 'you' && !ball.bounced && !sim.over ? 0.5 : 1)
+		ball.x += ball.vx * dt
+		ball.y += ball.vy * dt
+		ball.z += ball.vz * dt
+	}
+
+	function touchesPlayer(ball) {
+		const cy = Math.max(player.y + 0.1, Math.min(player.y + T.height, ball.y))
+		return Math.hypot(ball.x - player.x, ball.y - cy, ball.z - player.z) < T.radius + T.ballRadius
+	}
+
+	// fly has already advanced both balls when we test for an interception.
+	const rewind = (ball, dt) => ({
+		x: ball.x - dt * ball.vx,
+		y: ball.y - dt * ball.vy,
+		z: ball.z - dt * ball.vz,
+	})
+
+	// Only the incoming shot nearest the reticle. Trace a copy with the same gravity and
+	// contacts as a real shot, never showing a continuation through Kappa or cover.
+	sim.arc = () => {
+		const f = forwardOf(player.yaw, player.pitch)
+		let incoming = null,
+			bestAim = 0.55
+		for (const ball of balls) {
+			if (ball.owner !== 'jar' || ball.bounced) continue
+			const dx = ball.x - player.x,
+				dy = ball.y - (player.y + T.eye),
+				dz = ball.z - player.z
+			if (dx * ball.vx + dz * ball.vz >= 0) continue
+			const aim = (dx * f.x + dy * f.y + dz * f.z) / Math.hypot(dx, dy, dz)
+			if (aim > bestAim) {
+				bestAim = aim
+				incoming = ball
+			}
+		}
+		const dots = []
+		if (!incoming) return dots
+		const next = { ...incoming }
+		for (let i = 1; i <= T.arcDots * 9; i++) {
+			fly(next, 1 / 120)
+			if (
+				next.y <= T.ballRadius ||
+				touchesPlayer(next) ||
+				stoneHit(rewind(next, 1 / 120), next, T.ballRadius)
+			)
+				break
+			if (i % 9 === 0) dots.push({ x: next.x, y: next.y, z: next.z })
+		}
+		return dots
+	}
+
+	// Sweep the two balls against each other over the straight step just taken by fly().
+	// The first root is the instant their centres get within one diameter.
+	function contactTime(a, b, dt) {
+		const vx = a.vx - b.vx,
+			vy = a.vy - b.vy,
+			vz = a.vz - b.vz
+		const x = a.x - b.x - vx * dt,
+			y = a.y - b.y - vy * dt,
+			z = a.z - b.z - vz * dt
+		const gap = x * x + y * y + z * z - (2 * T.ballRadius) ** 2
+		if (gap <= 0) return 0
+		const closing = -(x * vx + y * vy + z * vz)
+		if (closing <= 0) return Infinity
+		const speed2 = vx * vx + vy * vy + vz * vz
+		const disc = closing * closing - speed2 * gap
+		return disc < 0 ? Infinity : (closing - Math.sqrt(disc)) / speed2
+	}
+
+	function intercept(dt) {
+		const hits = []
+		for (const shot of balls) {
+			if (shot.owner !== 'you' || shot.bounced) continue
+			for (const incoming of balls) {
+				if (incoming.owner !== 'jar' || incoming.bounced) continue
+				const t = contactTime(shot, incoming, dt)
+				if (t <= dt) hits.push({ shot, incoming, t })
+			}
+		}
+		// A shot can only break the first orb it meets. Resolve before either can hit a body.
+		for (const { shot, incoming, t } of hits.sort((a, b) => a.t - b.t)) {
+			if (shot.gone || incoming.gone) continue
+			const a = rewind(shot, dt - t),
+				b = rewind(incoming, dt - t)
+			if (
+				Math.min(a.y, b.y) <= T.ballRadius ||
+				stoneHit(rewind(shot, dt), a, T.ballRadius, true) ||
+				stoneHit(rewind(incoming, dt), b, T.ballRadius)
+			)
+				continue
+			shot.gone = incoming.gone = true
+			fact('pop', {
+				ball: shot.id,
+				incoming: incoming.id,
+				x: (a.x + b.x) / 2,
+				y: (a.y + b.y) / 2,
+				z: (a.z + b.z) / 2,
+			})
+		}
+	}
+
+	// Only after a knockout: send the same ball back across a clear patch of paving.
+	// Leave room for the second hop, even if a jar or the cliff is right behind it.
+	function rebound(ball) {
+		const bearing = Math.atan2(ball.x - player.x, ball.z - player.z)
+		let angle = bearing,
+			room = 0
+		for (const turn of [0.32, -0.32, 0.84, -0.84, 1.4, -1.4, 2, -2, 2.6, -2.6, Math.PI]) {
+			const a = bearing + turn
+			let d = 0.25
+			for (; d < 2.8; d += 0.2) {
+				const p = { x: player.x + Math.sin(a) * d, z: player.z + Math.cos(a) * d }
+				if (
+					!onFloor(p) ||
+					obstacles.some(
+						(o) =>
+							(!architecture || (player.y < o.height && player.y + T.eye > (o.bottom ?? 0))) &&
+							sideContact(p, o, T.ballRadius),
+					) ||
+					jars.some((j) => j.alive && Math.hypot(j.x - p.x, j.z - p.z) < j.r + T.ballRadius)
+				)
+					break
+			}
+			if (d > room) {
+				angle = a
+				room = d
+			}
+			if (room >= 2.8) break
+		}
+		const distance = Math.min(1.7, room * 0.6)
+		const x = player.x + Math.sin(angle) * distance,
+			z = player.z + Math.cos(angle) * distance
+		const ground = Math.max(0, architecture?.floor(player.x, player.y + 0.01, player.z) ?? 0)
+		fact('knock', { ball: ball.id, jar: ball.from, x: ball.x, y: ball.y, z: ball.z, angle, ground })
+		ball.vx = (x - ball.x) / T.rebound
+		ball.vz = (z - ball.z) / T.rebound
+		ball.vy = (ground + T.ballRadius - ball.y) / T.rebound + 0.5 * T.ballGravity * T.rebound
+		ball.bounced = true
+		end('lost')
+	}
+
+	const crouchAt = (jar, t = sim.t) =>
+		jar.hop ? Math.max(0, 1 - Math.abs(jar.hop.at - t) / 0.12) : 0
+
+	// Sweep the reticle (radius zero) and thrown orbs against the same two spheres.
+	function pufferHit(a, b, jar, radius) {
+		const pose = pufferPose(windupAt(jar))
+		return roundHit(
+			a,
+			b,
+			radius,
+			[along(jar, up, pose.center), pose.radius, pose.puff >= precisionZones.puff],
+			[pufferLip(jar, pose), precisionZones.lipRadius, true],
+		)
+	}
+
+	function roundHit(a, b, radius, body, mouth) {
+		const d = delta(a, b)
+		const length2 = dot(d, d)
+		let hit = null
+		function sphere([center, r, precision = false]) {
+			const m = delta(center, a)
+			const gap = dot(m, m) - (r + radius) ** 2
+			let time = 0
+			if (gap > 0) {
+				const approach = -dot(m, d)
+				const disc = approach ** 2 - length2 * gap
+				if (approach <= 0 || disc < 0) return
+				time = (approach - Math.sqrt(disc)) / length2
+				if (time > 1 || (hit && time > hit.time)) return
+			}
+			const v = along(m, d, time)
+			const size = Math.hypot(v.x, v.y, v.z)
+			const normal = size ? { x: v.x / size, y: v.y / size, z: v.z / size } : up
+			hit = { time, normal, point: along(center, normal, r), precision }
+		}
+		sphere(body)
+		sphere(mouth)
+		return hit
+	}
+
+	// Distance to the nearest point of the turned clay, measured in the plane
+	// through the jar's tilted axis and the orb. Use the same profile as the mesh.
+	function jarHit(a, b, jar, radius) {
+		if (jar.id === 'puffer') return pufferHit(a, b, jar, radius)
+		const start = crossing(
+			a,
+			b,
+			{ x: jar.x, z: jar.z, r: 1.55, height: jar.y + 3 },
+			radius,
+			jar.y - 0.35,
+		)
+		if (start === null) return null
+		const d = delta(a, b),
+			length = Math.hypot(d.x, d.y, d.z)
+		if (!length) return null
+		const pose = jarPose(jar.windup, crouchAt(jar))
+		const w = jar.scale * pose.width,
+			h = jar.scale * pose.height
+		const sy = Math.sin(jar.yaw),
+			cy = Math.cos(jar.yaw)
+		const st = Math.sin(pose.tilt),
+			ct = Math.cos(pose.tilt)
+		const axis = { x: sy * st, y: ct, z: cy * st }
+		const profile = T.profiles[jar.id]
+		const spout = T.spout
+		const lip =
+			jar.id === 'botijo' &&
+			along(
+				along(along(jar, axis, h * spout.y), { x: cy, y: 0, z: -sy }, w * spout.x),
+				{ x: sy * ct, y: -st, z: cy * ct },
+				w * spout.z,
+			)
+		// March by the clearance, not a fixed step: a thin lip cannot be skipped.
+		let time = start
+		for (let i = 0; i < 36 && time <= 1; i++) {
+			const p = along(a, d, time),
+				offset = delta(jar, p)
+			const y = dot(offset, axis),
+				radial = along(offset, axis, -y)
+			const r = Math.hypot(radial.x, radial.y, radial.z)
+			let gap = Infinity,
+				dr = 0,
+				dy = 0,
+				precision = false
+			let x0 = 0,
+				y0 = 0
+			const top = profile.at(-1)[1]
+			for (let j = 1; j <= profile.length; j++) {
+				// The white lip is a short cylinder over the final two lathe rings.
+				const rim = j >= profile.length - 2
+				const x1 = (j === profile.length ? 0 : rim ? profile.at(-2)[0] : profile[j][0]) * w
+				const y1 =
+					(rim
+						? top + (j === profile.length - 2 ? precisionZones.rimLow : precisionZones.rimHigh)
+						: profile[j][1]) * h
+				const dx = x1 - x0,
+					dh = y1 - y0
+				const k = Math.max(0, Math.min(1, ((r - x0) * dx + (y - y0) * dh) / (dx * dx + dh * dh)))
+				const rx = r - x0 - k * dx,
+					ry = y - y0 - k * dh
+				const dist = Math.hypot(rx, ry)
+				if (dist < gap) {
+					gap = dist
+					dr = rx
+					dy = ry
+					precision = j >= profile.length - 1
+				}
+				x0 = x1
+				y0 = y1
+			}
+			const spoutDistance = lip ? distanceTo(lip, p) : Infinity
+			const spoutHit = spoutDistance - w * spout.radius < gap
+			if (spoutHit) gap = spoutDistance - w * spout.radius
+			if (gap <= radius + 1e-5) {
+				const v = spoutHit
+					? delta(lip, p)
+					: along({ x: axis.x * dy, y: axis.y * dy, z: axis.z * dy }, radial, dr / (r || 1))
+				const size = Math.hypot(v.x, v.y, v.z)
+				const n =
+					size > 1e-9
+						? { x: v.x / size, y: v.y / size, z: v.z / size }
+						: { x: -d.x / length, y: -d.y / length, z: -d.z / length }
+				return { time, normal: n, point: along(p, n, -gap), precision: precision || spoutHit }
+			}
+			time += (gap - radius) / length
+		}
+		return null
+	}
+
+	// Compare actual first contact to the frozen sight line at the same camera depth.
+	function mark(ball, { point, normal, precision = false }) {
+		const { eye, f } = ball.sight
+		const aim = along(eye, f, dot(delta(eye, point), f))
+		fact('mark', { ball: ball.id, ...point, normal, aim, precision })
+		ball.gone = true
+	}
+
+	function bounceShot(ball, hit) {
+		const { point, normal } = hit
+		Object.assign(ball, along(point, normal, T.ballRadius + 1e-5))
+		if (normal.y === 1) {
+			if (Math.abs(ball.vy) > 1.2) fact('bounce', { ball: ball.id, ...point, hard: !ball.bounced })
+			ball.vy = Math.abs(ball.vy) * T.bounce
+			ball.vx *= 0.75
+			ball.vz *= 0.75
+		} else if (normal.y === -1) ball.vy = -Math.abs(ball.vy) * T.bounce
+		else {
+			const into = Math.min(0, ball.vx * normal.x + ball.vy * normal.y + ball.vz * normal.z)
+			ball.vx -= 1.6 * into * normal.x
+			ball.vy -= 1.6 * into * normal.y
+			ball.vz -= 1.6 * into * normal.z
+		}
+		ball.bounced = true
+	}
+
+	function shotStep(ball, dt) {
+		const hit = firstHit(rewind(ball, dt), ball, T.ballRadius)
+		if (hit) return landShot(ball, hit)
+		ball.vy -= ball.gravity * dt * 0.5
+		if (ball.y < T.ballRadius || (range && sim.t - ball.sight.at > 3.5)) ball.gone = true
+	}
+
+	function landShot(ball, hit) {
+		if (range) return mark(ball, hit)
+		if (!hit.jar && !hit.foe) return bounceShot(ball, hit)
+		const { point: contact, precision, jar, foe } = hit
+		Object.assign(ball, along(contact, hit.normal, T.ballRadius))
+		ball.vx *= -0.25
+		ball.vz *= -0.25
+		ball.vy = 3
+		ball.bounced = true
+		if (foe) {
+			fact('pop', { ball: ball.id, precision, ...contact })
+			// A body blow only staggers a foe that can be hurt; the next one drops it.
+			if (foe.hurt === false && !precision) {
+				foe.hurt = true
+				return
+			}
+			foe.downAt = sim.t
+			defeat(foe)
+			return
+		}
+		if (!precision && !jar.cracked) {
+			jar.cracked = true
+			fact('crack', { jar: jar.index, ball: ball.id, ...contact })
+			return
+		}
+		jar.alive = false
+		jar.windup = jar.id === 'puffer' ? windupAt(jar) : 0
+		fact('shatter', {
+			jar: jar.index,
+			x: jar.x,
+			y: jar.y,
+			z: jar.z,
+			ball: ball.id,
+			precision,
+			...(jar.id === 'puffer' ? { puff: pufferPose(jar.windup).puff } : {}),
+			contact,
+		})
+		defeat(jar)
+	}
+
+	function defeat(enemy) {
+		const zone = zones[enemy.zoneIndex]
+		if (zone?.waitForDefeat && zone.remaining) zone.next = sim.t + zone.interval
+		if (foes.some(([, actors]) => actors.some(standing))) return
+		if (jars.every((j) => !j.alive) && zones.every((z) => !z.remaining)) end('won')
+	}
+
+	function stepBalls(dt) {
+		for (const ball of balls) if (ball.owner !== 'held') fly(ball, dt)
+		if (!range && !sim.over && balls.length > 1) intercept(dt)
+		for (const ball of balls) {
+			if (ball.gone || ball.owner === 'held') continue
+			if (ball.owner === 'you' && !ball.bounced && !sim.over) {
+				shotStep(ball, dt)
+				continue
+			}
+			const hit = stoneHit(rewind(ball, dt), ball, T.ballRadius, ball.owner === 'you')
+			if (hit) bounceShot(ball, hit)
+			else if (ball.y < T.ballRadius) {
+				ball.gone = true
+				continue
+			}
+			if (ball.bounced) {
+				ball.rest += dt
+				if (ball.rest > T.linger) ball.gone = true
+			}
+			if (sim.over) continue
+			if (ball.owner === 'jar' && !ball.bounced && touchesPlayer(ball)) {
+				if (previewWaves) {
+					// Retain the contact for one sample, then retire the shot. Later waves
+					// still have a target, but the timeline only marks the first hit.
+					sim.firstHit ??= sim.t
+					ball.bounced = true
+					ball.rest = T.linger
+				} else rebound(ball)
+			}
+		}
+		// Forget spent balls, but keep the held one and anything still in the air.
+		for (let i = balls.length - 1; i >= 0; i--) if (balls[i].gone) balls.splice(i, 1)
+	}
+
+	function end(result) {
+		sim.over = result
+		sim.endedAt = sim.t
+		fact(result)
+	}
+
+	function playerContact(a, b, radius) {
+		return crossing(
+			a,
+			b,
+			{ x: player.x, z: player.z, r: T.radius, height: player.y + T.height },
+			radius,
+			player.y,
+		)
+	}
+
+	// A missed attack chips loose a stone, even after the last jar falls.
+	function chip() {
+		if (player.held !== null) return
+		closing = null
+		reload()
+		fact('catch', { ball: player.held, ...sim.hand() })
+	}
+
+	const birdWalls = hasZone('heron') && walls('heron')
+	const causeway = herons && {
+		chase: birdWalls && pursuit(player, birdWalls, walkers.heron.r, navigation),
+		walkBlocked: (a, b) => sweepObstacles(a, b, walkers.heron.r - 1e-5, birdWalls) !== null,
+		blocked: (a, b, radius) => obstacles.some((o) => crossing(a, b, o, radius) !== null),
+		supported: architecture ? ({ x, z }) => architecture.floor(x, 0.25, z) === 0 : onFloor,
+		touches: (a, b) => playerContact(a, b, 0.07) !== null,
+		emit: fact,
+		miss: chip,
+	}
+
+	// Walking to the portal uses the same footing, without a clock, facts or combat.
+	sim.walk = (dt, input, emit) => {
+		stepPlayer(dt, input, emit)
+		if (player.grounded) player.jumping = false
+	}
+
+	sim.step = (dt, input) => {
+		sim.t += dt
+		sim.walk(dt, input, fact)
+		if (!sim.over && player.y <= 0 && !onFloor(player)) {
+			if (range)
+				Object.assign(player, {
+					x: encounter.spawn.x,
+					y: encounter.spawn.y ?? 0,
+					z: encounter.spawn.z,
+					vx: 0,
+					vy: 0,
+					vz: 0,
+					dash: 0,
+					grounded: true,
+					jumping: false,
+				})
+			else end('lost')
+		}
+		if (!sim.over && !range) {
+			stepJars(dt)
+			arrive()
+			const strike =
+				(herons && stepHerons(herons, sim.t, dt, player, causeway)) ?? pack?.step(sim.t, dt)
+			if (strike) {
+				if (previewWaves) sim.firstHit ??= sim.t
+				else {
+					fact('knock', {
+						...strike,
+						ground: architecture
+							? Math.max(0, architecture.floor(player.x, player.y + 0.01, player.z))
+							: 0,
+					})
+					end('lost')
+				}
+			}
+		}
+		stepBalls(dt)
+	}
+
+	// Kappa is moving if anything about her is: feet, a jump or a dash.
+	sim.moving = (input) =>
+		Math.hypot(input.move.x, input.move.z) > 0.01 || !player.grounded || player.dash > 0
+
+	// A plain copy of what the view draws, for the replay and the timeline.
+	sim.frame = () => ({
+		t: sim.t,
+		p: [player.x, player.y, player.z, player.yaw, player.pitch],
+		...copyWalkers(),
+		held: player.held,
+		zones: zones.map((zone) => zone.next),
+		balls: balls
+			.filter((b) => !b.gone && b.owner !== 'held')
+			.map((b) => [
+				b.id,
+				b.x,
+				b.y,
+				b.z,
+				b.owner === 'you' ? 1 : 0,
+				b.vx,
+				b.vy,
+				b.vz,
+				b.bounced ? 1 : 0,
+				b.gravity ?? T.ballGravity,
+				b.releasedAt ?? -Infinity,
+			]),
+		jars: jars.map((j) => [
+			j.alive ? 1 : 0,
+			windupAt(j),
+			j.yaw,
+			j.x,
+			j.y,
+			crouchAt(j),
+			j.cracked,
+			j.base,
+		]),
+	})
+
+	// Keep the authoritative fact log bounded in long freeplay or practice sessions.
+	sim.trimFactsBefore = (minT, limit) => {
+		let cut = Math.max(0, facts.length - limit)
+		while (cut < facts.length && facts[cut].t < minT) cut++
+		if (cut > 0) facts.splice(0, cut)
+		return cut
+	}
+
+	// A shooter's stored state, in both directions. Its preset rebuilds the rest; the
+	// hop and a ball's sight are copied so a rewind never shares them with play.
+	const shooterKeys = [
+		'preset',
+		'x',
+		'y',
+		'z',
+		'base',
+		'hover',
+		'home',
+		'stride',
+		'shots',
+		'opening',
+		'alive',
+		'cracked',
+		'next',
+		'windup',
+		'released',
+		'yaw',
+		'zoneIndex',
+	]
+	function storedShooter(j) {
+		const s = {}
+		for (const key of shooterKeys) s[key] = j[key]
+		s.hop = j.hop ? { ...j.hop } : null
+		return s
+	}
+	const copyBall = (b) => ({
+		...b,
+		sight: b.sight ? { eye: { ...b.sight.eye }, f: { ...b.sight.f }, at: b.sight.at } : undefined,
+	})
+
+	// Full reversible simulation state: foundation for branching / playable rewinding from any moment.
+	sim.snapshot = () => ({
+		t: sim.t,
+		over: sim.over,
+		endedAt: sim.endedAt,
+		firstHit: sim.firstHit,
+		nextId,
+		rng: random.state(),
+		closing: closing ? { ballId: closing.ball.id, until: closing.until } : null,
+		track: { ...track },
+		player: { ...player },
+		...copyWalkers(),
+		zones: zones.map((zone) => ({
+			next: zone.next,
+			remaining: zone.remaining,
+			rng: zone.random.state(),
+		})),
+		jars: jars.map(storedShooter),
+		balls: balls.map(copyBall),
+	})
+
+	sim.restore = (snap) => {
+		sim.t = snap.t
+		sim.over = snap.over
+		sim.endedAt = snap.endedAt
+		sim.firstHit = snap.firstHit
+		nextId = snap.nextId
+		random.restore(snap.rng)
+		Object.assign(track, snap.track)
+		Object.assign(player, snap.player)
+		for (const [{ list }, actors] of foes) actors.splice(0, actors.length, ...copy(snap[list]))
+		for (let i = 0; i < zones.length; i++) {
+			zones[i].next = snap.zones[i].next
+			zones[i].remaining = snap.zones[i].remaining
+			zones[i].random.restore(snap.zones[i].rng)
+		}
+		jars.length = 0
+		for (let i = 0; i < snap.jars.length; i++) {
+			const s = snap.jars[i]
+			const jar = makeShooter(
+				{ preset: s.preset, x: s.x, y: s.base, z: s.z, fireAt: 0, opening: s.opening },
+				i,
+			)
+			jars.push(Object.assign(jar, storedShooter(s)))
+		}
+		balls.length = 0
+		for (const b of snap.balls) balls.push(copyBall(b))
+		closing = snap.closing
+			? { ball: balls.find((b) => b.id === snap.closing.ballId) ?? null, until: snap.closing.until }
+			: null
+		if (closing && !closing.ball) closing = null
+		while (facts.length && facts.at(-1).t > snap.t) facts.pop()
+	}
+
+	return sim
+}

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { STEP } from '../../../../core/app.js'
 import { makeStyleMaterial } from '../../../../core/stylepass.js'
-import { link, linkGeometry } from '../../effects.js'
+import { link, linkGeometry } from '../../../../core/marks.js'
 import { tune } from '../../tune.js'
 
 const GROUND = tune.map.printLayers.seams + 0.006

@@ -428,7 +428,7 @@ export function createPortalLobby({
 		syncPick()
 		transferred = true
 		playUse(app.audio, 'lobby.back')
-		app.modes.start('moba-front', { options: { setup, ...(backdrop ? { backdrop } : {}) } })
+		app.modes.start('home', { options: { setup, ...(backdrop ? { backdrop } : {}) } })
 	}
 	backButton.onclick = back
 	picker.addEventListener('click', (event) => {

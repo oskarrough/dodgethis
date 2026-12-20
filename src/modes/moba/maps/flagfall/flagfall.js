@@ -13,7 +13,7 @@ export default {
 	layout: flagfallLayout,
 	mechanics: ['structures', 'minions', 'camps', 'flag', 'bots', 'hints'],
 	palette: () => ({ ...tune.flagfall.palette, light: tune.flagfall.light }),
-	// The splash woodcut's flat colours (front/woodcut.js): night sky, a pale moon, violet court.
+	// The splash woodcut's flat colours (src/home/woodcut.js): night sky, a pale moon, violet court.
 	cut: () => {
 		const c = tune.flagfall.colors
 		return {

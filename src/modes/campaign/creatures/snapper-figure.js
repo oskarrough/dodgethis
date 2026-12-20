@@ -1,0 +1,454 @@
+import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
+import { hex } from '../../../core/style.js'
+import { glowMaterial } from '../../../core/marks.js'
+
+const sides = [-1, 1]
+const { sin, cos, PI } = Math
+const { smoothstep: ease } = THREE.MathUtils
+
+// Paint on the actual skin. Even at full profile there isn't a separate
+// eyebrow, pupil or eyelid to stand off the face.
+function bloom(light, face = false) {
+	return new THREE.ShaderMaterial({
+		defines: { FACE: face },
+		uniforms: { sun: light, acting: { value: new THREE.Vector4() } },
+		vertexColors: true,
+		transparent: true,
+		depthWrite: false,
+		polygonOffset: true,
+		polygonOffsetUnits: -2,
+		vertexShader: /* glsl */ `
+			varying vec3 dye, n, eye, p;
+			void main() {
+				vec4 mvPosition = modelViewMatrix * vec4(position,1.);
+				eye = -mvPosition.xyz;
+				dye = color;
+				p = position;
+				n = normalMatrix * normal;
+				gl_Position = projectionMatrix * mvPosition;
+			}`,
+		fragmentShader: /* glsl */ `
+			varying vec3 dye,n,eye,p;
+			uniform vec3 sun;
+			uniform vec4 acting; // blink, astonishment, glance, frown
+			void main() {
+				vec3 N=normalize(n), V=normalize(eye);
+				float warm=smoothstep(-.4,.75,dot(N,sun));
+				vec3 color=dye*mix(vec3(.64,.48,.54),vec3(1.,.98,.93),warm);
+				float glint=smoothstep(.954,.967,dot(reflect(-V,N),sun));
+				color+=glint*vec3(.16,.095,.06);
+				float alpha=.92*smoothstep(.04,.31,dot(N,V));
+				#ifdef FACE
+					float shock=acting.y;
+					vec2 q=vec2(abs(p.x)-.245, p.y-.395-.31*(p.z-.496));
+					float aa=clamp(fwidth(q.x)*.5,.002,.025);
+					vec2 lid=q;
+					lid.y/=(1.-.91*acting.x);
+					float iris=length(lid)-.079-.03*shock;
+					lid.x+=.009-sign(p.x)*acting.z*.044;
+					float pupil=length(lid)-.059+.023*shock;
+					float lift=.079+.089*shock-.021*acting.w;
+					float brow=q.y-lift-q.x*(.31+.22*acting.w-.46*shock)+q.x*q.x*.92;
+					float stroke=length(vec2(max(0.,abs(q.x)-.096),brow))-.03+.054*q.x;
+					float mask=(1.-smoothstep(-aa,aa,min(iris,stroke)))*smoothstep(.29,.326,min(p.y,p.z));
+					vec3 ink=vec3(.013,.032,.066);
+					vec3 white=vec3(1.,.93,.77);
+					color=mix(color,mix(ink,white,smoothstep(-aa,aa,min(min(pupil,stroke),-iris-.009))),mask);
+					alpha=mix(alpha,1.,mask);
+				#endif
+				gl_FragColor=vec4(color,alpha);
+			}`,
+	})
+}
+
+// A sweep around the two leaf margins. Each wave is a lobe of the trap;
+// the same curve beds the teeth all the way round to the corners.
+const hinge = 0.52
+function rim(a, top) {
+	const c = cos(a),
+		s = sin(a),
+		front = ease(c, -0.7, 0.84)
+	const fold = cos((top ? 8 : 7) * a + (top ? 0.45 : 1.6))
+	const edge = 1 + 0.061 * fold + 0.028 * sin(3 * a)
+	const y = 0.021 + front * (top ? 0.214 : 0.163) + (0.016 + 0.023 * front) * fold + 0.021 * s
+	return { x: 0.647 * s * edge, z: 0.048 + 0.578 * c * edge, y: top ? y : -y }
+}
+
+// The upper leaf has a pronounced midrib, the lower one is a shallow scoop.
+// Turn both inside out at the lip, from burnt red in the throat to apricot.
+function blade(top) {
+	const points = [],
+		colors = [],
+		faces = []
+	const rings = top
+		? [
+				[0, 0.17, '#42132d'],
+				[0.61, 0.14, '#74203a'],
+				[0.9, 0.015, '#bc3a32'],
+				[0.985, -0.015, '#ffb35a'],
+				[1, 0.021, '#ff9329'],
+				[0.93, 0.106, '#ed5c1e'],
+				[0.82, 0.24, '#fa781d'],
+				[0.62, 0.39, '#ff9830'],
+				[0.37, 0.526, '#ffb444'],
+				[0.16, 0.612, '#d95129'],
+				[0, 0.585, '#af3b22'],
+			]
+		: [
+				[0, 0.19, '#47172d'],
+				[0.62, 0.128, '#932539'],
+				[0.87, 0.024, '#cb4733'],
+				[0.982, -0.019, '#ffbe77'],
+				[1, 0.023, '#ff8b21'],
+				[0.88, 0.128, '#ed6120'],
+				[0.62, 0.254, '#ff9953'],
+				[0.3, 0.383, '#ffbc7b'],
+				[0, 0.432, '#ffca90'],
+			]
+	const count = 48
+	for (const [r, h, hex] of rings) {
+		const start = points.length / 3,
+			tint = new THREE.Color(hex)
+		for (let i = 0; i < count; i++) {
+			const a = (2 * PI * i) / count
+			const lip = rim(a, top)
+			const ridge = cos(a * 3 + 0.4) * 0.042 * sin(PI * r)
+			const y = lip.y * r + (top ? 1 : -1) * (h + ridge)
+			points.push(lip.x * r, y, lip.z * r - (top ? 0.09 : 0.015) * (1 - r))
+			colors.push(tint.r, tint.g, tint.b)
+			if (start) {
+				const j = start + i,
+					k = start + ((i + 1) % count)
+				faces.push(j - count, k - count, j, j, k - count, k)
+			}
+		}
+	}
+	const geo = new THREE.BufferGeometry()
+	geo.setIndex(top ? faces : faces.reverse())
+	geo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
+	geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+	geo.computeVertexNormals()
+	return geo
+}
+
+function teeth(top) {
+	// The two broad front teeth close between smaller, offset ones below.
+	const angles = top
+		? [-1.53, -1.23, -0.94, -0.6, -0.2, 0.22, 0.59, 0.9, 1.2, 1.56]
+		: [-1.39, -1.07, -0.74, -0.37, 0.025, 0.42, 0.8, 1.14, 1.45]
+	return mergeGeometries(
+		angles.map((a, i) => {
+			const { x, y, z } = rim(a, top)
+			const size = 1 - (0.45 * Math.abs(a)) / 1.6
+			const w = (top ? 0.247 : 0.216) * size
+			const h = Math.abs(y) + 0.026 + 0.03 * sin(i * 2.7)
+			const g = new RoundedBoxGeometry(w, h, 0.116, 1, 0.028)
+			const p = g.attributes.position
+			for (let j = 0; j < p.count; j++) {
+				const tip = 0.5 - ((top ? 1 : -1) * p.getY(j)) / h
+				p.setX(j, p.getX(j) * (1 - tip * (0.43 - 0.29 * size)))
+			}
+			return g
+				.rotateZ(0.123 * sin(i * 2 + 0.3))
+				.rotateY(a)
+				.translate(0.943 * x, y + (top ? 1 : -1) * (0.055 - h / 2), 0.966 * z)
+		}),
+	)
+}
+
+// A short, concave fold across the back, not a solid core. Its upper and
+// lower edges travel with the palate so light can get between the teeth.
+function throat(painted, parent, dark) {
+	const web = new THREE.PlaneGeometry(1, 1, 16, 2)
+	const { position: p } = web.attributes
+	const colors = []
+	for (let j = 0; j < p.count; j++) {
+		const tone = Math.abs(p.getX(j))
+		colors.push(0.052 + 0.27 * tone * tone, 0.006, 0.02 + 0.022 * tone)
+	}
+	web.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+	p.setUsage(THREE.DynamicDrawUsage)
+	const fold = painted(parent, web, dark)
+	fold.frustumCulled = fold.children[0].frustumCulled = false
+	const v = new THREE.Vector3()
+	return (crown, chin) => {
+		for (let i = 0; i <= 16; i++) {
+			const x = (i - 8) / 8,
+				z = -0.36 + 0.56 * x * x
+			v.set(x * 0.498, 0.242, z).applyMatrix4(crown.matrix)
+			p.setXYZ(i, v.x, v.y, v.z)
+			p.setXYZ(i + 17, x * 0.495, 0, z - 0.045)
+			v.set(x * 0.498, -0.216, z).applyMatrix4(chin.matrix)
+			p.setXYZ(i + 34, v.x, v.y, v.z)
+		}
+		web.computeVertexNormals()
+		p.needsUpdate = true
+	}
+}
+
+// A folded plum leaf. The two planes meet at a light ridge and taper back
+// to the same point, so the tuft still has weight when seen edge on.
+function leaf() {
+	const blade = new THREE.LatheGeometry(
+		[
+			[0, 0],
+			[0.045, 0.074],
+			[0.17, 0.23],
+			[0.151, 0.36],
+			[0.076, 0.465],
+			[0, 0.55],
+		].map(([r, y]) => new THREE.Vector2(r, y)),
+		6,
+	)
+	const p = blade.attributes.position,
+		colors = []
+	const dark = new THREE.Color('#492439'),
+		plum = new THREE.Color('#b75274')
+	const tint = dark.clone()
+	for (let i = 0; i < p.count; i++) {
+		const x = p.getX(i),
+			y = p.getY(i),
+			z = p.getZ(i)
+		p.setXYZ(i, x, y, z * 0.36 - y * y * 0.85)
+		tint.copy(dark).lerp(plum, ease(y, 0.05, 0.54) * (0.62 + 0.38 * Number(x > 0)))
+		colors.push(tint.r, tint.g, tint.b)
+	}
+	blade.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+	blade.computeVertexNormals()
+	return blade
+}
+
+// Two pliable stems and six curling roots, all swept into one indexed skin.
+function roots(runner, add) {
+	const steps = 8,
+		facets = 7,
+		count = 8 * (steps + 1) * facets
+	const skin = new THREE.BufferGeometry()
+	const positions = new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(
+		THREE.DynamicDrawUsage,
+	)
+	const normals = positions.clone()
+	const faces = []
+	for (let i = 0; i < count; i += facets) {
+		if (i % ((steps + 1) * facets) === 0) continue
+		for (let j = 0; j < facets; j++) {
+			const a = i + j,
+				b = i + ((j + 1) % facets)
+			faces.push(a - facets, b - facets, a, a, b - facets, b)
+		}
+	}
+	skin.setIndex(faces)
+	skin.setAttribute('position', positions)
+	skin.setAttribute('normal', normals)
+	add(runner, skin, makeStyleMaterial('leaf')).frustumCulled = false
+	const vec = () => new THREE.Vector3()
+	const path = Array.from({ length: steps + 1 }, vec)
+	const curve = new THREE.CubicBezierCurve3()
+	const tangent = vec(),
+		across = vec(),
+		front = vec(),
+		n = vec(),
+		axis = vec()
+	const ankle = vec()
+	function sweep(which, angle, stem) {
+		axis.set(cos(angle), 0, -sin(angle))
+		for (let i = 0; i <= steps; i++) {
+			const t = i / steps,
+				p = path[i]
+			tangent.subVectors(path[Math.min(steps, i + 1)], path[Math.max(0, i - 1)]).normalize()
+			front.crossVectors(tangent, axis).normalize()
+			across.crossVectors(front, tangent)
+			const r = stem ? 0.105 - 0.033 * t + 0.017 * sin(PI * t * 3) : 0.064 * (1 - t * t) + 0.002
+			for (let j = 0; j < facets; j++) {
+				const a = (2 * PI * j) / facets
+				n.copy(across).multiplyScalar(cos(a)).addScaledVector(front, sin(a))
+				const k = (which * (steps + 1) + i) * facets + j
+				positions.setXYZ(k, p.x + n.x * r, p.y + n.y * r, p.z + n.z * r)
+				normals.setXYZ(k, n.x, n.y, n.z)
+			}
+		}
+	}
+	return (fruit, chin, stride, run, coil, chomp, slide, trip) => {
+		for (const [i, s] of sides.entries()) {
+			const swing = s * sin(stride) * run,
+				plant = s * cos(stride)
+			const tuck = (1 - plant) * 0.5 * run
+			const x = s * (0.298 + 0.133 * coil + 0.205 * slide + 0.135 * tuck)
+			const z =
+				-(1.15 / PI + 0.27 * Math.abs(swing)) * swing +
+				0.17 * s * coil +
+				0.39 * s * chomp +
+				0.5 * slide -
+				0.32 * trip
+			const y =
+				0.068 + 0.37 * tuck + 0.1 * Math.abs(swing) + 0.15 * chomp + 0.34 * trip * (i ? 0.46 : 1)
+			ankle.set(x, y, z)
+			curve.v0
+				.set(0.261 * s, -0.244, -0.145)
+				.applyMatrix4(chin.matrix)
+				.applyMatrix4(fruit.matrix)
+			curve.v1.copy(curve.v0).addScaledVector(axis.set(s, -0.39, 0.9), 0.29 + 0.09 * coil)
+			curve.v2.set(x + s * 0.11, y + 0.17, z - 0.25 - 0.16 * tuck)
+			curve.v3.copy(ankle)
+			for (let j = 0; j <= steps; j++) curve.getPoint(j / steps, path[j])
+			sweep(i * 4, 0, true)
+			// The trailing foot folds almost shut. Throw it out in front, then
+			// unroll the three ends in succession and spread them over the stone.
+			for (let j = -1; j <= 1; j++) {
+				const fold = ease(tuck, 0.08 + 0.08 * j, 0.74 + 0.09 * j)
+				const a = j * (0.81 - 0.48 * fold) + 0.13 * s + 0.18 * s * slide
+				const length = (j === 0 ? 0.406 : 0.339) / steps
+				const pitch = -0.39 - 0.35 * swing + 0.63 * slide + 0.34 * s * chomp
+				path[0].copy(ankle)
+				for (let k = 1; k <= steps; k++) {
+					const u = k / steps
+					const curl = pitch + u * (0.5 - 2.67 * fold + 0.66 * slide) + 0.31 * u ** 4
+					const d = length * cos(curl),
+						p = path[k - 1]
+					path[k].set(
+						p.x + sin(a) * d,
+						Math.max(0.05 - 0.022 * u, p.y + length * sin(curl)),
+						p.z + cos(a) * d,
+					)
+				}
+				sweep(i * 4 + 2 + j, a, false)
+			}
+		}
+		positions.needsUpdate = normals.needsUpdate = true
+	}
+}
+
+export function snapperFigure(index = 0) {
+	const root = new THREE.Group(),
+		runner = new THREE.Group(),
+		fruit = new THREE.Group()
+	root.add(runner)
+	runner.add(fruit)
+	const resources = new Set()
+	function add(parent, geo, material) {
+		resources.add(geo)
+		resources.add(material)
+		const mesh = new THREE.Mesh(geo, material)
+		parent.add(mesh)
+		return mesh
+	}
+	const orange = makeStyleMaterial('portalSpicy'),
+		dark = makeStyleMaterial('hole', { flat: true, side: THREE.DoubleSide })
+	const ivory = makeStyleMaterial('cream'),
+		ink = makeStyleMaterial('ink', { flat: true })
+	const wash = bloom(orange.uniforms.uLightDir),
+		face = bloom(orange.uniforms.uLightDir, true)
+	function painted(parent, geo, mat, paint = wash) {
+		const piece = add(parent, geo, mat)
+		add(piece, geo, paint).layers.set(FORWARD_LAYER)
+		return piece
+	}
+	const shadow = add(
+		root,
+		new THREE.CircleGeometry(1, 20).rotateX(-PI / 2),
+		glowMaterial(hex('ink'), 0.29),
+	)
+	shadow.layers.set(FORWARD_LAYER)
+	shadow.position.y = 0.024
+	const [crown, chin] = [true, false].map((top) => {
+		const jaw = new THREE.Group()
+		fruit.add(jaw)
+		painted(jaw, blade(top), orange, top ? face : wash)
+		add(jaw, teeth(top), ivory)
+		return jaw
+	})
+	const open = throat(painted, fruit, dark)
+	const sprout = leaf()
+	const leaves = sides.map((s) => {
+		const leaf = painted(crown, sprout, ink)
+		leaf.position.set(0.03 * s, 0.527, -0.091)
+		leaf.scale.setScalar(s === 1 ? 0.79 : 1)
+		return leaf
+	})
+	const hingeBud = add(fruit, new THREE.SphereGeometry(1, 12, 8), makeStyleMaterial('leafDeep'))
+	hingeBud.scale.set(0.286, 0.162, 0.126)
+	hingeBud.position.set(0, 0, -hinge)
+	const tongue = add(
+		chin,
+		new THREE.SphereGeometry(1, 16, 10).scale(0.142, 0.066, 0.235).translate(0, 0, 0.18),
+		makeStyleMaterial('terracotta'),
+	)
+	tongue.position.set(-0.094, -0.166, 0.164)
+	const step = roots(runner, add)
+	function pivot(jaw, a) {
+		jaw.rotation.x = a
+		jaw.position.set(0, -hinge * sin(a), hinge * (cos(a) - 1))
+		jaw.updateMatrix()
+	}
+	const phase = index * 2.39
+	return {
+		root,
+		draw({ stride, center, coil, chomp, skid, deathAge }, t) {
+			const age = deathAge ?? 0
+			runner.visible = age < 0.64
+			shadow.visible = age < 0.49
+			if (!runner.visible) return
+			// A plucked fruit folds, rebounds once and tumbles out of the court.
+			const u = age / 0.64,
+				out = ease(u, 0.1, 1),
+				pop = sin(PI * ease(u, 0, 0.74))
+			runner.position.set(0, 1.95 * pop + out, -2.6 * out)
+			runner.rotation.set(-out * PI * 1.6, 0, out * 0.75)
+			runner.scale.setScalar(1 - out)
+			const stop = skid > 0 ? 1 - ease(skid, 0.35, 0.55) : 0
+			const slide = stop * ease(skid, 0.01, 0.15)
+			const clack = stop * sin(PI * ease(skid, 0.018, 0.12))
+			const run = (1 - coil) * (1 - chomp) * (1 - stop)
+			const hop = Math.abs(sin(stride)) * run
+			const lean = cos(stride) * run
+			// A bad landing carries the chin nearly to the flags. Pick by the instant
+			// the skid started, not by the number of frames since it happened.
+			const stumble = sin((t - age - skid) * 3.1 + phase) > 0.12 ? 1 : 0.24
+			const trip = stumble * stop * sin(PI * ease(skid, 0.04, 0.325)) ** 2
+			const lick =
+				ease(sin(t * 5.7 + phase), 0.62, 1) * run + stop * sin(PI * ease(skid, 0.17, 0.43))
+			const gape = Math.min(
+				1,
+				(0.046 + 0.157 * hop) * run + 0.28 * coil + chomp + pop * 0.4 + 0.22 * lick,
+			)
+			const squeeze = 0.12 * coil + 0.17 * clack + 0.07 * (1 - hop) * run
+			// Stretch around the rear hinge. At full gape the tooth tips travel
+			// 1.15 m past the feet, just as on the swept bite sphere.
+			fruit.position.set(0.05 * lean, center - 0.28 * trip, 0.088 * coil + 0.265 * chomp)
+			fruit.rotation.set(0.84 * trip - 0.18 * slide, 0.034 * lean, -0.114 * lean + 0.13 * slide)
+			fruit.scale.set(1 + 0.55 * squeeze, 1 - squeeze, 1 + 0.446 * chomp)
+			fruit.updateMatrix()
+			pivot(crown, -0.319 * gape)
+			pivot(chin, 0.361 * gape)
+			open(crown, chin)
+			step(fruit, chin, stride, run, coil, chomp, slide, trip)
+			shadow.scale.set(0.61, 1, 0.55).multiplyScalar((1 - 0.22 * hop) * (1 - ease(age, 0.04, 0.49)))
+			const blink = ease(sin(t * 2.7 + phase), 0.993, 1) * run
+			const shock = stop * ease(skid, 0.057, 0.118)
+			face.uniforms.acting.value.set(
+				Math.max(blink, clack, 0.92 * trip),
+				shock,
+				shock * ease(skid, 0.18, 0.26),
+				coil,
+			)
+			tongue.rotation.set(-0.31 * gape - 0.31 * lick, -0.18 + 0.25 * lick, 0)
+			tongue.scale.z = 0.53 + 0.48 * gape + 0.64 * lick
+			for (const [i, s] of sides.entries()) {
+				const lag = Math.max(0, skid - 0.03 - 0.044 * i)
+				const flap = stop * sin(32 * lag) * Math.exp(-lag * 5)
+				leaves[i].rotation.set(
+					0.18 - 0.47 * chomp + 0.25 * sin(2 * stride - 0.72 * i) * run + 1.32 * flap - 0.66 * trip,
+					0.28 * s,
+					-s * (0.55 + 0.21 * i + 0.43 * coil + 0.32 * flap + 0.65 * pop),
+				)
+			}
+		},
+		dispose() {
+			root.removeFromParent()
+			for (const thing of resources) thing.dispose()
+		},
+	}
+}

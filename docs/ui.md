@@ -15,7 +15,7 @@ Home and the campaign set the example for every screen in DodgeThis. See [Look](
 
 ## What a screen says
 
-Give the player one primary action. On [Home](../src/modes/moba/front/index.js), the level numbers start the game. The circled level has focus when you arrive. There is no need for a second Play button.
+Give the player one primary action. On [Home](../src/home/index.js), the level numbers start the game. The circled level has focus when you arrive. There is no need for a second Play button.
 
 Make the same choice easy by touch, pointer, keyboard and pad. Give each control a visible focus mark and a generous hit area that stops short of its neighbour. A bare numeral still needs an accessible name.
 
@@ -29,7 +29,7 @@ Play, Resume and Rematch take the campaign’s cream lettering and gold arrow (`
 
 Group controls by what they act on. Preview belongs with the recording. Resume belongs over the paused court, because it returns you to the instant you paused, wherever the needle happens to be.
 
-Give the [instrument](../src/modes/moba/jars/jars-scrubber.js) room where the hand needs precision. A wider screen buys more space between events. On a phone the graph can take a row of its own rather than shrink the keys. Dock it to the bottom edge as one plain casing, its keys in a single bank under the clock, and keep every key the same size whatever it says, so nothing shifts when the preview runs or the return arrow appears.
+Give the [instrument](../src/modes/campaign/replay/scrubber.js) room where the hand needs precision. A wider screen buys more space between events. On a phone the graph can take a row of its own rather than shrink the keys. Dock it to the bottom edge as one plain casing, its keys in a single bank under the clock, and keep every key the same size whatever it says, so nothing shifts when the preview runs or the return arrow appears.
 
 ## Cards and readouts
 

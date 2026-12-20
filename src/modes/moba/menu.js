@@ -60,7 +60,7 @@ export function createMatchMenu({
 	function quit() {
 		if (app.session.shared) return leave()
 		resetInput()
-		app.modes.start('moba-front', { options: { setup, heldKeys: ['Enter'] } })
+		app.modes.start('home', { options: { setup, heldKeys: ['Enter'] } })
 	}
 	const restart = () => {
 		resetInput()

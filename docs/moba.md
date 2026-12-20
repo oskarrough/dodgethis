@@ -38,7 +38,7 @@ The boundary can enter the view near a base: the lens never zooms in just to hid
             └──────Esc/B───────┘ └──── pause ▸ Leave, result ▸ Return to lobby ┘
 ```
 
-There are three screens: splash, [lobby](#lobby) and match. The crane and descent between lobby and match are one camera move, not a screen, and take no input. Each screen gives Enter one meaning. `?mode=moba&play&hero=kappa&bots=hard` skips the front end and cuts straight into the match. `modes/moba/front/` owns the splash, backdrop, descent and numbers sheet; `lobby.js` owns the lobby. The in-game look is [look.md](look.md).
+From [Other games](../src/home/other-games.js), choose a map to enter the [lobby](#lobby) before a match. The crane and descent between lobby and match are one camera move, not a screen, and take no input. Each screen gives Enter one meaning. `?mode=moba&play&hero=kappa&bots=hard` skips the front end and cuts straight into the match. `src/modes/moba/front/` owns the backdrop, descent and numbers sheet; [portal-lobby.js](../src/modes/moba/portal-lobby.js) owns the lobby. The in-game look is [look.md](look.md).
 
 Nearer layers travel further, so a move reads as a camera, not a slide.
 

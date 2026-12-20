@@ -24,13 +24,13 @@ Try the exchange in your head. A different whistle may tell me which jar spat at
 
 _What would I like to know so badly that I’d let that ball come a little closer?_
 
-A ball hangs just beyond the reach of your glove. Somewhere behind you a Snapper rattles. You can turn to look, but [while you turn](src/modes/moba/jars/jars.js) the ball travels. Try putting the Snapper at the edge of the player’s sight instead. A few paces along the parapet can change the price of a glance.
+A ball hangs just beyond the reach of your glove. Somewhere behind you a Snapper rattles. You can turn to look, but [while you turn](src/modes/campaign/index.js) the ball travels. Try putting the Snapper at the edge of the player’s sight instead. A few paces along the parapet can change the price of a glance.
 
 ## The creature and the court
 
 _What can this creature do for me that I can't do for myself? Which of its habits have we mistaken for a law of nature?_
 
-Design the two together. Read how the creature actually [moves and aims](src/modes/moba/jars/jars-sim.js) before choosing its perch. Compare the [distances in metres](src/modes/moba/jars/jars-levels.json) with [speeds and timings](src/modes/moba/jars/jars-tune.js) in world time. Standing still gives the player time to think. Turning to face a second threat spends some of it.
+Design the two together. Read how the creature actually [moves and aims](src/modes/campaign/sim.js) before choosing its perch. Compare the [distances in metres](src/modes/campaign/levels.json) with [speeds and timings](src/modes/campaign/tune.js) in world time. Standing still gives the player time to think. Turning to face a second threat spends some of it.
 
 Suppose we want the player to catch one Puffer's shot and throw it into the next as it swells. Work out when the ball comes within reach, how far the player must turn and when the return reaches the second fish. If the moment slips by unseen, try moving the fish closer together, staggering their breaths or letting them stay fat a little longer. Their habits are ours to change. Check what a change to the species does to the other courts where it lives.
 

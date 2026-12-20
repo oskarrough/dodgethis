@@ -33,8 +33,8 @@ try {
 	let navToken = 0
 	let mapScope = null
 	const mapHandle = { dispose: () => mapScope?.dispose() }
-	let disposeFrontStub = null
-	let pendingFrontArgs = null
+	let disposeHomeStub = null
+	let pendingHomeArgs = null
 
 	const ensureMap = lazy(async () => {
 		const [, { createMapScope }] = await Promise.all([
@@ -51,26 +51,26 @@ try {
 		return mapScope
 	})
 
-	// On direct routes that skip Home, a tiny stub accepts synchronous `app.modes.start('moba-front')`
-	// from any mode (jars, replay, moba, dodgeball) and hands off once front loads.
-	function ensureFrontStub() {
-		if (ensureFront.loaded || disposeFrontStub) return
-		disposeFrontStub = app.use((scope) => {
-			scope.modes.define('moba-front', {
+	// On direct routes that skip Home, a tiny stub accepts synchronous `app.modes.start('home')`
+	// from any mode (campaign, Studio, replay, MOBA, Dodgeball) and hands off once Home loads.
+	function ensureHomeStub() {
+		if (ensureHome.loaded || disposeHomeStub) return
+		disposeHomeStub = app.use((scope) => {
+			scope.modes.define('home', {
 				scheme: 'pointClick',
 				start(run, args) {
-					pendingFrontArgs = args
+					pendingHomeArgs = args
 					run.renderDemand(() => false)
 					run.clock.pause(() => true)
 					run.intents.suspend(() => true)
 					run.signal.addEventListener(
 						'abort',
 						() => {
-							if (pendingFrontArgs === args) pendingFrontArgs = null
+							if (pendingHomeArgs === args) pendingHomeArgs = null
 						},
 						{ once: true },
 					)
-					ensureFront().catch(reportBootError)
+					ensureHome().catch(reportBootError)
 					return {
 						epoch: 0,
 						snapshot: () => ({ screen: 'modes' }),
@@ -82,19 +82,19 @@ try {
 		})
 	}
 
-	const ensureFront = lazy(async () => {
-		const { mobaFront } = await import('./modes/moba/front/index.js')
-		const wasStub = !!disposeFrontStub && app.modes.active === 'moba-front'
-		const handoff = wasStub ? pendingFrontArgs : null
-		pendingFrontArgs = null
-		disposeFrontStub?.()
-		disposeFrontStub = null
-		let front
+	const ensureHome = lazy(async () => {
+		const { homeMenu } = await import('./home/index.js')
+		const wasStub = !!disposeHomeStub && app.modes.active === 'home'
+		const handoff = wasStub ? pendingHomeArgs : null
+		pendingHomeArgs = null
+		disposeHomeStub?.()
+		disposeHomeStub = null
+		let home
 		app.use((scope) => {
-			front = mobaFront(scope, mapHandle, openCourt, openMode)
+			home = homeMenu(scope, mapHandle, openDestination, openMode)
 		})
-		if (wasStub && handoff) app.modes.start('moba-front', handoff)
-		return front
+		if (wasStub && handoff) app.modes.start('home', handoff)
+		return home
 	})
 
 	const ensureDodgeball = lazy(async () => {
@@ -103,7 +103,7 @@ try {
 			app.loadWorld(),
 			import('./modes/dodgeball/index.js'),
 		])
-		app.use((scope) => dodgeball(scope, () => scope.modes.start('moba-front')))
+		app.use((scope) => dodgeball(scope, () => scope.modes.start('home')))
 	})
 
 	const ensureMoba = lazy(async () => {
@@ -118,13 +118,20 @@ try {
 		return setup
 	})
 
-	const ensureJars = lazy(async () => {
-		const [, map, { jarsMode }] = await Promise.all([
-			app.loadStage(),
-			ensureMap(),
-			import('./modes/moba/jars/jars.js'),
+	const ensureMesa = lazy(async () => {
+		const [map, { prepareMesa }] = await Promise.all([ensureMap(), import('./campaign-terrain.js')])
+		return () => prepareMesa(map)
+	})
+	const ensureCampaign = lazy(async () => {
+		const [prepareMesa, { campaignMode }] = await Promise.all([
+			ensureMesa(),
+			import('./modes/campaign/index.js'),
 		])
-		app.use((scope) => jarsMode(scope, map))
+		app.use((scope) => campaignMode(scope, prepareMesa))
+	})
+	const ensureStudio = lazy(async () => {
+		const [prepareMesa, { studio }] = await Promise.all([ensureMesa(), import('./studio/index.js')])
+		app.use((scope) => studio(scope, prepareMesa))
 	})
 
 	const ensureOnline = lazy(async ({ join = null, open = false } = {}) => {
@@ -133,10 +140,11 @@ try {
 	})
 
 	function ensureMode(id) {
-		if (id === 'moba-front') return ensureFront()
+		if (id === 'home') return ensureHome()
 		if (id === 'dodgeball') return ensureDodgeball()
 		if (id === 'moba' || id === 'moba-lobby') return ensureMoba()
-		if (id === 'jars') return ensureJars()
+		if (id === 'campaign') return ensureCampaign()
+		if (id === 'studio') return ensureStudio()
 		throw new Error(`Unknown mode: ${id}`)
 	}
 
@@ -150,14 +158,18 @@ try {
 		{ signal: app.signal },
 	)
 
-	// Load the court on a choice or a direct link.
-	async function openCourt(url, menuSignal) {
+	// Shared links predate the split between Studio and the first-person campaign.
+	function destination(url) {
+		return url.searchParams.has('studio') ? 'studio' : 'campaign'
+	}
+	async function openDestination(url, menuSignal) {
 		const token = ++navToken
-		await ensureJars()
-		if (token !== navToken || menuSignal?.aborted || app.modes.active === 'jars') return
-		// The court, scenery and Lens all read the same link at startup.
+		const mode = destination(url)
+		await ensureMode(mode)
+		if (token !== navToken || menuSignal?.aborted || app.modes.active === mode) return
+		// Each screen reads its options from the link at startup.
 		if (menuSignal) history.pushState({ fromSplash: true }, '', url)
-		app.modes.start('jars')
+		app.modes.start(mode)
 	}
 
 	async function openMode(mode, { options = {}, beforeStart } = {}, menuSignal) {
@@ -175,7 +187,7 @@ try {
 		// Joining a room or loading a replay only happens at boot.
 		if (!booting && (roomCode(url.pathname) || query.has('replay'))) return location.reload()
 		if (query.get('mode') === 'moba' && query.has('replay')) {
-			if (booting) ensureFrontStub()
+			if (booting) ensureHomeStub()
 			const [, { mobaReplay, loadReplay }] = await Promise.all([
 				app.loadStage(),
 				import('./modes/moba/replay.js'),
@@ -188,15 +200,16 @@ try {
 		}
 		const oldTower = url.pathname === '/' && !query.has('mode') && query.get('level') === '12'
 		if (query.get('mode') === 'jars' || oldTower) {
-			if (booting) ensureFrontStub()
-			await ensureJars()
-			if (token !== navToken || app.modes.active === 'jars') return
-			app.modes.start('jars')
+			if (booting) ensureHomeStub()
+			const mode = destination(url)
+			await ensureMode(mode)
+			if (token !== navToken || app.modes.active === mode) return
+			app.modes.start(mode)
 			return
 		}
 		const room = booting && roomCode(url.pathname)
 		if (room || query.get('mode') === 'moba') {
-			if (booting) ensureFrontStub()
+			if (booting) ensureHomeStub()
 			// A room link (/ABCDE) skips the splash: solo practice in the lobby while online joins the room.
 			const [{ parseMatchSetup, wantsDirectPlay }] = await Promise.all([
 				ensureMoba(),
@@ -209,20 +222,20 @@ try {
 			return
 		}
 		if (query.get('mode') === 'dodgeball') {
-			if (booting) ensureFrontStub()
+			if (booting) ensureHomeStub()
 			await ensureDodgeball()
 			if (token !== navToken || app.modes.active === 'dodgeball') return
 			app.modes.start('dodgeball')
 			return
 		}
 		const others = isOtherGames(url.pathname)
-		const front = await ensureFront()
+		const home = await ensureHome()
 		if (token !== navToken) return
-		if (app.modes.active === 'moba-front' && app.modes.current.switchPage)
+		if (app.modes.active === 'home' && app.modes.current.switchPage)
 			return app.modes.current.switchPage(others)
 		// Keep the game mounted until the destination can replace it in one step.
-		if (others) await front.loadOtherGames()
-		if (token === navToken) app.modes.start('moba-front', { options: { others } })
+		if (others) await home.loadOtherGames()
+		if (token === navToken) app.modes.start('home', { options: { others } })
 	}
 
 	await route(new URL(location.href), true)

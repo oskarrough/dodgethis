@@ -263,7 +263,7 @@ export function startLoading(
 			quitting = true
 			playUse(app.audio, 'descent.back')
 			dispose()
-			app.modes.start('moba-front', { options: { setup, backdrop, heldKeys: ['Escape'] } })
+			app.modes.start('home', { options: { setup, backdrop, heldKeys: ['Escape'] } })
 		}
 		let padBack = !!app.input.pad()?.buttons[1]
 		// Every other key goes nowhere until landing; releases still reach input.

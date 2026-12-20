@@ -1,0 +1,382 @@
+import * as THREE from 'three'
+import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
+import { precisionZones } from '../sim.js'
+import T from '../tune.js'
+
+// A jar you can read from the floor: a faceted clay belly in three staves, a rolled lip, a dark mouth,
+// and two small eyes under an ink brow on the side that faces you (+z). Tinaja is fat and low;
+// Botijo is thin and tall, with the spout he spits from and a ring handle. `crack(k)` splits the
+// staves outward and lays them down, from whole (0) to lying in pieces (1).
+const STAVES = 3
+const SIDES = 10
+
+// The ink pass still draws the whole pot. Both firings share its light and
+// leave the outside edge clear so the silhouette survives even the palest glaze.
+function firing(id, light) {
+	return new THREE.ShaderMaterial({
+		defines: { BOTIJO: id === 'botijo' },
+		uniforms: { uLightDir: light },
+		transparent: true,
+		depthWrite: false,
+		polygonOffset: true,
+		polygonOffsetUnits: -1,
+		vertexShader: /* glsl */ `
+			varying vec3 p, n, eye;
+			void main() {
+				p = position;
+				n = normalMatrix * normal;
+				vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+				eye = -mvPosition.xyz;
+				gl_Position = projectionMatrix * mvPosition;
+			}`,
+		fragmentShader: /* glsl */ `
+			uniform vec3 uLightDir;
+			varying vec3 p, n, eye;
+			void main() {
+				vec3 N = normalize(n), V = normalize(eye);
+				float height = p.y + .025 * sin(11. * p.x + 5. * p.z);
+				float sun = smoothstep(-.4,.85,dot(N,uLightDir));
+				float gleam = dot(reflect(-V,N),uLightDir);
+				float inkEdge = smoothstep(.02,.3,dot(N,V));
+				#ifdef BOTIJO
+					float cover = smoothstep(.18, .22, height);
+					vec3 blue = mix(vec3(.047,.112,.206), vec3(.26,.465,.585), sun);
+					blue *= .55 + .45 * smoothstep(.25,.68,height);
+					blue += vec3(.61,.65,.63) * smoothstep(.953,.998,gleam) * smoothstep(1.35,1.66,p.y);
+					gl_FragColor = vec4(blue, .86 * cover * inkEdge);
+				#else
+					vec3 jade = mix(vec3(.052,.16,.18), vec3(.255,.49,.5), sun);
+					vec3 milk = vec3(.82,.82,.69) * (.72 + .28 * sun);
+					jade = mix(milk, jade, smoothstep(.03,.85,height));
+					float ripple = .012 * sin(p.x * 23. + p.z * 14.) * sin(p.y * 19.);
+					jade += vec3(.59,.62,.60) * smoothstep(.933,.999,gleam + ripple);
+					gl_FragColor = vec4(jade, .89 * inkEdge);
+				#endif
+			}`,
+	})
+}
+
+// Pull the right two facets of Botijo's shoulder out to the spout. Starting on
+// the existing rings with their own tangents keeps the glaze continuous at the root.
+function pullSpout(surface, body, frame) {
+	const stride = body.length
+	const low = body.findIndex((p) => p.y >= 1.56)
+	const high = body.findIndex((p) => p.y >= 1.9)
+	const middle = (Math.floor(surface.parameters.segments) - 1) * stride
+	const edge = [middle + low]
+	for (let i = low; i <= high; i++) edge.push(middle + stride + i)
+	edge.push(middle + high)
+	for (let i = high; i >= low; i--) edge.push(middle - stride + i)
+	const index = Array.from(surface.index.array)
+	for (const column of [middle, middle - stride]) {
+		const first = column - column / stride + low
+		index.splice(first * 6, (high - low) * 6)
+	}
+	const { position, normal } = surface.attributes
+	const points = Array.from(position.array)
+	const centre = new THREE.Vector3().fromBufferAttribute(
+		position,
+		middle + Math.floor((high + low) / 2),
+	)
+	const paths = edge.map((j, i) => {
+		const a = new THREE.Vector3().fromBufferAttribute(position, j)
+		const n = new THREE.Vector3().fromBufferAttribute(normal, j)
+		const b = centre.clone().sub(a).projectOnPlane(n).multiplyScalar(0.38).add(a)
+		const angle = (i * 2 * Math.PI) / edge.length
+		const at = (r, y) =>
+			new THREE.Vector3(Math.sin(angle) * r, y, Math.cos(angle) * r).applyMatrix4(frame)
+		return new THREE.CubicBezierCurve3(
+			a,
+			b,
+			at(T.spout.radius + 0.016, -0.19),
+			at(T.spout.radius, -0.014),
+		)
+	})
+	let previous = edge
+	for (let step = 1; step <= 7; step++) {
+		const ring = paths.map((path) => points.push(...path.getPoint(step / 7).toArray()) / 3 - 1)
+		for (let i = 0; i < ring.length; i++) {
+			const j = (i + 1) % ring.length
+			index.push(previous[i], previous[j], ring[i], ring[i], previous[j], ring[j])
+		}
+		previous = ring
+	}
+	surface.setIndex(index)
+	surface.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
+	surface.setAttribute(
+		'uv',
+		new THREE.BufferAttribute(new Float32Array((points.length / 3) * 2), 2),
+	)
+	surface.deleteAttribute('normal')
+	surface.computeVertexNormals()
+	// Keep the turned normals everywhere but the newly drawn clay.
+	surface.attributes.normal.array.set(normal.array)
+	return edge.length
+}
+
+// Draw once per shape. Each split is a taper cut into the same chip, with a
+// narrow broken edge on the light side. The print goes on the actual front stave.
+const prints = new Map()
+function chipPrint(id) {
+	if (prints.has(id)) return prints.get(id)
+	const canvas = document.createElement('canvas')
+	canvas.width = 512
+	canvas.height = 384
+	const g = canvas.getContext('2d')
+	g.scale(2, 2)
+	const tall = id === 'botijo'
+	const cuts = new Path2D(
+		tall
+			? `
+		M108 86 L92 67 96 53 73 32 101 50 99 64 118 79 Z
+		M113 83 L145 71 153 54 174 51 185 31 177 54 156 58 150 76 114 91 Z
+		M150 71 L174 79 188 73 175 82 146 75 Z
+		M111 83 L133 111 124 126 152 151 146 172 147 153 116 127 125 112 102 89 Z
+		M112 87 L85 98 77 113 48 122 73 110 81 94 109 79 Z`
+			: `
+		M150 90 L125 69 102 72 84 54 59 59 84 49 105 65 127 61 155 79 Z
+		M107 67 L110 47 97 25 114 45 112 68 Z
+		M150 90 L165 63 177 61 188 35 181 65 170 69 156 94 Z
+		M151 83 L176 101 198 96 215 111 197 101 175 109 150 94 Z
+		M154 86 L137 117 141 132 112 152 107 176 108 148 134 130 129 116 145 84 Z
+		M135 119 L107 111 85 120 69 113 85 116 107 106 136 114 Z`,
+	)
+	function paint(color, path) {
+		g.fillStyle = color
+		g.fill(typeof path === 'string' ? new Path2D(path) : path)
+	}
+	g.translate(-1.6, 2)
+	paint('#f3d9ac', cuts)
+	g.translate(1.6, -2)
+	paint('#19283c', cuts)
+	if (tall) g.translate(111, 84)
+	else {
+		g.translate(151, 87)
+		g.scale(0.79, 1.15)
+	}
+	paint('#ffedce', 'M-19 -3 L-12 -15 -3 -12 7 -18 18 -8 16 1 19 7 6 19 -8 14 -16 15 Z')
+	paint('#743e39', 'M-18 -4 L-12 -15 -3 -12 7 -18 17 -8 13 3 6 14 -6 11 -14 13 Z')
+	paint('#d48654', 'M-14 -1 L-7 -8 5 -11 14 -6 11 5 5 14 -7 11 Z')
+	paint('#f1b878', 'M-14 -1 L-5 4 5 14 -7 11 Z')
+	paint('#1c2737', 'M-11 -3 L-2 -8 10 -5 5 2 -2 6 Z')
+	paint('#ffe3b6', 'M-25 -5 l-7 -5 4 10 Z M18 13 l8 1 -7 5 Z M1 -21 l5 -7 -8 4 Z')
+	const map = new THREE.CanvasTexture(canvas)
+	map.colorSpace = THREE.SRGBColorSpace
+	const material = new THREE.MeshBasicMaterial({
+		map,
+		transparent: true,
+		depthWrite: false,
+		polygonOffset: true,
+		polygonOffsetUnits: -1,
+	})
+	const print = { material, users: 0 }
+	prints.set(id, print)
+	return print
+}
+
+export function jarFigure(id) {
+	const root = new THREE.Group()
+	const owned = []
+	const material = (role, flat = false) => {
+		const m = makeStyleMaterial(role, { flat })
+		owned.push(m)
+		return m
+	}
+	const botijo = id === 'botijo'
+	const clay = material(id === 'tinaja' ? 'seaTeal' : 'terracotta')
+	const coat = firing(id, clay.uniforms.uLightDir)
+	owned.push(coat)
+	const ink = material('ink', true)
+	const eye = material('cream', true)
+	const hole = material('hole', true)
+	const add = (geometry, mat, parent = root) => {
+		owned.push(geometry)
+		const mesh = new THREE.Mesh(geometry, mat)
+		parent.add(mesh)
+		return mesh
+	}
+	function glazed(geometry, parent) {
+		const piece = add(geometry, clay, parent)
+		const glaze = new THREE.Mesh(geometry, coat)
+		glaze.layers.set(FORWARD_LAYER)
+		piece.add(glaze)
+		return piece
+	}
+	const profile = T.profiles[id].map(([r, y]) => new THREE.Vector2(r, y))
+	const top = profile.at(-1).y
+	const belly = Math.max(...profile.map((p) => p.x))
+	const body = profile.slice(0, -2)
+	const lipR = profile.at(-2).x
+	const segments = Math.ceil(SIDES / STAVES)
+	if (botijo) {
+		add(new THREE.CylinderGeometry(lipR, lipR * 0.95, 0.19, SIDES), eye).position.y = top - 0.075
+		add(new THREE.CircleGeometry(lipR * 0.78, SIDES).rotateX(-Math.PI / 2), hole).position.y =
+			top + 0.03
+	} else {
+		// Roll each stave back into the throat, inside the same cylinder used by
+		// jarHit and the practice wash. No separate collar across the break lines.
+		const low = top + precisionZones.rimLow
+		const high = top + precisionZones.rimHigh
+		const inside = lipR * 0.78
+		body.push(
+			new THREE.Vector2(lipR - 0.055, low),
+			new THREE.Vector2(lipR - 0.016, low + 0.016),
+			new THREE.Vector2(lipR, low + 0.055),
+			new THREE.Vector2(lipR, high - 0.055),
+			new THREE.Vector2(lipR - 0.016, high - 0.016),
+			new THREE.Vector2(lipR - 0.055, high),
+			new THREE.Vector2(inside + 0.04, high),
+			new THREE.Vector2(inside + 0.01, high - 0.013),
+			new THREE.Vector2(inside, high - 0.04),
+		)
+		const throat = [body.at(-1), new THREE.Vector2(inside - 0.06, low), new THREE.Vector2(0, low)]
+		add(new THREE.LatheGeometry(throat, segments * STAVES, -Math.PI / STAVES), hole)
+	}
+	const staves = []
+	for (let i = 0; i < STAVES; i++) {
+		const span = (Math.PI * 2) / STAVES
+		const start = i * span - span / 2 // the first stave is centred on the face, so no seam crosses it
+		const surface = new THREE.LatheGeometry(body, segments, start, botijo ? span - 0.03 : span)
+		const stave = glazed(surface)
+		stave.userData.angle = start + span / 2
+		staves.push(stave)
+	}
+	// The face and its fracture ride on the front stave as it falls.
+	const front = staves[0]
+	const faceY = botijo ? 1.45 : 1.12
+	const faceR = botijo ? 0.74 : 1.17
+	const face = new THREE.Group()
+	face.position.set(0, faceY, faceR)
+	face.rotation.x = -0.12
+	front.add(face)
+	add(new THREE.BoxGeometry(belly * 0.85, 0.11, 0.06), ink, face).position.set(0, 0.12, 0)
+	for (const side of [-1, 1])
+		add(new THREE.BoxGeometry(0.16, 0.09, 0.05), eye, face).position.set(
+			side * belly * 0.24,
+			-0.02,
+			0.01,
+		)
+	if (botijo) {
+		// Roll the pale lip back into a hollow throat at the original aim point.
+		const { x, y, z, radius: r } = T.spout
+		const frame = new THREE.Matrix4()
+			.makeRotationFromEuler(new THREE.Euler(0.9, 0, -0.35))
+			.setPosition(x, y, z)
+		const sides = pullSpout(front.geometry, body, frame)
+		const turn = (points) =>
+			new THREE.LatheGeometry(
+				points.map(([radius, h]) => new THREE.Vector2(radius, h)),
+				sides,
+			).applyMatrix4(frame)
+		add(
+			turn([
+				[r, -0.014],
+				[r, 0],
+				[r - 0.009, 0.011],
+				[r - 0.026, 0.011],
+				[r - 0.036, 0],
+			]),
+			eye,
+			front,
+		)
+		add(
+			turn([
+				[r - 0.036, 0],
+				[r - 0.044, -0.075],
+				[r - 0.068, -0.19],
+				[0, -0.19],
+			]),
+			hole,
+			front,
+		)
+		// A bail pivots in two shoulder lugs, clear of the cream mouth and the spout.
+		const loop = new THREE.TorusGeometry(0.74, 0.055, 6, 24, Math.PI + 1.1).rotateZ(-0.55)
+		add(loop, ink).position.set(0, 2.1, -0.1)
+		for (const side of [-1, 1]) {
+			add(new THREE.CylinderGeometry(0.085, 0.12, 0.27, 7), clay).position.set(
+				0.61 * side,
+				1.685,
+				-0.1,
+			)
+			add(new THREE.CircleGeometry(0.043, 8), ink).position.set(0.63 * side, 1.714, 0.003)
+		}
+	} else {
+		// A little stepped Heltborg house on each lug. Keep the walls shallow
+		// enough to see through the angled slits from either side.
+		const ivory = material('cream')
+		for (const side of [-1, 1]) {
+			const stave = staves[side < 0 ? 2 : 1]
+			glazed(
+				new THREE.CylinderGeometry(0.206, 0.084, 0.51, 8)
+					.rotateZ(-0.25 * side)
+					.translate(1.15 * side, 1.06, 0),
+				stave,
+			)
+			const house = new THREE.Group()
+			house.position.set(1.21 * side, 1.285, 0)
+			house.rotation.y = side * -0.28
+			house.scale.x = side
+			stave.add(house)
+			const h = side < 0 ? 0.45 : 0.37
+			const facade = new THREE.Shape()
+			facade
+				.moveTo(-0.155, 0)
+				.lineTo(0.155, 0)
+				.lineTo(0.155, 0.235)
+				.lineTo(0.045, 0.235)
+				.lineTo(0.045, h)
+				.lineTo(-0.155, h)
+				.closePath()
+			for (const [x, top] of [
+				[-0.102, h - 0.045],
+				[0.046, 0.194],
+			]) {
+				const slit = new THREE.Path()
+				slit
+					.moveTo(x, 0.043)
+					.lineTo(x, top)
+					.lineTo(x + 0.069, top)
+					.lineTo(x + 0.069, 0.043)
+					.closePath()
+				facade.holes.push(slit)
+			}
+			const walls = new THREE.ExtrudeGeometry(facade, { depth: 0.1, bevelEnabled: false })
+			add(walls.translate(0, 0, -0.05), ivory, house)
+		}
+	}
+	// Project from the face, so even a split that crosses several facets stays flush.
+	const surface = front.geometry
+	const { position, uv } = surface.attributes
+	for (let i = 0; i < position.count; i++)
+		uv.setXY(i, 0.5 + position.getX(i) / (2 * belly), position.getY(i) / faceY)
+	const print = chipPrint(id)
+	print.users++
+	const fracture = new THREE.Mesh(surface, print.material)
+	fracture.layers.set(FORWARD_LAYER)
+	fracture.renderOrder = 1
+	fracture.visible = false
+	front.add(fracture)
+	const loose = root.children.filter((c) => !staves.includes(c))
+	return {
+		root,
+		fracture,
+		mouth: top,
+		crack(k) {
+			for (const stave of staves) {
+				const a = stave.userData.angle
+				stave.position.set(Math.sin(a) * k * 0.9, -k * 0.15, Math.cos(a) * k * 0.9)
+				stave.rotation.set(Math.cos(a) * k * 1.35, 0, -Math.sin(a) * k * 1.35)
+			}
+			for (const part of loose) part.visible = k === 0
+		},
+		dispose() {
+			root.removeFromParent()
+			if (--print.users === 0) {
+				print.material.map.dispose()
+				print.material.dispose()
+				prints.delete(id)
+			}
+			for (const thing of owned) thing.dispose()
+		},
+	}
+}

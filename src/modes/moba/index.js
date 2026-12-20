@@ -145,7 +145,7 @@ export default function moba(app, map) {
 				// Mode start must finish before its replacement can abort it. No map/sim is built.
 				queueMicrotask(() => {
 					if (!run.signal.aborted)
-						app.modes.start('moba-front', {
+						app.modes.start('home', {
 							options: {
 								...options,
 								notice: tune.lobby.onlineNotice,

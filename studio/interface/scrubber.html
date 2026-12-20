@@ -17,7 +17,7 @@
 		<script type="module">
 			// The scrubber listens on window, so keep its shortcuts in this frame.
 			import './shell.js'
-			import { createJarScrubber } from '../../src/modes/moba/jars/jars-scrubber.js'
+			import { createScrubber } from '../../src/modes/campaign/replay/scrubber.js'
 			const markers = [
 				{ t: 1, kind: 'catch' },
 				{ t: 2.2, kind: 'throw' },
@@ -42,7 +42,7 @@
 				},
 			}
 			let camera = false
-			const scrubber = createJarScrubber(document.body, new AbortController().signal, {
+			const scrubber = createScrubber(document.body, new AbortController().signal, {
 				onToggleCamera: () => (camera = !camera),
 			})
 			scrubber.open(recording, 3.6, 8, false)

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { STEP } from '../../../../core/app.js'
 import { PALETTE } from '../../../../core/style.js'
 import { FORWARD_LAYER, makeStyleMaterial } from '../../../../core/stylepass.js'
-import { glowMaterial } from '../../effects.js'
+import { glowMaterial } from '../../../../core/marks.js'
 import { tune } from '../../tune.js'
 
 // Lob draws its own zone: skills-view leaves zones of an ability with `drawsZone` alone.

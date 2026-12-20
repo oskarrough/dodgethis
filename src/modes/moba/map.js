@@ -12,7 +12,7 @@ export { FLOOR, PILLARS, SPAWN, walkable, clampWalkable } from './obstacles.js'
 
 // Selection, loading and gameplay share this owner, not the browser's dodgeball world.
 // The kernel aborts the previous run before starting its successor.
-// `rapier` may be a getter (`() => app.RAPIER`) so visual-only callers (jars) don't need Rapier/WASM.
+// `rapier` may be a getter (`() => app.RAPIER`) so visual-only callers (campaign and Studio) don't need Rapier/WASM.
 export function createMapScope(scene, rapier, step) {
 	let world = null
 	let unbuild = null

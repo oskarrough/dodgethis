@@ -1,0 +1,944 @@
+import * as THREE from 'three'
+import { createSimulation, forwardOf, previewEncounter } from './sim.js'
+import { buildLevel, levelEncounter } from './level.js'
+import { createLevelPortal } from './portal.js'
+import { createTimeline } from './replay/timeline.js'
+import { createCamera } from './camera.js'
+import { createHud } from './hud.js'
+import { createSounds } from './sounds.js'
+import T from './tune.js'
+import { campaignLevel, rememberLevel, heltborgLevel } from './progress.js'
+import { openEditor } from './editor/index.js'
+
+// ?mode=jars opens freeplay; &level=1 starts the first puzzle.
+// Time moves when Kappa does. Win or lose, the round replays at true speed
+// from behind her. One button: catch what is near, throw what is held. R starts over at any moment.
+
+// Keep the opening sight line when possible. A draft can put a wall in it, or move
+// the start onto a balcony. Reserve the width of the gate and a stride beyond it.
+function approach({ spawn, boxes }, obstacles, architecture, onFloor, sweepObstacles) {
+	const { x, y = 0, z } = spawn
+	const walls = [...obstacles, ...boxes].filter((o) => o.height > y && (o.bottom ?? 0) < y + 3)
+	const supported = (p) =>
+		architecture ? Math.abs(architecture.floor(p.x, y + 1e-5, p.z) - y) < 1e-5 : onFloor(p)
+	for (const yaw of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) {
+		const f = forwardOf(yaw, 0)
+		const point = (d, side = 0) => ({ x: x + d * f.x - side * f.z, y, z: z + d * f.z + side * f.x })
+		for (const d of [4.5, 3.5, 2.5]) {
+			if (sweepObstacles(spawn, point(d + 0.75), T.radius, walls) !== null) continue
+			if (sweepObstacles(point(d, -1.3), point(d, 1.3), 0.06, walls) !== null) continue
+			if (!supported(point(d, -1.3)) || !supported(point(d, 1.3))) continue
+			let clear = true
+			for (let t = 0; t <= d + 0.75; t += 0.25) {
+				if (!supported(point(t))) clear = false
+			}
+			if (clear) return { yaw, at: point(d) }
+		}
+	}
+}
+
+export function campaignMode(app, prepareMesa) {
+	app.modes.define('campaign', {
+		scheme: 'direct',
+		start(run, { options }) {
+			const params = new URLSearchParams(location.search)
+			const mesa = prepareMesa()
+			const { navigation } = mesa
+			const { sweepObstacles } = navigation
+			const back = () => app.modes.start('home')
+			const requested =
+				options.level ?? (params.has('tower') ? heltborgLevel : Number(params.get('level')))
+			let level = campaignLevel(requested)
+			// Old tower links can reopen their own edits without replacing the other draft.
+			let draftKey = level ? requested : 0
+			const range = params.has('range')
+			function toggleRange() {
+				// Use a fresh run in both directions: targets, marks and the held ball all belong to it.
+				const url = new URL(location.href)
+				if (range) url.searchParams.delete('range')
+				else url.searchParams.set('range', '')
+				history.replaceState(history.state, '', url)
+				app.modes.start('campaign', { options: { level: draftKey, draft: encounter } })
+			}
+			const canvas = document.querySelector('.app')
+			const rig = createCamera(canvas, run.signal, (x, y) => {
+				if (!inspecting || closeEditor || hud.covers(x, y)) return null
+				return { activeLevel, camera: app.camera.view }
+			})
+			const hud = createHud(run.signal, {
+				onBack: back,
+				onConfirm: confirmCard,
+				onPause: pause,
+				onToggleCamera: rig.toggleMode,
+				onEdit: range ? null : () => edit(),
+				range,
+				onRange: toggleRange,
+			})
+			run.signal.addEventListener('abort', () => app.setPalette({}))
+			app.audio.setMusicScene('lobby')
+			const sounds = createSounds()
+			let activeLevel, architecture, onFloor, obstacles, view
+			function mountLevel(prepared) {
+				activeLevel = prepared
+				level = activeLevel.level
+				architecture = activeLevel.architecture
+				onFloor = activeLevel.onFloor
+				obstacles = activeLevel.obstacles
+				view = activeLevel.view
+				activeLevel.setVisible(true)
+				app.setPalette({ ...activeLevel.palette, glow: mesa.glow, lens: hud.lens })
+			}
+			// A moved building changes the clay that carries both the view and the player.
+			function loadLevel(draft) {
+				const next = buildLevel(app.scene, mesa, { level, range, draft })
+				activeLevel?.dispose()
+				mountLevel(next)
+			}
+			loadLevel(options.draft)
+			let encounter, camera
+			let closeEditor = null
+			let portal = null
+			let waitForRelease = false
+			let sim, timeline, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
+			let turn, turnSpeed, knock, rimHold, stairOffset
+			let inspecting = false
+			let paused = false
+			let clock = 0
+			let playedScale = 0
+			let terrainTime = 0
+			let holdingJump = false
+			let beckoning = false
+			let active = !!options.level && !options.draft // Walk straight into the next level.
+			const arrows = new Set()
+			let turnAge = 0
+			const bob = () => Math.sin(walked * 2.2) * 0.035 + stairOffset
+			const locked = () => document.pointerLockElement === canvas
+			let mouseCaptured = locked()
+			let unlockedAt = -Infinity
+			function releaseMouse() {
+				// An intentional release can report back after play has already resumed.
+				mouseCaptured = false
+				if (locked()) document.exitPointerLock()
+			}
+			const inControl = () => phase === 'play' || phase === 'portal'
+
+			function resetTurn() {
+				holdingJump = false
+				arrows.clear()
+				turnAge = 0
+				beckoning = false
+				turn = turnSpeed = 0
+				scale = T.idle
+			}
+
+			const forSim = (draft) => activeLevel.forSim(draft)
+			function closePortal(layout) {
+				if (!portal) return
+				portal.gate.dispose()
+				portal.prepared?.dispose({
+					keepTerrain: !!activeLevel.terrain && activeLevel.terrain === portal.prepared.terrain,
+				})
+				if (portal.fallback && layout === encounter) {
+					if (activeLevel.sameBuildings(layout)) view.setLayout(layout)
+					else loadLevel(layout)
+				}
+				portal = null
+			}
+			function begin(layout = encounter, preparedSim = null) {
+				closePortal(layout)
+				sim = preparedSim ?? createSimulation(forSim(layout), obstacles, onFloor, navigation)
+				if (layout !== encounter) {
+					if (level && !range) rememberLevel(level)
+					encounter = layout
+					if (!preparedSim) view.setLayout(layout)
+				}
+				if (phase === 'done' || phase === 'portal') active = true
+				told = 0
+				phase = 'play'
+				knock = null
+				rimHold = 0
+				resetTurn()
+				burst = 0
+				replayTime = 0
+				beat = 0
+				yaw = sim.player.yaw
+				pitch = sim.player.pitch
+				walked = 0
+				stairOffset = 0
+				if (!preparedSim) view.reset(sim.jars)
+				startTimeline()
+				app.intents.drain('local')
+			}
+			begin(activeLevel.encounter, activeLevel.sim)
+
+			function startTimeline() {
+				paused = false
+				inspecting = false
+				hud.scrubber.close()
+				rig.resetToPov()
+				clock = 0
+				playedScale = 0
+				timeline = createTimeline({
+					seed: encounter.seed,
+					architecture,
+					zonesCount: encounter.zones?.length,
+				})
+				recordLive(0)
+			}
+
+			// The scrubber owns a read head, not the clock that brought us here. Even in
+			// the automatic replay its transport and the sound cursor stay parked together.
+			function pause() {
+				// Even before the first recorded frame, a paused fight isn't the Play card.
+				if (active) paused = phase !== 'done'
+				if (active && !portal && timeline.duration > 0) {
+					inspecting = true
+					const replay = phase === 'replay' || phase === 'done'
+					hud.scrubber.open(
+						timeline,
+						replay ? replayTime : timeline.end,
+						replay ? replayEnd : timeline.end,
+						replay,
+					)
+				}
+				active = false
+				arrows.clear()
+				turnAge = 0
+				beckoning = false
+				run.intents.cancel('local')
+				releaseMouse()
+			}
+
+			function resume() {
+				paused = false
+				if (inspecting) {
+					hud.scrubber.close()
+					inspecting = false
+					if (phase === 'replay') rig.startChase()
+					else rig.resetToPov()
+					// A catch may arrive before another render. Put its reference eye and
+					// glove back now, not on the next animation frame.
+					showRecorded(phase === 'replay' ? replayTime : timeline.end, 0)
+				}
+				run.intents.cancel('local')
+				active = true
+			}
+
+			function openPortal() {
+				// If a draft walls the player in on all sides, restore the authored approach
+				// for this walk only. E and R still own the unmodified draft.
+				const path = approach(encounter, obstacles, architecture, onFloor, sweepObstacles)
+				let layout = path ? encounter : levelEncounter(level, architecture)
+				let route = path ?? approach(layout, obstacles, architecture, onFloor, sweepObstacles)
+				// The authored spawn can itself be behind a newly placed wall.
+				if (!route && !activeLevel.sameBuildings(null)) {
+					loadLevel()
+					layout = activeLevel.encounter
+					route = approach(layout, obstacles, architecture, onFloor, sweepObstacles)
+				}
+				// The bare causeway and the central court both have a clear northbound lane.
+				const spawn = architecture?.spawn ?? T.spawn
+				const { at, yaw: facing } = route ?? { yaw: 0, at: { x: spawn.x, y: 0, z: spawn.z - 4 } }
+				const walkLayout = route ? layout : { ...layout, spawn, boxes: [] }
+				if (!path) view.setLayout(walkLayout)
+				view.reset()
+				const cleared = {
+					...forSim(walkLayout),
+					jars: [],
+					zones: [],
+					herons: false,
+					snappers: undefined,
+				}
+				const walk = createSimulation(cleared, obstacles, onFloor, navigation)
+				const nextLevel = level === heltborgLevel ? null : level + 1
+				const prepared =
+					nextLevel === null
+						? null
+						: buildLevel(app.scene, mesa, {
+								level: nextLevel,
+								range: false,
+								sharedTerrain: activeLevel.terrain,
+								visible: false,
+							})
+				const gate = createLevelPortal(app, {
+					glow: mesa.glow,
+					at,
+					yaw: facing,
+					nextLevel,
+					seconds: sim.endedAt,
+					near: activeLevel,
+					far: prepared,
+				})
+				const start = { ...walk.player, yaw: facing, pitch: 0.12 }
+				portal = { gate, walk, start, nextLevel, prepared, fallback: !path }
+				phase = 'portal'
+				rig.resetToPov()
+				view.reset([])
+				resetWalk()
+			}
+			function resetWalk() {
+				Object.assign(portal.walk.player, portal.start)
+				portal.gate.reset(portal.walk.player)
+				yaw = portal.start.yaw
+				pitch = portal.start.pitch
+				walked = stairOffset = burst = 0
+				resetTurn()
+				const { move } = app.intents.drain('local')
+				waitForRelease = Math.hypot(move.x, move.z) > 0.01
+			}
+			function applyArrival(
+				nextSim,
+				nextEncounter,
+				nextArchitecture,
+				nextObstacles,
+				nextOnFloor,
+				arrival,
+			) {
+				const p = nextSim.player
+				const foot = arrival.foot
+				const floorY = nextArchitecture
+					? nextArchitecture.floor(foot.x, foot.y + 0.3, foot.z)
+					: nextOnFloor(foot)
+						? 0
+						: -Infinity
+				const supported =
+					Number.isFinite(floorY) && (!arrival.grounded || Math.abs(floorY - foot.y) < 0.35)
+				const blocked = (o) =>
+					foot.y < o.height &&
+					foot.y + T.height > (o.bottom ?? 0) &&
+					sweepObstacles(foot, foot, T.radius, [o]) !== null
+				if (supported && !nextObstacles.some(blocked) && !nextEncounter.boxes.some(blocked)) {
+					p.x = foot.x
+					p.y = arrival.grounded ? floorY : Math.max(foot.y, floorY)
+					p.z = foot.z
+					p.vx = arrival.vx
+					p.vy = arrival.vy
+					p.vz = arrival.vz
+					p.grounded = arrival.grounded
+					p.jumping = arrival.jumping
+					p.dash = arrival.dash
+					p.dashCooldown = arrival.dashCooldown
+					p.dashX = arrival.dashX
+					p.dashZ = arrival.dashZ
+				}
+				p.yaw = arrival.yaw
+				p.pitch = THREE.MathUtils.clamp(arrival.pitch, -1.35, Math.PI / 2 - 0.001)
+			}
+			function crossPortal(arrival) {
+				const { nextLevel, prepared } = portal
+				if (!nextLevel || !prepared) return back()
+				const keepTerrain = !!activeLevel.terrain && activeLevel.terrain === prepared.terrain
+				portal.gate.dispose()
+				portal = null
+				activeLevel.dispose({ keepTerrain })
+				mountLevel(prepared)
+				draftKey = level
+				encounter = activeLevel.encounter
+				if (level && !range) rememberLevel(level)
+				sim = activeLevel.sim
+				applyArrival(sim, encounter, architecture, obstacles, onFloor, arrival)
+				phase = 'play'
+				active = true
+				knock = null
+				rimHold = 0
+				burst = 0
+				replayTime = 0
+				beat = 0
+				told = 0
+				beckoning = false
+				turn = 0
+				stairOffset = 0
+				yaw = sim.player.yaw
+				pitch = sim.player.pitch
+				app.intents.drain('local')
+				terrainTime = 0
+				startTimeline()
+				return showRecorded(timeline.end, 0)
+			}
+			function edit(onHome = null) {
+				if (range || closeEditor) return
+				pause()
+				hud.scrubber.close()
+				rig.resetToPov()
+				closePortal(encounter)
+				run.intents.cancel('local')
+				hud.hide(true)
+				closeEditor = openEditor({
+					bounds: navigation.bounds,
+					onHome,
+					level,
+					draftKey,
+					encounter,
+					architecture,
+					obstacles,
+					world: activeLevel.worldFor,
+					preview(draft) {
+						const world = activeLevel.worldFor(draft)
+						return previewEncounter(forSim(draft), world.obstacles, world.onFloor, navigation)
+					},
+					onPlay(edited, paused = false) {
+						closeEditor()
+						closeEditor = null
+						hud.hide(false)
+						run.intents.cancel('local')
+						if (activeLevel.sameBuildings(edited)) begin(edited)
+						else {
+							loadLevel(edited)
+							begin(activeLevel.encounter, activeLevel.sim)
+						}
+						if (paused) return pause()
+						active = true
+						canvas.requestPointerLock?.()?.catch?.(() => {})
+					},
+				})
+			}
+			run.intents.suspend(() => !!closeEditor || !active)
+			// Only the standalone Editor opens from Home. E and the pencil always return to court.
+			if (params.has('editor')) edit(level ? null : back)
+			function act() {
+				if (closeEditor || portal) return
+				if (phase === 'replay') return skip()
+				if (phase === 'done') return begin()
+				if (!active || phase !== 'play') return
+				beckoning = false
+				const did = sim.click(bob(), clock)
+				if (!did) return
+				burst = Math.max(burst, did === 'grab' ? T.grabBurst : T.burst)
+				tellUpTo(sim.t)
+				recordLive(0)
+			}
+			function skip() {
+				if (phase !== 'replay') return
+				if (!active) resume()
+				replayTime = Infinity
+			}
+			const release = () => {
+				beckoning = false
+			}
+			// Enter needs no pointer lock. A click on the paper works like a click on the canvas.
+			function confirmCard(mouse) {
+				const retry = phase === 'done' || (active && phase === 'replay' && sim.over === 'lost')
+				if (closeEditor || (active && !retry)) return
+				if (mouse && !locked() && (retry || phase !== 'replay' || sim.over !== 'lost'))
+					canvas.requestPointerLock?.()?.catch?.(() => {})
+				if (retry) begin()
+				else resume()
+			}
+			const onDown = (e) => {
+				if (closeEditor || inspecting) return
+				// Core already suppresses the canvas menu. Only a fresh press in play can beckon.
+				if (e.button === 2 && phase === 'play' && active && locked()) {
+					beckoning = sim.player.held === null
+					return
+				}
+				if (e.button !== 0) return
+				if (phase === 'done' || (inControl() && !active)) return confirmCard(true)
+				if (!locked() && inControl()) canvas.requestPointerLock?.()?.catch?.(() => {})
+				act()
+			}
+			const onMove = (e) => {
+				if (!active || !locked() || !inControl()) return
+				const before = pitch
+				yaw -= e.movementX * T.look
+				pitch = THREE.MathUtils.clamp(pitch - e.movementY * T.look, -1.35, Math.PI / 2 - 0.001)
+				turn += Math.hypot(e.movementX * T.look, pitch - before)
+			}
+			function turnBy(angle) {
+				yaw += angle
+				turn += Math.abs(angle)
+			}
+			// A native unlock can precede its Escape keydown. Keyup ends that gesture;
+			// expire the guard too, since some browsers swallow both keyboard events.
+			window.addEventListener(
+				'keydown',
+				(e) => {
+					if (
+						e.code !== 'Escape' ||
+						closeEditor ||
+						e.defaultPrevented ||
+						e.isComposing ||
+						e.ctrlKey ||
+						e.metaKey ||
+						e.altKey
+					)
+						return
+					if (e.target.closest?.('dialog[open], .player-feedback, .tuner')) return
+					e.preventDefault()
+					e.stopPropagation()
+					if (e.repeat || e.timeStamp - unlockedAt < 120) return
+					if (active) pause()
+					else if (!rig.cancelDrag()) hud.escape(paused)
+				},
+				{ capture: true, signal: run.signal },
+			)
+			const onKey = (e) => {
+				if (closeEditor || e.ctrlKey || e.metaKey || e.altKey) return
+				// Leave native controls their defaults without passing movement keys to the game.
+				if (
+					e.target?.closest?.(
+						'input, textarea, select, [contenteditable], button, summary, a[href], [role="button"]',
+					)
+				) {
+					if (/^(Space|ShiftLeft|ShiftRight|Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code))
+						e.stopPropagation()
+					return
+				}
+				// Only horizontal arrows belong to the camera. Up and Down still reach core movement.
+				const horizontal = e.code === 'ArrowLeft' || e.code === 'ArrowRight'
+				if (horizontal) e.stopPropagation()
+				if (e.isComposing || e.defaultPrevented) return
+				if (active && inControl() && e.code.startsWith('Arrow')) e.preventDefault()
+				if (e.code === 'Space' && !inControl()) {
+					e.stopPropagation() // Retrying with Space mustn't also queue a jump.
+					e.preventDefault()
+				}
+				if (e.repeat) return
+				if (horizontal && active && inControl()) {
+					arrows.add(e.code)
+					turnAge = 0
+					if (arrows.size === 1) turnBy(e.code === 'ArrowLeft' ? T.arrow.tap : -T.arrow.tap)
+				} else if (e.code === 'KeyE' && !inspecting) return edit()
+				if (e.key === 'Enter' && !active) confirmCard(false)
+				else if (e.code === 'KeyC' && (phase === 'replay' || (phase === 'play' && active))) act()
+				else if (e.code === 'KeyR') {
+					if (phase === 'replay') active = true
+					begin()
+				} else if (e.code === 'Space' && phase === 'replay') skip()
+				else if (e.code === 'Space' && phase === 'done') begin()
+			}
+			document.addEventListener('keydown', onKey, { signal: run.signal })
+			window.addEventListener(
+				'keyup',
+				(e) => {
+					arrows.delete(e.code)
+					if (e.code === 'Escape') unlockedAt = -Infinity
+				},
+				{ capture: true, signal: run.signal },
+			)
+			document.addEventListener(
+				'pointerlockchange',
+				(e) => {
+					if (locked()) {
+						if (closeEditor || !active) releaseMouse()
+						else mouseCaptured = true
+					} else if (mouseCaptured) {
+						unlockedAt = e.timeStamp
+						pause()
+					}
+				},
+				{ signal: run.signal },
+			)
+			window.addEventListener(
+				'mouseup',
+				(e) => {
+					if (e.button === 2) release()
+				},
+				{ signal: run.signal },
+			)
+			window.addEventListener('blur', pause, { signal: run.signal })
+			canvas.addEventListener('pointercancel', release, { signal: run.signal })
+			canvas.addEventListener('mousedown', onDown)
+			window.addEventListener('mousemove', onMove)
+			run.signal.addEventListener('abort', () => {
+				canvas.removeEventListener('mousedown', onDown)
+				window.removeEventListener('mousemove', onMove)
+				closeEditor?.()
+				closePortal()
+				if (locked()) document.exitPointerLock()
+				activeLevel.dispose()
+			})
+
+			// Take the last displayed look, not any mouse motion queued for the hit frame.
+			// The turn is fixed once: it cannot change sides around the 180° seam.
+			function knockout(fact) {
+				const start = camera.eye.clone()
+				const look = camera.target.clone().sub(start)
+				const yaw = Math.atan2(-look.x, -look.z)
+				const pitch = Math.atan2(look.y, Math.hypot(look.x, look.z))
+				const { x, z } = sim.player
+				const side = Math.sign((fact.x - x) * Math.cos(yaw) - (fact.z - z) * Math.sin(yaw)) || 1
+				const floor = new THREE.Vector3(x, fact.ground + 0.25, z)
+				floor.lerp(start, 1 - sim.cameraReach(start, floor))
+				const shooter = fact.shooter ?? sim.shooter(fact.jar, floor)
+				let turn = 0,
+					tilt = 0
+				if (shooter) {
+					const dx = shooter.x - floor.x,
+						dz = shooter.z - floor.z
+					const delta = Math.atan2(-dx, -dz) - yaw
+					turn = Math.atan2(Math.sin(delta), Math.cos(delta))
+					if (Math.abs(turn) < 0.055) turn = 0
+					tilt = Math.atan2(shooter.y - floor.y, Math.hypot(dx, dz))
+				}
+				const duration = 0.26 + (0.34 * Math.abs(turn)) / Math.PI
+				return {
+					start,
+					floor,
+					yaw,
+					pitch,
+					turn,
+					tilt,
+					duration,
+					side,
+					ball: fact.ball,
+					age: 0,
+					bounce: null,
+				}
+			}
+
+			// Only the live knockout cuts away from the court's regular sounds and marks.
+			function tellUpTo(t, { silent = false } = {}) {
+				while (told < sim.facts.length && sim.facts[told].t <= t) {
+					const fact = sim.facts[told++]
+					if (fact.kind === 'knock' && phase === 'play') {
+						knock = knockout(fact)
+						timeline.recordKnock(fact, knock)
+						view.tellHand(fact)
+						sounds.impact()
+						continue
+					}
+					if (knock) {
+						if (fact.kind === 'bounce' && fact.ball === knock.ball && knock.bounce === null) {
+							knock.bounce = knock.age
+							sounds.hop()
+						}
+						continue
+					}
+					if (phase === 'play' && fact.kind === 'catch' && fact.closing) burst = T.burst
+					if (phase === 'play') {
+						view.tellHand(fact)
+						if (fact.kind === 'shatter' && fact.precision) rimHold = T.rimHold
+					}
+					if (silent || (phase !== 'play' && ['crack', 'shatter', 'won'].includes(fact.kind)))
+						continue
+					// A replay hears each cue from Kappa's ears, not the chase camera.
+					const recorded = phase === 'replay' ? timeline.at(fact.t) : null
+					const listener = recorded
+						? { x: recorded.p[0], z: recorded.p[2], yaw: recorded.p[3] }
+						: sim.player
+					let source = fact.x === undefined ? undefined : { x: fact.x, z: fact.z }
+					if (fact.kind === 'windup' || fact.kind === 'spit') {
+						const jar = sim.jars[fact.jar]
+						source = { x: recorded ? recorded.jars[fact.jar][3] : jar.x, z: jar.z }
+					}
+					if (source && fact.jar !== undefined) source.creature = sim.jars[fact.jar]?.id
+					sounds.play(fact, listener, source)
+				}
+			}
+
+			function stepWorld(seconds, input, realDt) {
+				// Use the actual clock ratio, including the frame cap and the knockout beat.
+				// Pinned substeps share this rate; a click alone spends no time.
+				playedScale = realDt > 0 ? seconds / realDt : 0
+				const body = portal?.walk ?? sim
+				let left = seconds
+				let first = true
+				while (left > 1e-6) {
+					const dt = Math.min(left, 1 / 120)
+					const before = sim.facts.length
+					const foot = body.player.y
+					const step = first ? input : { ...input, jump: false, dash: false }
+					if (portal) body.walk(dt, step)
+					else body.step(dt, step)
+					// The foot lands on each tread; ease the eye and the reticle together.
+					if (architecture && !architecture.approach) {
+						if (body.player.grounded)
+							stairOffset = THREE.MathUtils.clamp(stairOffset + foot - body.player.y, -0.3, 0.3)
+						stairOffset = THREE.MathUtils.damp(stairOffset, 0, 20, dt)
+					}
+					// A collision on this step wins over a closing glove.
+					left -= dt
+					first = false
+					if (portal) continue
+					const grab = phase === 'play' ? { now: clock - left / scale, bob: bob() } : null
+					if (grab) sim.finishGrab(grab.now, grab.bob)
+					if (phase === 'play' && sim.over) {
+						playedScale = (seconds - left) / realDt
+						break
+					}
+					// Pin a mid-frame spit, arrival or change of ownership to its substep.
+					if (left > 1e-6 && sim.facts.length !== before) {
+						tellUpTo(sim.t)
+						recordLive(0)
+					}
+				}
+			}
+
+			function play(dt) {
+				const intent = app.intents.drain('local')
+				if (!active) return
+				const body = portal?.walk ?? sim
+				if (portal && waitForRelease) {
+					waitForRelease = Math.hypot(intent.move.x, intent.move.z) > 0.01
+					if (waitForRelease) return
+				}
+				if (arrows.size === 1) {
+					const direction = arrows.has('ArrowLeft') ? 1 : -1
+					const speed =
+						T.arrow.speed * THREE.MathUtils.smoothstep(turnAge + dt / 2, 0, T.arrow.ramp)
+					turnBy(direction * speed * dt)
+					turnAge += dt
+				}
+				const pressed = (action) => intent.pressed.some((p) => p.action === action)
+				const input = {
+					move: intent.move,
+					jump: pressed('jump'),
+					dash: pressed('dash'),
+					yaw,
+					pitch,
+				}
+				body.player.yaw = yaw
+				body.player.pitch = pitch
+				const moving = body.moving(input) || input.jump || input.dash
+				burst = Math.max(0, burst - dt)
+				// Average the camera's angular travel over real time before pricing a turn.
+				// The smoothstep leaves tiny aim corrections close to idle.
+				turnSpeed = Math.min(
+					T.sweepSpeed,
+					THREE.MathUtils.damp(turnSpeed, dt > 0 ? turn / dt : 0, 32, dt),
+				)
+				turn = 0
+				const look =
+					T.idle + (T.sweep - T.idle) * THREE.MathUtils.smoothstep(turnSpeed, 0, T.sweepSpeed)
+				let target = moving || burst > 0 ? 1 : look
+				// Only the Space press that launched this jump can slow its crest.
+				const p = body.player
+				holdingJump = app.input.keyHeld('Space') && (input.jump ? p.grounded : holdingJump)
+				const dash = p.dash > 0 || (input.dash && p.dashCooldown <= 0)
+				const hanging = holdingJump && p.jumping && !dash && burst === 0
+				if (hanging) {
+					const { scale: slow, crest, edge } = T.hang
+					const k = THREE.MathUtils.smoothstep(Math.abs(p.vy), crest, edge)
+					target = Math.min(target, slow + (1 - slow) * k)
+				}
+				const rate = hanging || target > scale ? T.rise : T.fall
+				scale += (target - scale) * Math.min(1, rate * dt)
+				const before = { x: p.x, z: p.z }
+				stepWorld(Math.min(dt, 1 / 30) * scale, input, dt)
+				if (p.grounded) walked += Math.hypot(p.x - before.x, p.z - before.z)
+				if (portal) {
+					if (p.y <= 0 && !onFloor(p)) resetWalk()
+					return
+				}
+				tellUpTo(sim.t)
+				if (sim.over) {
+					phase = 'beat'
+					beckoning = false
+					beat = T.beat
+				}
+			}
+
+			function startReplay() {
+				phase = 'replay'
+				// The loss inscription is actionable from the first replay frame.
+				if (sim.over === 'lost') releaseMouse()
+				// Play the extra bounce through the usual replay tail instead of extending it.
+				replayEnd = (knock ? sim.endedAt + T.beat * 0.35 : sim.t) + T.replayTail
+				knock = null
+				replayTime = timeline.start
+				told = 0
+				while (told < sim.facts.length && sim.facts[told].t < replayTime) told++
+				rig.startChase()
+			}
+
+			function recordLive(realDt) {
+				told -= timeline.captureSample(sim, {
+					bob: bob(),
+					scale: rimHold > 0 ? 0 : playedScale,
+					showArc: scale < 0.4,
+					hand: view.hand,
+				})
+				const slice = timeline.at(sim.t, { liveKnock: knock })
+				camera = rig.evaluate(slice, { sim, realDt })
+				view.stepLiveHand(slice, camera, realDt, beckoning)
+				timeline.recordHand(view.hand, knock ? 0 : slice.bob)
+				return slice
+			}
+
+			function draw(slice, live = false) {
+				const sights =
+					camera.lockedPov && !slice.knock && (sim.endedAt == null || slice.t < sim.endedAt)
+				view.draw(slice, {
+					cameraState: camera,
+					live,
+					catchable: sights ? slice.catchable : null,
+					arc: sights ? slice.arc : [],
+				})
+				app.camera.update(0)
+				if (camera.roll) app.camera.view.rotateZ(camera.roll)
+				return slice
+			}
+
+			function showRecorded(time, dt) {
+				const slice = timeline.at(time, { liveKnock: knock, tail: T.replayTail })
+				const fallen =
+					sim.over === 'lost' ? THREE.MathUtils.clamp((slice.t - sim.endedAt) / 0.35, 0, 1) : 0
+				view.poseCast(slice, fallen)
+				camera = rig.evaluate(slice, { sim, realDt: dt, inspecting })
+				return draw(slice)
+			}
+
+			function advance(dt) {
+				clock += dt
+				if (inControl()) play(dt)
+				else if (phase === 'beat') {
+					let seconds = dt * 0.35
+					if (knock) {
+						const before = knock.age
+						knock.age += dt
+						seconds = Math.max(0, knock.age - Math.max(T.impact, before))
+						const floor = T.impact + T.drop
+						if (before < floor && knock.age >= floor) sounds.collapse()
+						const bounce = knock.bounce ?? T.impact + T.rebound + 0.15
+						// An early bounce on a stair must not cut off the reveal.
+						beat =
+							Math.max(bounce + T.aftermath, T.impact + Math.max(T.drop, knock.duration) + 0.3) -
+							knock.age
+					} else beat -= dt
+					stepWorld(seconds, { move: { x: 0, z: 0 }, yaw, pitch }, dt)
+					tellUpTo(sim.t)
+					if (beat <= 0) {
+						recordLive(dt)
+						startReplay()
+					}
+				}
+				if (phase === 'replay') {
+					const skipping = replayTime === Infinity
+					replayTime = Math.min(replayTime + dt, replayEnd)
+					tellUpTo(replayTime, { silent: skipping })
+					if (replayTime >= replayEnd) {
+						if (level && !range && sim.over === 'won') openPortal()
+						else {
+							phase = 'done'
+							pause()
+						}
+					}
+					if (!portal) return showRecorded(replayTime, dt)
+				}
+				if (portal) {
+					const slice = portal.walk.frame()
+					slice.bob = bob()
+					const { vx, vy, vz, grounded, jumping } = portal.walk.player
+					slice.velocity = { vx, vy, vz }
+					slice.grounded = grounded
+					slice.jumping = jumping
+					slice.landAge = Infinity
+					camera = rig.evaluate(slice, { sim, realDt: dt })
+					view.stepLiveHand(slice, camera, dt, beckoning)
+					return draw(slice, true)
+				}
+				return draw(recordLive(dt), true)
+			}
+
+			run.system('present', ({ dt }) => {
+				if (closeEditor) return
+				let frame
+				if (inspecting) {
+					frame = showRecorded(hud.scrubber.update(dt, rig.detached), dt)
+				} else if (active) {
+					// Hitstop holds only the live clock, never the inspection controls.
+					rimHold = Math.max(0, rimHold - dt)
+					if (rimHold > 0) return
+					frame = advance(dt)
+				} else if (portal) frame = portal.walk.frame()
+				else frame = showRecorded(timeline.end, 0)
+
+				if (portal) {
+					if (active) {
+						activeLevel.updateTerrain(dt)
+						if (portal.prepared && portal.prepared.terrain !== activeLevel.terrain)
+							portal.prepared.updateTerrain(dt)
+						const arrival = portal.gate.update(dt, app.camera.view, portal.walk.player, bob())
+						if (arrival) {
+							frame = crossPortal(arrival)
+							if (!frame) return
+						}
+					}
+				} else {
+					activeLevel.updateTerrain(frame.t - terrainTime)
+					terrainTime = frame.t
+				}
+				let title, action
+				if (!active && phase !== 'done') {
+					title = encounter.title
+					action = paused ? 'Resume' : 'Play'
+				} else if (
+					(phase === 'done' && frame.t >= replayEnd) ||
+					(phase === 'replay' && sim.over === 'lost')
+				) {
+					const time = `${(sim.endedAt ?? sim.t).toFixed(1)} s`
+					title = sim.over === 'won' ? `Cleared · ${time}` : time
+					action = 'Retry'
+				}
+				const winning =
+					active &&
+					level &&
+					!range &&
+					sim.over === 'won' &&
+					(phase === 'beat' || phase === 'replay')
+				hud.update({
+					completed: winning ? `Level ${level} · ${sim.endedAt.toFixed(1)} s` : null,
+					inspecting,
+					cameraDragging: rig.dragging,
+					title,
+					action,
+					knocked: camera.lockedPov && !!frame.knock,
+					impact: camera.lockedPov && frame.knock?.age < T.impact,
+					aim: frame.held !== null ? 'held' : frame.catchable != null ? 'catch' : 'idle',
+					replay: phase === 'done' || (phase === 'replay' && active),
+					canPause: active && !locked(),
+					waiting: !active,
+					hideCross: !camera.lockedPov,
+				})
+			})
+			run.camera.frame(() => camera)
+
+			run.debug.expose({
+				// Keep dt.screen() and game.jars stable for existing recordings and tools.
+				screen: 'jars',
+				jars: {
+					get editing() {
+						return !!closeEditor
+					},
+					get level() {
+						return level
+					},
+					get sim() {
+						return portal?.walk ?? sim
+					},
+					get phase() {
+						return phase
+					},
+					// Automation has no pointer lock: stand in for it, turn the eye, press the button.
+					play() {
+						confirmCard(false)
+					},
+					aimAt(x, y, z) {
+						const p = (portal?.walk ?? sim).player
+						const dx = x - p.x,
+							dy = y - (p.y + T.eye),
+							dz = z - p.z
+						yaw = Math.atan2(-dx, -dz)
+						pitch = Math.atan2(dy, Math.hypot(dx, dz))
+					},
+					click: act,
+					restart: begin,
+					skip,
+					pause,
+				},
+			})
+			// `&pause=2` plays two seconds untouched, then pauses into the time machine: a state to screenshot.
+			if (params.has('pause')) {
+				confirmCard(false)
+				const wait = setTimeout(pause, (Number(params.get('pause')) || 2) * 1000)
+				run.signal.addEventListener('abort', () => clearTimeout(wait), { once: true })
+			}
+
+			return {
+				snapshot: () => ({ screen: phase }),
+				apply: () => false,
+				validFact: () => false,
+			}
+		},
+	})
+}

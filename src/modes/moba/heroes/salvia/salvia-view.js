@@ -4,7 +4,8 @@ import { FORWARD_LAYER, makeStyleMaterial } from '../../../../core/stylepass.js'
 import { tune } from '../../tune.js'
 import { poseStrike, poseWindup } from '../../pose-curve.js'
 import { SLOTS } from '../../sim-kit.js'
-import { createEffects, glowMaterial, link, linkGeometry, shellMaterial } from '../../effects.js'
+import { glowMaterial, link, linkGeometry, shellMaterial } from '../../../../core/marks.js'
+import { createEffects } from '../../effects.js'
 
 // A hooded herb-gatherer: a round cloth skirt, pointed sage hood and bark satchel.
 export function dress({ torso, part, detail, face, own, discY, materials }) {

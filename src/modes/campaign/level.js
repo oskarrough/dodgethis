@@ -1,0 +1,144 @@
+import * as THREE from 'three'
+import { heltborgLevel } from './progress.js'
+import levels from './levels.json'
+import { createSimulation, freeplay } from './sim.js'
+import { createLevelView } from './view.js'
+import { buildApproachCourt, buildHeltborg, heltborgBuildings } from './courts/architecture.js'
+import { clayPalette } from './courts/light.js'
+import { addHighCity } from './courts/high-city.js'
+
+// Use the authored encounter with the buildings placed in the editor.
+export function levelEncounter(level, architecture) {
+	if (level === heltborgLevel && architecture) {
+		const { seed, spawn, jars, boxes, zones, buildings } = architecture
+		return { title: String(level), seed, spawn, jars, boxes, zones, buildings }
+	}
+	const authored = levels[level - 1]
+	if (authored && architecture?.buildings) return { ...authored, buildings: architecture.buildings }
+	return authored ?? freeplay()
+}
+
+// A draft without a buildings list keeps the authored ones; an empty list has removed them.
+function levelBuildings(level, draft) {
+	if (draft?.buildings) return draft.buildings
+	return level === heltborgLevel ? heltborgBuildings : (levels[level - 1]?.buildings ?? [])
+}
+
+// Cut the fixed courts with a draft's buildings. Placed architecture is solid, so it
+// belongs to the clay world that walks the player, not to the editable boxes.
+function buildArchitecture(level, draft, range) {
+	const buildings = levelBuildings(level, draft)
+	const architecture =
+		level === heltborgLevel ? buildHeltborg(buildings) : buildApproachCourt(level, buildings)
+	if (architecture) architecture.range = range
+	return architecture
+}
+
+const sameList = (a, b) => JSON.stringify(a ?? []) === JSON.stringify(b ?? [])
+
+// Keep the fixed geometry out of the editable draft. A draft without zones has removed them all.
+export function simulationLayout(draft, architecture, range) {
+	const layout = architecture ? { ...architecture, zones: [], ...draft } : draft
+	return range ? { ...layout, range } : layout
+}
+
+// Horizontal exit frame at the destination spawn so floors meet flush and crossing stays level.
+export function portalExit(destination, radius) {
+	const { spawn } = destination.encounter
+	const exit = new THREE.Vector3(spawn.x, (spawn.y ?? 0) + radius, spawn.z)
+	return { exit, normal: new THREE.Vector3(0, 0, 1) }
+}
+
+// Build a playable level (terrain, view, opening sim at t = 0) once so it can be previewed through
+// a portal and carried forward on entry without a second build or a pre-arrival combat clock.
+export function buildLevel(
+	scene,
+	mesa,
+	{ level, range = false, draft = null, sharedTerrain = null, visible = true },
+) {
+	const architecture = buildArchitecture(level, draft, range)
+	const palette = architecture ? clayPalette : mesa.palette()
+	const ownsTerrain = !architecture && !sharedTerrain
+	const terrain = architecture ? null : (sharedTerrain ?? mesa.buildTerrain(scene))
+	const { onFloor, obstacles } = architecture
+		? { onFloor: architecture.onFloor, obstacles: architecture.stonework }
+		: mesa.ground()
+	const encounter = draft ?? levelEncounter(level, architecture)
+	const group = new THREE.Group()
+	group.name = level ? `level-${level}` : 'freeplay'
+	group.visible = visible
+	if (ownsTerrain) terrain.group.visible = visible
+	scene.add(group)
+
+	// Neighbouring courts can share the mesa across a portal, but not the skyline.
+	const clearCity =
+		level >= 3 && level <= 10
+			? addHighCity(group, level, levels[level - 1].spawn, palette.light.dir)
+			: null
+	const view = createLevelView(group, architecture, range, { level, light: palette.light.dir })
+	const sim = createSimulation(
+		simulationLayout(encounter, architecture, range),
+		obstacles,
+		onFloor,
+		mesa.navigation,
+	)
+	view.setLayout(encounter)
+	view.reset(sim.jars)
+	if (!visible) {
+		view.draw(sim.frame(), {
+			cameraState: { eye: group.position, target: group.position },
+			preview: true,
+		})
+	}
+
+	// True when a draft stands among the same buildings this court was cut with.
+	// Otherwise remount: the clay world that walks the player has to be cut again.
+	const sameBuildings = (nextDraft) =>
+		!architecture || sameList(levelBuildings(level, nextDraft), architecture.buildings)
+	// The collision a draft would play on, without building a view. Kept for one building set.
+	let world = null
+	function worldFor(nextDraft = encounter) {
+		if (sameBuildings(nextDraft)) return { architecture, obstacles, onFloor }
+		const key = JSON.stringify(levelBuildings(level, nextDraft))
+		if (world?.key !== key) {
+			const cut = buildArchitecture(level, nextDraft, range)
+			world = { key, architecture: cut, obstacles: cut.stonework, onFloor: cut.onFloor }
+		}
+		return world
+	}
+
+	let disposed = false
+	return {
+		level,
+		range,
+		architecture,
+		terrain,
+		palette,
+		onFloor,
+		obstacles,
+		encounter,
+		group,
+		view,
+		sim,
+		sameBuildings,
+		worldFor,
+		forSim(nextDraft = encounter) {
+			return simulationLayout(nextDraft, worldFor(nextDraft).architecture, range)
+		},
+		setVisible(shown, { includeTerrain = true } = {}) {
+			group.visible = shown
+			if (includeTerrain && terrain) terrain.group.visible = shown
+		},
+		updateTerrain(dt) {
+			terrain?.update(dt)
+		},
+		dispose({ keepTerrain = false } = {}) {
+			if (disposed) return
+			disposed = true
+			view.dispose()
+			clearCity?.()
+			group.removeFromParent()
+			if (!keepTerrain) terrain?.dispose()
+		},
+	}
+}

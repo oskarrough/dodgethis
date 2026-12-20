@@ -1,14 +1,8 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { tune } from '../../tune.js'
-import {
-	carvedWalls,
-	chippedBlock,
-	flowerPanel,
-	lichenClump,
-	sandstone,
-	splitCaps,
-} from '../../carve.js'
+import { sandstone } from '../../../../core/sandstone.js'
+import { carvedWalls, chippedBlock, flowerPanel, lichenClump, splitCaps } from '../../carve.js'
 
 function stoneRandom() {
 	let seed = 0

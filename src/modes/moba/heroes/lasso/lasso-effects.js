@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { STEP } from '../../../../core/app.js'
 import { PALETTE } from '../../../../core/style.js'
 import { makeStyleMaterial } from '../../../../core/stylepass.js'
-import { createEffects, link, linkGeometry } from '../../effects.js'
+import { link, linkGeometry } from '../../../../core/marks.js'
+import { createEffects } from '../../effects.js'
 import { tune } from '../../tune.js'
 
 // Hero extras are registered already. These marks use ordinary contact facts and replicated statuses.

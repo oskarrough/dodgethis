@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { HAZE, NOISE } from '../../isle.js'
+import { NOISE } from '../../../../core/noise.js'
+import { HAZE } from '../../isle.js'
 import { bind, paint } from '../../restyle.js'
 
 // Wide white curtains, a lilac underfold and a dissolving foot, always outside the rim.

@@ -3,16 +3,21 @@
 ## Glossary
 
 - **core** (`src/core/`): the engine. Physics, loop, intents, camera, sound, screens. Imports nothing above it.
-- **mode** (`src/modes/<id>/`): a game you can play. Dodgeball and the MOBA have their own folders. The first-person campaign, Freeplay, Editor and Studio share the `jars` mode in [`moba/jars/`](../src/modes/moba/jars/).
+- **mode** (`src/modes/<id>/`): a game you can play. The [campaign](../src/modes/campaign/index.js) includes Freeplay and the level editor. Dodgeball and the MOBA each have their own folder.
+- **level**: a step in the campaign. [Home](../src/home/index.js) shows the numbered levels and marks the one you reached. [Building a level](../src/modes/campaign/level.js) sets up the court, its encounter and the view. Look through a portal and you see the very level you will step into.
+- **court**: the place where you fight. The [stonework](../src/modes/campaign/courts/architecture.js) of the first two courts and Heltborg sets the height of every step. The intervening levels and Freeplay borrow [Altamesa’s ground](../src/campaign-terrain.js).
+- **encounter**: who waits on the court, where you start and what arrives during the fight. The [editor](../src/modes/campaign/editor/index.js) can change the encounter and move buildings without changing [the original levels](../src/modes/campaign/levels.json).
 - **mod** (`src/modes/moba/<kind>/<id>/`): a piece dropped into a mode. A hero, ability, map, mechanic or encounter: three fixed files (an encounter needs two), found by folder. Today only moba has mods.
 - **online** (`src/online/`): networking. Not a mode and not core; it imports core and restarts whichever mode is running.
 - **plugin**: the mechanism, `function (app) { … }`. Modes and online are plugins; the word names how they attach, never a folder.
 
 ## Modes
 
+[The game](../src/main.js) opens [Home](../src/home/index.js) and [Studio](../src/studio/index.js) as screens of their own. These screens and [the campaign terrain](../src/campaign-terrain.js) belong to the application, so they can import several modes. Studio draws its cast from both the campaign and the MOBA. The modes themselves never import one another. Old links still say `?mode=jars`, and the browser controls remain under `game.jars`.
+
 1. A plugin is `function (app) { … }`. Everything it registers through `app` is removed when `app.signal` (an `AbortController` signal) aborts; it may return a cleanup for anything else. Keyed registrations throw on duplicates.
 2. The loop runs five fixed phases: `input` → `intents` → `simulate` (fixed 1/60 s, only when `session.authoritative` and not paused) → `replicate` → `present` (gets `alpha`). Plugins attach with `app.system(phase, fn)`.
-3. Devices produce intents. There is one plain frame per participant per step: `{ move, order, aim, held, pressed: [{ action, at }], released }`. See `ACTIONS` in [intents.js](../src/core/intents.js) for the action names. The mode declares a scheme (`direct` or `pointClick`) that binds devices to this vocabulary. Dodgeball and the MOBA read `app.intents.get(participantId)`; the campaign handles pointer lock in [jars.js](../src/modes/moba/jars/jars.js). When one step sees an action both pressed and released, `held` says which came last. An `order` point is an edge too: it stays until a step has seen it, so a 144 Hz screen cannot drop one between steps.
+3. Devices produce intents. There is one plain frame per participant per step: `{ move, order, aim, held, pressed: [{ action, at }], released }`. See `ACTIONS` in [intents.js](../src/core/intents.js) for the action names. The mode declares a scheme (`direct` or `pointClick`) that binds devices to this vocabulary. Dodgeball and the MOBA read `app.intents.get(participantId)`; the campaign handles pointer lock in [campaign/index.js](../src/modes/campaign/index.js). When one step sees an action both pressed and released, `held` says which came last. An `order` point is an edge too: it stays until a step has seen it, so a 144 Hz screen cannot drop one between steps.
 4. Plugins define modes: `app.modes.define(id, { scheme, start(run, { roster, options }) })`. One runs at a time, and `run` is a scope that is disposed on stop.
 5. `start` returns `{ snapshot(), apply(state, now), validFact(fact) }` and an `epoch` for replication. State is opaque plain JSON. `apply` validates everything before changing anything. A guest interpolates with the core's `createSnapshotBuffer` rather than stepping the sim.
 6. `app.session` is `{ local, authoritative, shared, actions }`, set by `app.modes.start(id, { roster, options, session })` and solo by default; `actions` lists the session verbs the local player may use (`pause restart cheat`). A mode may read those four and nothing else about the people around it; "online" never appears in a mode.
@@ -26,7 +31,7 @@
 - [juice.js](../src/core/juice.js) supplies `burst`, `mark`, `crack`, `puff`, `flash` and `retire`. Each mode keeps its own fact-to-verb switch.
 - Camera: core owns the rig, shake, FOV kick and the unshaken aim camera. The mode supplies `frame(dt) → { eye, target }`, applied to both cameras, with shake applied to the render camera only.
 - Unit visual: it lives on the core body (root `mesh`, a cosmetic `visual` child, a default mannequin). Loadouts parent their parts to `visual`.
-- Lobby: Dodgeball owns its difficulty portals. [Home](../src/modes/moba/front/index.js) opens the campaign; [Other games](../src/modes/moba/front/other-games.js) offers MOBA maps and Dodgeball. See [direct routes](verify.md#routes).
+- Lobby: Dodgeball owns its difficulty portals. [Home](../src/home/index.js) opens the campaign; [Other games](../src/home/other-games.js) offers MOBA maps and Dodgeball. See [direct routes](verify.md#routes).
 - Oskar's calls: one input path for solo and online humans; `shared` as the single social flag; each mode owns its replica; movement feel is a per-mode tune value; no talents in the MVP's lanes (the dungeon has them, docs/dungeon.md); pad casts hold to aim and release to fire.
 
 ## Tune it live
