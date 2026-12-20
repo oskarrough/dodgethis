@@ -16,7 +16,7 @@
 	"steps": [
 		{
 			"step": "basic",
-			"ability": "gloveSlap",
+			"ability": "glove-slap",
 			"kind": "basic",
 			"aim": "enemy",
 			"ok": true,
@@ -69,7 +69,7 @@
 					"tick": 82,
 					"type": "cast",
 					"hero": "local",
-					"ability": "gloveSlap",
+					"ability": "glove-slap",
 					"slot": "primary",
 					"lock": 0.2,
 					"target": {
@@ -91,7 +91,7 @@
 					"tick": 93,
 					"type": "impact",
 					"hero": "local",
-					"ability": "gloveSlap",
+					"ability": "glove-slap",
 					"point": {
 						"x": -7.2,
 						"z": 0
@@ -100,7 +100,7 @@
 				{
 					"tick": 93,
 					"type": "hit",
-					"ability": "gloveSlap",
+					"ability": "glove-slap",
 					"slot": "primary",
 					"damage": 130,
 					"source": "local",
@@ -125,7 +125,7 @@
 		},
 		{
 			"step": "basic",
-			"ability": "gloveSlap",
+			"ability": "glove-slap",
 			"kind": "basic",
 			"aim": "enemy",
 			"ok": true,
@@ -178,7 +178,7 @@
 					"tick": 165,
 					"type": "cast",
 					"hero": "local",
-					"ability": "gloveSlap",
+					"ability": "glove-slap",
 					"slot": "primary",
 					"lock": 0.2,
 					"target": {
@@ -200,7 +200,7 @@
 					"tick": 176,
 					"type": "impact",
 					"hero": "local",
-					"ability": "gloveSlap",
+					"ability": "glove-slap",
 					"point": {
 						"x": -7.2,
 						"z": 0
@@ -209,7 +209,7 @@
 				{
 					"tick": 176,
 					"type": "hit",
-					"ability": "gloveSlap",
+					"ability": "glove-slap",
 					"slot": "primary",
 					"damage": 130,
 					"source": "local",
@@ -234,7 +234,7 @@
 		},
 		{
 			"step": "basic",
-			"ability": "gloveSlap",
+			"ability": "glove-slap",
 			"kind": "basic",
 			"aim": "enemy",
 			"ok": true,
@@ -287,7 +287,7 @@
 					"tick": 248,
 					"type": "cast",
 					"hero": "local",
-					"ability": "gloveSlap",
+					"ability": "glove-slap",
 					"slot": "primary",
 					"lock": 0.2,
 					"target": {
@@ -309,7 +309,7 @@
 					"tick": 259,
 					"type": "impact",
 					"hero": "local",
-					"ability": "gloveSlap",
+					"ability": "glove-slap",
 					"point": {
 						"x": -7.2,
 						"z": 0
@@ -318,7 +318,7 @@
 				{
 					"tick": 259,
 					"type": "hit",
-					"ability": "gloveSlap",
+					"ability": "glove-slap",
 					"slot": "primary",
 					"damage": 195,
 					"source": "local",

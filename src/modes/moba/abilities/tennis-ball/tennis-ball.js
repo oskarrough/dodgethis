@@ -6,7 +6,7 @@ export default {
 	tell: 'line',
 	effects: {
 		cast: 'tennisWindup',
-		projectile: 'tennisBall',
+		projectile: 'tennis-ball',
 		hit: 'tennisHit',
 		pose: 'mandadorBasic',
 	},

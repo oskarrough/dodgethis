@@ -3,5 +3,5 @@ export default {
 	kind: 'homing',
 	tell: 'line',
 	projectileShape: 'ball',
-	effects: { cast: true, projectile: true, hit: true, pose: 'waterFlick' },
+	effects: { cast: true, projectile: true, hit: true, pose: 'water-flick' },
 }

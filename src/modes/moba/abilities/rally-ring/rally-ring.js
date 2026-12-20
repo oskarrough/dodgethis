@@ -14,7 +14,7 @@ export default {
 		priority: 18,
 		act(ctx, slot) {
 			const { h, p, own, enemies, cast, frame } = ctx
-			const stats = tune.rallyRing
+			const stats = tune['rally-ring']
 			const mark = enemies
 				.filter((e) => distance(p, e.pos) <= stats.range)
 				.filter((e) =>

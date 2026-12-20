@@ -100,14 +100,14 @@ export function animate(
 		costume.rotation.z = v.sprinklerTilt * (releasing ? -strike : coil)
 		const press = releasing ? strike : coil
 		costume.scale.set(1 + v.castSquash * press, 1 - v.castSquash * press, 1)
-	} else if (unit?.attack || pose === 'waterFlick') {
+	} else if (unit?.attack || pose === 'water-flick') {
 		const attack = unit?.attack
 		const winding = attack?.phase === 'windup'
 		const reach = winding ? poseWindup(1 - (attack.left - alpha) / Math.max(1, attack.total)) : coil
 		const elapsed = attack?.phase === 'backswing' ? (time - attack.startedTick) * STEP : 0
 		const snap =
 			attack?.phase === 'backswing'
-				? poseStrike(elapsed / v.releaseSnap, 1 - elapsed / tune.waterFlick.backswing)
+				? poseStrike(elapsed / v.releaseSnap, 1 - elapsed / tune['water-flick'].backswing)
 				: 0
 		rig.spout.rotation.z += v.flickTilt * (reach - snap)
 		costume.rotation.z = v.flickLean * (reach - snap)

@@ -3423,7 +3423,7 @@
 			"why": "Kappa family"
 		}
 	],
-	"gloveSlap.cast": [
+	"glove-slap.cast": [
 		{
 			"file": "misc/drop-003.ogg",
 			"score": 2,
@@ -3455,7 +3455,7 @@
 			"why": "Kappa family"
 		}
 	],
-	"gloveSlap.impact": [
+	"glove-slap.impact": [
 		{
 			"file": "impact/soft-medium-001.ogg",
 			"score": 5,
@@ -3743,7 +3743,7 @@
 			"why": "name fits"
 		}
 	],
-	"aroundTheWorld.cast": [
+	"around-the-world.cast": [
 		{
 			"file": "rpg/knifeslice-002.ogg",
 			"score": 3,
@@ -3775,7 +3775,7 @@
 			"why": "cast"
 		}
 	],
-	"aroundTheWorld.impact": [
+	"around-the-world.impact": [
 		{
 			"file": "impact/glass-light-001.ogg",
 			"score": 3,
@@ -3967,7 +3967,7 @@
 			"why": "hit"
 		}
 	],
-	"yoYoFlick.cast": [
+	"yo-yo-flick.cast": [
 		{
 			"file": "rpg/knifeslice-002.ogg",
 			"score": 1.5,
@@ -3999,7 +3999,7 @@
 			"why": "cast"
 		}
 	],
-	"yoYoFlick.impact": [
+	"yo-yo-flick.impact": [
 		{
 			"file": "impact/metal-light-005.ogg",
 			"score": 3,
@@ -4127,7 +4127,7 @@
 			"why": "hit"
 		}
 	],
-	"rallyRing.cast": [
+	"rally-ring.cast": [
 		{
 			"file": "digital/phaserup-006.ogg",
 			"score": 3,
@@ -4159,7 +4159,7 @@
 			"why": "cast"
 		}
 	],
-	"tagOut.cast": [
+	"tag-out.cast": [
 		{
 			"file": "digital/phaserup-004.ogg",
 			"score": 1.72,
@@ -4191,7 +4191,7 @@
 			"why": "cast"
 		}
 	],
-	"tagOut.impact": [
+	"tag-out.impact": [
 		{
 			"file": "impact/glass-light-005.ogg",
 			"score": 3,
@@ -4223,7 +4223,7 @@
 			"why": "hit"
 		}
 	],
-	"tennisBall.cast": [
+	"tennis-ball.cast": [
 		{
 			"file": "rpg/knifeslice-002.ogg",
 			"score": 1.5,
@@ -4255,7 +4255,7 @@
 			"why": "cast"
 		}
 	],
-	"tennisBall.shot": [
+	"tennis-ball.shot": [
 		{
 			"file": "game/player/hit/sword-002.wav",
 			"score": 3,
@@ -4287,7 +4287,7 @@
 			"why": "shot"
 		}
 	],
-	"tennisBall.hit": [
+	"tennis-ball.hit": [
 		{
 			"file": "impact/glass-light-002.ogg",
 			"score": 3,
@@ -4319,7 +4319,7 @@
 			"why": "hit"
 		}
 	],
-	"flyingKick.cast": [
+	"flying-kick.cast": [
 		{
 			"file": "rpg/knifeslice-002.ogg",
 			"score": 3,
@@ -4351,7 +4351,7 @@
 			"why": "cast"
 		}
 	],
-	"flyingKick.hit": [
+	"flying-kick.hit": [
 		{
 			"file": "impact/glass-light-001.ogg",
 			"score": 3,
@@ -4383,7 +4383,7 @@
 			"why": "hit"
 		}
 	],
-	"palmStrike.cast": [
+	"palm-strike.cast": [
 		{
 			"file": "digital/phaserup-006.ogg",
 			"score": 3,
@@ -4415,7 +4415,7 @@
 			"why": "cast"
 		}
 	],
-	"palmStrike.impact": [
+	"palm-strike.impact": [
 		{
 			"file": "impact/glass-light-005.ogg",
 			"score": 3,
@@ -4863,7 +4863,7 @@
 			"why": "hit"
 		}
 	],
-	"waterFlick.cast": [
+	"water-flick.cast": [
 		{
 			"file": "rpg/knifeslice-002.ogg",
 			"score": 1.5,
@@ -4895,7 +4895,7 @@
 			"why": "cast"
 		}
 	],
-	"waterFlick.shot": [
+	"water-flick.shot": [
 		{
 			"file": "game/player/hit/sword-001.wav",
 			"score": 3,
@@ -4927,7 +4927,7 @@
 			"why": "shot"
 		}
 	],
-	"waterFlick.hit": [
+	"water-flick.hit": [
 		{
 			"file": "impact/generic-light-001.ogg",
 			"score": 3,
@@ -4991,7 +4991,7 @@
 			"why": "cast"
 		}
 	],
-	"outThrow.cast": [
+	"out-throw.cast": [
 		{
 			"file": "digital/phaserup-006.ogg",
 			"score": 3,
@@ -5023,7 +5023,7 @@
 			"why": "cast"
 		}
 	],
-	"outThrow.shot": [
+	"out-throw.shot": [
 		{
 			"file": "game/player/hit/sword-001.wav",
 			"score": 3,
@@ -5055,7 +5055,7 @@
 			"why": "shot"
 		}
 	],
-	"outThrow.hit": [
+	"out-throw.hit": [
 		{
 			"file": "impact/glass-light-001.ogg",
 			"score": 3,
@@ -5631,7 +5631,7 @@
 			"why": "numbers only"
 		}
 	],
-	"warden.tinajaBotijo.arrival": [
+	"warden.tinaja-botijo.arrival": [
 		{
 			"file": "confirm/confirm-017.ogg",
 			"score": 0,
@@ -5663,7 +5663,7 @@
 			"why": "numbers only"
 		}
 	],
-	"warden.tinajaBotijo.fall": [
+	"warden.tinaja-botijo.fall": [
 		{
 			"file": "error/glitch-003.ogg",
 			"score": 0,

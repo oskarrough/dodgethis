@@ -32,6 +32,6 @@ export default {
 }
 
 export const units = {
-	'waterFlick.impact.spokes.from': 'm',
-	'waterFlick.impact.spokes.inner': 'fraction',
+	'water-flick.impact.spokes.from': 'm',
+	'water-flick.impact.spokes.inner': 'fraction',
 }

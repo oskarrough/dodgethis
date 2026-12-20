@@ -4,11 +4,11 @@ import { blip, noise, onBus, sample, sfx } from '../../core/audio.js'
 // a wooden knock for a catch, the throw from the lane. Facts in, sounds out.
 const kept = (name) => `/sfx/kept/${name}.ogg`
 const BREAK = [
-	kept('warden.tinajaBotijo.fall--glass-heavy-004'),
-	kept('ballHit--impact-glass-heavy-003'),
-	kept('ballHit--impact-glass-heavy-004'),
+	kept('warden.tinaja-botijo.fall--glass-heavy-004'),
+	kept('ball-hit--impact-glass-heavy-003'),
+	kept('ball-hit--impact-glass-heavy-004'),
 ]
-const ARRIVE = kept('warden.tinajaBotijo.arrival--glass-heavy-002')
+const ARRIVE = kept('warden.tinaja-botijo.arrival--glass-heavy-002')
 const POP = kept('warden.espejo.arrival--glass-light-003')
 const CATCH = kept('loose.hit--impact-wood-medium-001')
 const THROW = kept('loose.shot--game-player-hit-throw-002')

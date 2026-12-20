@@ -5,7 +5,7 @@ import encounters_espejo from './espejo/espejo.js'
 import encounters_fornax from './fornax/fornax.js'
 import encounters_gnomon from './gnomon/gnomon.js'
 import encounters_manos from './manos/manos.js'
-import encounters_tinajaBotijo from './tinajaBotijo/tinajaBotijo.js'
+import encounters_tinaja_botijo from './tinaja-botijo/tinaja-botijo.js'
 
 export default {
 	barquero: encounters_barquero,
@@ -14,5 +14,5 @@ export default {
 	fornax: encounters_fornax,
 	gnomon: encounters_gnomon,
 	manos: encounters_manos,
-	tinajaBotijo: encounters_tinajaBotijo,
+	'tinaja-botijo': encounters_tinaja_botijo,
 }

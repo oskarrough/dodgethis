@@ -18,7 +18,7 @@ function loop(sim, hero, fraction, knockback) {
 	const at = hero.body.position
 	for (const foe of foesNear(sim, hero, at, stats.radius)) {
 		strike(sim, hero, foe, {
-			ability: 'aroundTheWorld',
+			ability: 'around-the-world',
 			slot: 'slot3',
 			damage: scaled(hero, stats.damage) * fraction,
 			from: at,
@@ -183,7 +183,7 @@ export default {
 				),
 				text: 'Around the world stops being particular. It strikes every foe in its circle, Wardens and their creatures too, not only heroes.',
 				stages: {
-					aroundTheWorld: {
+					'around-the-world': {
 						release({ hero, sim }) {
 							const stats = hero.definition.abilities.slot3?.stats
 							if (!stats) return
@@ -191,7 +191,7 @@ export default {
 							for (const foe of foesNear(sim, hero, at, stats.radius)) {
 								if (foe.hero) continue
 								strike(sim, hero, foe, {
-									ability: 'aroundTheWorld',
+									ability: 'around-the-world',
 									slot: 'slot3',
 									damage: scaled(hero, stats.damage),
 									from: at,
@@ -211,7 +211,7 @@ export default {
 				),
 				text: 'Lasso swings the loop wide and pulls it in. Every foe within {radius}, of whatever kind, is drawn {distance} toward him.',
 				stages: {
-					aroundTheWorld: {
+					'around-the-world': {
 						release({ hero, sim, numbers }) {
 							const at = hero.body.position
 							for (const foe of foesNear(sim, hero, at, numbers.radius))
@@ -228,7 +228,7 @@ export default {
 				),
 				text: 'The loop winds the line back onto the spool. Around the world makes Tangle ready again at once.',
 				stages: {
-					aroundTheWorld: {
+					'around-the-world': {
 						release({ hero }) {
 							const slot = slotOf(hero, 'tangle')
 							if (slot >= 0) hero.cd[slot] = 0
@@ -329,7 +329,7 @@ export default {
 				),
 				text: 'Around the world goes round twice. {delay} after the first loop, a second strikes every foe in the circle for {fraction} of the blow.',
 				stages: {
-					aroundTheWorld: {
+					'around-the-world': {
 						release({ state, numbers, tick, ticks }) {
 							state.at = tick + ticks(numbers.delay)
 						},

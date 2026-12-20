@@ -23,7 +23,7 @@ const readers = code
 	.filter((f) => !/(-tune|\/tune|\/units|\/all-tunes)\.js$/.test(f))
 	.map((f) => readFileSync(f, 'utf8'))
 	.join('\n')
-const words = new Set(readers.match(/[A-Za-z_$][\w$]*/g))
+const words = new Set(readers.match(/[A-Za-z_$][\w$-]*/g))
 ;(function walk(object, path) {
 	for (const [key, value] of Object.entries(object)) {
 		if (/^\d+$/.test(key)) continue

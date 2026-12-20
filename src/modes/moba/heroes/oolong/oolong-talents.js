@@ -3,7 +3,7 @@ import { foesNear, scaled, shove, slotOf, statusOn, strike } from '../../talent-
 // Oolong's tree (talents.js): row n opens at level 2 + n. Numbers in oolong-tune.js under `talents`.
 const palm = (event, hero) =>
 	event.source === hero && event.shot?.slot === 'primary' && !event.shot.talent
-const kick = (event, hero) => event.source === hero && event.shot?.ability === 'flyingKick'
+const kick = (event, hero) => event.source === hero && event.shot?.ability === 'flying-kick'
 const svg = (body) => `<svg viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`
 const bankOf = (hero) =>
 	hero.statuses.find((status) => status.key === 'stagger.bank' && !status.removed)
@@ -79,7 +79,7 @@ export default {
 				),
 				text: 'Oolong takes a longer run-up. Flying Kick reaches {range} farther, but the wind-up takes {castPoint} more.',
 				stats: {
-					flyingKick: { range: (v, n) => v + n.range, castPoint: (v, n) => v + n.castPoint },
+					'flying-kick': { range: (v, n) => v + n.range, castPoint: (v, n) => v + n.castPoint },
 				},
 			},
 			{
@@ -111,7 +111,7 @@ export default {
 				text: 'A Flying Kick that fells its foe is ready again at once. In a pack of small things this makes for a great deal of kicking.',
 				on: {
 					hit({ hero, event }) {
-						if (kick(event, hero) && event.lethal) hero.cd[slotOf(hero, 'flyingKick')] = 0
+						if (kick(event, hero) && event.lethal) hero.cd[slotOf(hero, 'flying-kick')] = 0
 					},
 				},
 			},
@@ -292,7 +292,7 @@ export default {
 						for (const foe of foesNear(sim, hero, at, numbers.radius)) {
 							if (foe.unit === event.target) continue
 							strike(sim, hero, foe, {
-								ability: 'flyingKick',
+								ability: 'flying-kick',
 								slot: 'slot1',
 								damage: scaled(hero, numbers.damage),
 								talent: true,

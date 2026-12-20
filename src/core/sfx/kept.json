@@ -36,7 +36,7 @@
 		"gain": 0.05
 	},
 	"lobby.pickDenied": {
-		"kept": "lobby.pickDenied--error-glitch-003.ogg",
+		"kept": "lobby.pick-denied--error-glitch-003.ogg",
 		"gain": 0.05
 	},
 	"ui.click": {
@@ -60,21 +60,21 @@
 		"gain": 0.05
 	},
 	"ui.menuClose": {
-		"kept": "ui.menuClose--open-close-close-001.ogg",
+		"kept": "ui.menu-close--open-close-close-001.ogg",
 		"gain": 0.05
 	},
 	"ballHit": {
 		"shuffle": [
 			{
-				"kept": "ballHit--impact-bell-heavy-004.ogg",
+				"kept": "ball-hit--impact-bell-heavy-004.ogg",
 				"gain": 0.6
 			},
 			{
-				"kept": "ballHit--impact-glass-heavy-003.ogg",
+				"kept": "ball-hit--impact-glass-heavy-003.ogg",
 				"gain": 0.5
 			},
 			{
-				"kept": "ballHit--impact-glass-heavy-004.ogg",
+				"kept": "ball-hit--impact-glass-heavy-004.ogg",
 				"gain": 0.3
 			}
 		]
@@ -107,12 +107,12 @@
 		"kept": "warden.manos.fall--wood-heavy-005.ogg",
 		"gain": 0.035
 	},
-	"warden.tinajaBotijo.arrival": {
-		"kept": "warden.tinajaBotijo.arrival--glass-heavy-002.ogg",
+	"warden.tinaja-botijo.arrival": {
+		"kept": "warden.tinaja-botijo.arrival--glass-heavy-002.ogg",
 		"gain": 0.035
 	},
-	"warden.tinajaBotijo.fall": {
-		"kept": "warden.tinajaBotijo.fall--glass-heavy-004.ogg",
+	"warden.tinaja-botijo.fall": {
+		"kept": "warden.tinaja-botijo.fall--glass-heavy-004.ogg",
 		"gain": 0.035
 	},
 	"warden.carillon.arrival": {
@@ -156,7 +156,7 @@
 		"gain": 0.7
 	},
 	"lobby.seatDenied": {
-		"kept": "lobby.seatDenied--open-close-menu-close-2.ogg",
+		"kept": "lobby.seat-denied--open-close-menu-close-2.ogg",
 		"gain": 0.5
 	}
 }

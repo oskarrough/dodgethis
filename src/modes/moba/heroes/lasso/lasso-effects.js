@@ -36,7 +36,7 @@ export function extras(scene) {
 	return {
 		contact(fact) {
 			if (
-				(fact.part === 'sweep' && ['tangle', 'aroundTheWorld'].includes(fact.ability)) ||
+				(fact.part === 'sweep' && ['tangle', 'around-the-world'].includes(fact.ability)) ||
 				(fact.part === 'reel' && fact.ability === 'throw')
 			) {
 				if (fact.part === 'sweep')
@@ -56,7 +56,7 @@ export function extras(scene) {
 				const source = byId.get(fact.source)
 				if (!source) continue
 				if (fact.part === 'sweep') {
-					const world = fact.ability === 'aroundTheWorld'
+					const world = fact.ability === 'around-the-world'
 					const stats = tune[fact.ability]
 					source.body.releaseAbilityPose?.(fact.ability, fact.tick)
 					// One caster-centred arc, even on a miss or when several targets are struck.

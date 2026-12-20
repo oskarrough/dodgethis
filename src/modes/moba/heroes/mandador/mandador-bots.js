@@ -15,13 +15,13 @@ export function mandadorBotDead({ h, sim, perceived, interceptTime }) {
 	if (!target || c.cast) return frame
 	const shotAt = (x) => {
 		const from = mandadorThrowOrigin({ ...c, x }, sim.bounds, sim.obstacles)
-		const lead = tune.outThrow.castPoint + interceptTime(from, target, tune.outThrow.speed)
+		const lead = tune['out-throw'].castPoint + interceptTime(from, target, tune['out-throw'].speed)
 		const aim = {
 			x: target.pos.x + target.vel.x * lead,
 			z: target.pos.z + target.vel.z * lead,
 		}
-		return distance(from, aim) <= tune.outThrow.range &&
-			botClearLine(from, aim, target, enemies, tune.outThrow.radius, sim)
+		return distance(from, aim) <= tune['out-throw'].range &&
+			botClearLine(from, aim, target, enemies, tune['out-throw'].radius, sim)
 			? aim
 			: null
 	}
@@ -36,10 +36,10 @@ export function mandadorBotDead({ h, sim, perceived, interceptTime }) {
 	}
 	// Keep a valid destination; only search again when the target blocks it.
 	if (c.goalX != null && shotAt(c.goalX)) return frame
-	const edge = sim.bounds.halfX - tune.outThrow.radius
+	const edge = sim.bounds.halfX - tune['out-throw'].radius
 	const clamp = (x) => Math.max(-edge, Math.min(edge, x))
 	const candidates = [clamp(target.pos.x), -edge, edge]
-	const step = Math.max(tune.outThrow.radius, tune.heroes.mandador.cutout.searchStep)
+	const step = Math.max(tune['out-throw'].radius, tune.heroes.mandador.cutout.searchStep)
 	for (let offset = step; offset < edge * 2; offset += step)
 		candidates.push(clamp(c.x - offset), clamp(c.x + offset))
 	candidates.sort((a, b) => Math.abs(a - c.x) - Math.abs(b - c.x) || a - b)

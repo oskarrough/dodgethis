@@ -9,7 +9,7 @@
 	"steps": [
 		{
 			"step": "basic",
-			"ability": "tennisBall",
+			"ability": "tennis-ball",
 			"kind": "basic",
 			"aim": "enemy",
 			"ok": true,
@@ -62,7 +62,7 @@
 					"tick": 81,
 					"type": "cast",
 					"hero": "local",
-					"ability": "tennisBall",
+					"ability": "tennis-ball",
 					"slot": "primary",
 					"lock": 0.3,
 					"target": {
@@ -98,7 +98,7 @@
 				{
 					"tick": 110,
 					"type": "hit",
-					"ability": "tennisBall",
+					"ability": "tennis-ball",
 					"slot": "primary",
 					"damage": 70,
 					"source": "local",
@@ -393,7 +393,7 @@
 		},
 		{
 			"step": "slot2",
-			"ability": "tagOut",
+			"ability": "tag-out",
 			"kind": "instant",
 			"aim": "ally",
 			"ok": true,
@@ -403,7 +403,7 @@
 				"castLock": 0.3,
 				"phases": [
 					{
-						"now": "cast:tagOut",
+						"now": "cast:tag-out",
 						"at": 0,
 						"seconds": 0.283
 					}
@@ -425,7 +425,7 @@
 					"tick": 420,
 					"type": "cast",
 					"hero": "local",
-					"ability": "tagOut",
+					"ability": "tag-out",
 					"slot": "slot2",
 					"lock": 0.3,
 					"target": {
@@ -441,7 +441,7 @@
 				{
 					"tick": 420,
 					"type": "activity",
-					"now": "cast:tagOut"
+					"now": "cast:tag-out"
 				},
 				{
 					"tick": 437,
@@ -452,7 +452,7 @@
 				{
 					"tick": 437,
 					"type": "contact",
-					"ability": "tagOut",
+					"ability": "tag-out",
 					"source": "local",
 					"target": "try-2",
 					"point": {
@@ -470,7 +470,7 @@
 		},
 		{
 			"step": "slot3:tail=2",
-			"ability": "rallyRing",
+			"ability": "rally-ring",
 			"kind": "instant",
 			"aim": "enemy",
 			"ok": true,
@@ -480,7 +480,7 @@
 				"castLock": 0.3,
 				"phases": [
 					{
-						"now": "cast:rallyRing",
+						"now": "cast:rally-ring",
 						"at": 0,
 						"seconds": 0.283
 					}
@@ -502,7 +502,7 @@
 					"tick": 500,
 					"type": "cast",
 					"hero": "local",
-					"ability": "rallyRing",
+					"ability": "rally-ring",
 					"slot": "slot3",
 					"lock": 0.3,
 					"target": {
@@ -518,7 +518,7 @@
 				{
 					"tick": 500,
 					"type": "activity",
-					"now": "cast:rallyRing"
+					"now": "cast:rally-ring"
 				},
 				{
 					"tick": 517,

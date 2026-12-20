@@ -11,7 +11,7 @@ const RELEASED = 0.6
 const clamp01 = (x) => Math.max(0, Math.min(1, x))
 const GROUND = tune.map.printLayers.seams + 0.006
 const TEAM = { A: PALETTE.teamA, B: PALETTE.teamB }
-const throwsBall = (u) => HEROES[u.heroId]?.basic?.id === 'tennisBall' // Mandador and Salvia
+const throwsBall = (u) => HEROES[u.heroId]?.basic?.id === 'tennis-ball' // Mandador and Salvia
 const headingOf = (dir) => Math.atan2(dir.x, dir.z)
 const active = (unit, key, now) =>
 	unit.statuses?.some((s) => s.key === key && (s.until == null || s.until > now))
@@ -172,7 +172,7 @@ export function createMandadorMarks(scene) {
 	}
 
 	function tetherFor(u, units, alpha) {
-		if (u.dead || u.cast?.ability !== 'tagOut') return clearTether(u.id)
+		if (u.dead || u.cast?.ability !== 'tag-out') return clearTether(u.id)
 		const ally = units.find((a) => a.id === u.cast.targetId)
 		if (!ally || ally.dead) return clearTether(u.id)
 		const tether = tetherOf(u.id)
@@ -180,21 +180,27 @@ export function createMandadorMarks(scene) {
 		const to = pointOf(ally)
 		const length = Math.hypot(to.x - from.x, to.z - from.z)
 		const progress = 1 - (u.cast.left - alpha) / Math.max(1, u.cast.total)
-		const spacing = tune.tagOut.view.dashSpacing
+		const spacing = tune['tag-out'].view.dashSpacing
 		// The dashes run from the caster toward the ally as the cast point goes, so the reach reads as a direction.
 		const shift = (clamp01(progress) * 3 * spacing) % spacing
 		let used = 0
 		for (let along = -spacing + shift; along < length; along += spacing) {
 			const start = Math.max(0, along)
-			const end = Math.min(length, along + spacing * tune.tagOut.view.dashFill)
+			const end = Math.min(length, along + spacing * tune['tag-out'].view.dashFill)
 			if (end <= start) continue
 			const d = dash(tether, used++, u.team)
 			const at = (x) => ({
 				x: from.x + ((to.x - from.x) * x) / length,
 				z: from.z + ((to.z - from.z) * x) / length,
 			})
-			strip(d.body, at(start), at(end), tune.tagOut.radius * 2, tune.map.markerLayers.aim + 0.002)
-			strip(d.back, at(start), at(end), tune.tagOut.radius * 2 + 0.1, tune.map.markerLayers.aim)
+			strip(
+				d.body,
+				at(start),
+				at(end),
+				tune['tag-out'].radius * 2,
+				tune.map.markerLayers.aim + 0.002,
+			)
+			strip(d.back, at(start), at(end), tune['tag-out'].radius * 2 + 0.1, tune.map.markerLayers.aim)
 		}
 		for (let k = used; k < tether.dashes.length; k++)
 			tether.dashes[k].body.visible = tether.dashes[k].back.visible = false
@@ -225,7 +231,7 @@ export function createMandadorMarks(scene) {
 				if (throwsBall(u) && phase === 'backswing' && rec.phase === 'windup') struck(u)
 				const cast = u.cast
 				if (u.heroId === 'mandador') {
-					if (cast?.ability === 'rallyRing') {
+					if (cast?.ability === 'rally-ring') {
 						const progress = 1 - cast.left / Math.max(1, cast.total)
 						if (rec.callOf !== cast.startedTick) {
 							rec.callOf = cast.startedTick
@@ -245,11 +251,11 @@ export function createMandadorMarks(scene) {
 				}
 				rec.phase = phase
 				// Tag out's guard: a ring of dashes that burns down with the time left.
-				if (active(u, 'tagOut.guard', now)) {
-					const status = u.statuses.find((s) => s.key === 'tagOut.guard')
+				if (active(u, 'tag-out.guard', now)) {
+					const status = u.statuses.find((s) => s.key === 'tag-out.guard')
 					const share = Math.max(
 						0,
-						Math.min(1, ((status.until - now) * STEP) / tune.tagOut.duration),
+						Math.min(1, ((status.until - now) * STEP) / tune['tag-out'].duration),
 					)
 					const guard = guardOf(u.id)
 					guard.root.position.set(p.x, GROUND, p.z)
@@ -259,7 +265,7 @@ export function createMandadorMarks(scene) {
 				} else clearGuard(u.id)
 				// Slowed by Mandador: ripples round the feet, as if wading.
 				if (
-					(active(u, 'pass.slow', now) || active(u, 'rallyRing.groundSlow', now)) &&
+					(active(u, 'pass.slow', now) || active(u, 'rally-ring.groundSlow', now)) &&
 					now >= rec.wadeAt
 				) {
 					rec.wadeAt = now + v.wade.every / STEP
@@ -277,7 +283,7 @@ export function createMandadorMarks(scene) {
 					)
 				}
 				// Hasted by the ring: a stroke trailing the way she ran.
-				if (active(u, 'rallyRing.groundHaste', now) && now >= rec.runAt) {
+				if (active(u, 'rally-ring.groundHaste', now) && now >= rec.runAt) {
 					const run = v.run
 					const before = rec.at ?? p
 					const dx = p.x - before.x
@@ -307,7 +313,7 @@ export function createMandadorMarks(scene) {
 		},
 		// The swap: two strokes cross, one for each of them, and each lands in a burst where they left.
 		contact(fact) {
-			if (fact.ability !== 'tagOut' || fact.part !== 'impact' || !fact.from) return
+			if (fact.ability !== 'tag-out' || fact.part !== 'impact' || !fact.from) return
 			const s = v.swap
 			const team = positions.get(fact.source)?.team ?? 'A'
 			const burst = (at, color, turn) =>

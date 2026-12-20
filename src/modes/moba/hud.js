@@ -59,7 +59,7 @@ export const ICONS = {
 	pocket: svg(
 		'<path class="cream" d="M10 14 L38 14 L36 38 Q24 44 12 38 Z"/><circle class="gold" cx="24" cy="24" r="6"/>',
 	),
-	outThrow: svg(
+	'out-throw': svg(
 		'<path class="tone" d="M10 6 H38 V42 H10 Z"/><circle class="cream" cx="24" cy="24" r="8"/>',
 	),
 	// Default faces, by silhouette

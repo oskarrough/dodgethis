@@ -3,7 +3,7 @@ export default {
 		hp: 'hp',
 		radius: 'radius',
 		speed: 'speed',
-		attack: 'tennisBall',
+		attack: 'tennis-ball',
 		kit: { slot1: 'mend', slot2: 'ward' },
 	},
 	name: 'Salvia',

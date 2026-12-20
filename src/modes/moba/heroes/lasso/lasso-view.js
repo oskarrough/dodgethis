@@ -145,7 +145,7 @@ export function dress({ torso, costume, discY, own, part, detail, face, material
 			// Recovery lasts the longest flight (range / speed), so the spool is only ever in one place.
 			throwYoYo: { snap: view.snap, recover: view.throwFlight },
 			tangle: { snap: 0.05, recover: 0.2 },
-			aroundTheWorld: { snap: 0.08, recover: 0.24 },
+			'around-the-world': { snap: 0.08, recover: 0.24 },
 		},
 	}
 }
@@ -181,7 +181,7 @@ export function animate(
 		yoYo.position.set(Math.sin(angle) * reach, discY + view.orbitHeight, -Math.cos(angle) * reach)
 		costume.rotation.y = 0.4 * coil - 0.25 * strike
 		costume.rotation.z = 0.22 * coil - 0.16 * strike
-	} else if (action === 'aroundTheWorld') {
+	} else if (action === 'around-the-world') {
 		// A low coil becomes one complete orbit, then the string winds back onto the spool.
 		const orbit = releasing ? 1 - settle : 0
 		const angle = pose
@@ -189,7 +189,7 @@ export function animate(
 			: Math.PI - Math.PI * 2 * Math.min(1, fire * 0.45 + orbit * 0.55)
 		const reach = pose
 			? view.orbitRadius
-			: view.orbitRadius + (tune.aroundTheWorld.radius - view.orbitRadius) * settle
+			: view.orbitRadius + (tune['around-the-world'].radius - view.orbitRadius) * settle
 		yoYo.position.set(
 			Math.sin(angle) * reach,
 			discY + view.orbitHeight + coil * 0.35,
@@ -207,7 +207,7 @@ export function animate(
 					0,
 					Math.min(
 						1,
-						((time - attack.startedTick) * STEP) / Math.max(STEP, tune.yoYoFlick.backswing),
+						((time - attack.startedTick) * STEP) / Math.max(STEP, tune['yo-yo-flick'].backswing),
 					),
 				)
 		// Damage lands at the start of backswing. The visible weight is already there, then reels in.
@@ -217,12 +217,12 @@ export function animate(
 			discY + view.idleY + wind * 0.45,
 			view.idleZ +
 				view.flickReach * wind -
-				((attack.distance ?? tune.yoYoFlick.range) + view.idleZ) * lash,
+				((attack.distance ?? tune['yo-yo-flick'].range) + view.idleZ) * lash,
 		)
 		costume.rotation.y = -0.32 * wind + 0.12 * lash
 		costume.rotation.x = -0.12 * wind + 0.18 * lash
 	}
-	if (releasing && ['tangle', 'aroundTheWorld'].includes(action))
+	if (releasing && ['tangle', 'around-the-world'].includes(action))
 		yoYo.position.lerp(rig.home, Math.max(0, 1 - settle * 3))
 	span.copy(yoYo.position).sub(hand)
 	string.position.copy(hand).add(yoYo.position).multiplyScalar(0.5)

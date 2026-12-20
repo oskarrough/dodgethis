@@ -16,7 +16,7 @@
 	"steps": [
 		{
 			"step": "basic",
-			"ability": "waterFlick",
+			"ability": "water-flick",
 			"kind": "basic",
 			"aim": "enemy",
 			"ok": true,
@@ -69,7 +69,7 @@
 					"tick": 81,
 					"type": "cast",
 					"hero": "local",
-					"ability": "waterFlick",
+					"ability": "water-flick",
 					"slot": "primary",
 					"lock": 0.3,
 					"target": {
@@ -105,7 +105,7 @@
 				{
 					"tick": 109,
 					"type": "hit",
-					"ability": "waterFlick",
+					"ability": "water-flick",
 					"slot": "primary",
 					"damage": 65,
 					"source": "local",

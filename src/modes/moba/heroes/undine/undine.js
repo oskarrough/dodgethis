@@ -6,7 +6,7 @@ export default {
 		hp: 'hp',
 		radius: 'radius',
 		speed: 'speed',
-		attack: 'waterFlick',
+		attack: 'water-flick',
 		kit: { slot1: 'balloon', slot2: 'sprinkler', slot3: 'slide' },
 		brain: undineBot,
 	},

@@ -50,7 +50,7 @@ export function oolongBot(ctx) {
 			?.filter(
 				(u) =>
 					!u.dead &&
-					distance(u.pos, p) <= tune.flyingKick.range &&
+					distance(u.pos, p) <= tune['flying-kick'].range &&
 					closest(u.pos) > closest(p) + b.escapeGain,
 			)
 			.sort((a, c) => closest(c.pos) - closest(a.pos))[0]
@@ -59,7 +59,7 @@ export function oolongBot(ctx) {
 	if (!ctx.skillsLocked && h.hp >= h.maxHp * tune.bots.meleeRetreatHp) {
 		const target = enemies
 			.filter(
-				(u) => distance(u.pos, p) <= tune.flyingKick.range && distance(u.pos, p) > b.engageMin,
+				(u) => distance(u.pos, p) <= tune['flying-kick'].range && distance(u.pos, p) > b.engageMin,
 			)
 			.sort((a, c) => distance(a.pos, p) - distance(c.pos, p))[0]
 		if (target && safe(target.pos, [target])) {
@@ -78,7 +78,7 @@ export function oolongBot(ctx) {
 						target.pos.z,
 						u.pos.x,
 						u.pos.z,
-						tune.flyingKick.radius + u.radius,
+						tune['flying-kick'].radius + u.radius,
 					),
 				}))
 				.filter((contact) => contact.at != null)

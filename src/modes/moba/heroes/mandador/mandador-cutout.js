@@ -21,13 +21,13 @@ export function mandadorCutoutDeath({ hero, sim }) {
 }
 
 export function mandadorThrowOrigin(cutout, bounds, obstacles) {
-	const clearance = tune.outThrow.radius + tune.heroes.mandador.cutout.inset
+	const clearance = tune['out-throw'].radius + tune.heroes.mandador.cutout.inset
 	let inland = bounds.halfZ - clearance
 	for (const wall of obstacles) {
 		if (
 			wall.kind === 'wall' &&
 			cutout.flank * wall.z > 0 &&
-			Math.abs(cutout.x - wall.x) <= wall.halfX + tune.outThrow.radius
+			Math.abs(cutout.x - wall.x) <= wall.halfX + tune['out-throw'].radius
 		)
 			inland = Math.min(inland, cutout.flank * wall.z - wall.halfZ - clearance)
 	}
@@ -39,7 +39,7 @@ export function mandadorCutoutFrame({ hero, sim, tick = sim.tick, alpha = 0 }) {
 	const c = sim.cutouts.find((u) => u.owner === hero.id)
 	if (!c) return null
 	return {
-		abilities: { slot1: abilityOf('outThrow'), slot2: null, slot3: null, slot4: null },
+		abilities: { slot1: abilityOf('out-throw'), slot2: null, slot3: null, slot4: null },
 		position: { x: (c.prevX ?? c.x) + (c.x - (c.prevX ?? c.x)) * alpha, y: 0, z: c.z },
 		aimOrigin: mandadorThrowOrigin(
 			{ ...c, x: (c.prevX ?? c.x) + (c.x - (c.prevX ?? c.x)) * alpha },
@@ -55,7 +55,7 @@ export function mandadorCutoutTick({ hero, sim, tick, ticks, dt, intents, presen
 	const c = sim.cutouts.find((u) => u.owner === hero.id)
 	if (!hero.dead || !c || tick >= hero.respawnTick) return
 	const frame = intents.get(hero.id),
-		skill = tune.outThrow
+		skill = tune['out-throw']
 	c.prevX = c.x
 	const cancel = frame.pressed.some((e) => e.action === 'stop' || e.action === 'cancel')
 	const moved = Math.abs(frame.move.x) > 0 || (frame.order && frame.order.x !== c.goalX)
@@ -105,7 +105,7 @@ export function mandadorCutoutTick({ hero, sim, tick, ticks, dt, intents, presen
 		const length = Math.hypot(dx, dz),
 			dir = length > 0 ? { x: dx / length, z: dz / length } : dirOf(hero.yaw)
 		c.cast = {
-			ability: 'outThrow',
+			ability: 'out-throw',
 			slot: 'slot1',
 			dir,
 			yaw: yawOf(dir.x, dir.z),
@@ -117,7 +117,7 @@ export function mandadorCutoutTick({ hero, sim, tick, ticks, dt, intents, presen
 		present({
 			type: 'cast',
 			hero: hero.id,
-			ability: 'outThrow',
+			ability: 'out-throw',
 			slot: 'slot1',
 			lock: c.cast.total * STEP,
 			targetId: null,
@@ -130,7 +130,7 @@ export function mandadorCutoutTick({ hero, sim, tick, ticks, dt, intents, presen
 			hero,
 			c.cast.dir,
 			{
-				ability: 'outThrow',
+				ability: 'out-throw',
 				slot: 'slot1',
 				damage: skill.damage,
 				range: skill.range,

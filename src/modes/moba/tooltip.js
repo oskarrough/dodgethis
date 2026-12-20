@@ -20,9 +20,12 @@ export { formatCardValue, plainText } from './card-text.js'
 
 const round = (v) => Math.round(v)
 const growthAt = (level) => 1 + tune.levels.growth * (Math.max(1, level ?? 1) - 1)
-// flyingKick → Flying kick
+// flying-kick → Flying kick
 const title = (id) =>
-	id[0].toUpperCase() + id.slice(1).replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`)
+	(id[0].toUpperCase() + id.slice(1).replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`)).replace(
+		/[-_]+/g,
+		' ',
+	)
 const every = (rate) => (rate === 1 ? 'once a second' : `every ${n(1 / rate)} s`)
 const list = (items) =>
 	items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`

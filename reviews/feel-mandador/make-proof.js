@@ -63,7 +63,7 @@ function sample() {
 	const now =
 		call(`(() => { const sim = dt.game.moba.sim; const me = sim.heroes.find((h) => h.id === sim.training.local); const foe = sim.find(__cast.ids.foe);
 		const keys = (u) => (u.statuses ?? []).map((s) => s.key);
-		return { hero: keys(me), foe: keys(foe), ring: sim.groundFields.some((f) => f.ability === 'rallyRing') } })()`)
+		return { hero: keys(me), foe: keys(foe), ring: sim.groundFields.some((f) => f.ability === 'rally-ring') } })()`)
 	for (const key of now.hero) current.heroSeen.add(key)
 	for (const key of now.foe) current.foeSeen.add(key)
 	current.ring ||= now.ring
@@ -112,7 +112,7 @@ const steps = [
 				'the windup became a backswing',
 			],
 			[
-				facts.some((f) => f.type === 'hit' && f.ability === 'tennisBall' && f.target === ids.foe),
+				facts.some((f) => f.type === 'hit' && f.ability === 'tennis-ball' && f.target === ids.foe),
 				'the ball hit the enemy',
 			],
 		],
@@ -181,9 +181,9 @@ const steps = [
 			advance(140)
 		},
 		expect: ({ facts, state }) => [
-			[facts.some((f) => f.type === 'cast' && f.ability === 'tagOut'), 'W became a Tag out cast'],
-			[facts.some((f) => f.type === 'contact' && f.ability === 'tagOut'), 'the swap landed'],
-			[state.heroSeen.includes('tagOut.guard'), 'the guard went up'],
+			[facts.some((f) => f.type === 'cast' && f.ability === 'tag-out'), 'W became a Tag out cast'],
+			[facts.some((f) => f.type === 'contact' && f.ability === 'tag-out'), 'the swap landed'],
+			[state.heroSeen.includes('tag-out.guard'), 'the guard went up'],
 			[state.swapped, 'the two traded places'],
 		],
 	},
@@ -203,12 +203,12 @@ const steps = [
 		},
 		expect: ({ facts, state }) => [
 			[
-				facts.some((f) => f.type === 'cast' && f.ability === 'rallyRing'),
+				facts.some((f) => f.type === 'cast' && f.ability === 'rally-ring'),
 				'E became a Rally ring cast',
 			],
 			[state.ring, 'the ring went up'],
-			[state.heroSeen.includes('rallyRing.groundHaste'), 'she ran hasted inside it'],
-			[state.foeSeen.includes('rallyRing.groundSlow'), 'the enemy waded slowed'],
+			[state.heroSeen.includes('rally-ring.groundHaste'), 'she ran hasted inside it'],
+			[state.foeSeen.includes('rally-ring.groundSlow'), 'the enemy waded slowed'],
 		],
 	},
 	{
@@ -217,7 +217,7 @@ const steps = [
 		stage() {
 			sim(`sim.setTraining({ godMode: false }); const me = sim.heroes.find((h) => h.id === sim.training.local); const foe = sim.find(__cast.ids.foe); me.hp = 1; me.cd.fill(0);
 				foe.body.place(me.body.position.x - 6, me.body.position.y, me.body.position.z); foe.body.face({ x: 1, z: 0 });
-				sim.launchShot(foe, { x: 1, z: 0 }, { ability: 'tennisBall', slot: 'primary', damage: 9999, range: 20, radius: 0.3, speed: 30, isAbility: false }, { x: me.body.position.x - 1, z: me.body.position.z }); return 1`)
+				sim.launchShot(foe, { x: 1, z: 0 }, { ability: 'tennis-ball', slot: 'primary', damage: 9999, range: 20, radius: 0.3, speed: 30, isAbility: false }, { x: me.body.position.x - 1, z: me.body.position.z }); return 1`)
 		},
 		act() {
 			advance(60)
@@ -252,11 +252,11 @@ const steps = [
 		},
 		expect: ({ facts, ids }) => [
 			[
-				facts.some((f) => f.type === 'cast' && f.ability === 'outThrow'),
+				facts.some((f) => f.type === 'cast' && f.ability === 'out-throw'),
 				'Q became an Out, not gone throw',
 			],
 			[
-				facts.some((f) => f.type === 'hit' && f.ability === 'outThrow' && f.target === ids.foe),
+				facts.some((f) => f.type === 'hit' && f.ability === 'out-throw' && f.target === ids.foe),
 				'the cutout hit the enemy',
 			],
 		],
@@ -297,7 +297,7 @@ try {
 		state.ring = current.ring
 		const facts = record.log
 		const checks = step.expect({ facts, ids, state })
-		const mine = (f) => step.id !== 'out-throw' || f.ability === 'outThrow'
+		const mine = (f) => step.id !== 'out-throw' || f.ability === 'out-throw'
 		const t0 =
 			facts.find((f) => f.type === 'cast' && mine(f))?.tick ??
 			facts.find((f) => f.type === 'activity')?.tick

@@ -19,7 +19,7 @@ export function extras(scene) {
 		owned.push(o)
 		return o
 	}
-	const v = tune.rallyRing.view
+	const v = tune['rally-ring'].view
 	const materials = {
 		A: own(makeStyleMaterial('teamA', { flat: true })),
 		B: own(makeStyleMaterial('teamB', { flat: true })),
@@ -75,7 +75,7 @@ export function extras(scene) {
 			if (now < last) clear() // a replay seek or a reset
 			effects.update(Number.isFinite(last) && now >= last ? (now - last) * STEP : 0)
 			last = now
-			const fields = groundFields.filter((f) => f.ability === 'rallyRing' && f.until > now)
+			const fields = groundFields.filter((f) => f.ability === 'rally-ring' && f.until > now)
 			const ids = new Set(fields.map((f) => f.id))
 			for (const [id, r] of rings)
 				if (!ids.has(id)) {

@@ -166,7 +166,7 @@ export function animate(unit, rig, { costume, pose, progress, time, alpha }) {
 	const sip = drinking ? Math.sin((drinkAge * Math.PI) / v.gulpPeriod) ** 4 : 0
 	const drink = drinking ? lift : rig.drinkAmount * lower * lower
 
-	const kicking = unit.dashAbility === 'flyingKick' && unit.body.dashing
+	const kicking = unit.dashAbility === 'flying-kick' && unit.body.dashing
 	if (rig.kicked && !kicking) rig.kickEnd = time
 	rig.kicked = kicking
 	const landing = Math.max(0, 1 - ((time - rig.kickEnd) * STEP) / v.kickRecover)
@@ -192,7 +192,7 @@ export function animate(unit, rig, { costume, pose, progress, time, alpha }) {
 		)
 		costume.rotation.x = -v.drinkLean * drink
 	}
-	if (pose === 'flyingKick') {
+	if (pose === 'flying-kick') {
 		const coil = poseWindup(progress)
 		costume.rotation.x = v.kickCoil * coil
 		costume.rotation.y = -v.kickTurn * coil
@@ -225,7 +225,7 @@ export function animate(unit, rig, { costume, pose, progress, time, alpha }) {
 		const elapsed = (time - attack.startedTick) * STEP
 		const settle = Math.max(
 			0,
-			((attack.left - alpha) * STEP) / Math.max(STEP, tune.palmStrike.backswing),
+			((attack.left - alpha) * STEP) / Math.max(STEP, tune['palm-strike'].backswing),
 		)
 		// Contact is the first backswing tick, so the palm is already extended there.
 		const strike = winding ? 0 : poseStrike(1, settle)
@@ -239,6 +239,6 @@ export function animate(unit, rig, { costume, pose, progress, time, alpha }) {
 			1 - (1 - v.palmFlat) * strike,
 		)
 		rig.jug.rotation.z =
-			v.palmLean * strike * Math.max(0, 1 - elapsed / Math.max(STEP, tune.palmStrike.backswing))
+			v.palmLean * strike * Math.max(0, 1 - elapsed / Math.max(STEP, tune['palm-strike'].backswing))
 	}
 }

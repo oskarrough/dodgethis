@@ -95,7 +95,7 @@ function actionOf(unit, pose, progress, time, alpha) {
 	}
 	if (attack?.phase === 'backswing') {
 		const spec = poses.basic
-		const ticks = Math.round(tune.tennisBall.backswing / STEP)
+		const ticks = Math.round(tune['tennis-ball'].backswing / STEP)
 		return released(spec, (ticks - attack.left + alpha) * STEP)
 	}
 	const kind = POSES[pose]

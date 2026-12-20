@@ -5,7 +5,7 @@ import * as espejo_view from './espejo/espejo-view.js'
 import * as fornax_view from './fornax/fornax-view.js'
 import * as gnomon_view from './gnomon/gnomon-view.js'
 import * as manos_view from './manos/manos-view.js'
-import * as tinajaBotijo_view from './tinajaBotijo/tinajaBotijo-view.js'
+import * as tinaja_botijo_view from './tinaja-botijo/tinaja-botijo-view.js'
 
 export default {
 	barquero: barquero_view,
@@ -14,5 +14,5 @@ export default {
 	fornax: fornax_view,
 	gnomon: gnomon_view,
 	manos: manos_view,
-	tinajaBotijo: tinajaBotijo_view,
+	'tinaja-botijo': tinaja_botijo_view,
 }

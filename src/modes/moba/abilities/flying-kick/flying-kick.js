@@ -7,7 +7,7 @@ export default {
 	bot: false,
 	tell: 'line',
 	held: 'line',
-	effects: { cast: true, hit: true, pose: 'flyingKick' },
+	effects: { cast: true, hit: true, pose: 'flying-kick' },
 	card: {
 		sentence: `Kicks up to {range} into the first body, dealing {damage:damage} to an enemy; an ally stops it harmlessly.`,
 	},

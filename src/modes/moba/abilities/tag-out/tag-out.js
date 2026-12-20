@@ -8,14 +8,14 @@ export default {
 		priority: 30,
 		act(ctx, slot) {
 			const { h, p, own, enemies, cast, frame } = ctx
-			const b = tune.tagOut.bot
+			const b = tune['tag-out'].bot
 			const danger = (at) => enemies.filter((e) => distance(e.pos, at) <= b.dangerRange).length
 			const ally = own
 				.filter(
 					(u) =>
 						u.id !== h.id &&
 						u.hp / u.maxHp < b.saveHp &&
-						distance(p, u.pos) <= tune.tagOut.range &&
+						distance(p, u.pos) <= tune['tag-out'].range &&
 						danger(u.pos) > danger(p) &&
 						h.hp / h.maxHp >= b.saveHp &&
 						ctx.safe(
@@ -38,7 +38,7 @@ export default {
 			duration: ({ stats }) => stats.duration,
 			on: {
 				amplify({ unit, event }) {
-					if (unit === event.target) event.factor *= 1 - tune.tagOut.damageReduction
+					if (unit === event.target) event.factor *= 1 - tune['tag-out'].damageReduction
 				},
 			},
 		},
@@ -49,7 +49,7 @@ export default {
 				u.id !== hero.id &&
 				u.team === hero.team &&
 				!u.dead &&
-				distance(hero.body.position, u.body.position) <= tune.tagOut.range,
+				distance(hero.body.position, u.body.position) <= tune['tag-out'].range,
 		)
 	},
 	stages: {
@@ -76,7 +76,7 @@ export default {
 					ally.body.place(event.from.x, event.from.y, event.from.z)
 				},
 				after({ hero, sim, ability, event, present }) {
-					sim.apply(hero, 'tagOut.guard')
+					sim.apply(hero, 'tag-out.guard')
 					present({
 						type: 'contact',
 						part: 'impact',

@@ -29,7 +29,7 @@ export function fillCardTemplate(template, scope = '', value = (_, v) => v) {
 	if (typeof template !== 'string')
 		throw new Error(`MOBA card template: ${scope} must declare text, not ${typeof template}`)
 	return template.replace(/\{([^{}]*)\}|[{}]/g, (match, token) => {
-		if (!token || !/^[A-Za-z]\w*(?:\.\w+)*(?::(?:damage|HP))?$/.test(token))
+		if (!token || !/^[A-Za-z][\w-]*(?:\.[\w-]+)*(?::(?:damage|HP))?$/.test(token))
 			throw new Error(`MOBA card token: ${scope} has invalid token ${match}`)
 		const [ref, format] = token.split(':')
 		const path = ref.includes('.') || !scope ? ref : `${scope}.${ref}`

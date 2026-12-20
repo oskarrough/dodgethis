@@ -126,23 +126,23 @@ export function createMandadorCutouts(scene) {
 				b.lane.visible = b.fill.visible = !!c.cast
 				if (c.cast) {
 					const end = {
-						x: from.x + c.cast.dir.x * tune.outThrow.range,
-						z: from.z + c.cast.dir.z * tune.outThrow.range,
+						x: from.x + c.cast.dir.x * tune['out-throw'].range,
+						z: from.z + c.cast.dir.z * tune['out-throw'].range,
 					}
 					const length =
-						tune.outThrow.range *
+						tune['out-throw'].range *
 						Math.min(
-							sweepObstacles(from, end, tune.outThrow.radius, obstacles) ?? 1,
-							mapExit(from, end, tune.outThrow.radius, bounds) ?? 1,
+							sweepObstacles(from, end, tune['out-throw'].radius, obstacles) ?? 1,
+							mapExit(from, end, tune['out-throw'].radius, bounds) ?? 1,
 						)
 					const to = { x: from.x + c.cast.dir.x * length, z: from.z + c.cast.dir.z * length }
-					strip(b.lane, from, to, tune.outThrow.radius * 2)
+					strip(b.lane, from, to, tune['out-throw'].radius * 2)
 					const progress = 1 - (c.cast.left - alpha) / Math.max(1, c.cast.total)
 					strip(
 						b.fill,
 						from,
 						{ x: from.x + (to.x - from.x) * progress, z: from.z + (to.z - from.z) * progress },
-						tune.outThrow.radius,
+						tune['out-throw'].radius,
 					)
 				}
 				// A hit that shortens the respawn: the owner's timer jumps back, and the throw's spot answers.

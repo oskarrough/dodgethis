@@ -37,8 +37,14 @@ const write = (key, value) => {
 const short = (n) => (n >= 10000 ? `${(n / 1000).toFixed(1)}k` : Math.round(n).toLocaleString('en'))
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const titleCase = (word) => word[0].toUpperCase() + word.slice(1)
-// An ability id without a display name, as words: gloveSlap → Glove slap.
-const spaced = (id) => titleCase(id.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase())
+// An ability id without a display name, as words: glove-slap → Glove slap.
+const spaced = (id) =>
+	titleCase(
+		id
+			.replace(/[-_]/g, ' ')
+			.replace(/([a-z])([A-Z])/g, '$1 $2')
+			.toLowerCase(),
+	)
 
 export function createMeterView({ sim, local }) {
 	const meter = createMeter({ step: STEP })

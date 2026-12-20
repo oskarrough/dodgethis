@@ -16,7 +16,7 @@
 	"steps": [
 		{
 			"step": "basic",
-			"ability": "gloveSlap",
+			"ability": "glove-slap",
 			"kind": "basic",
 			"aim": "enemy",
 			"ok": true,
@@ -69,7 +69,7 @@
 					"tick": 111,
 					"type": "cast",
 					"hero": "local",
-					"ability": "gloveSlap",
+					"ability": "glove-slap",
 					"slot": "primary",
 					"lock": 0.3,
 					"target": {
@@ -91,7 +91,7 @@
 					"tick": 129,
 					"type": "impact",
 					"hero": "local",
-					"ability": "gloveSlap",
+					"ability": "glove-slap",
 					"point": {
 						"x": -7.2,
 						"z": 0
@@ -100,7 +100,7 @@
 				{
 					"tick": 129,
 					"type": "hit",
-					"ability": "gloveSlap",
+					"ability": "glove-slap",
 					"slot": "primary",
 					"damage": 130,
 					"source": "local",

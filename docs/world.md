@@ -80,7 +80,7 @@ Canarian words come from the islands' first people, the Guanches, and a few have
 Each line is the character in one breath, for whoever writes its fight, draws it or names its attacks. The folder names in brackets are the code as it stands today.
 
 - **Manos** (`manos`). A wall of red clay hands at the mouth of the mesa that grabs whoever stands still and holds on for ten seconds. Not cruel, only very bored, and glad of the company.
-- **Tinaja and Botijo** (`tinajaBotijo`). Two jars who have kept the central court together for longer than either will admit. Tinaja is fat and slow and sits where she likes; Botijo is thin and quick and spits cold water from his spout. Break one and the other takes it personally.
+- **Tinaja and Botijo** (`tinaja-botijo`). Two jars who have kept the central court together for longer than either will admit. Tinaja is fat and slow and sits where she likes; Botijo is thin and quick and spits cold water from his spout. Break one and the other takes it personally.
 - **Tagoror**. Not a boss: the central court itself, a ring of standing stones where the twins hold council and both wings begin.
 - **Carillon** (`carillon`). A choir of hanging bells in the sun wing that rings in rounds. Each note lands where the last one pointed, so the fight is a song you learn by being hit by it.
 - **Espejo** (`espejo`). A tall silvered pane at the end of the sun wing that fights you with your own hero, a beat late. It has never had an original idea and is proud of it.
@@ -115,7 +115,7 @@ Oskar settled these names on 2026-10-24. Each hero keeps its kit and silhouette;
 
 ## References
 
-Moebius (Arzach, The Airtight Garage, his desert courtyards); M. C. Escher (Relativity, Ascending and Descending); Félix Vallotton's woodcuts; Hergé and ligne claire; Warhammer for heft and wear; lucha canaria and its terreros; Super Smash Bros. Melee for feel; N64 and PlayStation-era Japan, Kirby's Dream Land; The Designers Republic and WipEout for the grid; the Warcraft II manual for the voice; the 1970s paperback and poster painters (Syd Mead's mirror floors and airbrushed light, Vincent Di Fate's skies, George Barr's carved stone, Leo and Diane Dillon, Mike Hinge's flat colour), for light, gradient and reflection rather than their machines; Azymuth and Yellow Magic Orchestra for the sound. Our own images live in [reviews/vibes/](../reviews/vibes/index.html) with their prompts, and superseded ones in [reviews/archive/](../reviews/archive/README.md).
+Moebius (Arzach, The Airtight Garage, his desert courtyards); M. C. Escher (Relativity, Ascending and Descending); Félix Vallotton's woodcuts; Hergé and ligne claire; Warhammer for heft and wear; lucha canaria and its terreros; Super Smash Bros. Melee for feel; N64 and PlayStation-era Japan, Kirby's Dream Land; The Designers Republic and WipEout for the grid; the Warcraft II manual for the voice; the 1970s paperback and poster painters (Syd Mead's mirror floors and airbrushed light, Vincent Di Fate's skies, George Barr's carved stone, Leo and Diane Dillon, Mike Hinge's flat colour), for light, gradient and reflection rather than their machines; Azymuth and Yellow Magic Orchestra for the sound. Our own images live in [reviews/vibes/](../reviews/vibes/index.html) with their prompts, and superseded ones in [reviews/archive/](../reviews/archive/readme.md).
 
 ## Reference shelf
 

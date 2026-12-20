@@ -12,7 +12,7 @@ export default {
 		hp: 'hp',
 		radius: 'radius',
 		speed: 'speed',
-		attack: 'gloveSlap',
+		attack: 'glove-slap',
 		kit: { slot1: 'toss', slot2: 'catch', slot3: 'dive' },
 		traits: {
 			onDeath({ hero }) {

@@ -16,7 +16,7 @@
 	"steps": [
 		{
 			"step": "basic",
-			"ability": "palmStrike",
+			"ability": "palm-strike",
 			"kind": "basic",
 			"aim": "enemy",
 			"ok": true,
@@ -69,7 +69,7 @@
 					"tick": 105,
 					"type": "cast",
 					"hero": "local",
-					"ability": "palmStrike",
+					"ability": "palm-strike",
 					"slot": "primary",
 					"lock": 0.3,
 					"target": {
@@ -91,7 +91,7 @@
 					"tick": 122,
 					"type": "impact",
 					"hero": "local",
-					"ability": "palmStrike",
+					"ability": "palm-strike",
 					"point": {
 						"x": -7.6,
 						"z": 0
@@ -100,7 +100,7 @@
 				{
 					"tick": 122,
 					"type": "hit",
-					"ability": "palmStrike",
+					"ability": "palm-strike",
 					"slot": "primary",
 					"damage": 85,
 					"source": "local",
@@ -125,7 +125,7 @@
 		},
 		{
 			"step": "slot1",
-			"ability": "flyingKick",
+			"ability": "flying-kick",
 			"kind": "dash",
 			"aim": "enemy",
 			"ok": true,
@@ -135,12 +135,12 @@
 				"castLock": 0.3,
 				"phases": [
 					{
-						"now": "cast:flyingKick",
+						"now": "cast:flying-kick",
 						"at": 0,
 						"seconds": 0.283
 					},
 					{
-						"now": "dash:flyingKick",
+						"now": "dash:flying-kick",
 						"at": 0.283,
 						"seconds": 0.15
 					}
@@ -168,7 +168,7 @@
 					"tick": 199,
 					"type": "cast",
 					"hero": "local",
-					"ability": "flyingKick",
+					"ability": "flying-kick",
 					"slot": "slot1",
 					"lock": 0.3,
 					"target": {
@@ -184,17 +184,17 @@
 				{
 					"tick": 199,
 					"type": "activity",
-					"now": "cast:flyingKick"
+					"now": "cast:flying-kick"
 				},
 				{
 					"tick": 216,
 					"type": "activity",
-					"now": "dash:flyingKick"
+					"now": "dash:flying-kick"
 				},
 				{
 					"tick": 225,
 					"type": "hit",
-					"ability": "flyingKick",
+					"ability": "flying-kick",
 					"slot": "slot1",
 					"damage": 100,
 					"source": "local",

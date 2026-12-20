@@ -30,6 +30,6 @@ export default {
 }
 
 export const units = {
-	'flyingKick.impact.spokes.from': 'm',
-	'flyingKick.impact.spokes.inner': 'fraction',
+	'flying-kick.impact.spokes.from': 'm',
+	'flying-kick.impact.spokes.inner': 'fraction',
 }

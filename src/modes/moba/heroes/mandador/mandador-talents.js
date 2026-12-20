@@ -126,7 +126,7 @@ export default {
 				),
 				text: 'Mandador can call a tired wrestler off from farther away. Tag out reaches {range} farther and is ready {cooldown} sooner.',
 				stats: {
-					tagOut: { range: (v, n) => v + n.range, cooldown: (v, n) => v - n.cooldown },
+					'tag-out': { range: (v, n) => v + n.range, cooldown: (v, n) => v - n.cooldown },
 				},
 			},
 			{
@@ -137,11 +137,11 @@ export default {
 				),
 				text: 'An ally sent out of the fight by Tag out comes out with a drink and a towel, and is healed {fraction} of their health.',
 				stages: {
-					tagOut: {
+					'tag-out': {
 						release({ hero, sim, event, numbers }) {
 							const friend = event?.target
 							if (ally(hero, friend))
-								sim.heal(hero, friend, friend.maxHp * numbers.fraction, 'tagOut')
+								sim.heal(hero, friend, friend.maxHp * numbers.fraction, 'tag-out')
 						},
 					},
 				},
@@ -157,7 +157,7 @@ export default {
 					damaged({ hero, sim, event, numbers, tick }) {
 						const source = event.source
 						if (event.target !== hero || !source?.body || source.team === hero.team) return
-						if (!statusOn(hero, 'tagOut.guard', tick)) return
+						if (!statusOn(hero, 'tag-out.guard', tick)) return
 						if (near(source.body.position, hero.body.position) > numbers.range + source.body.radius)
 							return
 						sim.apply(source, 'pass.slow', {
@@ -178,7 +178,7 @@ export default {
 					'<circle class="ink-line" cx="24" cy="24" r="20"/><circle class="cream" cx="24" cy="24" r="12"/>',
 				),
 				text: 'Mandador chalks the ring with a longer arm. Rally ring is {radius} wider.',
-				stats: { rallyRing: { radius: (v, n) => v + n.radius } },
+				stats: { 'rally-ring': { radius: (v, n) => v + n.radius } },
 			},
 			{
 				id: 'shout',
@@ -188,7 +188,7 @@ export default {
 				),
 				text: 'Mandador calls the bout through the speaking-trumpet as the ring lands, and every foe inside it stops dead for {stun}.',
 				stages: {
-					rallyRing: {
+					'rally-ring': {
 						release({ hero, sim, event, ability, numbers }) {
 							const at = event?.point ?? hero.body.position
 							stun(sim, hero, at, ability.stats.radius, numbers.stun)
@@ -204,7 +204,7 @@ export default {
 				),
 				text: 'The bout runs long. Rally ring stays on the stone {duration} longer, and is ready {cooldown} sooner.',
 				stats: {
-					rallyRing: {
+					'rally-ring': {
 						duration: (v, n) => v + n.duration,
 						cooldown: (v, n) => v - n.cooldown,
 					},
@@ -224,7 +224,7 @@ export default {
 					damaged({ hero, event, numbers, state, tick, ticks }) {
 						if (event.target !== hero || hero.dead || tick < (state.next ?? 0)) return
 						if (hero.hp / hero.maxHp >= numbers.health) return
-						const slot = slotOf(hero, 'tagOut')
+						const slot = slotOf(hero, 'tag-out')
 						if (slot < 0) return
 						hero.cd[slot] = 0
 						state.next = tick + ticks(numbers.cooldown)
@@ -275,12 +275,12 @@ export default {
 				),
 				text: 'When Rally ring lands, Mandador blows the whistle on every foe inside it, and each takes {damage:damage}.',
 				stages: {
-					rallyRing: {
+					'rally-ring': {
 						release({ hero, sim, event, ability, numbers }) {
 							const at = event?.point ?? hero.body.position
 							for (const foe of foesNear(sim, hero, at, ability.stats.radius))
 								strike(sim, hero, foe, {
-									ability: 'rallyRing',
+									ability: 'rally-ring',
 									slot: 'slot3',
 									damage: scaled(hero, numbers.damage),
 									from: at,
@@ -318,7 +318,7 @@ export default {
 				),
 				text: 'Mandador arrives from Tag out like a referee into a brawl. Every foe within {radius} of where the board lands stops dead for {stun}.',
 				stages: {
-					tagOut: {
+					'tag-out': {
 						release({ hero, sim, numbers }) {
 							stun(sim, hero, hero.body.position, numbers.radius, numbers.stun)
 						},

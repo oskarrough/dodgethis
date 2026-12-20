@@ -31,7 +31,7 @@ const MOBS = {
 	slinger: 'ranged',
 	bearer: 'brute',
 }
-// One Warden per encounter folder; tinajaBotijo holds two.
+// One Warden per encounter folder; tinaja-botijo holds two.
 const WARDENS = readdirSync(join(root, 'src/modes/moba/encounters'), { withFileTypes: true })
 	.filter((entry) => entry.isDirectory())
 	.flatMap(({ name }) => name.split(/(?=[A-Z])/).map((part) => part.toLowerCase()))

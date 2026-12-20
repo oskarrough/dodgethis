@@ -350,7 +350,7 @@ export function animate(
 			cock = poseWindup(Math.min(1, p / view.slapLoad), { load: 0.7, overshoot: 0.1 })
 			strike = clamp01((p - view.slapLoad) / (1 - view.slapLoad)) ** 2
 		} else {
-			const back = Math.max(1, Math.round(tune.gloveSlap.backswing / STEP))
+			const back = Math.max(1, Math.round(tune['glove-slap'].backswing / STEP))
 			const r = clamp01(1 - (attack.left - alpha) / back)
 			const home = clamp01((r - view.slapHold) / (1 - view.slapHold))
 			const out = r < view.slapHold ? Math.sin((Math.PI * r) / view.slapHold) : 0

@@ -18,7 +18,7 @@
 	"steps": [
 		{
 			"step": "basic",
-			"ability": "yoYoFlick",
+			"ability": "yo-yo-flick",
 			"kind": "basic",
 			"aim": "enemy",
 			"ok": true,
@@ -71,7 +71,7 @@
 					"tick": 81,
 					"type": "cast",
 					"hero": "local",
-					"ability": "yoYoFlick",
+					"ability": "yo-yo-flick",
 					"slot": "primary",
 					"lock": 0.3,
 					"target": {
@@ -93,7 +93,7 @@
 					"tick": 98,
 					"type": "impact",
 					"hero": "local",
-					"ability": "yoYoFlick",
+					"ability": "yo-yo-flick",
 					"point": {
 						"x": -7.2,
 						"z": 0
@@ -102,7 +102,7 @@
 				{
 					"tick": 98,
 					"type": "hit",
-					"ability": "yoYoFlick",
+					"ability": "yo-yo-flick",
 					"slot": "primary",
 					"damage": 90,
 					"source": "local",
@@ -318,7 +318,7 @@
 		},
 		{
 			"step": "slot3",
-			"ability": "aroundTheWorld",
+			"ability": "around-the-world",
 			"kind": "instant",
 			"aim": "enemy",
 			"ok": true,
@@ -328,7 +328,7 @@
 				"castLock": 0.3,
 				"phases": [
 					{
-						"now": "cast:aroundTheWorld",
+						"now": "cast:around-the-world",
 						"at": 0,
 						"seconds": 0.283
 					}
@@ -356,7 +356,7 @@
 					"tick": 346,
 					"type": "cast",
 					"hero": "local",
-					"ability": "aroundTheWorld",
+					"ability": "around-the-world",
 					"slot": "slot3",
 					"lock": 0.3,
 					"target": {
@@ -372,12 +372,12 @@
 				{
 					"tick": 346,
 					"type": "activity",
-					"now": "cast:aroundTheWorld"
+					"now": "cast:around-the-world"
 				},
 				{
 					"tick": 363,
 					"type": "hit",
-					"ability": "aroundTheWorld",
+					"ability": "around-the-world",
 					"slot": "slot3",
 					"damage": 60,
 					"source": "local",
@@ -397,7 +397,7 @@
 					"tick": 363,
 					"type": "impact",
 					"hero": "local",
-					"ability": "aroundTheWorld",
+					"ability": "around-the-world",
 					"point": {
 						"x": -10,
 						"z": 0

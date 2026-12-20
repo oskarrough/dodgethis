@@ -4,8 +4,14 @@ import { DEFAULT_HERO, HEROES } from './heroes.js'
 import { abilityOf } from './ability.js'
 
 const titleCase = (word) => word[0].toUpperCase() + word.slice(1)
-// An ability id without a display name, as words: gloveSlap → Glove slap.
-const spaced = (id) => titleCase(id.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase())
+// An ability id without a display name, as words: glove-slap → Glove slap.
+const spaced = (id) =>
+	titleCase(
+		id
+			.replace(/[-_]/g, ' ')
+			.replace(/([a-z])([A-Z])/g, '$1 $2')
+			.toLowerCase(),
+	)
 // The versus table, and a dungeon's: there every enemy is a boss or a pack, so the party is
 // counted by what it dealt and healed, and the other team is empty.
 const versus = {

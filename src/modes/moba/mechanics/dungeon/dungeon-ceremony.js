@@ -11,7 +11,7 @@ import './dungeon-ceremony.css'
 
 const clamp = (n) => Math.max(0, Math.min(1, n))
 const active = (phase) => !['idle', 'ended', 'reset'].includes(phase)
-const encounterId = (id) => (['tinaja', 'botijo'].includes(id) ? 'tinajaBotijo' : id)
+const encounterId = (id) => (['tinaja', 'botijo'].includes(id) ? 'tinaja-botijo' : id)
 
 // Presentation only. Facts also reach guests, whose inherited encounter state does not step.
 // No timers, simulation writes, camera cuts or input locks. The ending clock carries Gnomon's fall
@@ -83,7 +83,7 @@ export function wardenCeremony(scene) {
 				id === 'espejo' ? shardGeometry : rubbleGeometry,
 				id === 'espejo'
 					? shardMaterial
-					: ['manos', 'tinajaBotijo', 'fornax'].includes(id)
+					: ['manos', 'tinaja-botijo', 'fornax'].includes(id)
 						? clayMaterial
 						: rubbleMaterial,
 			)

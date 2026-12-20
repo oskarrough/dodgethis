@@ -53,7 +53,7 @@ The [browser smoke](../scripts/verify-moba-playability.mjs) (`bun run verify:bro
 - `bun run play:headless --help` drives one match ([protocol](../src/modes/moba/agents.js)). Use a fresh session name. Detached sessions freeze between calls; reply to every `act <seat>` before time advances. For a one-off, use `bootMoba()` from [the harness](../tests/moba-harness.js), step with `h.step(60)` and call `h.dispose()` in `finally`.
 - `bun run refs [--new N]` prints contact sheets of Oskar’s private references. Read the sheets, not the originals.
 - `bun run sound:check [words]` prints numbers and [rule flags](sound.md#tooling), not an opinion by ear.
-- `bun run profile:dodgeball [preset] [seed]` measures physics and AI tick time. Alternate revisions on the same seeds and check outcomes. Collect work counts separately. `bun run shot <map> --fps` measures this GPU with vsync off. Plain agent-browser renders in software. See [performance](../DEBUGGING.md#measure-a-regression).
+- `bun run profile:dodgeball [preset] [seed]` measures physics and AI tick time. Alternate revisions on the same seeds and check outcomes. Collect work counts separately. `bun run shot <map> --fps` measures this GPU with vsync off. Plain agent-browser renders in software. See [performance](../debugging.md#measure-a-regression).
 
 ### Bot matches
 

@@ -220,7 +220,7 @@ const FIGHT = [
 	'loose.hit',
 	'toss.shot',
 	'toss.hit',
-	'gloveSlap.impact',
+	'glove-slap.impact',
 	'basic.shot',
 	'basic.hit',
 	'melee.hit',

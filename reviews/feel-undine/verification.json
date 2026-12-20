@@ -29,7 +29,7 @@
 		"simulationTicksPerFrame": 2,
 		"speedMultiplier": 1,
 		"coverage": [
-			"waterFlick hit",
+			"water-flick hit",
 			"balloon hit and Soak",
 			"balloon miss and drying puddle",
 			"sprinkler ally cast, full lifetime and expiry",

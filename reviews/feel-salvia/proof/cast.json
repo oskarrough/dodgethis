@@ -16,7 +16,7 @@
 	"steps": [
 		{
 			"step": "basic",
-			"ability": "tennisBall",
+			"ability": "tennis-ball",
 			"kind": "basic",
 			"aim": "enemy",
 			"ok": true,
@@ -69,7 +69,7 @@
 					"tick": 82,
 					"type": "cast",
 					"hero": "local",
-					"ability": "tennisBall",
+					"ability": "tennis-ball",
 					"slot": "primary",
 					"lock": 0.3,
 					"target": {
@@ -105,7 +105,7 @@
 				{
 					"tick": 111,
 					"type": "hit",
-					"ability": "tennisBall",
+					"ability": "tennis-ball",
 					"slot": "primary",
 					"damage": 70,
 					"source": "local",
@@ -342,7 +342,7 @@
 					"tick": 434,
 					"type": "projectile",
 					"hero": "try-1",
-					"ability": "tennisBall",
+					"ability": "tennis-ball",
 					"slot": "primary",
 					"point": {
 						"x": -2.5,
@@ -358,7 +358,7 @@
 				{
 					"tick": 448,
 					"type": "hit",
-					"ability": "tennisBall",
+					"ability": "tennis-ball",
 					"slot": "primary",
 					"damage": 0,
 					"source": "try-1",
@@ -372,7 +372,7 @@
 					"tick": 464,
 					"type": "projectile",
 					"hero": "try-1",
-					"ability": "tennisBall",
+					"ability": "tennis-ball",
 					"slot": "primary",
 					"point": {
 						"x": -2.5,
@@ -388,7 +388,7 @@
 				{
 					"tick": 478,
 					"type": "hit",
-					"ability": "tennisBall",
+					"ability": "tennis-ball",
 					"slot": "primary",
 					"damage": 0,
 					"source": "try-1",
@@ -402,7 +402,7 @@
 					"tick": 500,
 					"type": "projectile",
 					"hero": "try-1",
-					"ability": "tennisBall",
+					"ability": "tennis-ball",
 					"slot": "primary",
 					"point": {
 						"x": -2.5,
@@ -418,7 +418,7 @@
 				{
 					"tick": 514,
 					"type": "hit",
-					"ability": "tennisBall",
+					"ability": "tennis-ball",
 					"slot": "primary",
 					"damage": 160,
 					"source": "try-1",

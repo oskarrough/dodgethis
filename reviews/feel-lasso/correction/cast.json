@@ -130,7 +130,7 @@
 		},
 		{
 			"step": "slot3",
-			"ability": "aroundTheWorld",
+			"ability": "around-the-world",
 			"kind": "instant",
 			"aim": "enemy",
 			"ok": true,
@@ -140,7 +140,7 @@
 				"castLock": 0.3,
 				"phases": [
 					{
-						"now": "cast:aroundTheWorld",
+						"now": "cast:around-the-world",
 						"at": 0,
 						"seconds": 0.283
 					}
@@ -168,7 +168,7 @@
 					"tick": 249,
 					"type": "cast",
 					"hero": "local",
-					"ability": "aroundTheWorld",
+					"ability": "around-the-world",
 					"slot": "slot3",
 					"lock": 0.3,
 					"target": {
@@ -184,12 +184,12 @@
 				{
 					"tick": 249,
 					"type": "activity",
-					"now": "cast:aroundTheWorld"
+					"now": "cast:around-the-world"
 				},
 				{
 					"tick": 266,
 					"type": "hit",
-					"ability": "aroundTheWorld",
+					"ability": "around-the-world",
 					"slot": "slot3",
 					"damage": 60,
 					"source": "local",
@@ -209,7 +209,7 @@
 					"tick": 266,
 					"type": "impact",
 					"hero": "local",
-					"ability": "aroundTheWorld",
+					"ability": "around-the-world",
 					"point": {
 						"x": -10,
 						"z": 0
@@ -218,7 +218,7 @@
 				{
 					"tick": 266,
 					"type": "contact",
-					"ability": "aroundTheWorld",
+					"ability": "around-the-world",
 					"source": "local",
 					"point": {
 						"x": -10,
@@ -322,7 +322,7 @@
 		},
 		{
 			"step": "slot3:miss:gap=5",
-			"ability": "aroundTheWorld",
+			"ability": "around-the-world",
 			"kind": "instant",
 			"aim": "miss",
 			"ok": true,
@@ -332,7 +332,7 @@
 				"castLock": 0.3,
 				"phases": [
 					{
-						"now": "cast:aroundTheWorld",
+						"now": "cast:around-the-world",
 						"at": 0,
 						"seconds": 0.283
 					}
@@ -354,7 +354,7 @@
 					"tick": 409,
 					"type": "cast",
 					"hero": "local",
-					"ability": "aroundTheWorld",
+					"ability": "around-the-world",
 					"slot": "slot3",
 					"lock": 0.3,
 					"target": {
@@ -370,13 +370,13 @@
 				{
 					"tick": 409,
 					"type": "activity",
-					"now": "cast:aroundTheWorld"
+					"now": "cast:around-the-world"
 				},
 				{
 					"tick": 426,
 					"type": "impact",
 					"hero": "local",
-					"ability": "aroundTheWorld",
+					"ability": "around-the-world",
 					"point": {
 						"x": -10,
 						"z": 0
@@ -385,7 +385,7 @@
 				{
 					"tick": 426,
 					"type": "contact",
-					"ability": "aroundTheWorld",
+					"ability": "around-the-world",
 					"source": "local",
 					"point": {
 						"x": -10,

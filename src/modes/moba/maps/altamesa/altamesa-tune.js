@@ -42,7 +42,7 @@ export default {
 		muster: { wait: 30, follow: 4 },
 		encounters: [
 			{ id: 'manos', x: -26, z: 0, wing: 'gate' },
-			{ id: 'tinajaBotijo', x: -6, z: 0, wing: 'court' },
+			{ id: 'tinaja-botijo', x: -6, z: 0, wing: 'court' },
 			{ id: 'fornax', x: 4, z: -20, wing: 'shade' },
 			{ id: 'barquero', x: 24, z: -24, wing: 'shade' },
 			{ id: 'carillon', x: 4, z: 20, wing: 'sun' },

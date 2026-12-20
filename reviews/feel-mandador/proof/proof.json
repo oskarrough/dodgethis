@@ -38,7 +38,7 @@
 				"hero": [],
 				"foe": []
 			},
-			"facts": ["order", "cast:tennisBall", "activity", "projectile", "hit:tennisBall"],
+			"facts": ["order", "cast:tennis-ball", "activity", "projectile", "hit:tennis-ball"],
 			"frames": 45
 		},
 		{
@@ -147,10 +147,10 @@
 				}
 			],
 			"seen": {
-				"hero": ["tagOut.guard"],
+				"hero": ["tag-out.guard"],
 				"foe": []
 			},
-			"facts": ["cast:tagOut", "activity", "status", "contact:tagOut"],
+			"facts": ["cast:tag-out", "activity", "status", "contact:tag-out"],
 			"frames": 94
 		},
 		{
@@ -180,10 +180,10 @@
 				}
 			],
 			"seen": {
-				"hero": ["rallyRing.groundHaste"],
-				"foe": ["rallyRing.groundSlow"]
+				"hero": ["rally-ring.groundHaste"],
+				"foe": ["rally-ring.groundSlow"]
 			},
-			"facts": ["cast:rallyRing", "activity", "status", "order"],
+			"facts": ["cast:rally-ring", "activity", "status", "order"],
 			"frames": 112
 		},
 		{
@@ -210,24 +210,24 @@
 			],
 			"seen": {
 				"hero": [],
-				"foe": ["rallyRing.groundSlow"]
+				"foe": ["rally-ring.groundSlow"]
 			},
 			"facts": [
-				"projectile:tennisBall",
+				"projectile:tennis-ball",
 				"cast",
-				"hit:tennisBall",
+				"hit:tennis-ball",
 				"status",
 				"death",
 				"hit",
-				"cast:outThrow",
-				"projectile:outThrow",
-				"hit:outThrow"
+				"cast:out-throw",
+				"projectile:out-throw",
+				"hit:out-throw"
 			],
 			"respawnTicksBefore": 1593,
 			"respawnTicksAfter": 1473,
 			"frames": 50,
 			"debug": {
-				"cast": "outThrow",
+				"cast": "out-throw",
 				"cd": 1289,
 				"tick": 1111,
 				"respawn": 1593,

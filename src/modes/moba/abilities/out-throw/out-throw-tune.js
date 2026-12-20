@@ -30,6 +30,6 @@ export default {
 
 // The dimension of each number above that its name alone does not settle (src/modes/moba/tune-units.js).
 export const units = {
-	'outThrow.impact.spokes.from': 'm',
-	'outThrow.impact.spokes.inner': 'fraction',
+	'out-throw.impact.spokes.from': 'm',
+	'out-throw.impact.spokes.inner': 'fraction',
 }

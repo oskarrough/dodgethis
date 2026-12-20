@@ -7,7 +7,7 @@ const GLYPHS = {
 	manos: svg(
 		'<path class="tone" d="M8 44 V26 L12 24 V12 H17 V22 H20 V8 H25 V22 H28 V10 H33 V24 H36 V16 H41 V34 L34 44 Z"/>',
 	),
-	tinajaBotijo: svg(
+	'tinaja-botijo': svg(
 		'<path class="tone" d="M17 8 H31 V14 Q40 20 40 30 Q40 42 24 44 Q8 42 8 30 Q8 20 17 14 Z"/><path class="ink-line" d="M16 14 H32"/>',
 	),
 	fornax: svg(

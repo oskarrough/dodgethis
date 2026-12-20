@@ -43,7 +43,7 @@
 					<code>zone</code> (<code>casting.js:207</code>), and everything else falls through to a
 					<code>shot</code> (<code>casting.js:222</code>). Basics add
 					<code>melee</code> (<code>combat.js:127</code>) and
-					<code>homing</code> (<code>abilities/tennisBall/tennisBall.js:5</code>). Bots find their
+					<code>homing</code> (<code>abilities/tennis-ball/tennis-ball.js:5</code>). Bots find their
 					tools by kind too: first <code>shot</code>, <code>zone</code>, <code>dash</code>, catching
 					<code>stance</code> (<code>fight-bots.js:57-63</code>).
 				</li>
@@ -76,7 +76,7 @@
 					<code>cutouts</code> lists. And, in practice, direct writes to unit fields: Red light sets
 					<code>freezeUntil</code> (<code>abilities/redLight/redLight.js:20</code>), Tag out
 					cleanses by zeroing <code>stunUntil</code> and <code>slow</code>
-					(<code>abilities/tagOut/tagOut.js:58-59</code>), Swig pushes into
+					(<code>abilities/tag-out/tag-out.js:58-59</code>), Swig pushes into
 					<code>hero.shields</code> (<code>abilities/swig/swig.js:20</code>).
 				</li>
 				<li>
@@ -262,7 +262,7 @@
 						<td><code>feedback.js</code></td>
 						<td></td>
 						<td>silence <code>ambient</code> repayment hits</td>
-						<td><code>heal</code>, <code>tagOut</code>, <code>freeze</code> cases</td>
+						<td><code>heal</code>, <code>tag-out</code>, <code>freeze</code> cases</td>
 						<td>1 (periodic ticks), 3 (one contact fact)</td>
 					</tr>
 					<tr>
@@ -328,7 +328,7 @@
 						<td><code>scripts/bench/report.js</code></td>
 						<td></td>
 						<td></td>
-						<td>count heal, tagOut, freeze as hits</td>
+						<td>count heal, tag-out, freeze as hits</td>
 						<td>3</td>
 					</tr>
 					<tr>
@@ -937,7 +937,7 @@ bot: { priority: 30, act(ctx, slot) { … } } // Tag out: save a losing ally</co
 				</li>
 				<li>
 					<b>Contacts and folder presentation.</b> Landed (main at <code>rplrxmrnoppx</code>).
-					<code>heal</code>, <code>tagOut</code> and <code>freeze</code> facts become one
+					<code>heal</code>, <code>tag-out</code> and <code>freeze</code> facts become one
 					<code>contact</code>; Hook's and Brew's sounds and particles move from
 					<code>look.js</code> into their tune files, Pass's and Red light's
 					<code>feedback</code> into <code>juice</code>. Proof adds a headless dump of the sound

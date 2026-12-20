@@ -45,7 +45,7 @@ const page = patch(
 				const dx = friend.body.position.x - foe.body.position.x,
 					dz = friend.body.position.z - foe.body.position.z
 				sim.launchShot(foe, { x: dx, z: dz }, {
-					ability: 'tennisBall',
+					ability: 'tennis-ball',
 					slot: 'primary',
 					damage: v.damage,
 					speed: 16,

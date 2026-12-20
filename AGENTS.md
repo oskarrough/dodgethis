@@ -8,7 +8,7 @@ History belongs in version control and compatibility code, not in the vocabulary
 
 - `bun run where <word>` searches the [feature map](docs/feature-map.md). Use `ast-grep outline` or `grep -n` on big files, never `cat`.
 - Consult [build rules](docs/build-rules.md), [routes and previews](docs/verify.md), [MOBA design](docs/moba.md) or [roadmap](docs/roadmap.md) as needed. Use the matching skill: [map](.agents/skills/map/SKILL.md), [hero](.agents/skills/hero/SKILL.md), [ability feel](.agents/skills/ability-feel/SKILL.md).
-- Read [Game design](GAME_DESIGN.md) before designing, tuning or playtesting campaign levels, creatures or movement. Call them levels, not courts.
+- Read [Game design](game-design.md) before designing, tuning or playtesting campaign levels, creatures or movement. Call them levels, not courts.
 - Read [World](docs/world.md) before drawing, writing, naming or composing. Use the [art skill](.agents/skills/art/SKILL.md) for every image. Keep private references out of the repo. Never ship generated concepts without Oskar's review. Make music in [Jukebox](https://jukebox.0sk.ar); never build music tools here.
 
 ## Shared checkout

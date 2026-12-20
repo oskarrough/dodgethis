@@ -11,7 +11,7 @@ const ticks = (s) => Math.max(1, Math.round(s / STEP))
 // unless it falls first. A wipe resets both. Won when both lie dead.
 export function createTinajaBotijo(args) {
 	const { heroes, spot, systems } = args
-	const g = () => tune.encounters.tinajaBotijo
+	const g = () => tune.encounters['tinaja-botijo']
 	const twin = (id, name, side) =>
 		createBossPull({
 			...args,

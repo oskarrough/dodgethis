@@ -118,7 +118,7 @@ export const uses = {
 	matchOver: use('Progress', 'The match ends', 'matchOver'),
 
 	...Object.fromEntries(
-		['manos', 'tinajaBotijo', 'carillon', 'espejo', 'fornax', 'barquero', 'gnomon'].flatMap((id) =>
+		['manos', 'tinaja-botijo', 'carillon', 'espejo', 'fornax', 'barquero', 'gnomon'].flatMap((id) =>
 			['arrival', 'fall'].map((moment) => [
 				`warden.${id}.${moment}`,
 				{ source: `Warden ${id}`, about: `${id} ${moment} card`, bus: 'world' },
