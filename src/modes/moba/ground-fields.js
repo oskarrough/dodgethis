@@ -23,6 +23,12 @@ export function createGroundFields(ctx) {
 			next: ctx.t,
 			members: new Map(),
 		}
+		// An ability's ground entries never change, so sort this field's by side once.
+		const entries = ability.groundEffects.filter((entry) => entry.action === action)
+		field.sides = {
+			allies: entries.filter((entry) => entry.side === 'allies'),
+			enemies: entries.filter((entry) => entry.side === 'enemies'),
+		}
 		field.view = {
 			id: field.id,
 			ability: ability.id,
@@ -70,11 +76,7 @@ export function createGroundFields(ctx) {
 					stats[action.radius] + (unit.body.radius ?? 0)
 				)
 					continue
-				const side = unit.team === actor.team ? 'allies' : 'enemies'
-				inside.set(
-					unit,
-					ability.groundEffects.filter((entry) => entry.action === action && entry.side === side),
-				)
+				inside.set(unit, field.sides[unit.team === actor.team ? 'allies' : 'enemies'])
 			}
 		for (const [unit, entries] of members)
 			if (!inside.has(unit)) {
@@ -91,10 +93,12 @@ export function createGroundFields(ctx) {
 		for (const [unit, entries] of inside) {
 			const entering = !members.has(unit)
 			members.set(unit, entries)
-			if (unit.dead) continue
+			// Between pulses only a newcomer can be due an effect, and only one held while inside.
+			if (unit.dead || (!pulse && !entering)) continue
 			const effects = entries
 				.filter(({ record }) => pulse || (entering && record.while === 'inside'))
 				.map(({ record, key }) => ({ ...record, key: record.key ?? key }))
+			if (!effects.length) continue
 			const resolved = resolveEffects(ability, effects, actor.level)
 			for (const effect of resolved.filter((effect) => STATUS_EFFECT_REFS[effect.effect])) {
 				const { key, ...options } = statusPayload(ability, effect)
