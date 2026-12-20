@@ -1,7 +1,9 @@
-// Shared by every page: the game's back tile (src/core/corner-nav.js, styled as in index.html)
-// and click any picture to see it large (← → browse, Esc or a click outside closes). A review
-// goes back to Reviews; Reviews and Studio's tools go back to Studio. The tile fills a page's own
-// `[data-back]` slot, else leads its first heading, so a page keeps one header.
+// Shared by every page: the game's back tile (src/core/corner-nav.js, styled as in index.html),
+// Studio's section tabs (/studio/nav.js) beside it, and click any picture to see it large (← →
+// browse, Esc or a click outside closes). A review goes back to Reviews; Reviews and Studio's tools
+// go back to Studio. Tile and tabs fill a page's own `[data-back]` slot, else join a full-height
+// tool's header bar ahead of its first heading, else lead the page in a row of their own, so a page keeps one
+// header. On a long page, once they scroll away, a folded section tile waits in the top corner.
 {
 	const review =
 		location.pathname.startsWith('/reviews/') &&
@@ -14,23 +16,44 @@
 		'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5m6-7-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 	const slot = document.querySelector('[data-back]')
 	const heading = document.querySelector('h1')
+	let row = null
 	if (slot) slot.replaceWith(back)
-	else if (heading) {
+	// A full-height tool (body.app) has no room for another row, so they join its header bar.
+	else if (
+		document.body.classList.contains('app') &&
+		heading &&
+		getComputedStyle(heading.parentElement).display.includes('flex')
+	) {
 		back.classList.add('inline')
-		// In a flex header row the tile is one more item; otherwise it leads the heading's own line.
-		if (getComputedStyle(heading.parentElement).display.includes('flex')) heading.before(back)
-		else {
-			heading.classList.add('has-back')
-			heading.prepend(back)
-		}
-	} else document.body.prepend(back)
+		heading.before(back)
+	} else {
+		row = document.createElement('div')
+		row.className = 'page-top'
+		back.classList.add('inline')
+		row.append(back)
+		document.body.prepend(row)
+	}
+	import('/studio/nav.js').then(({ studioNav }) => {
+		const nav = studioNav()
+		if (row) row.append(nav)
+		else back.after(nav)
+		// The corner tile shows only once the tabs have scrolled out of sight.
+		const corner = studioNav(undefined, { float: true })
+		corner.classList.add('float')
+		corner.hidden = true
+		document.body.append(corner)
+		new IntersectionObserver(([entry]) => {
+			corner.hidden = entry.isIntersecting
+		}).observe(nav)
+	})
 }
 document.head.insertAdjacentHTML(
 	'beforeend',
 	`<style>
 .page-back{--corner-size:clamp(40px,3.2vw,52px);position:relative;isolation:isolate;display:grid;place-items:center;flex:none;width:var(--corner-size);height:var(--corner-size);margin:0 0 12px;color:#26445f!important;rotate:1deg;background:no-repeat 100% 100%/100% 100% url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='16.0,20 100.0,14 99.0,100 14.0,98'/></svg>");transition:transform .14s cubic-bezier(.2,1.9,.45,1)}
 .page-back.inline{margin:0}
-.has-back{display:flex;align-items:center;gap:.45em}
+.page-top{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;margin:0 0 18px}
+.page-top .studio-nav-tab,.page-back+.studio-nav .studio-nav-tab{min-height:36px;font-size:15px}
 .page-back::before,.page-back::after{content:'';position:absolute;inset:0 5px 5px 0;pointer-events:none;background:no-repeat 0 0/100% 100%}
 .page-back::before{z-index:-1;background-color:#fbf0d9;clip-path:polygon(4% 5%,55% 8%,97% 3%,94% 50%,98% 95%,45% 92%,3% 97%,7% 44%)}
 .page-back::after{background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='4,5 55,8 97,3 94,50 98,95 45,92 3,97 7,44'/><path vector-effect='non-scaling-stroke' d='M3 97 0.5 99.5'/></svg>")}

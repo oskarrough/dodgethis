@@ -5,6 +5,22 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>Interface · DodgeThis</title>
 		<link rel="icon" href="data:," />
+		<link
+			rel="preload"
+			href="/fonts/redaction-50-bold.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin
+		/>
+		<link
+			rel="preload"
+			href="/fonts/redaction-35-bold.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin
+		/>
+		<script type="module" src="./shell.js"></script>
+		<link rel="stylesheet" href="./guide.css" />
 		<script type="module" src="./guide.js"></script>
 	</head>
 	<body class="guide">
@@ -98,12 +114,10 @@
 				<figure>
 					<div class="sample moba-front front-home">
 						<div class="front-chrome">
-							<div class="front-tools">
-								<button>Freeplay</button><button>Editor</button><button>Studio</button>
-							</div>
+							<div class="front-aside"><button>Other games</button><button>Studio</button></div>
 						</div>
 					</div>
-					<figcaption>Home <span>Tools</span></figcaption>
+					<figcaption>Home <span>Quiet row</span></figcaption>
 				</figure>
 				<figure>
 					<div class="sample jars-editor">
@@ -243,7 +257,7 @@
 					<div class="sample sky">
 						<section class="jars-inscription" data-action="Retry">
 							<h1>8.4 s</h1>
-							<span aria-hidden="true">→</span><button><b>R</b>etry</button>
+							<button data-key="R"><span>Retry</span></button>
 						</section>
 					</div>
 					<figcaption>Campaign <span>Retry</span></figcaption>
@@ -251,22 +265,22 @@
 				<figure>
 					<div class="sample sky">
 						<div class="actions">
-							<button class="court-action selected">
-								<span class="label">Again</span><span class="key-cap">R</span>
+							<button class="court-action result-action selected" data-key="R">
+								<span class="label">Play again</span>
 							</button>
 						</div>
 					</div>
-					<figcaption>MOBA <span>Again</span></figcaption>
+					<figcaption>MOBA <span>Play again</span></figcaption>
 				</figure>
 				<figure>
 					<div class="sample sky">
 						<div class="actions">
-							<button class="court-action selected">
-								<span class="label">Rematch</span><span class="key-cap">Enter</span>
+							<button class="court-action result-action selected" data-key="R">
+								<span class="label">Play again</span>
 							</button>
 						</div>
 					</div>
-					<figcaption>Dodgeball <span>Rematch</span></figcaption>
+					<figcaption>Dodgeball <span>Play again</span></figcaption>
 				</figure>
 			</section>
 			<section class="row" id="hud">

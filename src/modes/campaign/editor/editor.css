@@ -34,13 +34,35 @@
 	z-index: -1;
 	border-image: url('/splash/paper.webp') 64 fill / 22px / 0 stretch;
 }
-.jars-editor :is(header, footer, .je-actions, .je-zoom, .je-transfer) {
+.jars-editor :is(header, footer, .je-actions, .je-zoom, .je-transfer, .je-play) {
 	display: flex;
 	align-items: center;
 	gap: 12px;
 }
 .jars-editor header {
 	grid-area: head;
+	flex-wrap: wrap;
+}
+.je-navigation {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-basis: 100%;
+}
+.je-level {
+	padding: 6px;
+	color: inherit;
+	background: var(--ui-paper);
+	border: var(--line-thin) solid currentColor;
+	border-radius: var(--edge);
+	font: 1.25em var(--action-font);
+	cursor: pointer;
+}
+header .je-level + .je-title {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 8em;
 }
 .jars-editor .corner-nav {
 	position: static;
@@ -347,6 +369,17 @@
 		gap: 12px;
 	}
 }
+@media (max-width: 740px) {
+	.je-navigation {
+		gap: 6px;
+	}
+	.je-level {
+		font-size: 1em;
+	}
+	.jars-editor .je-play {
+		margin-left: auto;
+	}
+}
 @media (max-width: 740px) and (orientation: portrait) {
 	.jars-editor {
 		width: 100vw;
@@ -354,7 +387,7 @@
 		grid-template: 'head' auto 'plan' minmax(230px, 1fr) 'time' auto 'side' auto / minmax(0, 1fr);
 		font-size: 15px;
 	}
-	.jars-editor :is(header, footer, .je-zoom) {
+	.jars-editor :is(header, footer, .je-zoom, .je-play) {
 		gap: 6px;
 	}
 	.jars-editor button:where(:not(.back-button)),

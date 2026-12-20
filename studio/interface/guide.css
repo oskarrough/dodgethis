@@ -1,3 +1,11 @@
+@import '../../src/core/volume.css';
+@import '../../src/home/home.css';
+@import '../../src/modes/campaign/hud.css';
+@import '../../src/modes/campaign/editor/editor.css';
+@import '../../src/modes/moba/menu.css';
+@import '../../src/modes/moba/lobby-heroes.css';
+@import '../../src/modes/moba/portal-lobby.css';
+
 /* The guide supplies the grid and the ground. The controls keep their own ink. */
 body.guide {
 	--rule: color-mix(in srgb, var(--ui-text) 28%, transparent);
@@ -30,7 +38,7 @@ body.guide {
 }
 .mast h1 {
 	margin: 0;
-	font: 400 clamp(min(12vw, 46px), 5vw, 78px)/1 var(--title-font);
+	font: 400 clamp(min(10.5vw, 46px), 5vw, 78px)/1 var(--title-font);
 	letter-spacing: -0.035em;
 }
 .mast h1 span {

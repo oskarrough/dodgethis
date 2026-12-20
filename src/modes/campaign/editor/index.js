@@ -1,3 +1,4 @@
+import { creatureStamp } from '../stamps.js'
 import { createCornerNav } from '../../../core/corner-nav.js'
 import { keyCapHtml } from '../../../core/keycap.js'
 import { pieceNames, placePieces } from '../courts/pieces.js'
@@ -5,6 +6,7 @@ import { hasCourtyard, wallFinish } from '../courts/courtyard.js'
 import { createHerons, rift } from '../creatures/heron.js'
 import { findArrival, fitsArchitecture, footprint as presetRadius, walkers } from '../sim.js'
 import T from '../tune.js'
+import { heltborgLevel, levelName } from '../progress.js'
 import { clayColors } from '../courts/light.js'
 import { clayWorld, loadBearing } from '../courts/architecture.js'
 import './editor.css'
@@ -382,24 +384,10 @@ function stamp(kind) {
 		return '<path d="M-1-.46H1V.58H-1Z" fill="#958599"/><path fill="#d3c6d1" d="M-1-.62H1V.29H-1ZM-.15-.62V.29"/>'
 	if (kind === 'spawn')
 		return `<circle r=".69" fill="var(--ui-cream)"/><path fill="#73a999" d="M-.55.22L-.53-.26 0-.53 .56-.25 .55.2 0 .51Z"/><path d="M-.29-.75L0-1.11 .29-.75Z"/><path fill="#d37d57" d="M.3.16L.64-.24 .92-.16 .98.33 .69.61Z"/>`
-	if (kind === 'snapper')
-		return `<path fill="#86ab58" d="M0-.7Q-.95-1.25 0-.98Q.8-1.19 0-.7Z"/><circle r=".92" fill="#ed662d"/><path fill="var(--ui-cream)" d="M-.86-.19Q0-.42.86-.19Q.79 1.15-.68.48Z"/><path fill="none" d="M-.8.1H.8M-.4-.26V.57M0-.3V.63M.4-.26V.55M-.56-.56L-.16-.45M.56-.56L.16-.45"/>`
-	if (walkers[kind])
-		return `<circle r="1" fill="var(--ui-cream)"><title>${kinds[kind].name}</title></circle>`
-	if (kind === 'small')
-		return `<g transform="scale(.05)" stroke-linejoin="round" stroke-width="2.2">
-			<path fill="#ef914c" d="M-12 0Q-26-10-21 7L-14 9M12 0Q26-10 21 7L14 9"/>
-			<path fill="#f9d94c" d="M-16-5L-20-13-11-12-7-16-5-21 0-17 8-15 16-18 15-8Q22 6 10 14L9 19 3 16Q-5 18-11 13L-16 14-15 8Q-19 1-16-5Z"/>
-			<path fill="#fff2bd" stroke="none" d="M-13 6Q0 0 14 6Q1 24-13 6Z"/>
-			<path fill="var(--ui-cream)" d="M-12-6L-2-2Q-8 7-12-6ZM12-6L2-2Q8 7 12-6Z"/>
-			<path fill="none" stroke-linecap="round" stroke-width="3" d="M-12-6L-2-2M12-6L2-2M-4 9Q0 4 4 9"/>
-		</g>`
-	const tall = kind === 'tall'
-	return `<g fill="#d77b52" stroke-linejoin="round">
-		${tall ? '<path fill="none" stroke-width=".16" d="M.32-.55Q1.18-.6.48.32"/><path d="M-.3-.82H.3L.53-.1 .5.54 .31.93H-.31L-.52.54-.55-.1Z"/>' : '<path d="M-.51-.57H.51L.87-.22 .95.22 .78.62 .47.86H-.47L-.78.62-.95.22-.87-.22Z"/>'}
-		<ellipse cy="${tall ? '-.82' : '-.61'}" rx="${tall ? '.34' : '.57'}" ry=".2" fill="currentColor" stroke="#ffe0a6" stroke-width=".12"/>
-		<path stroke-width=".13" d="M-.36-.06L0 .03 .36-.06"/><path stroke="white" stroke-width=".13" d="M-.25.13h.12M.13.13h.12"/>
-		<path fill="none" stroke="#f9b37c" d="M-.31.52L0 .65 .31.52"/></g>`
+	return (
+		creatureStamp(kind) ??
+		`<circle r="1" fill="var(--ui-cream)"><title>${kinds[kind]?.name ?? kind}</title></circle>`
+	)
 }
 
 function block(p, fixed, fill = '#c6bccb') {
@@ -442,19 +430,27 @@ function floorPlan(architecture, y) {
 		)
 		.join('')
 	const ink = `<path d="${paving}" fill="var(--ui-paper)"/><path d="${paving}" fill="url(#jar-grid)"/>${stairs}<path d="${blocks}" fill="#af9081"/><path d="${blocks}" fill="url(#jar-hatch)"/>`
-	const visible = [...supports, ...steps, ...walls]
+	return { ink, ...planBounds([...supports, ...steps, ...walls]) }
+}
+
+// The numbered levels can lie well away from Freeplay's centre.
+function planBounds(visible) {
 	function extent(axis, half) {
-		const lo = Math.min(...visible.map((o) => o[axis] - o[half])),
-			hi = Math.max(...visible.map((o) => o[axis] + o[half]))
+		const lo = Math.min(...visible.map((o) => o[axis] - (o.r ?? o[half]))),
+			hi = Math.max(...visible.map((o) => o[axis] + (o.r ?? o[half])))
 		return [(lo + hi) / 2, (hi - lo) / 2 + 2]
 	}
 	const [cx, x] = extent('x', 'halfX'),
 		[cz, z] = extent('z', 'halfZ')
-	return { ink, cx, cz, x, z }
+	return { cx, cz, x, z }
 }
 
 // Only the editor reopens these drafts. Starting a campaign court still uses its authored layout.
 const drafts = new Map()
+function warnOnExit(event) {
+	event.preventDefault()
+	event.returnValue = true
+}
 
 export function openEditor({
 	bounds,
@@ -463,7 +459,9 @@ export function openEditor({
 	encounter: layout,
 	obstacles,
 	onPlay,
-	onHome,
+	onBack,
+	onSwitch,
+	mountNav,
 	preview,
 	architecture,
 	world: worldFor,
@@ -473,16 +471,27 @@ export function openEditor({
 	const authored = architecture
 	const cut = (d) => (authored && worldFor ? worldFor(d).architecture : authored)
 	const draftSlot = drafts.has(draftKey) ? draftKey : level
+	const storageKey = `dodgethis.editor.${draftSlot}`
+	if (mountNav && !drafts.has(draftSlot)) {
+		try {
+			const saved = sessionStorage.getItem(storageKey)
+			if (saved) drafts.set(draftSlot, readDraft(saved, obstacles, architecture, bounds, cut))
+		} catch {
+			// Storage may be disabled, or a previous draft no longer fits the level.
+		}
+	}
 	const encounter = drafts.get(draftSlot) ?? layout
 	const courtyard = hasCourtyard(level)
 	const root = document.createElement('dialog')
 	root.className = 'jars-editor'
 	root.setAttribute('aria-label', 'Encounter editor')
 	root.innerHTML = `
-		<header><label class="je-title"><input aria-label="Encounter title" spellcheck="false"></label>
-			<button data-act="undo" disabled aria-keyshortcuts="Control+Z Meta+Z" title="Undo (Ctrl/⌘ Z)">Undo</button>
+		<header>
+			<select class="je-level" aria-label="Level"></select>
+			<label class="je-title">Title<input aria-label="Encounter title" spellcheck="false"></label>
+			<div class="je-play"><button data-act="undo" disabled aria-keyshortcuts="Control+Z Meta+Z" title="Undo (Ctrl/⌘ Z)">Undo</button>
 			<button data-act="redo" disabled aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" title="Redo (Ctrl/⌘ Shift Z or Ctrl Y)">Redo</button>
-			<button data-act="play">Play ${keyCapHtml('E')}</button></header>
+			<button data-act="play">Play ${keyCapHtml('E')}</button></div></header>
 		<div class="je-map">
 			<svg class="je-plan" aria-label="Court plan" tabindex="0">
 				<defs>
@@ -511,12 +520,24 @@ export function openEditor({
 		<dialog class="je-json"><label>Encounter JSON<textarea rows="10" spellcheck="false"></textarea></label><p role="alert"></p><button data-act="close">Cancel</button> <button data-act="import">Load</button></dialog>`
 	const find = (selector) => root.querySelector(selector)
 	const header = find('header')
-	const label = onHome ? 'Back to home' : 'Back to court'
+	const label = mountNav ? 'Back to Levels' : onBack ? 'Back to home' : 'Back to court'
 	const nav = createCornerNav(header, { label })
 	nav.el.replaceChildren(nav.back)
 	nav.back.dataset.act = 'back'
 	nav.back.title = label
-	header.prepend(nav.el)
+	let removeNav
+	if (mountNav) {
+		const row = document.createElement('div')
+		row.className = 'je-navigation'
+		row.append(nav.el)
+		header.prepend(row)
+		removeNav = mountNav(row)
+	} else header.prepend(nav.el)
+	const picker = find('.je-level')
+	for (let n = 1; n <= heltborgLevel; n++) picker.add(new Option(levelName(n), n))
+	picker.add(new Option(levelName(0), 0))
+	picker.value = level
+	picker.onchange = () => onSwitch(Number(picker.value))
 	const board = find('.je-plan')
 	const title = find('.je-title input')
 	const clock = find('input[type=range]')
@@ -578,7 +599,7 @@ export function openEditor({
 			find('.je-floors select').value = floor
 			find('[data-act=down]').disabled = floor === architecture.floors[0]
 			find('[data-act=up]').disabled = floor === architecture.floors.at(-1)
-		}
+		} else if (level) slice = planBounds(pieces(draft).map(footprint))
 		cx = slice?.cx ?? -6
 		cz = slice?.cz ?? 0
 		zoom = 1
@@ -590,7 +611,7 @@ export function openEditor({
 		if (!w || !h) return
 		let x = slice?.x ?? 12,
 			z = slice?.z ?? 12.5
-		if (!architecture)
+		if (!slice)
 			for (const p of pieces(draft).map(footprint)) {
 				x = Math.max(x, Math.abs(p.x + 6) + (p.r ?? p.halfX) + 1)
 				z = Math.max(z, Math.abs(p.z) + (p.r ?? p.halfZ) + 1)
@@ -897,6 +918,16 @@ export function openEditor({
 				: 'Seconds after each enemy appears.'
 		}
 	}
+	// Switching levels stays in this document. The other Studio pages and reloads
+	// leave it, so also keep the last committed version for the life of this tab.
+	function saveDraft() {
+		if (!mountNav) return
+		try {
+			sessionStorage.setItem(storageKey, json(draft))
+		} catch {
+			window.addEventListener('beforeunload', warnOnExit)
+		}
+	}
 	function refresh(keepFields = false) {
 		tool = drag = ghost = null
 		const recut = cut(draft)
@@ -917,6 +948,7 @@ export function openEditor({
 		history.push({ draft, floor, selected })
 		draft = next
 		selected = focus
+		saveDraft()
 		refresh(keepFields)
 	}
 	function recall(from, to) {
@@ -927,6 +959,7 @@ export function openEditor({
 		draft = previous.draft
 		floor = previous.floor
 		selected = previous.selected
+		saveDraft()
 		refresh()
 		if (changed) fit()
 		board.focus()
@@ -1182,7 +1215,7 @@ export function openEditor({
 	const actions = {
 		back() {
 			board.focus() // Commit a title or number still being typed.
-			if (onHome) return onHome()
+			if (onBack) return onBack()
 			play(true)
 		},
 		up: () => changeFloor(architecture.floors.indexOf(floor) + 1),
@@ -1237,6 +1270,10 @@ export function openEditor({
 		actions.back()
 	}
 	function key(e) {
+		if (e.key === 'Escape' && find('.je-navigation details[open]')) {
+			e.preventDefault() // Let the menu close without also cancelling the editor dialog.
+			return
+		}
 		e.stopPropagation()
 		if (e.key === 'Escape' && e.repeat) return e.preventDefault()
 		if (panel.open || e.isComposing || drag) return
@@ -1273,6 +1310,9 @@ export function openEditor({
 		if (button?.disabled && action === 'delete') say(button.title)
 		else button?.click()
 	}
+	// Reload needn't blur the active field. Finish the edit before the tab leaves.
+	const finishField = () => board.focus()
+	if (mountNav) window.addEventListener('pagehide', finishField)
 	document.body.append(root)
 	root.showModal()
 	board.focus()
@@ -1283,6 +1323,8 @@ export function openEditor({
 	observer.observe(board)
 	return () => {
 		if (history.length) drafts.set(draftSlot, draft)
+		removeNav?.()
+		window.removeEventListener('pagehide', finishField)
 		window.removeEventListener('keydown', key, true)
 		observer.disconnect()
 		clearTimeout(timer)

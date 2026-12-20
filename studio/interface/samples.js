@@ -1,9 +1,11 @@
 // Interface and Type show the same match without mounting the game's input or audio.
 import { createScoreboard } from '../../src/modes/dodgeball/scoreboard.js'
 import { keyCapHtml } from '../../src/core/keycap.js'
-import { presetKeys } from '../../src/core/intents.js'
-import { HEROES } from '../../src/modes/moba/heroes.js'
+import data from '../../runs/studio-kit.json?raw'
 import '../../src/modes/moba/hud.css'
+
+const kit = JSON.parse(data)
+export const bars = kit.bars
 
 export function scoreSample(node) {
 	createScoreboard(node, { updateScore() {} }).render({
@@ -25,19 +27,18 @@ export function matchSample(node) {
 		</div>`
 	// The two faces and the kit are drawn from the hero definitions, without a match.
 	node.querySelector('.mine .moba-dots').innerHTML =
-		`<i class="you"><span class="moba-mate-face">${HEROES.ibis.icon}</span><span class="moba-mate-hp" style="--f:.72"></span></i>`
+		`<i class="you"><span class="moba-mate-face">${kit.ibis}</span><span class="moba-mate-hp" style="--f:.72"></span></i>`
 	node.querySelector('.theirs .moba-dots').innerHTML =
-		`<i><span class="moba-mate-face">${HEROES.kappa.icon}</span></i>`
+		`<i><span class="moba-mate-face">${kit.kappa}</span></i>`
 }
 
 export function kitSample(row, bind) {
-	const keys = presetKeys('moba')
-	for (const [i, ability] of Object.values(HEROES.ibis.abilities).slice(0, 3).entries()) {
+	for (const [i, ability] of kit.abilities.entries()) {
 		const tile = document.createElement('button')
 		tile.className = 'moba-slot'
 		tile.setAttribute('aria-label', ability.id)
-		tile.innerHTML = `<span class="icon">${ability.icon}</span><span class="sweep"></span>${keyCapHtml(keys[i])}<span class="left"></span>`
-		bind(tile, ability, keys[i], i)
+		tile.innerHTML = `<span class="icon">${ability.icon}</span><span class="sweep"></span>${keyCapHtml(ability.key)}<span class="left"></span>`
+		bind(tile, ability, ability.key, i)
 		row.append(tile)
 	}
 }

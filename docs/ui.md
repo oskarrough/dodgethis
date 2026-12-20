@@ -23,7 +23,9 @@ Back undoes one thing at a time. Escape cancels a drag or closes a panel before 
 
 ## Buttons
 
-Play, Resume and Rematch take the campaign’s cream lettering and gold arrow (`.court-action`). On paper, print the other choices in navy and brush a wash under the selection (`.ink-action`). The ability keys and the corner tools share one cut-paper tile. The ink edge stays put while the cooldown sweeps across the face. The [guide](../studio/interface/index.html) shows the same controls the player gets, with no second set of styles to choose from.
+Play and Resume take the campaign’s cream lettering and gold arrow (`.court-action`). Result actions keep the lettering but drop the arrow. Say Retry for another attempt at something you failed, and Play again for another full match or a level or run you already cleared. Next round, Replay round and Back to lobby stay as they are; call the same action by the same name everywhere. On paper, print the other choices in navy and brush a wash under the selection (`.ink-action`). The ability keys and the corner tools share one cut-paper tile. The ink edge stays put while the cooldown sweeps across the face. The [guide](../studio/interface/index.html) shows the same controls the player gets, with no second set of styles to choose from.
+
+Show a shortcut in a small [keycap](../src/core/keycap.js) beside the label. Never pick out a letter in the word.
 
 ## Time machine
 

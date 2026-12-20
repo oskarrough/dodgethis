@@ -118,20 +118,31 @@ try {
 		return setup
 	})
 
-	const ensureMesa = lazy(async () => {
-		const [map, { prepareMesa }] = await Promise.all([ensureMap(), import('./campaign-terrain.js')])
-		return () => prepareMesa(map)
-	})
+	// Campaign can already be loaded when a later Studio link opens an editor.
+	function mountEditorNav(row) {
+		let nav
+		import('../studio/nav.js')
+			.then(({ studioNav }) => {
+				if (!row.isConnected) return
+				nav = studioNav('levels')
+				row.append(nav)
+			})
+			.catch(reportBootError)
+		return () => nav?.dispose()
+	}
 	const ensureCampaign = lazy(async () => {
-		const [prepareMesa, { campaignMode }] = await Promise.all([
-			ensureMesa(),
+		const [, { prepareMesa }, { campaignMode }] = await Promise.all([
+			app.loadStage(),
+			import('./campaign-terrain.js'),
 			import('./modes/campaign/index.js'),
 		])
-		app.use((scope) => campaignMode(scope, prepareMesa))
+		app.use((scope) => campaignMode(scope, () => prepareMesa(mapHandle), mountEditorNav))
 	})
 	const ensureStudio = lazy(async () => {
-		const [prepareMesa, { studio }] = await Promise.all([ensureMesa(), import('./studio/index.js')])
-		app.use((scope) => studio(scope, prepareMesa))
+		// Fetch the roster alongside WebGL. Studio handles a failed import with its retry button.
+		import('./studio/subjects.js').catch(() => {})
+		const [, { studio }] = await Promise.all([app.loadStage(), import('./studio/index.js')])
+		app.use((scope) => studio(scope, mapHandle))
 	})
 
 	const ensureOnline = lazy(async ({ join = null, open = false } = {}) => {

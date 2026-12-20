@@ -113,7 +113,7 @@ export function collectModFiles() {
 	}
 }
 
-if (import.meta.main)
+if (import.meta.main) {
 	for (const [path, contents] of Object.entries(collectModFiles())) {
 		const file = join(MOBA, path)
 		if (existsSync(file) && readFileSync(file, 'utf8') === contents) continue
@@ -121,3 +121,6 @@ if (import.meta.main)
 		writeFileSync(file, contents)
 		console.log(`wrote src/modes/moba/${path}`)
 	}
+	const { collectInterface } = await import('./collect-interface.js')
+	collectInterface()
+}

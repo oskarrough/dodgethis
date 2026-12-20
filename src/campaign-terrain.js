@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { floorOutline } from './modes/moba/lobby-floor.js'
-import { buildMap } from './modes/moba/map.js'
-import { mapLayout, matchRecipe } from './modes/moba/maps/all-maps.js'
+import { buildGround } from './modes/moba/map-ground.js'
+import altamesa from './modes/moba/maps/altamesa/altamesa.js'
+import * as views from './modes/moba/maps/altamesa/altamesa-view.js'
 import { tune } from './modes/moba/tune.js'
 import { sweepObstacles } from './modes/moba/obstacles.js'
 import { look } from './modes/moba/look.js'
@@ -50,7 +51,7 @@ function createMesaTerrain(scene) {
 	const group = new THREE.Group()
 	group.name = 'altamesa-terrain'
 	scene.add(group)
-	const unbuild = buildMap(group, null, null, 'altamesa')
+	const unbuild = buildGround(group, altamesa, views, 'altamesa')
 	let disposed = false
 	return {
 		group,
@@ -74,10 +75,10 @@ export function prepareMesa(map) {
 	return {
 		navigation: { sweepObstacles, createPathPlanner, bounds: tune.altamesa },
 		glow: look.glow,
-		palette: () => matchRecipe('altamesa').palette,
+		palette: altamesa.palette,
 		buildTerrain: createMesaTerrain,
 		ground() {
-			const layout = mapLayout('altamesa')
+			const layout = altamesa.layout()
 			return { onFloor: mesaFloor(layout.bounds), obstacles: mesaObstacles(layout) }
 		},
 	}

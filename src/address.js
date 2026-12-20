@@ -45,10 +45,9 @@ export function addressFor({ mode, screen, others, setup, room, level, editing }
 		else {
 			if (level === undefined) keep(['level', 'tower'])
 			else if (level) url.searchParams.set('level', String(level))
-			if (editing) {
-				url.searchParams.set('editor', '')
-				keep(['from']) // from=studio: the editor's back arrow returns to Studio
-			}
+			if (editing) url.searchParams.set('editor', '')
+			// Playtesting and returning with E still belong to Studio.
+			if (editing || from.searchParams.get('from') === 'studio') keep(['from'])
 			keep(['lens', 'biome', 'range'])
 		}
 	} else if (mode === 'dodgeball') {

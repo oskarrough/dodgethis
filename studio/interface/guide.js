@@ -2,26 +2,15 @@ import { chrome } from './shell.js'
 import { keyCapHtml } from '../../src/core/keycap.js'
 import { scoreSample, matchSample, kitSample } from './samples.js'
 import { tune } from '../../src/modes/moba/front/tune.js'
-import { cardHtml, clockCard } from '../../src/modes/moba/tooltip.js'
+import data from '../../runs/studio-guide.json?raw'
 import { applyTiles, tileHtml, bonusPaper, cardLayers } from '../../src/home/tiles.js'
 import { briefs } from '../../src/home/briefs.js'
 import { woodcut } from '../../src/home/woodcut.js'
-import { mapLayout, maps, playableMaps } from '../../src/modes/moba/maps/all-maps.js'
-import { createTalentsView } from '../../src/modes/moba/talents-view.js'
-import { rowLevel, openRow } from '../../src/modes/moba/talents.js'
-import { listedHeroes } from '../../src/modes/moba/heroes.js'
-import '../../src/core/volume.css'
-import '../../src/home/home.css'
-import '../../src/modes/campaign/hud.css'
-import '../../src/modes/campaign/editor/editor.css'
-import '../../src/modes/moba/hud.css'
-import '../../src/modes/moba/menu.css'
-import '../../src/modes/moba/lobby-heroes.css'
-import '../../src/modes/moba/portal-lobby.css'
-import './guide.css'
+import { createTalentPanel } from '../../src/modes/moba/talent-panel.js'
 
 // Keep the samples local. The menus themselves would register game-wide input,
 // wake audio, change the player's settings or try to connect to a room.
+const guide = JSON.parse(data)
 const find = (selector) => document.querySelector(selector)
 for (const tile of chrome.querySelectorAll('.mute, .fullscreen, .feedback-toggle')) {
 	tile.hidden = false
@@ -41,14 +30,10 @@ for (const button of levels.querySelectorAll('button')) button.onclick = () => c
 // Other games: use the same cuts and card builders as the menu, without its 3D backdrop.
 const catalog = find('.front-catalog')
 applyTiles(catalog)
-const mapIds = playableMaps
-	.filter((id) => maps[id].splash !== false)
-	.sort((a, b) => Number(!!maps[a].party) - Number(!!maps[b].party))
-find('.front-maps').innerHTML = mapIds
-	.map((map, i) => {
-		const layout = mapLayout(map)
-		const picture = woodcut(map, layout, maps[map].cut())
-		return tileHtml({ mode: 'moba', map, picture, name: layout.name, ...briefs[map] }, i)
+find('.front-maps').innerHTML = guide.maps
+	.map(({ map, layout, look, name }, i) => {
+		const picture = woodcut(map, layout, look)
+		return tileHtml({ mode: 'moba', map, picture, name, ...briefs[map] }, i)
 	})
 	.join('')
 find('.front-bonus').insertAdjacentHTML('afterbegin', bonusPaper)
@@ -60,7 +45,7 @@ find('#splash').append(splash)
 applyTiles(find('.portal-lobby'))
 const seat = find('.portal-team')
 const picker = find('.portal-picker')
-const heroes = listedHeroes({ party: true, debug: true })
+const heroes = guide.heroes
 // Carambola uses the default triangle in hud.js, which also imports the whole match view.
 const face = (hero) =>
 	hero.icon ??
@@ -149,6 +134,10 @@ const code = find('.online-choices input')
 code.form.onsubmit = (event) => event.preventDefault()
 code.oninput = () => (code.nextElementSibling.disabled = !code.value.trim())
 
+for (const button of document.querySelectorAll('#results [data-key]')) {
+	button.insertAdjacentHTML('beforeend', keyCapHtml(button.dataset.key))
+	button.lastElementChild.setAttribute('aria-hidden', 'true')
+}
 const hints = find('.jars-hint dl')
 for (const [key, action] of [
 	['Enter', 'Play / resume'],
@@ -159,7 +148,7 @@ for (const [key, action] of [
 ]) {
 	hints.insertAdjacentHTML('beforeend', `<dt>${keyCapHtml(key)}</dt><dd>${action}</dd>`)
 }
-find('.moba-tip').innerHTML = cardHtml(clockCard({ elapsed: 54, nextWave: 6 }))
+find('.moba-tip').innerHTML = guide.clock
 scoreSample(find('.score'))
 matchSample(find('.moba-top'))
 kitSample(find('.moba-slots'), (tile, ability) => {
@@ -182,14 +171,19 @@ kitSample(find('.moba-slots'), (tile, ability) => {
 })
 // Give the real talent tree only this sample's key presses and a local set of picks.
 const box = find('#match')
-const hero = { heroId: 'ibis', talents: [], level: rowLevel(0) }
-const tree = createTalentsView(
+const hero = { heroId: 'ibis', talents: [], level: guide.first }
+const tree = createTalentPanel(
 	box,
 	(column) => {
-		hero.talents[openRow(hero)] = column
+		hero.talents.push(column)
 		hero.level++
 	},
 	box,
+	{
+		sheetOf: () => guide.talents,
+		rowLevel: (row) => guide.first + row,
+		openRow: () => (hero.talents.length < guide.talents.rows.length ? hero.talents.length : -1),
+	},
 )
 function updateTree() {
 	tree.update({ hero })

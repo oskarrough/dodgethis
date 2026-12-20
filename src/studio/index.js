@@ -3,7 +3,11 @@ import { createCornerNav } from '../core/corner-nav.js'
 import { FORWARD_LAYER, makeStyleMaterial } from '../core/stylepass.js'
 import { glowMaterial } from '../core/marks.js'
 import { createScrubber } from '../modes/campaign/replay/scrubber.js'
+import altamesa from '../modes/moba/maps/altamesa/altamesa.js'
+import { restyle } from '../modes/moba/restyle.js'
 import '../modes/campaign/hud.css'
+import { creatureStamp } from '../modes/campaign/stamps.js'
+import { studioNav } from '../../studio/nav.js'
 import './studio.css'
 
 // Studio: one creature at a time on a plinth, in the campaign's own light, with the
@@ -32,13 +36,14 @@ function clipSource({ end, markers }) {
 	}
 }
 
-export function studio(app, prepareMesa) {
+export function studio(app, map) {
 	app.modes.define('studio', {
 		scheme: 'direct',
 		start(run) {
-			const mesa = prepareMesa()
+			map.dispose()
+			restyle()
 			// The proof sheet: the court's light on the sitter, a clay plinth on the workshop's brown.
-			app.setPalette({ ...mesa.palette(), page: 0x1e1511, hole: 0x8f8070 })
+			app.setPalette({ ...altamesa.palette(), page: 0x1e1511, hole: 0x8f8070 })
 			return startStudio(
 				app,
 				run,
@@ -69,21 +74,19 @@ function startStudio(app, run, back, params) {
 	const el = document.createElement('div')
 	el.className = 'jars-hud studio'
 	el.innerHTML = `
-		<nav class="studio-tabs" aria-label="Studio">
-			<a href="/?mode=jars&amp;studio" aria-current="page">Units</a>
-			<a href="/?mode=jars&amp;editor&amp;from=studio">Levels</a>
-			<a href="/studio/sound/">Sound</a>
-			<a href="/studio/type/">Type</a>
-			<a href="/studio/interface/">Interface</a>
-			<a href="/reviews/">Reviews</a>
-		</nav>
 		<div class="studio-side">
 			<div class="studio-now">
-				<h1 class="studio-name"></h1>
+				<div class="studio-head">
+					<h1 class="studio-name"><button type="button" class="studio-pick" aria-expanded="false" aria-controls="studio-roster"></button></h1>
+					<div class="studio-flip">
+						<button type="button" class="studio-step" data-step="-1" aria-label="Previous creature"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+						<button type="button" class="studio-step" data-step="1" aria-label="Next creature"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button>
+					</div>
+				</div>
 				<div class="studio-actions" role="group" aria-label="Movement"></div>
 				<input class="studio-link" type="text" readonly hidden aria-label="Link to this moment">
 			</div>
-			<aside class="studio-card studio-roster">
+			<aside class="studio-card studio-roster" id="studio-roster">
 				<nav class="studio-list" aria-label="Creatures"></nav>
 				<div class="studio-steps">
 					<button type="button" class="studio-step" data-step="-1" aria-label="Previous creature" aria-keyshortcuts="ArrowUp">
@@ -99,14 +102,19 @@ function startStudio(app, run, back, params) {
 			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
 		</button>`
 
+	// Studio's sections, the same tabs every Studio page carries.
+	const sectionsNav = studioNav('units', { fixed: true })
+	el.prepend(sectionsNav)
+	signal.addEventListener('abort', () => sectionsNav.dispose(), { once: true })
 	document.body.append(el)
 	signal.addEventListener('abort', () => el.remove(), { once: true })
 	const nav = createCornerNav(el)
 	nav.online.remove()
 	nav.back.onclick = back
 	const cardEl = el.querySelector('.studio-roster')
+	const phone = matchMedia('(max-width: 600px)')
 	const captionEl = el.querySelector('.studio-now')
-	const nameEl = el.querySelector('.studio-name')
+	const nameEl = el.querySelector('.studio-pick')
 	const actionsEl = el.querySelector('.studio-actions')
 	const listEl = el.querySelector('.studio-list')
 	const scrubber = createScrubber(el, signal, { loop: true, autoplay: true })
@@ -161,10 +169,10 @@ function startStudio(app, run, back, params) {
 			H = innerHeight
 		const card = cardEl.getBoundingClientRect()
 		const scrub = scrubRoot.hidden ? null : scrubRoot.getBoundingClientRect()
-		const across = card.width > W * 0.6
+		const across = phone.matches
 		captionEl.style.left = ''
 		const caption = captionEl.getBoundingClientRect()
-		// On a phone the caption sits under the roster and the sitter takes what is left below.
+		// On a phone the caption sits up top, the roster folded away, and the sitter takes what is left.
 		const top = across ? Math.max(card.bottom, caption.bottom) : 0
 		const bottom = scrub ? scrub.top : H
 		// Fit the clip's width and height, seen from the home angle, into the free area.
@@ -381,10 +389,7 @@ function startStudio(app, run, back, params) {
 			if (on) button.setAttribute('aria-current', 'true')
 			else button.removeAttribute('aria-current')
 		}
-		const narrow = matchMedia('(max-width: 600px)').matches
-		listEl
-			.querySelector('[aria-current]')
-			?.scrollIntoView(narrow ? { block: 'nearest', inline: 'center' } : { block: 'center' })
+		if (!phone.matches) listEl.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' })
 	}
 
 	function step(dir) {
@@ -406,17 +411,31 @@ function startStudio(app, run, back, params) {
 		'click',
 		(e) => {
 			const id = e.target.closest('button')?.dataset.subject
-			if (id) show(id)
+			if (!id) return
+			show(id)
+			pick(false)
 		},
 		{ signal },
 	)
+	// On a phone the roster waits folded away: the name opens it over the stage, the paper arrows
+	// beside the name step through it, and choosing, Escape or a tap on the stage folds it again.
+	function pick(open) {
+		if (!phone.matches) open = false
+		el.classList.toggle('picking', open)
+		nameEl.setAttribute('aria-expanded', String(open))
+		if (open) listEl.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' })
+	}
+	nameEl.onclick = () => pick(!el.classList.contains('picking'))
+	phone.addEventListener('change', () => pick(false), { signal })
+	canvas.addEventListener('pointerdown', () => pick(false), { signal })
 	window.addEventListener(
 		'keydown',
 		(e) => {
 			if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
 			if (e.target?.closest?.('input, textarea, select, [contenteditable]')) return
 			if (e.code === 'Escape') {
-				if (!scrubber.cancelGesture()) back()
+				if (el.classList.contains('picking')) pick(false)
+				else if (!scrubber.cancelGesture()) back()
 			} else if (!subject) return
 			else if (e.code === 'ArrowUp' || e.code === 'PageUp') step(-1)
 			else if (e.code === 'ArrowDown' || e.code === 'PageDown') step(1)
@@ -457,6 +476,13 @@ function startStudio(app, run, back, params) {
 			retry.focus()
 		})
 	}
+	// The campaign's creatures carry the editor's little faces beside their names.
+	function face(id) {
+		const art = creatureStamp(id)
+		return art
+			? `<svg class="studio-face" viewBox="-1.25 -1.25 2.5 2.5" aria-hidden="true" stroke="currentColor" stroke-width=".1">${art}</svg>`
+			: ''
+	}
 	function fill(roster) {
 		if (signal.aborted) return
 		;({ subjects, groups } = roster)
@@ -466,7 +492,7 @@ function startStudio(app, run, back, params) {
 				return `<h2>${title}</h2><ul>${items
 					.map(
 						(s) =>
-							`<li><button type="button" data-subject="${s.id}">${escapeHtml(s.name)}</button></li>`,
+							`<li><button type="button" data-subject="${s.id}">${face(s.id)}${escapeHtml(s.name)}</button></li>`,
 					)
 					.join('')}</ul>`
 			})

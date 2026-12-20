@@ -500,13 +500,14 @@
 				-webkit-text-stroke: var(--court-stroke);
 				paint-order: stroke fill;
 			}
-			.court-action::before {
+			.court-action:not(.result-action)::before {
 				content: '→' / '';
 				color: var(--ui-button);
 			}
 			.overlay .court-action:not(.selected)::before {
 				visibility: hidden;
 			}
+			.overlay .result-action.selected,
 			.court-action:is(:hover, :focus-visible):enabled {
 				color: var(--ui-wash);
 			}

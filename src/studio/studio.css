@@ -195,14 +195,28 @@
 .studio .jars-scrub-keys {
 	grid-template-columns: minmax(0, 1fr) var(--unit);
 }
-/* On a phone the roster folds into one swipeable row so the sitter keeps the screen. */
+/* The name is a plain heading beside the roster; on a phone it is also the roster's handle. */
+.studio-pick {
+	appearance: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: default;
+}
+.studio-flip {
+	display: none;
+}
+/* On a phone the roster folds away so the sitter keeps the screen. The name opens it, with a
+   small turned-down caret, and two paper arrows beside it step through the creatures. */
 @media (max-width: 600px) {
 	.studio-side {
 		width: auto;
 		right: 12px;
-	}
-	.studio-card {
-		padding-top: 10px;
+		gap: 10px;
 	}
 	.studio-now {
 		position: static;
@@ -210,149 +224,76 @@
 		width: auto;
 		margin: 2px 4px 0;
 	}
+	.studio-head {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
 	.studio-name {
+		flex: 1 1 auto;
+		min-width: 0;
 		margin-bottom: 4px;
 		font-size: 26px;
+	}
+	.studio-pick {
+		position: relative;
+		margin-left: -8px;
+		padding: 4px 30px 6px 8px;
+		cursor: pointer;
+		background: no-repeat right 8px center / 14px
+			url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f6e3c8' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M5 9l7 7 7-7'/></svg>");
+	}
+	.studio-pick[aria-expanded='true'] {
+		color: var(--ui-text);
+		background:
+			no-repeat right 8px center / 14px
+				url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2326445f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M5 15l7-7 7 7'/></svg>"),
+			no-repeat center / 100% 100%
+				url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'><path d='M3 22C8 9 30 6 52 8s40 0 45 10-6 17-30 16-52 3-60-2S-1 30 3 22Z' fill='%23f3c98b'/></svg>");
+	}
+	.studio-pick:focus-visible {
+		outline: 2px solid currentColor;
+		outline-offset: 1px;
+		border-radius: 4px;
+	}
+	.studio-flip {
+		display: flex;
+		flex: none;
+		gap: 4px;
+		pointer-events: auto;
+	}
+	.studio-flip .studio-step {
+		appearance: none;
+		position: relative;
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		padding: 0 4px 4px 0;
+		color: var(--ui-text);
+		cursor: pointer;
 	}
 	.studio-actions {
 		flex-flow: row wrap;
 		gap: 2px 10px;
 	}
-	.studio-roster {
-		margin-right: 48px;
-	}
+	.studio-roster,
 	.studio-steps {
-		right: -46px;
+		display: none;
 	}
-	.studio-list {
+	.studio.picking .studio-roster {
 		display: flex;
-		align-items: baseline;
-		min-width: 0;
-		overflow: auto hidden;
-		padding: 4px 8px 0;
-		scrollbar-width: none;
-	}
-	.studio-list h2 {
-		flex: none;
-		margin: 0 4px 0 8px;
-	}
-	.studio-list ul {
-		display: flex;
-		flex: none;
-	}
-	.studio-list button {
-		width: auto;
-		padding: 5px 9px;
-		white-space: nowrap;
-		border-radius: 6px;
+		max-height: 58dvh;
+		box-shadow: 0 10px 30px #0006;
 	}
 }
 
-/* HQ's tabs, across the top between the back tile and the corner tiles: the units sit here, the
-   rest open the editor or the tools pages. */
-.studio-tabs {
-	position: fixed;
-	top: 14px;
-	left: 50%;
-	translate: -50% 0;
-	z-index: 20;
-	display: flex;
-	gap: 6px;
-	pointer-events: auto;
-}
-.studio-tabs a {
-	position: relative;
-	display: inline-flex;
-	align-items: center;
-	min-height: 40px;
-	box-sizing: border-box;
-	padding: 6px 16px 10px 12px;
-	font: 400 16px / 1 var(--action-font);
-	color: var(--ui-text);
-	text-decoration: none;
-}
-/* Where the tabs would run into the corner tiles, they drop to a row of their own beneath them
-   and scroll sideways; the roster moves down to make room. */
+/* Studio's section tabs (studio/nav.js) drop to a row of their own below 860px; the roster moves
+   down to make room. */
 @media (max-width: 860px) {
-	.studio-tabs {
-		top: calc(20px + clamp(44px, 3.6vw, 58px));
-		left: 12px;
-		right: 12px;
-		translate: none;
-		overflow: auto hidden;
-		padding: 4px 6px 4px 2px;
-		scrollbar-width: none;
-	}
-	.studio-tabs a {
-		flex: none;
-	}
 	.studio-side {
 		top: calc(76px + clamp(44px, 3.6vw, 58px));
 	}
-}
-
-/* Each tab is its own scrap of paper, cut and tilted like the corner tiles beside it, in the same
-   warm paper, rather than one shape stretched six ways. */
-.studio-tabs a {
-	--paper-tint: var(--ui-paper);
-	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='6,22 100,16 98,100 4,97'/></svg>");
-}
-.studio-tabs a:nth-child(1) {
-	rotate: -2deg;
-}
-.studio-tabs a:nth-child(1)::before {
-	clip-path: polygon(3% 9%, 40% 4%, 97% 7%, 95% 47%, 98% 93%, 55% 97%, 4% 94%, 1% 50%);
-}
-.studio-tabs a:nth-child(1)::after {
-	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='3,9 40,4 97,7 95,47 98,93 55,97 4,94 1,50'/></svg>");
-}
-.studio-tabs a:nth-child(2) {
-	rotate: 1.5deg;
-}
-.studio-tabs a:nth-child(2)::before {
-	clip-path: polygon(2% 4%, 60% 8%, 98% 3%, 96% 52%, 97% 96%, 38% 92%, 3% 97%, 5% 46%);
-}
-.studio-tabs a:nth-child(2)::after {
-	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='2,4 60,8 98,3 96,52 97,96 38,92 3,97 5,46'/></svg>");
-}
-.studio-tabs a:nth-child(3) {
-	rotate: -1deg;
-}
-.studio-tabs a:nth-child(3)::before {
-	clip-path: polygon(4% 7%, 35% 3%, 96% 8%, 98% 55%, 94% 95%, 62% 98%, 2% 93%, 3% 40%);
-}
-.studio-tabs a:nth-child(3)::after {
-	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='4,7 35,3 96,8 98,55 94,95 62,98 2,93 3,40'/></svg>");
-}
-.studio-tabs a:nth-child(4) {
-	rotate: 2deg;
-}
-.studio-tabs a:nth-child(4)::before {
-	clip-path: polygon(1% 5%, 52% 9%, 95% 4%, 98% 44%, 96% 97%, 45% 93%, 5% 96%, 2% 55%);
-}
-.studio-tabs a:nth-child(4)::after {
-	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='1,5 52,9 95,4 98,44 96,97 45,93 5,96 2,55'/></svg>");
-}
-.studio-tabs a:nth-child(5) {
-	rotate: -1.5deg;
-}
-.studio-tabs a:nth-child(5)::before {
-	clip-path: polygon(3% 3%, 45% 7%, 98% 6%, 94% 50%, 98% 92%, 30% 97%, 2% 95%, 5% 48%);
-}
-.studio-tabs a:nth-child(5)::after {
-	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='3,3 45,7 98,6 94,50 98,92 30,97 2,95 5,48'/></svg>");
-}
-.studio-tabs a:nth-child(6) {
-	rotate: 1deg;
-}
-.studio-tabs a:nth-child(6)::before {
-	clip-path: polygon(2% 8%, 65% 3%, 97% 5%, 96% 48%, 95% 94%, 50% 98%, 4% 92%, 1% 45%);
-}
-.studio-tabs a:nth-child(6)::after {
-	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='2,8 65,3 97,5 96,48 95,94 50,98 4,92 1,45'/></svg>");
-}
-.studio-tabs a[aria-current='page'] {
-	--paper-tint: var(--ui-wash);
 }
 
 /* The proof sheet behind the sitter: workshop brown, a soft pool of light where it stands and a
@@ -364,4 +305,18 @@
 		linear-gradient(#f6e3c818 1px, transparent 1px) 0 0 / 200px 200px,
 		linear-gradient(90deg, #f6e3c818 1px, transparent 1px) 0 0 / 200px 200px,
 		radial-gradient(ellipse 50% 45% at 62% 42%, #6b4e3a 0%, #3d2b20 45%, #1e1511 85%);
+}
+
+.studio-list button:has(.studio-face) {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.studio-face {
+	flex: none;
+	width: 22px;
+	height: 22px;
+	margin-left: -2px;
+	overflow: visible;
+	color: var(--ui-text);
 }

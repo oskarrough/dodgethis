@@ -16,12 +16,18 @@ export const emit = (type, ...args) => (listeners.get(type) ?? []).forEach((fn) 
 swap.onSwapChange(() => emit('change'))
 
 // The library: every file the dev server finds in sounds/osk-sfx/, with the numbers `bun run sound:sync` caches.
-export const libraryNumbers = await fetch('/sounds/numbers.json')
-	.then((r) => r.json())
-	.catch(() => ({}))
-export const library = await fetch('/__sound/library')
-	.then((r) => r.json())
-	.catch(() => Object.keys(libraryNumbers).sort())
+const read = (url, fallback) =>
+	fetch(url)
+		.then((r) => r.json())
+		.catch(() => fallback)
+const [libraryNumbers, files, shortlists, approvals] = await Promise.all([
+	read('/sounds/numbers.json', {}),
+	read('/__sound/library', null),
+	read('/sounds/shortlists.json', {}),
+	read('./approved.json', []),
+])
+export { libraryNumbers }
+export const library = files ?? Object.keys(libraryNumbers).sort()
 export const numbersOf = (path) => libraryNumbers[path]?.numbers ?? null
 export const folderOf = (path) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
 export const fileName = (path) => path.slice(path.lastIndexOf('/') + 1)
@@ -54,9 +60,6 @@ if (unmeasured.length && unmeasured.length <= 40)
 	setTimeout(() => addLibraryFiles(unmeasured), 2000)
 
 // Top five library files per use: { file, score, gain, why }.
-const shortlists = await fetch('/sounds/shortlists.json')
-	.then((r) => r.json())
-	.catch(() => ({}))
 export const shortlist = (id) => shortlists[id] ?? []
 export const gainFor = (id, path) => shortlist(id).find((c) => c.file === path)?.gain ?? 0.5
 
@@ -217,11 +220,7 @@ export function playing(id) {
 	return uses[id].music ? 'synth music' : `built in (${uses[id].voice ?? 'synth'})`
 }
 // Built-in sounds Oskar heard and kept as they are (studio/sound/approved.json).
-let approved = new Set(
-	await fetch('./approved.json')
-		.then((r) => r.json())
-		.catch(() => []),
-)
+let approved = new Set(approvals)
 export const isApproved = (id) => approved.has(id) && !swap.kept[id]
 export async function approve(id, off = false) {
 	const q = new URLSearchParams({ use: id })
@@ -299,6 +298,20 @@ export function libraryBuffer(path) {
 				.then((data) => previewContext.decodeAudioData(data)),
 		)
 	return decoded.get(path)
+}
+// The card draws half a second. Read just the lead of long WAVs, never the whole
+// ambience loop, unless the browser needs the rest to decode it or the player listens.
+export async function waveformBuffer(path) {
+	if (!decoded.has(path) && /\.wav$/i.test(path) && numbersOf(path)?.length > 2000) {
+		try {
+			const r = await fetch(swap.libraryUrl(path), { headers: { Range: 'bytes=0-262143' } })
+			const buffer = await previewContext.decodeAudioData(await r.arrayBuffer())
+			if (buffer.duration > 0.5) return buffer
+		} catch {
+			// Some decoders require a complete RIFF file.
+		}
+	}
+	return libraryBuffer(path)
 }
 let previewing = null
 export async function preview(path, gain = 0.5) {

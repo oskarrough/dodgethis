@@ -349,11 +349,9 @@
 
 		<script type="module">
 			import '../interface/shell.js'
-			import { matchSample, kitSample, scoreSample } from '../interface/samples.js'
+			import { bars, matchSample, kitSample, scoreSample } from '../interface/samples.js'
 			import { keyCapHtml } from '../../src/core/keycap.js'
 			import { applyCssVariables } from '../../src/core/style.js'
-			import { abilityCard, cardHtml } from '../../src/modes/moba/tooltip.js'
-			import { look } from '../../src/modes/moba/look.js'
 			import '../../src/modes/moba/health-bars.css'
 			import '../../src/core/volume.css'
 
@@ -516,7 +514,6 @@
 			matchSample(preview.querySelector('.moba-top'))
 			scoreSample(preview.querySelector('.score'))
 			const plates = preview.querySelector('.plates')
-			const bars = look.healthBars
 			for (const [key, value] of Object.entries({
 				width: bars.heroWidth,
 				height: bars.height,
@@ -585,8 +582,9 @@
 					})
 				}
 				const tip = el.querySelector('.moba-tip')
-				kitSample(el.querySelector('.moba-slots'), (tile, ability, key, slot) => {
-					const show = () => (tip.innerHTML = cardHtml(abilityCard(ability, { key }), `type-${i}`))
+				kitSample(el.querySelector('.moba-slots'), (tile, ability, _key, slot) => {
+					const show = () =>
+						(tip.innerHTML = ability.html.replaceAll('moba-card-kw-', `type-${i}-kw-`))
 					tile.onclick = tile.onfocus = tile.onpointerenter = show
 					if (slot === 0) show()
 				})

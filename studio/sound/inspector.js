@@ -34,7 +34,7 @@ import {
 	numbers,
 	rendered,
 	flags,
-	libraryBuffer,
+	waveformBuffer,
 	preview,
 	keepSwap,
 	usedBy,
@@ -554,7 +554,7 @@ function update() {
 			)
 			v.cardNumbers.show(numbersOf(path), v.reference)
 			drawWave(v.cardWave, null)
-			libraryBuffer(path).then(
+			waveformBuffer(path).then(
 				(b) => candidate() === path && drawWave(v.cardWave, b, { color: '#3fa9f5' }),
 			)
 		}

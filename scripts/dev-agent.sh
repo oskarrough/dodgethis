@@ -87,6 +87,7 @@ done
 
 cd "$root" || exit 1
 [ -d node_modules ] || bun install --silent >&2 || { echo "dev:agent: bun install failed" >&2; exit 1; }
+bun run collect-mods >&2
 log="$tmp/dodgethis-dev-agent-$port.log"
 DEV_AGENT=1 setsid nohup bunx vite --host "$bindhost" --port "$port" --strictPort </dev/null >"$log" 2>&1 &
 i=0
