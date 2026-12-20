@@ -29,12 +29,12 @@ const bell = { x: 2.4, z: -5.45 }
 const plate = { x: 4.4, z: -4.49 } // its square meets the door's inner face
 
 // What the walk adds to its devices, in world coordinates. The ids keep clear of any draft's.
+export const bellDoorId = 'aqueduct:bell-stair'
 export function bellStairDevices({ x, y, z }) {
-	const id = 'aqueduct:bell-stair'
 	return [
-		{ device: 'door', id, ...door, x: door.x + x, y, z: door.z + z },
-		{ device: 'target', x: bell.x + x, y: plinth + y, z: bell.z + z, to: [id] },
-		{ device: 'plate', x: plate.x + x, y, z: plate.z + z, to: [id] },
+		{ device: 'door', id: bellDoorId, ...door, x: door.x + x, y, z: door.z + z },
+		{ device: 'target', x: bell.x + x, y: plinth + y, z: bell.z + z, to: [bellDoorId] },
+		{ device: 'plate', x: plate.x + x, y, z: plate.z + z, to: [bellDoorId] },
 	]
 }
 

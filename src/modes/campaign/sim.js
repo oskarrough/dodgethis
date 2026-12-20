@@ -357,6 +357,18 @@ export function createSimulation(
 	const supply =
 		!range && !jars.length && !rings.length && !encounter.snappers?.length && !encounter.herons
 	if (supply) reload()
+	// The World trial carries one ball: it comes back when spent, lost or called home.
+	const one = supply && !!encounter.oneBall
+
+	// A call takes the loose ball straight to the palm. It never flies the way back, so it
+	// can't ring a bell or strike a target on the road home.
+	sim.callHome = () => {
+		if (!one || player.held !== null || sim.over) return false
+		for (const ball of balls) if (ball.owner === 'you') ball.gone = true
+		reload()
+		fact('call', { ball: player.held })
+		return true
+	}
 
 	// Range belongs to the glove, but aim belongs to the reticle, even at arm's length.
 	function aim(ball, bob, hand) {
@@ -634,7 +646,7 @@ export function createSimulation(
 		if (range) {
 			ball.sight = { eye, f, at: sim.t }
 			reload()
-		} else if (supply) reload()
+		} else if (supply && !one) reload()
 		fact('throw', { ball: ball.id, x: ball.x, y: ball.y, z: ball.z, assisted: !!hit })
 		if (blocked) landShot(ball, blocked)
 		return 'throw'
@@ -1399,6 +1411,7 @@ export function createSimulation(
 		}
 		// Forget spent balls, but keep the held one and anything still in the air.
 		for (let i = balls.length - 1; i >= 0; i--) if (balls[i].gone) balls.splice(i, 1)
+		if (one && player.held === null && !balls.some((b) => b.owner === 'you')) reload()
 	}
 
 	function end(result) {

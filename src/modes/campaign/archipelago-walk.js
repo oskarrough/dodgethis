@@ -7,7 +7,7 @@ import { buildArchipelago } from './courts/archipelago.js'
 import { createArchipelagoView } from './courts/archipelago-view.js'
 import { createAqueductCurrent } from './courts/aqueduct-current.js'
 import { aqueductSounds } from './courts/aqueduct-water.js'
-import { bellCall } from './courts/aqueduct-bell.js'
+import { bellCall, bellDoorId } from './courts/aqueduct-bell.js'
 import { heronFigure } from './creatures/heron-figure.js'
 import { createHerons, heronPose } from './creatures/heron.js'
 import { jarFigure } from './creatures/jar-figure.js'
@@ -15,6 +15,7 @@ import { pufferFigure } from './creatures/puffer-figure.js'
 import { snapperFigure } from './creatures/snapper-figure.js'
 import { snapperPose } from './creatures/snapper.js'
 import { levelEncounter } from './level.js'
+import { rememberWorld, worldMemory } from './progress.js'
 import { littleBell } from './creatures/little-bell.js'
 import { stoneFollower } from './creatures/stone-follower.js'
 import { statueRoom } from './courts/statue-room.js'
@@ -211,6 +212,10 @@ function createArchipelagoPortals(app, scene, view, pairs, palette) {
 export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const params = new URLSearchParams(location.search)
 	const fromStudio = params.get('from') === 'studio'
+	const preview = fromStudio || params.has('editor') || params.has('start') || params.has('at')
+	const memory = preview ? null : worldMemory()
+	const cleared = memory?.cleared ?? new Set()
+	let bellOpened = memory?.bell ?? false
 	const toLevels = () => location.assign('/studio/levels/')
 	const back = () => (fromStudio ? toLevels() : app.modes.start('home'))
 	const canvas = document.querySelector('.app')
@@ -254,52 +259,93 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		{ once: true },
 	)
 
-	// The island open to the editor keeps its devices in its own draft, in the island's
-	// plan (centred on it, no heights); the world gets them at the deck's height.
-	const home = archipelago.editable[0]
-	const slot = `world:${home.key}`
-	const deck = { halfX: home.halfX, halfZ: home.halfZ, place: 'island' }
-	let placed = [] // the island's devices, in plan coordinates
+	// Each island open to the editor keeps its devices in its own draft, in the island's
+	// plan (centred on it, no heights); the world gets them at that deck's height.
+	const editableIslands = archipelago.editable.map((island) => ({
+		...island,
+		slot: `world:${island.key}`,
+		deck: { halfX: island.halfX, halfZ: island.halfZ, place: 'island' },
+		placed: [], // the island's devices, in plan coordinates
+		counts: { plates: 0, targets: 0, doors: 0 },
+	}))
+	const home = editableIslands[0]
 	let solids = [] // live doors and bell posts shared with the world collider
-	// The draft's door ids and wires are its own; in the world they carry the island's name, so a
-	// pasted draft can never open one of the world's doors.
-	const local = (id) => `${home.key}:${id}`
-	const inWorld = (list) =>
+	// Each draft's door ids and wires are its own; in the world they carry the island's name, so a
+	// pasted draft can never open another island's or one of the world's doors.
+	const local = (island, id) => `${island.key}:${id}`
+	const inWorld = (island, list) =>
 		list.map((d) => ({
 			...d,
-			...(d.id != null && { id: local(d.id) }),
-			...(d.to && { to: d.to.map(local) }),
-			x: d.x + home.x,
-			z: d.z + home.z,
-			y: home.y,
+			...(d.id != null && { id: local(island, d.id) }),
+			...(d.to && { to: d.to.map((id) => local(island, id)) }),
+			x: d.x + island.x,
+			z: d.z + island.z,
+			y: island.y,
 		}))
-	// What the plan shows as fixed stone: the yard's own masonry, never a device.
-	function fixedStone() {
+	const deviceCounts = (list) => ({
+		plates: list.filter((d) => d.device === 'plate').length,
+		targets: list.filter((d) => d.device === 'target').length,
+		doors: list.filter((d) => d.device === 'door').length,
+	})
+	// Authored doors (even when open or before sim exists) and portal landings stay reserved in
+	// fixedStone so drafts cannot place doors across them.
+	const fixedDoors = archipelago.devices
+		.filter((d) => d.device === 'door')
+		.map((d) => ({
+			x: d.x,
+			z: d.z,
+			halfX: d.halfX,
+			halfZ: d.halfZ,
+			bottom: d.y ?? 0,
+			height: (d.y ?? 0) + d.height,
+		}))
+	const fixedPortals = archipelago.portals.flatMap((pair) =>
+		[pair.a.at, pair.b.at].map((at) => ({
+			x: at.x,
+			z: at.z,
+			halfX: 0.8,
+			halfZ: 0.8,
+			bottom: at.y,
+			height: at.y + T.height,
+		})),
+	)
+	// What the plan shows as fixed stone: the island's own masonry, authored doors and portals.
+	function fixedStone(island) {
 		const around = (o) =>
-			Math.abs(o.x - home.x) < home.halfX + 1 + o.halfX &&
-			Math.abs(o.z - home.z) < home.halfZ + 1 + o.halfZ
-		return architecture.stonework
-			.filter(
-				(o) =>
-					!solids.includes(o) &&
-					around(o) &&
-					o.height > home.y + 0.05 &&
-					o.bottom < home.y + T.height,
-			)
-			.map((o) => ({ ...o, x: o.x - home.x, z: o.z - home.z }))
+			Math.abs(o.x - island.x) < island.halfX + 1 + o.halfX &&
+			Math.abs(o.z - island.z) < island.halfZ + 1 + o.halfZ
+		const near = (o) => around(o) && o.height > island.y + 0.05 && o.bottom < island.y + T.height
+		return [
+			...architecture.stonework.filter((o) => !solids.includes(o) && near(o)),
+			...fixedDoors.filter(near),
+			...fixedPortals.filter(near),
+		].map((o) => ({ ...o, x: o.x - island.x, z: o.z - island.z }))
 	}
-	placed = keptDraft(slot, { obstacles: fixedStone(), bounds: deck, island: true })?.devices ?? []
+	for (const island of editableIslands)
+		island.placed =
+			keptDraft(island.slot, {
+				obstacles: fixedStone(island),
+				bounds: island.deck,
+				island: true,
+			})?.devices ?? []
 
 	// The world's own devices come first, so a draft rebuilt over them keeps them as they were.
 	const authored = {
-		plates: archipelago.devices.filter((d) => d.device === 'plate').length,
-		targets: archipelago.devices.filter((d) => d.device === 'target').length,
-		doors: archipelago.devices.filter((d) => d.device === 'door').length,
+		plates: archipelago.devices.filter((d) => d.device === 'plate'),
+		targets: archipelago.devices.filter((d) => d.device === 'target'),
+		doors: archipelago.devices.filter((d) => d.device === 'door'),
 	}
-	function makeSim(carry) {
+	const bellTarget = authored.targets.findIndex((d) => d.to?.includes(bellDoorId))
+	const bellDoor = authored.doors.findIndex((d) => d.id === bellDoorId)
+	function makeSim(carry, rebuilt = null) {
 		for (const solid of solids)
 			architecture.stonework.splice(architecture.stonework.indexOf(solid), 1)
-		const devices = [...archipelago.devices, ...inWorld(placed)]
+		const prevCounts = editableIslands.map((island) => island.counts)
+		const nextCounts = editableIslands.map((island) => deviceCounts(island.placed))
+		const devices = [
+			...archipelago.devices,
+			...editableIslands.flatMap((island) => inWorld(island, island.placed)),
+		]
 		play.reset([])
 		play.setLayout({ boxes: [], devices })
 		const next = createSimulation(
@@ -314,6 +360,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				jars: [],
 				zones: [],
 				herons: false,
+				oneBall: true,
 			},
 			// The lens and shots can descend below zero here, so the zero-height slabs also stop them.
 			[...architecture.stonework, ...architecture.base],
@@ -322,10 +369,29 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		)
 		solids = next.deviceSolids
 		architecture.stonework.push(...solids)
+		editableIslands.forEach((island, i) => {
+			island.counts = nextCounts[i]
+		})
 		if (carry) {
 			const state = next.deviceState()
-			for (const kind in authored)
-				for (let i = 0; i < authored[kind]; i++) state[kind][i] = carry[kind][i]
+			for (const kind in authored) {
+				let oldAt = authored[kind].length
+				let newAt = authored[kind].length
+				for (let i = 0; i < oldAt; i++) state[kind][i] = carry[kind][i]
+				editableIslands.forEach((island, idx) => {
+					const oldN = prevCounts[idx][kind]
+					const newN = nextCounts[idx][kind]
+					if (island !== rebuilt)
+						for (let i = 0; i < oldN; i++) state[kind][newAt + i] = carry[kind][oldAt + i]
+					oldAt += oldN
+					newAt += newN
+				})
+			}
+			next.restoreDevices(state)
+		} else if (bellOpened) {
+			// Lower the bell door before checking the walker's footing. Other devices start afresh.
+			const state = next.deviceState()
+			state.targets[bellTarget] = state.doors[bellDoor] = 1
 			next.restoreDevices(state)
 		}
 		return next
@@ -339,6 +405,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// A challenge beckons first, then wakes the fight once the fingers have plainly hooked.
 	let challenging = null
 	const challengeBeat = 0.6
+	// An empty hand's beckon calls the ball home at the same curl.
+	let calling = null
 	let yaw = spawn.yaw
 	let pitch = spawn.pitch
 	let walked = 0
@@ -383,9 +451,18 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// A door may now stand at the gate or where the player last stood. Check the actual
 	// footing again, even after a fall. A completely covered yard leaves only its rooftops.
 	function settle(at) {
-		const spot = sim.landing(at) ?? sim.landing(home) ?? sim.landing({ ...home, y: Infinity })
+		let spot = sim.landing(at)
+		if (!spot || spot.y <= fallY + 2) {
+			at = spawn
+			spot = sim.landing(spawn) ?? sim.landing(home) ?? sim.landing({ ...home, y: Infinity })
+		}
 		placePlayer({ ...spot, yaw: at.yaw, pitch: at.pitch })
 		Object.assign(lastSafe, spot, { yaw, pitch })
+	}
+
+	function checkpoint() {
+		if (!memory || flying || closeEditor) return
+		rememberWorld({ ...lastSafe, yaw, pitch }, cleared, bellOpened)
 	}
 
 	function restart() {
@@ -395,7 +472,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 		rig.resetToPov()
 		rightHeld = false
-		challenging = null
+		challenging = calling = null
 		statue.reset()
 		sim = makeSim()
 		settle(spawn)
@@ -464,6 +541,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const copyLocation = () => copyText(whereAmI().url)
 
 	function pause() {
+		checkpoint()
 		hud.setPlace(whereAmI().name)
 		water()
 		active = false
@@ -484,7 +562,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 	function cancelBeckon() {
 		rightHeld = false
-		challenging = null
+		challenging = calling = null
 		play.hand.beckon(false)
 	}
 
@@ -499,6 +577,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function toggleFly(relock = true) {
 		if (!active) return
 		if (!flying) {
+			checkpoint()
 			flying = true
 			lockedAtTakeoff = locked()
 			hud.setFly(true)
@@ -532,35 +611,39 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// The island editor is the one editor, opened over the world: the run, the camera and the
 	// player stay where they are underneath, and return is exactly here.
 	let closeEditor = null
-	function onIsland() {
+	function currentIsland() {
 		const p = sim.player
+		if (!p.grounded) return null
 		return (
-			p.grounded &&
-			Math.abs(p.x - home.x) <= home.halfX &&
-			Math.abs(p.z - home.z) <= home.halfZ &&
-			p.y >= home.y
+			editableIslands.find(
+				(island) =>
+					Math.abs(p.x - island.x) <= island.halfX &&
+					Math.abs(p.z - island.z) <= island.halfZ &&
+					Math.abs(p.y - island.y) < 0.1,
+			) ?? null
 		)
 	}
 	function edit() {
-		if (closeEditor || flying || !onIsland()) return
+		const island = currentIsland()
+		if (closeEditor || flying || !island) return
 		pause()
 		hud.hide(true)
 		const p = sim.player
-		const here = { x: p.x - home.x, z: p.z - home.z }
+		const here = { x: p.x - island.x, z: p.z - island.z }
 		closeEditor = openEditor({
-			bounds: deck,
+			bounds: island.deck,
 			level: 0,
-			slot,
+			slot: island.slot,
 			island: true,
 			encounter: {
-				title: home.name,
+				title: island.name,
 				seed: 1,
 				spawn: here,
 				boxes: [],
 				jars: [],
-				devices: placed,
+				devices: island.placed,
 			},
-			obstacles: fixedStone(),
+			obstacles: fixedStone(island),
 			preview: () => [{ t: 0, arrivals: [], jars: [], balls: [], hit: false }],
 			mountNav: fromStudio ? mountEditorNav : null,
 			onBack: fromStudio ? toLevels : null,
@@ -569,16 +652,16 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				closeEditor = null
 				hud.hide(false)
 				// Looking at the plan alone must not close a door around the walker.
-				const changed = placed !== edited.devices
+				const changed = island.placed !== edited.devices
 				if (changed) {
-					placed = edited.devices ?? []
-					sim = makeSim(sim.deviceState())
+					island.placed = edited.devices ?? []
+					sim = makeSim(sim.deviceState(), island)
 				}
 				if (changed || edited.spawn !== here) {
 					settle({
-						x: edited.spawn.x + home.x,
-						y: edited.spawn === here ? p.y : home.y,
-						z: edited.spawn.z + home.z,
+						x: edited.spawn.x + island.x,
+						y: edited.spawn === here ? p.y : island.y,
+						z: edited.spawn.z + island.z,
 					})
 				} else {
 					p.vx = p.vz = p.dash = 0
@@ -601,6 +684,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function challenge(start) {
 		if (challenging) return
 		rightHeld = false
+		calling = null
 		play.hand.beckon()
 		challenging = { start, left: challengeBeat }
 	}
@@ -608,6 +692,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function throwBall() {
 		if (!active || flying || rig.detached || closeEditor || challenging) return
 		rightHeld = false
+		calling = null
 		sim.player.yaw = yaw
 		sim.player.pitch = pitch
 		sim.click(bob())
@@ -619,12 +704,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (!active && e.button === 0) return confirmCard(true)
 		if (rig.detached || flying) return
 		if (e.button === 2 && active) {
-			const start = nearbyStart()
+			const start = nearbyChallenger()
 			if (start) return challenge(start)
 		}
 		if (e.button === 2 && active && locked()) {
 			rightHeld = true
 			play.hand.beckon()
+			if (sim.player.held === null) calling ??= { left: challengeBeat }
 			return
 		}
 		if (e.button !== 0) return
@@ -663,7 +749,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		} else if (e.key === 'Enter') {
 			if (!active) confirmCard(false)
 			else {
-				const start = nearbyStart()
+				const start = nearbyChallenger()
 				if (start) challenge(start)
 			}
 		} else if (e.code === 'KeyC') {
@@ -703,6 +789,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function tell() {
 		for (const fact of sim.facts) {
 			if (fact.kind === 'land') lastLand = fact.t
+			if (fact.kind === 'strike' && fact.target === bellTarget && fact.on && !bellOpened) {
+				bellOpened = true
+				checkpoint()
+			}
 			play.tellHand(fact)
 			sounds.play(fact, sim.player, { x: fact.x, z: fact.z })
 		}
@@ -769,10 +859,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (active) elapsed += dt
 		view.setTime(elapsed)
 		if (active && !flying && !closeEditor) stepWalk(dt)
-		hud.setEdit(onIsland() && !flying && !closeEditor)
-		const nearby = nearbyStart()
+		hud.setEdit(Boolean(currentIsland()) && !flying && !closeEditor)
+		const nearby = nearbyChallenger()
 		if (challenging && nearby !== challenging.start) challenging = null
-		hud.invite(nearby && !challenging && 'Challenge')
+		hud.invite(
+			nearby && !challenging && (cleared.has(nearby.island.name) ? 'Challenge again' : 'Challenge'),
+		)
 		// A resting creature is the invitation: in reach it turns to face you and rises a little.
 		for (const s of starts) {
 			const { figure, at, scale, rest } = s
@@ -821,7 +913,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		play.hand.rig.visible = active && !flying && camera.showHand
 		if (play.hand.rig.visible) play.stepLiveHand(slice, camera, dt, rightHeld)
 		if (active) water(camera)
-		if (active && !flying && !closeEditor) toll(camera, dt, !!sim.deviceState().targets[0])
+		if (active && !flying && !closeEditor) toll(camera, dt, !!sim.deviceState().targets[bellTarget])
 		bell(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		statue.step(
 			active && !flying && !closeEditor ? dt : 0,
@@ -844,11 +936,18 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			hideCross: !camera.lockedPov,
 		})
 		if (challenging && (challenging.left -= dt) <= 0) wake(challenging.start)
+		if (calling && (calling.left -= dt) <= 0) {
+			calling = null
+			if (sim.callHome()) tell()
+		}
 	}
 
 	// Only the current owner has input listeners, a HUD, a camera and a debug registration.
 	// The walk itself (including doors, bells and the current) outlives each round.
 	function controlWalk(scope) {
+		// Leaving for Home or waking a fight ends this scope. The round never owns a bookmark.
+		scope.signal.addEventListener('abort', checkpoint, { once: true })
+		window.addEventListener('pagehide', checkpoint, { signal: scope.signal })
 		rig = createCamera(canvas, scope.signal, () => null, architecture.floors[0])
 		hud = createHud(scope.signal, {
 			onBack: back,
@@ -987,7 +1086,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			return {
 				island,
 				figure,
-				cleared: false,
 				at,
 				ground: (first.y ?? 0) + island.offset.y,
 				rest,
@@ -1029,13 +1127,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 		return true
 	}
-	function nearbyStart() {
+	function nearbyChallenger() {
 		const p = sim.player
 		if (!active || flying || closeEditor || !p.grounded) return
 		return starts.find(inReach)
 	}
 
-	settle(spawn)
+	settle(memory?.at ?? spawn)
 
 	// ?start=4 stands at level 4's authored start, facing as its fight does, from where you walk to its creature.
 	// The same landing as the walk's decides the footing; a start that is not clear is said so.
@@ -1125,10 +1223,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					walk.visible = true
 					if (finish) {
 						returnedAt = performance.now()
-						start.cleared = true
+						cleared.add(island.name)
 						const { x, y, z, yaw, pitch } = finish
 						const spot = new THREE.Vector3(x, y, z).add(island.offset)
 						settle({ ...spot, yaw, pitch })
+						checkpoint()
 					} else settle(sim.player)
 					run.intents.cancel('local')
 					stopWalk = run.use(controlWalk)

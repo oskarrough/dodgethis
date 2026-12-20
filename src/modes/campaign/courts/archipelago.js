@@ -301,6 +301,7 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 		name: `island-level-${level}`,
 		level,
 		offset,
+		deck: { x: cx, y, z: cz, halfX: sizeX / 2, halfZ: sizeZ / 2 },
 		forms: local.geometry.forms,
 		parts,
 		print: localPrint(local.geometry.forms),
@@ -691,9 +692,11 @@ export function buildArchipelago() {
 		statuePortal(islands.find((i) => i.level === 2).offset),
 	]
 
-	// The one island open to the editor so far: Potter's Yard, where the walk begins. Its deck is
-	// the 14 × 17 m slab at (-6, 4) in court coordinates, so this is its centre and size in the world.
+	// Islands open to the editor: Potter's Yard first (the walk's fallback), then Aqueduct's main
+	// deck (water is solid), every standard court island (levels 3–10), and Heltborg's ground deck.
 	const yard = islands.find((i) => i.level === 1)
+	const aqueductIsland = islands.find((i) => i.level === 2)
+	const heltborgIsland = islands.find((i) => i.heltborg)
 	const editable = [
 		{
 			key: 'island-level-1',
@@ -703,6 +706,27 @@ export function buildArchipelago() {
 			z: yard.offset.z + 4,
 			halfX: 7,
 			halfZ: 8.5,
+		},
+		{
+			key: aqueductIsland.name,
+			name: 'Aqueduct',
+			x: aqueductIsland.offset.x - 5,
+			y: aqueductIsland.offset.y,
+			z: aqueductIsland.offset.z + 4.5,
+			halfX: 11.25,
+			halfZ: 8.5,
+		},
+		...islands
+			.filter((i) => i.deck)
+			.map((i) => ({ key: i.name, name: `Level ${i.level}`, ...i.deck })),
+		{
+			key: heltborgIsland.name,
+			name: 'Heltborg',
+			x: 0,
+			y: 0,
+			z: 0,
+			halfX: 12,
+			halfZ: 12,
 		},
 	]
 
