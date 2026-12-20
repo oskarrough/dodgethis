@@ -4,7 +4,12 @@
 		"seed": 7,
 		"spawn": { "x": -6, "z": 8 },
 		"jars": [{ "preset": "big", "x": -6, "z": 0.5, "fireAt": 0.45 }],
-		"boxes": []
+		"boxes": [],
+		"buildings": [
+			{ "piece": "gate", "x": -6, "z": -1.95 },
+			{ "piece": "arcade", "x": -11.95, "z": 4 },
+			{ "piece": "kiln", "x": -0.95, "z": 2 }
+		]
 	},
 	{
 		"title": "2",
@@ -26,16 +31,16 @@
 			{ "preset": "small", "x": -2.75, "z": -1, "fireAt": 0.7 }
 		],
 		"boxes": [
-			{ "x": -6, "z": -5.5, "halfX": 7.75, "halfZ": 0.25, "height": 3.2 },
-			{ "x": -13.5, "z": -1.25, "halfX": 0.25, "halfZ": 4, "height": 3.2 },
-			{ "x": 1.5, "z": -1.25, "halfX": 0.25, "halfZ": 4, "height": 3.2 },
-			{ "x": -11.5, "z": -4, "halfX": 1.75, "halfZ": 1.25, "height": 3.2 },
-			{ "x": -0.5, "z": -4, "halfX": 1.75, "halfZ": 1.25, "height": 3.2 },
-			{ "x": -10.75, "z": 2.5, "halfX": 2.5, "halfZ": 0.25, "height": 2.2 },
-			{ "x": -1.25, "z": 2.5, "halfX": 2.5, "halfZ": 0.25, "height": 2.2 },
-			{ "x": -9.75, "z": 3.75, "halfX": 0.25, "halfZ": 1, "height": 3.2 },
-			{ "x": -2.25, "z": 3.75, "halfX": 0.25, "halfZ": 1, "height": 3.2 },
-			{ "x": -6, "z": 5, "halfX": 4, "halfZ": 0.25, "height": 3.2 }
+			{ "id": "north", "x": -6, "z": -5.5, "halfX": 7.75, "halfZ": 0.25, "height": 3.2 },
+			{ "id": "west", "x": -13.5, "z": -1.25, "halfX": 0.25, "halfZ": 4, "height": 3.2 },
+			{ "id": "east", "x": 1.5, "z": -1.25, "halfX": 0.25, "halfZ": 4, "height": 3.2 },
+			{ "id": "left", "x": -11.5, "z": -4, "halfX": 1.75, "halfZ": 1.25, "height": 3.2 },
+			{ "id": "right", "x": -0.5, "z": -4, "halfX": 1.75, "halfZ": 1.25, "height": 3.2 },
+			{ "id": "entry-1", "x": -10.75, "z": 2.5, "halfX": 2.5, "halfZ": 0.25, "height": 2.2 },
+			{ "id": "entry-2", "x": -1.25, "z": 2.5, "halfX": 2.5, "halfZ": 0.25, "height": 2.2 },
+			{ "id": "entry-3", "x": -9.75, "z": 3.75, "halfX": 0.25, "halfZ": 1, "height": 3.2 },
+			{ "id": "entry-4", "x": -2.25, "z": 3.75, "halfX": 0.25, "halfZ": 1, "height": 3.2 },
+			{ "id": "entry-5", "x": -6, "z": 5, "halfX": 4, "halfZ": 0.25, "height": 3.2 }
 		]
 	},
 	{
@@ -45,12 +50,12 @@
 		"snappers": [{ "preset": "snapper", "x": -8.25, "z": -1.75 }],
 		"jars": [{ "preset": "big", "x": -10.5, "z": -3, "fireAt": 0.1 }],
 		"boxes": [
-			{ "x": -5.5, "z": -5.75, "halfX": 9, "halfZ": 0.25, "height": 3.6 },
-			{ "x": -14.25, "z": 0, "halfX": 0.25, "halfZ": 5.5, "height": 3.6 },
-			{ "x": 3.25, "z": -2, "halfX": 0.25, "halfZ": 3.5, "height": 3.6 },
-			{ "x": -1.75, "z": 1.25, "halfX": 4.75, "halfZ": 0.25, "height": 4.8 },
-			{ "x": -6.75, "z": 3.25, "halfX": 0.25, "halfZ": 2.25, "height": 4.8 },
-			{ "x": -10.5, "z": 5.75, "halfX": 4, "halfZ": 0.25, "height": 3.6 }
+			{ "id": "north", "x": -5.5, "z": -5.75, "halfX": 9, "halfZ": 0.25, "height": 3.6 },
+			{ "id": "west", "x": -14.25, "z": 0, "halfX": 0.25, "halfZ": 5.5, "height": 3.6 },
+			{ "id": "east", "x": 3.25, "z": -2, "halfX": 0.25, "halfZ": 3.5, "height": 3.6 },
+			{ "id": "long", "x": -1.75, "z": 1.25, "halfX": 4.75, "halfZ": 0.25, "height": 4.8 },
+			{ "id": "short", "x": -6.75, "z": 3.25, "halfX": 0.25, "halfZ": 2.25, "height": 4.8 },
+			{ "id": "south", "x": -10.5, "z": 5.75, "halfX": 4, "halfZ": 0.25, "height": 3.6 }
 		],
 		"zones": [
 			{
@@ -88,11 +93,11 @@
 			{ "preset": "small", "x": -4.75, "z": -24.25, "fireAt": 2.74 }
 		],
 		"boxes": [
-			{ "x": -10, "z": -27.25, "halfX": 8.5, "halfZ": 0.25, "height": 3.4 },
-			{ "x": -10, "z": -12.75, "halfX": 8.5, "halfZ": 0.25, "height": 3.4 },
-			{ "x": -18.25, "z": -20, "halfX": 0.25, "halfZ": 7, "height": 3.4 },
-			{ "x": -1.75, "z": -20, "halfX": 0.25, "halfZ": 7, "height": 3.4 },
-			{ "x": -10, "z": -22.5, "halfX": 6, "halfZ": 0.25, "height": 1.42 }
+			{ "id": "north", "x": -10, "z": -27.25, "halfX": 8.5, "halfZ": 0.25, "height": 3.4 },
+			{ "id": "south", "x": -10, "z": -12.75, "halfX": 8.5, "halfZ": 0.25, "height": 3.4 },
+			{ "id": "west", "x": -18.25, "z": -20, "halfX": 0.25, "halfZ": 7, "height": 3.4 },
+			{ "id": "east", "x": -1.75, "z": -20, "halfX": 0.25, "halfZ": 7, "height": 3.4 },
+			{ "id": "lip", "x": -10, "z": -22.5, "halfX": 6, "halfZ": 0.25, "height": 1.42 }
 		]
 	},
 	{
@@ -101,14 +106,14 @@
 		"spawn": { "x": 27.5, "z": -12.75 },
 		"jars": [{ "preset": "tall", "x": 27.5, "z": -20, "fireAt": 0.2 }],
 		"boxes": [
-			{ "x": 28.5, "z": -24.25, "halfX": 7, "halfZ": 0.25, "height": 3.6 },
-			{ "x": 28.5, "z": -7.75, "halfX": 7, "halfZ": 0.25, "height": 3.6 },
-			{ "x": 21.75, "z": -16, "halfX": 0.25, "halfZ": 8, "height": 3.6 },
-			{ "x": 35.25, "z": -16, "halfX": 0.25, "halfZ": 8, "height": 3.6 },
-			{ "x": 24, "z": -16, "halfX": 2, "halfZ": 0.5, "height": 3.2 },
-			{ "x": 32, "z": -16, "halfX": 3, "halfZ": 0.5, "height": 3.2 },
-			{ "x": 30.5, "z": -22, "halfX": 0.5, "halfZ": 2, "height": 3.2 },
-			{ "x": 31.5, "z": -10, "halfX": 0.5, "halfZ": 2, "height": 2.2 }
+			{ "id": "north", "x": 28.5, "z": -24.25, "halfX": 7, "halfZ": 0.25, "height": 3.6 },
+			{ "id": "south", "x": 28.5, "z": -7.75, "halfX": 7, "halfZ": 0.25, "height": 3.6 },
+			{ "id": "west", "x": 21.75, "z": -16, "halfX": 0.25, "halfZ": 8, "height": 3.6 },
+			{ "id": "east", "x": 35.25, "z": -16, "halfX": 0.25, "halfZ": 8, "height": 3.6 },
+			{ "id": "left", "x": 24, "z": -16, "halfX": 2, "halfZ": 0.5, "height": 3.2 },
+			{ "id": "right", "x": 32, "z": -16, "halfX": 3, "halfZ": 0.5, "height": 3.2 },
+			{ "id": "tail", "x": 30.5, "z": -22, "halfX": 0.5, "halfZ": 2, "height": 3.2 },
+			{ "id": "head", "x": 31.5, "z": -10, "halfX": 0.5, "halfZ": 2, "height": 2.2 }
 		],
 		"zones": [
 			{
@@ -145,13 +150,13 @@
 		],
 		"jars": [{ "preset": "big", "x": -10, "z": 15.5, "fireAt": 0.1 }],
 		"boxes": [
-			{ "x": -6.5, "z": 12.75, "halfX": 8, "halfZ": 0.25, "height": 2.4 },
-			{ "x": -6.5, "z": 25.25, "halfX": 8, "halfZ": 0.25, "height": 2.4 },
-			{ "x": -14.25, "z": 19, "halfX": 0.25, "halfZ": 6, "height": 2.4 },
-			{ "x": 1.25, "z": 19, "halfX": 0.25, "halfZ": 6, "height": 2.4 },
-			{ "x": -10.5, "z": 19, "halfX": 3.5, "halfZ": 0.25, "height": 1.1 },
-			{ "x": -6, "z": 23, "halfX": 0.5, "halfZ": 2, "height": 2.4 },
-			{ "x": -3, "z": 15, "halfX": 0.5, "halfZ": 2, "height": 2.4 }
+			{ "id": "north", "x": -6.5, "z": 12.75, "halfX": 8, "halfZ": 0.25, "height": 2.4 },
+			{ "id": "south", "x": -6.5, "z": 25.25, "halfX": 8, "halfZ": 0.25, "height": 2.4 },
+			{ "id": "west", "x": -14.25, "z": 19, "halfX": 0.25, "halfZ": 6, "height": 2.4 },
+			{ "id": "east", "x": 1.25, "z": 19, "halfX": 0.25, "halfZ": 6, "height": 2.4 },
+			{ "id": "hurdle", "x": -10.5, "z": 19, "halfX": 3.5, "halfZ": 0.25, "height": 1.1 },
+			{ "id": "near", "x": -6, "z": 23, "halfX": 0.5, "halfZ": 2, "height": 2.4 },
+			{ "id": "far", "x": -3, "z": 15, "halfX": 0.5, "halfZ": 2, "height": 2.4 }
 		],
 		"zones": [
 			{
@@ -172,13 +177,13 @@
 		"spawn": { "x": -6, "z": -13.5 },
 		"jars": [{ "preset": "big", "x": -6, "z": -18, "fireAt": 0.15 }],
 		"boxes": [
-			{ "x": -6, "z": -26.25, "halfX": 10.5, "halfZ": 0.25, "height": 4 },
-			{ "x": -6, "z": -12.25, "halfX": 10.5, "halfZ": 0.25, "height": 4 },
-			{ "x": -16.25, "z": -19.25, "halfX": 0.25, "halfZ": 6.75, "height": 4 },
-			{ "x": 4.25, "z": -19.25, "halfX": 0.25, "halfZ": 6.75, "height": 4 },
-			{ "x": -6, "z": -22.75, "halfX": 1, "halfZ": 3.25, "height": 4 },
-			{ "x": -12.5, "z": -16, "halfX": 3.5, "halfZ": 0.5, "height": 2.5 },
-			{ "x": 0.5, "z": -16, "halfX": 3.5, "halfZ": 0.5, "height": 2.5 }
+			{ "id": "north", "x": -6, "z": -26.25, "halfX": 10.5, "halfZ": 0.25, "height": 4 },
+			{ "id": "south", "x": -6, "z": -12.25, "halfX": 10.5, "halfZ": 0.25, "height": 4 },
+			{ "id": "west", "x": -16.25, "z": -19.25, "halfX": 0.25, "halfZ": 6.75, "height": 4 },
+			{ "id": "east", "x": 4.25, "z": -19.25, "halfX": 0.25, "halfZ": 6.75, "height": 4 },
+			{ "id": "pier", "x": -6, "z": -22.75, "halfX": 1, "halfZ": 3.25, "height": 4 },
+			{ "id": "left", "x": -12.5, "z": -16, "halfX": 3.5, "halfZ": 0.5, "height": 2.5 },
+			{ "id": "right", "x": 0.5, "z": -16, "halfX": 3.5, "halfZ": 0.5, "height": 2.5 }
 		],
 		"zones": [
 			{

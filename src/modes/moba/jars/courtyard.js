@@ -9,32 +9,58 @@ import levels from './jars-levels.json'
 
 export const hasCourtyard = (level) => level >= 3 && level <= 8
 
-// A wall is its footprint and height, not its position in the editor list.
-// A finish never changes the anchor; deleting and redrawing in place restores it.
+// A wall is its id, or failing that its footprint and height, never its place in
+// the editor list. A finish never changes the anchor, so a wall keeps its finish and
+// piers when it moves, and deleting and redrawing in place restores an old draft's.
 const anchor = ({ x, z, halfX, halfZ, height }) => [x, z, halfX, halfZ, height].join(',')
+const keysOf = (box) => (box.id ? [box.id, anchor(box)] : [anchor(box)])
+const sameSize = (a, b) => a.halfX === b.halfX && a.halfZ === b.halfZ && a.height === b.height
+const near = (a, b) => Math.abs(a - b) < 1e-6
 
-// Register the authored finishes once for both the plan and the 3D view. Only
-// draw an elevation when its own supporting walls still stand in the draft.
+// Register the authored finishes once for both the plan and the 3D view.
 const courts = levels.map(({ boxes }, i) => {
 	const level = i + 1
 	if (!hasCourtyard(level)) return
 	const walls = new Map()
+	const order = []
 	const elevations = []
 	const build = level <= 5 ? lowerCourts : upperCourts
 	build(level, boxes, {
 		wall(box, clay, options) {
-			walls.set(anchor(box), { clay, options })
+			for (const key of keysOf(box)) walls.set(key, { clay, options })
+			order.push(box)
 		},
 		on(supports, draw) {
-			elevations.push({ keys: supports.map(anchor), draw })
+			elevations.push({ supports, draw })
 		},
 	})
-	return { walls, elevations }
+	return { walls, order, elevations }
 })
+
+const registered = (level, box) => {
+	const walls = courts[level - 1]?.walls
+	return walls && keysOf(box).reduce((found, key) => found ?? walls.get(key), undefined)
+}
 
 export function wallFinish(level, box) {
 	if (Object.hasOwn(clayColors, box.finish)) return box.finish
-	return courts[level - 1]?.walls.get(anchor(box))?.clay ?? 'biscuit'
+	return registered(level, box)?.clay ?? 'biscuit'
+}
+
+// An elevation rides on its supporting walls. It follows them when they all move
+// together and keep their size; if they part or change, it is not drawn rather than
+// left hanging in the air.
+function riding(find, supports) {
+	let shift
+	for (const authored of supports) {
+		const box = find(authored)
+		if (!box || !sameSize(box, authored)) return
+		const dx = box.x - authored.x,
+			dz = box.z - authored.z
+		if (shift && !(near(shift.x, dx) && near(shift.z, dz))) return
+		shift ??= { x: dx, z: dz }
+	}
+	return shift
 }
 
 export function addCourtyard(layout, keep, level, boxes, light) {
@@ -93,17 +119,28 @@ export function addCourtyard(layout, keep, level, boxes, light) {
 		}
 	}
 
-	const { walls, elevations } = courts[level - 1]
-	const standing = new Map(boxes.map((box) => [anchor(box), box]))
-	for (const [key, { options }] of walls) {
-		const box = standing.get(key)
-		if (box) wall(box, wallFinish(level, box), options)
+	const { order, elevations } = courts[level - 1]
+	// The first wall to claim an id or footprint keeps it; a copy is just a wall.
+	const standing = new Map()
+	for (const box of boxes) {
+		for (const key of keysOf(box)) if (!standing.has(key)) standing.set(key, box)
 	}
-	for (const [key, box] of standing) {
-		if (!walls.has(key)) wall(box, wallFinish(level, box))
+	// Authored walls first, in the order the court was written, then the rest.
+	const find = (authored) => standing.get(authored.id) ?? standing.get(anchor(authored))
+	const first = order.map(find).filter(Boolean)
+	for (const box of new Set([...first, ...boxes])) {
+		wall(box, wallFinish(level, box), registered(level, box)?.options)
 	}
-	for (const { keys, draw } of elevations) {
-		if (keys.every((key) => standing.has(key))) draw({ block, vault, dome, tree })
+	for (const { supports, draw } of elevations) {
+		const shift = riding(find, supports)
+		if (!shift) continue
+		const at = (x, z) => [x + shift.x, z + shift.z]
+		draw({
+			block: (clay, x, z, ...rest) => block(clay, ...at(x, z), ...rest),
+			vault: (clay, x, z, ...rest) => vault(clay, ...at(x, z), ...rest),
+			dome: (clay, x, z, ...rest) => dome(clay, ...at(x, z), ...rest),
+			tree: (x, z, ...rest) => tree(...at(x, z), ...rest),
+		})
 	}
 	for (const form of forms) form.segments = 1
 

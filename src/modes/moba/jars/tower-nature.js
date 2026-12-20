@@ -294,7 +294,8 @@ export function addGarden(root, biome, forms, light, time) {
 		}
 	})
 	// The kiln has been cold long enough for a lily to lean out of its mouth.
-	const kiln = forms.find((f) => f.side && f.clay === 'oxide' && f.x === -0.95)
+	// It leans out of the first placed kiln that still faces the way it was built.
+	const kiln = forms.find((f) => f.piece === 'kiln' && f.turn === 0 && f.feet)
 	if (kiln && biome !== 'dry') {
 		const [, floor, radius] = kiln.openings[0]
 		const foot = new THREE.Vector3(kiln.x - kiln.d / 2 + 0.1, floor, kiln.z + radius - 0.09)

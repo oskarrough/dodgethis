@@ -1,11 +1,13 @@
 import { createCornerNav } from '../../../core/corner-nav.js'
 import { keyCapHtml } from '../../../core/keycap.js'
 import { tune } from '../tune.js'
+import { pieceNames, placePieces } from './court-pieces.js'
 import { hasCourtyard, wallFinish } from './courtyard.js'
 import { createHerons, rift } from './heron.js'
 import { fitsTower, footprint as presetRadius, walkers } from './jars-sim.js'
 import T from './jars-tune.js'
 import { clayColors } from './tower-light.js'
+import { clayWorld, loadBearing } from './tower.js'
 import './jars-editor.css'
 
 const presets = T.jars.map((j) => j.preset)
@@ -45,12 +47,24 @@ const kinds = {
 		}),
 	},
 	kappa: { name: 'Start', tool: 'tower' }, // Moves draft.spawn.
+	// The ceramic courts' placeable architecture, one tool per piece.
+	...Object.fromEntries(
+		pieceNames.map((piece) => [
+			piece,
+			{
+				name: piece[0].toUpperCase() + piece.slice(1),
+				list: 'buildings',
+				tool: 'tower',
+				fresh: () => ({ piece }),
+			},
+		]),
+	),
 }
 // The lists that hold enemies, in the order the editor looks for a first piece.
 const enemyLists = ['jars', 'snappers', 'zones']
 const enemies = (d) => enemyLists.flatMap((key) => d[key] ?? [])
 const firstPiece = (d) => enemies(d)[0]
-const kindOf = (p) => (p.r ? 'zone' : (p.preset ?? 'wall'))
+const kindOf = (p) => p.piece ?? (p.r ? 'zone' : (p.preset ?? 'wall'))
 const labelOf = (kind) => kinds[kind].label ?? kinds[kind].name
 // A zone's limits, shared by the importer, the inspector and the radius handle.
 const zoneMin = { r: 1.5, count: 1, firstAt: 0, shotDelay: 0, interval: 0.1 }
@@ -71,6 +85,7 @@ const json = (draft) =>
 			'snappers',
 			'jars',
 			'boxes',
+			'buildings',
 			'zones',
 			'r',
 			'count',
@@ -79,6 +94,8 @@ const json = (draft) =>
 			'firstAt',
 			'shotDelay',
 			'preset',
+			'piece',
+			'id',
 			'x',
 			'y',
 			'z',
@@ -91,15 +108,92 @@ const json = (draft) =>
 			'halfZ',
 			'height',
 			'finish',
+			'turn',
 		],
 		2,
 	)
 // Jars come straight after the spawn: the plan indexes preview jars by position.
 const pieces = (draft) => [
 	draft.spawn,
-	...['jars', 'snappers', 'boxes', 'zones'].flatMap((key) => draft[key] ?? []),
+	...['jars', 'snappers', 'boxes', 'zones', 'buildings'].flatMap((key) => draft[key] ?? []),
 ]
+// A building is the solids it cuts, measured once per piece and turn about its origin:
+// its feet are the solids that meet the floor, and its plan is their outline.
+const shapes = new Map()
+function shape({ piece, turn = 0 }) {
+	const key = `${piece},${turn}`
+	if (!shapes.has(key)) {
+		const world = clayWorld()
+		placePieces(world, [{ piece, turn }])
+		const solids = world.geometry.stonework
+		const edge = (axis, half, sign) =>
+			Math.max(...solids.map((o) => sign * (o[axis] + sign * o[half])))
+		const [x0, x1, z0, z1] = [
+			-edge('x', 'halfX', -1),
+			edge('x', 'halfX', 1),
+			-edge('z', 'halfZ', -1),
+			edge('z', 'halfZ', 1),
+		]
+		shapes.set(key, {
+			solids,
+			feet: solids.filter((o) => Math.abs(o.bottom) < 1e-6),
+			plan: { x: (x0 + x1) / 2, z: (z0 + z1) / 2, halfX: (x1 - x0) / 2, halfZ: (z1 - z0) / 2 },
+		})
+	}
+	return shapes.get(key)
+}
+// Every foot stands on stone at the building's floor, corner to corner. The span between
+// two feet may cross a gap, as an arch does.
+function standsOn(tower, p) {
+	const y = p.y ?? 0
+	const firm = (x, z) => Math.abs(tower.floor(x, y + 1e-5, z) - y) < 1e-5
+	return shape(p).feet.every((o) => {
+		const hx = Math.max(0, o.halfX - 0.02),
+			hz = Math.max(0, o.halfZ - 0.02)
+		return [
+			[0, 0],
+			[-1, -1],
+			[-1, 1],
+			[1, -1],
+			[1, 1],
+		].every(([sx, sz]) => firm(p.x + o.x + sx * hx, p.z + o.z + sz * hz))
+	})
+}
+// Two buildings clash only where their clay would meet, not where their outlines do.
+// A building may seat into the court's fixed stone, as the arcade does on its kerb, but not
+// stand buried in it: count overlaps over 30 cm each way, and only with stone that rises
+// from near its floor. Overhead work, like Heltborg's perch on the piers, may interlock.
+const buildingsMeet = (a, b) => meets(a, shape(b).solids, b, 1e-6)
+const inFixedStone = (p, tower) =>
+	meets(
+		p,
+		tower.stonework.filter((o) => !o.piece && o.bottom < (p.y ?? 0) + 2),
+		{ x: 0, y: 0, z: 0 },
+		0.3,
+	)
+// Only the authored load-bearing pieces are held, matched exactly; never by overlap.
+const sameBuilding = (a, b) =>
+	['piece', 'x', 'y', 'z', 'turn'].every((k) => (a[k] ?? 0) === (b[k] ?? 0))
+const bears = (p) => loadBearing.some((b) => sameBuilding(b, p))
+function meets(a, others, b, seat) {
+	const dx = a.x - b.x,
+		dy = (a.y ?? 0) - (b.y ?? 0),
+		dz = a.z - b.z
+	return shape(a).solids.some((s) =>
+		others.some(
+			(o) =>
+				Math.abs(s.x + dx - o.x) < s.halfX + o.halfX - seat &&
+				Math.abs(s.z + dz - o.z) < s.halfZ + o.halfZ - seat &&
+				s.bottom + dy < o.height - seat &&
+				o.bottom < s.height + dy - seat,
+		),
+	)
+}
 function footprint(p) {
+	if (p.piece) {
+		const f = shape(p).plan
+		return { ...p, x: p.x + f.x, z: p.z + f.z, halfX: f.halfX, halfZ: f.halfZ }
+	}
 	if (p.halfX || p.r) return p
 	if (walkers[p.preset]) return { ...p, r: walkers[p.preset].r }
 	return { ...p, r: p.preset ? presetRadius(T.jars[presets.indexOf(p.preset)]) : T.radius }
@@ -120,33 +214,48 @@ const roosts = [...createHerons().filter((b) => b.enterAt === 0), rift].map(({ x
 	r: 0.62,
 }))
 const near = (a, b) => Math.abs(a - b) < 1e-5
+const carrying = 'The stone above rests on this; it stays where it was built.'
 const atHeight = (p, y) => near(p.y ?? 0, y)
 function placement(p, others, tower) {
-	const shape = footprint(p)
+	const plan = footprint(p)
 	if (walkers[p.preset] && (p.y ?? 0) !== 0)
 		return 'Snappers and herons need level ground on the lowest floor.'
 	if (tower) {
-		if (!tower.floors.some((y) => atHeight(p, y)) || !fitsTower(tower, p))
-			return 'Find clear, level stone on this floor.'
-		if (tower.herons && atHeight(p, 0) && roosts.some((roost) => overlaps(shape, roost)))
+		const level = tower.floors.some((y) => atHeight(p, y))
+		const clear = p.piece ? standsOn(tower, p) && !inFixedStone(p, tower) : fitsTower(tower, p)
+		if (!level || !clear) return 'Find clear, level stone on this floor.'
+		if (tower.herons && atHeight(p, 0) && roosts.some((roost) => overlaps(plan, roost)))
 			return 'Leave the herons room to enter.'
-		return others.some((other) => atHeight(other, p.y ?? 0) && overlaps(shape, footprint(other)))
-			? 'That spot is taken.'
-			: ''
+		// A jar may stand in a gate's mouth; buildings meet the pieces through their clay.
+		const taken = p.piece
+			? others.some((other) => other.piece && buildingsMeet(p, other))
+			: others.some(
+					(other) => !other.piece && atHeight(other, p.y ?? 0) && overlaps(plan, footprint(other)),
+				)
+		return taken ? 'That spot is taken.' : ''
 	}
 	const { halfX, halfZ } = tune.altamesa
 	if (
-		Math.abs(p.x) + (shape.r ?? shape.halfX) > halfX ||
-		Math.abs(p.z) + (shape.r ?? shape.halfZ) > halfZ
+		Math.abs(p.x) + (plan.r ?? plan.halfX) > halfX ||
+		Math.abs(p.z) + (plan.r ?? plan.halfZ) > halfZ
 	)
 		return 'Keep the piece on the mesa.'
-	if (others.some((other) => overlaps(shape, footprint(other)))) return 'That spot is taken.'
+	if (others.some((other) => overlaps(plan, footprint(other)))) return 'That spot is taken.'
 	return ''
 }
 
 // Only the encounter's own fields cross the clipboard, never a sim, a view or editor state.
-function readDraft(text, obstacles, tower) {
-	const { title, seed, spawn, jars = [], boxes, zones = [], snappers = [] } = JSON.parse(text)
+function readDraft(text, obstacles, tower, cut = () => tower) {
+	const {
+		title,
+		seed,
+		spawn,
+		jars = [],
+		boxes,
+		zones = [],
+		snappers = [],
+		buildings,
+	} = JSON.parse(text)
 	if (
 		typeof title !== 'string' ||
 		!title.trim() ||
@@ -159,6 +268,8 @@ function readDraft(text, obstacles, tower) {
 	)
 		throw Error('Include a title, seed, spawn, boxes and at least one enemy or zone.')
 	if (tower && boxes.length) throw Error('The tower walls are fixed.')
+	if (buildings !== undefined && (!tower || !Array.isArray(buildings)))
+		throw Error('Only the ceramic courts take buildings.')
 	if (tower && snappers.length) throw Error('Place Snappers on the mesa.')
 	const point = ({ x, z, y }) => {
 		if (![x, z].every(Number.isFinite)) throw Error('Each piece needs an x and z position.')
@@ -188,14 +299,25 @@ function readDraft(text, obstacles, tower) {
 			}
 			return jar
 		}),
-		boxes: boxes.map(({ halfX, halfZ, height, finish, ...p }) => {
+		boxes: boxes.map(({ id, halfX, halfZ, height, finish, ...p }) => {
 			if (![halfX, halfZ, height].every((v) => Number.isFinite(v) && v > 0))
 				throw Error('Give each wall positive dimensions.')
 			if (finish !== undefined && !finishes.includes(finish))
 				throw Error(`Choose a wall finish from ${finishes.join(', ')} or omit it for Auto.`)
-			return { ...point(p), halfX, halfZ, height, ...(finish ? { finish } : {}) }
+			if (id !== undefined && typeof id !== 'string') throw Error('A wall id is a name.')
+			const wall = { ...point(p), halfX, halfZ, height, ...(finish ? { finish } : {}) }
+			return id ? { id, ...wall } : wall
 		}),
 	}
+	if (buildings)
+		draft.buildings = buildings.map(({ piece, turn = 0, ...p }) => {
+			if (!pieceNames.includes(piece) || ![0, 1, 2, 3].includes(turn))
+				throw Error(`Build a ${pieceNames.join(', ')}, turned 0 to 3 quarters.`)
+			return { piece, ...point(p), ...(turn ? { turn } : {}) }
+		})
+	const held = (tower?.buildings ?? []).filter(bears)
+	if (draft.buildings && !held.every((b) => draft.buildings.some((c) => sameBuilding(b, c))))
+		throw Error(carrying)
 	if (snappers.length) draft.snappers = snappers.map((p) => ({ preset: 'snapper', ...point(p) }))
 	if (tower && spawn.pitch !== undefined) {
 		if (!Number.isFinite(spawn.pitch) || Math.abs(spawn.pitch) > 1.35)
@@ -236,8 +358,9 @@ function readDraft(text, obstacles, tower) {
 		)
 	if (total(pieces(draft)) > 40) throw Error(limit)
 	const solids = tower ? [] : [...obstacles]
+	const court = tower && cut(draft)
 	for (const part of pieces(draft)) {
-		const error = placement(part, solids, tower)
+		const error = placement(part, solids, court)
 		if (error) throw Error(error)
 		solids.push(part)
 	}
@@ -246,6 +369,8 @@ function readDraft(text, obstacles, tower) {
 
 // The same little stamps on the palette and the plan, in a two-metre square.
 function stamp(kind) {
+	if (pieceNames.includes(kind))
+		return '<path fill="#d9a07c" d="M-1 1V-.35Q-1-1 0-1Q1-1 1-.35V1H.45V-.1Q.45-.45 0-.45Q-.45-.45-.45-.1V1Z"/>'
 	if (kind === 'zone')
 		return `<circle r="1.1" stroke-dasharray=".27 .14" fill="#9ecac0"/><path d="M-.55 0H.55M0-.55V.55" stroke-width=".22" stroke-linecap="round"/>`
 	if (kind === 'wall')
@@ -335,7 +460,12 @@ export function openJarEditor({
 	onHome,
 	preview,
 	tower,
+	world: worldFor,
 }) {
+	// The ceramic courts recut their clay when a building moves; the plan and the
+	// placement checks follow the draft's own world.
+	const authored = tower
+	const cut = (d) => (authored && worldFor ? worldFor(d).ceramic : authored)
 	const draftSlot = drafts.has(draftKey) ? draftKey : level
 	const encounter = drafts.get(draftSlot) ?? layout
 	const courtyard = hasCourtyard(level)
@@ -401,6 +531,8 @@ export function openJarEditor({
 				zones: encounter.zones.map((zone) => ({ shotDelay: T.zoneShotDelay, ...zone })),
 			}
 		: encounter
+	// An older draft keeps the buildings it was opened among.
+	if (tower?.buildings && !draft.buildings) draft = { ...draft, buildings: tower.buildings }
 	let floor = tower?.floors.find((y) => atHeight(draft.spawn, y)) ?? 0
 	let slice
 	const visible = (p) => !tower || atHeight(p, floor)
@@ -583,6 +715,13 @@ export function openJarEditor({
 		const r = footprint(p).r
 		const focus = active && !tool
 		const handle = 6 / unit
+		if (p.piece) {
+			const f = footprint(p)
+			const outline = { x: f.x - p.x, z: f.z - p.z, halfX: f.halfX, halfZ: f.halfZ }
+			const size = Math.max(0.6, 13 / unit)
+			return `<g data-piece="${index}" transform="translate(${p.x} ${p.z})" opacity="${focus ? 1 : 0.78}">${block(outline, false, '#e8c3a3')}
+			<g transform="scale(${size})" stroke="currentColor" stroke-width=".095">${stamp(p.piece)}</g></g>`
+		}
 		if (p.r)
 			return `<g data-piece="${index}" transform="translate(${p.x} ${p.z})">
 			<circle r="${p.r}" fill="#67b6a4" fill-opacity="${focus ? 0.4 : 0.22}" stroke="currentColor" stroke-width="${(focus ? 3 : 2) / unit}" stroke-dasharray=".35 .18"/>
@@ -704,7 +843,8 @@ export function openJarEditor({
 			panel.innerHTML = '<h2>Kappa</h2>'
 			return
 		}
-		const last = !wall && enemies(draft).length === 1
+		const building = !!p.piece
+		const last = !wall && !building && enemies(draft).length === 1
 		const finish =
 			wall && courtyard
 				? `<label>Finish<select data-field="finish"><option value="">Auto</option>${finishes.map((key) => `<option value="${key}" ${key === p.finish ? 'selected' : ''}>${key[0].toUpperCase() + key.slice(1)}</option>`).join('')}</select></label>`
@@ -718,16 +858,18 @@ export function openJarEditor({
 			${field(walkers[p.preset] ? 'May attack' : 'First shot', 'shotDelay', zoneMin.shotDelay, 0.01, 's')}
 			${field('Interval', 'interval', zoneMin.interval, 0.1, 's')}
 			<label class="je-wait" title="Start the interval when the previous enemy from this zone falls."><input type="checkbox" data-field="waitForDefeat" ${p.waitForDefeat ? 'checked' : ''}>Wait for defeat</label>`
-			: wall
-				? field('Width', 'halfX', 0.25, 0.25, 'm') +
-					field('Depth', 'halfZ', 0.25, 0.25, 'm') +
-					field('Height', 'height', 0.1, 0.1, 'm') +
-					finish
-				: p.preset === 'snapper'
-					? ''
-					: field('First shot', 'fireAt', 0, 0.01, 's')
+			: building
+				? ''
+				: wall
+					? field('Width', 'halfX', 0.25, 0.25, 'm') +
+						field('Depth', 'halfZ', 0.25, 0.25, 'm') +
+						field('Height', 'height', 0.1, 0.1, 'm') +
+						finish
+					: p.preset === 'snapper'
+						? ''
+						: field('First shot', 'fireAt', 0, 0.01, 's')
 		panel.innerHTML = `<h2>${p.r ? 'Spawn zone' : labelOf(kindOf(p))}</h2>${settings}
-			<div class="je-actions">${wall ? '<button data-act="turn">Rotate</button>' : ''}
+			<div class="je-actions">${wall || building ? '<button data-act="turn">Rotate</button>' : ''}
 				<button data-act="duplicate" aria-label="Duplicate" title="Duplicate (Ctrl/⌘ D)" aria-keyshortcuts="Control+D Meta+D">
 					<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 16H3L3.4 3 16 2.7V6"/><path d="M8 8.5 21 8 20.7 21 8 21.3Z"/></svg>
 				</button>
@@ -744,6 +886,12 @@ export function openJarEditor({
 	}
 	function refresh(keepFields = false) {
 		tool = drag = ghost = null
+		const recut = cut(draft)
+		if (recut !== tower) {
+			tower = recut
+			slice = towerSlice(tower, floor)
+			find('.je-stone').innerHTML = slice.ink
+		}
 		title.value = draft.title
 		find('[data-act=undo]').disabled = !history.length
 		find('[data-act=redo]').disabled = !future.length
@@ -772,12 +920,22 @@ export function openJarEditor({
 	}
 	function blocked(p) {
 		const replaced = tool?.kind === 'kappa' ? draft.spawn : tool ? null : selected
+		if (replaced?.piece && bears(replaced)) return carrying
 		const others = pieces(draft).filter((other) => other !== replaced)
 		if (total([...others, p]) > 40) return limit
-		return placement(p, tower ? others : [...obstacles, ...others], tower)
+		const error = placement(p, tower ? others : [...obstacles, ...others], tower)
+		return error || (p.piece ? crowded(p, replaced) : '')
+	}
+	// A building may not come down on a piece already standing: cut the clay as it
+	// would be and check that everything else still has its footing.
+	function crowded(p, replaced) {
+		const buildings = (draft.buildings ?? []).filter((b) => b !== replaced).concat(p)
+		const next = cut({ ...draft, buildings })
+		const standing = pieces(draft).filter((q) => !q.piece)
+		return standing.every((q) => fitsTower(next, q)) ? '' : 'Leave the pieces here their footing.'
 	}
 	function edit(p, keepFields) {
-		const error = p && blocked(p)
+		const error = p ? blocked(p) : selected?.piece && bears(selected) && carrying
 		if (error) {
 			say(error)
 			inspect()
@@ -954,7 +1112,9 @@ export function openJarEditor({
 	}
 	function load() {
 		try {
-			const next = readDraft(text.value, obstacles, tower)
+			const next = readDraft(text.value, obstacles, tower, cut)
+			// Pasted without buildings: it stands among the court's own.
+			if (tower && !next.buildings) next.buildings = cut(next).buildings
 			commit(next, tower ? next.spawn : firstPiece(next))
 			if (tower) changeFloor(tower.floors.findIndex((y) => atHeight(next.spawn, y)))
 			else fit()
@@ -984,8 +1144,18 @@ export function openJarEditor({
 		out: () => magnify(1 / 1.35),
 		hit: () => jump(hit?.t ?? clock.max),
 		cancel: cancelPlacement,
-		turn: () => edit({ ...selected, halfX: selected.halfZ, halfZ: selected.halfX }),
-		duplicate: () => arm(kindOf(selected), selected),
+		turn: () =>
+			edit(
+				selected.piece
+					? { ...selected, turn: ((selected.turn ?? 0) + 1) % 4 }
+					: { ...selected, halfX: selected.halfZ, halfZ: selected.halfX },
+			),
+		// A copy is a new wall; the original keeps its name and its finish.
+		duplicate: () => {
+			const copy = { ...selected }
+			delete copy.id
+			arm(kindOf(selected), copy)
+		},
 		delete: () => edit(null),
 		async copy() {
 			try {

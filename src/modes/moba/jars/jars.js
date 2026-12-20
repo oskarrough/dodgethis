@@ -92,14 +92,13 @@ export function jarsMode(app, map) {
 				court.setVisible(true)
 				app.setPalette({ ...court.palette, glow: look.glow, lens: hud.lens })
 			}
-			mountCourt(
-				createJarCourt(app.scene, {
-					level,
-					range,
-					draft: options.draft ?? null,
-					visible: true,
-				}),
-			)
+			// A moved building changes the clay that carries both the view and the player.
+			function buildCourt(draft) {
+				const next = createJarCourt(app.scene, { level, range, draft })
+				court?.dispose()
+				mountCourt(next)
+			}
+			buildCourt(options.draft)
 			let encounter, camera
 			let closeEditor = null
 			let portal = null
@@ -143,7 +142,10 @@ export function jarsMode(app, map) {
 				portal.prepared?.dispose({
 					keepTerrain: !!court.terrain && court.terrain === portal.prepared.terrain,
 				})
-				if (portal.fallback && layout === encounter) view.setLayout(layout)
+				if (portal.fallback && layout === encounter) {
+					if (court.sameBuildings(layout)) view.setLayout(layout)
+					else buildCourt(layout)
+				}
 				portal = null
 			}
 			function begin(layout = encounter, preparedSim = null) {
@@ -230,8 +232,14 @@ export function jarsMode(app, map) {
 				// If a draft walls the player in on all sides, restore the authored approach
 				// for this walk only. E and R still own the unmodified draft.
 				const path = approach(encounter, obstacles, ceramic, onFloor)
-				const layout = path ? encounter : jarCourtEncounter(level, ceramic)
-				const route = path ?? approach(layout, obstacles, ceramic, onFloor)
+				let layout = path ? encounter : jarCourtEncounter(level, ceramic)
+				let route = path ?? approach(layout, obstacles, ceramic, onFloor)
+				// The authored spawn can itself be behind a newly placed wall.
+				if (!route && !court.sameBuildings(null)) {
+					buildCourt()
+					layout = court.encounter
+					route = approach(layout, obstacles, ceramic, onFloor)
+				}
 				// The bare causeway and the central court both have a clear northbound lane.
 				const spawn = ceramic?.spawn ?? T.spawn
 				const { at, yaw: facing } = route ?? { yaw: 0, at: { x: spawn.x, y: 0, z: spawn.z - 4 } }
@@ -365,13 +373,21 @@ export function jarsMode(app, map) {
 					encounter,
 					tower: ceramic,
 					obstacles,
-					preview: (draft) => previewEncounter(forSim(draft), obstacles, onFloor),
+					world: court.worldFor,
+					preview(draft) {
+						const world = court.worldFor(draft)
+						return previewEncounter(forSim(draft), world.obstacles, world.onFloor)
+					},
 					onPlay(edited, paused = false) {
 						closeEditor()
 						closeEditor = null
 						hud.hide(false)
 						run.intents.cancel('local')
-						begin(edited)
+						if (court.sameBuildings(edited)) begin(edited)
+						else {
+							buildCourt(edited)
+							begin(court.encounter, court.sim)
+						}
 						if (paused) return pause()
 						active = true
 						canvas.requestPointerLock?.()?.catch?.(() => {})

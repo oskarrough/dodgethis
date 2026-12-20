@@ -1,4 +1,6 @@
+import { placePieces } from './court-pieces.js'
 import T from './jars-tune.js'
+import levels from './jars-levels.json'
 
 // From the causeway (+Z), west is left. The same sections cut the clay and stop shots.
 const inside = (o, x, z) =>
@@ -125,9 +127,16 @@ const ochre = 'biscuit',
 	pale = 'sand',
 	dark = 'umber'
 
+// Heltborg's placeable architecture, as the campaign authored it.
+export const towerBuildings = [{ piece: 'piers', x: 0, y: 3.6, z: -6 }]
+// The upper span's centre block and the north perch rest on these piers, so they stay
+// where they were built. Pieces an author adds, copies of these included, stay free.
+export const loadBearing = [towerBuildings[0]]
+
 // A single stair winds clockwise around Heltborg's light well.
-export function createTower() {
-	const { block, dome, vault, backdrop, geometry } = clayWorld()
+export function createTower(buildings = towerBuildings) {
+	const world = clayWorld()
+	const { block, dome, vault, backdrop, geometry } = world
 	// The slate lip carries the west tower's splayed foot. The causeway meets it at z = 12.
 	block('slate', 0, 0, 24, 24, -11, 0, 0.22)
 	block('slate', 0, 25, 7.2, 26, -6, 0, 0.1)
@@ -182,7 +191,7 @@ export function createTower() {
 	vault(celadon, 0, -4.25, 10, 3.5, 0, tier, 4.18, 0.62, { rise: 2.36 })
 	// Either cross the exposed span or slip behind its three piers on the rear walk.
 	block(red, 0, -7.75, 10, 3.5, 0, tier)
-	for (const x of [-3.35, 0, 3.35]) vault(red, x, -6, 3.36, 0.84, tier, 10.9, 1.24, 8.45)
+	placePieces(world, buildings)
 	block(ochre, 6.75, 7.25, 4.5, 4.5, 0, 2 * tier)
 	// Carry the landing through the white arch. Tinaja can see past the jamb
 	// and throw down over the narrow nose without striking the edge herself.
@@ -276,6 +285,7 @@ export function createTower() {
 		herons: true,
 		spawn: { x: 0, z: 34, pitch: 0.21 },
 		boxes: [],
+		buildings,
 		jars: [
 			// Only the balcony has a shot at the approach through the flock.
 			{
@@ -336,33 +346,33 @@ export function createTower() {
 
 // Through the potter's gate you look up at the south face of the next court.
 // Move the whole aqueduct, including its ivory water tower, between the two views.
-export function createCourt(level) {
+// The deck stays put; only the placed buildings on it follow the draft.
+export function createCourt(level, buildings = levels[level - 1]?.buildings) {
 	if (level !== 1 && level !== 2) return
 	const world = clayWorld()
 	if (level === 1) {
-		pottersYard(world)
+		pottersYard(world, buildings)
 		world.backdrop()
 		aqueduct(world, -28, 4.5)
-	} else aqueduct(world, 0, 0)
-	return { court: true, floors: [0], ...world.geometry }
+		// Seen across the gap: the next court's buildings as it was authored.
+		placePieces(world, levels[1].buildings, { x: 0, y: 4.5, z: -28 })
+	} else {
+		aqueduct(world, 0, 0, buildings)
+	}
+	return { court: true, floors: [0], buildings, ...world.geometry }
 }
 
-function pottersYard({ block, vault, dome }) {
+// The gate, the west arcade and the kiln are placed pieces; the yard and its kerbs are not.
+function pottersYard(world, buildings) {
+	const { block } = world
 	block(ochre, -6, 4, 14, 17, -10, 0, 0.18)
-	// The thinner glazed arch shows around the inside of the warm red one.
-	vault(red, -6, -1.95, 11.6, 1.4, 0, 6.95, 3.85, 2.85, { rise: 3.25, flare: 0.5, bevel: 0.16 })
-	vault(celadon, -6, -3, 10.4, 0.76, 0, 6.65, 3.5, 2.75, { rise: 3.05 })
-	// Open to the west sun, with the kiln and its flue on the shaded side.
-	vault(ochre, -11.95, 4, 10.1, 1.15, 0, 4.55, 3.8, 1.4, { side: true, rise: 2.5 })
-	vault(red, -0.95, 2, 4.6, 2.65, 0, 3.65, 1.05, 1.52, { side: true, flare: 0.3 })
-	dome(ochre, -0.95, 2, 3.63, 1.3)
-	block(red, -0.4, 3.85, 1, 0.9, 3.45, 5.85)
-	block(ochre, -0.4, 3.85, 1.2, 1.1, 5.74, 6.05, 0.07)
+	placePieces(world, buildings)
 	for (const x of [-12.48, 0.48]) block(ochre, x, 4, 0.42, 16, -0.4, 0.65, 0.08)
 	for (const z of [-3.95, 11.95]) block(red, -6, z, 12.6, 0.46, -0.4, 0.48, 0.09)
 }
 
-function aqueduct({ block, vault, backdrop }, z, y) {
+function aqueduct(world, z, y, buildings = []) {
+	const { block, vault, backdrop } = world
 	// Two sand walks either side of a flush celadon channel. The three abutting
 	// slabs are also the walking surface, right out to the coping.
 	block(pale, -11.375, z + 4.5, 9.75, 17, y - 0.9, y, 0.05)
@@ -373,6 +383,7 @@ function aqueduct({ block, vault, backdrop }, z, y) {
 	for (const x of [-12.5, -5, 2.5]) {
 		vault(ochre, x, z + 4.5, 7.5, 16.6, y - 22, y - 0.82, 2.85, y - 5, { rise: 3.35, bevel: 0.16 })
 	}
+	placePieces(world, buildings)
 
 	backdrop()
 	// The high channel continues behind the two spouts. Three little lights

@@ -8,7 +8,7 @@ import levels from './jars-levels.json'
 import { createJarSim, freeplay } from './jars-sim.js'
 import T from './jars-tune.js'
 import { createJarView } from './jars-view.js'
-import { createCourt, createTower } from './tower.js'
+import { createCourt, createTower, towerBuildings } from './tower.js'
 import { towerPalette } from './tower-light.js'
 import { addHighCity } from './high-city.js'
 
@@ -70,13 +70,33 @@ function createMesaTerrain(scene) {
 	}
 }
 
+// The authored encounter, standing among whichever buildings the ceramic was cut with.
 export function jarCourtEncounter(level, ceramic) {
 	if (level === towerLevel && ceramic) {
-		const { seed, spawn, jars, boxes, zones } = ceramic
-		return { title: String(level), seed, spawn, jars, boxes, zones }
+		const { seed, spawn, jars, boxes, zones, buildings } = ceramic
+		return { title: String(level), seed, spawn, jars, boxes, zones, buildings }
 	}
-	return levels[level - 1] ?? freeplay()
+	const authored = levels[level - 1]
+	if (authored && ceramic?.buildings) return { ...authored, buildings: ceramic.buildings }
+	return authored ?? freeplay()
 }
+
+// A draft without a buildings list keeps the authored ones; an empty list has removed them.
+function jarCourtBuildings(level, draft) {
+	if (draft?.buildings) return draft.buildings
+	return level === towerLevel ? towerBuildings : (levels[level - 1]?.buildings ?? [])
+}
+
+// Cut the fixed courts with a draft's buildings. Placed architecture is solid, so it
+// belongs to the clay world that walks the player, not to the editable boxes.
+function jarCourtCeramic(level, draft, range) {
+	const buildings = jarCourtBuildings(level, draft)
+	const ceramic = level === towerLevel ? createTower(buildings) : createCourt(level, buildings)
+	if (ceramic) ceramic.range = range
+	return ceramic
+}
+
+const sameList = (a, b) => JSON.stringify(a ?? []) === JSON.stringify(b ?? [])
 
 // Keep the fixed geometry out of the editable draft. A draft without zones has removed them all.
 export function jarCourtSimInput(draft, ceramic, range) {
@@ -101,8 +121,7 @@ export function createJarCourt(
 	scene,
 	{ level, range = false, draft = null, sharedTerrain = null, visible = true },
 ) {
-	const ceramic = level === towerLevel ? createTower() : createCourt(level)
-	if (ceramic) ceramic.range = range
+	const ceramic = jarCourtCeramic(level, draft, range)
 	const palette = ceramic ? towerPalette : matchRecipe(T.map).palette
 	const ownsTerrain = !ceramic && !sharedTerrain
 	const terrain = ceramic ? null : (sharedTerrain ?? createMesaTerrain(scene))
@@ -138,6 +157,22 @@ export function createJarCourt(
 		})
 	}
 
+	// True when a draft stands among the same buildings this court was cut with.
+	// Otherwise remount: the clay world that walks the player has to be cut again.
+	const sameBuildings = (nextDraft) =>
+		!ceramic || sameList(jarCourtBuildings(level, nextDraft), ceramic.buildings)
+	// The collision a draft would play on, without building a view. Kept for one building set.
+	let world = null
+	function worldFor(nextDraft = encounter) {
+		if (sameBuildings(nextDraft)) return { ceramic, obstacles, onFloor }
+		const key = JSON.stringify(jarCourtBuildings(level, nextDraft))
+		if (world?.key !== key) {
+			const cut = jarCourtCeramic(level, nextDraft, range)
+			world = { key, ceramic: cut, obstacles: cut.stonework, onFloor: cut.onFloor }
+		}
+		return world
+	}
+
 	let disposed = false
 	return {
 		level,
@@ -151,8 +186,10 @@ export function createJarCourt(
 		group,
 		view,
 		sim,
+		sameBuildings,
+		worldFor,
 		forSim(nextDraft = encounter) {
-			return jarCourtSimInput(nextDraft, ceramic, range)
+			return jarCourtSimInput(nextDraft, worldFor(nextDraft).ceramic, range)
 		},
 		setVisible(shown, { includeTerrain = true } = {}) {
 			group.visible = shown
