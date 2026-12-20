@@ -42,6 +42,7 @@ export function createHud(
 		onRange,
 		onToggleCamera,
 		onFly,
+		onPlace,
 	},
 ) {
 	const keys = [
@@ -123,6 +124,19 @@ export function createHud(
 		)
 		pencil.setAttribute('aria-keyshortcuts', 'E')
 	}
+	// World pause: names the nearest place and copies a link that restores this view.
+	let place = null
+	if (onPlace) {
+		place = document.createElement('button')
+		place.type = 'button'
+		place.className = 'jars-place'
+		place.onclick = async () => {
+			const text = place.dataset.name
+			place.textContent = (await onPlace()) ? 'Link copied' : 'Copy failed'
+			setTimeout(() => (place.textContent = `Copy location · ${text}`), 1800)
+		}
+		tools.append(place)
+	}
 	const lens = createCeramicLens(signal, tools)
 	if (range !== undefined) {
 		const practice = tool(
@@ -194,10 +208,10 @@ export function createHud(
 				if (!invitation) {
 					invitation = document.createElement('div')
 					invitation.className = 'jars-invitation'
-					invitation.innerHTML = `${keyCapHtml('Enter')}<span></span>`
+					invitation.innerHTML = `<span></span>${keyCapHtml('Click')}${keyCapHtml('Enter')}`
 					el.append(invitation)
 				}
-				invitation.lastElementChild.textContent = text
+				invitation.firstElementChild.textContent = text
 				invitation.hidden = false
 			})
 		},
@@ -235,6 +249,11 @@ export function createHud(
 			if (scrubber.cancelGesture()) return
 			if (paused) onConfirm(false)
 			else if (!nav.back.hidden && !el.hidden) nav.back.click()
+		},
+		setPlace(name) {
+			if (!place) return
+			place.dataset.name = name
+			place.textContent = `Copy location · ${name}`
 		},
 		hide(hidden) {
 			el.hidden = hidden

@@ -222,6 +222,7 @@ export function createBrowserApp() {
 
 	// Feedback, last in the corner row: what the player writes goes out with where they were.
 	createPlayerFeedback(document.querySelector('.feedback-toggle'), {
+		place: () => app.debug.game.place?.() ?? null,
 		context: () => ({
 			url: location.href,
 			screen: app.debug.game.screen ?? app.modes.active,

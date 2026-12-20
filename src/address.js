@@ -50,7 +50,7 @@ export function addressFor({ mode, screen, others, setup, room, level, editing }
 			// Playtesting and returning with E still belong to Studio.
 			if (editing || from.searchParams.get('from') === 'studio') keep(['from'])
 			keep(['lens', 'biome', 'range', 'world'])
-			if (from.searchParams.has('world')) keep(['start'])
+			if (from.searchParams.has('world')) keep(['start', 'at'])
 		}
 	} else if (mode === 'dodgeball') {
 		url.searchParams.set('mode', 'dodgeball')

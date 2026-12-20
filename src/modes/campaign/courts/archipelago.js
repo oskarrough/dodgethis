@@ -97,6 +97,42 @@ function wallGaps(x0, x1, z0, z1, alongZ, doors) {
 	return gaps
 }
 
+// Extra World-only plantings for islands that otherwise stand bare of trees. Every tree roots
+// in either an existing terrace or an outer stone bastion descending cleanly with the plinth.
+const courtPlantings = {
+	3: {
+		blocks: [['biscuit', -12.0, 6.55, 3.3, 2.7, -11, 2.4, 0.14]],
+		trees: [[-12.0, 6.55, 2.4, 0.68]],
+	},
+	5: {
+		trees: [
+			[-17.3, -28.7, 12.88, 0.74],
+			[-3.0, -28.7, 12.88, 0.6],
+		],
+	},
+	9: {
+		blocks: [
+			['biscuit', 34.6, -3.05, 4.8, 2.9, -11, 2.6, 0.14],
+			['oxide', 23.2, -26.85, 4.2, 2.9, -11, 4.2, 0.14],
+		],
+		trees: [
+			[33.5, -3.05, 2.6, 0.78],
+			[35.7, -2.95, 2.6, 0.54],
+			[23.2, -26.85, 4.2, 0.74],
+		],
+	},
+	10: {
+		blocks: [
+			['biscuit', -11.0, 10.85, 4.4, 2.9, -11, 2.6, 0.14],
+			['oxide', -1.2, -10.85, 3.6, 2.9, -11, 3.0, 0.14],
+		],
+		trees: [
+			[-11.0, 10.85, 2.6, 0.72],
+			[-1.2, -10.85, 3.0, 0.66],
+		],
+	},
+}
+
 // During a round the numbered simulation owns all collision. Draw the same stone
 // without cutting the travel doors, including any cuts that nick an interior wall.
 export function closedCourt(level, obstacles) {
@@ -240,6 +276,11 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 			dome: (clay, x, z, ...rest) => local.dome(clay, x, z, ...rest),
 			tree: (x, z, ty, size) => courtyardTree(parts, x, z, ty, size),
 		})
+	}
+	const planting = courtPlantings[level]
+	if (planting) {
+		for (const args of planting.blocks ?? []) local.block(...args)
+		for (const [x, z, ty, size] of planting.trees ?? []) courtyardTree(parts, x, z, ty, size)
 	}
 	for (const form of local.geometry.forms) form.segments = 1
 
@@ -402,15 +443,19 @@ export function buildArchipelago() {
 	{
 		const offset = { x: 6, y: -3.6, z: 102 }
 		const local = clayWorld()
+		const parts = []
 		pottersYard(mirrorWorld(local, collision, offset), levels[0].buildings, {
 			northGaps: [[-6, 1.9]],
 		})
+		local.backdrop()
+		local.block('biscuit', 2.2, 6.2, 2.6, 3.2, -10, 0.55, 0.14)
+		courtyardTree(parts, 2.2, 6.2, 0.55, 0.78)
 		islands.push({
 			name: 'island-level-1',
 			level: 1,
 			offset,
 			forms: local.geometry.forms,
-			parts: [],
+			parts,
 			print: localPrint(local.geometry.forms),
 		})
 	}
@@ -419,6 +464,7 @@ export function buildArchipelago() {
 	{
 		const offset = { x: 5, y: 0.9, z: 73.5 }
 		const local = clayWorld()
+		const parts = []
 		aqueduct(mirrorWorld(local, collision, offset), 0, 0, levels[1].buildings, {
 			southGaps: [[-5, 1.9]],
 			westGaps: [[3, 1.9]],
@@ -430,12 +476,15 @@ export function buildArchipelago() {
 		devices.push(...bellStairDevices(offset))
 		buildStatueRoom(mirrorWorld(local, collision, offset))
 		devices.push(...statueRoomDevices(offset))
+		local.backdrop()
+		local.block('biscuit', -17.5, 9.8, 2.8, 3.2, -22, 0.7, 0.14)
+		courtyardTree(parts, -17.5, 9.8, 0.7, 0.76)
 		islands.push({
 			name: 'island-level-2',
 			level: 2,
 			offset,
 			forms: local.geometry.forms,
-			parts: [],
+			parts,
 			print: localPrint(local.geometry.forms),
 		})
 	}

@@ -19,6 +19,7 @@ import { littleBell } from './creatures/little-bell.js'
 import { stoneFollower } from './creatures/stone-follower.js'
 import { statueRoom } from './courts/statue-room.js'
 import { clayPalette } from './courts/light.js'
+import { copyText } from '../../core/player-feedback.js'
 import { createHud } from './hud.js'
 import { createSimulation, pufferPose, walkers } from './sim.js'
 import { createSounds } from './sounds.js'
@@ -401,7 +402,69 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		app.intents.drain('local')
 	}
 
+	// The nearest stone, by distance to its footprint (a form's offset is its corner of the plan, not
+	// its middle). Level 0 is the bridges and landings between islands.
+	const BETWEEN = {
+		'bridge-approach': 'Bridge approach',
+		forecourt: 'Forecourt',
+		'aqueduct-spans': 'Aqueduct bridges',
+		'bridges-west': 'West bridges',
+		'bridges-east': 'East bridges',
+	}
+	function nearestPlace(at) {
+		let best = Infinity
+		let name = 'the World'
+		for (const island of archipelago.islands) {
+			const { x: ox, y: oy, z: oz } = island.offset
+			for (const f of island.forms) {
+				if (!f.w) continue
+				const d = Math.hypot(
+					Math.max(Math.abs(at.x - ox - f.x) - f.w / 2, 0),
+					Math.max(Math.abs(at.z - oz - f.z) - f.d / 2, 0),
+					Math.max(f.low + oy - at.y, at.y - (f.top + oy), 0),
+				)
+				if (d >= best) continue
+				best = d
+				name = island.heltborg
+					? 'Heltborg'
+					: island.level === 1
+						? "Level 1, Potter's Yard"
+						: island.level
+							? `Level ${island.level}`
+							: (BETWEEN[island.name] ?? 'Bridges')
+			}
+		}
+		return name
+	}
+
+	// Where you stand and look; from Fly, the lens's eye and gaze (opened, the link lands you on the
+	// ground below, as Fly's land does). The link carries only game switches, never the rest of the address.
+	function whereAmI() {
+		let at = { x: sim.player.x, y: sim.player.y, z: sim.player.z, yaw, pitch }
+		if (flying) {
+			const look = camera.target.clone().sub(camera.eye)
+			at = {
+				x: camera.eye.x,
+				y: camera.eye.y,
+				z: camera.eye.z,
+				yaw: Math.atan2(-look.x, -look.z),
+				pitch: Math.atan2(look.y, Math.hypot(look.x, look.z)),
+			}
+		}
+		const url = new URL(location.pathname, location.origin)
+		for (const key of ['mode', 'world', 'lens', 'biome'])
+			if (params.has(key)) url.searchParams.set(key, params.get(key))
+		url.searchParams.set(
+			'at',
+			[at.x, at.y, at.z, at.yaw, at.pitch].map((n) => Number(n.toFixed(2))).join(','),
+		)
+		return { name: nearestPlace(at), url: url.href.replace(/=(?=&|$)/g, '') }
+	}
+
+	const copyLocation = () => copyText(whereAmI().url)
+
 	function pause() {
+		hud.setPlace(whereAmI().name)
 		water()
 		active = false
 		rig.freeze()
@@ -710,12 +773,20 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const nearby = nearbyStart()
 		if (challenging && nearby !== challenging.start) challenging = null
 		hud.invite(nearby && !challenging && 'Challenge')
-		// A resting creature is an invitation, not an obstacle on the path through the yard.
-		for (const { figure, at, scale, cleared } of starts) {
-			const distance = Math.hypot(sim.player.x - at.x, sim.player.z - at.z)
-			figure.root.visible = !cleared && !closeEditor && distance > scale
-			figure.root.position.y =
-				at.y - 2 * scale * (1 - THREE.MathUtils.smoothstep(distance, scale, T.wakeRadius))
+		// A resting creature is the invitation: in reach it turns to face you and rises a little.
+		for (const s of starts) {
+			const { figure, at, scale, rest } = s
+			const p = sim.player
+			const distance = Math.hypot(p.x - at.x, p.z - at.z)
+			figure.root.visible = !closeEditor && distance > scale * 0.6
+			const heed = s === nearby || inReach(s)
+			const k = 1 - Math.exp(-dt * 5)
+			s.heed += ((heed ? 1 : 0) - s.heed) * k
+			const want = heed ? Math.atan2(p.x - at.x, p.z - at.z) : rest
+			let turn = want - figure.root.rotation.y
+			turn = Math.atan2(Math.sin(turn), Math.cos(turn))
+			figure.root.rotation.y += turn * k
+			figure.root.position.y = at.y + 0.06 * scale * s.heed
 		}
 		let slice = currentSlice()
 		camera = rig.evaluate(slice, {
@@ -749,7 +820,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 		play.hand.rig.visible = active && !flying && camera.showHand
 		if (play.hand.rig.visible) play.stepLiveHand(slice, camera, dt, rightHeld)
-		if (challenging && (challenging.left -= dt) <= 0) return wake(challenging.start)
 		if (active) water(camera)
 		if (active && !flying && !closeEditor) toll(camera, dt, !!sim.deviceState().targets[0])
 		bell(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
@@ -773,6 +843,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			waiting: !active,
 			hideCross: !camera.lockedPov,
 		})
+		if (challenging && (challenging.left -= dt) <= 0) wake(challenging.start)
 	}
 
 	// Only the current owner has input listeners, a HUD, a camera and a debug registration.
@@ -786,6 +857,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			onEdit: edit,
 			editLabel: 'Edit island',
 			onFly: toggleFly,
+			onPlace: copyLocation,
 		})
 		hud.setEdit(false)
 		palette.lens = hud.lens
@@ -843,6 +915,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 		scope.debug.expose({
 			screen: 'jars',
+			// The feedback box asks where you are as it opens.
+			place: whereAmI,
 			jars: {
 				get editing() {
 					return !!closeEditor
@@ -907,29 +981,63 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const at = new THREE.Vector3(first.x, first.y ?? 0, first.z).add(island.offset)
 			at.y += figure.root.position.y
 			figure.root.position.copy(at)
-			figure.root.rotation.y = Math.atan2(spawn.x - first.x, spawn.z - first.z)
+			const rest = Math.atan2(spawn.x - first.x, spawn.z - first.z)
+			figure.root.rotation.y = rest
 			walk.add(figure.root)
 			return {
 				island,
 				figure,
 				cleared: false,
 				at,
+				ground: (first.y ?? 0) + island.offset.y,
+				rest,
+				heed: 0,
 				scale,
 				start: new THREE.Vector3(spawn.x, spawn.y ?? 0, spawn.z).add(island.offset),
 			}
 		})
 
+	// The resting creature itself is the challenge, cleared or not: walk up to it on its floor,
+	// a few strides away, with no stone between your eye and its body.
+	function inReach({ at, ground, scale }) {
+		const p = sim.player
+		if (!p.grounded || Math.abs(p.y - ground) > 0.75) return false
+		if (Math.hypot(p.x - at.x, p.z - at.z) > scale + T.challengeReach) return false
+		return lineClear({ x: p.x, y: p.y + T.eye, z: p.z }, { x: at.x, y: ground + scale, z: at.z })
+	}
+	function lineClear(a, b) {
+		for (const o of architecture.stonework) {
+			let t0 = 0,
+				t1 = 1
+			for (const [from, d, lo, hi] of [
+				[a.x, b.x - a.x, o.x - o.halfX, o.x + o.halfX],
+				[a.y, b.y - a.y, o.bottom ?? -Infinity, o.height],
+				[a.z, b.z - a.z, o.z - o.halfZ, o.z + o.halfZ],
+			]) {
+				if (Math.abs(d) < 1e-9) {
+					if (from <= lo || from >= hi) t1 = -1
+				} else {
+					let u = (lo - from) / d,
+						v = (hi - from) / d
+					if (u > v) [u, v] = [v, u]
+					t0 = Math.max(t0, u)
+					t1 = Math.min(t1, v)
+				}
+				if (t0 > t1) break
+			}
+			if (t1 - t0 > 1e-4) return false
+		}
+		return true
+	}
 	function nearbyStart() {
 		const p = sim.player
 		if (!active || flying || closeEditor || !p.grounded) return
-		return starts.find(
-			({ start }) => Math.abs(p.y - start.y) < 0.01 && start.distanceTo(p) <= T.wakeRadius,
-		)
+		return starts.find(inReach)
 	}
 
 	settle(spawn)
 
-	// ?start=4 stands at level 4's authored start, facing as its fight does, ready for Enter.
+	// ?start=4 stands at level 4's authored start, facing as its fight does, from where you walk to its creature.
 	// The same landing as the walk's decides the footing; a start that is not clear is said so.
 	const wanted = params.get('start')
 	if (wanted !== null) {
@@ -971,6 +1079,17 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					Object.assign(lastSafe, spot, facing)
 				}
 			}
+		}
+	}
+	// ?at=x,y,z,yaw,pitch stands where a copied location was, on the ground below it.
+	const view5 = (params.get('at') ?? '').split(',').map(Number)
+	if (wanted === null && view5.length === 5 && view5.every(Number.isFinite)) {
+		const [x, y, z, ny, np] = view5
+		const spot = sim.landing({ x, y: y + 0.05, z })
+		if (spot) {
+			const facing = { yaw: ny, pitch: THREE.MathUtils.clamp(np, -1.35, Math.PI / 2 - 0.001) }
+			placePlayer({ ...spot, ...facing })
+			Object.assign(lastSafe, spot, facing)
 		}
 	}
 	let round = null

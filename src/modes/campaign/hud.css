@@ -341,17 +341,28 @@
 	height: 1.3em;
 }
 .jars-invitation:not([hidden]) {
-	--key-size: 13px;
+	--key-size: clamp(16px, 2.4vw, 22px);
 	display: flex;
 	align-items: center;
-	gap: 0.5em;
+	gap: 0.3em;
 	position: absolute;
 	left: 50%;
-	bottom: 12%;
+	bottom: 16%;
 	white-space: nowrap;
 	translate: -50%;
-	color: var(--ui-cream);
-	font: 22px / 1 var(--action-font);
+	color: #fbf0d9;
+	font: 400 clamp(28px, 5vw, 48px) / 1.1 var(--action-font);
 	-webkit-text-stroke: var(--court-stroke);
 	paint-order: stroke fill;
+}
+
+.jars-place {
+	align-self: flex-end;
+	padding: 8px 14px;
+	border: 2px solid var(--ui-text);
+	border-radius: 6px;
+	background: var(--ui-cream);
+	color: var(--ui-text);
+	font: 18px / 1 var(--action-font);
+	cursor: pointer;
 }
