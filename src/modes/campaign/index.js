@@ -8,9 +8,11 @@ import { createHud } from './hud.js'
 import { createSounds } from './sounds.js'
 import T from './tune.js'
 import { campaignLevel, rememberLevel, heltborgLevel } from './progress.js'
-import { openEditor } from './editor/index.js'
+import { keptDraft, openEditor } from './editor/index.js'
+import { trials } from './playground-trials.js'
+import { startArchipelago } from './archipelago-walk.js'
 
-// ?mode=jars opens freeplay; &level=1 starts the first puzzle.
+// ?mode=jars opens the Playground; &level=1 starts the first puzzle.
 // Time moves when you do. Win or lose, the round replays at true speed
 // from behind her. One button: catch what is near, throw what is held. R starts over at any moment.
 
@@ -74,20 +76,32 @@ function stillBackdrop(scope, canvas) {
 }
 
 export function campaignMode(app, prepareMesa, mountEditorNav) {
-	app.modes.define('campaign', {
+	const campaign = {
 		scheme: 'direct',
 		start(run, { options }) {
 			const params = new URLSearchParams(location.search)
 			const mesa = prepareMesa()
+			const world =
+				options.world ??
+				(options.level === undefined && !params.has('playground') && params.has('world'))
+			if (!world) return campaign.playRound(run, mesa, params, options)
+			return startArchipelago(app, run, mesa, mountEditorNav, (scope, island) =>
+				campaign.playRound(scope, mesa, params, { level: island.level }, island),
+			)
+		},
+		// An island lends this round its place in the sky. The clock, glove, retries and
+		// recording all belong to the same round as in the numbered campaign.
+		playRound(run, mesa, params, options, island) {
 			const { navigation } = mesa
 			const { sweepObstacles } = navigation
-			const back = () => app.modes.start('home')
+			const back = island ? () => island.leave() : () => app.modes.start('home')
 			const requested =
 				options.level ?? (params.has('tower') ? heltborgLevel : Number(params.get('level')))
+			// Level 0 is the Playground: the mesa with plates, targets and doors.
 			let level = campaignLevel(requested)
 			// Old tower links can reopen their own edits without replacing the other draft.
 			let draftKey = level ? requested : 0
-			const range = params.has('range')
+			const range = !island && params.has('range')
 			const fromStudio = params.get('from') === 'studio'
 			const toLevels = () => location.assign('/studio/levels/')
 			function toggleRange() {
@@ -96,7 +110,9 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				if (range) url.searchParams.delete('range')
 				else url.searchParams.set('range', '')
 				history.replaceState(history.state, '', url)
-				app.modes.start('campaign', { options: { level: draftKey, draft: encounter } })
+				app.modes.start('campaign', {
+					options: { level: draftKey, draft: encounter },
+				})
 			}
 			const canvas = document.querySelector('.app')
 			const rig = createCamera(canvas, run.signal, (x, y) => {
@@ -108,9 +124,11 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				onConfirm: confirmCard,
 				onPause: pause,
 				onToggleCamera: rig.toggleMode,
-				onEdit: range ? null : () => edit(),
-				range,
+				onEdit: range || island ? null : () => edit(),
+				inWorld: !!island,
+				range: island ? undefined : range,
 				onRange: toggleRange,
+				onFly: level === 0 ? toggleFly : null,
 			})
 			run.signal.addEventListener('abort', () => app.setPalette({}))
 			app.audio.setMusicScene('lobby')
@@ -128,14 +146,25 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			}
 			// A moved building changes the clay that carries both the view and the player.
 			function loadLevel(draft) {
-				const next = buildLevel(app.scene, mesa, { level, range, draft })
+				const next = buildLevel(app.scene, mesa, { level, range, draft, island })
 				activeLevel?.dispose()
 				mountLevel(next)
 			}
-			const openingEditor = !range && (options.editor || params.has('editor'))
+			const openingEditor = !island && !range && (options.editor || params.has('editor'))
 			const resumeDrawing =
 				fromStudio && openingEditor ? run.use((scope) => stillBackdrop(scope, canvas)) : null
-			loadLevel(options.draft)
+			// Each Playground trial reopens its own edit, never the main Playground's.
+			const trial = level ? undefined : trials.get(params.get('trial'))
+			const slot = trial ? `playground.trial-${params.get('trial')}` : 'playground'
+			const showContact = trial && trial === trials.get('1') && !range
+			const kept = () =>
+				level
+					? undefined
+					: keptDraft(slot, {
+							obstacles: mesa.ground().obstacles,
+							bounds: navigation.bounds,
+						})
+			loadLevel(options.draft ?? kept() ?? trial)
 			let encounter, camera
 			let closeEditor = null
 			let portal = null
@@ -143,20 +172,23 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let sim, timeline, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
 			let turn, turnSpeed, knock, rimHold, stairOffset
 			let inspecting = false
+			let flying = false // Debug: the lens leaves the player's eyes while the court goes on.
+			let lockedAtTakeoff = false
 			let paused = false
 			let clock = 0
 			let playedScale = 0
 			let terrainTime = 0
 			let holdingJump = false
 			let beckoning = false
-			let active = !!options.level && !options.draft // Walk straight into the next level.
+			// Walk straight into the Playground and its trials, just as on the islands.
+			let active = !level ? !openingEditor : !!options.level && !options.draft
 			const arrows = new Set()
 			let turnAge = 0
 			const bob = () => Math.sin(walked * 2.2) * 0.035 + stairOffset
 			const locked = () => document.pointerLockElement === canvas
 			let mouseCaptured = locked()
 			let unlockedAt = -Infinity
-			let usedMouse = false
+			let usedMouse = !!island && mouseCaptured
 			// A key that starts play again takes the mouse back for a player who was using it.
 			const regainMouse = () => {
 				if (usedMouse && !locked()) canvas.requestPointerLock?.()?.catch?.(() => {})
@@ -194,11 +226,12 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				closePortal(layout)
 				sim = preparedSim ?? createSimulation(forSim(layout), obstacles, onFloor, navigation)
 				if (layout !== encounter) {
-					if (level && !range && !fromStudio) rememberLevel(level)
+					if (!island && level && !range && !fromStudio) rememberLevel(level)
 					encounter = layout
 					if (!preparedSim) view.setLayout(layout)
 				}
 				if (phase === 'done' || phase === 'portal') active = true
+				endFlight()
 				told = 0
 				phase = 'play'
 				knock = null
@@ -234,12 +267,14 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 
 			// The scrubber owns a read head, not the clock that brought us here. Even in
 			// the automatic replay its transport and the sound cursor stay parked together.
-			function pause() {
-				// Even before the first recorded frame, a paused fight isn't the Play card.
+			function pause(preview = false) {
+				// A paused fight stays still. Only the replay and an explicit time-machine link
+				// open the recording and give the camera its own controls.
 				if (active) paused = phase !== 'done'
-				if (active && !portal && timeline.duration > 0) {
+				rig.freeze()
+				const replay = phase === 'replay' || phase === 'done'
+				if (active && (replay || preview) && !portal && timeline.duration > 0) {
 					inspecting = true
-					const replay = phase === 'replay' || phase === 'done'
 					hud.scrubber.open(
 						timeline,
 						replay ? replayTime : timeline.end,
@@ -261,13 +296,64 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					hud.scrubber.close()
 					inspecting = false
 					if (phase === 'replay') rig.startChase()
-					else rig.resetToPov()
+					else if (!flying) rig.resetToPov()
 					// A catch may arrive before another render. Put its reference eye and
 					// glove back now, not on the next animation frame.
 					showRecorded(phase === 'replay' ? replayTime : timeline.end, 0)
 				}
 				run.intents.cancel('local')
 				active = true
+				if (flying) {
+					releaseMouse()
+					rig.startFly()
+				}
+			}
+
+			// Flight: the replay camera, with the court still running. The player stands where
+			// they took off, deaf to the keys, until the lens comes down and they land beneath it.
+			function toggleFly() {
+				if (!active || closeEditor || portal || phase !== 'play') return
+				if (!flying) {
+					flying = true
+					lockedAtTakeoff = locked()
+					hud.setFly(true)
+					releaseMouse()
+					resetTurn()
+					rig.startFly()
+					return
+				}
+				land()
+				if (lockedAtTakeoff) regainMouse()
+			}
+			function endFlight() {
+				flying = false
+				hud?.setFly(false)
+			}
+			// Land at the nearest safe ground below the lens, facing where it looked; with none
+			// near, stay where flight began.
+			function land() {
+				const p = sim.player
+				const look = camera.target.clone().sub(camera.eye)
+				const spot = sim.landing(camera.eye)
+				if (spot) {
+					Object.assign(p, spot, { vx: 0, vy: 0, vz: 0, grounded: true, jumping: false })
+					p.dash = p.dashCooldown = 0
+					if (look.lengthSq() > 1e-8) {
+						yaw = Math.atan2(-look.x, -look.z)
+						pitch = THREE.MathUtils.clamp(
+							Math.atan2(look.y, Math.hypot(look.x, look.z)),
+							-1.35,
+							Math.PI / 2 - 0.001,
+						)
+					}
+					walked = stairOffset = 0
+				}
+				endFlight()
+				p.yaw = yaw
+				p.pitch = pitch
+				rig.resetToPov()
+				run.intents.cancel('local')
+				recordLive(0)
 			}
 
 			function openPortal() {
@@ -402,7 +488,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				return showRecorded(timeline.end, 0)
 			}
 			function edit(onHome = null) {
-				if (range || closeEditor) return
+				if (island || range || closeEditor) return
+				endFlight()
 				pause()
 				hud.scrubber.close()
 				rig.resetToPov()
@@ -416,6 +503,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					onSwitch: (level) => app.modes.start('campaign', { options: { level, editor: true } }),
 					level,
 					draftKey,
+					slot: level ? undefined : slot,
 					encounter,
 					architecture,
 					obstacles,
@@ -442,10 +530,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				})
 			}
 			run.intents.suspend(() => !!closeEditor || !active)
-			// The standalone Freeplay editor link returns to Home.
+			// The standalone Playground editor link returns to Home.
 			if (openingEditor) edit(level ? null : back)
 			function act() {
-				if (closeEditor || portal) return
+				if (closeEditor || portal || flying) return
 				if (phase === 'replay') return skip()
 				if (phase === 'done') return begin()
 				if (!active || phase !== 'play') return
@@ -468,20 +556,25 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			function confirmCard(mouse) {
 				const retry = phase === 'done' || (active && phase === 'replay' && sim.over === 'lost')
 				if (closeEditor || (active && !retry)) return
-				if (mouse && !locked() && (retry || phase !== 'replay' || sim.over !== 'lost'))
+				if (mouse && !flying && !locked() && (retry || phase !== 'replay' || sim.over !== 'lost'))
 					canvas.requestPointerLock?.()?.catch?.(() => {})
 				if (retry) begin()
 				else resume()
 			}
 			const onDown = (e) => {
 				if (closeEditor || inspecting) return
-				// Core already suppresses the canvas menu. Only a fresh press in play can beckon.
+				// The first click after a pause resumes play, even in flight. Never throw with it.
+				if (!active && e.button === 0) return confirmCard(true)
+				if (flying) return
+				// Core already suppresses the canvas menu. Only a fresh press in play can beckon,
+				// with or without an orb. A tap finishes one beckon; holding keeps it going.
 				if (e.button === 2 && phase === 'play' && active && locked()) {
-					beckoning = sim.player.held === null
+					beckoning = true
+					view.hand.beckon()
 					return
 				}
 				if (e.button !== 0) return
-				if (phase === 'done' || (inControl() && !active)) return confirmCard(true)
+				if (phase === 'done') return confirmCard(true)
 				if (!locked() && inControl()) {
 					// Enter or R can leave play running without the mouse. That click takes the
 					// mouse back; throwing from an aim the player couldn't steer isn't the intent.
@@ -545,6 +638,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				const horizontal = e.code === 'ArrowLeft' || e.code === 'ArrowRight'
 				if (horizontal) e.stopPropagation()
 				if (e.isComposing || e.defaultPrevented) return
+				if (flying && phase === 'play' && e.code === 'Space') return rig.rise(e)
 				if (active && inControl() && e.code.startsWith('Arrow')) e.preventDefault()
 				if (e.code === 'Space' && !inControl()) {
 					e.stopPropagation() // Retrying with Space mustn't also queue a jump.
@@ -559,7 +653,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				if (e.key === 'Enter' && !active) confirmCard(false)
 				else if (e.code === 'KeyC' && (phase === 'replay' || (phase === 'play' && active))) act()
 				else if (e.code === 'KeyR') {
-					if (phase === 'replay') active = true
+					if (island) {
+						regainMouse()
+						active = true
+					} else if (phase === 'replay') active = true
 					begin()
 				} else if (e.code === 'Space' && phase === 'replay') skip()
 				else if (e.code === 'Space' && phase === 'done') {
@@ -580,7 +677,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				'pointerlockchange',
 				(e) => {
 					if (locked()) {
-						if (closeEditor || !active) releaseMouse()
+						if (closeEditor || !active || flying) releaseMouse()
 						else {
 							mouseCaptured = true
 							usedMouse = true
@@ -599,7 +696,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				},
 				{ signal: run.signal },
 			)
-			window.addEventListener('blur', pause, { signal: run.signal })
+			window.addEventListener('blur', () => pause(), { signal: run.signal })
 			canvas.addEventListener('pointercancel', release, { signal: run.signal })
 			canvas.addEventListener('mousedown', onDown)
 			window.addEventListener('mousemove', onMove)
@@ -608,7 +705,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				window.removeEventListener('mousemove', onMove)
 				closeEditor?.()
 				closePortal()
-				if (locked()) document.exitPointerLock()
+				if (locked() && !island) document.exitPointerLock()
 				activeLevel.dispose()
 			})
 
@@ -736,7 +833,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					waitForRelease = Math.hypot(intent.move.x, intent.move.z) > 0.01
 					if (waitForRelease) return
 				}
-				if (arrows.size === 1) {
+				if (arrows.size === 1 && !flying) {
 					const direction = arrows.has('ArrowLeft') ? 1 : -1
 					const speed =
 						T.arrow.speed * THREE.MathUtils.smoothstep(turnAge + dt / 2, 0, T.arrow.ramp)
@@ -745,9 +842,9 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				}
 				const pressed = (action) => intent.pressed.some((p) => p.action === action)
 				const input = {
-					move: intent.move,
-					jump: pressed('jump'),
-					dash: pressed('dash'),
+					move: flying ? { x: 0, z: 0 } : intent.move,
+					jump: !flying && pressed('jump'),
+					dash: !flying && pressed('dash'),
 					yaw,
 					pitch,
 				}
@@ -786,6 +883,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				}
 				tellUpTo(sim.t)
 				if (sim.over) {
+					if (flying) endFlight()
 					phase = 'beat'
 					beckoning = false
 					beat = T.beat
@@ -813,13 +911,15 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					hand: view.hand,
 				})
 				const slice = timeline.at(sim.t, { liveKnock: knock })
-				camera = rig.evaluate(slice, { sim, realDt })
+				camera = rig.evaluate(slice, { sim, realDt, inspecting: flying })
 				view.stepLiveHand(slice, camera, realDt, beckoning)
 				timeline.recordHand(view.hand, knock ? 0 : slice.bob)
 				return slice
 			}
 
 			function draw(slice, live = false) {
+				// A lens off the player's shoulders sees the traveller where they stand.
+				if (live && flying) view.poseCast(slice, 0)
 				const sights =
 					camera.lockedPov && !slice.knock && (sim.endedAt == null || slice.t < sim.endedAt)
 				view.draw(slice, {
@@ -830,6 +930,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				})
 				app.camera.update(0)
 				if (camera.roll) app.camera.view.rotateZ(camera.roll)
+				if (showContact) {
+					const aiming = live && sights && !flying && phase === 'play'
+					hud.contact(aiming ? sim.throwContact(slice.bob) : null, app.camera.view)
+				}
 				return slice
 			}
 
@@ -871,6 +975,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					replayTime = Math.min(replayTime + dt, replayEnd)
 					tellUpTo(replayTime, { silent: skipping })
 					if (replayTime >= replayEnd) {
+						if (island && sim.over === 'won') return island.leave(sim.player)
 						if (level && !range && sim.over === 'won') openPortal()
 						else {
 							phase = 'done'
@@ -904,6 +1009,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					rimHold = Math.max(0, rimHold - dt)
 					if (rimHold > 0) return
 					frame = advance(dt)
+					if (!frame) return
 				} else if (portal) frame = portal.walk.frame()
 				else frame = showRecorded(timeline.end, 0)
 
@@ -919,7 +1025,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						}
 					}
 				} else {
-					activeLevel.updateTerrain(frame.t - terrainTime)
+					const elapsed = frame.t - terrainTime
+					activeLevel.updateTerrain(elapsed)
+					// The surrounding water and garden needn't rewind with the replay.
+					island?.present(camera, Math.max(0, elapsed), active)
 					terrainTime = frame.t
 				}
 				let title, action
@@ -941,8 +1050,9 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					!range &&
 					sim.over === 'won' &&
 					(phase === 'beat' || phase === 'replay')
+				const victory = island?.heltborg ? 'Heltborg cleared' : `Level ${level}`
 				hud.update({
-					completed: winning ? `Level ${level} · ${sim.endedAt.toFixed(1)} s` : null,
+					completed: winning ? `${victory} · ${sim.endedAt.toFixed(1)} s` : null,
 					cameraDragging: rig.dragging,
 					title,
 					action,
@@ -961,6 +1071,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				// Keep dt.screen() and game.jars stable for existing recordings and tools.
 				screen: 'jars',
 				jars: {
+					world: !!island,
 					get editing() {
 						return !!closeEditor
 					},
@@ -989,12 +1100,16 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					restart: begin,
 					skip,
 					pause,
+					fly: toggleFly,
+					get flying() {
+						return flying
+					},
 				},
 			})
 			// `&pause=2` plays two seconds untouched, then pauses into the time machine: a state to screenshot.
-			if (params.has('pause')) {
+			if (!island && params.has('pause')) {
 				confirmCard(false)
-				const wait = setTimeout(pause, (Number(params.get('pause')) || 2) * 1000)
+				const wait = setTimeout(() => pause(true), (Number(params.get('pause')) || 2) * 1000)
 				run.signal.addEventListener('abort', () => clearTimeout(wait), { once: true })
 			}
 
@@ -1004,5 +1119,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				validFact: () => false,
 			}
 		},
-	})
+	}
+	app.modes.define('campaign', campaign)
 }

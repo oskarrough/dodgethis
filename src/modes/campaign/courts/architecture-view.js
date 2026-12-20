@@ -159,25 +159,30 @@ export function clayGeometry(forms, parts = []) {
 	return geometry
 }
 
-export function addArchitecture(root, { forms, range, approach }, time) {
-	const geometry = clayGeometry(forms)
+export function addArchitecture(root, { forms, parts, range, approach }, time, island) {
+	if (island?.towerStone) {
+		root.add(...island.towerStone)
+		return // The World still owns the materials and geometry.
+	}
+	const geometry = clayGeometry(forms, parts)
 	// Let the ordinary ink pass supply depth, pen lines and its printed half-tone.
-	const biscuit = makeStyleMaterial('courtShade')
-	const coat = glaze(geometry)
+	const biscuit = makeStyleMaterial('courtShade', { flat: !!parts })
+	const coat = glaze(geometry, island?.print)
 	const wash = new THREE.Mesh(geometry, coat)
 	wash.layers.set(FORWARD_LAYER)
 	wash.renderOrder = -5
 	root.add(new THREE.Mesh(geometry, biscuit), wash)
 	const clearGrid = range ? addMetreGrid(root, geometry) : null
-	const clearSkyline = addSkyline(root)
+	const clearSkyline = island ? null : addSkyline(root)
 	const biome = new URLSearchParams(location.search).get('biome')
-	const clearGarden = addGarden(root, biome, forms, coat.uniforms, time)
-	const clearInkCaps = approach || biome === 'dry' ? null : addInkCaps(root, forms, coat.uniforms)
+	const clearGarden = island ? null : addGarden(root, biome, forms, coat.uniforms, time)
+	const clearInkCaps =
+		island || approach || biome === 'dry' ? null : addInkCaps(root, forms, coat.uniforms)
 	return () => {
 		clearGrid?.()
 		clearInkCaps?.()
-		clearGarden()
-		clearSkyline()
+		clearGarden?.()
+		clearSkyline?.()
 		geometry.dispose()
 		biscuit.dispose()
 		coat.dispose()

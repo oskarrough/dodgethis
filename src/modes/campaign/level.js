@@ -1,9 +1,11 @@
 import * as THREE from 'three'
 import { heltborgLevel } from './progress.js'
 import levels from './levels.json'
-import { createSimulation, freeplay } from './sim.js'
+import { createSimulation } from './sim.js'
+import playground from './playground.json'
 import { createLevelView } from './view.js'
 import { buildApproachCourt, buildHeltborg, heltborgBuildings } from './courts/architecture.js'
+import { closedCourt } from './courts/archipelago.js'
 import { clayPalette } from './courts/light.js'
 import { addHighCity } from './courts/high-city.js'
 
@@ -15,7 +17,7 @@ export function levelEncounter(level, architecture) {
 	}
 	const authored = levels[level - 1]
 	if (authored && architecture?.buildings) return { ...authored, buildings: architecture.buildings }
-	return authored ?? freeplay()
+	return authored ?? structuredClone(playground)
 }
 
 // A draft without a buildings list keeps the authored ones; an empty list has removed them.
@@ -26,10 +28,12 @@ function levelBuildings(level, draft) {
 
 // Cut the fixed courts with a draft's buildings. Placed architecture is solid, so it
 // belongs to the clay world that walks the player, not to the editable boxes.
-function buildArchitecture(level, draft, range) {
+function buildArchitecture(level, draft, range, island) {
 	const buildings = levelBuildings(level, draft)
 	const architecture =
-		level === heltborgLevel ? buildHeltborg(buildings) : buildApproachCourt(level, buildings)
+		level === heltborgLevel
+			? buildHeltborg(buildings)
+			: buildApproachCourt(level, buildings, !!island)
 	if (architecture) architecture.range = range
 	return architecture
 }
@@ -54,28 +58,36 @@ export function portalExit(destination, radius) {
 export function buildLevel(
 	scene,
 	mesa,
-	{ level, range = false, draft = null, sharedTerrain = null, visible = true },
+	{ level, range = false, draft = null, sharedTerrain = null, visible = true, island },
 ) {
-	const architecture = buildArchitecture(level, draft, range)
-	const palette = architecture ? clayPalette : mesa.palette()
-	const ownsTerrain = !architecture && !sharedTerrain
-	const terrain = architecture ? null : (sharedTerrain ?? mesa.buildTerrain(scene))
+	const architecture = island?.heltborg ?? buildArchitecture(level, draft, range, island)
+	// World keeps its own paving and skyline, but the flat encounters still walk
+	// the numbered mesa, right down to its pillars and Snapper navigation.
+	const showMesa = !island && !architecture
+	const palette = showMesa ? mesa.palette() : clayPalette
+	const ownsTerrain = showMesa && !sharedTerrain
+	const terrain = showMesa ? (sharedTerrain ?? mesa.buildTerrain(scene)) : null
 	const { onFloor, obstacles } = architecture
 		? { onFloor: architecture.onFloor, obstacles: architecture.stonework }
 		: mesa.ground()
 	const encounter = draft ?? levelEncounter(level, architecture)
 	const group = new THREE.Group()
-	group.name = level ? `level-${level}` : 'freeplay'
+	group.name = level ? `level-${level}` : 'playground'
 	group.visible = visible
 	if (ownsTerrain) terrain.group.visible = visible
 	scene.add(group)
 
 	// Neighbouring courts can share the mesa across a portal, but not the skyline.
 	const clearCity =
-		level >= 3 && level <= 10
+		showMesa && level >= 3 && level <= 10
 			? addHighCity(group, level, levels[level - 1].spawn, palette.light.dir)
 			: null
-	const view = createLevelView(group, architecture, range, { level, light: palette.light.dir })
+	const view = createLevelView(group, architecture, range, {
+		level,
+		light: palette.light.dir,
+		island,
+		court: island && !architecture ? closedCourt(level, obstacles) : null,
+	})
 	const sim = createSimulation(
 		simulationLayout(encounter, architecture, range),
 		obstacles,

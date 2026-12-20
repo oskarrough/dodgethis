@@ -3,19 +3,14 @@ import { mountImpact } from './impact.js'
 import { tune } from '../modes/moba/front/tune.js'
 import { tuneUnitResolver } from '../modes/moba/front/tune-units.js'
 import { playUse } from '../modes/moba/front/sounds.js'
-import { currentLevel, heltborgLevel } from '../modes/campaign/progress.js'
 import { applyTiles } from './tiles.js'
 import { tileControls } from './controls.js'
 import { SECTIONS, addStyle } from '../../studio/nav.js'
 import './home.css'
 
 function homeHtml() {
-	const entries = Array.from({ length: heltborgLevel }, (_, i) => {
-		const level = i + 1
-		return `<li><button data-destination="level=${level}" aria-label="Level ${level}"${level === currentLevel ? ' aria-current="step"' : ''}>${level}</button></li>`
-	})
 	return `<div class="front-start front-modes">
-		<ol aria-label="Levels">${entries.join('')}</ol>
+		<button class="front-play" data-destination="world">Play</button>
 	</div>
 	<div class="front-aside">
 		<button class="front-other" data-switch>Other games</button>
@@ -29,7 +24,7 @@ function homeHtml() {
 }
 
 // The Moog comes in after eight bars of dodgethis-theme. The two A4s fall on the
-// downbeat and the snare one beat later. Leave the 1–5 shiver's transform alone.
+// downbeat and the snare one beat later. Leave the Ball's transform to the hop.
 function trumpet(ball, duration) {
 	const hop = ball.animate(
 		[
@@ -555,37 +550,17 @@ export function homeMenu(
 			// Home plays like a small instrument: one note per control (tune.note), heard once when
 			// the pointer, keys or pad land on it and again when the pointer leaves and returns,
 			// never on entry or while it stays there.
-			const levels = [...el.querySelectorAll('.front-start ol button')]
 			const noteOf = (button) => {
 				const { scale, studio, other } = tune.note
 				if (button.matches('.front-other')) return other
 				if (button.matches('.front-studio')) return studio
-				const rung = levels.indexOf(button) + 1
-				return scale[rung % scale.length] + 12 * Math.floor(rung / scale.length)
+				return scale[1]
 			}
 			let held = null
-			let climbed = 0
 			const note = (control, step, silent = false) => {
 				if (held === control) return
 				held = control
 				if (!silent) playUse(app.audio, 'splash.note', null, 1, step)
-				// Play the scale from 1 and the Ball in the title gives a little shiver, just once.
-				const count = tune.note.scale.length
-				if (climbed === count) return
-				if (control === levels[climbed]) climbed++
-				else climbed = control === levels[0] ? 1 : 0
-				if (climbed !== count || reduced.matches) return
-				ball.animate(
-					[
-						{ transform: 'none' },
-						{ transform: 'translate(-0.035em, -0.07em) rotate(-9deg)' },
-						{ transform: 'translate(0.03em, -0.1em) rotate(7deg)' },
-						{ transform: 'translate(-0.024em, -0.04em) rotate(-5deg)' },
-						{ transform: 'translate(0.014em, 0.01em) rotate(3deg)' },
-						{ transform: 'none' },
-					],
-					{ duration: 440, easing: 'ease-out' },
-				)
 			}
 			if (!others) {
 				// A pointer that left a control and came back strikes its note again; entering never
@@ -616,10 +591,10 @@ export function homeMenu(
 				back: others ? switchPage : deny,
 				device: setDevice,
 			})
-			// Start on the circled level, or on the chosen map when returning from the lobby.
+			// Start on Play, or on the chosen map when returning from the lobby.
 			let previous = 0
-			if (!others) previous = buttons.findIndex((b) => b.getAttribute('aria-current') === 'step')
-			else if (options.backdrop) previous = buttons.findIndex((b) => b.dataset.map === setup.map)
+			if (others && options.backdrop)
+				previous = buttons.findIndex((b) => b.dataset.map === setup.map)
 			controls.point(Math.max(0, previous))
 			window.addEventListener(
 				'keydown',

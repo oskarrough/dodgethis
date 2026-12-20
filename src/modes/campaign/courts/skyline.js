@@ -48,7 +48,7 @@ function greatGate() {
 	return { vault: vault.translate(-30, 0, -45), slits: slits.translate(-30, 0, -45) }
 }
 
-function city() {
+function city(omitSouth = false) {
 	const parts = []
 	const sun = new THREE.Vector3(-0.78, 1, 0.41).normalize()
 	const normal = new THREE.Vector3()
@@ -112,20 +112,22 @@ function city() {
 	tower(56, -65, 14, 51, true)
 	tower(65, -52, 9, 23, false)
 	tower(78, -8, 18, 17, false)
-	tower(92, 48, 17, 38, true)
-	tower(8, 91, 23, 30, true)
-	tower(-14, 101, 12, 15, false)
-	tower(-72, 57, 14, 34, false)
+	if (!omitSouth) {
+		tower(92, 48, 17, 38, true)
+		tower(8, 91, 23, 30, true)
+		tower(-14, 101, 12, 15, false)
+		tower(-72, 57, 14, 34, false)
+	}
 	tower(-85, 2, 16, 24, true)
 	const geometry = mergeGeometries(parts)
 	for (const part of parts) part.dispose()
 	return geometry
 }
 
-export function addSkyline(root) {
+export function addSkyline(root, { omitSouth = false } = {}) {
 	const mist = { value: new THREE.Color('#becdd8') }
 	const stone = new THREE.Mesh(
-		city(),
+		city(omitSouth),
 		new THREE.ShaderMaterial({
 			uniforms: { mist },
 			vertexShader: /* glsl */ `
@@ -155,7 +157,7 @@ export function addSkyline(root) {
 			vertexShader: /* glsl */ `
 				varying vec2 at;
 				void main() {
-					at = position.xz;
+					at = (modelMatrix * vec4(position, 1.)).xz;
 					gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
 				}`,
 			fragmentShader: /* glsl */ `${NOISE}
@@ -180,11 +182,16 @@ export function addSkyline(root) {
 		mesh.layers.set(FORWARD_LAYER)
 		root.add(mesh)
 	}
-	return () => {
+	const clear = () => {
 		for (const mesh of [stone, sea]) {
 			mesh.removeFromParent()
 			mesh.geometry.dispose()
 			mesh.material.dispose()
 		}
 	}
+	clear.follow = (pos) => {
+		sea.position.x = pos.x
+		sea.position.z = pos.z
+	}
+	return clear
 }

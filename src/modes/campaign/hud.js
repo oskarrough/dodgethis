@@ -1,10 +1,12 @@
+import { Vector3 } from 'three'
 import { createCornerNav } from '../../core/corner-nav.js'
+import T from './tune.js'
 import { keyCapHtml } from '../../core/keycap.js'
 import { createCeramicLens } from './ceramic-lens.js'
 import { createScrubber } from './replay/scrubber.js'
 import './hud.css'
 
-const controls = [
+const controls = (canFly) => [
 	['Enter', 'Play / resume'],
 	['Mouse', 'Aim'],
 	['Click', 'Catch / throw'],
@@ -12,7 +14,7 @@ const controls = [
 	['WASD', 'Move'],
 	['↑↓', 'Forward / back'],
 	['←→', 'Turn / scrub'],
-	['Space', 'Jump'],
+	['Space', canFly ? 'Jump / rise in Fly' : 'Jump'],
 	['Shift', 'Dash / fine scrub'],
 	['Esc', 'Pause / resume'],
 	[', .', 'Step frame'],
@@ -29,9 +31,24 @@ const controls = [
 
 export function createHud(
 	signal,
-	{ onBack, onPause, onConfirm, onEdit, range, onRange, onToggleCamera },
+	{
+		onBack,
+		onPause,
+		onConfirm,
+		onEdit,
+		editLabel = 'Edit map',
+		inWorld = false,
+		range,
+		onRange,
+		onToggleCamera,
+		onFly,
+	},
 ) {
-	const keys = onEdit ? [...controls, ['E', 'Edit map']] : controls
+	const keys = [
+		...controls(onFly),
+		...(onEdit ? [['E', editLabel]] : []),
+		...(onFly ? [['F', 'Fly / land during play']] : []),
+	]
 	const el = document.createElement('div')
 	el.className = 'jars-hud'
 	el.innerHTML = `
@@ -65,7 +82,12 @@ export function createHud(
 		</details></div>`
 	document.body.append(el)
 	signal.addEventListener('abort', () => el.remove(), { once: true })
-	const nav = createCornerNav(el, { label: 'Home' })
+	const backLabel = inWorld ? 'Return to World' : 'Home'
+	const nav = createCornerNav(el, { label: backLabel })
+	if (inWorld) {
+		nav.back.classList.add('jars-return')
+		nav.back.append(backLabel)
+	}
 	nav.online.remove()
 	nav.back.hidden = true
 	nav.back.onclick = onBack
@@ -91,10 +113,11 @@ export function createHud(
 		tools.append(button)
 		return button
 	}
+	let pencil = null
 	if (onEdit) {
-		const pencil = tool(
+		pencil = tool(
 			'jars-edit',
-			'Encounter editor',
+			'Map editor',
 			'<path fill="var(--ui-wash)" d="M4 28 6 20 23 3Q27 3 29 9L12 26Z"/><path d="M6 20 12 26 M20 6 26 12 M9 23 23 9"/><path fill="currentColor" d="M4 28 5 24 8 27Z"/>',
 			onEdit,
 		)
@@ -110,6 +133,38 @@ export function createHud(
 		)
 		practice.setAttribute('aria-pressed', String(range))
 	}
+	if (onFly) {
+		el.insertAdjacentHTML(
+			'beforeend',
+			`<div class="jars-flight">${keyCapHtml('Space')} Rise ${keyCapHtml('F')} Land</div>`,
+		)
+		// The lens keeps its own keys and a clicked tool can still have focus after it closes.
+		document.addEventListener(
+			'keydown',
+			(event) => {
+				if (
+					event.code !== 'KeyF' ||
+					event.defaultPrevented ||
+					event.isComposing ||
+					event.ctrlKey ||
+					event.metaKey ||
+					event.altKey ||
+					el.hidden
+				)
+					return
+				if (
+					event.target.closest?.(
+						'dialog[open], .player-feedback, .tuner, textarea, input:not([type=range]), select, [contenteditable]',
+					)
+				)
+					return
+				event.preventDefault()
+				event.stopPropagation()
+				if (!event.repeat) onFly()
+			},
+			{ capture: true, signal },
+		)
+	}
 	const scrubber = createScrubber(el, signal, {
 		onToggleCamera,
 	})
@@ -119,6 +174,8 @@ export function createHud(
 		button.blur()
 		onConfirm(event.detail > 0)
 	}
+	let invitation
+	let ring
 	let shown = {}
 	const set = (key, value, apply) => {
 		if (shown[key] === value) return
@@ -128,6 +185,29 @@ export function createHud(
 	return {
 		lens,
 		scrubber,
+		invite(label) {
+			set('invitation', label, (text) => {
+				if (!text) {
+					if (invitation) invitation.hidden = true
+					return
+				}
+				if (!invitation) {
+					invitation = document.createElement('div')
+					invitation.className = 'jars-invitation'
+					invitation.innerHTML = `${keyCapHtml('Enter')}<span></span>`
+					el.append(invitation)
+				}
+				invitation.lastElementChild.textContent = text
+				invitation.hidden = false
+			})
+		},
+		setEdit(on) {
+			if (pencil) pencil.hidden = !on
+		},
+		setFly(on) {
+			if (on) document.activeElement?.blur() // Space and WASD belong to the camera.
+			el.classList.toggle('flying', on)
+		},
 		covers(x, y) {
 			// These overlays let the pointer through but obscure the scene beneath.
 			for (const node of el.querySelectorAll(
@@ -158,6 +238,27 @@ export function createHud(
 		},
 		hide(hidden) {
 			el.hidden = hidden
+		},
+		// Project the whole ball, not the point where its skin brushes the wall.
+		contact(center, camera) {
+			if (!center) {
+				if (ring) ring.hidden = true
+				return
+			}
+			if (!ring) {
+				ring = document.createElement('div')
+				ring.className = 'jars-contact'
+				cross.before(ring)
+			}
+			camera.updateMatrixWorld()
+			const p = new Vector3().copy(center).applyMatrix4(camera.matrixWorldInverse)
+			ring.hidden = -p.z <= T.ballRadius
+			if (ring.hidden) return
+			const projection = camera.projectionMatrix
+			ring.style.width = `${(100 * T.ballRadius * projection.elements[5]) / -p.z}vh`
+			p.applyMatrix4(projection)
+			ring.style.left = `${50 + 50 * p.x}%`
+			ring.style.top = `${50 - 50 * p.y}%`
 		},
 		update({
 			aim,
@@ -196,7 +297,7 @@ export function createHud(
 					'aria-keyshortcuts',
 					resume ? 'Enter Escape' : retry ? 'Enter R' : 'Enter',
 				)
-				nav.back.title = resume ? 'Home' : 'Home (Esc)'
+				nav.back.title = resume ? backLabel : `${backLabel} (Esc)`
 				if (resume) nav.back.removeAttribute('aria-keyshortcuts')
 				else nav.back.setAttribute('aria-keyshortcuts', 'Escape')
 				card.hidden = !text

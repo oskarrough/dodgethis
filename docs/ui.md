@@ -15,9 +15,9 @@ Home and the campaign set the example for every screen in DodgeThis. See [Look](
 
 ## What a screen says
 
-Give the player one primary action. On [Home](../src/home/index.js), the level numbers start the game. The circled level has focus when you arrive. There is no need for a second Play button.
+Give the player one primary action. On [Home](../src/home/index.js), one Play starts the game in the World, and it has focus when you arrive. Levels are reached from inside the World, never from a row of numbers.
 
-Make the same choice easy by touch, pointer, keyboard and pad. Give each control a visible focus mark and a generous hit area that stops short of its neighbour. A bare numeral still needs an accessible name.
+Make the same choice easy by touch, pointer, keyboard and pad. Give each control a visible focus mark and a generous hit area that stops short of its neighbour.
 
 Back undoes one thing at a time. Escape cancels a drag or closes a panel before it takes you away. The press that pauses a fight must never also leave the court.
 

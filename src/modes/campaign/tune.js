@@ -1,4 +1,4 @@
-// Campaign & Freeplay (`?mode=jars`): numbers in metres, seconds of world time and m/s unless noted.
+// Campaign and Playground (`?mode=jars`): numbers in metres, seconds of world time and m/s unless noted.
 const tinajaScale = 0.765
 const botijoScale = 0.846
 const ballRadius = 0.1377
@@ -7,6 +7,8 @@ export default {
 	// Tagoror, Altamesa's central court, between its four council pillars, looking north into the shade wing.
 	spawn: { x: -6, z: 8 },
 	sun: { x: -0.85, y: 0.4, z: -0.45 }, // where the drawn sun hangs; lower than the light, so you can see it
+	wakeRadius: 2.5, // metres from the starting mark on a World island
+	resetGuard: 0.35, // real seconds before R resets the walk after a winning replay
 	eye: 1.05,
 	look: 0.0022, // radians per pixel of mouse
 	arrow: { tap: 0.014, speed: 2.85, ramp: 0.34 }, // radians, radians/s, real seconds to full speed
@@ -82,8 +84,6 @@ export default {
 		{
 			preset: 'big',
 			id: 'tinaja',
-			x: -11,
-			z: -3,
 			scale: tinajaScale,
 			mouth: 1.95 * tinajaScale,
 			loft: [1, 0.32, 0.88], // gravity per throw as a share of normal: 1 lobs, low drives flat
@@ -92,8 +92,6 @@ export default {
 		{
 			preset: 'tall',
 			id: 'botijo',
-			x: -6,
-			z: -6,
 			scale: botijoScale,
 			mouth: 2.45 * botijoScale,
 			loft: [0.16, 0.24, 0.86],
@@ -102,14 +100,11 @@ export default {
 		{
 			preset: 'small',
 			id: 'puffer',
-			x: -1,
-			z: -3,
 			scale: 0.8,
 			mouth: 2.02,
 			loft: [0.38, 1, 0.2, 0.7],
 		},
 	],
-	opening: [0.3, 0.9, 1.5], // first windups in freeplay, one per shooter
 	every: [2.6, 3.6], // the pause between throws, drawn between these
 	spite: 0.72, // each broken jar multiplies the others' pause by this
 	windup: 0.45,

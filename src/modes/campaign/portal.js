@@ -32,7 +32,8 @@ function inscription(nextLevel, seconds) {
 	}
 	print()
 	const stop = watchFont('action', print)
-	const label = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthWrite: false }))
+	// Give the lens the depth of the lettering, not the sky behind it or the whole canvas.
+	const label = new THREE.Sprite(new THREE.SpriteMaterial({ map, alphaTest: 1 / 255 }))
 	label.layers.set(FORWARD_LAYER)
 	label.scale.set(2.56, 0.44, 1)
 	label.position.y = radius + 0.3

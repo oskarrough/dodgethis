@@ -347,39 +347,86 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 // Through the potter's gate you look up at the south face of the next court.
 // Move the whole aqueduct, including its ivory water tower, between the two views.
 // The deck stays put; only the placed buildings on it follow the draft.
-export function buildApproachCourt(level, buildings = levels[level - 1]?.buildings) {
+export function buildApproachCourt(
+	level,
+	buildings = levels[level - 1]?.buildings,
+	connected = false,
+) {
 	if (level !== 1 && level !== 2) return
 	const world = clayWorld()
 	if (level === 1) {
 		pottersYard(world, buildings)
-		world.backdrop()
-		aqueduct(world, -28, 4.5)
-		// Seen across the gap: the next court's buildings as it was authored.
-		placePieces(world, levels[1].buildings, { x: 0, y: 4.5, z: -28 })
+		// In the World the real aqueduct stands across the bridge.
+		if (!connected) {
+			world.backdrop()
+			aqueduct(world, -28, 4.5)
+			// Seen across the gap: the next court's buildings as it was authored.
+			placePieces(world, levels[1].buildings, { x: 0, y: 4.5, z: -28 })
+		}
 	} else {
-		aqueduct(world, 0, 0, buildings)
+		aqueduct(world, 0, 0, buildings, { skipChannel: connected })
 	}
 	return { approach: true, floors: [0], buildings, ...world.geometry }
 }
 
+// Split a horizontal kerb span around optional doorway gaps [centre, halfWidth].
+function kerbSpan(emit, start, end, gaps = []) {
+	let lo = start
+	for (const [c, half] of [...gaps].sort((a, b) => a[0] - b[0])) {
+		const a = Math.max(lo, c - half)
+		if (a - lo > 0.15) emit((lo + a) / 2, a - lo)
+		lo = Math.max(lo, c + half)
+	}
+	if (end - lo > 0.15) emit((lo + end) / 2, end - lo)
+}
+
 // The gate, the west arcade and the kiln are placed pieces; the yard and its kerbs are not.
-function pottersYard(world, buildings) {
+export function pottersYard(world, buildings, { northGaps = [] } = {}) {
 	const { block } = world
 	block(ochre, -6, 4, 14, 17, -10, 0, 0.18)
 	placePieces(world, buildings)
 	for (const x of [-12.48, 0.48]) block(ochre, x, 4, 0.42, 16, -0.4, 0.65, 0.08)
-	for (const z of [-3.95, 11.95]) block(red, -6, z, 12.6, 0.46, -0.4, 0.48, 0.09)
+	kerbSpan((x, w) => block(red, x, -3.95, w, 0.46, -0.4, 0.48, 0.09), -12.3, 0.3, northGaps)
+	block(red, -6, 11.95, 12.6, 0.46, -0.4, 0.48, 0.09)
 }
 
-function aqueduct(world, z, y, buildings = []) {
+export function aqueduct(
+	world,
+	z,
+	y,
+	buildings = [],
+	{ southGaps = [], westGaps = [], eastGaps = [], northGaps = [], skipChannel = false } = {},
+) {
 	const { block, vault, backdrop } = world
 	// Two sand walks either side of a flush celadon channel. The three abutting
 	// slabs are also the walking surface, right out to the coping.
 	block(pale, -11.375, z + 4.5, 9.75, 17, y - 0.9, y, 0.05)
 	block(celadon, -5.5, z + 4.5, 2, 17, y - 0.9, y, 0.04)
 	block(pale, 0.875, z + 4.5, 10.75, 17, y - 0.9, y, 0.05)
-	for (const x of [-15.75, 5.75]) block(celadon, x, z + 4.5, 0.45, 16.4, y - 0.5, y + 0.62, 0.09)
-	for (const edge of [-3.5, 12.5]) block(celadon, -5, z + edge, 21.1, 0.48, y - 0.5, y + 0.42, 0.09)
+	kerbSpan(
+		(cz, d) => block(celadon, -15.75, cz, 0.45, d, y - 0.5, y + 0.62, 0.09),
+		z - 3.7,
+		z + 12.7,
+		westGaps,
+	)
+	kerbSpan(
+		(cz, d) => block(celadon, 5.75, cz, 0.45, d, y - 0.5, y + 0.62, 0.09),
+		z - 3.7,
+		z + 12.7,
+		eastGaps,
+	)
+	kerbSpan(
+		(cx, w) => block(celadon, cx, z - 3.5, w, 0.48, y - 0.5, y + 0.42, 0.09),
+		-15.55,
+		5.55,
+		northGaps,
+	)
+	kerbSpan(
+		(cx, w) => block(celadon, cx, z + 12.5, w, 0.48, y - 0.5, y + 0.42, 0.09),
+		-15.55,
+		5.55,
+		southGaps,
+	)
 	for (const x of [-12.5, -5, 2.5]) {
 		vault(ochre, x, z + 4.5, 7.5, 16.6, y - 22, y - 0.82, 2.85, y - 5, { rise: 3.35, bevel: 0.16 })
 	}
@@ -388,10 +435,12 @@ function aqueduct(world, z, y, buildings = []) {
 	backdrop()
 	// The high channel continues behind the two spouts. Three little lights
 	// and the crooked crown pick out the same tower from down in the yard.
-	for (const x of [-20, -12.5, -5, 2.5, 10]) {
-		vault(red, x, z - 11.8, 7.5, 2.5, y - 22, y + 3.3, 3, y - 1.05, { rise: 3.5 })
+	if (!skipChannel) {
+		for (const x of [-20, -12.5, -5, 2.5, 10]) {
+			vault(red, x, z - 11.8, 7.5, 2.5, y - 22, y + 3.3, 3, y - 1.05, { rise: 3.5 })
+		}
+		block(celadon, -5, z - 11.8, 37.5, 2.7, y + 3.24, y + 3.7, 0.1)
 	}
-	block(celadon, -5, z - 11.8, 37.5, 2.7, y + 3.24, y + 3.7, 0.1)
 	vault(white, -1.25, z - 9.4, 5.2, 2.55, y - 22, y + 12.85, 1.06, y + 7.4, {
 		rise: 1.75,
 		flare: 1.5,

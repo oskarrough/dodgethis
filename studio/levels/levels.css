@@ -20,7 +20,7 @@ body.levels {
 	max-width: 640px;
 	border-block: 3px solid;
 }
-.levels .freeplay,
+.levels .room,
 .level-list a {
 	display: flex;
 	align-items: center;
@@ -48,10 +48,19 @@ body.levels {
 .level-list .tempo-print {
 	width: clamp(68px, 10.5vh, 94px);
 }
-.levels .freeplay {
+.levels .room {
 	width: fit-content;
 }
-.levels :is(.freeplay, .level-list a):is(:hover, :focus-visible) {
+.levels .playground {
+	display: flex;
+	align-items: baseline;
+	gap: 12px;
+}
+.levels .playground a + a {
+	font-size: 0.8em;
+	min-height: 0;
+}
+.levels :is(.room, .level-list a):is(:hover, :focus-visible) {
 	border-image: var(--action-wash);
 }
 @media (max-width: 595px) {

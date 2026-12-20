@@ -1,0 +1,993 @@
+import * as THREE from 'three'
+import { fontFamily, watchFont } from '../../core/fonts.js'
+import { createPortal } from '../../core/portal.js'
+import { FORWARD_LAYER } from '../../core/stylepass.js'
+import { createCamera } from './camera.js'
+import { buildArchipelago } from './courts/archipelago.js'
+import { createArchipelagoView } from './courts/archipelago-view.js'
+import { createAqueductCurrent } from './courts/aqueduct-current.js'
+import { aqueductSounds } from './courts/aqueduct-water.js'
+import { bellCall } from './courts/aqueduct-bell.js'
+import { heronFigure } from './creatures/heron-figure.js'
+import { createHerons, heronPose } from './creatures/heron.js'
+import { jarFigure } from './creatures/jar-figure.js'
+import { pufferFigure } from './creatures/puffer-figure.js'
+import { snapperFigure } from './creatures/snapper-figure.js'
+import { snapperPose } from './creatures/snapper.js'
+import { levelEncounter } from './level.js'
+import { littleBell } from './creatures/little-bell.js'
+import { clayPalette } from './courts/light.js'
+import { createHud } from './hud.js'
+import { createSimulation, pufferPose, walkers } from './sim.js'
+import { createSounds } from './sounds.js'
+import { createLevelView } from './view.js'
+import { keptDraft, openEditor } from './editor/index.js'
+import T from './tune.js'
+
+const PORTAL_RADIUS = 1.35
+const PORTAL_COOLDOWN = 0.45
+
+function portalLabel(text) {
+	const canvas = document.createElement('canvas')
+	canvas.width = 768
+	canvas.height = 144
+	const ctx = canvas.getContext('2d')
+	const map = new THREE.CanvasTexture(canvas)
+	map.colorSpace = THREE.SRGBColorSpace
+	function print() {
+		ctx.clearRect(0, 0, canvas.width, canvas.height)
+		ctx.font = `92px ${fontFamily('action')}`
+		ctx.textAlign = 'center'
+		ctx.textBaseline = 'middle'
+		ctx.lineJoin = 'round'
+		ctx.lineWidth = 10
+		ctx.strokeStyle = '#16233a'
+		ctx.fillStyle = '#fbf0d9'
+		ctx.strokeText(text, 384, 72, 740)
+		ctx.fillText(text, 384, 72, 740)
+		map.needsUpdate = true
+	}
+	print()
+	const stop = watchFont('action', print)
+	// Give the lens the depth of the lettering, not the sky behind it or the whole canvas.
+	const label = new THREE.Sprite(new THREE.SpriteMaterial({ map, alphaTest: 1 / 255 }))
+	label.layers.set(FORWARD_LAYER)
+	label.scale.set(2.2, 0.41, 1)
+	label.position.y = PORTAL_RADIUS + 0.34
+	label.renderOrder = 52
+	label.material.addEventListener('dispose', () => {
+		stop()
+		map.dispose()
+	})
+	return label
+}
+
+function createArchipelagoPortals(app, scene, view, pairs, palette) {
+	const mouths = []
+	const eye = new THREE.Vector3()
+	const farForward = new THREE.Vector3()
+	const tmpFoot = new THREE.Vector3()
+	const tmpOrigin = new THREE.Vector3()
+	const tmpVel = new THREE.Vector3()
+	const tmpDash = new THREE.Vector3()
+	let cooldown = 0
+
+	function drawFar(target, farCamera) {
+		const prevVisible = mouths.map((m) => m.portal.object.visible)
+		for (const m of mouths) m.portal.object.visible = false
+		view.skyAt(farCamera.position)
+		try {
+			app.renderStyled(target, farCamera, { palette })
+		} finally {
+			for (let i = 0; i < mouths.length; i++) mouths[i].portal.object.visible = prevVisible[i]
+		}
+	}
+
+	function addMouth(near, far) {
+		const centre = new THREE.Vector3(near.at.x, near.at.y + PORTAL_RADIUS, near.at.z)
+		const normal = new THREE.Vector3(Math.sin(near.yaw), 0, Math.cos(near.yaw))
+		const exitCentre = new THREE.Vector3(far.at.x, far.at.y + PORTAL_RADIUS, far.at.z)
+		const exitOut = new THREE.Vector3(Math.sin(far.yaw), 0, Math.cos(far.yaw))
+		const portal = createPortal(app.renderer, {
+			draw: drawFar,
+			samples: 0,
+			layer: FORWARD_LAYER,
+			radius: PORTAL_RADIUS,
+			openTime: 0.6,
+		})
+		portal.place(centre, normal)
+		// Walking into the front (-normal) emerges along the partner's outward normal (+exitOut).
+		portal.exit(exitCentre, exitOut.clone().negate())
+		const label = portalLabel(near.label)
+		portal.object.add(label)
+		scene.add(portal.object)
+		portal.open()
+		mouths.push({
+			portal,
+			label,
+			centre,
+			normal,
+			exitCentre,
+			exitOut,
+			plane: new THREE.Plane().setFromNormalAndCoplanarPoint(normal, centre),
+			previous: centre.clone().addScaledVector(normal, 3),
+			front: true,
+		})
+	}
+
+	for (const pair of pairs) {
+		addMouth(pair.a, pair.b)
+		addMouth(pair.b, pair.a)
+	}
+
+	function syncAll(player, bob = 0) {
+		eye.set(player.x, player.y + T.eye + bob, player.z)
+		for (const m of mouths) {
+			m.previous.copy(eye)
+			const approaching = m.plane.distanceToPoint(eye) > 0
+			m.front = approaching
+			m.portal.exit(m.exitCentre, m.exitOut.clone().multiplyScalar(approaching ? -1 : 1))
+		}
+	}
+
+	function crossingPose(m, camera, player) {
+		camera.updateMatrixWorld()
+		const farCamera = m.portal.view(camera)
+		farCamera.getWorldDirection(farForward)
+		const foot = m.portal.toFar(tmpFoot.set(player.x, player.y, player.z))
+		const origin = m.portal.toFar(tmpOrigin.set(0, 0, 0))
+		const vel = m.portal.toFar(tmpVel.set(player.vx, 0, player.vz)).sub(origin)
+		const dash = m.portal.toFar(tmpDash.set(player.dashX, 0, player.dashZ)).sub(origin)
+		return {
+			foot: foot.clone(),
+			yaw: Math.atan2(-farForward.x, -farForward.z),
+			pitch: THREE.MathUtils.clamp(
+				Math.asin(THREE.MathUtils.clamp(farForward.y, -1, 1)),
+				-1.35,
+				Math.PI / 2 - 0.001,
+			),
+			vx: vel.x,
+			vz: vel.z,
+			dashX: dash.x,
+			dashZ: dash.z,
+		}
+	}
+
+	return {
+		reset(player, bob = 0) {
+			cooldown = PORTAL_COOLDOWN
+			syncAll(player, bob)
+		},
+		update(dt, camera, player, bob = 0) {
+			cooldown = Math.max(0, cooldown - dt)
+			eye.set(player.x, player.y + T.eye + bob, player.z)
+			let crossed = null
+			for (const m of mouths) {
+				m.portal.object.position.copy(m.centre)
+				m.portal.object.updateMatrixWorld(true)
+				const dist = m.centre.distanceTo(eye)
+				const planeDist = m.plane.distanceToPoint(eye)
+				if (
+					!crossed &&
+					cooldown <= 0 &&
+					dist < PORTAL_RADIUS * 2.5 &&
+					m.portal.crossed(m.previous, eye)
+				) {
+					crossed = crossingPose(m, camera, player)
+					cooldown = PORTAL_COOLDOWN
+					break
+				}
+				m.previous.copy(eye)
+				const approaching = planeDist > 0
+				if (m.front !== approaching) {
+					m.front = approaching
+					m.portal.exit(m.exitCentre, m.exitOut.clone().multiplyScalar(approaching ? -1 : 1))
+				}
+				m.portal.update(dt, camera, { far: dist < 70 })
+				m.label.material.opacity =
+					m.portal.openness * THREE.MathUtils.clamp(1 - (dist - 16) / 26, 0, 1)
+				if (m.portal.covers(camera, camera.near * 2)) {
+					m.portal.object.position.addScaledVector(m.normal, m.front ? -camera.near : camera.near)
+				}
+			}
+			view.skyAt(camera.position)
+			if (crossed) return crossed
+			return null
+		},
+		syncAll,
+		dispose() {
+			for (const m of mouths) {
+				m.label.removeFromParent()
+				m.label.material.dispose()
+				m.portal.dispose()
+			}
+		},
+	}
+}
+
+export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
+	const params = new URLSearchParams(location.search)
+	const fromStudio = params.get('from') === 'studio'
+	const toLevels = () => location.assign('/studio/levels/')
+	const back = () => (fromStudio ? toLevels() : app.modes.start('home'))
+	const canvas = document.querySelector('.app')
+	const archipelago = buildArchipelago()
+	const { architecture, spawn, fallY } = archipelago
+	const view = createArchipelagoView(app.scene, archipelago)
+	const walk = new THREE.Group()
+	app.scene.add(walk)
+	const play = createLevelView(walk, null, false, { world: architecture })
+	let hud, rig
+	const sounds = createSounds()
+	const water = aqueductSounds(archipelago, run.signal)
+	const currents = createAqueductCurrent(archipelago, T.ballRadius)
+	const toll = bellCall(archipelago.islands.find((island) => island.level === 2).offset)
+	const bell = littleBell(walk, archipelago, run.signal)
+
+	const palette = { ...clayPalette, glow: mesa.glow }
+	app.audio.setMusicScene('lobby')
+
+	const portals = createArchipelagoPortals(app, walk, view, archipelago.portals, palette)
+	run.signal.addEventListener(
+		'abort',
+		() => {
+			closeEditor?.()
+			if (document.pointerLockElement === canvas) document.exitPointerLock()
+			play.dispose()
+			for (const { figure } of starts) figure.dispose()
+			walk.removeFromParent()
+			portals.dispose()
+			view.dispose()
+			app.setPalette({})
+		},
+		{ once: true },
+	)
+
+	// The island open to the editor keeps its devices in its own draft, in the island's
+	// plan (centred on it, no heights); the world gets them at the deck's height.
+	const home = archipelago.editable[0]
+	const slot = `world:${home.key}`
+	const deck = { halfX: home.halfX, halfZ: home.halfZ, place: 'island' }
+	let placed = [] // the island's devices, in plan coordinates
+	let solids = [] // live doors and bell posts shared with the world collider
+	// The draft's door ids and wires are its own; in the world they carry the island's name, so a
+	// pasted draft can never open one of the world's doors.
+	const local = (id) => `${home.key}:${id}`
+	const inWorld = (list) =>
+		list.map((d) => ({
+			...d,
+			...(d.id != null && { id: local(d.id) }),
+			...(d.to && { to: d.to.map(local) }),
+			x: d.x + home.x,
+			z: d.z + home.z,
+			y: home.y,
+		}))
+	// What the plan shows as fixed stone: the yard's own masonry, never a device.
+	function fixedStone() {
+		const around = (o) =>
+			Math.abs(o.x - home.x) < home.halfX + 1 + o.halfX &&
+			Math.abs(o.z - home.z) < home.halfZ + 1 + o.halfZ
+		return architecture.stonework
+			.filter(
+				(o) =>
+					!solids.includes(o) &&
+					around(o) &&
+					o.height > home.y + 0.05 &&
+					o.bottom < home.y + T.height,
+			)
+			.map((o) => ({ ...o, x: o.x - home.x, z: o.z - home.z }))
+	}
+	placed = keptDraft(slot, { obstacles: fixedStone(), bounds: deck, island: true })?.devices ?? []
+
+	// The world's own devices come first, so a draft rebuilt over them keeps them as they were.
+	const authored = {
+		plates: archipelago.devices.filter((d) => d.device === 'plate').length,
+		targets: archipelago.devices.filter((d) => d.device === 'target').length,
+		doors: archipelago.devices.filter((d) => d.device === 'door').length,
+	}
+	function makeSim(carry) {
+		for (const solid of solids)
+			architecture.stonework.splice(architecture.stonework.indexOf(solid), 1)
+		const devices = [...archipelago.devices, ...inWorld(placed)]
+		play.reset([])
+		play.setLayout({ boxes: [], devices })
+		const next = createSimulation(
+			{
+				...architecture,
+				fallY,
+				currents,
+				devices,
+				spawn: { x: spawn.x, y: spawn.y, z: spawn.z, pitch: spawn.pitch },
+				boxes: [],
+				jars: [],
+				zones: [],
+				herons: false,
+			},
+			// The lens and shots can descend below zero here, so the zero-height slabs also stop them.
+			[...architecture.stonework, ...architecture.base],
+			architecture.onFloor,
+			mesa.navigation,
+		)
+		solids = next.deviceSolids
+		architecture.stonework.push(...solids)
+		if (carry) {
+			const state = next.deviceState()
+			for (const kind in authored)
+				for (let i = 0; i < authored[kind]; i++) state[kind][i] = carry[kind][i]
+			next.restoreDevices(state)
+		}
+		return next
+	}
+	let sim = makeSim()
+
+	let active = true
+	let flying = false // Debug: the lens leaves the player's eyes; the player waits where it began.
+	let lockedAtTakeoff = false
+	let rightHeld = false
+	let yaw = spawn.yaw
+	let pitch = spawn.pitch
+	let walked = 0
+	let stairOffset = 0
+	let lastLand = -Infinity
+	let elapsed = 0
+	let camera = null
+	let turnAge = 0
+	const arrows = new Set()
+	const lastSafe = {
+		x: spawn.x,
+		y: spawn.y,
+		z: spawn.z,
+		yaw: spawn.yaw,
+		pitch: spawn.pitch,
+	}
+
+	const bob = () => Math.sin(walked * 2.2) * 0.035 + stairOffset
+	const locked = () => document.pointerLockElement === canvas
+	let mouseCaptured = locked()
+	let unlockedAt = -Infinity
+	let returnedAt = -Infinity
+
+	function placePlayer({ x, y, z, yaw: ny = yaw, pitch: np = pitch }) {
+		const p = sim.player
+		p.x = x
+		p.y = y
+		p.z = z
+		p.vx = p.vy = p.vz = 0
+		p.grounded = true
+		p.jumping = false
+		p.dash = 0
+		p.dashCooldown = 0
+		yaw = p.yaw = ny
+		pitch = p.pitch = np
+		walked = 0
+		lastLand = -Infinity
+		stairOffset = 0
+		portals.reset(p, 0)
+	}
+
+	// A door may now stand at the gate or where the player last stood. Check the actual
+	// footing again, even after a fall. A completely covered yard leaves only its rooftops.
+	function settle(at) {
+		const spot = sim.landing(at) ?? sim.landing(home) ?? sim.landing({ ...home, y: Infinity })
+		placePlayer({ ...spot, yaw: at.yaw, pitch: at.pitch })
+		Object.assign(lastSafe, spot, { yaw, pitch })
+	}
+
+	function restart() {
+		if (flying) {
+			flying = false
+			hud.setFly(false)
+		}
+		rig.resetToPov()
+		rightHeld = false
+		sim = makeSim()
+		settle(spawn)
+		app.intents.drain('local')
+	}
+
+	function pause() {
+		water()
+		active = false
+		rig.freeze()
+		arrows.clear()
+		turnAge = 0
+		run.intents.cancel('local')
+		releaseMouse()
+	}
+
+	function resume() {
+		if (flying) rig.startFly()
+		else rig.resetToPov()
+		run.intents.cancel('local')
+		active = true
+		if (flying) releaseMouse()
+	}
+
+	function cancelBeckon() {
+		rightHeld = false
+		play.hand.beckon(false)
+	}
+
+	function releaseMouse() {
+		cancelBeckon()
+		mouseCaptured = false
+		if (locked()) document.exitPointerLock()
+	}
+
+	// Fly only during play. Landing puts the player on the nearest safe ground below the
+	// lens, facing where it looked; with none near they stay where flight began.
+	function toggleFly(relock = true) {
+		if (!active) return
+		if (!flying) {
+			flying = true
+			lockedAtTakeoff = locked()
+			hud.setFly(true)
+			arrows.clear()
+			releaseMouse()
+			camera = rig.evaluate(currentSlice(), { sim, realDt: 0 })
+			rig.startFly()
+			return
+		}
+		const look = camera.target.clone().sub(camera.eye)
+		const spot = sim.landing(camera.eye)
+		if (spot) {
+			placePlayer({
+				...spot,
+				yaw: look.lengthSq() > 1e-8 ? Math.atan2(-look.x, -look.z) : yaw,
+				pitch: THREE.MathUtils.clamp(
+					Math.atan2(look.y, Math.hypot(look.x, look.z)),
+					-1.35,
+					Math.PI / 2 - 0.001,
+				),
+			})
+			Object.assign(lastSafe, spot, { yaw, pitch })
+		}
+		flying = false
+		hud.setFly(false)
+		rig.resetToPov()
+		run.intents.cancel('local')
+		if (relock && lockedAtTakeoff) canvas.requestPointerLock?.()?.catch?.(() => {})
+	}
+
+	// The island editor is the one editor, opened over the world: the run, the camera and the
+	// player stay where they are underneath, and return is exactly here.
+	let closeEditor = null
+	function onIsland() {
+		const p = sim.player
+		return (
+			p.grounded &&
+			Math.abs(p.x - home.x) <= home.halfX &&
+			Math.abs(p.z - home.z) <= home.halfZ &&
+			p.y >= home.y
+		)
+	}
+	function edit() {
+		if (closeEditor || flying || !onIsland()) return
+		pause()
+		hud.hide(true)
+		const p = sim.player
+		const here = { x: p.x - home.x, z: p.z - home.z }
+		closeEditor = openEditor({
+			bounds: deck,
+			level: 0,
+			slot,
+			island: true,
+			encounter: {
+				title: home.name,
+				seed: 1,
+				spawn: here,
+				boxes: [],
+				jars: [],
+				devices: placed,
+			},
+			obstacles: fixedStone(),
+			preview: () => [{ t: 0, arrivals: [], jars: [], balls: [], hit: false }],
+			mountNav: fromStudio ? mountEditorNav : null,
+			onBack: fromStudio ? toLevels : null,
+			onPlay(edited, stay = false) {
+				closeEditor()
+				closeEditor = null
+				hud.hide(false)
+				// Looking at the plan alone must not close a door around the walker.
+				const changed = placed !== edited.devices
+				if (changed) {
+					placed = edited.devices ?? []
+					sim = makeSim(sim.deviceState())
+				}
+				if (changed || edited.spawn !== here) {
+					settle({
+						x: edited.spawn.x + home.x,
+						y: edited.spawn === here ? p.y : home.y,
+						z: edited.spawn.z + home.z,
+					})
+				} else {
+					p.vx = p.vz = p.dash = 0
+				}
+				rig.resetToPov()
+				run.intents.cancel('local')
+				if (stay) return
+				resume()
+				canvas.requestPointerLock?.()?.catch?.(() => {})
+			},
+		})
+	}
+
+	function confirmCard(mouse) {
+		if (active) return
+		if (mouse && !flying && !locked()) canvas.requestPointerLock?.()?.catch?.(() => {})
+		resume()
+	}
+
+	function throwBall() {
+		if (!active || flying || rig.detached || closeEditor) return
+		rightHeld = false
+		sim.player.yaw = yaw
+		sim.player.pitch = pitch
+		sim.click(bob())
+		tell()
+	}
+
+	const onDown = (e) => {
+		if (closeEditor) return
+		if (!active && e.button === 0) return confirmCard(true)
+		if (rig.detached || flying) return
+		if (e.button === 2 && active && locked()) {
+			rightHeld = true
+			play.hand.beckon()
+			return
+		}
+		if (e.button !== 0) return
+		if (!locked() && canvas.requestPointerLock) {
+			canvas.requestPointerLock()?.catch?.(() => {})
+			return
+		}
+		throwBall()
+	}
+	const onMove = (e) => {
+		if (!active || !locked()) return
+		yaw -= e.movementX * T.look
+		pitch = THREE.MathUtils.clamp(pitch - e.movementY * T.look, -1.35, Math.PI / 2 - 0.001)
+	}
+	const onKey = (e) => {
+		if (closeEditor || e.ctrlKey || e.metaKey || e.altKey) return
+		if (
+			e.target?.closest?.(
+				'input, textarea, select, [contenteditable], button, summary, a[href], [role="button"]',
+			)
+		) {
+			if (/^(Space|ShiftLeft|ShiftRight|Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code))
+				e.stopPropagation()
+			return
+		}
+		const horizontal = e.code === 'ArrowLeft' || e.code === 'ArrowRight'
+		if (horizontal) e.stopPropagation()
+		if (e.isComposing || e.defaultPrevented) return
+		if (flying && e.code === 'Space') return rig.rise(e)
+		if (active && e.code.startsWith('Arrow')) e.preventDefault()
+		if (e.repeat) return
+		if (horizontal && active && !flying) {
+			arrows.add(e.code)
+			turnAge = 0
+			if (arrows.size === 1) yaw += e.code === 'ArrowLeft' ? T.arrow.tap : -T.arrow.tap
+		} else if (e.key === 'Enter') {
+			if (!active) confirmCard(false)
+			else {
+				const start = nearbyStart()
+				if (start) wake(start)
+			}
+		} else if (e.code === 'KeyC') {
+			throwBall()
+		} else if (e.code === 'KeyE') {
+			if (flying) toggleFly(false)
+			edit()
+		} else if (e.code === 'KeyR') {
+			// A last retry as the replay ends mustn't reset every door in the World.
+			if (e.timeStamp - returnedAt < T.resetGuard * 1000) return
+			restart()
+			if (!active) resume()
+		}
+	}
+	const onKeyUp = (e) => {
+		if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+			arrows.delete(e.code)
+			turnAge = 0
+		}
+		if (e.code === 'Escape') unlockedAt = -Infinity
+	}
+	const onPointerLock = () => {
+		const now = locked()
+		if (now && (!active || flying)) return releaseMouse()
+		if (mouseCaptured && !now && active) {
+			unlockedAt = performance.now()
+			pause()
+		}
+		mouseCaptured = now
+	}
+	const onBlur = () => {
+		arrows.clear()
+		turnAge = 0
+		if (active) pause()
+	}
+
+	function tell() {
+		for (const fact of sim.facts) {
+			if (fact.kind === 'land') lastLand = fact.t
+			play.tellHand(fact)
+			sounds.play(fact, sim.player, { x: fact.x, z: fact.z })
+		}
+		sim.facts.length = 0
+	}
+
+	function stepWalk(dt) {
+		const intent = app.intents.drain('local')
+		if (arrows.size === 1) {
+			const dir = arrows.has('ArrowLeft') ? 1 : -1
+			const speed = T.arrow.speed * THREE.MathUtils.smoothstep(turnAge + dt / 2, 0, T.arrow.ramp)
+			yaw += dir * speed * dt
+			turnAge += dt
+		}
+		const pressed = (action) => intent.pressed.some((p) => p.action === action)
+		const input = {
+			move: intent.move,
+			jump: pressed('jump'),
+			dash: pressed('dash'),
+			yaw,
+			pitch,
+		}
+		const p = sim.player
+		const beforeX = p.x,
+			beforeZ = p.z
+		let left = Math.min(dt, 1 / 30)
+		let first = true
+		while (left > 1e-6) {
+			const sub = Math.min(left, 1 / 120)
+			const foot = p.y
+			sim.step(sub, first ? input : { ...input, jump: false, dash: false })
+			if (p.grounded) stairOffset = THREE.MathUtils.clamp(stairOffset + foot - p.y, -0.4, 0.4)
+			left -= sub
+			first = false
+		}
+		stairOffset *= Math.exp(-16 * dt)
+		tell()
+		if (p.grounded) {
+			walked += Math.hypot(p.x - beforeX, p.z - beforeZ)
+			if (p.y > fallY + 2) {
+				lastSafe.x = p.x
+				lastSafe.y = p.y
+				lastSafe.z = p.z
+				lastSafe.yaw = yaw
+				lastSafe.pitch = pitch
+			}
+		}
+		if (p.y < fallY) settle(lastSafe)
+	}
+
+	function currentSlice() {
+		const p = sim.player
+		return {
+			...sim.frame(),
+			bob: bob(),
+			velocity: { vx: p.vx, vy: p.vy, vz: p.vz },
+			grounded: p.grounded,
+			jumping: p.jumping,
+			landAge: sim.t - lastLand,
+		}
+	}
+
+	function presentWalk({ dt }) {
+		if (active) elapsed += dt
+		view.setTime(elapsed)
+		if (active && !flying && !closeEditor) stepWalk(dt)
+		hud.setEdit(onIsland() && !flying && !closeEditor)
+		const nearby = nearbyStart()
+		hud.invite(nearby && `Play level ${nearby.island.level}${nearby.cleared ? ' again' : ''}`)
+		// A resting creature is an invitation, not an obstacle on the path through the yard.
+		for (const { figure, at, scale, cleared } of starts) {
+			const distance = Math.hypot(sim.player.x - at.x, sim.player.z - at.z)
+			figure.root.visible = !cleared && !closeEditor && distance > scale
+			figure.root.position.y =
+				at.y - 2 * scale * (1 - THREE.MathUtils.smoothstep(distance, scale, T.wakeRadius))
+		}
+		let slice = currentSlice()
+		camera = rig.evaluate(slice, {
+			sim,
+			realDt: active ? dt : 0,
+			inspecting: active && flying,
+		})
+		app.camera.update(0)
+		view.skyAt(camera.eye)
+
+		// Both eyes see the current balls and doors. Only the near eye sees the glove.
+		play.draw(slice, { cameraState: camera, preview: true })
+		const arrival = portals.update(dt, app.camera.view, sim.player, bob())
+		if (arrival && active && !flying) {
+			const p = sim.player
+			const floorY = architecture.floor(arrival.foot.x, arrival.foot.y + 0.5, arrival.foot.z)
+			p.x = arrival.foot.x
+			p.y = Number.isFinite(floorY) ? Math.max(arrival.foot.y, floorY) : arrival.foot.y
+			p.z = arrival.foot.z
+			p.vx = arrival.vx
+			p.vz = arrival.vz
+			yaw = p.yaw = arrival.yaw
+			pitch = p.pitch = arrival.pitch
+			stairOffset = 0
+			portals.syncAll(p, bob())
+			slice = currentSlice()
+			camera = rig.evaluate(slice, { sim, realDt: 0 })
+			app.camera.update(0)
+			view.skyAt(camera.eye)
+		}
+
+		play.hand.rig.visible = active && !flying && camera.showHand
+		if (play.hand.rig.visible) play.stepLiveHand(slice, camera, dt, rightHeld)
+		if (active) water(camera)
+		if (active && !flying && !closeEditor) toll(camera, dt, !!sim.deviceState().targets[0])
+		bell(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
+		hud.update({
+			completed: null,
+			cameraDragging: rig.dragging,
+			title: active ? null : 'Archipelago',
+			action: active ? null : 'Resume',
+			knocked: false,
+			impact: false,
+			aim: 'idle',
+			replay: false,
+			canPause: active && !locked(),
+			waiting: !active,
+			hideCross: !camera.lockedPov,
+		})
+	}
+
+	// Only the current owner has input listeners, a HUD, a camera and a debug registration.
+	// The walk itself (including doors, bells and the current) outlives each round.
+	function controlWalk(scope) {
+		rig = createCamera(canvas, scope.signal, () => null, architecture.floors[0])
+		hud = createHud(scope.signal, {
+			onBack: back,
+			onConfirm: confirmCard,
+			onPause: pause,
+			onEdit: edit,
+			editLabel: 'Edit island',
+			onFly: toggleFly,
+		})
+		hud.setEdit(false)
+		palette.lens = hud.lens
+		app.setPalette(palette)
+		mouseCaptured = locked()
+		unlockedAt = -Infinity
+		camera = rig.evaluate(currentSlice(), { sim, realDt: 0 })
+		scope.camera.frame(() => camera)
+		scope.system('present', presentWalk)
+		scope.intents.suspend(() => !active)
+		window.addEventListener(
+			'keydown',
+			(e) => {
+				if (
+					e.code !== 'Escape' ||
+					closeEditor ||
+					e.defaultPrevented ||
+					e.isComposing ||
+					e.ctrlKey ||
+					e.metaKey ||
+					e.altKey
+				)
+					return
+				if (e.target.closest?.('dialog[open], .player-feedback, .tuner')) return
+				e.preventDefault()
+				e.stopPropagation()
+				if (e.repeat || e.timeStamp - unlockedAt < 120) return
+				if (active) pause()
+				else hud.escape(true)
+			},
+			{ capture: true, signal: scope.signal },
+		)
+		canvas.addEventListener('mousedown', onDown, { signal: scope.signal })
+		canvas.addEventListener('pointercancel', cancelBeckon, {
+			signal: scope.signal,
+		})
+		window.addEventListener(
+			'mouseup',
+			(e) => {
+				if (e.button === 2) rightHeld = false
+			},
+			{ signal: scope.signal },
+		)
+		window.addEventListener('mousemove', onMove, { signal: scope.signal })
+		// As on the numbered levels, catch turns before the window reads them as strafes.
+		document.addEventListener('keydown', onKey, { signal: scope.signal })
+		window.addEventListener('keyup', onKeyUp, {
+			capture: true,
+			signal: scope.signal,
+		})
+		window.addEventListener('blur', onBlur, { signal: scope.signal })
+		document.addEventListener('pointerlockchange', onPointerLock, {
+			signal: scope.signal,
+		})
+
+		scope.debug.expose({
+			screen: 'jars',
+			jars: {
+				get editing() {
+					return !!closeEditor
+				},
+				get level() {
+					return 0
+				},
+				get world() {
+					return true
+				},
+				get sim() {
+					return sim
+				},
+				get phase() {
+					return 'walk'
+				},
+				play() {
+					confirmCard(false)
+				},
+				teleport(x, y, z, ny = yaw, np = pitch) {
+					placePlayer({ x, y, z, yaw: ny, pitch: np })
+				},
+				aimAt(x, y, z) {
+					const p = sim.player
+					const dx = x - p.x,
+						dy = y - (p.y + T.eye),
+						dz = z - p.z
+					yaw = p.yaw = Math.atan2(-dx, -dz)
+					pitch = p.pitch = Math.atan2(dy, Math.hypot(dx, dz))
+				},
+				click: throwBall,
+				restart,
+				pause,
+			},
+		})
+	}
+
+	// Resting figures have no combat clock, projectiles or collision.
+	const starts = archipelago.islands
+		.filter((i) => i.level)
+		.map((island) => {
+			const { spawn, jars, snappers } = levelEncounter(island.level, island.heltborg)
+			const first = island.heltborg ? createHerons()[0] : (jars[0] ?? snappers[0])
+			const shooter = T.shooters.find((spec) => spec.preset === first.preset)
+			const scale = island.heltborg
+				? walkers.heron.height / 2
+				: (shooter?.scale ?? walkers.snapper.r)
+			let figure
+			if (island.heltborg) {
+				figure = heronFigure()
+				figure.draw(heronPose(first, 0), 0)
+			} else if (first.preset === 'snapper') {
+				figure = snapperFigure()
+				figure.draw(snapperPose({ stride: 0, attackAt: null, downAt: null }, 0), 0)
+			} else if (shooter.id === 'puffer') {
+				figure = pufferFigure(0)
+				figure.draw(0, 0, pufferPose(0), false, 0)
+			} else {
+				figure = jarFigure(shooter.id)
+				figure.root.scale.setScalar(scale)
+			}
+			const at = new THREE.Vector3(first.x, first.y ?? 0, first.z).add(island.offset)
+			at.y += figure.root.position.y
+			figure.root.position.copy(at)
+			figure.root.rotation.y = Math.atan2(spawn.x - first.x, spawn.z - first.z)
+			walk.add(figure.root)
+			return {
+				island,
+				figure,
+				cleared: false,
+				at,
+				scale,
+				start: new THREE.Vector3(spawn.x, spawn.y ?? 0, spawn.z).add(island.offset),
+			}
+		})
+
+	function nearbyStart() {
+		const p = sim.player
+		if (!active || flying || closeEditor || !p.grounded) return
+		return starts.find(
+			({ start }) => Math.abs(p.y - start.y) < 0.01 && start.distanceTo(p) <= T.wakeRadius,
+		)
+	}
+
+	settle(spawn)
+
+	// ?start=4 stands at level 4's authored start, facing as its fight does, ready for Enter.
+	// The same landing as the walk's decides the footing; a start that is not clear is said so.
+	const wanted = params.get('start')
+	if (wanted !== null) {
+		const level = /^\d+$/.test(wanted) ? Number(wanted) : 0
+		const found = starts.find((s) => s.island.level === level)
+		const tell = (text) => {
+			const note = document.createElement('p')
+			note.className = 'start-note'
+			note.setAttribute('role', 'status')
+			note.textContent = text
+			note.style.cssText =
+				'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:50;margin:0;padding:8px 14px;background:#16233a;color:#fbf0d9;border-radius:6px;font:16px sans-serif;pointer-events:none'
+			document.body.append(note)
+			run.signal.addEventListener('abort', () => note.remove(), { once: true })
+			setTimeout(() => note.remove(), 12000)
+		}
+		if (!found) tell(`No start "${wanted}" in the World; standing at the usual place.`)
+		else {
+			const { start } = found
+			const facing = {
+				yaw: 0,
+				pitch: levelEncounter(level, found.island.heltborg).spawn.pitch ?? 0.05,
+			}
+			const spot = sim.landing({ x: start.x, y: start.y + 0.05, z: start.z })
+			if (
+				spot &&
+				Math.hypot(spot.x - start.x, spot.z - start.z) < 0.01 &&
+				Math.abs(spot.y - start.y) < 0.05
+			) {
+				placePlayer({ ...spot, ...facing })
+				Object.assign(lastSafe, spot, facing)
+			} else {
+				const near = spot && `${Math.hypot(spot.x - start.x, spot.z - start.z).toFixed(1)} m away`
+				tell(
+					`Level ${level}'s authored start (${start.x}, ${start.y}, ${start.z}) is obstructed; ${near ? `standing at the nearest clear ground, ${near}.` : 'no clear ground within 10 m, standing at the usual place.'}`,
+				)
+				if (spot) {
+					placePlayer({ ...spot, ...facing })
+					Object.assign(lastSafe, spot, facing)
+				}
+			}
+		}
+	}
+	let round = null
+	let stopWalk = run.use(controlWalk)
+	function wake(start) {
+		const { island } = start
+		stopWalk()
+		if (!locked()) canvas.requestPointerLock?.()?.catch?.(() => {})
+		arrows.clear()
+		turnAge = 0
+		cancelBeckon()
+		run.intents.cancel('local')
+		walk.visible = false
+		const towerStone = view.focus(island)
+		const eye = new THREE.Vector3()
+		const stopRound = run.use((scope) => {
+			round = playRound(scope, {
+				level: island.level,
+				heltborg: island.heltborg,
+				towerStone,
+				print: island.print,
+				present(camera, dt, playing) {
+					view.skyAt(camera.eye)
+					if (playing) elapsed += dt
+					view.setTime(elapsed)
+					eye.copy(camera.eye).add(island.offset)
+					water(playing ? { eye, quaternion: camera.quaternion } : null)
+				},
+				leave(finish) {
+					stopRound()
+					round = null
+					view.focus(null)
+					walk.visible = true
+					if (finish) {
+						returnedAt = performance.now()
+						start.cleared = true
+						const { x, y, z, yaw, pitch } = finish
+						const spot = new THREE.Vector3(x, y, z).add(island.offset)
+						settle({ ...spot, yaw, pitch })
+					} else settle(sim.player)
+					run.intents.cancel('local')
+					stopWalk = run.use(controlWalk)
+					presentWalk({ dt: 0 })
+				},
+			})
+		})
+	}
+
+	// The Studio link opens the island's editor straight away, as the Playground's does.
+	if (params.has('editor')) edit()
+
+	return {
+		snapshot: () => round?.snapshot() ?? { screen: 'walk' },
+		apply: () => false,
+		validFact: () => false,
+	}
+}

@@ -10,6 +10,7 @@ import {
 	teeth,
 	toothRadius,
 } from './creatures/snapper.js'
+import { createDevices, target as bellSize } from './devices.js'
 
 // Campaign rules, free of three and the DOM: the player, the jars and the balls between them.
 // `step(dt, input)` runs `dt` seconds of world time; the mode decides how much time the frame earns.
@@ -92,22 +93,6 @@ function rng(seed) {
 		a = s >>> 0
 	}
 	return next
-}
-
-// Freeplay speaks the same little layout language as the puzzles and the editor.
-export function freeplay() {
-	return {
-		title: 'Freeplay',
-		seed: 7919,
-		spawn: { ...T.spawn },
-		boxes: [],
-		jars: T.shooters.map(({ preset, x, z }, i) => ({
-			preset,
-			x,
-			z,
-			fireAt: T.opening[i] + T.windup,
-		})),
-	}
 }
 
 // A placed jar can stand on a narrower ledge than its belly.
@@ -200,7 +185,9 @@ export function previewEncounter(draft, obstacles, onFloor, navigation) {
 					preset,
 					zoneIndex,
 				})),
-				balls: sim.balls.map(({ x, y, z, id }) => ({ x, y, z, id })),
+				balls: sim.balls
+					.filter((b) => b.owner !== 'held')
+					.map(({ x, y, z, id }) => ({ x, y, z, id })),
 				hit,
 			})
 		if (sim.over) break
@@ -216,8 +203,13 @@ export function createSimulation(
 	{ previewWaves = false } = {},
 ) {
 	const { sweepObstacles } = navigation
-	const obstacles = [...stonework, ...encounter.boxes]
+	const devices = createDevices(encounter.devices)
+	const obstacles = [...stonework, ...encounter.boxes, ...devices.solids]
 	const architecture = encounter.walk ? encounter : null
+	// The archipelago includes even the zero-height slabs in its stonework. Below
+	// them a throw can still meet another deck, and the walk handles the fall.
+	const ballLimit = encounter.fallY ?? T.ballRadius
+	const currents = encounter.currents
 	// The low courts share Heltborg's masonry, not its stationary sentries.
 	const sentries = architecture && !architecture.approach
 	const range = !!encounter.range
@@ -361,6 +353,10 @@ export function createSimulation(
 		balls.push({ id: player.held, owner: 'held', ...sim.hand(), vx: 0, vy: 0, vz: 0 })
 	}
 	if (range) reload()
+	// A court without enemies hands you a ball, and another after every throw.
+	const supply =
+		!range && !jars.length && !rings.length && !encounter.snappers?.length && !encounter.herons
+	if (supply) reload()
 
 	// Range belongs to the glove, but aim belongs to the reticle, even at arm's length.
 	function aim(ball, bob, hand) {
@@ -512,7 +508,7 @@ export function createSimulation(
 	function stoneHit(a, b, radius, thrown = false) {
 		const d = delta(a, b)
 		let hit = null
-		if (d.y < 0 && b.y <= radius) {
+		if (encounter.fallY == null && d.y < 0 && b.y <= radius) {
 			const time = Math.max(0, (radius - a.y) / d.y)
 			const center = along(a, d, time)
 			if (onFloor(center)) hit = { time, normal: up, point: { ...center, y: 0 } }
@@ -528,6 +524,11 @@ export function createSimulation(
 			const touch = wallHit(a, d, o, t, thrown ? radius : 0)
 			if (touch && (!hit || touch.time < hit.time)) hit = touch
 		}
+		devices.bells.forEach((bell, index) => {
+			const body = [bell, bellSize.r]
+			const touch = roundHit(a, b, radius, body, body)
+			if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, target: index }
+		})
 		return hit
 	}
 
@@ -595,9 +596,7 @@ export function createSimulation(
 		return hit
 	}
 
-	function throwHeld(bob) {
-		const ball = balls.find((b) => b.id === player.held)
-		player.held = null
+	function launch(ball, bob) {
 		const eye = { x: player.x, y: player.y + T.eye + bob, z: player.z }
 		const f = forwardOf(player.yaw, player.pitch)
 		const far = along(eye, f, 80)
@@ -625,10 +624,17 @@ export function createSimulation(
 			bounced: false,
 			rest: 0,
 		})
+		return { eye, f, hit, blocked }
+	}
+
+	function throwHeld(bob) {
+		const ball = balls.find((b) => b.id === player.held)
+		player.held = null
+		const { eye, f, hit, blocked } = launch(ball, bob)
 		if (range) {
 			ball.sight = { eye, f, at: sim.t }
 			reload()
-		}
+		} else if (supply) reload()
 		fact('throw', { ball: ball.id, x: ball.x, y: ball.y, z: ball.z, assisted: !!hit })
 		if (blocked) landShot(ball, blocked)
 		return 'throw'
@@ -973,7 +979,7 @@ export function createSimulation(
 
 	function fly(ball, dt) {
 		const g = ball.bounced ? T.ballGravity : ball.gravity
-		// Use the midpoint velocity for a throw; shotStep completes the other half.
+		// Use the midpoint velocity for a throw; shotContact completes the other half.
 		ball.vy -= g * dt * (ball.owner === 'you' && !ball.bounced && !sim.over ? 0.5 : 1)
 		ball.x += ball.vx * dt
 		ball.y += ball.vy * dt
@@ -1253,8 +1259,24 @@ export function createSimulation(
 		ball.gone = true
 	}
 
+	// A blow counts once. The ball must come clear of the bell before it can strike it again.
+	function touchBell(ball, index) {
+		const touching = (ball.bells ??= new Set())
+		if (touching.has(index)) return
+		touching.add(index)
+		devices.strike(index, fact)
+	}
+	function parting(ball) {
+		for (const index of ball.bells) {
+			const bell = devices.bells[index]
+			const gap = Math.hypot(ball.x - bell.x, ball.y - bell.y, ball.z - bell.z)
+			if (gap > bellSize.r + T.ballRadius + 0.03) ball.bells.delete(index)
+		}
+	}
+
 	function bounceShot(ball, hit) {
 		const { point, normal } = hit
+		if (hit.target !== undefined) touchBell(ball, hit.target)
 		Object.assign(ball, along(point, normal, T.ballRadius + 1e-5))
 		if (normal.y === 1) {
 			if (Math.abs(ball.vy) > 1.2) fact('bounce', { ball: ball.id, ...point, hard: !ball.bounced })
@@ -1271,11 +1293,30 @@ export function createSimulation(
 		ball.bounced = true
 	}
 
-	function shotStep(ball, dt) {
+	function shotContact(ball, dt) {
 		const hit = firstHit(rewind(ball, dt), ball, T.ballRadius)
+		if (!hit) ball.vy -= ball.gravity * dt * 0.5
+		return hit
+	}
+
+	// Only the next second of free flight, stopping at the first contact. The ball
+	// never enters play: no strikes, bounces or recorded facts.
+	sim.throwContact = (bob = 0) => {
+		if (player.held === null || sim.over) return null
+		const ball = {}
+		let { blocked: hit } = launch(ball, bob)
+		for (let i = 0; !hit && i < 120; i++) {
+			fly(ball, 1 / 120)
+			hit = shotContact(ball, 1 / 120)
+		}
+		if (!hit || hit.jar || hit.foe || hit.target !== undefined) return null
+		return along(hit.point, hit.normal, T.ballRadius)
+	}
+
+	function shotStep(ball, dt) {
+		const hit = shotContact(ball, dt)
 		if (hit) return landShot(ball, hit)
-		ball.vy -= ball.gravity * dt * 0.5
-		if (ball.y < T.ballRadius || (range && sim.t - ball.sight.at > 3.5)) ball.gone = true
+		if (ball.y < ballLimit || (range && sim.t - ball.sight.at > 3.5)) ball.gone = true
 	}
 
 	function landShot(ball, hit) {
@@ -1336,12 +1377,13 @@ export function createSimulation(
 			}
 			const hit = stoneHit(rewind(ball, dt), ball, T.ballRadius, ball.owner === 'you')
 			if (hit) bounceShot(ball, hit)
-			else if (ball.y < T.ballRadius) {
+			else if (ball.y < ballLimit) {
 				ball.gone = true
 				continue
 			}
+			const carried = currents?.step(ball, dt, T.ballGravity)
 			if (ball.bounced) {
-				ball.rest += dt
+				if (!carried) ball.rest += dt
 				if (ball.rest > T.linger) ball.gone = true
 			}
 			if (sim.over) continue
@@ -1394,6 +1436,38 @@ export function createSimulation(
 		miss: chip,
 	}
 
+	// The nearest ground the player could stand on at or below a camera that comes down from
+	// flight, searched outwards in half-metre rings. Null when there is none within ten metres.
+	sim.landing = (at) => {
+		const free = (x, z) => {
+			if (architecture) {
+				const y = architecture.floor(x, at.y, z)
+				return Number.isFinite(y) && y <= at.y && fitsArchitecture(architecture, { x, y, z })
+					? { x, y, z }
+					: null
+			}
+			if (!onFloor({ x, z })) return null
+			const body = { x, z }
+			const wall = (o) =>
+				o.height > 0.02 && (o.bottom ?? 0) < T.height && sideContact(body, o, T.radius)
+			if (obstacles.some(wall)) return null
+			if (jars.some((j) => j.alive && Math.hypot(x - j.x, z - j.z) < j.r + T.radius)) return null
+			for (const [walker, actors] of foes)
+				if (actors.some((a) => present(a) && Math.hypot(x - a.x, z - a.z) < walker.r + T.radius))
+					return null
+			return { x, y: 0, z }
+		}
+		for (let ring = 0; ring <= 20; ring++) {
+			const count = ring ? ring * 6 : 1
+			for (let i = 0; i < count; i++) {
+				const angle = (i / count) * Math.PI * 2
+				const spot = free(at.x + Math.sin(angle) * ring * 0.5, at.z + Math.cos(angle) * ring * 0.5)
+				if (spot) return spot
+			}
+		}
+		return null
+	}
+
 	// Walking to the portal uses the same footing, without a clock, facts or combat.
 	sim.walk = (dt, input, emit) => {
 		stepPlayer(dt, input, emit)
@@ -1403,7 +1477,7 @@ export function createSimulation(
 	sim.step = (dt, input) => {
 		sim.t += dt
 		sim.walk(dt, input, fact)
-		if (!sim.over && player.y <= 0 && !onFloor(player)) {
+		if (encounter.fallY == null && !sim.over && player.y <= 0 && !onFloor(player)) {
 			if (range)
 				Object.assign(player, {
 					x: encounter.spawn.x,
@@ -1437,7 +1511,28 @@ export function createSimulation(
 			}
 		}
 		stepBalls(dt)
+		if (devices.any) stepDevices(dt)
 	}
+
+	// Feet press plates. Bodies and balls standing in a door's slot keep it from rising.
+	function stepDevices(dt) {
+		const weights = [{ x: player.x, y: player.y, z: player.z, r: T.radius }]
+		for (const jar of jars)
+			if (jar.alive) weights.push({ x: jar.x, y: jar.base, z: jar.z, r: jar.r })
+		for (const [walker, actors] of foes)
+			for (const foe of actors) if (present(foe)) weights.push({ x: foe.x, z: foe.z, r: walker.r })
+		const bodies = [...weights]
+		for (const ball of balls) {
+			if (ball.gone || ball.owner === 'held') continue
+			if (ball.bells?.size) parting(ball)
+			bodies.push({ ...ball, r: T.ballRadius })
+		}
+		devices.step(dt, weights, bodies, fact)
+	}
+	// Doors and bell posts, for a world that keeps its own collider.
+	sim.deviceSolids = devices.solids
+	sim.deviceState = devices.frame
+	sim.restoreDevices = devices.restore
 
 	// Walking, jumping and dashing all count as player movement.
 	sim.moving = (input) =>
@@ -1449,6 +1544,7 @@ export function createSimulation(
 		p: [player.x, player.y, player.z, player.yaw, player.pitch],
 		...copyWalkers(),
 		held: player.held,
+		...(devices.any ? { devices: devices.frame() } : {}),
 		zones: zones.map((zone) => zone.next),
 		balls: balls
 			.filter((b) => !b.gone && b.owner !== 'held')
@@ -1477,7 +1573,7 @@ export function createSimulation(
 		]),
 	})
 
-	// Keep the authoritative fact log bounded in long freeplay or practice sessions.
+	// Keep the authoritative fact log bounded in long playground or practice sessions.
 	sim.trimFactsBefore = (minT, limit) => {
 		let cut = Math.max(0, facts.length - limit)
 		while (cut < facts.length && facts[cut].t < minT) cut++
@@ -1514,6 +1610,7 @@ export function createSimulation(
 	}
 	const copyBall = (b) => ({
 		...b,
+		bells: b.bells && new Set(b.bells),
 		sight: b.sight ? { eye: { ...b.sight.eye }, f: { ...b.sight.f }, at: b.sight.at } : undefined,
 	})
 
@@ -1536,6 +1633,7 @@ export function createSimulation(
 		})),
 		jars: jars.map(storedShooter),
 		balls: balls.map(copyBall),
+		devices: devices.snapshot(),
 	})
 
 	sim.restore = (snap) => {
@@ -1568,6 +1666,7 @@ export function createSimulation(
 			? { ball: balls.find((b) => b.id === snap.closing.ballId) ?? null, until: snap.closing.until }
 			: null
 		if (closing && !closing.ball) closing = null
+		if (snap.devices) devices.restore(snap.devices)
 		while (facts.length && facts.at(-1).t > snap.t) facts.pop()
 	}
 

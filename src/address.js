@@ -45,10 +45,12 @@ export function addressFor({ mode, screen, others, setup, room, level, editing }
 		else {
 			if (level === undefined) keep(['level', 'tower'])
 			else if (level) url.searchParams.set('level', String(level))
+			else if (!from.searchParams.has('world')) keep(['trial'])
 			if (editing) url.searchParams.set('editor', '')
 			// Playtesting and returning with E still belong to Studio.
 			if (editing || from.searchParams.get('from') === 'studio') keep(['from'])
-			keep(['lens', 'biome', 'range'])
+			keep(['lens', 'biome', 'range', 'world'])
+			if (from.searchParams.has('world')) keep(['start'])
 		}
 	} else if (mode === 'dodgeball') {
 		url.searchParams.set('mode', 'dodgeball')
@@ -96,7 +98,9 @@ export function followScreen(app, route) {
 		if (menu && !game.front) return
 		const others = !!game.front?.others
 		const { screen, room } = game
-		const { level, editing } = game.jars ?? {}
+		// Waking an island changes the encounter, not the address of the walk.
+		const editing = game.jars?.editing
+		const level = game.jars?.world ? 0 : game.jars?.level
 		const setup = game.moba?.setup ?? game.portalParty?.setup
 		if (
 			mode === seenMode &&

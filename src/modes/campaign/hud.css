@@ -24,6 +24,18 @@
 	top: 50%;
 	translate: -50% -50%;
 }
+.jars-contact {
+	position: absolute;
+	translate: -50% -50%;
+	box-sizing: border-box;
+	aspect-ratio: 1;
+	border-radius: 50%;
+	border: 2px solid #fff7e6;
+	box-shadow:
+		0 0 0 1px #26445f,
+		inset 0 0 0 1px #26445f;
+	opacity: 0.6;
+}
 .jars-cross[hidden] {
 	display: none;
 }
@@ -242,6 +254,29 @@
 .jars-lens {
 	margin-left: auto;
 }
+.jars-flight {
+	display: none;
+}
+.jars-hud.flying .jars-tools[hidden] ~ .jars-flight {
+	--key-size: 13px;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	position: absolute;
+	left: 50%;
+	top: 20px;
+	translate: -50%;
+	color: var(--ui-cream);
+	font: 20px / 1 var(--action-font);
+	-webkit-text-stroke: var(--court-stroke);
+	paint-order: stroke fill;
+}
+@media (max-width: 560px) {
+	.jars-hud.flying .jars-tools[hidden] ~ .jars-flight {
+		top: 66px;
+	}
+}
+.jars-tools .jars-edit[hidden],
 .jars-hud.replaying .jars-range {
 	display: none;
 }
@@ -289,4 +324,34 @@
 
 .jars-hud:has(.jars-scrubber:not([hidden])) .jars-cross i {
 	transition: none;
+}
+
+.jars-hud .corner-nav .back-button.jars-return:not([hidden]) {
+	display: flex;
+	gap: 0.4em;
+	align-items: center;
+	width: auto;
+	padding: 0 1.4em 0.24em 1.2em;
+	font: clamp(14px, 2vw, 18px) / 1 var(--action-font);
+	white-space: nowrap;
+}
+.jars-hud .jars-return svg {
+	translate: none;
+	width: 1.3em;
+	height: 1.3em;
+}
+.jars-invitation:not([hidden]) {
+	--key-size: 13px;
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	position: absolute;
+	left: 50%;
+	bottom: 12%;
+	white-space: nowrap;
+	translate: -50%;
+	color: var(--ui-cream);
+	font: 22px / 1 var(--action-font);
+	-webkit-text-stroke: var(--court-stroke);
+	paint-order: stroke fill;
 }

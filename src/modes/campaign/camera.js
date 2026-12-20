@@ -61,7 +61,7 @@ function pick(canvas, camera, activeLevel, x, y) {
 }
 
 // Recorded eyes and chase follow time. Orbit and flight use their own clock.
-export function createCamera(canvas, signal, pickScene) {
+export function createCamera(canvas, signal, pickScene, floorY = 0) {
 	let mode = 'pov'
 	let focus = null // null follows the traveller; pan plants a fixed point
 	let yaw = 0
@@ -158,8 +158,14 @@ export function createCamera(canvas, signal, pickScene) {
 		mode = next
 		focus = null
 		lastSlice = null
-		distance = targetDistance = 0
+		distance = 0
+		freeze()
+	}
+
+	// Pause keeps the lens where it is, but drops any unfinished pan, zoom or key press.
+	function freeze() {
 		enabled = false
+		targetDistance = distance
 		move.setScalar(0)
 		touches.clear()
 		drag = null
@@ -374,20 +380,23 @@ export function createCamera(canvas, signal, pickScene) {
 		if (heldKeys.has('KeyS')) forwardMove -= 1
 		if (heldKeys.has('KeyD')) rightMove += 1
 		if (heldKeys.has('KeyA')) rightMove -= 1
-		if (!forwardMove && !rightMove) return
+		const rise = heldKeys.has('Space') ? 1 : 0
+		const len = Math.hypot(forwardMove, rightMove, rise)
+		if (!len) return
 		fly()
 		axes()
-		const len = Math.hypot(forwardMove, rightMove)
 		const fast = heldKeys.has('ShiftLeft') || heldKeys.has('ShiftRight')
 		const step = (T.time.flySpeed * realDt * (fast ? 3 : 1)) / len
 		move.addScaledVector(fwdVec, forwardMove * step)
 		move.addScaledVector(rightVec, rightMove * step)
+		move.y += rise * step
 	}
 
 	// Stop just short of contact so the next motion can pull away from the wall.
 	function reach(sim, from, to) {
 		let k = sim.cameraReach(from, to)
-		if (to.y < 0.19 && from.y > to.y) k = Math.min(k, (from.y - 0.19) / (from.y - to.y))
+		const low = floorY + 0.19
+		if (to.y < low && from.y > to.y) k = Math.min(k, (from.y - low) / (from.y - to.y))
 		return k < 1 ? Math.max(0, k - 0.001 / Math.max(0.001, from.distanceTo(to))) : 1
 	}
 
@@ -474,7 +483,7 @@ export function createCamera(canvas, signal, pickScene) {
 					if (focus.normal) origin.addScaledVector(focus.normal, 0.26)
 					else origin.addScaledVector(fwdVec, -0.22)
 				}
-				origin.y = Math.max(0.191, origin.y)
+				origin.y = Math.max(floorY + 0.191, origin.y)
 				eye.lerpVectors(origin, destination, reach(sim, origin, destination))
 				target.copy(anchor)
 			} else target.copy(eye).add(fwdVec)
@@ -522,6 +531,18 @@ export function createCamera(canvas, signal, pickScene) {
 			return true
 		},
 		resetToPov: () => reset('pov'),
+		freeze,
+		// Lift off from wherever the lens is, using the same controls as the replay camera.
+		startFly() {
+			enabled = true
+			fly()
+		},
+		// Only explicit Fly takes Space from the game, before the window can queue a jump.
+		rise(e) {
+			e.preventDefault()
+			e.stopPropagation()
+			if (enabled && !e.repeat) heldKeys.add('Space')
+		},
 		startChase: () => reset('chase'),
 		toggleMode,
 		evaluate,

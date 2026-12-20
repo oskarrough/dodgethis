@@ -1,0 +1,122 @@
+import * as THREE from 'three'
+import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass.js'
+import { clayGeometry } from './architecture-view.js'
+import { glaze } from './light.js'
+import { addSkyline } from './skyline.js'
+import { addGarden } from './garden.js'
+import { addInkCaps } from './inkcaps.js'
+import { addAqueductWater } from './aqueduct-water.js'
+
+export function createArchipelagoView(scene, archipelago) {
+	const root = new THREE.Group()
+	root.name = 'archipelago-view'
+	scene.add(root)
+
+	const owned = []
+	const own = (thing) => (owned.push(thing), thing)
+	const clearers = []
+	const time = { value: 0 }
+	const biome = new URLSearchParams(location.search).get('biome')
+
+	// Shared sky dome and sun disc, matching view.js's ceramic-world light.
+	const dome = own(new THREE.SphereGeometry(180, 32, 16))
+	const tones = [new THREE.Color('#f7d2a6'), new THREE.Color('#e8b8b4'), new THREE.Color('#9e8fc6')]
+	const colors = []
+	const tone = new THREE.Color()
+	for (let i = 0; i < dome.attributes.position.count; i++) {
+		const h = Math.max(0, dome.attributes.position.getY(i) / 180)
+		const k = Math.min(1, h * 2.2)
+		tone
+			.copy(tones[0])
+			.lerp(tones[1], Math.min(1, k * 2))
+			.lerp(tones[2], Math.max(0, k * 2 - 1))
+		colors.push(tone.r, tone.g, tone.b)
+	}
+	dome.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+	const sky = new THREE.Mesh(
+		dome,
+		own(
+			new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false }),
+		),
+	)
+	sky.layers.set(FORWARD_LAYER)
+	sky.renderOrder = -10
+	sky.frustumCulled = false
+	const sunDisc = new THREE.Mesh(
+		own(new THREE.CircleGeometry(9.5, 48)),
+		own(new THREE.MeshBasicMaterial({ color: '#fff4dc', depthWrite: false })),
+	)
+	sunDisc.layers.set(FORWARD_LAYER)
+	sunDisc.renderOrder = -9
+	glows(sunDisc, '#fff0cc')
+	sunDisc.position.set(-0.78, 1, 0.29).normalize().multiplyScalar(155)
+	sunDisc.lookAt(0, 0, 0)
+	sky.add(sunDisc)
+	root.add(sky)
+
+	const clearSkyline = addSkyline(root, { omitSouth: true })
+	clearers.push(clearSkyline)
+
+	// One style ink material per shade mode, reused across islands.
+	const curvedShade = own(makeStyleMaterial('courtShade'))
+	const flatShade = own(makeStyleMaterial('courtShade', { flat: true }))
+
+	const stone = new Map()
+	for (const island of archipelago.islands) {
+		const group = new THREE.Group()
+		group.name = island.name
+		group.position.set(island.offset.x, island.offset.y, island.offset.z)
+		root.add(group)
+
+		const geometry = own(clayGeometry(island.forms, island.parts))
+		const coat = own(island.heltborg ? glaze(geometry) : glaze(geometry, island.print))
+		const wash = new THREE.Mesh(geometry, coat)
+		wash.layers.set(FORWARD_LAYER)
+		wash.renderOrder = -5
+		const ink = new THREE.Mesh(
+			geometry,
+			island.level >= 3 && island.level <= 10 ? flatShade : curvedShade,
+		)
+		group.add(ink, wash)
+		stone.set(island, [ink, wash])
+
+		if (island.heltborg) {
+			clearers.push(addGarden(group, biome, island.forms, coat.uniforms, time))
+			if (biome !== 'dry') clearers.push(addInkCaps(group, island.forms, coat.uniforms))
+		}
+		if (island.level === 2) {
+			clearers.push(addAqueductWater(group, coat.uniforms, time))
+		}
+	}
+
+	return {
+		root,
+		// The round brings its own unbroken kerbs and uses the numbered level's coordinates.
+		// Draw back the spans it no longer walks on. The stream and sky stay in place.
+		focus(island) {
+			// No travel doors were cut into Heltborg. Lend its two meshes to the replay
+			// camera without rebuilding the tower or printing another sun plate.
+			const towerStone = island?.heltborg && stone.get(island).map((mesh) => mesh.clone())
+			if (island) root.position.copy(island.offset).negate()
+			else root.position.set(0, 0, 0)
+			for (const [part, meshes] of stone) {
+				const hide = part === island || part.joins?.includes(island?.level)
+				for (const mesh of meshes) mesh.visible = !hide
+			}
+			return towerStone
+		},
+		setTime(t) {
+			time.value = t
+		},
+		skyAt(position) {
+			sky.position.copy(position).sub(root.position)
+			clearSkyline.follow?.(sky.position)
+		},
+		dispose() {
+			for (const clear of clearers) clear()
+			sunDisc.clear()
+			root.removeFromParent()
+			for (const thing of owned) thing.dispose()
+		},
+	}
+}

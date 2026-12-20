@@ -1,0 +1,665 @@
+import * as THREE from 'three'
+import levels from '../levels.json'
+import { heltborgLevel } from '../progress.js'
+import { bellStairDevices, buildBellStair, kerbGap } from './aqueduct-bell.js'
+import { channelOutletGap } from './aqueduct-current.js'
+import { aqueduct, buildHeltborg, clayWorld, pottersYard } from './architecture.js'
+import { pigment } from './architecture-view.js'
+import { courtyardTree, courtyardWall } from './courtyard.js'
+import { lowerCourts } from './lower-courts.js'
+import { upperCourts } from './upper-courts.js'
+import { clayColors, clayPalette } from './light.js'
+import { buildArchRoute } from './arch-route.js'
+
+const sun = new THREE.Vector3(...clayPalette.light.dir).divideScalar(clayPalette.light.dir[1])
+
+// Mirror every solid form from an island's local clayWorld into the shared world collider.
+function mirrorWorld(local, collision, offset) {
+	let scenery = false
+	const { x: ox, y: oy, z: oz } = offset
+	return {
+		block(clay, x, z, w, d, low, top, bevel) {
+			local.block(clay, x, z, w, d, low, top, bevel)
+			if (!scenery) collision.block(clay, x + ox, z + oz, w, d, low + oy, top + oy, bevel)
+		},
+		dome(clay, x, z, y, radius) {
+			local.dome(clay, x, z, y, radius)
+		},
+		vault(clay, x, z, w, d, low, top, radius, spring, options) {
+			local.vault(clay, x, z, w, d, low, top, radius, spring, options)
+			if (!scenery)
+				collision.vault(
+					clay,
+					x + ox,
+					z + oz,
+					w,
+					d,
+					low + oy,
+					top + oy,
+					radius,
+					spring + oy,
+					options,
+				)
+		},
+		backdrop() {
+			scenery = true
+			local.backdrop()
+		},
+		get geometry() {
+			return local.geometry
+		},
+	}
+}
+
+// Compute a local sun-plate frame covering an island's forms with margin for cast shadows.
+function localPrint(forms, n = 320) {
+	let minX = Infinity,
+		maxX = -Infinity,
+		minZ = Infinity,
+		maxZ = -Infinity
+	for (const f of forms) {
+		const r = f.radius ?? (f.feet ? f.feet[0][0] : Math.max(f.w, f.d) / 2)
+		const hx = f.radius ? r : f.feet ? (f.side ? f.d / 2 : r) : f.w / 2
+		const hz = f.radius ? r : f.feet ? (f.side ? r : f.d / 2) : f.d / 2
+		minX = Math.min(minX, f.x - hx)
+		maxX = Math.max(maxX, f.x + hx)
+		minZ = Math.min(minZ, f.z - hz)
+		maxZ = Math.max(maxZ, f.z + hz)
+	}
+	const cx = (minX + maxX) / 2
+	const cz = (minZ + maxZ) / 2
+	const width = Math.max(maxX - minX, maxZ - minZ) + 14
+	return { n, width, x: cx - width / 2, z: cz - width / 2, sun }
+}
+
+// Split a 1D interval [start, end] around sorted gaps [lo, hi].
+function splitSpan(start, end, gaps) {
+	const kept = []
+	let cur = start
+	for (const [lo, hi] of [...gaps].sort((a, b) => a[0] - b[0])) {
+		const a = Math.max(cur, lo)
+		if (a - cur > 0.12) kept.push([cur, a])
+		cur = Math.max(cur, hi)
+	}
+	if (end - cur > 0.12) kept.push([cur, end])
+	return kept
+}
+
+// Return gaps along a wall's long axis for every doorway intersecting the wall box.
+function wallGaps(x0, x1, z0, z1, alongZ, doors) {
+	const gaps = []
+	for (const d of doors) {
+		if (x1 <= d.x - d.halfX || x0 >= d.x + d.halfX) continue
+		if (z1 <= d.z - d.halfZ || z0 >= d.z + d.halfZ) continue
+		gaps.push(alongZ ? [d.z - d.halfZ, d.z + d.halfZ] : [d.x - d.halfX, d.x + d.halfX])
+	}
+	return gaps
+}
+
+// During a round the numbered simulation owns all collision. Draw the same stone
+// without cutting the travel doors, including any cuts that nick an interior wall.
+export function closedCourt(level, obstacles) {
+	return buildCourtIsland(null, { level }, obstacles)
+}
+
+// Convert one of levels 3..10 into a floating clay island with punched perimeter doorways.
+function buildCourtIsland(collision, spec, obstacles = []) {
+	const { level, cx, cz, y, doors = [] } = spec
+	const { boxes } = levels[level - 1]
+	let minX = Infinity,
+		maxX = -Infinity,
+		minZ = Infinity,
+		maxZ = -Infinity
+	for (const b of boxes) {
+		minX = Math.min(minX, b.x - b.halfX)
+		maxX = Math.max(maxX, b.x + b.halfX)
+		minZ = Math.min(minZ, b.z - b.halfZ)
+		maxZ = Math.max(maxZ, b.z + b.halfZ)
+	}
+	const midX = (minX + maxX) / 2
+	const midZ = (minZ + maxZ) / 2
+	const sizeX = maxX - minX
+	const sizeZ = maxZ - minZ
+	const offset = collision ? { x: cx - midX, y, z: cz - midZ } : null
+	const local = clayWorld()
+	const w = collision ? mirrorWorld(local, collision, offset) : local
+	const parts = []
+
+	// Deep clay plinth underneath the court, flush at local y = 0 so walls press into it cleanly.
+	const deckClay = level === 5 ? 'celadon' : level >= 9 ? 'slate' : 'biscuit'
+	w.block(deckClay, midX, midZ, sizeX + 0.9, sizeZ + 0.9, -11, 0, 0.18)
+
+	// Convert doorway specs (given in world XZ) into local court coordinates with generous depth.
+	const localDoors = doors.map((d) => ({
+		x: d.x - offset.x,
+		z: d.z - offset.z,
+		halfX: d.axis === 'x' ? d.width / 2 : 1.8,
+		halfZ: d.axis === 'z' ? d.width / 2 : 1.8,
+		top: d.height ?? 2.8,
+	}))
+
+	function emitWall(box, clay, options = {}) {
+		const along = box.halfZ > box.halfX
+		const x0 = box.x - box.halfX,
+			x1 = box.x + box.halfX
+		const z0 = box.z - box.halfZ,
+			z1 = box.z + box.halfZ
+		const gaps = wallGaps(x0, x1, z0, z1, along, localDoors)
+		if (!gaps.length) {
+			courtyardWall(w.block, box, clay, options)
+			return
+		}
+		const segments = splitSpan(along ? z0 : x0, along ? z1 : x1, gaps)
+		for (const [a, b] of segments) {
+			const seg = along
+				? { x: box.x, z: (a + b) / 2, halfX: box.halfX, halfZ: (b - a) / 2, height: box.height }
+				: { x: (a + b) / 2, z: box.z, halfX: (b - a) / 2, halfZ: box.halfZ, height: box.height }
+			courtyardWall(w.block, seg, clay, options)
+		}
+		// Tall walls frame their doorway with an overhead stone lintel; low walls stay open to sky.
+		const lintelLow = 2.75
+		if (box.height > lintelLow + 0.35) {
+			const cap = options.cap ?? clay
+			for (const [lo, hi] of gaps) {
+				const a = Math.max(along ? z0 : x0, lo)
+				const b = Math.min(along ? z1 : x1, hi)
+				if (b - a < 0.2) continue
+				w.block(
+					cap,
+					along ? box.x : (a + b) / 2,
+					along ? (a + b) / 2 : box.z,
+					along ? box.halfX * 2 : b - a,
+					along ? b - a : box.halfZ * 2,
+					lintelLow,
+					box.height,
+					0.1,
+				)
+			}
+		}
+	}
+
+	const drawn = new Set()
+	const elevations = []
+	if (level >= 3 && level <= 8) {
+		const build = level <= 5 ? lowerCourts : upperCourts
+		build(level, boxes, {
+			wall(box, clay, options) {
+				drawn.add(box)
+				emitWall(box, clay, options)
+			},
+			on(_supports, draw) {
+				elevations.push(draw)
+			},
+		})
+	}
+	// Levels 9 and 10 (and any unregistered boxes) get warm ceramic finishes so they match the city.
+	for (const [i, box] of boxes.entries()) {
+		if (drawn.has(box)) continue
+		const clay =
+			level === 9
+				? i === 0 || i >= 9
+					? 'porcelain'
+					: i <= 3
+						? 'oxide'
+						: 'biscuit'
+				: i <= 3
+					? 'biscuit'
+					: 'oxide'
+		const cap = level === 9 && i <= 3 ? 'sand' : level === 10 && i <= 3 ? 'porcelain' : clay
+		emitWall(box, clay, { cap, piers: i <= 3 ? 4.5 : undefined })
+	}
+
+	// Decorative upper storeys stay non-colliding; split low backing blocks that would plug a door.
+	w.backdrop()
+	for (const draw of elevations) {
+		draw({
+			block(clay, x, z, bw, bd, low, top, bevel) {
+				if (low < 2.6) {
+					const along = bd > bw
+					const x0 = x - bw / 2,
+						x1 = x + bw / 2
+					const z0 = z - bd / 2,
+						z1 = z + bd / 2
+					const gaps = wallGaps(x0, x1, z0, z1, along, localDoors)
+					if (gaps.length) {
+						for (const [a, b] of splitSpan(along ? z0 : x0, along ? z1 : x1, gaps)) {
+							if (along) local.block(clay, x, (a + b) / 2, bw, b - a, low, top, bevel)
+							else local.block(clay, (a + b) / 2, z, b - a, bd, low, top, bevel)
+						}
+						if (top > 3.1) local.block(clay, x, z, bw, bd, 2.85, top, bevel)
+						return
+					}
+				}
+				local.block(clay, x, z, bw, bd, low, top, bevel)
+			},
+			vault: (clay, x, z, ...rest) => local.vault(clay, x, z, ...rest),
+			dome: (clay, x, z, ...rest) => local.dome(clay, x, z, ...rest),
+			tree: (x, z, ty, size) => courtyardTree(parts, x, z, ty, size),
+		})
+	}
+	for (const form of local.geometry.forms) form.segments = 1
+
+	// Staggered paving sheet on the courtyard floor, matching courtyard.js.
+	const floor = new THREE.PlaneGeometry(sizeX, sizeZ).toNonIndexed()
+	floor.rotateX(-Math.PI / 2).translate(midX, 0.018, midZ)
+	parts.push(pigment(floor, level === 5 ? '#eddcc8' : level >= 9 ? '#e7d5bc' : '#f1cc9e', -2))
+
+	// The four council pillars are part of the mesa beneath level 10, not editable walls.
+	for (const { x, z, r, height } of obstacles) {
+		if (!r || x + r <= minX || x - r >= maxX || z + r <= minZ || z - r >= maxZ) continue
+		const pillar = new THREE.CylinderGeometry(r, r, height, 32).toNonIndexed()
+		parts.push(pigment(pillar.translate(x, height / 2, z), clayColors.biscuit))
+	}
+
+	if (!collision) return { forms: local.geometry.forms, parts }
+	return {
+		name: `island-level-${level}`,
+		level,
+		offset,
+		forms: local.geometry.forms,
+		parts,
+		print: localPrint(local.geometry.forms),
+	}
+}
+
+// Axis-aligned stone bridge or stair flight with low side kerbs and deep viaduct arches below.
+function addBridge(local, collision, { from, to, width = 3.2, clay = 'sand', kerb = 'biscuit' }) {
+	const [x0, y0, z0] = from
+	const [x1, y1, z1] = to
+	const alongZ = Math.abs(z1 - z0) >= Math.abs(x1 - x0)
+	const len = alongZ ? Math.abs(z1 - z0) : Math.abs(x1 - x0)
+	const dy = y1 - y0
+	const steps = Math.abs(dy) < 1e-4 ? 0 : Math.max(1, Math.ceil(Math.abs(dy) / 0.225))
+	const w = mirrorWorld(local, collision, { x: 0, y: 0, z: 0 })
+	const kerbW = 0.26
+	const kerbOff = width / 2 + kerbW / 2
+
+	if (steps === 0) {
+		const cx = (x0 + x1) / 2
+		const cz = (z0 + z1) / 2
+		w.block(
+			clay,
+			cx,
+			cz,
+			alongZ ? width : len + 0.16,
+			alongZ ? len + 0.16 : width,
+			y0 - 0.85,
+			y0,
+			0.06,
+		)
+		for (const s of [-1, 1]) {
+			w.block(
+				kerb,
+				alongZ ? cx + s * kerbOff : cx,
+				alongZ ? cz : cz + s * kerbOff,
+				alongZ ? kerbW : len,
+				alongZ ? len : kerbW,
+				y0 - 0.6,
+				y0 + 0.34,
+				0.05,
+			)
+		}
+	} else {
+		const tread = len / steps
+		for (let i = 0; i < steps; i++) {
+			const t = (i + 0.5) / steps
+			const cx = x0 + (x1 - x0) * t
+			const cz = z0 + (z1 - z0) * t
+			let top = y0 + dy * ((i + 1) / steps)
+			if (Math.abs(top) < 1e-4) top = 0.002
+			const slab = tread + 0.04
+			w.block(clay, cx, cz, alongZ ? width : slab, alongZ ? slab : width, top - 0.9, top, 0.035)
+			for (const s of [-1, 1]) {
+				w.block(
+					kerb,
+					alongZ ? cx + s * kerbOff : cx,
+					alongZ ? cz : cz + s * kerbOff,
+					alongZ ? kerbW : slab,
+					alongZ ? slab : kerbW,
+					top - 0.65,
+					top + 0.3,
+					0.04,
+				)
+			}
+		}
+	}
+
+	// Viaduct piers and arches underneath so bridges read as stone masonry above the clouds.
+	const spanCount = Math.max(1, Math.round(len / 5.5))
+	const spanLen = len / spanCount
+	local.backdrop()
+	for (let i = 0; i < spanCount; i++) {
+		const t = (i + 0.5) / spanCount
+		const cx = x0 + (x1 - x0) * t
+		const cz = z0 + (z1 - z0) * t
+		const archTop =
+			Math.min(y0, y1) +
+			Math.abs(dy) * (dy >= 0 ? i / spanCount : (spanCount - 1 - i) / spanCount) -
+			0.65
+		const r = Math.min(spanLen * 0.34, 1.9)
+		local.vault(
+			'oxide',
+			cx,
+			cz,
+			spanLen,
+			width * 0.86,
+			archTop - 16,
+			archTop,
+			r,
+			archTop - r - 0.8,
+			{
+				side: alongZ,
+				rise: r * 1.05,
+				bevel: 0.1,
+			},
+		)
+	}
+}
+
+// Square stone landing for L-turns and the Heltborg causeway forecourt.
+function addLanding(
+	local,
+	collision,
+	{ cx, cz, y, w: width, d: depth, clay = 'slate', kerb = 'celadon', open = [] },
+) {
+	const mw = mirrorWorld(local, collision, { x: 0, y: 0, z: 0 })
+	mw.block(clay, cx, cz, width, depth, y - 10, y, 0.12)
+	const sides = {
+		north: [cx, cz - depth / 2 + 0.14, width, 0.28],
+		south: [cx, cz + depth / 2 - 0.14, width, 0.28],
+		west: [cx - width / 2 + 0.14, cz, 0.28, depth],
+		east: [cx + width / 2 - 0.14, cz, 0.28, depth],
+	}
+	for (const [dir, [kx, kz, kw, kd]] of Object.entries(sides)) {
+		if (open.includes(dir)) continue
+		mw.block(kerb, kx, kz, kw, kd, y - 0.3, y + 0.35, 0.05)
+	}
+}
+
+export function buildArchipelago() {
+	const collision = clayWorld()
+	const islands = []
+	const devices = [] // the world's own plates, bells and doors, in world coordinates
+
+	// 1. Heltborg stays at (0, 0, 0) so its sun plate, garden, inkcaps and Great Gate stay intact.
+	const heltborg = buildHeltborg()
+	for (const b of heltborg.base) collision.geometry.base.push(b)
+	for (const s of heltborg.stonework) collision.geometry.stonework.push(s)
+	islands.push({
+		name: 'heltborg',
+		level: heltborgLevel,
+		heltborg,
+		offset: { x: 0, y: 0, z: 0 },
+		forms: heltborg.forms,
+		parts: [],
+	})
+
+	// 2. Level 1 — Potter's Yard (Start, south looking north through the gate toward L2 and Heltborg).
+	{
+		const offset = { x: 6, y: -3.6, z: 102 }
+		const local = clayWorld()
+		pottersYard(mirrorWorld(local, collision, offset), levels[0].buildings, {
+			northGaps: [[-6, 1.9]],
+		})
+		islands.push({
+			name: 'island-level-1',
+			level: 1,
+			offset,
+			forms: local.geometry.forms,
+			parts: [],
+			print: localPrint(local.geometry.forms),
+		})
+	}
+
+	// 3. Level 2 — Aqueduct (Crossroads hub, +4.5 m above L1; bay ahead open to Heltborg).
+	{
+		const offset = { x: 5, y: 0.9, z: 73.5 }
+		const local = clayWorld()
+		aqueduct(mirrorWorld(local, collision, offset), 0, 0, levels[1].buildings, {
+			southGaps: [[-5, 1.9]],
+			westGaps: [[3, 1.9]],
+			eastGaps: [[3, 1.9]],
+			northGaps: [channelOutletGap, kerbGap],
+			skipChannel: true,
+		})
+		buildBellStair(mirrorWorld(local, collision, offset))
+		devices.push(...bellStairDevices(offset))
+		islands.push({
+			name: 'island-level-2',
+			level: 2,
+			offset,
+			forms: local.geometry.forms,
+			parts: [],
+			print: localPrint(local.geometry.forms),
+		})
+	}
+
+	// 4. Levels 3–10 — West low-town/garden arc and East high waterworks/bastion arc.
+	const courtSpecs = [
+		{
+			level: 3,
+			cx: -27,
+			cz: 76,
+			y: 0.9,
+			doors: [
+				{ axis: 'z', x: -19.25, z: 76.5, width: 3.4 },
+				{ axis: 'z', x: -34.75, z: 76.5, width: 3.4 },
+			],
+		},
+		{
+			level: 4,
+			cx: -48,
+			cz: 57,
+			y: -1.8,
+			doors: [
+				{ axis: 'x', x: -53, z: 63, width: 3.4 },
+				{ axis: 'z', x: -39, z: 54.8, width: 3.4 },
+				{ axis: 'x', x: -52.5, z: 51, width: 3.4 },
+			],
+		},
+		{
+			level: 5,
+			cx: -50,
+			cz: 32,
+			y: 1.8,
+			doors: [
+				{ axis: 'x', x: -52.5, z: 39.5, width: 3.4 },
+				{ axis: 'z', x: -41.5, z: 32.5, width: 3.4 },
+			],
+		},
+		{
+			level: 7,
+			cx: -21,
+			cz: 57,
+			y: -1.8,
+			doors: [
+				{ axis: 'z', x: -29, z: 54.8, width: 3.4 },
+				{ axis: 'x', x: -24.5, z: 50.5, width: 3.4 },
+			],
+		},
+		{
+			level: 8,
+			cx: -24,
+			cz: 34,
+			y: 0.9,
+			doors: [
+				{ axis: 'x', x: -24.5, z: 41.25, width: 3.4 },
+				{ axis: 'x', x: -29.5, z: 26.75, width: 3.4 },
+				{ axis: 'z', x: -34.5, z: 32.5, width: 3.4 },
+				{ axis: 'z', x: -13.5, z: 39.2, width: 3.4 },
+			],
+		},
+		{
+			level: 6,
+			cx: 27,
+			cz: 74,
+			y: 3.6,
+			doors: [
+				{ axis: 'z', x: 20, z: 76.5, width: 3.4 },
+				{ axis: 'z', x: 34, z: 70, width: 3.4 },
+			],
+		},
+		{
+			level: 9,
+			cx: 51.5,
+			cz: 49,
+			y: 5.4,
+			doors: [
+				{ axis: 'x', x: 49, z: 59.5, width: 3.4 },
+				{ axis: 'z', x: 42.5, z: 45.5, width: 3.4 },
+			],
+		},
+		{
+			level: 10,
+			cx: 23,
+			cz: 40,
+			y: 1.8,
+			doors: [
+				{ axis: 'z', x: 32.5, z: 45.5, width: 3.4 },
+				{ axis: 'z', x: 13.5, z: 41.5, width: 3.4 },
+			],
+		},
+	]
+	for (const spec of courtSpecs) islands.push(buildCourtIsland(collision, spec))
+
+	// 5. Bridges and landings (grouped into compact local sun-plates for crisp cast shadows).
+	const bridgeGroups = [
+		{
+			name: 'bridge-approach',
+			joins: [1, 2],
+			build(local) {
+				addBridge(local, collision, {
+					from: [0, -3.6, 97.5],
+					to: [0, 0.9, 86.5],
+					width: 3.6,
+					clay: 'sand',
+					kerb: 'oxide',
+				})
+			},
+		},
+		{
+			name: 'forecourt',
+			joins: [heltborgLevel],
+			build(local) {
+				addLanding(local, collision, {
+					cx: 0,
+					cz: 41,
+					y: 0,
+					w: 12,
+					d: 6,
+					clay: 'slate',
+					kerb: 'celadon',
+					open: ['north', 'west', 'east'],
+				})
+			},
+		},
+		{
+			name: 'aqueduct-spans',
+			joins: [2],
+			build(local) {
+				addBridge(local, collision, { from: [-11.25, 0.9, 76.5], to: [-19.25, 0.9, 76.5] })
+				addBridge(local, collision, { from: [11.25, 0.9, 76.5], to: [20, 3.6, 76.5] })
+			},
+		},
+		{
+			name: 'bridges-west',
+			build(local) {
+				addBridge(local, collision, { from: [-34.75, 0.9, 76.5], to: [-50.8, 0.9, 76.5] })
+				addLanding(local, collision, {
+					cx: -53,
+					cz: 76.5,
+					y: 0.9,
+					w: 4.4,
+					d: 4.4,
+					clay: 'sand',
+					kerb: 'biscuit',
+					open: ['east', 'north'],
+				})
+				addBridge(local, collision, { from: [-53, 0.9, 74.3], to: [-53, -1.8, 63] })
+				addBridge(local, collision, { from: [-39, -1.8, 54.8], to: [-29, -1.8, 54.8] })
+				addBridge(local, collision, { from: [-52.5, -1.8, 51], to: [-52.5, 1.8, 39.5] })
+				addBridge(local, collision, { from: [-24.5, -1.8, 50.5], to: [-24.5, 0.9, 41.25] })
+				addBridge(local, collision, { from: [-41.5, 1.8, 32.5], to: [-34.5, 0.9, 32.5] })
+				addBridge(local, collision, { from: [-13.5, 0.9, 39.2], to: [-6, 0, 39.2] })
+			},
+		},
+		{
+			name: 'bridges-east',
+			build(local) {
+				addBridge(local, collision, { from: [34, 3.6, 70], to: [46.8, 3.6, 70] })
+				addLanding(local, collision, {
+					cx: 49,
+					cz: 70,
+					y: 3.6,
+					w: 4.4,
+					d: 4.4,
+					clay: 'sand',
+					kerb: 'biscuit',
+					open: ['west', 'north'],
+				})
+				addBridge(local, collision, { from: [49, 3.6, 67.8], to: [49, 5.4, 59.5] })
+				addBridge(local, collision, { from: [42.5, 5.4, 45.5], to: [32.5, 1.8, 45.5] })
+				addBridge(local, collision, { from: [13.5, 1.8, 41.5], to: [6, 0, 41.5] })
+			},
+		},
+	]
+	for (const group of bridgeGroups) {
+		const local = clayWorld()
+		group.build(local)
+		islands.push({
+			name: group.name,
+			joins: group.joins,
+			level: 0,
+			offset: { x: 0, y: 0, z: 0 },
+			forms: local.geometry.forms,
+			parts: [],
+			print: localPrint(local.geometry.forms, 512),
+		})
+	}
+	islands.push(...buildArchRoute(collision))
+
+	// Two-way same-scene portal pairs:
+	// 1) Heltborg's summit roof arch ↔ L2 Aqueduct north overlook (closes the grand loop)
+	// 2) L7 Orchard east garden ↔ L9 High Bastion north gallery (cross-bay elevation leap)
+	const portals = [
+		{
+			name: 'summit-loop',
+			a: { at: { x: -7.625, y: 21.6, z: -0.6 }, yaw: 0, label: 'Aqueduct' },
+			b: { at: { x: -6.8, y: 0.9, z: 71.4 }, yaw: 0, label: 'Heltborg Roof' },
+		},
+		{
+			name: 'bay-crossing',
+			a: { at: { x: -15.5, y: -1.8, z: 57 }, yaw: -Math.PI / 2, label: 'High Bastion' },
+			b: { at: { x: 51.5, y: 5.4, z: 42.2 }, yaw: 0, label: 'Orchard' },
+		},
+	]
+
+	// The one island open to the editor so far: Potter's Yard, where the walk begins. Its deck is
+	// the 14 × 17 m slab at (-6, 4) in court coordinates, so this is its centre and size in the world.
+	const yard = islands.find((i) => i.level === 1)
+	const editable = [
+		{
+			key: 'island-level-1',
+			name: "Potter's Yard",
+			x: yard.offset.x - 6,
+			y: yard.offset.y,
+			z: yard.offset.z + 4,
+			halfX: 7,
+			halfZ: 8.5,
+		},
+	]
+
+	return {
+		spawn: { x: 0, y: -3.6, z: 110, yaw: 0, pitch: 0.08 },
+		fallY: -12,
+		islands,
+		editable,
+		devices,
+		portals,
+		architecture: {
+			approach: false,
+			floors: [-3.6, -1.8, 0, 0.9, 1.8, 3.6, 5.4, 7.2, 10.8, 14.4, 18, 21.6],
+			...collision.geometry,
+		},
+	}
+}

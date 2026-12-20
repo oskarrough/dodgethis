@@ -1,0 +1,477 @@
+import * as THREE from 'three'
+import { sample } from '../../../core/audio.js'
+import { makeStyleMaterial } from '../../../core/stylepass.js'
+
+// A little bell that strayed from Carillon's choir and now lives in the Sluice (level 6) on the
+// archipelago walk. It believes it hides well. It doesn't: every few seconds it pads out to look
+// round, and it cannot run a step without jingling. Spot it and it freezes, then skitters off to
+// another nook, a little slower each time, until it runs out of nooks and hides in plain sight,
+// eyes to the wall, waiting to be tagged. Reach it and it swings and rings properly, a ring of
+// sound rolling out over the paving the way its old master's toll does, and once you wander off
+// it runs to hide again.
+//
+// Hook: `const bell = littleBell(scene, archipelago, signal)`, then `bell(dt, player, camera)`
+// each frame, with `camera` null and `dt` 0 while the walk is paused.
+
+const LEVEL = 6
+const VOICE = '/sfx/kept/warden.carillon.arrival--bell-heavy-004.ogg' // Carillon's own bronze
+const SIZE = 0.22 // of Carillon's figure, so the little one stands about 0.7 m
+const RADIUS = 0.34 // how close it keeps to stone
+const CATCH = 1.05
+const NOTICE = 7.5 // sees you this far off with a clear line
+const HEARS = 2.6 // and knows you are there this close, line or not
+const SPEEDS = [4.1, 3.4, 2.7] // per flight, slower as it tires; the player walks at 4.55
+const STARTLE = 0.62
+const STEP = 0.17 // m per footfall
+
+// The Sluice in its own court coordinates: two halves split by the lock cheeks, one throat between.
+// Each nook faces into its corner, with `out` the way it pads when it peeks.
+const NOOKS = [
+	{ x: 33.9, z: -9.0, face: 0.8, out: [-1, -0.6] }, // behind the low head wall
+	{ x: 33.9, z: -23.2, face: 2.4, out: [-0.7, 1] }, // behind the tail
+	{ x: 22.6, z: -17.4, face: -0.8, out: [1, -0.4] }, // under the west lock cheek
+	{ x: 22.6, z: -8.6, face: -0.8, out: [1, -0.5] }, // the south-west corner
+]
+const WAYPOINTS = [
+	[27.5, -14.3],
+	[27.5, -17.7],
+	[33.6, -13.0],
+	[31.9, -19.2],
+	[26.5, -21.5],
+]
+
+const ease = (u) => {
+	const k = THREE.MathUtils.clamp(u, 0, 1)
+	return k * k * (3 - 2 * k)
+}
+// How close a walk from a to b comes to (px, pz).
+const passes = ([ax, az], [bx, bz], px, pz) => {
+	const dx = bx - ax,
+		dz = bz - az
+	const k = THREE.MathUtils.clamp(
+		((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1),
+		0,
+		1,
+	)
+	return Math.hypot(ax + dx * k - px, az + dz * k - pz)
+}
+const turn = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k
+
+export function littleBell(scene, archipelago, signal) {
+	const island = archipelago.islands.find((i) => i.level === LEVEL)
+	const { offset } = island
+	const floorY = offset.y
+
+	// The stone it hides behind and walks round, from the shared collider, in court coordinates.
+	const stone = archipelago.architecture.stonework
+		.filter(
+			(o) =>
+				o.height > floorY + 0.3 &&
+				o.bottom < floorY + 0.6 &&
+				Math.abs(o.x - offset.x - 28.5) < 8.5 + o.halfX &&
+				Math.abs(o.z - offset.z + 16) < 9.5 + o.halfZ,
+		)
+		.map((o) => ({
+			x: o.x - offset.x,
+			z: o.z - offset.z,
+			halfX: o.halfX,
+			halfZ: o.halfZ,
+		}))
+
+	// Does the segment a→b miss every box grown by `pad`? A 2D slab test.
+	function clear(ax, az, bx, bz, pad = 0) {
+		const dx = bx - ax,
+			dz = bz - az
+		for (const o of stone) {
+			let t0 = 0,
+				t1 = 1
+			for (const [p, d, c, h] of [
+				[ax, dx, o.x, o.halfX + pad],
+				[az, dz, o.z, o.halfZ + pad],
+			]) {
+				if (Math.abs(d) < 1e-9) {
+					if (Math.abs(p - c) > h) {
+						t0 = 2
+						break
+					}
+					continue
+				}
+				let u = (c - h - p) / d,
+					v = (c + h - p) / d
+				if (u > v) [u, v] = [v, u]
+				t0 = Math.max(t0, u)
+				t1 = Math.min(t1, v)
+				if (t0 > t1) break
+			}
+			if (t0 <= t1) return false
+		}
+		return true
+	}
+
+	// The shortest walk from where it stands to every nook, round the stone through the waypoints.
+	const marks = [...NOOKS.map((n) => [n.x, n.z]), ...WAYPOINTS]
+	function routes(x, z) {
+		const nodes = [[x, z], ...marks]
+		const dist = nodes.map(() => Infinity)
+		const prev = nodes.map(() => -1)
+		const done = new Set()
+		dist[0] = 0
+		while (done.size < nodes.length) {
+			let i = -1
+			for (let j = 0; j < nodes.length; j++) if (!done.has(j) && (i < 0 || dist[j] < dist[i])) i = j
+			if (!Number.isFinite(dist[i])) break
+			done.add(i)
+			for (let j = 0; j < nodes.length; j++) {
+				if (done.has(j)) continue
+				const [ax, az] = nodes[i],
+					[bx, bz] = nodes[j]
+				if (!clear(ax, az, bx, bz, RADIUS)) continue
+				const d = dist[i] + Math.hypot(bx - ax, bz - az)
+				if (d < dist[j]) {
+					dist[j] = d
+					prev[j] = i
+				}
+			}
+		}
+		return NOOKS.map((_, to) => {
+			const path = []
+			for (let i = to + 1; i >= 0; i = prev[i]) path.unshift(nodes[i])
+			return { path: path[0] === nodes[0] ? path : null, length: dist[to + 1] }
+		})
+	}
+
+	// The figure: Carillon's bell made small, with two eyes where its slit was and two feet.
+	const owned = []
+	const own = (thing) => (owned.push(thing), thing)
+	const materials = {}
+	const material = (role, flat = false) =>
+		(materials[role + flat] ??= own(makeStyleMaterial(role, { flat })))
+	const root = new THREE.Group()
+	root.name = 'little-bell'
+	const body = new THREE.Group() // swings from the crown
+	const crownY = 3 * SIZE
+	body.position.y = crownY
+	root.add(body)
+	scene.add(root)
+	const part = (geometry, role, x, y, z, parent = body, flat = false) => {
+		const mesh = new THREE.Mesh(own(geometry), material(role, flat))
+		mesh.position.set(x, y - (parent === body ? crownY : 0), z)
+		parent.add(mesh)
+		return mesh
+	}
+	const drum = (top, bottom, height, role, y) =>
+		part(
+			new THREE.CylinderGeometry(top * SIZE, bottom * SIZE, height * SIZE, 8),
+			role,
+			0,
+			y * SIZE,
+			0,
+		)
+	drum(0.65, 1.3, 2.2, 'driftwood', 1.65 - 0.4)
+	drum(1.5, 1.5, 0.3, 'sand', 0.7 - 0.4)
+	part(new THREE.TorusGeometry(0.32 * SIZE, 0.12 * SIZE, 4, 8), 'sand', 0, 2.6 * SIZE, 0)
+	const clapper = new THREE.Group()
+	clapper.position.y = 0.55 * SIZE - crownY
+	body.add(clapper)
+	part(
+		new THREE.CylinderGeometry(0.25 * SIZE, 0.25 * SIZE, 0.5 * SIZE),
+		'ink',
+		0,
+		-0.3 * SIZE,
+		0,
+		clapper,
+	)
+	const eyes = []
+	for (const side of [-1, 1]) {
+		const eye = part(
+			new THREE.BoxGeometry(0.045, 0.085, 0.03),
+			'ink',
+			side * 0.075,
+			1.45 * SIZE,
+			0.95 * SIZE,
+		)
+		eye.rotation.x = -0.32
+		eyes.push(eye)
+	}
+	const feet = [-1, 1].map((side) =>
+		part(new THREE.BoxGeometry(0.08, 0.05, 0.13), 'ink', side * 0.11, 0.025, 0.02, root),
+	)
+	const shadow = part(new THREE.CircleGeometry(0.3, 16), 'courtShade', 0, 0.022, 0, root, true)
+	shadow.rotation.x = -Math.PI / 2
+	const ring = part(new THREE.RingGeometry(0.9, 1, 40), 'yours', 0, 0.03, 0, scene, true)
+	ring.rotation.x = -Math.PI / 2
+	ring.visible = false
+
+	// What it is doing: hiding, peeking, startled, running, found, ringing or pleased.
+	const first = NOOKS[3] // the corner you see first through the west door, of course
+	const bell = { x: first.x, z: first.z, yaw: first.face, nook: 3 }
+	let mode = 'hiding'
+	let age = 0
+	let t = 0
+	let flights = 0
+	let path = []
+	let speed = SPEEDS[0]
+	let stride = 0
+	let nextPeek = 4
+	let nextJingle = 0
+	let rings = 0
+	let ringAt = 0
+	let lean = 0
+	let shy = 0 // no tagging it again until it has had a head start
+	const heard = { gain: 0, pan: 0 }
+	const eye = new THREE.Vector3()
+	const right = new THREE.Vector3()
+
+	function set(next) {
+		mode = next
+		age = 0
+	}
+	function runTo(nook, pace) {
+		const route = routes(bell.x, bell.z)[nook]
+		path = (route.path ?? [[bell.x, bell.z]]).map(([x, z]) => ({ x, z }))
+		bell.nook = nook
+		speed = pace
+		set('running')
+	}
+	// The nook furthest from you that it can reach without running past you, or -1 if cornered.
+	function flee(px, pz) {
+		const ways = routes(bell.x, bell.z)
+		let best = -1,
+			score = -Infinity
+		for (let i = 0; i < NOOKS.length; i++) {
+			if (Math.hypot(NOOKS[i].x - bell.x, NOOKS[i].z - bell.z) < 1) continue
+			const n = NOOKS[i]
+			const away = Math.hypot(n.x - px, n.z - pz)
+			const route = ways[i]
+			if (!route.path || route.path.length < 2) continue
+			// Never past you: cornered, it would rather hide in plain sight.
+			const [[ax, az], [bx, bz]] = route.path
+			const toward = (bx - ax) * (px - ax) + (bz - az) * (pz - az) > 0
+			const blocked = route.path.some(
+				(b, k) => k && (k > 1 || toward) && passes(route.path[k - 1], b, px, pz) < 1.5,
+			)
+			if (blocked) continue
+			const s = away - 0.35 * route.length
+			if (s > score) {
+				score = s
+				best = i
+			}
+		}
+		return best
+	}
+
+	function jingle(level, rate) {
+		if (!heard.gain) return
+		sample(VOICE, {
+			rate,
+			rateJitter: 0.25,
+			spatial: { gain: level * heard.gain, pan: heard.pan },
+		})
+	}
+
+	// Walk along `path`; true once there.
+	function patter(dt) {
+		let left = speed * dt
+		while (left > 0 && path.length > 1) {
+			const [, to] = path
+			const dx = to.x - bell.x,
+				dz = to.z - bell.z
+			const d = Math.hypot(dx, dz)
+			if (d <= left) {
+				bell.x = to.x
+				bell.z = to.z
+				path.shift()
+				left -= d
+			} else {
+				bell.x += (dx / d) * left
+				bell.z += (dz / d) * left
+				bell.yaw = turn(bell.yaw, Math.atan2(dx, dz), 1 - Math.exp(-18 * dt))
+				left = 0
+			}
+		}
+		stride += (speed * dt) / STEP
+		nextJingle -= dt
+		if (nextJingle <= 0) {
+			nextJingle = 0.1 + Math.random() * 0.05
+			jingle(0.16, 3.1)
+		}
+		return path.length <= 1
+	}
+
+	function step(dt, player) {
+		t += dt
+		age += dt
+		const near = player && Math.abs(player.y - floorY) < 1.2
+		const px = near ? player.x - offset.x : Infinity
+		const pz = near ? player.z - offset.z : Infinity
+		const far = Math.hypot(px - bell.x, pz - bell.z)
+		const facing = Math.atan2(px - bell.x, pz - bell.z)
+		const seen = near && (far < HEARS || (far < NOTICE && clear(px, pz, bell.x, bell.z)))
+		const restless = mode === 'hiding' || mode === 'peeking' || mode === 'running'
+		if (near && far < CATCH && t > shy && (restless || mode === 'startled' || mode === 'found')) {
+			set('ringing')
+			rings = 0
+			ringAt = 0
+		}
+
+		if (mode === 'hiding') {
+			const n = NOOKS[bell.nook]
+			bell.yaw = turn(bell.yaw, n.face, 1 - Math.exp(-6 * dt))
+			if (seen && age > 0.3) set(flights >= SPEEDS.length ? 'found' : 'startled')
+			else if (age > nextPeek && near && far < 22) {
+				path = [
+					{ x: bell.x, z: bell.z },
+					{ x: n.x + n.out[0] * 0.9, z: n.z + n.out[1] * 0.9 },
+				]
+				speed = 1.4
+				set('peeking')
+			}
+		} else if (mode === 'peeking') {
+			// Out a few steps, a look left and right, and back in, jingling both ways.
+			const n = NOOKS[bell.nook]
+			if (path.length > 1) patter(dt)
+			else if (age < 2.4) {
+				bell.yaw = Math.atan2(n.out[0], n.out[1]) + Math.sin(age * 3.2) * 0.9
+				if (seen) set(flights >= SPEEDS.length ? 'found' : 'startled')
+			} else if (age >= 2.4) {
+				path = [
+					{ x: bell.x, z: bell.z },
+					{ x: n.x, z: n.z },
+				]
+				if (patter(dt)) {
+					set('hiding')
+					nextPeek = 5 + Math.random() * 4
+				}
+			}
+		} else if (mode === 'startled') {
+			// Caught in the open: it snaps round to look at you, hops, and holds very still.
+			bell.yaw = turn(bell.yaw, facing, 1 - Math.exp(-30 * dt))
+			if (age > STARTLE) {
+				const nook = flee(px, pz)
+				if (nook < 0) set('found')
+				else runTo(nook, SPEEDS[Math.min(flights, SPEEDS.length - 1)])
+				flights++
+			}
+		} else if (mode === 'running') {
+			if (patter(dt)) {
+				set('hiding')
+				nextPeek = 4 + Math.random() * 3
+			}
+		} else if (mode === 'found') {
+			// Out of nooks, it hides in plain sight: back to you, eyes to the wall, feet and clapper
+			// in full view, bouncing while it waits to be tagged and peeking over its shoulder.
+			const peek = Math.sin(age * 1.9) > 0.85
+			bell.yaw = turn(bell.yaw, facing + (peek ? 2.2 : Math.PI), 1 - Math.exp(-(peek ? 9 : 5) * dt))
+			if (!near || far > 12) set('hiding')
+		} else if (mode === 'ringing') {
+			// Three full swings from the crown, each a true note of the old bronze and a ring on the paving.
+			bell.yaw = turn(bell.yaw, facing, 1 - Math.exp(-8 * dt))
+			const swing = Math.floor(age / 0.55)
+			if (swing > rings && rings < 3) {
+				rings++
+				ringAt = t
+				jingle(0.55 - rings * 0.1, 1.25 + rings * 0.15)
+			}
+			if (age > 2.1) set('pleased')
+		} else if (mode === 'pleased') {
+			// It rocks on its feet and watches you go. Once you have, it runs to hide for another round.
+			bell.yaw = turn(bell.yaw, facing, 1 - Math.exp(-4 * dt))
+			if (!near || far > 5.5) {
+				flights = 0
+				shy = t + 1.5
+				const nook = flee(px, pz)
+				if (nook >= 0) runTo(nook, 2.2)
+			}
+		}
+	}
+
+	function pose(dt) {
+		const running = mode === 'running' || (mode === 'peeking' && path.length > 1)
+		lean = THREE.MathUtils.damp(lean, running ? 0.2 : 0, 12, dt)
+		const footfall = running ? Math.abs(Math.sin(stride * Math.PI * 0.5)) : 0
+		let hop = 0.035 * footfall
+		let swing = Math.sin(stride * Math.PI * 0.5) * (running ? 0.12 : 0)
+		let squash = 1 + Math.sin(t * 2.1) * 0.015
+		let shiver = 0
+		if (mode === 'startled') {
+			const k = age / STARTLE
+			hop = 0.14 * Math.sin(Math.min(1, k * 3) * Math.PI)
+			squash = k < 0.15 ? 1 - k * 0.8 : 1 + 0.04 * ease((k - 0.15) * 4)
+			shiver = Math.sin(age * 90) * 0.02 * (k > 0.3 ? 1 : 0)
+		} else if (mode === 'found') {
+			hop = Math.max(0, Math.sin(age * 9)) * 0.05
+			swing = Math.sin(age * 4.5) * 0.1
+			squash = 1 - Math.max(0, Math.sin(age * 9)) * 0.04
+		} else if (mode === 'ringing') {
+			swing = Math.sin((age / 0.55) * Math.PI * 2) * 0.55 * Math.max(0, 1 - age / 2.1)
+			hop = Math.abs(swing) * 0.06
+		} else if (mode === 'pleased') {
+			swing = Math.sin(t * 3) * 0.08
+			hop = Math.max(0, Math.sin(t * 6)) * 0.02
+		} else if (mode === 'hiding') {
+			// Smug, it thinks: a slow tilt now and then towards the open.
+			swing = Math.max(0, Math.sin(t * 0.9)) ** 6 * 0.18
+		}
+		root.position.set(bell.x + offset.x + shiver, floorY + hop, bell.z + offset.z)
+		root.rotation.y = bell.yaw
+		body.rotation.set(lean, 0, swing)
+		body.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash))
+		clapper.rotation.z = -swing * 1.6 + (running ? Math.sin(t * 31) * 0.3 : 0)
+		const blink = t % 3.7 < 0.12 || mode === 'startled' ? (mode === 'startled' ? 1.5 : 0.15) : 1
+		for (const e of eyes) e.scale.y = blink
+		feet.forEach((f, i) => {
+			const lift = running ? Math.max(0, Math.sin(stride * Math.PI + i * Math.PI)) : 0
+			f.position.y = 0.025 + lift * 0.06 - hop
+			f.position.z = 0.02 + (running ? Math.cos(stride * Math.PI + i * Math.PI) * 0.06 : 0)
+		})
+		shadow.position.y = 0.022 - hop
+		const r = (t - ringAt) / 0.9
+		ring.visible = mode === 'ringing' || (mode === 'pleased' && r < 1)
+		if (ring.visible) {
+			const k = ease(r)
+			ring.scale.setScalar(0.4 + k * 2.2)
+			ring.visible = r < 1
+			ring.position.set(bell.x + offset.x, floorY + 0.03, bell.z + offset.z)
+		}
+	}
+
+	function listen(camera) {
+		if (!camera) {
+			heard.gain = 0
+			return
+		}
+		eye.copy(camera.eye)
+		right.set(1, 0, 0).applyQuaternion(camera.quaternion)
+		const dx = bell.x + offset.x - eye.x,
+			dz = bell.z + offset.z - eye.z
+		const d = Math.hypot(dx, dz, floorY + 0.4 - eye.y)
+		heard.gain = d > 28 ? 0 : 1 / (1 + (d / 5) ** 2)
+		heard.pan = (0.8 * (dx * right.x + dz * right.z)) / Math.max(d, 1)
+	}
+
+	signal.addEventListener(
+		'abort',
+		() => {
+			scene.remove(root)
+			scene.remove(ring)
+			for (const o of owned) o.dispose()
+		},
+		{ once: true },
+	)
+
+	pose(0)
+	const update = (dt, player, camera) => {
+		if (!dt) return
+		listen(camera)
+		step(Math.min(dt, 1 / 20), player)
+		pose(Math.min(dt, 1 / 20))
+	}
+	update.state = () => ({
+		mode,
+		flights,
+		nook: bell.nook,
+		x: bell.x,
+		z: bell.z,
+	})
+	return update
+}

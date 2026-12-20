@@ -134,11 +134,12 @@ export function glaze(geometry, print = towerPrint) {
 		vertexShader: /* glsl */ `
 			attribute float glazeTop;
 			varying float lipHeight;
-			varying vec3 clay, p, n;
+			varying vec3 clay, p, wp, n;
 			void main() {
 				lipHeight = glazeTop;
 				clay = color;
 				p = position;
+				wp = (modelMatrix * vec4(position, 1.0)).xyz;
 				n = normal;
 				vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
 				gl_Position = projectionMatrix * mvPosition;
@@ -150,7 +151,7 @@ export function glaze(geometry, print = towerPrint) {
 			uniform highp sampler3D weather;
 			uniform float rain;
 			varying float lipHeight;
-			varying vec3 clay, p, n;
+			varying vec3 clay, p, wp, n;
 			vec2 exposure(vec3 point) {
 				vec2 uv = (point.xz - sun.xz * point.y - frame.xy) / frame.z;
 				#ifdef COURTYARD
@@ -176,7 +177,7 @@ export function glaze(geometry, print = towerPrint) {
 			}
 			void main() {
 				vec3 N = normalize(n);
-				float distanceToEye = length(cameraPosition - p);
+				float distanceToEye = length(cameraPosition - wp);
 				float light = max(0., dot(N, normalize(sun)));
 				vec2 sunPlate = exposure(p + N * 0.072);
 				float direct = sunPlate.x;
@@ -221,7 +222,7 @@ export function glaze(geometry, print = towerPrint) {
 					col = jade * mix(vec3(.48,.62,.68) * sky, vec3(1.12,1.,.93), sunlight);
 
 					// A broad moving reflection broken by the thickness of the fired glaze.
-					vec3 eye = normalize(cameraPosition - p);
+					vec3 eye = normalize(cameraPosition - wp);
 					vec3 coat = normalize(N + .08 * (vec3(bed,drip,tuft) - .5));
 					vec3 bounce = reflect(-eye, coat);
 					float glint = pow(max(0.,dot(bounce,normalize(sun))), 11.) * sunlight;

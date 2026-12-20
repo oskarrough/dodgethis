@@ -381,10 +381,6 @@
 	gap: 7vh;
 	padding-left: var(--margin);
 }
-.front-home .front-heading {
-	position: static;
-	font-size: min(8.7vw, 15vh);
-}
 :is(.front-home, .front-catalog) .front-heading {
 	color: var(--ui-paper);
 	letter-spacing: -0.035em;
@@ -420,32 +416,19 @@
 .front-home .front-chrome button:active {
 	transform: scale(0.96);
 }
-.front-start ol {
-	list-style: none;
-	display: grid;
-	grid-auto-flow: column;
-	grid-auto-columns: minmax(0, 1fr);
-	width: min(43vw, 820px);
-	margin: 0 0 0 -0.5em;
-	padding: 0;
-}
-.front-start li button {
-	width: 100%;
-	position: relative;
-	height: 1.5em;
-	font: 400 clamp(19px, 2.45vw, 46px) / 1 var(--number-font);
-}
-.front-start [aria-current='step']::after {
-	content: '';
-	position: absolute;
-	inset: 0;
-	margin: auto;
-	width: min(110%, 1.7em);
-	background: center / contain no-repeat
-		url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 68 62'><path fill='none' stroke='%23ffbf46' stroke-width='2.6' stroke-linecap='round' d='M46 7C22 3 4 17 4 34C4 52 24 60 43 54C71 45 68 14 48 9Q32 4 17 15'/></svg>");
+.front-home .front-chrome .front-play {
+	font:
+		400 clamp(min(44px, 11vw), 6.2vw, 104px) / 0.9 Redaction-20-Regular,
+		serif;
+	letter-spacing: -0.035em;
+	margin-left: -0.2em;
+	padding: 0 0.2em;
 }
 /* Other games and Studio sit quietly in the corner, under the things a player came for. */
 .front-home .front-aside {
+	position: absolute;
+	left: max(72px, 5vw);
+	bottom: max(20px, 4vh, env(safe-area-inset-bottom));
 	display: flex;
 	gap: min(3vw, 1.6em);
 }
@@ -457,14 +440,6 @@
 	.front-home,
 	.front-catalog {
 		--impact-x: 55%;
-	}
-	.front-start ol {
-		grid-auto-flow: row;
-		grid-template-columns: repeat(6, 1fr);
-		width: min(38vw, 560px);
-	}
-	.front-start li button {
-		font-size: clamp(24px, 3.5vw, 46px);
 	}
 }
 @media (max-aspect-ratio: 4/5) {
@@ -485,22 +460,20 @@
 	}
 	.front-home .front-chrome {
 		gap: 2.5vh;
-		padding-bottom: max(3vh, 20px);
+		padding-bottom: max(calc(3vh + 56px), 76px);
 	}
-	.front-home .front-heading {
-		font-size: min(17vw, 9vh);
+	.front-home .front-aside {
+		left: 0;
+		right: 0;
+		justify-content: center;
+		bottom: max(12px, 2vh, env(safe-area-inset-bottom));
 	}
 	.front-start {
 		justify-items: center;
 	}
-	.front-start ol {
-		width: min(96vw, 690px);
-		grid-auto-flow: column;
-		grid-template-columns: none;
+	.front-home .front-chrome .front-play {
+		font-size: min(17vw, 9vh);
 		margin: 0;
-	}
-	.front-start li button {
-		font-size: min(5.35vw, 38px);
 	}
 }
 @media (max-height: 510px) and (orientation: landscape) {
@@ -510,12 +483,6 @@
 	}
 	.front-start {
 		gap: 0;
-	}
-	.front-start ol {
-		width: 43vw;
-	}
-	.front-start li button {
-		font-size: max(16px, 2.5vw);
 	}
 }
 /* The other games keep their map prints and lobby transition. */
@@ -945,14 +912,5 @@
 	.front-choose {
 		left: auto;
 		right: -0.5em;
-	}
-}
-/* Side by side with the art, the title and the quiet row sit lower; the levels stay put. */
-@media (min-aspect-ratio: 5/4) and (min-height: 511px) {
-	.front-home .front-heading,
-	.front-home .front-aside {
-		position: relative;
-		left: 0;
-		top: 20vh;
 	}
 }

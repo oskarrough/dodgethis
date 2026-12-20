@@ -14,7 +14,26 @@
 		<main>
 			<h1>Levels</h1>
 			<nav class="level-list" aria-label="Campaign"></nav>
-			<a class="freeplay" href="/?mode=jars&amp;editor&amp;from=studio">Freeplay</a>
+			<nav class="playground" aria-label="Playground">
+				<a class="room" href="/?mode=jars&amp;from=studio">Playground</a>
+				<a class="room" href="/?mode=jars&amp;editor&amp;from=studio">Edit</a>
+			</nav>
+			<nav class="playground" aria-label="World">
+				<a class="room" href="/?mode=jars&amp;world&amp;from=studio">World</a>
+				<a class="room" href="/?mode=jars&amp;world&amp;editor&amp;from=studio"
+					>Edit the start island</a
+				>
+				<form action="/" method="get">
+					<input type="hidden" name="mode" value="jars" />
+					<input type="hidden" name="world" value="" />
+					<input type="hidden" name="from" value="studio" />
+					<label
+						>Stand at start
+						<select name="start"></select
+					></label>
+					<button class="room">Go</button>
+				</form>
+			</nav>
 		</main>
 		<script src="/reviews/viewer.js"></script>
 	</body>
