@@ -6,6 +6,7 @@ import { addSkyline } from './skyline.js'
 import { addGarden } from './garden.js'
 import { addInkCaps } from './inkcaps.js'
 import { addAqueductWater } from './aqueduct-water.js'
+import { addCrownLamp, heltborgCrown } from './heltborg-crown.js'
 
 export function createArchipelagoView(scene, archipelago) {
 	const root = new THREE.Group()
@@ -68,7 +69,9 @@ export function createArchipelagoView(scene, archipelago) {
 		group.position.set(island.offset.x, island.offset.y, island.offset.z)
 		root.add(group)
 
-		const geometry = own(clayGeometry(island.forms, island.parts))
+		const geometry = own(
+			clayGeometry(island.forms, island.heltborg ? heltborgCrown() : island.parts),
+		)
 		const coat = own(island.heltborg ? glaze(geometry) : glaze(geometry, island.print))
 		const wash = new THREE.Mesh(geometry, coat)
 		wash.layers.set(FORWARD_LAYER)
@@ -81,6 +84,7 @@ export function createArchipelagoView(scene, archipelago) {
 		stone.set(island, [ink, wash])
 
 		if (island.heltborg) {
+			clearers.push(addCrownLamp(wash))
 			clearers.push(addGarden(group, biome, island.forms, coat.uniforms, time))
 			if (biome !== 'dry') clearers.push(addInkCaps(group, island.forms, coat.uniforms))
 		}
