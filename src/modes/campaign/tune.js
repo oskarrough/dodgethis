@@ -7,6 +7,7 @@ export default {
 	// Tagoror, Altamesa's central court, between its four council pillars, looking north into the shade wing.
 	spawn: { x: -6, z: 8 },
 	sun: { x: -0.85, y: 0.4, z: -0.45 }, // where the drawn sun hangs; lower than the light, so you can see it
+	ferry: { acts: 3, fill: 3.3, voyage: 5.2, approach: 8 }, // distinct deeds, seconds to fill and cross, metres from the dock
 	portalRadius: 1.35, // metres from the paving to the centre of a World portal
 	leverReach: 2, // metres from the eye to the handle
 	beckonBeat: 0.6, // real seconds until the fingers curl and the ball or challenger answers

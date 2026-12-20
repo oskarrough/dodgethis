@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { worldLoop } from '../../../core/audio.js'
+import { earshot } from './aqueduct-earshot.js'
+import { drainVoice } from './aqueduct-drain-voice.js'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
 import { NOISE } from '../../../core/noise.js'
 import {
@@ -14,6 +16,7 @@ export function aqueductSounds(archipelago, signal) {
 	const { offset } = archipelago.islands.find((island) => island.level === 2)
 	const trickle = worldLoop('/sfx/kept/aqueduct.channel--trickle-001.ogg', signal)
 	const fall = worldLoop('/sfx/kept/aqueduct.spill--waterfall-001.ogg', signal)
+	const drain = drainVoice(signal)
 	const lip = new THREE.Vector3(CHANNEL.cx, CHANNEL.lipY, CHANNEL.lipZ)
 	const spout = new THREE.Vector3(TOWER.cx, TOWER.lipY, TOWER.lipZ)
 	const eye = new THREE.Vector3()
@@ -24,7 +27,7 @@ export function aqueductSounds(archipelago, signal) {
 		const delta = source.sub(eye)
 		const distance = delta.length()
 		const near = 1 / (1 + (distance / reach) ** 2)
-		const gain = level * near * (1 - THREE.MathUtils.smoothstep(distance, reach * 1.6, reach * 2.6))
+		const gain = earshot(distance, reach, level)
 		const pan = (0.8 * delta.dot(right)) / Math.max(distance, 1)
 		const behind = Math.max(0, right.x * delta.z - right.z * delta.x) / Math.max(distance, 1)
 		loop(gain, pan, (2400 + 12000 * near) * (1 - behind * 0.45))
@@ -34,44 +37,41 @@ export function aqueductSounds(archipelago, signal) {
 		if (!camera) {
 			trickle()
 			fall()
+			drain()
 			return
 		}
+		drain(camera)
 		eye.copy(camera.eye).sub(offset)
 		right.set(1, 0, 0).applyQuaternion(camera.quaternion)
 		source.set(CHANNEL.cx, WATER_Y, THREE.MathUtils.clamp(eye.z, CHANNEL.lipZ, CHANNEL.sourceZ))
-		place(trickle, 1, 4)
+		place(trickle, 0.6, 4)
 
 		// One roar for both curtains. Bias its bearing towards the nearer lip without a sudden switch.
 		const a = eye.distanceToSquared(lip)
 		const b = eye.distanceToSquared(spout)
 		source.lerpVectors(lip, spout, a / (a + b))
-		place(fall, 0.8, 26)
+		place(fall, 0.5, 26)
 	}
 }
 
 // Build a flat rectangular water strip along Z. `uv.x` runs 0..1 across width,
 // `uv.y` runs 0..length in metres along the flow direction, `aKind` tags source/apron/shelf.
-function pushStrip(buf, { cx, width, y, zStart, zEnd, kind }) {
-	const hx = width / 2
+function pushStrip(buf, { cx, width, y, zStart, zEnd, kind, bend }) {
 	const len = Math.abs(zEnd - zStart)
-	const base = buf.positions.length / 3
-	// Emit two triangles facing +Y regardless of flow direction.
-	const verts = [
-		[cx - hx, y, zStart, 0, 0],
-		[cx + hx, y, zStart, 1, 0],
-		[cx - hx, y, zEnd, 0, len],
-		[cx + hx, y, zEnd, 1, len],
-	]
-	for (const [vx, vy, vz, u, v] of verts) {
-		buf.positions.push(vx, vy, vz)
-		buf.normals.push(0, 1, 0)
-		buf.uvs.push(u, v)
-		buf.kinds.push(kind, len)
-	}
-	if (zEnd < zStart) {
-		buf.indices.push(base, base + 1, base + 3, base, base + 3, base + 2)
-	} else {
-		buf.indices.push(base, base + 3, base + 1, base, base + 2, base + 3)
+	const steps = bend ? Math.ceil(len) : 1
+	for (let i = 0; i <= steps; i++) {
+		const z = THREE.MathUtils.lerp(zStart, zEnd, i / steps)
+		const x = cx + (bend?.(z) ?? 0)
+		for (const u of [0, 1]) {
+			buf.positions.push(x + (u - 0.5) * width, y, z)
+			buf.normals.push(0, 1, 0)
+			buf.uvs.push(u, (len * i) / steps)
+			buf.kinds.push(kind, len)
+		}
+		if (!i) continue
+		const base = buf.positions.length / 3 - 4
+		if (zEnd < zStart) buf.indices.push(base, base + 1, base + 3, base, base + 3, base + 2)
+		else buf.indices.push(base, base + 3, base + 1, base, base + 2, base + 3)
 	}
 }
 
@@ -197,36 +197,8 @@ function makeBuffer({ positions, normals, uvs, kinds, falls, indices }) {
 	return g
 }
 
-export function addAqueductWater(root, light, time) {
-	const group = new THREE.Group()
-	group.name = 'aqueduct-water'
-	root.add(group)
-
-	const owned = []
-	const own = (thing) => (owned.push(thing), thing)
-
-	// 1. Horizontal flowing surfaces: continuous deck celadon channel through north weir notch + tower spout shelf.
-	const surfBuf = { positions: [], normals: [], uvs: [], kinds: [], indices: [] }
-	// kind 0: main deck channel (south flush intake grate -> open north kerb weir -> deck lip)
-	pushStrip(surfBuf, {
-		cx: CHANNEL.cx,
-		width: CHANNEL.width,
-		y: WATER_Y,
-		zStart: CHANNEL.sourceZ,
-		zEnd: CHANNEL.lipZ + 0.04,
-		kind: 0,
-	})
-	// kind 2: ivory water tower shelf issuing south out of the arch to the projecting lip
-	pushStrip(surfBuf, {
-		cx: TOWER.cx,
-		width: TOWER.width,
-		y: TOWER.lipY + WATER_Y,
-		zStart: TOWER.backZ,
-		zEnd: TOWER.lipZ - 0.04,
-		kind: 2,
-	})
-
-	const surfGeo = own(makeBuffer(surfBuf))
+// The two glazes are shared by all the strips and spills on a stretch of water.
+export function aqueductFlow(root, light, time, own) {
 	const surfMat = own(
 		new THREE.ShaderMaterial({
 			transparent: true,
@@ -287,7 +259,7 @@ export function addAqueductWater(root, light, time) {
 					float s = u * 2.0 - 1.0; // -1..+1 across channel
 
 					// Real sun-plate shadow from L2's gate, kerbs and water tower arch.
-					float direct = sunExposure(vLocal + vec3(0.0, 0.04, 0.0));
+					float direct = kind > 2.5 ? 1.0 : sunExposure(vLocal + vec3(0.0, 0.04, 0.0));
 
 					// Laminar current profile: faster in the middle, dragging slightly at the stone banks.
 					float speed = kind < 0.5 ? 2.25 : 2.85;
@@ -373,38 +345,6 @@ export function addAqueductWater(root, light, time) {
 				}`,
 		}),
 	)
-	const surfMesh = new THREE.Mesh(surfGeo, surfMat)
-	surfMesh.name = 'aqueduct-channel-surface'
-	surfMesh.layers.set(FORWARD_LAYER)
-	surfMesh.renderOrder = 2
-	group.add(surfMesh)
-
-	// 2. Curved crests and broad soft waterfall curtains plunging into the cloud sea.
-	const fallBuf = { positions: [], normals: [], uvs: [], falls: [], indices: [] }
-	// L2 north deck channel spill
-	pushCurtain(fallBuf, {
-		cx: CHANNEL.cx,
-		width: CHANNEL.width,
-		footWidth: CHANNEL.footWidth,
-		lipY: CHANNEL.lipY,
-		lipZ: CHANNEL.lipZ,
-		lipR: CHANNEL.lipR,
-		throwZ: CHANNEL.throwZ,
-		dirZ: -1,
-	})
-	// Ivory water tower projecting spout spill (visible from Level 1 through both gates)
-	pushCurtain(fallBuf, {
-		cx: TOWER.cx,
-		width: TOWER.width,
-		footWidth: TOWER.footWidth,
-		lipY: TOWER.lipY,
-		lipZ: TOWER.lipZ,
-		lipR: TOWER.lipR,
-		throwZ: TOWER.throwZ,
-		dirZ: 1,
-	})
-
-	const fallGeo = own(makeBuffer(fallBuf))
 	const fallMat = own(
 		new THREE.ShaderMaterial({
 			transparent: true,
@@ -474,11 +414,57 @@ export function addAqueductWater(root, light, time) {
 				}`,
 		}),
 	)
-	const fallMesh = new THREE.Mesh(fallGeo, fallMat)
+	function add(buf, material, order) {
+		const mesh = new THREE.Mesh(own(makeBuffer(buf)), material)
+		mesh.layers.set(FORWARD_LAYER)
+		mesh.renderOrder = order
+		root.add(mesh)
+		return mesh
+	}
+	return {
+		surface(...strips) {
+			const buf = { positions: [], normals: [], uvs: [], kinds: [], indices: [] }
+			for (const strip of strips) pushStrip(buf, strip)
+			return add(buf, surfMat, 2)
+		},
+		spill(...falls) {
+			const buf = { positions: [], normals: [], uvs: [], falls: [], indices: [] }
+			for (const fall of falls) pushCurtain(buf, fall)
+			return add(buf, fallMat, 3)
+		},
+	}
+}
+
+export function addAqueductWater(root, light, time) {
+	const group = new THREE.Group()
+	group.name = 'aqueduct-water'
+	root.add(group)
+
+	const owned = []
+	const own = (thing) => (owned.push(thing), thing)
+
+	const flow = aqueductFlow(group, light, time, own)
+	const surfMesh = flow.surface(
+		{
+			cx: CHANNEL.cx,
+			width: CHANNEL.width,
+			y: WATER_Y,
+			zStart: CHANNEL.sourceZ,
+			zEnd: CHANNEL.lipZ + 0.04,
+			kind: 0,
+		},
+		{
+			cx: TOWER.cx,
+			width: TOWER.width,
+			y: TOWER.lipY + WATER_Y,
+			zStart: TOWER.backZ,
+			zEnd: TOWER.lipZ - 0.04,
+			kind: 2,
+		},
+	)
+	surfMesh.name = 'aqueduct-channel-surface'
+	const fallMesh = flow.spill({ ...CHANNEL, dirZ: -1 }, { ...TOWER, dirZ: 1 })
 	fallMesh.name = 'aqueduct-waterfalls'
-	fallMesh.layers.set(FORWARD_LAYER)
-	fallMesh.renderOrder = 3
-	group.add(fallMesh)
 
 	// 4. Soft billowing mist plumes where each waterfall meets the cloud sea.
 	const mistBuf = { positions: [], uvs: [], indices: [] }

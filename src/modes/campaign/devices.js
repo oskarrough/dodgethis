@@ -26,6 +26,7 @@ export function createDevices(list = []) {
 		solid: { x: d.x, z: d.z, halfX: d.halfX, halfZ: d.halfZ, height: d.height, bottom: 0 },
 		base: d.y ?? 0,
 		full: d.height,
+		travel: d.travel ?? doorTravel, // a door may take its own time
 		lift: 0,
 	}))
 	const posts = []
@@ -121,9 +122,9 @@ export function createDevices(list = []) {
 			doors.forEach((door, index) => {
 				const open = held.has(door.id)
 				const before = door.lift
-				if (open) door.lift = Math.min(1, door.lift + dt / doorTravel)
+				if (open) door.lift = Math.min(1, door.lift + dt / door.travel)
 				else if (door.lift > 0 && !blocked(door, bodies))
-					door.lift = Math.max(0, door.lift - dt / doorTravel)
+					door.lift = Math.max(0, door.lift - dt / door.travel)
 				if (door.lift === before) return
 				const starting = open ? before === 0 : before === 1
 				if (starting) emit('door', { door: index, open, x: door.solid.x, z: door.solid.z })

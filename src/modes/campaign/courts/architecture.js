@@ -19,11 +19,26 @@ export function clayWorld() {
 		else stonework.push(box)
 	}
 	function block(clay, x, z, w, d, low, top, bevel = 0.12) {
-		forms.push({ clay, x, z, w, d, low, top, bevel })
+		const form = { clay, x, z, w, d, low, top, bevel }
+		forms.push(form)
 		solid(x, z, w, d, low, top)
+		return form
 	}
-	function dome(clay, x, z, y, radius) {
+	function dome(clay, x, z, y, radius, { walkable = false } = {}) {
 		forms.push({ clay, x, z, low: y, radius })
+		if (scenery || !walkable) return
+		// Round courses through the hemisphere, each no higher than a stair tread.
+		const count = Math.ceil(radius / 0.24)
+		for (let i = 0; i < count; i++) {
+			const r = radius * Math.sqrt(1 - ((i + 0.5) / count) ** 2)
+			const bottom = y + (i * radius) / count
+			const height = y + ((i + 1) * radius) / count
+			// Inscribe slabs with their corners a short arc apart around the course.
+			for (let j = 0; j < 8; j++) {
+				const a = ((j + 0.5) * Math.PI) / 16
+				solid(x, z, 2 * r * Math.cos(a), 2 * r * Math.sin(a), bottom, height)
+			}
+		}
 	}
 
 	// A vault is cut out of a whole slab, not built up from voussoirs. Width follows
@@ -56,6 +71,8 @@ export function clayWorld() {
 			for (let i = 0; i <= 8; i++) cuts.add(shoulder + h * Math.sin((i * Math.PI) / 16))
 		}
 		if (flare || bow) for (const [, y] of feet) cuts.add(y)
+		// The steepest flare is at the foot. Don't leave a traveller-wide shelf below the plinth.
+		if (feet[0][0] - feet[1][0] >= T.radius) cuts.add((low + feet[1][1]) / 2)
 		let bottom = low
 		for (const height of [...cuts].sort((a, b) => a - b)) {
 			if (height - bottom < 1e-5) continue
@@ -114,10 +131,29 @@ export function clayWorld() {
 		block,
 		dome,
 		vault,
-		backdrop() {
-			scenery = true
+		backdrop(on = true) {
+			scenery = on
 		},
 		geometry: { base, forms, stonework, onFloor, floor, walk },
+	}
+}
+
+// Shape only the visible stone. The buried part of a flush kerb would share the
+// deck's vertical face, so sink just its bevel. Butt the side runs against the ends.
+export function seatKerbs(y, kerbs) {
+	const ends = kerbs.filter((k) => k.w > k.d)
+	for (const kerb of kerbs) {
+		kerb.low = y - kerb.bevel
+		if (kerb.d <= kerb.w) continue
+		let north = kerb.z - kerb.d / 2
+		let south = kerb.z + kerb.d / 2
+		for (const end of ends) {
+			if (Math.abs(end.x - kerb.x) >= (end.w + kerb.w) / 2) continue
+			if (Math.abs(end.z - north) <= end.d / 2 + 1e-6) north = end.z + end.d / 2
+			if (Math.abs(end.z - south) <= end.d / 2 + 1e-6) south = end.z - end.d / 2
+		}
+		kerb.z = (north + south) / 2
+		kerb.d = south - north
 	}
 }
 
@@ -137,12 +173,12 @@ export const loadBearing = [heltborgBuildings[0]]
 // A single stair winds clockwise around Heltborg's light well.
 export function buildHeltborg(buildings = heltborgBuildings) {
 	const world = clayWorld()
-	const { block, dome, vault, backdrop, geometry } = world
+	const { block, dome, vault, geometry } = world
 	// The slate lip carries the west tower's splayed foot. The causeway meets it at z = 12.
 	block('slate', 0, 0, 24, 24, -11, 0, 0.22)
 	block('slate', 0, 25, 7.2, 26, -6, 0, 0.1)
 	for (const s of [-1, 1]) {
-		block(celadon, s * 3.48, 25, 0.24, 26, -0.5, 0.35, 0.055)
+		seatKerbs(0, [block(celadon, s * 3.48, 25, 0.24, 26, -0.5, 0.35, 0.055)])
 		block(red, s * 11.2, 0, 0.8, 23.2, -0.5, 0.7)
 	}
 
@@ -176,7 +212,7 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 		],
 	})
 	vault(red, -8, 7.35, 4.2, 3.6, 14.1, 19.8, 0.89, 15.2, { side: true })
-	dome(pale, -8, 7.35, 19.78, 1.75)
+	dome(pale, -8, 7.35, 19.78, 1.75, { walkable: true })
 
 	// West flight, north viaduct, east flight, then the narrow bridge high over the gate.
 	// Half-metre treads: a dash still takes several steps per tread. No invisible ramp.
@@ -268,8 +304,7 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 	block(red, -2.05, 11.63, 2.04, 2.04, west - 0.77, west - 0.34)
 	block(pale, -2.05, 12.05, 2.66, 3.08, west - 0.42, west, 0.08)
 
-	// A second family beyond the walkable plinth, across a deep slot of sky.
-	backdrop()
+	// Beyond the plinth the outer vaults stand across a deep slot of sky.
 	vault(red, -14.6, 6.4, 11.2, 1.6, -6, 9.1, 4.7, 2.9, { flare: 0.8 })
 	vault(ochre, -21, 6.8, 5.45, 5.7, -12, 18, 1.33, 12, { flare: 2, bevel: 0.22 })
 	vault(red, -18.4, 0.35, 6.3, 5, -12, 22, 1.65, 14.6, { flare: 2.2 })
@@ -279,7 +314,7 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 	vault(ochre, 18, -5.7, 5.2, 4.5, -12, 13.5, 0.68, 10, { flare: 1.5 })
 	vault(red, 23, 3, 9, 7, -12, 15.3, 2.55, 8, { flare: 2 })
 	block(ochre, 22.5, 2.5, 6, 5, 15, 17.5, 0.33)
-	dome(pale, 22.5, 2.5, 17.44, 2.25)
+	dome(pale, 22.5, 2.5, 17.44, 2.25, { walkable: true })
 
 	return {
 		seed: 319,
@@ -345,7 +380,9 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 		checkpoint({ player: p, balls, jars, herons }, previous) {
 			if (previous === 2 || !p.grounded || p.dash > 0) return
 			const lower = p.z <= 12 && (p.y === 0 || p.y === tier || p.y === east)
-			const upper = (p.y === west && p.x <= -4.5 && p.z >= 5) || p.y === span || p.y === gallery
+			// The detached ochre roof to the west is level with the east gallery.
+			const upper =
+				(p.y === west && p.x <= -4.5 && p.z >= 5) || p.y === span || (p.y === gallery && p.x > 0)
 			if (!upper && (!lower || previous)) return
 			// Let go of the keys and the remaining stride must stop on stone.
 			if (Math.hypot(p.vx, p.vz) / T.accel > T.radius) return
@@ -411,7 +448,14 @@ export function aqueduct(
 	z,
 	y,
 	buildings = [],
-	{ southGaps = [], westGaps = [], eastGaps = [], northGaps = [], skipChannel = false } = {},
+	{
+		southGaps = [],
+		westGaps = [],
+		eastGaps = [],
+		northGaps = [],
+		skipChannel = false,
+		footedTower = false,
+	} = {},
 ) {
 	const { block, vault, backdrop } = world
 	// Two sand walks either side of a flush celadon channel. The three abutting
@@ -457,6 +501,8 @@ export function aqueduct(
 		}
 		block(celadon, -5, z - 11.8, 37.5, 2.7, y + 3.24, y + 3.7, 0.1)
 	}
+	// In the World the tower is reachable from the deck, so its stone takes feet.
+	if (footedTower) backdrop(false)
 	vault(white, -1.25, z - 9.4, 5.2, 2.55, y - 22, y + 12.85, 1.06, y + 7.4, {
 		rise: 1.75,
 		flare: 1.5,

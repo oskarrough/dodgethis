@@ -125,6 +125,11 @@ export function createDeviceView(parent, keep, shotMesh) {
 				seat.add(rim, ball)
 				sockets.push({ rim, ball, teal, gold })
 			} else if (d.device === 'door') {
+				// The Water pool has its own surface. Keep its slot among the door lifts.
+				if (d.bare) {
+					doors.length++
+					continue
+				}
 				const shutter = new THREE.Mesh(keep(sandstone(d.halfX * 2, d.height, d.halfZ * 2)), teal)
 				const mouth = new THREE.Mesh(flat, slot)
 				mouth.scale.set(d.halfX * 2, 1, d.halfZ * 2)

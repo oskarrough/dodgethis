@@ -1,0 +1,400 @@
+import * as THREE from 'three'
+import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
+import { blip, noise, worldLoop } from '../../../core/audio.js'
+import { earshot } from './aqueduct-earshot.js'
+import T from '../tune.js'
+import { createBarquero } from '../creatures/barquero.js'
+import { clayWorld, seatKerbs } from './architecture.js'
+import { clayGeometry, pigment } from './architecture-view.js'
+import { aqueductFlow } from './aqueduct-water.js'
+import { courtyardTree } from './courtyard.js'
+import { clayPalette, glaze } from './light.js'
+
+// A double-ended boat. Both quays meet the planks end on, through the gap between the horns.
+const quay = 0.9
+const bed = -1.08
+const draught = 0.32
+const length = 5
+const lane = 85.25
+const home = -11.25 - length / 2
+const landingX = -78
+const water = landingX + 5 + length / 2
+export const ferryGap = [lane - 73.5, 1.25]
+
+// The basin's own call: water slapping into the stone, then the little boat bell, one note
+// higher for every deed the ferry owes you. Heard faint across the islands when you earn it,
+// and again full at the quay as the water climbs past each mark.
+const peal = [659, 784, 988]
+function chime(marks, { gain, pan }) {
+	const spatial = { pan, gain: 1 }
+	noise({ spatial, from: 1500, to: 420, dur: 0.2, gain: 0.11 * gain, q: 2.2 })
+	setTimeout(
+		() => noise({ spatial, from: 1100, to: 330, dur: 0.18, gain: 0.07 * gain, q: 2.2 }),
+		110,
+	)
+	for (let i = 0; i < marks; i++) {
+		const freq = peal[i]
+		const delay = 0.32 + i * 0.17
+		blip({ freq, dur: 1.3, gain: 0.08 * gain, delay, spatial })
+		blip({ freq: freq * 2.76, dur: 0.45, gain: 0.025 * gain, delay, spatial })
+		// Distance takes the bite off the strike first.
+		if (gain > 0.5) blip({ freq: freq * 5.4, dur: 0.14, gain: 0.012 * gain, delay, spatial })
+	}
+}
+
+export function buildBasin({ block, vault }, parts) {
+	block('slate', home, lane, 5.8, 6.4, -4.4, bed, 0.15)
+	vault('oxide', home, lane, 5.6, 5.8, -16, -4.28, 1.8, -7, { rise: 2.2 })
+	block('celadon', home - 2.7, lane, 0.4, 5, bed, 0.26, 0.06)
+	// Close the last corner beyond the end of the Aqueduct paving.
+	block('sand', -10.58, 87.32, 1.34, 1.64, -4.4, quay, 0.08)
+	for (const side of [-1, 1]) {
+		const z = lane + side * 2.78
+		block('biscuit', home - 0.18, z, 5.36, 1.16, -4.5, quay - 0.16)
+		block('celadon', home - 0.18, z, 5.44, 1.25, quay - 0.2, quay, 0.05)
+		for (const x of [home - 2.3, home + 1.92]) {
+			block('oxide', x, z, 0.62, 0.68, quay - 0.1, 1.32, 0.06)
+			block('sand', x, z, 0.72, 0.78, 1.28, 1.48, 0.05)
+		}
+	}
+	block('biscuit', -12.65, 81.35, 2.8, 2.25, -16, 1.6)
+	courtyardTree(parts, -12.65, 81.35, 1.6, 0.76)
+	// A little branch of the high channel, its mouth over the north bank.
+	vault('porcelain', -15, 82.03, 2.1, 1.22, -9, 3.78, 0.56, 2.35, { rise: 0.9 })
+	block('celadon', -15, 82.03, 2.28, 1.36, 3.7, 3.94, 0.07)
+	block('sand', -15, 82.31, 1.27, 1.7, 1.61, 1.83, 0.05)
+}
+
+export function buildWaterLanding({ block, vault, dome }, parts) {
+	block('slate', landingX, lane, 10, 10, -3.2, quay, 0.18)
+	vault('celadon', landingX, lane, 10, 9.6, -16, -3.1, 3.4, -8, { side: true, rise: 4 })
+	// Leave the north steps and the seaward end open. A pair of falls frames the arriving boat.
+	const kerbs = []
+	for (const side of [-1, 1]) {
+		kerbs.push(block('celadon', landingX + side * 3.4, lane - 4.82, 3.2, 0.36, 0.58, 1.26, 0.06))
+		const z = lane + side * 3.35
+		block('porcelain', landingX + 4.15, z, 1.7, 2.5, -12, 3.25)
+		vault('porcelain', landingX + 4.15, z, 2.5, 1.7, 3.22, 6.5, 0.83, 4.77, { side: true })
+		block('celadon', landingX + 4.15, z, 1.94, 2.76, 6.42, 6.78, 0.08)
+		dome('porcelain', landingX + 4.15, z, 6.77, 0.86)
+		block('celadon', landingX + 4.7, z, 2.32, 1.86, 3.2, 3.46, 0.05)
+	}
+	for (const side of [-1, 1])
+		kerbs.push(block('celadon', landingX - 4.82, lane + side * 3.4, 0.36, 2.8, 0.62, 1.26, 0.06))
+	kerbs.push(block('celadon', landingX, lane + 4.82, 9.92, 0.36, 0.6, 1.26, 0.06))
+	seatKerbs(quay, kerbs)
+	vault('porcelain', landingX - 3.65, lane, 8, 1.33, 0.88, 8.3, 2.56, 4.58, { side: true, rise: 3 })
+	block('celadon', landingX - 3.65, lane, 1.64, 8.28, 8.22, 8.58, 0.1)
+	block('sand', landingX - 0.8, lane + 3.84, 2.6, 1.66, 0.8, 1.54, 0.14)
+	courtyardTree(parts, landingX - 0.8, lane + 3.84, 1.54, 1.17)
+}
+
+function ferryGeometry() {
+	const { block, geometry } = clayWorld()
+	const parts = []
+	// Bow the ends up and pinch the keel. The flat walking planks stop short of the painted sides.
+	for (const [low, top, tint] of [
+		[-0.58, -0.19, '#713e43'],
+		[-0.2, -0.12, '#ffdea0'],
+		[-0.13, 0.12, '#bf5033'],
+	]) {
+		const hull = new THREE.BoxGeometry(4.96, top - low, 2.64, 20, 1, 2).translate(
+			0,
+			(top + low) / 2,
+			0,
+		)
+		const p = hull.attributes.position
+		for (let i = 0; i < p.count; i++) {
+			const tip = (p.getX(i) / 2.48) ** 4
+			const beam = 1 + Math.min(0, p.getY(i)) * 0.56
+			p.setXYZ(
+				i,
+				p.getX(i) * (0.76 + beam * 0.24),
+				p.getY(i) * 0.63 + 0.09 * tip - 0.24,
+				p.getZ(i) * (1 - 0.24 * tip) * beam,
+			)
+		}
+		hull.computeVertexNormals()
+		parts.push(pigment(hull.toNonIndexed(), tint))
+		hull.dispose()
+	}
+	for (let i = -5; i <= 5; i++) {
+		block('biscuit', (i * length) / 11, 0, length / 11, 2.38 - 0.52 * (i / 5) ** 4, -0.23, 0, 0.024)
+	}
+	for (const side of [-1, 1]) {
+		const rail = new THREE.CatmullRomCurve3(
+			[-1, -0.75, 0, 0.75, 1].map(
+				(t) => new THREE.Vector3(t * 2.39, 0.17 + 0.38 * t ** 4, side * (1.21 - 0.25 * t ** 4)),
+			),
+		)
+		for (const [radius, rise, color] of [
+			[0.14, -0.16, '#a43d32'],
+			[0.065, 0, '#ffdd9b'],
+		]) {
+			parts.push(
+				pigment(
+					new THREE.TubeGeometry(rail, 24, radius, 8).toNonIndexed().translate(0, rise, 0),
+					color,
+				),
+			)
+		}
+		for (const end of [-1, 1]) {
+			block('umber', end * 2.36, side * 0.95, 0.2, 0.24, -0.16, 0.68, 0.07)
+			block('celadon', end * 2.36, side * 0.95, 0.23, 0.28, 0.5, 0.62, 0.045)
+		}
+	}
+	// The sail is lashed to one gunwale, clear of the line of sight down the deck.
+	block('umber', -0.96, -1.15, 0.14, 0.14, -0.2, 3.98, 0.06)
+	block('sand', -0.96, -1.15, 0.19, 0.19, 3.8, 4.07, 0.06)
+	for (const [start, end, color] of [
+		[0, 0.12, '#ffd595'],
+		[0.12, 0.7, '#db5730'],
+		[0.7, 0.78, '#ffedbe'],
+		[0.78, 1, '#c3432b'],
+	]) {
+		const cloth = new THREE.PlaneGeometry(1, 1, 10, 6)
+		const p = cloth.attributes.position
+		for (let i = 0; i < p.count; i++) {
+			const u = p.getX(i) + 0.5
+			const v = start + (0.5 - p.getY(i)) * (end - start)
+			p.setXYZ(
+				i,
+				-0.96 + u * (0.62 + v * 1.94),
+				3.7 - 2.63 * v + 0.27 * u,
+				-1.15 - 0.5 * Math.sin(Math.PI * u) - 0.25 * u,
+			)
+		}
+		cloth.computeVertexNormals()
+		parts.push(pigment(cloth.toNonIndexed(), color))
+		cloth.translate(0, 0, -0.014)
+		cloth.setIndex(Array.from(cloth.index.array).reverse())
+		cloth.computeVertexNormals()
+		parts.push(pigment(cloth.toNonIndexed(), color))
+		cloth.dispose()
+	}
+	return clayGeometry(geometry.forms, parts)
+}
+
+export function createFerry(root, architecture, signal, progress, at) {
+	const owned = []
+	const own = (thing) => (owned.push(thing), thing)
+	const time = { value: 0 }
+	const rush = worldLoop('/sfx/kept/aqueduct.channel--trickle-001.ogg', signal)
+	const hull = own(ferryGeometry())
+	const coat = own(
+		glaze(hull, {
+			x: -5,
+			z: -5,
+			width: 10,
+			n: 160,
+			sun: new THREE.Vector3(...clayPalette.light.dir),
+		}),
+	)
+	const vessel = new THREE.Group()
+	const wash = new THREE.Mesh(hull, coat)
+	wash.layers.set(FORWARD_LAYER)
+	wash.renderOrder = -5
+	vessel.add(new THREE.Mesh(hull, own(makeStyleMaterial('courtShade'))), wash)
+	// A slack line closes the seaward end so a running passenger needn't brake at the bell.
+	const line = new THREE.Mesh(
+		own(
+			new THREE.TubeGeometry(
+				new THREE.CatmullRomCurve3(
+					[-1, 0, 1].map((n) => new THREE.Vector3(0, 0.42 + 0.15 * n * n, n * 0.94)),
+				),
+				12,
+				0.035,
+				6,
+			),
+		),
+		own(makeStyleMaterial('sand')),
+	)
+	vessel.add(line)
+	const barquero = createBarquero()
+	barquero.root.position.set(0.5, 0, 0.96)
+	vessel.add(barquero.root)
+	root.add(vessel)
+	const flow = aqueductFlow(root, coat.uniforms, time, own)
+	const basin = flow.surface({
+		cx: home,
+		width: 5.04,
+		y: 0,
+		zStart: lane - 2.2,
+		zEnd: lane + 2.2,
+		kind: 3,
+	})
+	const inlet = flow.spill({
+		cx: -15,
+		width: 1.04,
+		footWidth: 1.6,
+		lipY: 1.83,
+		lipR: 0.22,
+		lipZ: 83.15,
+		throwZ: 0.42,
+		dirZ: 1,
+	})
+	// Swing south round the Kiln's projecting gatehouse before coming alongside Water.
+	const bend = (x) =>
+		4 * Math.sin(Math.PI * THREE.MathUtils.clamp((x - home) / (water - home), 0, 1)) ** 2
+	const current = flow.surface({
+		cx: 0,
+		width: 4,
+		y: quay - draught,
+		zStart: 0,
+		zEnd: water - home,
+		bend: (z) => -bend(home - length / 2 + z),
+		kind: 3,
+	})
+	current.rotation.y = Math.PI / 2
+	current.position.set(home - length / 2, 0, lane)
+	const falls = flow.spill(
+		...[-1, 1].map((side) => ({
+			cx: side * 3.35,
+			width: 1.65,
+			footWidth: 3.3,
+			lipY: 3.46,
+			lipR: 0.35,
+			lipZ: 0,
+			throwZ: 1.2,
+			dirZ: 1,
+		})),
+	)
+	falls.rotation.y = Math.PI / 2
+	falls.position.set(landingX + 5.86, 0, lane)
+	signal.addEventListener(
+		'abort',
+		() => {
+			barquero.dispose()
+			root.remove(vessel, basin, inlet, current, falls)
+			for (const thing of owned) thing.dispose()
+		},
+		{ once: true },
+	)
+
+	// The basin has the same firm water as the Aqueduct. The only other changing footing is
+	// the boat itself. Keep these boxes through editor rebuilds, like the stone follower.
+	const pool = { x: home, z: lane, halfX: 2.5, halfZ: 2.2, bottom: bed - 0.1, height: bed }
+	const deck = { x: home, z: lane, halfX: length / 2, halfZ: 1.26 }
+	const rails = [-1, 1].map((side) => ({ side, halfX: 2.4, halfZ: 0.12 }))
+	const stop = { halfX: 0.045, halfZ: 1 }
+	architecture.stonework.push(pool, deck, stop, ...rails)
+	const earned = () => Math.min(1, progress() / T.ferry.acts)
+	let level = earned()
+	const marks = () => Math.round(earned() * T.ferry.acts)
+	let rung = Math.round(level * T.ferry.acts) // marks the water has climbed past in sight
+	let heard = rung // deeds already answered from afar
+	let owed = null
+	let voyage = null
+	let berth = home
+	function moor(x) {
+		const y = level === 1 ? quay : Math.max(bed + 0.61, pool.height + draught)
+		const z = lane + bend(x)
+		vessel.position.set(x, y, z)
+		line.position.x = x < (water + home) / 2 ? 2.36 : -2.36
+		Object.assign(stop, { x: x + line.position.x, z, bottom: y, height: y + 0.48 })
+		Object.assign(deck, { x, z, bottom: y - 0.61, height: y })
+		for (const rail of rails)
+			Object.assign(rail, { x, z: z + rail.side * 1.17, bottom: y - 0.16, height: y + 0.34 })
+	}
+	function fill() {
+		pool.height = THREE.MathUtils.lerp(bed, quay - draught, level)
+		basin.position.y = pool.height + 0.016
+		basin.visible = level > 0
+		current.visible = level === 1
+		// The spout runs as soon as water is owed, so the cause is there before the rise.
+		inlet.visible = earned() > 0
+	}
+	function reset(point) {
+		voyage = null
+		berth = level === 1 && point && Math.hypot(point.x - water, point.z - lane) < 14 ? water : home
+		fill()
+		moor(berth)
+		rush()
+	}
+	reset(at)
+	// Pan the call to the side the quay lies on, as the walker faces.
+	function towardQuay(p, distance) {
+		const yaw = p.yaw ?? 0
+		return (
+			(0.6 * (Math.cos(yaw) * (home - p.x) - Math.sin(yaw) * (lane - p.z))) / Math.max(distance, 1)
+		)
+	}
+	function aboard(p) {
+		return (
+			!voyage &&
+			level === 1 &&
+			p.grounded &&
+			p.y === quay &&
+			Math.abs(p.x - berth) < length / 2 &&
+			Math.abs(p.z - lane) < 1.05
+		)
+	}
+	return {
+		reset,
+		get sailing() {
+			return !!voyage
+		},
+		quiet: () => rush(),
+		invite(p) {
+			return aboard(p) && (berth === home ? 'Sail to Water' : 'Sail to the Aqueduct')
+		},
+		depart(p) {
+			if (!aboard(p)) return false
+			p.vx = p.vz = p.dash = 0
+			voyage = { age: 0, to: berth === home ? water : home, offset: p.x - berth, side: p.z - lane }
+			return true
+		},
+		step(dt, p) {
+			time.value += dt
+			barquero.update(dt, level, level === 1, !!voyage)
+			const distance = Math.hypot(p.x - home, p.z - lane)
+			const there = Math.hypot(p.x - water, p.z - lane)
+			// Save the sight of the rising water until the walker is back at the quay.
+			const filling = distance < T.ferry.approach && level < earned()
+			const due = marks()
+			if (due > heard) {
+				heard = due
+				inlet.visible = true
+				// Let the deed's own noise settle; at the quay the rising water answers instead.
+				owed = filling ? null : { marks: due, wait: 2.2 }
+			}
+			if (owed && (owed.wait -= dt) <= 0) {
+				chime(owed.marks, { gain: 0.35, pan: towardQuay(p, distance) })
+				owed = null
+			}
+			if (filling) {
+				owed = null
+				if (level >= rung / T.ferry.acts && rung < due) {
+					rung++
+					chime(rung, { gain: 1, pan: 0.8 * towardQuay(p, distance) })
+				}
+				level = Math.min(earned(), level + Math.min(dt, 0.06) / T.ferry.fill)
+				fill()
+				moor(berth)
+			}
+			rush(
+				voyage || filling ? 0.5 : earshot(distance, 5, earned() ? 0.3 : 0) + earshot(there, 7, 0.4),
+			)
+			if (!voyage) {
+				// Take a different road round the islands and she waits at the quay you return to.
+				if (
+					level === 1 &&
+					Math.min(distance, there) < 12 &&
+					berth !== (there < distance ? water : home)
+				)
+					reset(p)
+				return
+			}
+			voyage.age += dt
+			const k = THREE.MathUtils.smoothstep(voyage.age, 0, T.ferry.voyage)
+			moor(THREE.MathUtils.lerp(berth, voyage.to, k))
+			const nearEnd = 1 - THREE.MathUtils.smoothstep(k, 0, 0.48)
+			p.x = deck.x + voyage.offset * nearEnd
+			p.z = deck.z + voyage.side * nearEnd
+			if (k === 1) {
+				berth = voyage.to
+				voyage = null
+			}
+		},
+	}
+}
