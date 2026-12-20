@@ -51,6 +51,36 @@ export function createMusicToggle(parent) {
 	return button
 }
 
+// Menus are rebuilt, but there is only one music preview. A cancelled drag falls silent at once.
+let previewPointer = null
+let quiet = 0
+function stopPreview() {
+	clearTimeout(quiet)
+	previewPointer = null
+	window.removeEventListener('pointerup', finishDrag)
+	window.removeEventListener('pointercancel', finishDrag)
+	window.removeEventListener('blur', stopPreview)
+	auditionMusic(false)
+}
+function hear(hold = 1200) {
+	auditionMusic(true)
+	clearTimeout(quiet)
+	window.addEventListener('blur', stopPreview)
+	if (previewPointer === null) quiet = setTimeout(stopPreview, hold)
+}
+function startDrag(event) {
+	previewPointer = event.pointerId
+	window.addEventListener('pointerup', finishDrag)
+	window.addEventListener('pointercancel', finishDrag)
+	hear()
+}
+function finishDrag(event) {
+	if (event.pointerId !== previewPointer) return
+	previewPointer = null
+	if (event.type === 'pointerup') hear(600)
+	else stopPreview()
+}
+
 // Builds the controls into `parent` (inserted before `ref` when given) and returns the row.
 export function createVolumes(parent, ref = null) {
 	const root = el('div', 'volumes')
@@ -68,29 +98,9 @@ export function createVolumes(parent, ref = null) {
 		Object.assign(slider, { type: 'range', min: 0, max: 1, step: 0.05 })
 		slider.setAttribute('aria-label', `${name} volume`)
 		let nudged = 0
-		// A paused menu is silent; while you set the music it plays on, until a moment after you let go.
-		let held = false
-		let quiet = 0
-		const hear = (hold = 1200) => {
-			if (kind !== 'music') return
-			auditionMusic(true)
-			clearTimeout(quiet)
-			if (!held) quiet = setTimeout(() => auditionMusic(false), hold)
-		}
-		slider.addEventListener('pointerdown', () => {
-			held = true
-			hear()
-			window.addEventListener(
-				'pointerup',
-				() => {
-					held = false
-					hear(600)
-				},
-				{ once: true },
-			)
-		})
+		if (kind === 'music') slider.addEventListener('pointerdown', startDrag)
 		slider.addEventListener('input', () => {
-			hear()
+			if (kind === 'music') hear()
 			const level = Number(slider.value)
 			setVolume(kind, level)
 			if (level > 0) before[kind] = level
