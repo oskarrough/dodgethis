@@ -1521,6 +1521,8 @@ export function createSimulation(
 			if (jar.alive) weights.push({ x: jar.x, y: jar.base, z: jar.z, r: jar.r })
 		for (const [walker, actors] of foes)
 			for (const foe of actors) if (present(foe)) weights.push({ x: foe.x, z: foe.z, r: walker.r })
+		// The world's own figures (the statue room's statue) stand on plates like anyone.
+		if (encounter.weights) weights.push(...encounter.weights())
 		const bodies = [...weights]
 		for (const ball of balls) {
 			if (ball.gone || ball.owner === 'held') continue

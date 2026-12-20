@@ -1,0 +1,88 @@
+// The statue room: a walled stone room hung off the Aqueduct's north-east corner, through a
+// doorway at the top of the bell stair. A small stone statue keeps it. At its far end a teal door
+// stands shut; a plate in the room opens it, and beyond is a porch where a portal waits to carry
+// you down to the forecourt at Heltborg's foot. Coming back through the portal, a plate on the porch
+// lets you in.
+//
+// Local coordinates on island-level-2, as in aqueduct-bell.js (deck top y = 0, north is -z). The
+// bell stair's house ends at x = 5.5; the ivory tower stands north of its west half (x < 2.85).
+
+const wallTop = 2.9
+const doorTop = 2
+const base = -1
+
+const west = 5.5
+const east = 10.15
+const south = -4.5 // the room's inner face; its wall stands clear of the deck corner at z = -4
+const wall = { north: -11.7, south: -11.22 } // the door's wall
+const porch = -14.2 // the porch's back wall, behind the portal
+
+export const door = { x: 7.75, z: -11.46, halfX: 0.775, halfZ: 0.24, height: doorTop }
+// The plate lies in the near half of the room, 4.4 m short of the door: lure the statue onto it and
+// the door opens, but turn your back on the way to the door and it steps off before you get there.
+// Stand at the south wall facing away and it comes to rest on the plate; then keep it in view as
+// you go round it and back through the door.
+export const lurePlate = { x: 7.75, z: -6.8 }
+const porchPlate = { x: 7.75, z: -12.45 } // its square meets the door's outer face
+// The plane stands 0.7 m off the back wall, so your eye can cross it (you stop 0.45 m short of stone).
+const portal = { x: 7.75, z: -13.5 }
+
+// Where the statue may stand: the room, less its own radius, never in a doorway.
+export const statueRoom = {
+	x0: west,
+	x1: east,
+	z0: wall.south,
+	z1: south,
+	home: { x: 9.4, z: -10.4 }, // by the door, at the room's far end
+}
+
+export function statueRoomDevices({ x, y, z }) {
+	const id = 'aqueduct:statue-door'
+	return [
+		{ device: 'door', id, ...door, x: door.x + x, y, z: door.z + z },
+		{ device: 'plate', x: lurePlate.x + x, y, z: lurePlate.z + z, to: [id] },
+		{ device: 'plate', x: porchPlate.x + x, y, z: porchPlate.z + z, to: [id] },
+	]
+}
+
+// The porch's mouth faces the door (+z); the forecourt's faces Heltborg (-z), its back to the kerb.
+export function statuePortal({ x, y, z }) {
+	return {
+		name: 'statue-door',
+		a: { at: { x: portal.x + x, y, z: portal.z + z }, yaw: 0, label: 'Forecourt' },
+		b: { at: { x: 4, y: 0, z: 43 }, yaw: Math.PI, label: 'Bell Stair' }, // kerb face at 43.72
+	}
+}
+
+export function buildStatueRoom(world) {
+	const box = (clay, x0, x1, z0, z1, low, top, bevel = 0.06) =>
+		world.block(clay, (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, low, top, bevel)
+	const stone = 'biscuit'
+	const trim = 'celadon'
+	const paving = 'sand'
+
+	box(paving, west, east, porch, -4, base, 0)
+	// West, against the house and on past it; east; south along the deck's corner; the porch's back.
+	box(stone, 5.15, west, porch - 0.35, -7.55, base, wallTop)
+	box(stone, east, east + 0.35, porch - 0.35, -4, base, wallTop)
+	box(stone, west, east, south, -4, base, wallTop)
+	box(stone, west, east, porch - 0.35, porch, base, wallTop)
+	// The door's wall: two piers and a lintel over the door.
+	const d0 = door.x - door.halfX,
+		d1 = door.x + door.halfX
+	box(stone, west, d0, wall.north, wall.south, 0, wallTop)
+	box(stone, d1, east, wall.north, wall.south, 0, wallTop)
+	box(stone, d0, d1, wall.north, wall.south, doorTop, wallTop)
+	// A celadon rim along every wall head, as on the house; the room stays open to the sky.
+	for (const [x0, x1, z0, z1] of [
+		[5.07, west + 0.08, porch - 0.43, -7.55],
+		[east - 0.08, east + 0.43, porch - 0.43, -3.92],
+		[west, east, south - 0.08, -3.92],
+		[west, east, porch - 0.43, porch + 0.08],
+		[west, east, wall.north - 0.08, wall.south + 0.08],
+	])
+		box(trim, x0, x1, z0, z1, wallTop, wallTop + 0.22, 0.05)
+	// Corbelled underneath, like the house beside it.
+	box(stone, west + 0.05, east + 0.3, porch - 0.3, -4.05, base - 1.2, base, 0.12)
+	box(stone, west + 0.7, east - 0.4, porch + 0.6, -4.6, base - 2.6, base - 1.2, 0.14)
+}

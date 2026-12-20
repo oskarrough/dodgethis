@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import levels from '../levels.json'
 import { heltborgLevel } from '../progress.js'
 import { bellStairDevices, buildBellStair, kerbGap } from './aqueduct-bell.js'
+import { buildStatueRoom, statuePortal, statueRoomDevices } from './statue-room.js'
 import { channelOutletGap } from './aqueduct-current.js'
 import { aqueduct, buildHeltborg, clayWorld, pottersYard } from './architecture.js'
 import { pigment } from './architecture-view.js'
@@ -427,6 +428,8 @@ export function buildArchipelago() {
 		})
 		buildBellStair(mirrorWorld(local, collision, offset))
 		devices.push(...bellStairDevices(offset))
+		buildStatueRoom(mirrorWorld(local, collision, offset))
+		devices.push(...statueRoomDevices(offset))
 		islands.push({
 			name: 'island-level-2',
 			level: 2,
@@ -624,6 +627,7 @@ export function buildArchipelago() {
 	// Two-way same-scene portal pairs:
 	// 1) Heltborg's summit roof arch ↔ L2 Aqueduct north overlook (closes the grand loop)
 	// 2) L7 Orchard east garden ↔ L9 High Bastion north gallery (cross-bay elevation leap)
+	// 3) The statue room's porch, behind its door ↔ the forecourt at Heltborg's foot
 	const portals = [
 		{
 			name: 'summit-loop',
@@ -635,6 +639,7 @@ export function buildArchipelago() {
 			a: { at: { x: -15.5, y: -1.8, z: 57 }, yaw: -Math.PI / 2, label: 'High Bastion' },
 			b: { at: { x: 51.5, y: 5.4, z: 42.2 }, yaw: 0, label: 'Orchard' },
 		},
+		statuePortal(islands.find((i) => i.level === 2).offset),
 	]
 
 	// The one island open to the editor so far: Potter's Yard, where the walk begins. Its deck is

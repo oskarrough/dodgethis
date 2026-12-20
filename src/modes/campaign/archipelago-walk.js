@@ -16,6 +16,8 @@ import { snapperFigure } from './creatures/snapper-figure.js'
 import { snapperPose } from './creatures/snapper.js'
 import { levelEncounter } from './level.js'
 import { littleBell } from './creatures/little-bell.js'
+import { stoneFollower } from './creatures/stone-follower.js'
+import { statueRoom } from './courts/statue-room.js'
 import { clayPalette } from './courts/light.js'
 import { createHud } from './hud.js'
 import { createSimulation, pufferPose, walkers } from './sim.js'
@@ -223,6 +225,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const currents = createAqueductCurrent(archipelago, T.ballRadius)
 	const toll = bellCall(archipelago.islands.find((island) => island.level === 2).offset)
 	const bell = littleBell(walk, archipelago, run.signal)
+	const statue = stoneFollower(
+		walk,
+		archipelago.islands.find((island) => island.level === 2).offset,
+		statueRoom,
+		architecture.stonework,
+	)
+	architecture.stonework.push(statue.solid)
 
 	const palette = { ...clayPalette, glow: mesa.glow }
 	app.audio.setMusicScene('lobby')
@@ -234,6 +243,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			closeEditor?.()
 			if (document.pointerLockElement === canvas) document.exitPointerLock()
 			play.dispose()
+			statue.dispose()
 			for (const { figure } of starts) figure.dispose()
 			walk.removeFromParent()
 			portals.dispose()
@@ -297,6 +307,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				fallY,
 				currents,
 				devices,
+				weights: () => [statue.weight()],
 				spawn: { x: spawn.x, y: spawn.y, z: spawn.z, pitch: spawn.pitch },
 				boxes: [],
 				jars: [],
@@ -324,6 +335,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let flying = false // Debug: the lens leaves the player's eyes; the player waits where it began.
 	let lockedAtTakeoff = false
 	let rightHeld = false
+	// A challenge beckons first, then wakes the fight once the fingers have plainly hooked.
+	let challenging = null
+	const challengeBeat = 0.6
 	let yaw = spawn.yaw
 	let pitch = spawn.pitch
 	let walked = 0
@@ -380,6 +394,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 		rig.resetToPov()
 		rightHeld = false
+		challenging = null
+		statue.reset()
 		sim = makeSim()
 		settle(spawn)
 		app.intents.drain('local')
@@ -405,6 +421,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 	function cancelBeckon() {
 		rightHeld = false
+		challenging = null
 		play.hand.beckon(false)
 	}
 
@@ -518,8 +535,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		resume()
 	}
 
+	function challenge(start) {
+		if (challenging) return
+		rightHeld = false
+		play.hand.beckon()
+		challenging = { start, left: challengeBeat }
+	}
+
 	function throwBall() {
-		if (!active || flying || rig.detached || closeEditor) return
+		if (!active || flying || rig.detached || closeEditor || challenging) return
 		rightHeld = false
 		sim.player.yaw = yaw
 		sim.player.pitch = pitch
@@ -531,6 +555,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (closeEditor) return
 		if (!active && e.button === 0) return confirmCard(true)
 		if (rig.detached || flying) return
+		if (e.button === 2 && active) {
+			const start = nearbyStart()
+			if (start) return challenge(start)
+		}
 		if (e.button === 2 && active && locked()) {
 			rightHeld = true
 			play.hand.beckon()
@@ -573,7 +601,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (!active) confirmCard(false)
 			else {
 				const start = nearbyStart()
-				if (start) wake(start)
+				if (start) challenge(start)
 			}
 		} else if (e.code === 'KeyC') {
 			throwBall()
@@ -680,7 +708,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (active && !flying && !closeEditor) stepWalk(dt)
 		hud.setEdit(onIsland() && !flying && !closeEditor)
 		const nearby = nearbyStart()
-		hud.invite(nearby && `Play level ${nearby.island.level}${nearby.cleared ? ' again' : ''}`)
+		if (challenging && nearby !== challenging.start) challenging = null
+		hud.invite(nearby && !challenging && 'Challenge')
 		// A resting creature is an invitation, not an obstacle on the path through the yard.
 		for (const { figure, at, scale, cleared } of starts) {
 			const distance = Math.hypot(sim.player.x - at.x, sim.player.z - at.z)
@@ -720,9 +749,17 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 		play.hand.rig.visible = active && !flying && camera.showHand
 		if (play.hand.rig.visible) play.stepLiveHand(slice, camera, dt, rightHeld)
+		if (challenging && (challenging.left -= dt) <= 0) return wake(challenging.start)
 		if (active) water(camera)
 		if (active && !flying && !closeEditor) toll(camera, dt, !!sim.deviceState().targets[0])
 		bell(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
+		statue.step(
+			active && !flying && !closeEditor ? dt : 0,
+			sim.player,
+			camera,
+			app.camera.view.aspect,
+			sim.deviceSolids,
+		)
 		hud.update({
 			completed: null,
 			cameraDragging: rig.dragging,

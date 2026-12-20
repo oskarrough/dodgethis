@@ -54,7 +54,11 @@ export function buildBellStair(world) {
 	box(stone, 5.15, 5.55, -3.74, -3.26, 0, wallTop)
 	// The east wall hangs from the face. The west and back walls open at their corner, low down, onto
 	// the tower's fall and the bay beyond it.
-	box(stone, 5.15, 5.5, -7.55, -3.74, base, wallTop)
+	// A doorway east from the head of the stair into the statue room (statue-room.js).
+	box(stone, 5.15, 5.5, -7.55, -7, base, wallTop)
+	box(stone, 5.15, 5.5, -7, -5.4, base, 0)
+	box(stone, 5.15, 5.5, -7, -5.4, doorTop, wallTop)
+	box(stone, 5.15, 5.5, -5.4, -3.74, base, wallTop)
 	box(stone, 0, 0.35, -5.9, -3.74, base, wallTop)
 	box(stone, 0, 0.35, -7.55, -5.9, base, sill)
 	box(stone, 0, 0.35, -7.55, -5.9, -0.3, wallTop)
