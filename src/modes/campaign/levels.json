@@ -161,39 +161,19 @@
 		"title": "8",
 		"seed": 394,
 		"spawn": { "x": -6, "z": -13.5 },
-		"jars": [{ "preset": "big", "x": -6, "z": -18, "fireAt": 0.15 }],
+		"jars": [
+			{ "preset": "big", "x": -11, "z": -17, "fireAt": 0.3 },
+			{ "preset": "tall", "x": -4, "z": -23.5, "fireAt": 1.2 }
+		],
 		"boxes": [
 			{ "id": "north", "x": -6, "z": -26.25, "halfX": 10.5, "halfZ": 0.25, "height": 4 },
 			{ "id": "south", "x": -6, "z": -12.25, "halfX": 10.5, "halfZ": 0.25, "height": 4 },
 			{ "id": "west", "x": -16.25, "z": -19.25, "halfX": 0.25, "halfZ": 6.75, "height": 4 },
 			{ "id": "east", "x": 4.25, "z": -19.25, "halfX": 0.25, "halfZ": 6.75, "height": 4 },
-			{ "id": "pier", "x": -6, "z": -22.75, "halfX": 1, "halfZ": 3.25, "height": 4 },
-			{ "id": "left", "x": -12.5, "z": -16, "halfX": 3.5, "halfZ": 0.5, "height": 2.5 },
-			{ "id": "right", "x": 0.5, "z": -16, "halfX": 3.5, "halfZ": 0.5, "height": 2.5 }
-		],
-		"zones": [
-			{
-				"x": -11.5,
-				"z": -22,
-				"r": 1.5,
-				"preset": "tall",
-				"firstAt": 0,
-				"shotDelay": 0.65,
-				"interval": 0.3,
-				"count": 2,
-				"waitForDefeat": true
-			},
-			{
-				"x": -0.5,
-				"z": -22,
-				"r": 1.5,
-				"preset": "small",
-				"firstAt": 0.4,
-				"shotDelay": 0.65,
-				"interval": 2,
-				"count": 3,
-				"waitForDefeat": false
-			}
+			{ "id": "pier", "x": -6, "z": -25.375, "halfX": 1, "halfZ": 0.625, "height": 4 },
+			{ "id": "well-west", "x": -9.25, "z": -23.75, "halfX": 0.25, "halfZ": 2.25, "height": 2.5 },
+			{ "id": "well-east", "x": -2.75, "z": -23.75, "halfX": 0.25, "halfZ": 2.25, "height": 2.5 },
+			{ "id": "parapet", "x": -6, "z": -21.75, "halfX": 3.5, "halfZ": 0.25, "height": 1.5 }
 		]
 	},
 	{
