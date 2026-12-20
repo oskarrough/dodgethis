@@ -19,6 +19,7 @@ import { levelEncounter } from './level.js'
 import { rememberWorld, worldMemory } from './progress.js'
 import { littleBell } from './creatures/little-bell.js'
 import { stoneFollower } from './creatures/stone-follower.js'
+import { roscaFigure } from './creatures/rosca.js'
 import { statueRoom } from './courts/statue-room.js'
 import { sluiceCage } from './courts/upper-courts.js'
 import { clayPalette } from './courts/light.js'
@@ -342,6 +343,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		architecture.stonework,
 	)
 	architecture.stonework.push(statue.solid)
+	const rosca = roscaFigure(walk, archipelago, run.signal)
+	architecture.stonework.push(rosca.solid)
 
 	const palette = { ...clayPalette, glow: mesa.glow }
 	app.audio.setMusicScene('lobby')
@@ -1055,6 +1058,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (active) water(camera)
 		if (active && !flying && !closeEditor) toll(camera, dt, !!sim.deviceState().targets[bellTarget])
 		bell(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
+		rosca(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		captive(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		if (sim.deviceState().plates[cagePlate] && captive.release() && !preview)
 			try {
