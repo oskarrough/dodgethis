@@ -34,6 +34,7 @@ export const SONGS = {
 	altamesa: 'altamesa',
 	overthrow: 'overthrow',
 	flagfall: 'flagfall',
+	'close-shave': 'close-shave',
 }
 const SONG_LEVEL = 0.22 // the jukebox mixes hot; this sits it under the effects
 const ROOTS = [48, 53, 57, 55]

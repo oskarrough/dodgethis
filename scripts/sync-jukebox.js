@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const from = process.env.JUKEBOX ?? join(root, '../jukebox')
 const CODE = ['score.js', 'synth.js', 'player.js', 'effects.js']
 // The scenes in src/core/music.js that play these, by file name in the jukebox's music/.
-export const SONGS = ['dodgethis-theme', 'altamesa', 'overthrow', 'flagfall']
+export const SONGS = ['dodgethis-theme', 'altamesa', 'overthrow', 'flagfall', 'close-shave']
 
 const code = join(root, 'src/core/jukebox')
 const music = join(root, 'public/music')
