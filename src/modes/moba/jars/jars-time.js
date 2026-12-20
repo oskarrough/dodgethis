@@ -1,4 +1,5 @@
 import { tune } from '../../../core/tune.js'
+import { walkerLists } from './jars-sim.js'
 import T from './jars-tune.js'
 
 // First-class time for the jar court: one bounded, event-pinned timeline that drives live marks,
@@ -583,8 +584,7 @@ export function createJarTimeline({ seed = 1, tower = null, zonesCount = 0 } = {
 			held,
 			zones,
 			jars,
-			herons: actors(a.herons, b.herons),
-			snappers: actors(a.snappers, b.snappers),
+			...walkerLists((list) => actors(a[list], b[list])),
 			balls,
 			hand: interpolateHand(a.hand, b.hand, k),
 			knock: knockAt(t, liveKnock),

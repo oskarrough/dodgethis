@@ -18,13 +18,12 @@ const kinds = {
 	big: { name: 'Big', label: 'Big jar', list: 'jars', tool: 'both', fresh: jar('big') },
 	tall: { name: 'Tall', label: 'Tall jar', list: 'jars', tool: 'both', fresh: jar('tall') },
 	small: { name: 'Puffer', list: 'jars', tool: 'both', fresh: jar('small') },
+	...walkers,
 	snapper: {
-		name: 'Snapper',
-		list: 'snappers',
+		...walkers.snapper,
 		tool: 'mesa',
 		fresh: () => ({ preset: 'snapper' }),
 	},
-	heron: { name: 'Heron' }, // Only arrives from zones.
 	wall: {
 		name: 'Wall',
 		list: 'boxes',
@@ -255,6 +254,8 @@ function stamp(kind) {
 		return `<circle r=".69" fill="var(--ui-cream)"/><path fill="#73a999" d="M-.55.22L-.53-.26 0-.53 .56-.25 .55.2 0 .51Z"/><path d="M-.29-.75L0-1.11 .29-.75Z"/><path fill="#d37d57" d="M.3.16L.64-.24 .92-.16 .98.33 .69.61Z"/>`
 	if (kind === 'snapper')
 		return `<path fill="#86ab58" d="M0-.7Q-.95-1.25 0-.98Q.8-1.19 0-.7Z"/><circle r=".92" fill="#ed662d"/><path fill="var(--ui-cream)" d="M-.86-.19Q0-.42.86-.19Q.79 1.15-.68.48Z"/><path fill="none" d="M-.8.1H.8M-.4-.26V.57M0-.3V.63M.4-.26V.55M-.56-.56L-.16-.45M.56-.56L.16-.45"/>`
+	if (walkers[kind])
+		return `<circle r="1" fill="var(--ui-cream)"><title>${kinds[kind].name}</title></circle>`
 	if (kind === 'small')
 		return `<g transform="scale(.05)" stroke-linejoin="round" stroke-width="2.2">
 			<path fill="#ef914c" d="M-12 0Q-26-10-21 7L-14 9M12 0Q26-10 21 7L14 9"/>
@@ -627,17 +628,20 @@ export function openJarEditor({
 			if (!visible(p) || (ghost && !tool && p === selected)) return ''
 			let at = p
 			if (!moving && p.fireAt !== undefined) at = frame.jars[i - 1]
-			if (!moving && !p.r && p.preset === 'snapper') at = frame.snappers[draft.snappers.indexOf(p)]
+			if (!moving && !p.r && walkers[p.preset]) {
+				const { list } = walkers[p.preset]
+				at = frame[list][draft[list].indexOf(p)]
+			}
 			if (at.alive === false) return ''
 			return marker(p, i, at, p === selected)
 		}
 		const birds = (moving ? frames[0] : frame).herons
-		const spawned = [
-			...frame.jars.slice(draft.jars.length),
-			...(frame.snappers
-				?.slice(draft.snappers?.length ?? 0)
-				.map((s) => ({ ...s, preset: 'snapper' })) ?? []),
-		]
+		const spawned = frame.jars.slice(draft.jars.length)
+		for (const [preset, { list }] of Object.entries(walkers)) {
+			if (preset === 'heron' || !frame[list]) continue // The patrol shows the birds' bearing.
+			for (const actor of frame[list].slice(draft[list]?.length ?? 0))
+				spawned.push({ ...actor, preset })
+		}
 		const patrol =
 			birds && floor === 0
 				? `<g pointer-events="none" stroke="currentColor" stroke-width=".07">

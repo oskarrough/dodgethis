@@ -52,9 +52,21 @@ export function pufferPose(windup) {
 // Only these enemies need a continuous walk at ground level. Allow room for
 // the highest point of a hop or a raised head, even under an arch.
 export const walkers = {
-	snapper: { r: snapperRadius, height: snapperHeight },
-	heron: { r: 0.69, height: 3.2 },
+	snapper: { name: 'Snapper', list: 'snappers', r: snapperRadius, height: snapperHeight },
+	heron: { name: 'Heron', list: 'herons', r: 0.69, height: 3.2 },
 }
+
+// Keep the named lists in frame order, independent of the editor palette.
+const walkerTypes = Object.keys(walkers).sort()
+export function walkerLists(read) {
+	const lists = {}
+	for (const preset of walkerTypes) {
+		const { list } = walkers[preset]
+		lists[list] = read(list, preset)
+	}
+	return lists
+}
+
 const full = pufferPose(-0.001)
 const clearance = (spec) => (spec.id === 'puffer' ? full.center + full.radius : spec.mouth)
 export const footprint = (spec) => (spec.id === 'puffer' ? full.radius : T.jarRadius * spec.scale)
@@ -142,10 +154,13 @@ export function previewEncounter(draft, obstacles, onFloor) {
 			frames.push({
 				t: sim.t,
 				arrivals,
-				snappers: sim.snappers?.map(({ x, z, downAt }) => ({ x, z, alive: downAt === null })),
-				herons: sim.herons
-					?.filter((b) => b.enterAt <= sim.t && b.downAt === null)
-					.map(({ x, y, z, yaw }) => ({ x, y, z, yaw })),
+				...walkerLists((list, preset) => {
+					if (preset === 'heron')
+						return sim[list]
+							?.filter((b) => b.enterAt <= sim.t && b.downAt === null)
+							.map(({ x, y, z, yaw }) => ({ x, y, z, yaw }))
+					return sim[list]?.map(({ x, z, downAt }) => ({ x, z, alive: downAt === null }))
+				}),
 				jars: sim.jars.map(({ x, base, z, alive, preset, zoneIndex }) => ({
 					x,
 					y: base,
@@ -252,15 +267,28 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 				})
 			: null
 	const snappers = pack?.snappers
-	// Walking enemy groups with their walker sizes. A reserve heron still to enter
-	// counts as standing for the win but has no body to meet yet.
-	const foes = [
-		[walkers.snapper, snappers],
-		[walkers.heron, herons],
-	].filter(([, actors]) => actors)
+	// Zones and stationary practice targets join the same lists as the opening cast.
+	const groups = {
+		snapper: pack,
+		heron: {
+			herons,
+			add({ x, z }) {
+				const bird = createHeron(x, z, herons.length * 2.35, null, sim.t)
+				bird.yaw = Math.atan2(player.x - x, player.z - z)
+				herons.push(bird)
+				return bird
+			},
+		},
+	}
+	const cast = walkerLists((list, preset) => groups[preset]?.[list])
+	const sim = { t: 0, player, jars, ...cast, balls, facts, over: null }
+	const copyWalkers = () => walkerLists((list) => copy(cast[list]))
+	const foes = Object.values(walkers)
+		.map((walker) => [walker, cast[walker.list]])
+		.filter(([, actors]) => actors)
+	// A reserve heron counts as standing for the win but has no body to meet yet.
 	const standing = (foe) => foe.downAt === null
 	const present = (foe) => standing(foe) && (foe.enterAt ?? 0) <= sim.t
-	const sim = { t: 0, player, jars, herons, snappers, balls, facts, over: null }
 
 	function windupAt(jar) {
 		// Silent practice repeats the same vulnerable window without a spit.
@@ -866,16 +894,13 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 	function spawn({ preset, x, y = 0, z, shotDelay = T.zoneShotDelay }, zoneIndex) {
 		const readyAt = sim.t + shotDelay
 		let actor
-		if (preset === 'heron') {
-			actor = createHeron(x, z, herons.length * 2.35, null, sim.t)
-			actor.yaw = Math.atan2(player.x - x, player.z - z)
-			herons.push(actor)
-		} else if (preset === 'snapper') actor = pack.add({ x, z })
-		else {
+		if (walkers[preset]) {
+			actor = groups[preset].add({ x, z })
+			actor.readyAt = readyAt
+		} else {
 			actor = makeJar({ preset, x, y, z, fireAt: readyAt }, jars.length)
 			jars.push(actor)
 		}
-		if (walkers[preset]) actor.readyAt = readyAt
 		if (range) return
 		actor.zoneIndex = zoneIndex
 		fact('arrive', { zoneIndex, jar: actor.index, x, y, z })
@@ -1402,8 +1427,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 	sim.frame = () => ({
 		t: sim.t,
 		p: [player.x, player.y, player.z, player.yaw, player.pitch],
-		herons: copy(herons),
-		snappers: copy(snappers),
+		...copyWalkers(),
 		held: player.held,
 		zones: zones.map((zone) => zone.next),
 		balls: balls
@@ -1484,8 +1508,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		closing: closing ? { ballId: closing.ball.id, until: closing.until } : null,
 		track: { ...track },
 		player: { ...player },
-		herons: copy(herons),
-		snappers: copy(snappers),
+		...copyWalkers(),
 		zones: zones.map((zone) => ({
 			next: zone.next,
 			remaining: zone.remaining,
@@ -1504,8 +1527,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		random.restore(snap.rng)
 		Object.assign(track, snap.track)
 		Object.assign(player, snap.player)
-		herons?.splice(0, herons.length, ...copy(snap.herons))
-		snappers?.splice(0, snappers.length, ...copy(snap.snappers))
+		for (const [{ list }, actors] of foes) actors.splice(0, actors.length, ...copy(snap[list]))
 		for (let i = 0; i < zones.length; i++) {
 			zones[i].next = snap.zones[i].next
 			zones[i].remaining = snap.zones[i].remaining
