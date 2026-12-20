@@ -14,6 +14,18 @@ Give the player another chance to enjoy the trick before you put a twist on it. 
 
 A long court can carry several such turns. When a fight feels like a sudden leap, look for the lesson we skipped before shortening the fight. By the time the flock comes down Heltborg's causeway under fire from the balcony, the player should know what happens when one Heron misses.
 
+## The family resemblance
+
+_If I put Tinaja in Botijo’s place, would the player have to change a single step?_
+
+Try the exchange in your head. A different whistle may tell me which jar spat at me, but if the same sidestep saves me from both, I need never listen. Give me a reason to be glad I recognised the whistle.
+
+## The price of a glance
+
+_What would I like to know so badly that I’d let that ball come a little closer?_
+
+A ball hangs just beyond the reach of your glove. Somewhere behind you a Snapper rattles. You can turn to look, but [while you turn](src/modes/moba/jars/jars.js) the ball travels. Try putting the Snapper at the edge of the player’s sight instead. A few paces along the parapet can change the price of a glance.
+
 ## The creature and the court
 
 _What can this creature do for me that I can't do for myself? Which of its habits have we mistaken for a law of nature?_
@@ -26,19 +38,21 @@ Suppose we want the player to catch one Puffer's shot and throw it into the next
 
 _Where will I be looking when the wonderful thing happens? If I take away this wall, what decision disappears with it?_
 
-Stand in Kappa's place. If a Heron has just driven its bill into the paving, the player is probably looking down. Put Tinaja on a balcony directly overhead and her first throw may come as a nasty surprise. Could the arch behind the bird frame her instead, so that as the Heron draws itself upright, your eye travels up with it and finds her there?
+If a Heron has just driven its bill into the paving, the player is probably looking down. Put Tinaja on a balcony directly overhead and her first throw may come as a nasty surprise. Could the arch behind the bird frame her instead, so that as the Heron draws itself upright, your eye travels up with it and finds her there?
 
 ## The second attempt
 
 _What would I do differently if I could go back just one second? What did the court show me that gave me that idea?_
 
-On most courts, a first death is welcome if the player is already eager to try something specific. The replay should reveal the clue they missed, and the clue must have been visible or audible in time to act. A player who spots it on the first attempt deserves the win.
+On most courts, a first death is welcome if the player is already eager to try something specific. The replay can show you what hit you. The warning must be visible or audible while you can still do something about it. A player who spots it on the first attempt deserves the win.
 
 ## The winning replay
 
 _Where would I pause my own replay and say, “Hang on. I could have done both at once”?_
 
 Leave a quicker way through. A cautious player can wait behind a pier for each throw. A bold one might catch the first ball on the run and break the next jar before it spits. Watch for stretches where even a perfect run must wait for the next arrival. The best invitation to beat your time is spotting a chance you missed in your own winning replay.
+
+Watch the run once for the player who planned it and once for the friend who missed the planning. Can the friend see that you meant to make the Snapper hit the wall, or does it look as though you got away with it?
 
 ## The playtest
 

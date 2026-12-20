@@ -106,13 +106,9 @@ export function jarCourtSimInput(draft, ceramic, range) {
 
 // Horizontal exit frame at the destination spawn so floors meet flush and crossing stays level.
 export function jarCourtDestination(court, radius) {
-	const { spawn, jars } = court.encounter
+	const { spawn } = court.encounter
 	const exit = new THREE.Vector3(spawn.x, (spawn.y ?? 0) + radius, spawn.z)
-	const normal = new THREE.Vector3(0, 0, 1)
-	// The aqueduct's two jars flank an empty channel; look down the left walk.
-	if (court.level === 2 && jars.length)
-		normal.set(spawn.x - jars[0].x, 0, spawn.z - jars[0].z).normalize()
-	return { exit, normal }
+	return { exit, normal: new THREE.Vector3(0, 0, 1) }
 }
 
 // Build a complete court (terrain, view, opening sim at t = 0) once so it can be previewed through

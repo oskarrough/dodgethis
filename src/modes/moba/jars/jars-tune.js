@@ -76,8 +76,8 @@ export default {
 			[0.3, 2.46],
 		],
 	},
-	// Separate east-west paths between the pillars. The signed stride runs from home to
-	// the first end of the path; subsequent hops cross the whole path in the same time.
+	// Tinaja wanders between throws. Botijo leaps clear of the return once per spit.
+	// The signed stride runs from home to the first end, then hops cross the whole path.
 	jars: [
 		{
 			preset: 'big',
@@ -87,7 +87,7 @@ export default {
 			scale: bigScale,
 			mouth: 1.95 * bigScale,
 			loft: [1, 0.32, 0.88], // gravity per throw as a share of normal: 1 lobs, low drives flat
-			step: { stride: -2, lift: 0.24, time: 0.88, rest: 0.38, first: 0.38 },
+			step: { stride: -2, lift: 0.24, time: 0.88, rest: 0.38 },
 		},
 		{
 			preset: 'tall',
@@ -97,7 +97,7 @@ export default {
 			scale: tallScale,
 			mouth: 2.45 * tallScale,
 			loft: [0.16, 0.24, 0.86],
-			step: { stride: -2.2, lift: 0.38, time: 0.72, rest: 0.29, first: 0.05 },
+			step: { stride: -2.7, lift: 0.85, time: 0.48, afterSpit: 0.04 },
 		},
 		{
 			preset: 'small',

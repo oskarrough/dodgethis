@@ -827,14 +827,15 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 		jar.y = y
 		if (sim.t >= hop.at + jar.step.time) {
 			jar.stride *= -1
-			planHop(jar, sim.t + jar.step.rest)
+			if (jar.step.rest != null) planHop(jar, sim.t + jar.step.rest)
+			else jar.hop = null
 		}
 	}
 
 	function release(jar) {
 		jar.windup = 0
 		throwFrom(jar)
-		if (jar.step) planHop(jar, sim.t + jar.step.rest)
+		if (jar.step) planHop(jar, sim.t + (jar.step.afterSpit ?? jar.step.rest))
 		else jar.released = sim.t
 	}
 
@@ -869,7 +870,7 @@ export function createJarSim(encounter, stonework, onFloor, { previewWaves = fal
 	// at the mouth, in the first frame of play, the editor and the replay alike.
 	for (const jar of jars) {
 		if (jar.next < 0) startWindup(jar, jars.length)
-		else if (jar.step) planHop(jar, jar.step.first)
+		else if (jar.step?.rest != null) planHop(jar, jar.step.rest)
 	}
 
 	function clearArrival(p, height) {
