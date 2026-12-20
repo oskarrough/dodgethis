@@ -9,7 +9,7 @@ History belongs in version control and compatibility code, not in the vocabulary
 - `bun run where <word>` searches the [feature map](docs/feature-map.md). Use `ast-grep outline` or `grep -n` on big files, never `cat`.
 - Consult [build rules](docs/build-rules.md), [routes and previews](docs/verify.md), [MOBA design](docs/moba.md) or [roadmap](docs/roadmap.md) as needed. Use the matching skill: [map](.agents/skills/map/SKILL.md), [hero](.agents/skills/hero/SKILL.md), [ability feel](.agents/skills/ability-feel/SKILL.md).
 - Read [Game design](game-design.md) before designing, tuning or playtesting campaign levels, creatures or movement. Call them levels, not courts.
-- Read [World](docs/world.md) before drawing, writing, naming or composing. Use the [art skill](.agents/skills/art/SKILL.md) for every image. Keep private references out of the repo. Never ship generated concepts without Oskar's review. Make music in [Jukebox](https://jukebox.0sk.ar); never build music tools here.
+- Read [World](docs/world.md) before drawing, writing, naming or composing. Use the [art skill](.agents/skills/art/SKILL.md) for every image. Keep private references out of the repo. Never ship generated concepts without Oskar's review. Make music in [Jukebox](https://jukebox.0sk.ar); never build music tools here. For sound effects, read [Sound](docs/sound.md) and audition the library or generate new ones with ElevenLabs in Studio → Sound.
 
 ## Shared checkout
 
@@ -24,6 +24,7 @@ History belongs in version control and compatibility code, not in the vocabulary
 
 - No new unit tests. Iterate with `bun test <file>`. Run `bun run collect-mods` after adding or removing a mod folder, `bun run check` often and `bun run test` before every push.
 - When asked or when Oskar must judge a look or feel, send one screenshot, clip or number directly in the thread. Save screenshots under the current checkout's ignored `runs/screenshots/`, never `/tmp`, and embed them inline with `![](absolute-path)`, even in handoffs, never as a bare path. Publish a [review page](docs/verify.md#review-pages) only if he wants one to keep or share.
+- Oskar playtests. Give him a playable link for tuning, not a one-off simulation or test harness. If a small change is hard to make or check, stop and explain what got in the way before building around it.
 
 ## Voice
 

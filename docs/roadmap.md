@@ -1,47 +1,33 @@
 # Roadmap
 
-The big picture, one line per idea. Details live in the docs each line links to. The orchestrator keeps this current: lines move from Later to Now and leave when done.
+DodgeThis is a first-person playground high above the clouds. A ball hangs a hand’s breadth from your nose. You have all afternoon to decide what to do about it. One step spends a little of that time.
 
-## Where it's going
+Read [Game design](../game-design.md) before laying out a level and [World](world.md) before giving the place a name or a face. Home and the campaign set the [look](look.md). Dodgeball and the MOBA still have their own doors under Other games.
 
-Oskar, 2026-10-10: "the game is fast, snappy and fun and rewards mechanics ala super smash bro melee, heroes of the storm, wow etc. easy to start, hard to master. quick to play. fun vs bots, fun in multiplayer"
+## The first walk
 
-And: "the game feels alive, in sackboy the menu IS the game. i love that."
+> the game feels alive, in sackboy the menu IS the game. i love that.
 
-Under Other games, a small, toy-like hero brawler that grew out of dodgeball, set in the world over the fence ([world.md](world.md)). It's played solo against bots for weeks, then with friends, and then put out in public.
+Oskar’s idea for the menu goes a long way here. Let the player choose the next level by walking towards something that caught their eye.
 
-## Now
+Try an archipelago of eleven levels. For the first walk, join levels 1, 2 and 3 to Heltborg. The distant aqueduct you see from level 1 should be the very one you walk across. Keep the numbered campaign intact. Leave the inhabitants asleep and the gates open. Let us see Heltborg from the first island, lose sight of it in an alley and find it again from a rooftop. Give us a fork in the path and a shortcut home. Save the portals for the long crossings.
 
-- Flagfall: Dunk (knock heroes into the sea) and lanes that meet.
-- Dungeon ([dungeon.md](dungeon.md)): Altamesa's seven encounters for one to five heroes, solo or with friends and optional bots; next, what the dial scales and what remembers you. Proved fun (Oskar, 2026-10-20: "visual impact made all the difference").
-- Abilities, heroes and units are declared data ([schema design](../reviews/schema-design/)): every tune number has a unit, effects, areas, ground fields, shots and triggers are declarations, the Tuner pins any value (`?knobs=`). New abilities are data first, as Lob and Rally ring are.
-- Make the agent harness faster: feature map, [verify.md](verify.md), ast-grep.
+Stop there. Let Oskar walk it. Where did he go without being told? Where did he wish he could go instead?
 
-### Agent todo
+## The inhabitants
 
-- [ ] Check whether restarts stutter while the three big textures reload.
-- [ ] Still unproven online: a hidden guest tab catching up, and play over a real network.
-- [x] Keep a headless two-peer check (`bun run online:check`): host and guest sims, snapshots through JSON, rejected snapshots and dropped facts counted.
+Keep the time we have and the ball we have. Some levels need no enemies. Try a pressure plate, a lever or a shutter that yields to a well-aimed throw. Give each a rule we can use again somewhere else.
 
-## Next
+Suppose a chair scuttles under the table whenever a ball whistles past. Now put a pressure plate under the table. The chair need know nothing about the door.
 
-- Balance from the farm once bots play every kit properly; Kappa tuning.
-- Online MOBA through the existing rooms, then the lobby's online seats.
-- More heroes: eight are built, ten at most.
-- Juice and sound everywhere.
-- The world shows up in the art: Overthrow's day isles over cloud, Flagfall's night garden, keeps ([look.md](look.md)).
+A plate responds to weight, a lever remembers its position, a target feels a blow and a socket holds a ball. Try connecting them to doors, moving platforms, deflectors, launchers and portals. Would a Snapper’s weight do? Would a shot from a Tinaja do? Favour yes.
+
+Stand on a plate to open a portal. Can you throw a ball through it to hit the switch that keeps it open when you step off?
+
+Build such encounters from pieces we can move about in the editor. If a throw we never planned for solves the puzzle, watch the replay before deciding it’s a bug.
 
 ## Later
 
-- A league: make a team, climb, see who gets rank 1.
-- Guest-side prediction, once guest latency actually bites.
-- The camera tilts out to the horizon when a core dies.
-- Talents, once the kits settle and the farm can measure them.
-- 5v5.
-
-## Shelved
-
-- Ultimate abilities: Oskar doesn't want them.
-- Mounts: movement abilities (dashes, sprints) do that job.
-
-- Highlight clips from replays.
+- Try balls that fly straight and fast, ricochet or float when we find a puzzle the ordinary ball cannot give us.
+- In co-op, a friend could call a pass, then step onto a plate while the ball flies to the spot they just left. Or strike the ball in flight to send it on faster. Give two players a trick neither can do alone. Explore the existing multiplayer work first. Whose footsteps advance time?
+- Let players share a level they’ve beaten, with their own replay tucked away as a hint.
