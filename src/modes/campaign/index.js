@@ -37,7 +37,43 @@ function approach({ spawn, boxes }, obstacles, architecture, onFloor, sweepObsta
 	}
 }
 
-export function campaignMode(app, prepareMesa) {
+// The editor draws its own plan. Paint its still backdrop once the mesa's pictures
+// arrive, without holding up the controls or redrawing all the scenery on every frame.
+function stillBackdrop(scope, canvas) {
+	let dirty = true
+	let loading = false
+	const repaint = () => {
+		dirty = true
+	}
+	const size = new MutationObserver(repaint)
+	size.observe(canvas, { attributeFilter: ['width', 'height'] })
+	canvas.addEventListener('webglcontextrestored', repaint, { signal: scope.signal })
+	const loader = THREE.DefaultLoadingManager
+	const { onStart, onLoad } = loader
+	const start = (...args) => {
+		loading = true
+		onStart?.call(loader, ...args)
+	}
+	const loaded = () => {
+		loading = false
+		repaint()
+		onLoad?.call(loader)
+	}
+	loader.onStart = start
+	loader.onLoad = loaded
+	scope.renderDemand(() => {
+		if (loading || !dirty) return false
+		dirty = false
+		return true
+	})
+	return () => {
+		size.disconnect()
+		if (loader.onStart === start) loader.onStart = onStart
+		if (loader.onLoad === loaded) loader.onLoad = onLoad
+	}
+}
+
+export function campaignMode(app, prepareMesa, mountEditorNav) {
 	app.modes.define('campaign', {
 		scheme: 'direct',
 		start(run, { options }) {
@@ -52,6 +88,8 @@ export function campaignMode(app, prepareMesa) {
 			// Old tower links can reopen their own edits without replacing the other draft.
 			let draftKey = level ? requested : 0
 			const range = params.has('range')
+			const fromStudio = params.get('from') === 'studio'
+			const toLevels = () => location.assign('/studio/levels/')
 			function toggleRange() {
 				// Use a fresh run in both directions: targets, marks and the held ball all belong to it.
 				const url = new URL(location.href)
@@ -94,6 +132,9 @@ export function campaignMode(app, prepareMesa) {
 				activeLevel?.dispose()
 				mountLevel(next)
 			}
+			const openingEditor = !range && (options.editor || params.has('editor'))
+			const resumeDrawing =
+				fromStudio && openingEditor ? run.use((scope) => stillBackdrop(scope, canvas)) : null
 			loadLevel(options.draft)
 			let encounter, camera
 			let closeEditor = null
@@ -148,7 +189,7 @@ export function campaignMode(app, prepareMesa) {
 				closePortal(layout)
 				sim = preparedSim ?? createSimulation(forSim(layout), obstacles, onFloor, navigation)
 				if (layout !== encounter) {
-					if (level && !range) rememberLevel(level)
+					if (level && !range && !fromStudio) rememberLevel(level)
 					encounter = layout
 					if (!preparedSim) view.setLayout(layout)
 				}
@@ -334,7 +375,7 @@ export function campaignMode(app, prepareMesa) {
 				mountLevel(prepared)
 				draftKey = level
 				encounter = activeLevel.encounter
-				if (level && !range) rememberLevel(level)
+				if (level && !range && !fromStudio) rememberLevel(level)
 				sim = activeLevel.sim
 				applyArrival(sim, encounter, architecture, obstacles, onFloor, arrival)
 				phase = 'play'
@@ -365,7 +406,9 @@ export function campaignMode(app, prepareMesa) {
 				hud.hide(true)
 				closeEditor = openEditor({
 					bounds: navigation.bounds,
-					onHome,
+					onBack: fromStudio ? toLevels : onHome,
+					mountNav: fromStudio ? mountEditorNav : null,
+					onSwitch: (level) => app.modes.start('campaign', { options: { level, editor: true } }),
 					level,
 					draftKey,
 					encounter,
@@ -377,6 +420,7 @@ export function campaignMode(app, prepareMesa) {
 						return previewEncounter(forSim(draft), world.obstacles, world.onFloor, navigation)
 					},
 					onPlay(edited, paused = false) {
+						resumeDrawing?.()
 						closeEditor()
 						closeEditor = null
 						hud.hide(false)
@@ -393,11 +437,8 @@ export function campaignMode(app, prepareMesa) {
 				})
 			}
 			run.intents.suspend(() => !!closeEditor || !active)
-			// Only the standalone Editor opens from Home. E and the pencil always return to court.
-			// Opened from Studio's Levels tab, the editor's back arrow returns to Studio.
-			const toStudio = () => location.assign('/?mode=jars&studio')
-			if (params.has('editor'))
-				edit(level ? null : params.get('from') === 'studio' ? toStudio : back)
+			// The standalone Freeplay editor link returns to Home.
+			if (openingEditor) edit(level ? null : back)
 			function act() {
 				if (closeEditor || portal) return
 				if (phase === 'replay') return skip()
@@ -871,7 +912,8 @@ export function campaignMode(app, prepareMesa) {
 				) {
 					const time = `${(sim.endedAt ?? sim.t).toFixed(1)} s`
 					title = sim.over === 'won' ? `Cleared · ${time}` : time
-					action = 'Retry'
+					// Another go at a failed attempt is a Retry; a cleared level is played again.
+					action = sim.over === 'won' ? 'Play again' : 'Retry'
 				}
 				const winning =
 					active &&

@@ -161,7 +161,17 @@
 	color: var(--ui-button);
 	margin-inline: 0.32em;
 }
+.jars-inscription:is([data-action='Retry'], [data-action='Play again']) > span {
+	display: none;
+}
+.jars-inscription:is([data-action='Retry'], [data-action='Play again']) h1 {
+	padding-inline: 0.1em;
+	margin-right: 0.6em;
+}
 .jars-inscription button {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.32em;
 	flex: none;
 	pointer-events: auto;
 	min-height: 50px;
@@ -169,18 +179,28 @@
 	border: none;
 	background: none;
 	cursor: pointer;
+	transition: color 0.12s;
+}
+/* Lifting the retry verb itself would shrink its hit area away from the time under the pointer. */
+.jars-inscription:not([data-action='Retry'], [data-action='Play again']) button,
+.jars-inscription:is([data-action='Retry'], [data-action='Play again']) button > span {
 	transition:
 		color 0.12s,
 		translate 0.14s cubic-bezier(0.2, 1.9, 0.45, 1);
 }
-.jars-inscription button b {
-	font: inherit;
-	color: var(--ui-button);
+.jars-inscription .key-cap {
+	--key-size: clamp(12px, 0.45em, 16px);
 }
 /* On the verb the cream warms to apricot and lifts a hair; no underline. */
 .jars-inscription button:is(:hover, :focus-visible) {
 	outline: none;
 	color: var(--ui-wash);
+}
+.jars-inscription:not([data-action='Retry'], [data-action='Play again'])
+	button:is(:hover, :focus-visible),
+.jars-inscription:is([data-action='Retry'], [data-action='Play again'])
+	button:is(:hover, :focus-visible)
+	> span {
 	translate: 0 -2px;
 }
 .replaying .jars-cross {

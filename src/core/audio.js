@@ -225,7 +225,9 @@ export function setSound(enabled) {
 const resume = () => {
 	if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}) // browser gesture policy
 }
-function wake() {
+function wake(event) {
+	// Following a link leaves the game. Don't start the score and fetch its samples on the way out.
+	if (event.target?.closest?.('a[href]:not([href^="#"])')) return
 	gestureReceived = true
 	ac()
 	resume()

@@ -191,7 +191,7 @@ export function createHud(
 			set('title', label, (text) => (card.querySelector('h1').textContent = text ?? ''))
 			set('action', action, (text) => {
 				const resume = text === 'Resume'
-				const retry = text === 'Retry'
+				const retry = text === 'Retry' || text === 'Play again'
 				button.setAttribute(
 					'aria-keyshortcuts',
 					resume ? 'Enter Escape' : retry ? 'Enter R' : 'Enter',
@@ -201,9 +201,10 @@ export function createHud(
 				else nav.back.setAttribute('aria-keyshortcuts', 'Escape')
 				card.hidden = !text
 				card.dataset.action = text ?? ''
-				// R restarts the fight, so Retry wears its key letter in gold.
-				button.textContent = retry ? text.slice(1) : (text ?? '')
-				if (retry) button.prepend(Object.assign(document.createElement('b'), { textContent: 'R' }))
+				if (retry) {
+					button.innerHTML = `<span>${text}</span>${keyCapHtml('R')}`
+					button.lastElementChild.setAttribute('aria-hidden', 'true')
+				} else button.textContent = text ?? ''
 			})
 		},
 	}

@@ -2,6 +2,12 @@ import levels from './levels.json'
 
 export const heltborgLevel = levels.length + 1
 
+export function levelName(level) {
+	if (!level) return 'Freeplay'
+	const title = level === heltborgLevel ? 'Heltborg' : levels[level - 1].title
+	return title && title !== String(level) ? `Level ${level} · ${title}` : `Level ${level}`
+}
+
 // Older links and bookmarks used a second number for the same tower.
 export function campaignLevel(level) {
 	if (level === 12) return heltborgLevel
