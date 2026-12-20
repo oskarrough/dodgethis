@@ -78,6 +78,9 @@ export function generatePanel(id) {
 	)
 	const influence = input('Prompt influence (0–1) ', 'influence', '0', '1', '0.05', '0.3')
 	const count = input('Candidates (1–4) ', 'count', '1', '4', '1', '3')
+	const loop = document.createElement('input')
+	Object.assign(loop, { type: 'checkbox', name: 'loop', checked: false })
+	field('Loop ', loop)
 	const note = document.createElement('p')
 	note.textContent =
 		'ElevenLabs · minimum 0.5 s · saves to Dropbox and the library. Uses API credits.'
@@ -113,6 +116,7 @@ export function generatePanel(id) {
 					seconds: seconds.valueAsNumber,
 					influence: influence.valueAsNumber,
 					count: amount,
+					loop: loop.checked,
 				}),
 			})
 			const result = await response.json()

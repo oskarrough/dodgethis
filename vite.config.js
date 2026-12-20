@@ -109,7 +109,7 @@ const soundKeep = {
 			} catch {
 				return reply(400, { error: 'Invalid JSON.' })
 			}
-			const { use, text, seconds, influence, count } = input ?? {}
+			const { use, text, seconds, influence, count, loop = false } = input ?? {}
 			if (
 				typeof use !== 'string' ||
 				!/^[a-zA-Z0-9][\w.-]{0,99}$/.test(use) ||
@@ -124,10 +124,12 @@ const soundKeep = {
 				influence > 1 ||
 				!Number.isInteger(count) ||
 				count < 1 ||
-				count > 4
+				count > 4 ||
+				typeof loop !== 'boolean'
 			)
 				return reply(400, {
-					error: 'Use a prompt (1–2500 characters), length 0.5–30 s, influence 0–1 and count 1–4.',
+					error:
+						'Use a prompt (1–2500 characters), length 0.5–30 s, influence 0–1, count 1–4 and optional boolean loop.',
 				})
 			let key
 			try {
@@ -147,6 +149,7 @@ const soundKeep = {
 									duration_seconds: seconds,
 									prompt_influence: influence,
 									model_id: 'eleven_text_to_sound_v2',
+									...(loop ? { loop: true } : {}),
 								}),
 								signal: AbortSignal.timeout(120000),
 							},

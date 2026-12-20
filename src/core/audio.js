@@ -318,6 +318,58 @@ export async function sample(
 	})
 }
 
+// A continuous world sound follows the camera without retriggering or ducking the score.
+// Fetch only on first hearing. A late decode cannot start a voice after pause or exit.
+export function worldLoop(url, signal) {
+	let requested = false
+	let buffer, level, panner, filter
+	return (gain = 0, pan = 0, cutoff = 16000) => {
+		if (signal.aborted) return
+		if (!level) {
+			if (
+				!gain ||
+				!gestureReceived ||
+				!tune.output.sound ||
+				!volumes.sound ||
+				ctx.state !== 'running'
+			)
+				return
+			if (!requested) {
+				requested = true
+				load(url)
+					.then((decoded) => (buffer = decoded))
+					.catch((error) => console.warn('audio: loop failed:', url, error))
+			}
+			if (!buffer) return
+			const source = ctx.createBufferSource()
+			source.buffer = buffer
+			source.loop = true
+			filter = ctx.createBiquadFilter()
+			filter.type = 'lowpass'
+			filter.Q.value = -3
+			filter.frequency.value = cutoff
+			level = ctx.createGain()
+			level.gain.value = 0
+			panner = ctx.createStereoPanner()
+			panner.pan.value = pan
+			source.connect(filter).connect(level).connect(panner).connect(buses.world)
+			source.start()
+			signal.addEventListener(
+				'abort',
+				() => {
+					source.stop()
+					for (const node of [source, filter, level, panner]) node.disconnect()
+				},
+				{ once: true },
+			)
+		}
+		const now = ctx.currentTime
+		level.gain.setTargetAtTime(gain * tune.output.volume, now, gain ? 0.06 : 0.015)
+		panner.pan.setTargetAtTime(pan, now, 0.035)
+		filter.frequency.setTargetAtTime(cutoff, now, 0.06)
+	}
+}
+
 const pick = (arr) => arr[(Math.random() * arr.length) | 0]
 
 export function blip({
