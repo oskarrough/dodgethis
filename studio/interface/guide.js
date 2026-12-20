@@ -1,6 +1,6 @@
 import { chrome } from './shell.js'
 import { keyCapHtml } from '../../src/core/keycap.js'
-import { createScoreboard } from '../../src/modes/dodgeball/scoreboard.js'
+import { scoreSample, matchSample, kitSample } from './samples.js'
 import { tune } from '../../src/modes/moba/front/tune.js'
 import { cardHtml, clockCard } from '../../src/modes/moba/tooltip.js'
 import { applyTiles, tileHtml, bonusPaper, cardLayers } from '../../src/home/tiles.js'
@@ -9,8 +9,7 @@ import { woodcut } from '../../src/home/woodcut.js'
 import { mapLayout, maps, playableMaps } from '../../src/modes/moba/maps/all-maps.js'
 import { createTalentsView } from '../../src/modes/moba/talents-view.js'
 import { rowLevel, openRow } from '../../src/modes/moba/talents.js'
-import { presetKeys } from '../../src/core/intents.js'
-import { HEROES, listedHeroes } from '../../src/modes/moba/heroes.js'
+import { listedHeroes } from '../../src/modes/moba/heroes.js'
 import '../../src/core/volume.css'
 import '../../src/home/home.css'
 import '../../src/modes/campaign/hud.css'
@@ -161,23 +160,9 @@ for (const [key, action] of [
 	hints.insertAdjacentHTML('beforeend', `<dt>${keyCapHtml(key)}</dt><dd>${action}</dd>`)
 }
 find('.moba-tip').innerHTML = cardHtml(clockCard({ elapsed: 54, nextWave: 6 }))
-createScoreboard(find('.score'), { updateScore() {} }).render({
-	match: { needed: 2, wins: { A: 1, B: 0 }, round: 2 },
-	round: { units: ['A', 'A', 'B', 'B'].map((team, i) => ({ team, alive: i !== 3 })) },
-})
-
-// The two faces and the kit are drawn from the hero definitions, without a match.
-const ibis = HEROES.ibis
-find('.mine .moba-dots').innerHTML =
-	`<i class="you"><span class="moba-mate-face">${face(ibis)}</span><span class="moba-mate-hp" style="--f:.72"></span></i>`
-find('.theirs .moba-dots').innerHTML =
-	`<i><span class="moba-mate-face">${face(HEROES.kappa)}</span></i>`
-const keys = presetKeys('moba')
-for (const [i, ability] of Object.values(ibis.abilities).slice(0, 3).entries()) {
-	const tile = document.createElement('button')
-	tile.className = 'moba-slot'
-	tile.setAttribute('aria-label', ability.id)
-	tile.innerHTML = `<span class="icon">${ability.icon}</span><span class="sweep"></span>${keyCapHtml(keys[i])}<span class="left"></span>`
+scoreSample(find('.score'))
+matchSample(find('.moba-top'))
+kitSample(find('.moba-slots'), (tile, ability) => {
 	tile.onclick = () => {
 		if (tile.classList.contains('cooling')) return
 		const duration = ability.stats.cooldown
@@ -194,8 +179,7 @@ for (const [i, ability] of Object.values(ibis.abilities).slice(0, 3).entries()) 
 		}
 		tick()
 	}
-	find('.moba-slots').append(tile)
-}
+})
 // Give the real talent tree only this sample's key presses and a local set of picks.
 const box = find('#match')
 const hero = { heroId: 'ibis', talents: [], level: rowLevel(0) }

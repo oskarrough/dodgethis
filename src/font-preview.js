@@ -45,7 +45,7 @@ function load(cut, style) {
 	if (!faces.has(family)) {
 		let face = [...document.fonts].find((f) => f.family === family)
 		if (!face) {
-			face = new FontFace(family, `url(/fonts/${family}.woff2)`)
+			face = new FontFace(family, `url(/fonts/${family.toLowerCase()}.woff2)`)
 			document.fonts.add(face)
 		}
 		faces.set(family, face)

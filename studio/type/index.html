@@ -5,10 +5,6 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>Type picker · dodgethis</title>
 		<link rel="stylesheet" href="/reviews/page.css" />
-		<!-- A tool, so it styles itself. Each column is a set of the game's six type roles, the same
-		     --title-font, --subtitle-font, --action-font, --body-font, --key-font and --number-font as
-		     index.html :root. The first column is what ships; the rest are candidates. Any Google Fonts
-		     family name loads on entry. -->
 		<style>
 			@font-face {
 				font-family: 'Josefin Sans';
@@ -24,17 +20,17 @@
 			@font-face {
 				font-family: 'Hyperlegible Sans';
 				font-weight: 400;
-				src: url('/fonts/picker/hyperlegible-sans/HyperlegibleSans-Regular.woff2') format('woff2');
+				src: url('/fonts/picker/hyperlegible-sans/hyperlegible-sans-regular.woff2') format('woff2');
 			}
 			@font-face {
 				font-family: 'Hyperlegible Sans';
 				font-weight: 500;
-				src: url('/fonts/picker/hyperlegible-sans/HyperlegibleSans-Medium.woff2') format('woff2');
+				src: url('/fonts/picker/hyperlegible-sans/hyperlegible-sans-medium.woff2') format('woff2');
 			}
 			@font-face {
 				font-family: 'Hyperlegible Sans';
 				font-weight: 700;
-				src: url('/fonts/picker/hyperlegible-sans/HyperlegibleSans-Bold.woff2') format('woff2');
+				src: url('/fonts/picker/hyperlegible-sans/hyperlegible-sans-bold.woff2') format('woff2');
 			}
 			@font-face {
 				font-family: 'Apfel Grotezk';
@@ -79,311 +75,204 @@
 			@font-face {
 				font-family: 'Pigeon';
 				font-weight: 400;
-				src: url('/fonts/picker/pigeon/Pigeon.woff2') format('woff2');
+				src: url('/fonts/picker/pigeon/pigeon.woff2') format('woff2');
 			}
-			.page.app {
+			body.picker {
+				--rule: color-mix(in srgb, var(--ui-text) 28%, transparent);
 				max-width: none;
-				padding: 16px;
+				padding: 0 3vw;
+				height: auto;
+				overflow: visible;
+				background: var(--ui-cream);
+				color: var(--ui-text);
+				user-select: text;
+			}
+			.bar,
+			.head {
+				display: flex;
+				align-items: center;
+				flex-wrap: wrap;
+				gap: 6px 12px;
 			}
 			.bar {
-				display: flex;
-				gap: 12px;
-				align-items: baseline;
-				flex-wrap: wrap;
-				margin-bottom: 12px;
+				padding: 20px 0 14px;
+				border-bottom: 3px solid;
 			}
 			.bar h1 {
-				margin: 0;
-				font-size: 20px;
+				margin: 0 auto 0 0;
+				font: 400 clamp(34px, 4vw, 58px)/1 var(--title-font);
+				letter-spacing: -0.035em;
 			}
 			.bar p {
-				margin: 0;
-				flex: 1;
-				font-size: 13px;
+				order: 1;
+				flex-basis: 100%;
+				margin: 6px 0 0;
+				font: 16px/1.3 var(--body-font);
 			}
-			button {
-				font:
-					13px/1 'Redaction page',
-					serif;
-				padding: 6px 10px;
-				border: 1px solid #26445f55;
-				border-radius: 6px;
-				background: #fffdf4;
+			:is(.bar, .head) .ink-action {
+				min-height: 34px;
+				font-size: 18px;
+				padding: 0 6px;
+			}
+			#other,
+			.settings select {
+				box-sizing: border-box;
+				min-width: 0;
+				padding: 4px 6px;
+				border: 0;
+				border-radius: 0;
+				border-bottom: 1px solid var(--rule);
+				font: 16px/1.2 var(--body-font);
+				background: transparent;
+				color: inherit;
 				cursor: pointer;
 			}
+			#other {
+				cursor: text;
+				max-width: 100%;
+			}
+			.settings select {
+				grid-column: 2/-1;
+			}
+			.settings select:disabled {
+				opacity: 1;
+				cursor: default;
+			}
+			.settings select:enabled:is(:hover, :focus-visible) {
+				border-image: var(--action-wash);
+			}
 			#cols {
-				display: grid;
-				grid-auto-flow: column;
-				grid-auto-columns: minmax(340px, 1fr);
-				gap: 12px;
+				display: flex;
+				gap: 20px;
 				overflow-x: auto;
+				padding: 0 0 32px;
 				align-items: start;
+				scroll-snap-type: x proximity;
 			}
 			.col {
-				--k: 1;
-				--track: 0em;
-				color: #26445f;
-				background: #fffdf4;
-				border-radius: 14px;
-				overflow: hidden;
+				flex: 1 0 calc(min(94vw, 360px) * max(1, var(--scale)));
+				min-width: 0;
+				scroll-snap-align: start;
 			}
-			.col.shipping {
-				outline: 3px solid #ffbf3f;
+			.head {
+				padding: 12px 0 8px;
+				border-bottom: 1px solid var(--rule);
 			}
-			.controls {
-				display: grid;
-				grid-template-columns: auto 1fr 64px;
-				gap: 4px 8px;
-				align-items: center;
-				padding: 10px 12px;
-				font:
-					13px/1.2 'Redaction page',
-					serif;
-				background: #26445f;
-				color: #fffdf4;
-			}
-			.controls select {
-				font:
-					13px 'Redaction page',
-					serif;
-				width: 100%;
-				box-sizing: border-box;
-			}
-			.controls input[type='range'] {
-				width: 100%;
-			}
-			.controls output {
-				font-variant-numeric: tabular-nums;
-				text-align: right;
-			}
-			.controls .head {
-				grid-column: 1 / -1;
-				display: flex;
-				gap: 6px;
-				align-items: center;
-			}
-			.controls .head b {
+			.head b {
 				flex: 1;
+				min-width: 0;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+				font: 400 22px/1.3 var(--title-font);
 			}
-			.controls .head button {
-				padding: 3px 6px;
-				font-size: 11px;
+			.shipping .head b {
+				border-image: var(--action-wash);
 			}
-			/* The samples. Sizes are the game's own, times the column's scale. Each role is one real
-			   cut, set at 400 as the game sets it; only the keycap asks for 700. */
-			.f-title,
-			.f-subtitle,
-			.f-action,
-			.f-body,
-			.f-number {
-				font-weight: 400;
+			.settings {
+				display: grid;
+				grid-template-columns: auto minmax(0, 1fr) 44px;
+				gap: 2px 10px;
+				align-items: center;
+				padding: 6px 0 12px;
+				font: 16px/1.1 var(--subtitle-font);
 			}
-			.f-title {
-				font-family: var(--title-font);
-				letter-spacing: var(--track);
+			.settings label {
+				display: contents;
 			}
-			.f-subtitle {
-				font-family: var(--subtitle-font);
-				letter-spacing: var(--track);
+			.settings output {
+				text-align: right;
+				font-family: var(--number-font);
+				font-variant-numeric: tabular-nums;
 			}
-			.f-action {
-				font-family: var(--action-font);
-				letter-spacing: var(--track);
+			.settings .volume-slider {
+				width: 100%;
+				font-size: 18px;
 			}
-			.f-body {
+			.settings .volume-slider:disabled {
+				cursor: default;
+			}
+
+			/* The specimens alone take the candidate fonts. Leave all the picker controls legible. */
+			.specimens {
+				zoom: var(--scale);
+				background: color-mix(in srgb, var(--ui-text) 7%, var(--ui-cream));
+				isolation: isolate;
+			}
+			.specimens > div {
+				display: grid;
+				justify-items: center;
+				gap: 12px;
+				padding: 16px 8px;
+			}
+			.specimens .field {
+				background: url('/splash/plate-960.webp') left center / cover;
+			}
+			.specimens :is(.score, .moba-top, .moba-tip, .moba-hud, .moba-unit-health) {
+				position: relative;
+				inset: auto;
+				transform: none;
+				width: auto;
+			}
+			.specimens .moba-unit-health {
+				width: var(--width);
+			}
+			.specimens .moba-top {
+				margin-bottom: 28px;
+			}
+			.specimens .moba-hud {
+				pointer-events: auto;
+			}
+			.specimens .moba-slot {
+				cursor: pointer;
+			}
+			.specimens .moba-tip {
+				width: min(100%, var(--tip-width));
+			}
+			/* The tip shorthands resolve the body family at :root. Rebind it per column. */
+			.specimens :is(.moba-tip p, .moba-tip dl, .moba-objective) {
 				font-family: var(--body-font);
 			}
-			.f-number {
-				font-family: var(--number-font);
+			.specimens :is(.moba-tip-title, .dialog-card .sub, .actions .label, .score .mid) {
+				letter-spacing: var(--tracking);
 			}
-			.key {
-				display: inline-grid;
-				place-items: center;
-				min-width: calc(15px * var(--k) * 1.7);
-				height: calc(15px * var(--k) * 1.6);
-				padding: 0 calc(15px * var(--k) * 0.4);
-				box-sizing: border-box;
-				font: 700 calc(15px * var(--k)) / 1 var(--key-font);
-				background: #fffdf4;
-				border: 1.5px solid #26445f;
-				border-radius: calc(15px * var(--k) * 0.4);
-				box-shadow: 0 calc(15px * var(--k) * 0.14) 0 #26445f;
-				vertical-align: middle;
+			.specimens .dialog-card h1 {
+				margin: 0;
+				font-family: var(--title-font);
+				letter-spacing: calc(0.18em + var(--tracking));
 			}
-			.keys {
-				display: flex;
-				gap: 8px;
-				align-items: center;
-				flex-wrap: wrap;
-			}
-			.s {
-				padding: 12px;
-				border-top: 1px solid #26445f1a;
-			}
-			.s > small {
-				display: block;
-				font:
-					11px/1 'Redaction page',
-					serif;
-				text-transform: uppercase;
-				letter-spacing: 0.08em;
-				opacity: 0.5;
-				margin-bottom: 8px;
-			}
-			.topbar {
-				display: flex;
-				gap: 14px;
-				align-items: center;
-				justify-content: center;
-				padding: 6px 16px;
-				border-radius: 999px;
-				background: #fffdf4;
-				box-shadow: 0 0 0 1.5px #26445f inset;
-				font-size: calc(20px * var(--k));
-				line-height: 1;
-				font-variant-numeric: tabular-nums;
-			}
-			.blue {
-				color: #1677ff;
-			}
-			.red {
-				color: #ff4f6d;
-			}
-			.field {
-				background: #69d66f;
-				display: flex;
-				justify-content: space-around;
-				align-items: end;
-				padding: 18px 8px 12px;
-			}
-			.plate {
-				text-align: center;
-				font-size: calc(20px * var(--k));
-				line-height: 1;
-			}
-			.plate i {
-				display: block;
-				width: 72px;
-				height: 7px;
-				margin: 4px auto 0;
-				border-radius: 4px;
-				background: linear-gradient(90deg, var(--c) 64%, #26445f33 0);
-			}
-			.dmg {
-				font: 400 calc(28px * var(--k)) / 1 var(--number-font);
-				color: #fff;
-				-webkit-text-stroke: 6px #26445f;
-				paint-order: stroke fill;
-			}
-			.dmg.heal {
-				color: #7dff9c;
-			}
-			.tip {
-				max-width: 300px;
-				padding: 12px 14px;
-				border-radius: 14px;
-				background: #fffdf4;
-				box-shadow: 0 6px 20px rgba(38, 68, 95, 0.28);
-			}
-			.tip h3 {
-				margin: 0 0 6px;
-				font-size: calc(22px * var(--k));
-				line-height: 1.05;
-			}
-			.tip p {
-				margin: 0 0 6px;
-				font-size: calc(15px * var(--k));
-				line-height: 1.4;
-			}
-			.tip .fact {
-				font-size: calc(13.5px * var(--k));
-				line-height: 1.35;
-				color: #5f7897;
-			}
-			.kw {
-				color: #ff9f1c;
-				text-decoration: underline dotted;
-			}
-			.buttons {
-				display: flex;
-				gap: 8px;
-				flex-wrap: wrap;
-			}
-			.buttons span {
-				padding: 10px 16px;
-				border-radius: 999px;
-				background: #ffcf5a;
-				box-shadow: 0 0 0 1.5px #26445f inset;
-				font-size: calc(20px * var(--k));
-				line-height: 1;
-			}
-			.buttons span.quiet {
-				background: #fffdf4;
-			}
-			.terra {
-				background: #c98462;
-				text-align: center;
-				padding: 24px 8px;
-			}
-			.terra .title {
-				font-size: calc(72px * var(--k));
-				line-height: 1;
-				color: #fffdf4;
-				-webkit-text-stroke: 3px #26445f;
-				paint-order: stroke fill;
-			}
-			.terra .sub {
-				margin-top: 6px;
-				font-size: calc(20px * var(--k));
-				color: #fffdf4;
-			}
-			.score {
+			.specimens .dialog-card {
 				width: 100%;
-				border-collapse: collapse;
-				font-size: calc(15px * var(--k));
-				font-variant-numeric: tabular-nums;
+				max-width: none;
+				padding: 18px 10px;
 			}
-			.score th {
-				font-weight: 400;
-				font-size: calc(12px * var(--k));
-				text-transform: uppercase;
-				letter-spacing: 0.06em;
-				text-align: left;
-				color: #5f7897;
-				padding-bottom: 4px;
+			.specimens .actions {
+				margin-top: 8px;
+				gap: 0;
 			}
-			.score td {
-				padding: 3px 0;
-				border-top: 1px solid #26445f14;
+			.plates {
+				display: flex;
+				gap: 30px;
 			}
-			.score td + td,
-			.score th + th {
-				text-align: right;
-			}
-			/* A snapshot of the real desk, set in place instead of floating over the game. */
-			.desk-slot {
-				background: #8fd7ff;
-			}
-			.desk-slot .tuner {
+			.specimens .desk-slot .tuner {
 				position: static;
-				width: auto;
+				width: 100%;
 				max-height: none;
 			}
-			.score .f-action {
-				font-size: calc(18px * var(--k));
+			.specimens .desk-slot:empty {
+				display: none;
 			}
 			.css {
-				margin: 0;
-				padding: 10px 12px;
+				margin: 12px 0;
 				font:
-					11px/1.4 ui-monospace,
+					12px/1.5 ui-monospace,
 					monospace;
 				white-space: pre-wrap;
-				background: #26445f0d;
+				overflow-wrap: anywhere;
 			}
 		</style>
 	</head>
-	<body class="page app">
+	<body class="page picker">
 		<div class="bar">
 			<h1>Type picker</h1>
 			<p>
@@ -391,146 +280,96 @@
 				link in the address bar holds every column. Drop a .woff2, .otf or .ttf anywhere to try a
 				font file.
 			</p>
-			<button id="picks">One column per pick</button>
-			<input id="other" type="text" placeholder="Add any Google font…" />
-			<button id="add">+ Column</button>
+			<button class="ink-action" id="picks">One column per pick</button>
+			<input
+				id="other"
+				aria-label="Add a Google font"
+				type="text"
+				placeholder="Add any Google font…"
+			/>
+			<button class="ink-action" id="add">+ Column</button>
 		</div>
 		<div id="cols"></div>
 
 		<template id="col">
 			<div class="col">
-				<div class="controls">
-					<div class="head">
-						<b class="name"></b>
-						<button data-act="dup">Duplicate</button>
-						<button data-act="del">Remove</button>
+				<div class="head">
+					<b class="name"></b>
+					<button class="ink-action" data-act="dup">Duplicate</button>
+					<button class="ink-action" data-act="del">Remove</button>
+				</div>
+				<div class="settings">
+					<label>Title<select data-k="title"></select></label>
+					<label>Subtitle<select data-k="subtitle"></select></label>
+					<label>Action<select data-k="action"></select></label>
+					<label>Body<select data-k="body"></select></label>
+					<label>Key<select data-k="key"></select></label>
+					<label>Number<select data-k="number"></select></label>
+					<label
+						>Size<input
+							class="volume-slider"
+							type="range"
+							min="0.6"
+							max="1.6"
+							step="0.05"
+							data-k="k" /><output></output
+					></label>
+					<label
+						>Tracking<input
+							class="volume-slider"
+							type="range"
+							min="-0.08"
+							max="0.2"
+							step="0.01"
+							data-k="track" /><output></output
+					></label>
+				</div>
+				<div class="specimens">
+					<div>
+						<div class="card dialog-card">
+							<h1>PAUSED</h1>
+							<p class="sub">Round 2 · 1–0</p>
+							<div class="actions"></div>
+						</div>
+						<div class="score"></div>
 					</div>
-					<label>Title</label
-					><select data-k="title"></select
-					><span></span> <label>Subtitle</label
-					><select data-k="subtitle"></select
-					><span></span> <label>Action</label
-					><select data-k="action"></select
-					><span></span> <label>Body</label
-					><select data-k="body"></select
-					><span></span> <label>Key</label
-					><select data-k="key"></select
-					><span></span> <label>Number</label
-					><select data-k="number"></select
-					><span></span> <label>Size</label
-					><input type="range" min="0.6" max="1.6" step="0.05" data-k="k" /><output></output>
-					<label>Tracking</label
-					><input type="range" min="-0.08" max="0.2" step="0.01" data-k="track" /><output></output>
-				</div>
-
-				<div class="s">
-					<small>Top bar · number 20px</small>
-					<div class="topbar f-number">
-						<span class="blue">3</span><span>07:42</span><span class="red">1</span>
+					<div class="field">
+						<div class="moba-top" role="group" aria-label="Match status"></div>
+						<div class="plates"></div>
+						<div class="moba-hud" data-team="A">
+							<div class="moba-slots" role="group" aria-label="Ibis abilities"></div>
+						</div>
+						<div class="moba-tip"></div>
 					</div>
-				</div>
-				<div class="s field">
-					<div class="plate f-body" style="--c: #1677ff">Hook<i></i></div>
-					<div class="dmg">128</div>
-					<div class="plate f-body" style="--c: #ff4f6d">Mender<i></i></div>
-					<div class="dmg heal">+40</div>
-				</div>
-				<div class="s">
-					<small>Tooltip · title, body sentence and fact</small>
-					<div class="tip">
-						<h3 class="f-title">Tangle</h3>
-						<p class="f-body">
-							Flick the yo-yo along a line. The first enemy hit is
-							<span class="kw">Slowed</span> by 40% and takes 60 damage; a hero already slowed is
-							<span class="kw">Stunned</span>
-							instead.
-						</p>
-						<div class="fact f-body">Cooldown 8s · Range 9m · Hook's second skill</div>
-					</div>
-				</div>
-				<div class="s">
-					<small>Buttons · action 20px</small>
-					<div class="buttons f-action">
-						<span>Play online</span><span>Ready</span><span class="quiet">Leave match</span>
-					</div>
-				</div>
-				<div class="s">
-					<small>Keycaps · key 15px</small>
-					<div class="keys f-body">
-						<span class="key">Q</span><span class="key">W</span><span class="key">E</span
-						><span class="key">R</span><span class="key">Esc</span><span class="key">Tab</span>
-						Hold to see the scoreboard
-					</div>
-				</div>
-				<div class="s terra">
-					<div class="title f-title">Flagfall</div>
-					<div class="sub f-subtitle">Best of three · first to the flag</div>
-				</div>
-				<div class="s">
-					<small>Scoreboard · subtitle head, action names, numbers</small>
-					<table class="score f-body">
-						<tr>
-							<th class="f-subtitle">Hero</th>
-							<th class="f-subtitle">K</th>
-							<th class="f-subtitle">D</th>
-							<th class="f-subtitle">A</th>
-							<th class="f-subtitle">Dmg</th>
-						</tr>
-						<tr>
-							<td class="f-action blue">Fletcher</td>
-							<td class="f-number">7</td>
-							<td class="f-number">2</td>
-							<td class="f-number">4</td>
-							<td class="f-number">11 240</td>
-						</tr>
-						<tr>
-							<td class="f-action blue">Coach</td>
-							<td class="f-number">1</td>
-							<td class="f-number">3</td>
-							<td class="f-number">12</td>
-							<td class="f-number">4 018</td>
-						</tr>
-						<tr>
-							<td class="f-action red">Brew</td>
-							<td class="f-number">4</td>
-							<td class="f-number">5</td>
-							<td class="f-number">3</td>
-							<td class="f-number">8 655</td>
-						</tr>
-						<tr>
-							<td class="f-action red">Mitts</td>
-							<td class="f-number">2</td>
-							<td class="f-number">6</td>
-							<td class="f-number">1</td>
-							<td class="f-number">6 102</td>
-						</tr>
-					</table>
-				</div>
-				<div class="s desk-slot">
-					<small>Debug desk · the real one (press ` in game): body, action and number</small>
+					<div class="desk-slot" inert></div>
 				</div>
 				<pre class="css"></pre>
 			</div>
 		</template>
 
 		<script type="module">
+			import '../interface/shell.js'
+			import { matchSample, kitSample, scoreSample } from '../interface/samples.js'
+			import { keyCapHtml } from '../../src/core/keycap.js'
+			import { applyCssVariables } from '../../src/core/style.js'
+			import { abilityCard, cardHtml } from '../../src/modes/moba/tooltip.js'
+			import { look } from '../../src/modes/moba/look.js'
+			import '../../src/modes/moba/health-bars.css'
+			import '../../src/core/volume.css'
+
 			// Redaction ships, self-hosted: seven cuts from 0 (clean) to 100 (most degraded), each in
 			// Regular, Bold and Italic. Each cut is its own family, named like the file.
 			const REDACTION = [0, 10, 20, 35, 50, 70, 100].flatMap((n) =>
 				['Regular', 'Bold', 'Italic'].map((s) => `Redaction-${n}-${s}`),
 			)
-			for (const f of REDACTION) document.fonts.add(new FontFace(f, `url(/fonts/${f}.woff2)`))
-			// What ships today, from index.html :root.
 			const ROLES = ['title', 'subtitle', 'action', 'body', 'key', 'number']
-			const SHIPPING = {
-				title: 'Redaction-50-Bold',
-				subtitle: 'Redaction-35-Regular',
-				action: 'Redaction-35-Bold',
-				body: 'Redaction-20-Regular',
-				key: 'Redaction-70-Bold',
-				number: 'Redaction-35-Bold',
-				k: 1,
-				track: 0,
+			const tokens = getComputedStyle(document.documentElement)
+			const SHIPPING = { k: 1, track: 0 }
+			for (const role of ROLES)
+				SHIPPING[role] = tokens.getPropertyValue(`--${role}-font`).split(',')[0].trim()
+			for (const f of REDACTION) {
+				if (!Object.values(SHIPPING).includes(f))
+					document.fonts.add(new FontFace(f, `url(/fonts/${f.toLowerCase()}.woff2)`))
 			}
 			const faces = (c) => ROLES.map((r) => c[r])
 			// Comico and Striper load from Fontshare's CDN; the self-hosted ones are LOCAL; the rest are Google.
@@ -587,14 +426,17 @@
 			function addFamily(f) {
 				if (f && !known(f)) GROUPS.Added.push(f)
 			}
-			const options = () =>
-				Object.entries(GROUPS)
-					.filter(([, g]) => g.length)
-					.map(
-						([name, g]) =>
-							`<optgroup label="${name}">${g.map((f) => `<option>${f}</option>`).join('')}</optgroup>`,
-					)
-					.join('')
+			function options() {
+				const list = document.createDocumentFragment()
+				for (const [name, families] of Object.entries(GROUPS)) {
+					if (!families.length) continue
+					const group = document.createElement('optgroup')
+					group.label = name
+					for (const family of families) group.append(new Option(family))
+					list.append(group)
+				}
+				return list
+			}
 			const pickColumns = () =>
 				PICKS.map((f) => ({
 					...SHIPPING,
@@ -656,7 +498,11 @@
 				cols = JSON.parse(decodeURIComponent(location.hash.slice(1)))
 			} catch {}
 			// A link from before the six roles has no title; start fresh rather than guess.
-			if (!Array.isArray(cols) || cols.length < 2 || !cols.every((c) => c.title))
+			if (
+				!Array.isArray(cols) ||
+				cols.length < 2 ||
+				!cols.every((c) => c && faces(c).every((f) => typeof f === 'string' && f))
+			)
 				cols = [{ ...SHIPPING }, ...pickColumns()]
 			cols[0] = { ...SHIPPING } // the first column stays the reference
 			for (const c of cols) for (const f of faces(c)) addFamily(f)
@@ -664,12 +510,54 @@
 			const root = document.getElementById('cols')
 			const tpl = document.getElementById('col')
 
+			// These are the labels and tracks from health-bars.js, without a camera or projected positions.
+			const preview = tpl.content.querySelector('.specimens')
+			applyCssVariables(preview)
+			matchSample(preview.querySelector('.moba-top'))
+			scoreSample(preview.querySelector('.score'))
+			const plates = preview.querySelector('.plates')
+			const bars = look.healthBars
+			for (const [key, value] of Object.entries({
+				width: bars.heroWidth,
+				height: bars.height,
+				border: bars.border,
+				gap: bars.gap,
+				font: bars.font,
+			})) {
+				plates.style.setProperty(`--${key}`, `${value}px`)
+			}
+			for (const [team, name, hp] of [
+				['A', 'Ibis', 72],
+				['B', 'Kappa', 43],
+			]) {
+				plates.insertAdjacentHTML(
+					'beforeend',
+					`<div class="moba-unit-health" data-team="${team}" data-local="${team === 'A'}">
+					<span class="moba-health-label">${name}</span>
+					<div class="moba-health-track"><div class="moba-health-fill" style="width:${hp}%"></div><div class="moba-health-ticks" style="--tick-spacing:20%"></div></div>
+				</div>`,
+				)
+			}
+			for (const [kind, label, key] of [
+				['court', 'Resume', 'Enter'],
+				['ink', 'Restart round', 'R'],
+				['ink', 'Back to lobby', 'M'],
+			]) {
+				preview
+					.querySelector('.actions')
+					.insertAdjacentHTML(
+						'beforeend',
+						`<button class="${kind}-action"><span class="label">${label}</span>${keyCapHtml(key)}</button>`,
+					)
+			}
+
 			function render() {
-				root.replaceChildren(...cols.map(column))
+				const menu = options()
+				root.replaceChildren(...cols.map((c, i) => column(c, i, menu)))
 				history.replaceState(null, '', '#' + encodeURIComponent(JSON.stringify(cols)))
 			}
 
-			function column(c, i) {
+			function column(c, i, menu) {
 				const el = tpl.content.firstElementChild.cloneNode(true)
 				const shipping = i === 0
 				el.classList.toggle('shipping', shipping)
@@ -685,10 +573,9 @@
 				})
 				for (const input of el.querySelectorAll('[data-k]')) {
 					const k = input.dataset.k
-					if (input.tagName === 'SELECT') input.innerHTML = options()
+					if (input.tagName === 'SELECT') input.append(menu.cloneNode(true))
 					input.value = c[k]
 					input.disabled = shipping
-					const out = input.nextElementSibling
 					input.addEventListener('input', () => {
 						c[k] = input.type === 'range' ? +input.value : input.value
 						apply(el, c)
@@ -696,8 +583,13 @@
 						if (k === 'title') el.querySelector('.name').textContent = c.title
 						history.replaceState(null, '', '#' + encodeURIComponent(JSON.stringify(cols)))
 					})
-					input._out = out
 				}
+				const tip = el.querySelector('.moba-tip')
+				kitSample(el.querySelector('.moba-slots'), (tile, ability, key, slot) => {
+					const show = () => (tip.innerHTML = cardHtml(abilityCard(ability, { key }), `type-${i}`))
+					tile.onclick = tile.onfocus = tile.onpointerenter = show
+					if (slot === 0) show()
+				})
 				for (const f of faces(c)) load(f)
 				if (desk) el.querySelector('.desk-slot').append(desk.cloneNode(true))
 				apply(el, c)
@@ -705,17 +597,20 @@
 			}
 
 			function apply(el, c) {
-				for (const r of ROLES) el.style.setProperty(`--${r}-font`, stack(c[r]))
-				el.style.setProperty('--k', c.k)
-				el.style.setProperty('--track', c.track + 'em')
-				for (const input of el.querySelectorAll('input[type=range]')) {
-					const v = c[input.dataset.k]
-					input._out.textContent = input.dataset.k === 'k' ? Math.round(v * 100) + '%' : v
+				const sample = el.querySelector('.specimens')
+				for (const r of ROLES) sample.style.setProperty(`--${r}-font`, stack(c[r]))
+				el.style.setProperty('--scale', c.k)
+				sample.style.setProperty('--tracking', c.track + 'em')
+				for (const input of el.querySelectorAll('.settings .volume-slider')) {
+					const v = input.valueAsNumber
+					input.style.setProperty('--fill', `${((v - input.min) / (input.max - input.min)) * 100}%`)
+					input.nextElementSibling.textContent =
+						input.dataset.k === 'k' ? Math.round(v * 100) + '%' : v
 				}
 				el.querySelector('.css').textContent = [
 					...ROLES.map((r) => `--${r}-font: ${stack(c[r])};`),
 					c.track ? `/* title, subtitle and action: letter-spacing ${c.track}em */` : '',
-					c.k !== 1 ? `--fs-base: ${Math.round(20 * c.k)}px; /* and tip sizes ×${c.k} */` : '',
+					c.k !== 1 ? `zoom: ${c.k};` : '',
 				]
 					.filter(Boolean)
 					.join('\n')
@@ -757,23 +652,12 @@
 			render()
 
 			// Build the real desk once, from a stand-in panel with one value of each instrument, and
-			// copy it into every column. Needs the dev server (it imports from /src). The game keeps its
-			// desk pins in localStorage, so the stand-in desk gets a store of its own.
+			// copy it into every column. The sample never reads or writes the player's pinned values.
 			try {
 				const [{ createRegistry }, { createTuner }] = await Promise.all([
 					import('/src/core/registry.js'),
 					import('/src/core/tuner.js'),
 				])
-				const { getItem, setItem } = Storage.prototype
-				let own = null
-				const mine = (k) => k === 'dt-tuner' || k === 'dt-desk'
-				Storage.prototype.getItem = function (k) {
-					return mine(k) ? own : getItem.call(this, k)
-				}
-				Storage.prototype.setItem = function (k, v) {
-					if (mine(k)) own = v
-					else setItem.call(this, k, v)
-				}
 				const t = {
 					cooldown: 6.5,
 					radius: 3.2,
@@ -790,19 +674,31 @@
 					Object.keys(t).forEach((k, i) => (f.add(t, k).unit = units[i]))
 					f.addColor({ tint: '#c98462' }, 'tint').unit = 'color'
 				})
-				const live = createTuner(registry)
-				live.pin('lob')
-				live.show(true)
-				await new Promise((r) => setTimeout(r, 200))
-				const node = document.querySelector('body > .tuner')
-				node.hidden = false
-				node.removeAttribute('style')
-				desk = node.cloneNode(true)
-				live.dispose()
-				Object.assign(Storage.prototype, { getItem, setItem })
-				render()
+				// Isolate the synchronous read and pin. Restore storage before yielding to the page.
+				const { getItem, setItem } = Storage.prototype
+				const mine = (key) => key === 'dt-tuner' || key === 'dt-desk'
+				let live
+				try {
+					try {
+						Storage.prototype.getItem = function (key) {
+							return mine(key) ? null : getItem.call(this, key)
+						}
+						Storage.prototype.setItem = function (key, value) {
+							if (!mine(key)) setItem.call(this, key, value)
+						}
+						live = createTuner(registry)
+						live.pin('lob')
+					} finally {
+						Object.assign(Storage.prototype, { getItem, setItem })
+					}
+					await new Promise(requestAnimationFrame)
+					desk = document.querySelector('body > .tuner').cloneNode(true)
+				} finally {
+					live?.dispose()
+				}
+				for (const slot of root.querySelectorAll('.desk-slot')) slot.append(desk.cloneNode(true))
 			} catch (e) {
-				console.warn('type picker: no desk sample (run through the dev server)', e)
+				console.warn('type picker: no desk sample', e)
 			}
 		</script>
 		<script src="/reviews/viewer.js"></script>

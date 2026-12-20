@@ -5,24 +5,24 @@
 @font-face {
 	font-family: 'Redaction page';
 	font-display: swap;
-	src: url('/fonts/Redaction-20-Regular.woff2') format('woff2');
+	src: url('/fonts/redaction-20-regular.woff2') format('woff2');
 }
 @font-face {
 	font-family: 'Redaction page';
 	font-weight: 700;
 	font-display: swap;
-	src: url('/fonts/Redaction-20-Bold.woff2') format('woff2');
+	src: url('/fonts/redaction-20-bold.woff2') format('woff2');
 }
 @font-face {
 	font-family: 'Redaction page';
 	font-style: italic;
 	font-display: swap;
-	src: url('/fonts/Redaction-20-Italic.woff2') format('woff2');
+	src: url('/fonts/redaction-20-italic.woff2') format('woff2');
 }
 @font-face {
 	font-family: 'Redaction page title';
 	font-display: swap;
-	src: url('/fonts/Redaction-50-Bold.woff2') format('woff2');
+	src: url('/fonts/redaction-50-bold.woff2') format('woff2');
 }
 
 .page {
