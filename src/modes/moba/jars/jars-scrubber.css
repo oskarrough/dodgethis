@@ -19,6 +19,8 @@
 	border: var(--edge);
 	border-bottom: 0;
 	border-radius: 10px 10px 0 0;
+	/* Cells in a top corner round to the casing's inner curve, so their paint never squares it off. */
+	--corner: calc(10px - var(--line-thin));
 	touch-action: none;
 }
 .jars-scrubber[hidden],
@@ -47,6 +49,7 @@
 	min-width: 0;
 	padding: 6px 6px 0;
 	border-left: var(--edge);
+	border-top-right-radius: var(--corner);
 	color: var(--ui-text);
 	font: 400 clamp(18px, 1.9cqi, 28px) / 1 var(--number-font);
 	font-variant-numeric: tabular-nums;
@@ -165,7 +168,7 @@
 	touch-action: none;
 }
 .jars-scrubber:not(.dragging) .jars-scrub-canvas {
-	clip-path: inset(var(--overhang) 0 0 round 8px 0 0 0);
+	clip-path: inset(var(--overhang) 0 0 round var(--corner) var(--face-corner, 0) 0 0);
 }
 .jars-scrubber.dragging .jars-scrub-canvas {
 	cursor: grabbing;
@@ -237,6 +240,7 @@
 }
 @media (max-width: 600px) {
 	.jars-scrubber {
+		--corner: 0px;
 		width: 100vw;
 		border-inline: 0;
 		border-radius: 0;
@@ -255,8 +259,12 @@
 	.jars-scrub-keys {
 		border-top: var(--edge);
 	}
+	.jars-scrub-row {
+		--face-corner: var(--corner);
+	}
 	.jars-scrub-clock {
 		border-left: 0;
+		border-top-right-radius: 0;
 	}
 	.jars-scrub-hint {
 		display: none;

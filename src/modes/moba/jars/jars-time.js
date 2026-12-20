@@ -2,7 +2,7 @@ import { tune } from '../../../core/tune.js'
 import T from './jars-tune.js'
 
 // First-class time for the jar court: one bounded, event-pinned timeline that drives live marks,
-// free backward and forward scrubbing, the end-of-round replay, and reversible sim checkpoints.
+// free backward and forward scrubbing and the end-of-round replay.
 
 const EFFECT_WINDOW = 0.55
 const SCRUB_EVENTS = new Set([
@@ -175,9 +175,6 @@ export function createJarTimeline({ seed = 1, tower = null, zonesCount = 0 } = {
 	const zoneWindows = Array.from({ length: zonesCount }, () => [])
 	let knockRecord = null
 
-	// Reversible simulation checkpoints + sub-step input tape (foundation for playable rewinding).
-	const checkpoints = []
-	let stepCount = 0
 	let markers = null
 	let marks = []
 	let lastLand = -Infinity
@@ -241,23 +238,7 @@ export function createJarTimeline({ seed = 1, tower = null, zonesCount = 0 } = {
 		const windowStart = frameAtIndex(0).t
 		const removed = sim.trimFactsBefore(windowStart - EFFECT_WINDOW, T.time.maxFacts)
 		factCursor -= removed
-		while (
-			checkpoints.length > 1 &&
-			(checkpoints[1].t <= windowStart || stepCount > T.time.maxSteps)
-		) {
-			stepCount -= checkpoints.shift().steps.length
-		}
 		return removed
-	}
-
-	// Only live inputs write here. A future branch can restore a checkpoint into a fresh
-	// sim and consume its following inputs. The viewer never restores or advances a sim.
-	function recordStep(step) {
-		const cp = checkpoints.at(-1)
-		if (cp) {
-			cp.steps.push(step)
-			stepCount++
-		}
 	}
 
 	function recordKnock(fact, meta) {
@@ -271,7 +252,7 @@ export function createJarTimeline({ seed = 1, tower = null, zonesCount = 0 } = {
 
 	// Keep an exact live edge even between samples. A new drawing can replace the
 	// previous edge, never a contact, an arrival or a hand in motion.
-	function captureSample(sim, { bob, scale, showArc, hand, clock }) {
+	function captureSample(sim, { bob, scale, showArc, hand }) {
 		facts = sim.facts
 		const fresh = factCursor < facts.length
 		while (factCursor < facts.length) ingestFact(facts[factCursor++], sim.jars)
@@ -307,20 +288,12 @@ export function createJarTimeline({ seed = 1, tower = null, zonesCount = 0 } = {
 			arc: !sim.over && showArc ? sim.arc() : [],
 		}
 		frames.push(frame)
-		if (
-			!checkpoints.length ||
-			raw.t - checkpoints.at(-1).t >= T.time.checkpointEvery ||
-			checkpoints.at(-1).steps.length >= 2048
-		) {
-			checkpoints.push({ t: raw.t, clock, sim: sim.snapshot(), hand: hand.snapshot(), steps: [] })
-		}
 		return trim(sim)
 	}
 
 	function recordHand(hand, bob) {
 		const latest = frames.at(-1)
 		latest.hand = hand.capture(bob)
-		if (checkpoints.at(-1).t === latest.t) checkpoints.at(-1).hand = hand.snapshot()
 	}
 
 	// Binary search the last frame with `frame.t <= t`.
@@ -666,10 +639,6 @@ export function createJarTimeline({ seed = 1, tower = null, zonesCount = 0 } = {
 		get length() {
 			return frameCount()
 		},
-		get checkpointCount() {
-			return checkpoints.length
-		},
-		recordStep,
 		recordKnock,
 		captureSample,
 		at,
@@ -679,6 +648,5 @@ export function createJarTimeline({ seed = 1, tower = null, zonesCount = 0 } = {
 		},
 		timelineMarkers,
 		nearestMarker,
-		checkpointAt: (t) => checkpoints.findLast((cp) => cp.t <= t),
 	}
 }

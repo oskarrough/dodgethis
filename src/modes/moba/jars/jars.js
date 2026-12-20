@@ -387,7 +387,6 @@ export function jarsMode(app, map) {
 				beckoning = false
 				const did = sim.click(bob(), clock)
 				if (!did) return
-				timeline.recordStep({ click: { bob: bob(), now: clock } })
 				burst = Math.max(burst, did === 'grab' ? T.grabBurst : T.burst)
 				tellUpTo(sim.t)
 				recordLive(0)
@@ -637,7 +636,6 @@ export function jarsMode(app, map) {
 					if (portal) continue
 					const grab = phase === 'play' ? { now: clock - left / scale, bob: bob() } : null
 					if (grab) sim.finishGrab(grab.now, grab.bob)
-					timeline.recordStep({ dt, input: step, finishGrab: grab })
 					if (phase === 'play' && sim.over) {
 						playedScale = (seconds - left) / realDt
 						break
@@ -733,7 +731,6 @@ export function jarsMode(app, map) {
 					scale: rimHold > 0 ? 0 : playedScale,
 					showArc: scale < 0.4,
 					hand: view.hand,
-					clock,
 				})
 				const slice = timeline.at(sim.t, { liveKnock: knock })
 				camera = rig.evaluate(slice, { sim, realDt })

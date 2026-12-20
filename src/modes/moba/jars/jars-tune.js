@@ -138,8 +138,6 @@ export default {
 		horizon: 120, // world seconds kept in the sliding window
 		maxFrames: 9600,
 		maxFacts: 4096,
-		maxSteps: 32768,
-		checkpointEvery: 0.5, // world seconds between reversible sim snapshots
 		sampleStep: 1 / 90, // world seconds between regular pose samples
 		fineStart: 22, // pixels pulled off the track before vernier gearing engages
 		fineScale: 50, // pixels per gear octave as you pull further out

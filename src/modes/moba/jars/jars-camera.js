@@ -432,27 +432,13 @@ export function createJarCamera(canvas, signal, pickScene) {
 		const recordedQuat = new THREE.Quaternion().setFromRotationMatrix(recLookMatrix)
 		canvas.style.cursor = enabled ? (drag?.moved ? 'grabbing' : 'grab') : ''
 
-		if (mode === 'pov') {
+		const lockedPov = mode === 'pov'
+		if (lockedPov) {
 			eye.copy(recEye)
 			target.copy(recEye).add(recFwd)
 			quat.copy(recordedQuat)
 			fov = recFov
-			return {
-				mode,
-				lockedPov: true,
-				showHand: true,
-				eye,
-				target,
-				fov,
-				roll: recRoll,
-				quaternion: quat,
-				recordedEye: recEye,
-				recordedQuat,
-				recordedRoll: recRoll,
-			}
-		}
-
-		if (mode === 'chase') {
+		} else if (mode === 'chase') {
 			fov = 62
 			const chaseYaw = slice.chaseYaw
 			const cf = forwardOf(chaseYaw, 0)
@@ -466,67 +452,56 @@ export function createJarCamera(canvas, signal, pickScene) {
 				eye.z += slice.impulse.shakeZ
 			}
 			target.set(px + cf.x * 5, py + 0.6, pz + cf.z * 5)
-			quat.setFromRotationMatrix(lookMatrix.lookAt(eye, target, up))
-			return {
-				mode,
-				lockedPov: false,
-				showHand: false,
-				eye,
-				target,
-				fov,
-				roll: 0,
-				quaternion: quat,
-				recordedEye: recEye,
-				recordedQuat,
-				recordedRoll: recRoll,
+		} else {
+			axes()
+			const next = THREE.MathUtils.damp(distance, targetDistance, 18, realDt)
+			// In free flight, dolly along the gaze without snapping back to an orbit.
+			if (mode === 'fly') move.addScaledVector(fwdVec, distance - next)
+			distance = next
+			if (move.lengthSq()) {
+				destination.addVectors(eye, move)
+				move.multiplyScalar(reach(sim, eye, destination))
+				if (mode === 'orbit' && focus) {
+					// Panning moves both ends. Don't let the pivot tunnel past a wall either.
+					destination.addVectors(origin, move)
+					focus.point.addScaledVector(move, reach(sim, origin, destination))
+				} else eye.add(move)
+				move.setScalar(0)
 			}
+			if (mode === 'orbit') {
+				track(slice)
+				fov = distance > 0.4 ? 66 : 74
+				destination.copy(anchor).addScaledVector(fwdVec, -distance)
+				origin.copy(anchor)
+				// A masonry hit or a bouncing ball can start inside the lens clearance.
+				if (focus && sim.cameraReach(origin, origin) === 0) {
+					if (focus.normal) origin.addScaledVector(focus.normal, 0.26)
+					else origin.addScaledVector(fwdVec, -0.22)
+				}
+				origin.y = Math.max(0.191, origin.y)
+				eye.lerpVectors(origin, destination, reach(sim, origin, destination))
+				target.copy(anchor)
+			} else target.copy(eye).add(fwdVec)
+			if (eye.distanceToSquared(target) < 1e-8) target.copy(eye).add(fwdVec)
 		}
-
-		axes()
-		const next = THREE.MathUtils.damp(distance, targetDistance, 18, realDt)
-		// In free flight, dolly along the gaze without snapping back to an orbit.
-		if (mode === 'fly') move.addScaledVector(fwdVec, distance - next)
-		distance = next
-		if (move.lengthSq()) {
-			destination.addVectors(eye, move)
-			move.multiplyScalar(reach(sim, eye, destination))
-			if (mode === 'orbit' && focus) {
-				// Panning moves both ends. Don't let the pivot tunnel past a wall either.
-				destination.addVectors(origin, move)
-				focus.point.addScaledVector(move, reach(sim, origin, destination))
-			} else eye.add(move)
-			move.setScalar(0)
-		}
-		if (mode === 'orbit') {
-			track(slice)
-			fov = distance > 0.4 ? 66 : 74
-			destination.copy(anchor).addScaledVector(fwdVec, -distance)
-			origin.copy(anchor)
-			// A masonry hit or a bouncing ball can start inside the lens clearance.
-			if (focus && sim.cameraReach(origin, origin) === 0) {
-				if (focus.normal) origin.addScaledVector(focus.normal, 0.26)
-				else origin.addScaledVector(fwdVec, -0.22)
-			}
-			origin.y = Math.max(0.191, origin.y)
-			eye.lerpVectors(origin, destination, reach(sim, origin, destination))
-			target.copy(anchor)
-		} else target.copy(eye).add(fwdVec)
-		if (eye.distanceToSquared(target) < 1e-8) target.copy(eye).add(fwdVec)
-		quat.setFromRotationMatrix(lookMatrix.lookAt(eye, target, up))
-		return {
+		if (!lockedPov) quat.setFromRotationMatrix(lookMatrix.lookAt(eye, target, up))
+		const state = {
 			mode,
-			lockedPov: false,
-			showHand: false,
-			hideBody: Math.hypot(eye.x - px, eye.z - pz) < 0.47 && Math.abs(eye.y - py - 0.55) < 0.8,
+			lockedPov,
+			showHand: lockedPov,
 			eye,
 			target,
 			fov,
-			roll: 0,
+			roll: lockedPov ? recRoll : 0,
 			quaternion: quat,
 			recordedEye: recEye,
 			recordedQuat,
 			recordedRoll: recRoll,
 		}
+		if (mode === 'orbit' || mode === 'fly')
+			state.hideBody =
+				Math.hypot(eye.x - px, eye.z - pz) < 0.47 && Math.abs(eye.y - py - 0.55) < 0.8
+		return state
 	}
 
 	return {
