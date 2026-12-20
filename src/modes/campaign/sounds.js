@@ -164,6 +164,14 @@ export function createSounds() {
 			else if (kind === 'won') sfx.win()
 			else if (kind === 'lost') sfx.fall()
 			else if (kind === 'grab') sfx.whoosh(null, 0.32)
+			// A struck bell rings, higher when it comes on; a plate clicks under the foot; a door grinds in its slot.
+			else if (kind === 'strike') {
+				const pitch = fact.on ? 1 : 0.75
+				blip({ freq: 880 * pitch, slideTo: 860 * pitch, dur: 0.45, gain: 0.16 })
+				blip({ freq: 1320 * pitch, slideTo: 1300 * pitch, dur: 0.3, gain: 0.08 })
+			} else if (kind === 'plate') {
+				blip({ freq: fact.down ? 240 : 300, slideTo: fact.down ? 160 : 360, dur: 0.06, gain: 0.2 })
+			} else if (kind === 'door') sfx.thud(null, fact.open ? 2 : 6, 0.9)
 		},
 	}
 }

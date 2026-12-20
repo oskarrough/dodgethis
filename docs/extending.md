@@ -3,9 +3,9 @@
 ## Glossary
 
 - **core** (`src/core/`): the engine. Physics, loop, intents, camera, sound, screens. Imports nothing above it.
-- **mode** (`src/modes/<id>/`): a game you can play. The [campaign](../src/modes/campaign/index.js) includes Freeplay and the level editor. Dodgeball and the MOBA each have their own folder.
+- **mode** (`src/modes/<id>/`): a game you can play. The [campaign](../src/modes/campaign/index.js) includes the Playground and the level editor. Dodgeball and the MOBA each have their own folder.
 - **level**: a step in the campaign. [Home](../src/home/index.js) shows the numbered levels and marks the one you reached. [Building a level](../src/modes/campaign/level.js) sets up the court, its encounter and the view. Look through a portal and you see the very level you will step into.
-- **court**: the place where you fight. The [stonework](../src/modes/campaign/courts/architecture.js) of the first two courts and Heltborg sets the height of every step. The intervening levels and Freeplay borrow [Altamesa’s ground](../src/campaign-terrain.js).
+- **court**: the place where you fight. The [stonework](../src/modes/campaign/courts/architecture.js) of the first two courts and Heltborg sets the height of every step. The intervening levels and the Playground borrow [Altamesa’s ground](../src/campaign-terrain.js).
 - **encounter**: who waits on the court, where you start and what arrives during the fight. The [editor](../src/modes/campaign/editor/index.js) can change the encounter and move buildings without changing [the original levels](../src/modes/campaign/levels.json).
 - **mod** (`src/modes/moba/<kind>/<id>/`): a piece dropped into a mode. A hero, ability, map, mechanic or encounter: three fixed files (an encounter needs two), found by folder. Today only moba has mods.
 - **online** (`src/online/`): networking. Not a mode and not core; it imports core and restarts whichever mode is running.

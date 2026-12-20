@@ -26,6 +26,7 @@ import { addCourtyard, hasCourtyard } from './courts/courtyard.js'
 import { wallGlaze } from './courts/light.js'
 import { createShotMarks } from './range-view.js'
 import { createRisingClay } from './rising-clay.js'
+import { createDeviceView } from './devices-view.js'
 
 // Pure time-addressed view of a level: given any `slice` from `replay/timeline.js` and any
 // `cameraState` from `camera.js`, every projectile, expression, hand finger, shard,
@@ -333,14 +334,20 @@ function createTimeEffects(parent, own) {
 	}
 }
 
-export function createLevelView(scene, architecture = null, range = false, { level, light } = {}) {
+export function createLevelView(
+	scene,
+	architecture = null,
+	range = false,
+	{ level, light, world, island, court } = {},
+) {
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
 	const root = new THREE.Group()
 	root.name = 'level-view'
 	scene.add(root)
 	const architectureTime = { value: 0 }
-	const clearArchitecture = architecture && addArchitecture(root, architecture, architectureTime)
+	const stone = architecture ?? court
+	const clearArchitecture = stone && addArchitecture(root, stone, architectureTime, island)
 	const shots = range ? createShotMarks(root, own) : null
 	const snappers = []
 	let flock
@@ -370,17 +377,19 @@ export function createLevelView(scene, architecture = null, range = false, { lev
 	const keep = (thing) => (pieces.push(thing), thing)
 	let risingClay
 	let scarfWalls = []
+	const devices = createDeviceView(layout, keep)
 	function clearLayout() {
 		layout.clear()
 		for (const piece of pieces) piece.dispose()
 		pieces.length = 0
 	}
-	function setLayout({ boxes, zones = [] }) {
+	function setLayout({ boxes, zones = [], devices: placed = [] }) {
 		clearLayout()
+		devices.set(placed)
 		scarfWalls = architecture ? [...architecture.stonework, ...boxes] : boxes
-		if (boxes.length && hasCourtyard(level)) {
+		if (!court && boxes.length && hasCourtyard(level)) {
 			addCourtyard(layout, keep, level, boxes, light)
-		} else if (boxes.length) {
+		} else if (!court && boxes.length) {
 			const walls = boxes.map(({ x, z, halfX, halfZ, height }) =>
 				sandstone(2 * halfX, height, 2 * halfZ).translate(x, height / 2, z),
 			)
@@ -510,7 +519,8 @@ export function createLevelView(scene, architecture = null, range = false, { lev
 	sunDisc.position.copy(sunAt)
 	sunDisc.lookAt(0, 0, 0)
 	sky.add(sunDisc)
-	root.add(sky)
+	// The walk supplies its own stone and sky.
+	if (!world && !island) root.add(sky)
 
 	const traveller = createReplaySalvia()
 	root.add(traveller.root)
@@ -623,6 +633,7 @@ export function createLevelView(scene, architecture = null, range = false, { lev
 		if (architecture) architectureTime.value = slice.t
 		const knock = slice.knock
 		risingClay?.draw(slice, knock)
+		devices.draw(slice.devices)
 		shots?.setMarks(slice.marks ?? [])
 		// Inspection already posed the cast to resolve the orbit centre.
 		if (live || preview) poseCast(slice)
@@ -680,9 +691,11 @@ export function createLevelView(scene, architecture = null, range = false, { lev
 					y,
 				)
 			}
-			const floor = architecture?.floor(x, y, z) ?? 0
-			b.shadow.position.set(x, Math.max(0, floor) + 0.03, z)
-			const s = Number.isFinite(floor) ? Math.max(0.4, 1.4 - (y - floor) * 0.12) : 0
+			const floor = (world ?? architecture)?.floor(x, y, z) ?? 0
+			const supported = Number.isFinite(floor) && (!world || floor <= y)
+			const ground = world && supported ? floor : Math.max(0, floor)
+			b.shadow.position.set(x, ground + 0.03, z)
+			const s = supported ? Math.max(0.4, 1.4 - (y - floor) * 0.12) : 0
 			b.shadow.scale.setScalar(s)
 			b.ring.visible = id === catchable
 			if (b.ring.visible) {

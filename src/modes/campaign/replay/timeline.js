@@ -1,5 +1,6 @@
 import { tune } from '../../../core/tune.js'
 import { walkerLists } from '../sim.js'
+import { devicesBetween } from '../devices.js'
 import T from '../tune.js'
 
 // Campaign replay: one bounded, event-pinned timeline that drives live marks,
@@ -593,6 +594,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 			landings,
 			shards: shardsAt(t),
 			marks: a.marks,
+			devices: devicesBetween(a.devices, b.devices, k),
 			playerAction: playerActionAt(t),
 		}
 	}

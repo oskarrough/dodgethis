@@ -1,0 +1,31 @@
+{
+	"title": "Playground",
+	"seed": 4241,
+	"spawn": { "x": -6, "z": 8.5 },
+	"jars": [],
+	"boxes": [
+		{ "x": -6, "z": 10, "halfX": 8.5, "halfZ": 0.25, "height": 2.5 },
+		{ "x": -14.25, "z": 4.25, "halfX": 0.25, "halfZ": 5.5, "height": 2.5 },
+		{ "x": 2.25, "z": 4.25, "halfX": 0.25, "halfZ": 5.5, "height": 2.5 },
+		{ "x": -13, "z": -1, "halfX": 1, "halfZ": 0.25, "height": 2.5 },
+		{ "x": -8.5, "z": -1, "halfX": 1.5, "halfZ": 0.25, "height": 2.5 },
+		{ "x": -1.5, "z": -1, "halfX": 3.5, "halfZ": 0.25, "height": 2.5 },
+		{ "x": -12.25, "z": -2.375, "halfX": 0.25, "halfZ": 1.125, "height": 2.5 },
+		{ "x": -9.75, "z": -2.375, "halfX": 0.25, "halfZ": 1.125, "height": 2.5 },
+		{ "x": -11, "z": -3.75, "halfX": 1.5, "halfZ": 0.25, "height": 2.5 }
+	],
+	"devices": [
+		{ "device": "plate", "x": -9.5, "z": 4, "to": ["shutter"] },
+		{
+			"device": "door",
+			"id": "shutter",
+			"x": -11,
+			"z": -1,
+			"halfX": 1,
+			"halfZ": 0.25,
+			"height": 2.5
+		},
+		{ "device": "target", "x": -11, "z": -2.5, "to": ["gate"] },
+		{ "device": "door", "id": "gate", "x": -6, "z": -1, "halfX": 1, "halfZ": 0.25, "height": 2.5 }
+	]
+}

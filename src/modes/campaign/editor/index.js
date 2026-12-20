@@ -5,6 +5,7 @@ import { pieceNames, placePieces } from '../courts/pieces.js'
 import { hasCourtyard, wallFinish } from '../courts/courtyard.js'
 import { createHerons, rift } from '../creatures/heron.js'
 import { findArrival, fitsArchitecture, footprint as presetRadius, walkers } from '../sim.js'
+import { plateHalf, triggers } from '../devices.js'
 import T from '../tune.js'
 import { heltborgLevel, levelName } from '../progress.js'
 import { clayColors } from '../courts/light.js'
@@ -47,6 +48,25 @@ const kinds = {
 			waitForDefeat: false,
 		}),
 	},
+	// Plates and targets open the doors they are wired to.
+	plate: {
+		name: 'Plate',
+		list: 'devices',
+		tool: 'mesa',
+		fresh: () => ({ device: 'plate', to: [] }),
+	},
+	target: {
+		name: 'Target',
+		list: 'devices',
+		tool: 'mesa',
+		fresh: () => ({ device: 'target', to: [] }),
+	},
+	door: {
+		name: 'Door',
+		list: 'devices',
+		tool: 'mesa',
+		fresh: () => ({ device: 'door', halfX: 1, halfZ: 0.25, height: 2.5 }),
+	},
 	spawn: { name: 'Player start', tool: 'architecture' }, // Moves draft.spawn.
 	// The ceramic courts' placeable architecture, one tool per piece.
 	...Object.fromEntries(
@@ -61,11 +81,29 @@ const kinds = {
 		]),
 	),
 }
+const islandTools = [...triggers, 'door']
 // The lists that hold enemies, in the order the editor looks for a first piece.
 const enemyLists = ['jars', 'snappers', 'zones']
 const enemies = (d) => enemyLists.flatMap((key) => d[key] ?? [])
 const firstPiece = (d) => enemies(d)[0]
-const kindOf = (p) => p.piece ?? (p.r ? 'zone' : (p.preset ?? 'wall'))
+const kindOf = (p) => p.device ?? p.piece ?? (p.r ? 'zone' : (p.preset ?? 'wall'))
+const doorsOf = (d) => (d.devices ?? []).filter((p) => p.device === 'door')
+function freshDoorId(d) {
+	const taken = new Set(doorsOf(d).map((p) => p.id))
+	let n = 1
+	while (taken.has(`door${n}`)) n++
+	return `door${n}`
+}
+// A plate is paving: a body may start on it, but nothing solid may stand in it.
+const paving = (p) => p.device === 'plate'
+const standing = (p) =>
+	p.preset !== undefined || (p.halfX === undefined && !p.device && !p.piece && !p.r)
+const neighbours = (p, others) =>
+	paving(p)
+		? others.filter((o) => !standing(o))
+		: standing(p)
+			? others.filter((o) => !paving(o))
+			: others
 const placementName = (kind) =>
 	presets.includes(kind) || walkers[kind] ? kinds[kind].name : kinds[kind].name.toLowerCase()
 // A zone's limits, shared by the importer, the inspector and the radius handle.
@@ -76,6 +114,8 @@ const limit = 'Use up to 40 enemies, including those from zones.'
 const snap = (n) => Math.round(n * 4) / 4
 const clamp = (n, low, high) => Math.max(low, Math.min(n, high))
 const seconds = (t) => `${t.toFixed(2)} s`
+// Door names can come from the clipboard and appear in both labels and attributes.
+const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 // Copy in the level file’s field order, including pieces placed in the editor.
 const json = (draft) =>
 	JSON.stringify(
@@ -89,6 +129,9 @@ const json = (draft) =>
 			'boxes',
 			'buildings',
 			'zones',
+			'devices',
+			'device',
+			'to',
 			'r',
 			'count',
 			'interval',
@@ -117,7 +160,9 @@ const json = (draft) =>
 // Jars come straight after the spawn: the plan indexes preview jars by position.
 const pieces = (draft) => [
 	draft.spawn,
-	...['jars', 'snappers', 'boxes', 'zones', 'buildings'].flatMap((key) => draft[key] ?? []),
+	...['jars', 'snappers', 'boxes', 'zones', 'buildings', 'devices'].flatMap(
+		(key) => draft[key] ?? [],
+	),
 ]
 // A building is the solids it cuts, measured once per piece and turn about its origin:
 // its feet are the solids that meet the floor, and its plan is their outline.
@@ -196,6 +241,8 @@ function footprint(p) {
 		const f = shape(p).plan
 		return { ...p, x: p.x + f.x, z: p.z + f.z, halfX: f.halfX, halfZ: f.halfZ }
 	}
+	if (p.device === 'plate') return { ...p, halfX: plateHalf, halfZ: plateHalf }
+	if (p.device === 'target') return { ...p, r: 0.4 }
 	if (p.halfX || p.r) return p
 	if (walkers[p.preset]) return { ...p, r: walkers[p.preset].r }
 	return { ...p, r: p.preset ? presetRadius(T.shooters[presets.indexOf(p.preset)]) : T.radius }
@@ -218,8 +265,9 @@ const roosts = [...createHerons().filter((b) => b.enterAt === 0), rift].map(({ x
 const near = (a, b) => Math.abs(a - b) < 1e-5
 const carrying = 'The stone above rests on this; it stays where it was built.'
 const atHeight = (p, y) => near(p.y ?? 0, y)
-function placement(p, others, architecture, bounds) {
+function placement(p, all, architecture, bounds) {
 	const plan = footprint(p)
+	const others = neighbours(p, all)
 	if (walkers[p.preset] && (p.y ?? 0) !== 0)
 		return 'Snappers and herons need level ground on the lowest floor.'
 	if (architecture) {
@@ -243,13 +291,13 @@ function placement(p, others, architecture, bounds) {
 		Math.abs(p.x) + (plan.r ?? plan.halfX) > halfX ||
 		Math.abs(p.z) + (plan.r ?? plan.halfZ) > halfZ
 	)
-		return 'Keep the piece on the mesa.'
+		return `Keep the piece on the ${bounds.place ?? 'mesa'}.`
 	if (others.some((other) => overlaps(plan, footprint(other)))) return 'That spot is taken.'
 	return ''
 }
 
 // Only the encounter's own fields cross the clipboard, never a sim, a view or editor state.
-function readDraft(text, obstacles, architecture, bounds, cut) {
+function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 	const {
 		title,
 		seed,
@@ -259,6 +307,7 @@ function readDraft(text, obstacles, architecture, bounds, cut) {
 		zones = [],
 		snappers = [],
 		buildings,
+		devices = [],
 	} = JSON.parse(text)
 	if (
 		typeof title !== 'string' ||
@@ -267,10 +316,21 @@ function readDraft(text, obstacles, architecture, bounds, cut) {
 		!Array.isArray(jars) ||
 		!Array.isArray(zones) ||
 		!Array.isArray(snappers) ||
-		(!jars.length && !zones.length && !snappers.length) ||
+		!Array.isArray(devices) ||
+		(!jars.length && !zones.length && !snappers.length && !devices.length && !island) ||
 		!Array.isArray(boxes)
 	)
-		throw Error('Include a title, seed, spawn, boxes and at least one enemy or zone.')
+		throw Error('Include a title, seed, spawn, boxes and at least one enemy, zone or device.')
+	if (
+		island &&
+		(jars.length ||
+			zones.length ||
+			snappers.length ||
+			boxes.length ||
+			devices.some((d) => !islandTools.includes(d.device)))
+	)
+		throw Error('Only plates, targets and doors belong on the island.')
+	if (architecture && devices.length) throw Error('Place plates, targets and doors on the mesa.')
 	if (architecture && boxes.length) throw Error('The tower walls are fixed.')
 	if (buildings !== undefined && (!architecture || !Array.isArray(buildings)))
 		throw Error('Only the ceramic courts take buildings.')
@@ -325,7 +385,25 @@ function readDraft(text, obstacles, architecture, bounds, cut) {
 	if (draft.buildings && !held.every((b) => draft.buildings.some((c) => sameBuilding(b, c))))
 		throw Error(carrying)
 	if (snappers.length) draft.snappers = snappers.map((p) => ({ preset: 'snapper', ...point(p) }))
-	if (architecture && spawn.pitch !== undefined) {
+	if (devices.length) {
+		draft.devices = devices.map(({ device, id, to = [], halfX, halfZ, height, ...p }) => {
+			if (device === 'door') {
+				if (![halfX, halfZ, height].every((v) => Number.isFinite(v) && v > 0))
+					throw Error('Give each door positive dimensions.')
+				if (typeof id !== 'string' || !id) throw Error('Name each door with an id.')
+				return { device, id, ...point(p), halfX, halfZ, height }
+			}
+			if (!triggers.includes(device)) throw Error('A device is a plate, a target or a door.')
+			if (!Array.isArray(to) || !to.every((door) => typeof door === 'string'))
+				throw Error('Wire a plate or a target to door ids.')
+			return { device, ...point(p), to }
+		})
+		const ids = doorsOf(draft).map((d) => d.id)
+		if (new Set(ids).size !== ids.length) throw Error('Give each door its own id.')
+		if (draft.devices.some((d) => d.to?.some((id) => !ids.includes(id))))
+			throw Error('Wire only to doors in this court.')
+	}
+	if (!island && spawn.pitch !== undefined) {
 		if (!Number.isFinite(spawn.pitch) || Math.abs(spawn.pitch) > 1.35)
 			throw Error('Invalid starting angle.')
 		draft.spawn.pitch = spawn.pitch
@@ -366,7 +444,8 @@ function readDraft(text, obstacles, architecture, bounds, cut) {
 	const solids = architecture ? [] : [...obstacles]
 	const draftArchitecture = architecture && cut(draft)
 	for (const part of pieces(draft)) {
-		if (part.r) continue
+		// The island marker records a visit, not a reserved start. It may be in an open door.
+		if (part.r || (island && part === draft.spawn)) continue
 		const error = placement(part, solids, draftArchitecture, bounds)
 		if (error) throw Error(error)
 		solids.push(part)
@@ -382,6 +461,12 @@ function stamp(kind) {
 		return `<circle r="1.1" stroke-dasharray=".27 .14" fill="#9ecac0"/><path d="M-.55 0H.55M0-.55V.55" stroke-width=".22" stroke-linecap="round"/>`
 	if (kind === 'wall')
 		return '<path d="M-1-.46H1V.58H-1Z" fill="#958599"/><path fill="#d3c6d1" d="M-1-.62H1V.29H-1ZM-.15-.62V.29"/>'
+	if (kind === 'plate')
+		return '<rect x="-1" y="-1" width="2" height="2" rx=".25" fill="#d8c39a"/><circle r=".55" fill="var(--ui-cream)"/>'
+	if (kind === 'target')
+		return '<circle r="1" fill="var(--ui-cream)"/><circle r=".62" fill="none"/><circle r=".25" fill="#c98462"/>'
+	if (kind === 'door')
+		return '<path d="M-1-.45H1V.45H-1Z" fill="#7fb5b0"/><path d="M-.6 .45V-.45M0 .45V-.45M.6 .45V-.45" stroke-width=".08"/>'
 	if (kind === 'spawn')
 		return `<circle r=".69" fill="var(--ui-cream)"/><path fill="#73a999" d="M-.55.22L-.53-.26 0-.53 .56-.25 .55.2 0 .51Z"/><path d="M-.29-.75L0-1.11 .29-.75Z"/><path fill="#d37d57" d="M.3.16L.64-.24 .92-.16 .98.33 .69.61Z"/>`
 	return (
@@ -433,7 +518,7 @@ function floorPlan(architecture, y) {
 	return { ink, ...planBounds([...supports, ...steps, ...walls]) }
 }
 
-// The numbered levels can lie well away from Freeplay's centre.
+// The numbered levels can lie well away from the Playground's centre.
 function planBounds(visible) {
 	function extent(axis, half) {
 		const lo = Math.min(...visible.map((o) => o[axis] - (o.r ?? o[half]))),
@@ -447,6 +532,29 @@ function planBounds(visible) {
 
 // Only the editor reopens these drafts. Starting a campaign court still uses its authored layout.
 const drafts = new Map()
+// The Playground is level 0. Its draft lives under `playground`; the slot the old Freeplay
+// used (`0`) is read once when `playground` holds nothing, and never written or removed.
+const slotOf = (level, key) => (level ? (drafts.has(key) ? key : level) : 'playground')
+const storageOf = (slot) => `dodgethis.editor.${slot}`
+function savedDraft(slot, read) {
+	const keys = slot === 'playground' ? ['playground', '0'] : [slot]
+	for (const key of keys) {
+		try {
+			const saved = sessionStorage.getItem(storageOf(key))
+			if (saved) return read(saved)
+		} catch {
+			// Storage may be disabled, or a previous draft no longer fits the level.
+		}
+	}
+	return null
+}
+// A court that plays its own edit (the Playground, an island) reopens this tab's last one.
+export function keptDraft(slot, { obstacles, bounds, island = false }) {
+	return (
+		drafts.get(slot) ??
+		savedDraft(slot, (saved) => readDraft(saved, obstacles, null, bounds, undefined, island))
+	)
+}
 function warnOnExit(event) {
 	event.preventDefault()
 	event.returnValue = true
@@ -456,6 +564,8 @@ export function openEditor({
 	bounds,
 	level,
 	draftKey = level,
+	slot,
+	island = false,
 	encounter: layout,
 	obstacles,
 	onPlay,
@@ -470,25 +580,26 @@ export function openEditor({
 	// placement checks follow the draft's own world.
 	const authored = architecture
 	const cut = (d) => (authored && worldFor ? worldFor(d).architecture : authored)
-	const draftSlot = drafts.has(draftKey) ? draftKey : level
-	const storageKey = `dodgethis.editor.${draftSlot}`
-	if (mountNav && !drafts.has(draftSlot)) {
-		try {
-			const saved = sessionStorage.getItem(storageKey)
-			if (saved) drafts.set(draftSlot, readDraft(saved, obstacles, architecture, bounds, cut))
-		} catch {
-			// Storage may be disabled, or a previous draft no longer fits the level.
-		}
+	// A raised island is edited as a flat plan centred on itself: its fixed stone is `obstacles`,
+	// its deck is `bounds`, and only the pieces that work there are offered. Its draft is its own.
+	const draftSlot = slot ?? slotOf(level, draftKey)
+	const storageKey = storageOf(draftSlot)
+	if (!island && (mountNav || !level) && !drafts.has(draftSlot)) {
+		const saved = savedDraft(draftSlot, (text) =>
+			readDraft(text, obstacles, architecture, bounds, cut, island),
+		)
+		if (saved) drafts.set(draftSlot, saved)
 	}
-	const encounter = drafts.get(draftSlot) ?? layout
+	// The island already loaded its draft into the world. Read the live pieces and position.
+	const encounter = island ? layout : (drafts.get(draftSlot) ?? layout)
 	const courtyard = hasCourtyard(level)
 	const root = document.createElement('dialog')
 	root.className = 'jars-editor'
-	root.setAttribute('aria-label', 'Encounter editor')
+	root.setAttribute('aria-label', 'Map editor')
 	root.innerHTML = `
 		<header>
 			<select class="je-level" aria-label="Level"></select>
-			<label class="je-title">Title<input aria-label="Encounter title" spellcheck="false"></label>
+			<label class="je-title">Title<input aria-label="Map title" spellcheck="false"></label>
 			<div class="je-play"><button data-act="undo" disabled aria-keyshortcuts="Control+Z Meta+Z" title="Undo (Ctrl/⌘ Z)">Undo</button>
 			<button data-act="redo" disabled aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" title="Redo (Ctrl/⌘ Shift Z or Ctrl Y)">Redo</button>
 			<button data-act="play">Play ${keyCapHtml('E')}</button></div></header>
@@ -507,7 +618,11 @@ export function openEditor({
 		<aside>
 			${architecture ? `<div class="je-floors"><button data-act="down" aria-label="Floor below">↓</button><select aria-label="Floor">${architecture.floors.map((y, i) => `<option value="${y}">Floor ${i + 1} · ${Number(y.toFixed(2))} m</option>`).join('')}</select><button data-act="up" aria-label="Floor above">↑</button></div>` : ''}
 			<section class="je-tools">${Object.keys(kinds)
-				.filter((k) => [architecture ? 'architecture' : 'mesa', 'both'].includes(kinds[k].tool))
+				.filter((k) =>
+					island
+						? islandTools.includes(k)
+						: [architecture ? 'architecture' : 'mesa', 'both'].includes(kinds[k].tool),
+				)
 				.map(
 					(kind) =>
 						`<button data-tool="${kind}" title="Place ${placementName(kind)}"><svg viewBox="-1.25 -1.25 2.5 2.5" stroke="currentColor" stroke-width=".1">${stamp(kind)}</svg>${kinds[kind].name}</button>`,
@@ -517,7 +632,7 @@ export function openEditor({
 			<section class="je-transfer"><button data-act="copy">Copy JSON</button><button data-act="paste">Paste JSON</button></section>
 		</aside>
 		<footer><output class="je-time"></output><div class="je-track"><div></div><input aria-label="Preview time" type="range" min="0" step="any" value="0"></div><button data-act="hit"></button><div class="je-schedule"></div></footer>
-		<dialog class="je-json"><label>Encounter JSON<textarea rows="10" spellcheck="false"></textarea></label><p role="alert"></p><button data-act="close">Cancel</button> <button data-act="import">Load</button></dialog>`
+		<dialog class="je-json"><label>Map JSON<textarea rows="10" spellcheck="false"></textarea></label><p role="alert"></p><button data-act="close">Cancel</button> <button data-act="import">Load</button></dialog>`
 	const find = (selector) => root.querySelector(selector)
 	const header = find('header')
 	const label = mountNav ? 'Back to Levels' : onBack ? 'Back to home' : 'Back to court'
@@ -538,8 +653,13 @@ export function openEditor({
 	picker.add(new Option(levelName(0), 0))
 	picker.value = level
 	picker.onchange = () => onSwitch(Number(picker.value))
+	if (island) {
+		picker.hidden = true
+		find('footer').hidden = true
+	}
 	const board = find('.je-plan')
 	const title = find('.je-title input')
+	title.readOnly = island
 	const clock = find('input[type=range]')
 	const notice = find('.je-notice')
 	const schedule = find('.je-schedule')
@@ -571,6 +691,7 @@ export function openEditor({
 	const pick = () => enemies(draft).find(visible) ?? (visible(draft.spawn) ? draft.spawn : null)
 	let selected = architecture ? pick() : firstPiece(draft)
 	let tool, drag, ghost, timer, frames, zoom, cx, cz, unit
+	let wiring = null // the plate or target waiting for a door
 
 	function say(message) {
 		clearTimeout(timer)
@@ -599,7 +720,8 @@ export function openEditor({
 			find('.je-floors select').value = floor
 			find('[data-act=down]').disabled = floor === architecture.floors[0]
 			find('[data-act=up]').disabled = floor === architecture.floors.at(-1)
-		} else if (level) slice = planBounds(pieces(draft).map(footprint))
+		} else if (island) slice = { cx: 0, cz: 0, x: bounds.halfX + 2, z: bounds.halfZ + 2 }
+		else if (level) slice = planBounds(pieces(draft).map(footprint))
 		cx = slice?.cx ?? -6
 		cz = slice?.cz ?? 0
 		zoom = 1
@@ -743,6 +865,12 @@ export function openEditor({
 		const r = footprint(p).r
 		const focus = active && !tool
 		const handle = 6 / unit
+		if (triggers.includes(p.device)) {
+			const size = p.device === 'plate' ? plateHalf : footprint(p).r
+			return `<g data-piece="${index}" transform="translate(${p.x} ${p.z})">
+			<circle r="${size * 1.45}" fill="${focus ? 'var(--ui-cream)' : 'transparent'}" stroke="${focus ? 'currentColor' : 'none'}" stroke-width="${2 / unit}" stroke-dasharray=".21 .1"/>
+			<g transform="scale(${size})" stroke="currentColor" stroke-width="${2 / unit / size}">${stamp(p.device)}</g></g>`
+		}
 		if (p.piece) {
 			const f = footprint(p)
 			const outline = { x: f.x - p.x, z: f.z - p.z, halfX: f.halfX, halfZ: f.halfZ }
@@ -774,7 +902,11 @@ export function openEditor({
 			? block(
 					{ ...p, x: 0, z: 0 },
 					false,
-					courtyard ? clayColors[wallFinish(level, p)] : undefined,
+					p.device === 'door'
+						? '#7fb5b0'
+						: courtyard
+							? clayColors[wallFinish(level, p)]
+							: undefined,
 				) + edges
 			: `
 			<circle r="${size + 0.1}" fill="${focus ? 'var(--ui-cream)' : 'transparent'}" stroke="${focus ? 'currentColor' : 'none'}" stroke-width="${2 / unit}" stroke-dasharray=".21 .1"/>
@@ -825,7 +957,21 @@ export function openEditor({
 		// the draft indices for picking and for the preview's moving jars.
 		const order = [...list.keys()].sort((a, b) => (list[b].r ?? 0) - (list[a].r ?? 0))
 		const ring = !tool && selected?.r && visible(selected) && (ghost || selected)
+		// Each plate and target draws a thread to the doors it opens.
+		const doors = new Map(doorsOf(draft).map((d) => [d.id, d]))
+		const wires = (draft.devices ?? [])
+			.flatMap((t) =>
+				(t.to ?? []).map((id) => {
+					const d = doors.get(id)
+					const lit = t === selected || d === selected
+					return d
+						? `<line x1="${t.x}" y1="${t.z}" x2="${d.x}" y2="${d.z}" stroke="currentColor" stroke-width="${(lit ? 3 : 1.5) / unit}" stroke-dasharray="${6 / unit} ${4 / unit}" opacity="${lit ? 0.9 : 0.45}"/>`
+						: ''
+				}),
+			)
+			.join('')
 		find('.je-pieces').innerHTML =
+			`<g pointer-events="none">${wires}</g>` +
 			patrol +
 			order.map((i) => part(list[i], i)).join('') +
 			(moving
@@ -855,6 +1001,7 @@ export function openEditor({
 					.join('')
 		find('.je-time').textContent = seconds(frame.t)
 		board.classList.toggle('placing', !!tool)
+		board.classList.toggle('wiring', !!wiring)
 	}
 
 	function inspect() {
@@ -878,13 +1025,37 @@ export function openEditor({
 			return
 		}
 		const building = !!p.piece
-		const last = !wall && !building && enemies(draft).length === 1
+		const devices = draft.devices?.length ?? 0
+		const counted = enemies(draft).includes(p) || !!p.device
+		const last = !island && counted && enemies(draft).length + devices === 1
+		const opens = triggers.includes(p.device)
+		const names = (q) =>
+			`${kinds[q.device].name} ${draft.devices.filter((d) => d.device === q.device).indexOf(q) + 1}`
+		const wires = opens
+			? `<div class="je-wires">${
+					p.to.length
+						? p.to
+								.map(escapeHtml)
+								.map((id) => `<button data-door="${id}" title="Unwire ${id}">${id} ×</button>`)
+								.join('')
+						: '<span>Opens nothing yet</span>'
+				}</div><button data-act="wire" aria-pressed="${!!wiring}">${wiring ? 'Choose a door' : 'Wire to a door'}</button>`
+			: p.device === 'door'
+				? `<p class="je-wires">${escapeHtml(p.id)} · ${
+						draft.devices
+							.filter((d) => d.to?.includes(p.id))
+							.map(names)
+							.join(', ') || 'Nothing opens it yet'
+					}</p>`
+				: ''
 		const finish =
 			wall && courtyard
 				? `<label>Finish<select data-field="finish"><option value="">Auto</option>${finishes.map((key) => `<option value="${key}" ${key === p.finish ? 'selected' : ''}>${key[0].toUpperCase() + key.slice(1)}</option>`).join('')}</select></label>`
 				: ''
-		const settings = p.r
-			? `
+		const settings = opens
+			? wires
+			: p.r
+				? `
 			<label>Enemy<select data-field="preset">${zonePresets.map((k) => `<option value="${k}" ${p.preset === k ? 'selected' : ''}>${kinds[k].name}</option>`).join('')}</select></label>
 			${field('Radius', 'r', zoneMin.r, 0.25, 'm')}
 			${field('Count', 'count', zoneMin.count, 1, '')}
@@ -892,22 +1063,23 @@ export function openEditor({
 			${field(walkers[p.preset] ? 'May attack' : 'First shot', 'shotDelay', zoneMin.shotDelay, 0.01, 's')}
 			${field('Interval', 'interval', zoneMin.interval, 0.1, 's')}
 			<label class="je-wait" title="Start the interval when the previous enemy from this zone falls."><input type="checkbox" data-field="waitForDefeat" ${p.waitForDefeat ? 'checked' : ''}>Wait for defeat</label>`
-			: building
-				? ''
-				: wall
-					? field('Width', 'halfX', 0.25, 0.25, 'm') +
-						field('Depth', 'halfZ', 0.25, 0.25, 'm') +
-						field('Height', 'height', 0.1, 0.1, 'm') +
-						finish
-					: p.preset === 'snapper'
-						? ''
-						: field('First shot', 'fireAt', 0, 0.01, 's')
-		panel.innerHTML = `<h2>${p.r ? 'Spawn zone' : kinds[kindOf(p)].name}</h2>${settings}
+				: building
+					? ''
+					: wall
+						? field('Width', 'halfX', 0.25, 0.25, 'm') +
+							field('Depth', 'halfZ', 0.25, 0.25, 'm') +
+							field('Height', 'height', 0.1, 0.1, 'm') +
+							finish
+						: p.preset === 'snapper'
+							? ''
+							: field('First shot', 'fireAt', 0, 0.01, 's')
+		const doorNote = p.device === 'door' ? wires : ''
+		panel.innerHTML = `<h2>${p.r ? 'Spawn zone' : kinds[kindOf(p)].name}</h2>${settings}${doorNote}
 			<div class="je-actions">${wall || building ? '<button data-act="turn">Rotate</button>' : ''}
 				<button data-act="duplicate" aria-label="Duplicate" title="Duplicate (Ctrl/⌘ D)" aria-keyshortcuts="Control+D Meta+D">
 					<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 16H3L3.4 3 16 2.7V6"/><path d="M8 8.5 21 8 20.7 21 8 21.3Z"/></svg>
 				</button>
-				<button data-act="delete" aria-label="Delete" title="${last ? 'Keep at least one enemy or zone.' : 'Delete (Del or Backspace)'}" aria-keyshortcuts="Delete Backspace" ${last ? 'disabled' : ''}>
+				<button data-act="delete" aria-label="Delete" title="${last ? `Keep at least one enemy${devices ? ', zone or device' : ' or zone'}.` : 'Delete (Del or Backspace)'}" aria-keyshortcuts="Delete Backspace" ${last ? 'disabled' : ''}>
 					<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6.4 21 6M9 6V3h6v3M5.5 6.4 7 21l10-.2 1.5-14.7M10 10l.4 7M14 10l-.4 7"/></svg>
 				</button>
 			</div>`
@@ -921,7 +1093,7 @@ export function openEditor({
 	// Switching levels stays in this document. The other Studio pages and reloads
 	// leave it, so also keep the last committed version for the life of this tab.
 	function saveDraft() {
-		if (!mountNav) return
+		if (!mountNav && level) return
 		try {
 			sessionStorage.setItem(storageKey, json(draft))
 		} catch {
@@ -929,7 +1101,7 @@ export function openEditor({
 		}
 	}
 	function refresh(keepFields = false) {
-		tool = drag = ghost = null
+		tool = drag = ghost = wiring = null
 		const recut = cut(draft)
 		if (recut !== architecture) {
 			architecture = recut
@@ -994,6 +1166,11 @@ export function openEditor({
 			next[key] = draft[key]?.slice() ?? []
 			if (tool) next[key].push(p)
 			else next[key].splice(next[key].indexOf(selected), 1, ...(p ? [p] : []))
+			// A removed door takes its wires with it.
+			if (!p && selected?.device === 'door')
+				next.devices = next.devices.map((d) =>
+					d.to?.includes(selected.id) ? { ...d, to: d.to.filter((id) => id !== selected.id) } : d,
+				)
 		}
 		return next
 	}
@@ -1001,7 +1178,9 @@ export function openEditor({
 		const replaced = tool?.kind === 'spawn' ? draft.spawn : tool ? null : selected
 		if (replaced?.piece && bears(replaced)) return carrying
 		if (total(pieces(next)) > 40) return limit
-		const others = pieces(draft).filter((other) => other !== replaced && !other.r)
+		const others = pieces(draft).filter(
+			(other) => other !== replaced && !other.r && !(island && other === draft.spawn),
+		)
 		if (p && !p.r) {
 			const error = placement(
 				p,
@@ -1019,6 +1198,8 @@ export function openEditor({
 		return zoneError(next)
 	}
 	function edit(p, keepFields) {
+		// A new or copied door gets a name of its own for the wires to find.
+		if (p?.device === 'door' && (tool || !p.id)) p = { ...p, id: freshDoorId(draft) }
 		const next = changed(p)
 		const error = blocked(p, next)
 		if (error) {
@@ -1030,6 +1211,7 @@ export function openEditor({
 		commit(next, p, keepFields)
 	}
 	function arm(kind, piece) {
+		wiring = null
 		tool = kind ? { kind, piece } : null
 		ghost = null
 		inspect()
@@ -1051,6 +1233,21 @@ export function openEditor({
 			x: snap(x - dx) + dx,
 			z: snap(z - dz) + dz,
 		}
+	}
+	// A click on a door wires it to the waiting plate or target, or unwires it.
+	function wire(door) {
+		const trigger = wiring
+		wiring = null
+		if (door?.device !== 'door') {
+			say('Wire to a door.')
+			inspect()
+			return draw()
+		}
+		const to = trigger.to.includes(door.id)
+			? trigger.to.filter((id) => id !== door.id)
+			: [...trigger.to, door.id]
+		selected = trigger
+		edit({ ...trigger, to }, false)
 	}
 	board.onwheel = (e) => {
 		e.preventDefault()
@@ -1086,6 +1283,7 @@ export function openEditor({
 		board.focus()
 		const point = world(e)
 		if (tool) return edit(move(tool.piece, point.x, point.z))
+		if (wiring) return wire(pieces(draft)[e.target.closest('[data-piece]')?.dataset.piece])
 		selected = pieces(draft)[e.target.closest('[data-piece]')?.dataset.piece]
 		drag = {
 			id: e.pointerId,
@@ -1194,7 +1392,11 @@ export function openEditor({
 	}
 	function load() {
 		try {
-			const next = readDraft(text.value, obstacles, architecture, bounds, cut)
+			const next = readDraft(text.value, obstacles, architecture, bounds, cut, island)
+			if (island) {
+				next.spawn = draft.spawn
+				next.title = draft.title
+			}
 			// Pasted without buildings: it stands among the court's own.
 			if (architecture && !next.buildings) next.buildings = cut(next).buildings
 			const error = zoneError(next)
@@ -1206,7 +1408,7 @@ export function openEditor({
 		} catch (error) {
 			find('.je-json p').textContent =
 				error instanceof SyntaxError || error instanceof TypeError
-					? 'Paste a complete encounter.'
+					? 'Paste a complete map.'
 					: error.message
 		}
 	}
@@ -1228,6 +1430,12 @@ export function openEditor({
 		out: () => magnify(1 / 1.35),
 		hit: () => jump(hit?.t ?? clock.max),
 		cancel: cancelPlacement,
+		wire() {
+			wiring = wiring ? null : selected
+			inspect()
+			draw()
+			board.focus()
+		},
 		turn: () =>
 			edit(
 				selected.piece
@@ -1257,6 +1465,8 @@ export function openEditor({
 		const b = e.target.closest('button')
 		if (!b || drag) return
 		if (b.dataset.due !== undefined) return jump(Number(b.dataset.due))
+		if (b.dataset.door !== undefined)
+			return edit({ ...selected, to: selected.to.filter((id) => id !== b.dataset.door) })
 		const { act, tool: kind } = b.dataset
 		if (act) return actions[act]()
 		if (kind === 'spawn') return arm(tool?.kind === kind ? null : kind, draft.spawn)
@@ -1266,6 +1476,7 @@ export function openEditor({
 		if (e.target !== root) return
 		e.preventDefault()
 		if (panel.open) return panel.close()
+		if (wiring) return actions.wire()
 		if (tool || drag) return cancelPlacement()
 		actions.back()
 	}
@@ -1312,7 +1523,7 @@ export function openEditor({
 	}
 	// Reload needn't blur the active field. Finish the edit before the tab leaves.
 	const finishField = () => board.focus()
-	if (mountNav) window.addEventListener('pagehide', finishField)
+	if (mountNav || !level) window.addEventListener('pagehide', finishField)
 	document.body.append(root)
 	root.showModal()
 	board.focus()

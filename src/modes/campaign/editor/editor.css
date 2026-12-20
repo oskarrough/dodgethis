@@ -157,8 +157,20 @@ header .je-level + .je-title {
 .je-plan:active {
 	cursor: grabbing;
 }
-.je-plan.placing {
+.je-plan:is(.placing, .wiring) {
 	cursor: crosshair;
+}
+.je-wires {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+}
+.je-wires button {
+	padding-inline: 8px;
+}
+.je-selection [data-act='wire'][aria-pressed='true'] {
+	border-image: var(--action-wash);
 }
 .je-plan :is(.je-paths, .je-ghost, .je-stone) {
 	pointer-events: none;
@@ -504,4 +516,7 @@ header .je-level + .je-title {
 }
 .je-floors button {
 	padding: 8px 11px;
+}
+.jars-editor footer[hidden] {
+	display: none;
 }
