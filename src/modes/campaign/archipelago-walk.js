@@ -10,6 +10,8 @@ import { createAqueductCurrent } from './courts/aqueduct-current.js'
 import { createFerry } from './courts/aqueduct-ferry.js'
 import { aqueductSounds } from './courts/aqueduct-water.js'
 import { bellCall, bellDoorId } from './courts/aqueduct-bell.js'
+import { createMirrorEcho } from './courts/mirror-echo.js'
+import { glassId } from './courts/mirror-pair.js'
 import { heronFigure } from './creatures/heron-figure.js'
 import { createHerons, heronPose } from './creatures/heron.js'
 import { jarFigure } from './creatures/jar-figure.js'
@@ -368,6 +370,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	architecture.stonework.push(statue.solid)
 	const rosca = roscaFigure(walk, archipelago, run.signal)
 	architecture.stonework.push(rosca.solid)
+	const mirrorEcho = createMirrorEcho(archipelago, view.root)
+	let mirrorPortalOpen = () => false
 
 	const palette = { ...clayPalette, glow: mesa.glow }
 	const regionMusic = createRegionMusic((scene) => app.audio.setMusicScene(scene))
@@ -533,6 +537,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			island.groups = nextGroups[i]
 		})
 		portals.setDevices(next.portalPairs)
+		mirrorPortalOpen =
+			next.portalPairs.find((pair) => pair.a.at.id === glassId)?.powered ?? (() => false)
+		mirrorEcho.reset()
 		return next
 	}
 	let sim = makeSim()
@@ -861,7 +868,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		calling = null
 		sim.player.yaw = yaw
 		sim.player.pitch = pitch
+		mirrorEcho.beforeSim(sim)
 		sim.click(bob())
+		mirrorEcho.afterSim(sim, 0, mirrorPortalOpen())
 		tellFacts()
 	}
 
@@ -992,7 +1001,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		while (left > 1e-6) {
 			const sub = Math.min(left, 1 / 120)
 			const foot = p.y
+			mirrorEcho.beforeSim(sim)
 			sim.step(sub, first ? input : { ...input, jump: false, dash: false })
+			mirrorEcho.afterSim(sim, sub, mirrorPortalOpen())
 			if (p.grounded) stairOffset = THREE.MathUtils.clamp(stairOffset + foot - p.y, -0.4, 0.4)
 			left -= sub
 			first = false
@@ -1015,14 +1026,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 	function currentSlice() {
 		const p = sim.player
-		return {
+		return mirrorEcho.hideHeld({
 			...sim.frame(),
 			bob: bob(),
 			velocity: { vx: p.vx, vy: p.vy, vz: p.vz },
 			grounded: p.grounded,
 			jumping: p.jumping,
 			landAge: sim.t - lastLand,
-		}
+		})
 	}
 
 	function presentWalk({ dt }) {
@@ -1100,7 +1111,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		view.skyAt(camera.eye)
 
 		// Both eyes see the current balls and doors. Only the near eye sees the glove.
-		play.draw(slice, { cameraState: camera, preview: true })
+		const catchable = active && !flying && !closeEditor ? sim.catchable(bob()) : null
+		play.draw(slice, {
+			cameraState: camera,
+			preview: true,
+			catchable: camera.lockedPov ? (catchable?.id ?? null) : null,
+		})
+		mirrorEcho.draw(active && !flying && !closeEditor ? dt : 0)
 		view.drawDrain(slice.devices)
 		const arrival = portals.update(dt, app.camera.view, sim.player, bob())
 		if (arrival && active && !flying) {
@@ -1169,7 +1186,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			action: active ? null : 'Resume',
 			knocked: false,
 			impact: false,
-			aim: sim.leverInReach(bob()) !== undefined ? 'catch' : 'idle',
+			aim: sim.leverInReach(bob()) !== undefined || catchable ? 'catch' : 'idle',
 			replay: false,
 			canPause: active && !locked(),
 			waiting: !active,
@@ -1191,7 +1208,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 		if (calling && (calling.left -= dt) <= 0) {
 			calling = null
-			if (sim.callHome()) tellFacts()
+			if (sim.callHome()) {
+				mirrorEcho.afterSim(sim, 0, mirrorPortalOpen())
+				tellFacts()
+			}
 		}
 	}
 

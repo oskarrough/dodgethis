@@ -2,6 +2,12 @@ import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
 import { clayPalette } from './light.js'
 
+const panesByRoot = new WeakMap()
+
+export function mirrorGlassFor(root) {
+	return panesByRoot.get(root) ?? []
+}
+
 // Take one impression of the stone and sky looking out from each recess. No walkers,
 // no portals and no further camera passes while the player moves about the terrace.
 export function addMirrorGlass(root, stone, sky, renderer, own) {
@@ -26,6 +32,7 @@ export function addMirrorGlass(root, stone, sky, renderer, own) {
 	const camera = new THREE.PerspectiveCamera(120, 1, 0.81, 200)
 	const scale = camera.projectionMatrix.elements[0]
 	const previous = renderer.getRenderTarget()
+	const panes = []
 	try {
 		for (const arch of mirrors.mirrorArches) {
 			const side = Math.sign(arch.x)
@@ -39,19 +46,31 @@ export function addMirrorGlass(root, stone, sky, renderer, own) {
 			renderer.clear()
 			renderer.render(world, camera)
 
-			const pane = new THREE.Mesh(
-				own(new THREE.PlaneGeometry(radius * 2, centre * 2)),
-				own(quicksilver(print.texture, weather, radius, centre, scale)),
-			)
+			const material = own(quicksilver(print.texture, weather, radius, centre, scale))
+			const pane = new THREE.Mesh(own(new THREE.PlaneGeometry(radius * 2, centre * 2)), material)
 			pane.position.copy(camera.position)
 			pane.rotation.y = -camera.rotation.y
 			pane.layers.set(FORWARD_LAYER)
 			root.add(pane)
+			panes.push({
+				side,
+				z: arch.z,
+				centre,
+				setEcho(mode, y = centre, z = arch.z, hold = 0, wave = 0) {
+					const u = material.uniforms
+					u.echoMode.value = mode
+					u.echoPos.value.set(-side * (z - arch.z), y - centre)
+					u.echoHold.value = hold
+					u.echoWave.value = wave
+				},
+			})
 		}
 	} finally {
 		renderer.setRenderTarget(previous)
 		clay.dispose()
 	}
+	panesByRoot.set(root, panes)
+	own({ dispose: () => panesByRoot.delete(root) })
 }
 
 function quicksilver(print, weather, radius, centre, scale) {
@@ -62,6 +81,10 @@ function quicksilver(print, weather, radius, centre, scale) {
 			scale: { value: scale },
 			radius: { value: radius },
 			centre: { value: centre },
+			echoPos: { value: new THREE.Vector2(0, 0) },
+			echoHold: { value: 0 },
+			echoWave: { value: 0 },
+			echoMode: { value: 0 },
 		},
 		vertexShader: /* glsl */ `
 			varying vec2 p;
@@ -76,6 +99,8 @@ function quicksilver(print, weather, radius, centre, scale) {
 			uniform sampler2D print;
 			uniform highp sampler3D weather;
 			uniform float radius, centre, scale;
+			uniform vec2 echoPos;
+			uniform float echoHold, echoWave, echoMode;
 			varying vec2 p;
 			varying vec3 sight;
 			void main() {
@@ -83,12 +108,24 @@ function quicksilver(print, weather, radius, centre, scale) {
 				float edge = min(centre + p.y, radius - length(arch));
 				if (edge < 0.) discard;
 
+				vec2 toEcho = p - echoPos;
+				float echoDist = length(toEcho);
+				vec2 echoDir = echoDist > 1e-4 ? toEcho / echoDist : vec2(0., 1.);
+				float holdU = clamp(echoHold, 0., 1.);
+				float waveU = clamp(echoWave, 0., 1.);
+				float waveR = mix(.06, echoMode > 1.5 ? 1.55 : 1.15, waveU);
+				float waveD = (echoDist - waveR) / .085;
+				float waveBand = exp(-waveD * waveD) * (1. - waveU) * step(.001, waveU);
+				float holding = step(.5, echoMode) * step(echoMode, 1.5);
+				float bulge = holding * exp(-echoDist * 3.6) * (.018 + .042 * smoothstep(.2, 1., holdU));
+				vec2 distort = echoDir * (waveBand * .065 - bulge);
+
 				// Project the reflected ray onto the orchard and stair, roughly ten metres out.
 				// Old silver runs a little in the glass, especially by the leaded rim.
 				vec2 ray = sight.xy / max(.01, -sight.z);
 				float ripple = texture(weather, vec3(p * vec2(.13,.25), .3)).r - .5;
 				float tarnish = texture(weather, vec3(p * 1.2, .7)).r;
-				vec2 slope = (ray + p / 10. + vec2(.027, .009) * ripple) * scale;
+				vec2 slope = (ray + p / 10. + vec2(.027, .009) * ripple + distort) * scale;
 				vec3 image = texture2D(print, .5 + vec2(-.5,.5) * slope).rgb;
 				float silver = dot(image, vec3(.3,.55,.15));
 				vec3 col = mix(vec3(.032,.042,.09), vec3(.54,.75,.77), silver) + image * .14;
@@ -102,6 +139,39 @@ function quicksilver(print, weather, radius, centre, scale) {
 				col = mix(col, vec3(.86,.95,1.), shine);
 				col *= .43 + .57 * smoothstep(.02,.16,edge + tarnish * .036);
 				col += vec3(.47,.67,.65) * (1. - smoothstep(.005,.012,abs(edge-.038))) * (.35+tarnish);
+
+				// Quicksilver ripple glint on catch, return or recall.
+				col = mix(col, vec3(.89, .96, 1.), waveBand * (echoMode > 1.5 ? .72 : .48));
+
+				// Trapped Ball visible inside the glass: sinks briefly, swells back toward the pane,
+				// and flashes warm cream-gold with a contracting ring as it commits to return.
+				if (holding > .5) {
+					float swell = smoothstep(.16, .94, holdU);
+					float commit = smoothstep(.72, .96, holdU);
+					float orbR = mix(.105, .205, swell) + .018 * sin(holdU * 3.14159) * (1. - swell);
+					float halo = exp(-echoDist * 3.4) * (.22 + .52 * swell);
+					col = mix(col, vec3(.98, .91, .70), halo * (.42 + .35 * commit));
+
+					float gatherR = mix(.72, orbR + .028, smoothstep(.08, .94, holdU));
+					float gather = (1. - smoothstep(.008, .034, abs(echoDist - gatherR)))
+						* smoothstep(.05, .22, holdU);
+					col = mix(
+						col,
+						mix(vec3(.82, .95, .98), vec3(1., .95, .74), commit),
+						gather * (.58 + .35 * commit)
+					);
+
+					float ink = 1. - smoothstep(orbR + .004, orbR + .028, echoDist);
+					float core = 1. - smoothstep(orbR - .014, orbR + .004, echoDist);
+					float sheen = 1. - smoothstep(0., orbR * .65, length(toEcho - vec2(-.035, .045)));
+					vec3 orbCol = mix(vec3(.72, .81, .78), vec3(1., .89, .54), .35 + .65 * swell);
+					orbCol = mix(orbCol, vec3(1., .99, .92), sheen * .45 + commit * .52);
+					col = mix(col, vec3(.086, .137, .227), ink * (.45 + .45 * swell));
+					col = mix(col, orbCol, core * (.72 + .28 * swell));
+
+					float rimPulse = (1. - smoothstep(.005, .022, abs(edge - .038))) * (.25 + .75 * commit);
+					col += vec3(.82, .88, .74) * rimPulse * .42;
+				}
 				gl_FragColor = vec4(col, 1.);
 			}`,
 	})

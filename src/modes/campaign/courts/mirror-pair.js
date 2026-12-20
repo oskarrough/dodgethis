@@ -16,7 +16,7 @@ const floorY = 0.002 // matches addTerrace's safeY(0) paving top
 const embed = -0.08 // buries grounded bottom bevels into the terrace slab
 const zMid = 55
 const portalX = 3.38 // 0.70 m off the inner mirror-plate (2.68), so a 0.45 m walker crosses cleanly
-const glassId = 'mirrors:glass'
+export const glassId = 'mirrors:glass'
 
 // Exact strip bounds agreed with regions.js: x in ±[2.4, 3.9], z in [52.5, 57.5].
 const mirrorPair = {
