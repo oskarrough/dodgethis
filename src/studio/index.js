@@ -298,12 +298,12 @@ function startStudio(app, run, back, params) {
 		home.yaw = (subject.facing ?? 0) + 0.55
 		home.pitch = 0.22
 	}
-	// Frame every pose of every clip, so the sitter, caption and marks hold still while you scrub
+	// Fit the sitter once, so the caption and marks hold still while you scrub
 	// or switch movements.
 	function fitSubject() {
 		const pose = new THREE.Box3()
 		fit.box.makeEmpty()
-		for (const clip of subject.actions) {
+		for (const clip of subject.frameActions ?? subject.actions) {
 			for (let t = 0; t <= clip.end + 1e-6; t += 0.1) {
 				sitter.draw(t, clip.id)
 				fit.box.union(pose.setFromObject(holder))
@@ -314,6 +314,7 @@ function startStudio(app, run, back, params) {
 	}
 
 	function show(id, actionId, moment = null) {
+		if (id === 'hero-salvia') id = 'salvia'
 		const next = subjects.find((s) => s.id === id) ?? subjects[0]
 		const fresh = next !== subject
 		if (fresh) {

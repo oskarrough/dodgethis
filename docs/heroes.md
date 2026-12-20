@@ -1,6 +1,6 @@
 # Heroes
 
-The cast of [moba.md](moba.md) and the rules every kit keeps. Who the heroes are is in [world.md](world.md#the-heroes); how they look is in [look.md](look.md#units). Each hero takes a dodgeball rule the others don't use: Kappa the catch, Carambola the ricochet, Mandador out-not-gone. Kits are Q, W and E, with a trait where the hero has one; there are no ultimates ([roadmap.md](roadmap.md#shelved)).
+The cast of [moba.md](moba.md) and the rules every kit keeps. Who the heroes are is in [world.md](world.md#the-heroes); how they look is in [look.md](look.md#units). Each hero takes a dodgeball rule the others don't use: Kappa the catch, Carambola the ricochet, Mandador out-not-gone. Kits are Q, W and E, with a trait where the hero has one; there are no ultimates. Heroes cross ground with their own dashes and sprints, so they need no mounts.
 
 **Dodge deadline.** The latest tick a centred target at 8 m can start moving and still clear, measured in the stepper (projectile radius, edge contact and tick order included), not derived by formula. The host needs 0.2 s of it; at 100 ms RTT a guest loses 0.12 s on average and 0.21 s at worst. So every dodgeable shot here has a deadline of at least 0.45 s, and most of it is windup that shows the hitbox. Measure a shot's deadline again whenever its cast point or speed changes.
 
@@ -19,9 +19,9 @@ The cast of [moba.md](moba.md) and the rules every kit keeps. Who the heroes are
 | Lasso     | catcher, initiation | open crescent with a hooked tip                                   | weighted yo-yo and line                                                  |
 | Oolong    | frontline, sustain  | broad low hexagonal drum                                          | chipped enamel tea jug; the sash takes team colour                       |
 | Undine    | control, sustain    | squat round jug with a pointed side spout and loop handle         | enamel spout; no team accent beyond the disc                             |
-| Salvia    | healer, warder      | rounded cloth skirt beneath a pointed sage hood, never a flat bar | bark satchel spilling sage; only its small clasp takes team colour       |
+| Salvia    | healer, warder      | rounded cloth skirt beneath a pointed sage hood, never a flat bar | vermilion scarf; the palm of her left glove takes team colour            |
 
-Salvia is a herb-gatherer, not Mandador's twin. Her round body, hood and satchel must remain distinct from the touchline director's board and trumpet, including in grayscale and in hero select. Her collision and the shipped foot-disc radius remain unchanged when her costume changes.
+When Salvia gathers a handful of leaves to mend a wound, follow the thread from her glove to see whom she means to save.
 
 ## How kits run
 

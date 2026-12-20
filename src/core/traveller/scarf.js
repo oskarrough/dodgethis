@@ -1,7 +1,6 @@
 import * as THREE from 'three'
-import { FORWARD_LAYER } from '../../core/stylepass.js'
-import { PALETTE } from '../../core/style.js'
-import T from './tune.js'
+import { FORWARD_LAYER } from '../stylepass.js'
+import { PALETTE } from '../style.js'
 
 const steps = 28
 const { smoothstep, clamp } = THREE.MathUtils
@@ -85,8 +84,7 @@ export function createScarf(root, coat, own, light) {
 		geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
 		cloth(root, geometry, silk).frustumCulled = false
 		const step = length / steps
-		return (frame, float, floor, walls) => {
-			const [x, y, z, yaw] = frame.p
+		return (t, [x, y, z, yaw], float, floor, walls) => {
 			const c = Math.cos(yaw),
 				s = Math.sin(yaw)
 			point.copy(start)
@@ -104,7 +102,7 @@ export function createScarf(root, coat, own, light) {
 				const wind = smoothstep(travel, 0, 0.39)
 				const turn = b.yaw - yaw
 				const lift = Math.max(float, wind, smoothstep(Math.abs(b.y - a.y), 0, 0.45))
-				const wave = frame.t * 7.3 - u * 9.5 + side * 0.84
+				const wave = t * 7.3 - u * 9.5 + side * 0.84
 				const fan = side * (0.25 + 0.16 * Math.sin(u * 5.7))
 				const drag = 1.45 / Math.max(0.47, travel)
 				const bend = Math.sin(turn) * 0.81 + Math.sin(wave) * (0.05 + 0.29 * lift)
@@ -159,12 +157,12 @@ export function createScarf(root, coat, own, light) {
 	const long = tail(-1, 2.52, 0.094),
 		short = tail(1, 1.96, 0.082)
 	const nearby = []
-	return (frame, walls) => {
-		const [x, y, z, yaw] = frame.p
+	return (t, { p = [0, 0, 0, 0], playerAt, float = 0, floor = 0, walls = [] }) => {
+		const [x, y, z, yaw] = p
 		coat.parent.updateMatrix()
 		start.copy(knot.position).applyMatrix4(coat.matrix).applyMatrix4(coat.parent.matrix)
 		for (let i = 0; i <= steps; i++) {
-			if (frame.playerAt) frame.playerAt(frame.t - (0.84 * i) / steps, history[i])
+			if (playerAt) playerAt(t - (0.84 * i) / steps, history[i])
 			else Object.assign(history[i], { x, y, z, yaw })
 		}
 		nearby.length = 0
@@ -176,10 +174,7 @@ export function createScarf(root, coat, own, light) {
 				(o.bottom ?? 0) < y + 3
 			)
 				nearby.push(o)
-		const vy = frame.velocity.vy
-		const float = frame.jumping ? 1 - smoothstep(Math.abs(vy), 0.45, 4.7) : 0
-		const floor = frame.grounded ? 0 : -Math.max(0, (T.jump ** 2 - vy ** 2) / (2 * T.gravity))
-		long(frame, float, floor, nearby)
-		short(frame, float, floor, nearby)
+		long(t, p, float, floor, nearby)
+		short(t, p, float, floor, nearby)
 	}
 }

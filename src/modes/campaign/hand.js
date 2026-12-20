@@ -1,13 +1,19 @@
 import * as THREE from 'three'
 import { makeStyleMaterial } from '../../core/stylepass.js'
+import { createGlove } from '../../core/traveller/glove.js'
 import T from './tune.js'
 
 // Drawings in eye space: palm xyz, pitch/yaw/roll, finger curl, spread, thumb opposition.
-// Local +Y is out of the palm, -Z runs along the fingers. The rig mirrors the drawings for Salvia's left hand.
+// Local +Y is out of the palm, -Z runs along the fingers. The rig mirrors the drawings for the left hand.
 const ready = [0.33, -0.29, -0.6, 0.53, 0.36, 0.6, 0.17, 0.32, 0.18]
 // Palm up, little finger tucked. The two longer fingers lead the wrist.
 const dare = [0.222, -0.176, -0.57, 0.62, 0.59, 0.07, 0.53, 0.18, 0.38]
 const cradle = [0.32, -0.275, -0.59, 0.61, 0.4, 0.78, 0.57, 0.08, 0.65]
+// The same dare with the orb sitting in the cupped palm, the thumb along its side.
+const offer = [0.235, -0.19, -0.575, 0.62, 0.56, 0.2, 0.5, 0.12, 0.55]
+// One beckon ends once both long fingers have hooked and opened again.
+const beckonEnd = 0.96,
+	beckonPeriod = 1.04
 const pinch = [0.096, -0.114, -0.71, 0.69, 0.46, 1.08, 1, 0, 1]
 const miss = [
 	[0.063, [0.08, -0.105, -0.76, 0.52, 0.65, 0.83, -0.06, 1, 0]],
@@ -36,111 +42,6 @@ const ballScale = 0.275
 const seat = new THREE.Vector3(0, 0.0276 + T.heldRadius * ballScale, -0.009)
 const elbow = new THREE.Vector3(0.54, -0.6, -0.38)
 const axis = new THREE.Vector3(0, 0, 1)
-
-// The traveller wears the same glove in both cameras. The rig reflects this
-// drawing for the left hand; the fingers read the same eleven pose channels.
-export function createGlove(own) {
-	const palm = new THREE.Group()
-	const leather = own(makeStyleMaterial('cream'))
-	const butter = own(makeStyleMaterial('yours'))
-	function part(parent, geometry, material, x = 0, y = 0, z = 0) {
-		const mesh = new THREE.Mesh(own(geometry), material)
-		mesh.position.set(x, y, z)
-		parent.add(mesh)
-		return mesh
-	}
-
-	// A warm palm patch, a rolled cuff and three round-ended glove fingers.
-	const oval = (x, y, z) => new THREE.IcosahedronGeometry(1, 1).scale(x, y, z)
-	part(palm, oval(0.103, 0.044, 0.103), leather)
-	part(
-		palm,
-		new THREE.CylinderGeometry(0.069, 0.062, 0.048, 10).rotateX(Math.PI / 2),
-		leather,
-		0,
-		-0.003,
-		0.083,
-	)
-	part(palm, oval(0.084, 0.023, 0.075), butter, 0, 0.021, -0.003)
-	// Taper only at the seam where the padded fingertip rounds off.
-	const widths = [1.27, 1.21, 1.16, 1.1, 1.05, 0.99]
-	const ring = Array.from(
-		{ length: 8 },
-		(_, i) => new THREE.Vector2(Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)),
-	)
-	const triangles = []
-	for (let i = 1; i < ring.length - 1; i++) triangles.push(0, i, i + 1)
-	for (let i = 0; i < widths.length - 1; i++) {
-		for (let j = 0; j < ring.length; j++) {
-			const a = i * ring.length + j,
-				b = i * ring.length + ((j + 1) % ring.length)
-			triangles.push(a, a + ring.length, b, b, a + ring.length, b + ring.length)
-		}
-	}
-	function skin(parent, material, count, indices) {
-		const geometry = new THREE.BufferGeometry()
-		const positions = new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(
-			THREE.DynamicDrawUsage,
-		)
-		geometry.setAttribute('position', positions)
-		geometry.setIndex(indices)
-		part(parent, geometry, material).frustumCulled = false
-		return {
-			positions,
-			update() {
-				positions.needsUpdate = true
-				geometry.computeVertexNormals()
-			},
-		}
-	}
-	function digit(x, y, z, length, radius) {
-		const base = new THREE.Group()
-		base.position.set(x, y, z)
-		palm.add(base)
-		const stalk = skin(base, leather, widths.length * ring.length, triangles)
-		const tip = part(base, oval(radius, radius * 0.8, radius), leather)
-		function bend(angle) {
-			const arc = length / angle
-			for (let i = 0; i < widths.length; i++) {
-				const theta = (angle * i) / (widths.length - 1)
-				const c = Math.cos(theta),
-					s = Math.sin(theta)
-				const cy = arc * (1 - c),
-					cz = -arc * s
-				const r = radius * widths[i]
-				for (let j = 0; j < ring.length; j++) {
-					const h = ring[j].y * r * 0.79
-					stalk.positions.setXYZ(i * ring.length + j, ring[j].x * r, cy + h * c, cz + h * s)
-				}
-				if (i === widths.length - 1) tip.position.set(0, cy, cz)
-			}
-			tip.rotation.x = angle
-			stalk.update()
-		}
-		return { base, bend }
-	}
-	const fingers = [
-		digit(-0.06, 0, -0.036, 0.119, 0.024),
-		digit(0, 0, -0.054, 0.155, 0.026),
-		digit(0.06, 0, -0.04, 0.132, 0.025),
-	]
-	const thumb = digit(0.064, 0.01, 0.034, 0.128, 0.028)
-
-	function flex(p, relax = 0) {
-		const fan = p[7],
-			oppose = p[8]
-		for (let i = 0; i < fingers.length; i++) {
-			const side = i - 1
-			const curl = p[6] + (i === 0 ? 0 : p[8 + i]) - relax
-			const splay = 0.12 + fan * 0.54 - curl * 0.24
-			fingers[i].base.rotation.set(curl * 0.83, -side * splay, side * curl * 0.12, 'ZXY')
-			fingers[i].bend(0.28 + curl * 2.69 + (2 - i) * 0.052)
-		}
-		thumb.base.rotation.set(0.24 + oppose * 1.16, -1.08 - oppose * 0.86, 0, 'YXZ')
-		thumb.bend(0.37 + oppose * 2.13)
-	}
-	return { palm, flex }
-}
 
 export function createHand(root, own, ballGeometry, ballMaterial) {
 	const rig = new THREE.Group()
@@ -206,7 +107,10 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	let sourceScale = ballScale // Practice starts with a ball already in the palm.
 	let contact = 0.055
 	let lift = 0,
-		beat = 0
+		beat = 0,
+		owed = 0, // beat a fresh press still owes, so a tap finishes one whole beckon
+		grip = 0 // eases the dare between the empty glove and the one holding an orb
+	const rest = ready.slice() // where this beckon rose from and sinks back to
 	// The last two channels are extra curl on the long fingers. Ordinary actions
 	// ease them out from the current drawing, just like the wrist.
 	const pose = [...ready, 0, 0]
@@ -220,19 +124,36 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	function pull(t) {
 		return THREE.MathUtils.smoothstep(t, 0.06, 0.32) - THREE.MathUtils.smoothstep(t, 0.43, 0.86)
 	}
-	function beckon(dt, down) {
+	// A press owes the rest of the current beckon; holding keeps beckoning.
+	function beckon(on = true) {
+		if (!on) return void (owed = 0)
+		const left = beckonEnd - beat
+		owed = Math.max(owed, left > 0.02 ? left : left + beckonPeriod)
+	}
+	function stepBeckon(dt, down, held) {
+		const { clamp, lerp, smoothstep } = THREE.MathUtils
+		const going = down || owed > 0
+		if (lift === 0) {
+			for (let i = 0; i < rest.length; i++) rest[i] = pose[i]
+			grip = held ? 1 : 0
+		}
 		// Releasing freezes the beat and reverses the lift from wherever it got to.
-		lift = THREE.MathUtils.clamp(lift + (down ? dt / 0.29 : -dt / 0.24), 0, 1)
-		if (lift === 0) beat = 0
-		else if (down && lift === 1) beat = (beat + dt) % 1.04
-		const k = THREE.MathUtils.smoothstep(lift, 0, 1)
-		const hook = THREE.MathUtils.smoothstep(lift, 0.35, 1)
+		lift = clamp(lift + (going ? dt / 0.29 : -dt / 0.24), 0, 1)
+		if (lift === 0) beat = owed = 0
+		else if (going && lift === 1) {
+			beat = (beat + dt) % beckonPeriod
+			owed = Math.max(0, owed - dt)
+		}
+		grip = clamp(grip + (held ? dt : -dt) / 0.12, 0, 1)
+		const k = smoothstep(lift, 0, 1)
+		const hook = smoothstep(lift, 0.35, 1)
 		const tug = pull(beat - 0.09) * hook
-		for (let i = 0; i < ready.length; i++) pose[i] = THREE.MathUtils.lerp(ready[i], dare[i], k)
+		for (let i = 0; i < ready.length; i++) pose[i] = lerp(rest[i], lerp(dare[i], offer[i], grip), k)
 		pose[2] += 0.035 * tug
-		pose[3] += 0.11 * tug
-		pose[9] = -0.51 * k + 0.85 * pull(beat) * hook
-		pose[10] = -0.47 * k + 0.77 * pull(beat - 0.055) * hook
+		pose[3] += lerp(0.11, 0.07, grip) * tug
+		// Over an orb the long fingers stay nearer the curl and hook less far.
+		pose[9] = lerp(-0.51, -0.3, grip) * k + lerp(0.85, 0.6, grip) * pull(beat) * hook
+		pose[10] = lerp(-0.47, -0.28, grip) * k + lerp(0.77, 0.55, grip) * pull(beat - 0.055) * hook
 		poseFingers()
 	}
 	function reset() {
@@ -240,7 +161,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		relaxing = false
 		keys = null
 		action = null
-		lift = beat = 0
+		lift = beat = owed = grip = 0
 		pose.fill(0)
 		age = 0
 		for (let i = 0; i < ready.length; i++) pose[i] = ready[i]
@@ -250,7 +171,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	function start(fact) {
 		// An interruption starts at the last drawing, never at the rest pose.
 		from = pose.slice()
-		lift = beat = 0
+		lift = beat = owed = 0
 		age = 0
 		action = fact.kind
 		if (action !== 'catch') {
@@ -332,9 +253,9 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			}
 			poseFingers()
 			if (age >= keys.at(-1)[0]) keys = null
-		} else if (!held && action !== 'knock' && (beckoning || lift > 0)) {
+		} else if (action !== 'knock' && (beckoning || owed > 0 || lift > 0)) {
 			scrubbed = false
-			beckon(dt, beckoning)
+			stepBeckon(dt, beckoning, held)
 		} else if (scrubbed) {
 			scrubbed = false
 			poseFingers()
@@ -434,6 +355,9 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			contact,
 			lift,
 			beat,
+			owed,
+			grip,
+			rest: rest.slice(),
 			pose: pose.slice(),
 			source: source.toArray(),
 			meeting: meeting.toArray(),
@@ -449,12 +373,15 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		contact = snap.contact
 		lift = snap.lift
 		beat = snap.beat
+		owed = snap.owed ?? 0
+		grip = snap.grip ?? 0
+		if (snap.rest) for (let i = 0; i < rest.length; i++) rest[i] = snap.rest[i]
 		for (let i = 0; i < pose.length; i++) pose[i] = snap.pose[i] ?? 0
 		source.fromArray(snap.source)
 		meeting.fromArray(snap.meeting)
 		poseFingers()
 	}
 
-	const animating = () => !!keys || lift > 0
-	return { rig, start, draw, reset, capture, applyPose, snapshot, restore, animating }
+	const animating = () => !!keys || lift > 0 || owed > 0
+	return { rig, start, beckon, draw, reset, capture, applyPose, snapshot, restore, animating }
 }

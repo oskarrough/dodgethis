@@ -1,98 +1,27 @@
 import * as THREE from 'three'
 import { STEP } from '../../../../core/app.js'
-import { FORWARD_LAYER, makeStyleMaterial } from '../../../../core/stylepass.js'
+import { FORWARD_LAYER } from '../../../../core/stylepass.js'
+import { createTraveller } from '../../../../core/traveller/figure.js'
 import { tune } from '../../tune.js'
 import { poseStrike, poseWindup } from '../../pose-curve.js'
 import { SLOTS } from '../../sim-kit.js'
 import { glowMaterial, link, linkGeometry, shellMaterial } from '../../../../core/marks.js'
 import { createEffects } from '../../effects.js'
 
-// A hooded herb-gatherer: a round cloth skirt, pointed sage hood and bark satchel.
-export function dress({ torso, part, detail, face, own, discY, materials }) {
-	const cloth = [
-		[0, 0],
-		[0.46, 0],
-		[0.53, 0.16],
-		[0.48, 0.62],
-		[0.36, 0.96],
-		[0, 1.04],
-	]
-	torso.geometry = own(
-		new THREE.LatheGeometry(
-			cloth.map(([r, y]) => new THREE.Vector2(r, y)),
-			10,
-		).toNonIndexed(),
-	)
-	torso.geometry.computeVertexNormals()
-	const sage = own(makeStyleMaterial('leafDeep'))
-	const leaf = own(makeStyleMaterial('leaf'))
-	const bark = own(makeStyleMaterial('driftwood'))
-	// A tall hood covers her whole crown and tips forward over the face, so the point clears her outline at the match camera.
-	const hood = new THREE.ConeGeometry(0.52, 0.86, 8).toNonIndexed()
-	const points = hood.attributes.position
-	for (let i = 0; i < points.count; i++)
-		if (points.getY(i) > 0) points.setXYZ(i, 0, points.getY(i), -0.3)
-	hood.computeVertexNormals()
-	part(hood, sage, 0, discY + 1.2, 0.02)
-	face(0.5, discY + 1.1, -0.47)
-	// The skirt's worn hem and the satchel strap are broad enough to read from above.
-	detail(
-		[
-			new THREE.CylinderGeometry(0.51, 0.47, 0.12, 10).translate(0, discY + 0.07, 0),
-			new THREE.BoxGeometry(0.075, 0.76, 0.04).rotateZ(-0.53).translate(0.04, discY + 0.64, -0.43),
-		],
-		bark,
-	)
-	const satchel = part(
-		new THREE.SphereGeometry(1, 8, 5).scale(0.23, 0.28, 0.23),
-		bark,
-		0.47,
-		discY + 0.55,
-		0,
-	)
-	part(new THREE.BoxGeometry(0.3, 0.09, 0.32), sage, 0, 0.2, 0, satchel)
-	// The bag is bark, not a second face: two pale, broken grain cuts on its outer side.
-	detail(
-		[-1, 1].map((side) =>
-			new THREE.BoxGeometry(0.025, 0.24, 0.025)
-				.rotateZ(side * 0.2)
-				.translate(side * 0.09, -0.03, -0.21),
-		),
-		materials.cream,
-		satchel,
-	)
-	// Only the small clasp takes the team's colour; cloth and sage are always her own.
-	part(new THREE.BoxGeometry(0.13, 0.075, 0.15), materials.team, 0, 0.25, -0.04, satchel)
-	const sprigs = []
-	for (let i = 0; i < 4; i++) {
-		const x = (i - 1.5) * 0.09
-		sprigs.push(
-			new THREE.OctahedronGeometry(0.17, 0)
-				.scale(0.55, 1.3, 0.3)
-				.rotateZ(-0.3 + i * 0.24)
-				.translate(x, 0.36 + (i % 2) * 0.08, 0.07),
-		)
-	}
-	detail(sprigs, leaf, satchel)
-	const hand = part(
-		new THREE.SphereGeometry(0.12, 8, 5),
-		materials.cream,
-		-0.43,
-		discY + 0.62,
-		-0.13,
-	)
-	// Keep the cast origin attached to the raised sage instead of the old trumpet.
+// The traveller stands on the disc in her own boots, not the capsule's torso.
+export function dress({ costume, torso, own, discY, materials }) {
+	torso.removeFromParent()
+	const rig = createTraveller(own, { patch: materials.team })
+	rig.root.position.y = discY
+	rig.body.castShadow = true
+	costume.add(rig.root)
+	// The tether and the gathered leaves follow the open palm through the cast.
 	const mouth = new THREE.Object3D()
-	mouth.position.set(0, 0.48, 0.07)
-	satchel.add(mouth)
+	mouth.position.set(0, 0.1, -0.1)
+	rig.wrist.add(mouth)
 	return {
-		satchel,
-		hand,
+		...rig,
 		mouth,
-		restY: discY + 0.62,
-		satchelY: discY + 0.55,
-		border: false,
-		// Preserve the shipped board's disc exactly while changing the costume silhouette.
 		footprintRadius: Math.hypot(Math.fround(0.65), Math.fround(0.125)),
 	}
 }
@@ -110,12 +39,11 @@ const INK = '#26445f'
 const landings = new Map() // caster id → { pose, tick }
 
 // The follow-through after a landing: `fire` runs 0 to 1 over the snap, `settle` 1 to 0 over the recovery.
-function landingOf(unit, time) {
-	const landing = unit && landings.get(unit.id)
+function landingOf(unit, time, landing = landings.get(unit?.id)) {
 	if (!landing) return null
 	const v = tune.heroes.salvia.view[landing.pose === 'salviaMend' ? 'mend' : 'ward']
 	const elapsed = (time - landing.tick) * STEP
-	if (elapsed > v.snap + v.recover) landings.delete(unit.id)
+	if (elapsed > v.snap + v.recover && unit) landings.delete(unit.id)
 	if (elapsed < -0.1 || elapsed > v.snap + v.recover) return null
 	const t = Math.max(0, elapsed)
 	return {
@@ -125,24 +53,21 @@ function landingOf(unit, time) {
 	}
 }
 
-// Forward is -z and a positive lean tips her back. Mend gathers (hand up and in, satchel opened, chest back),
-// holds taut and pours forward; Ward thrusts the bubble out; the tennis ball is a serve.
-export function animate(unit, rig, { pose, progress, time, alpha, costume }) {
+// Forward is -z. Mend gathers the leaves into the glove, holds taut and
+// pours forward; Ward thrusts the bubble out; the tennis ball is a serve.
+export function animate(unit, rig, { pose, progress, time, alpha, impact }) {
 	const v = tune.heroes.salvia.view
-	const hand = rig.hand.position
-	hand.set(-0.43, rig.restY, -0.13)
-	rig.satchel.position.y = rig.satchelY
-	rig.satchel.rotation.z = 0
-	const landing = landingOf(unit, time)
+	const motion = {}
+	const landing = landingOf(unit, time, impact)
 	// `gather` is the coil, `strike` the snap past it; the coil unwinds as the snap fires.
 	const mend = (gather, strike, taut) => {
 		const m = v.mend
-		hand.y += m.rise * gather - m.dip * strike
-		hand.z += m.pull * gather - m.throw * strike
-		rig.satchel.position.y += m.lift * gather
-		rig.satchel.rotation.z = -m.tilt * gather + m.pour * strike
-		costume.rotation.x = m.lean * gather - m.lunge * strike
-		costume.rotation.z = m.tremor * taut * Math.sin(time * 0.9)
+		motion.lift = m.rise * gather - m.dip * strike
+		motion.pull = m.pull * gather - m.throw * strike
+		motion.fistLift = m.lift * gather
+		motion.tilt = -m.tilt * gather + m.pour * strike
+		motion.lean = m.lean * gather - m.lunge * strike
+		motion.roll = m.tremor * taut * Math.sin(time * 0.9)
 	}
 	if (pose === 'salviaMend') {
 		const gather = poseWindup(progress, { load: v.mend.load })
@@ -152,10 +77,10 @@ export function animate(unit, rig, { pose, progress, time, alpha, costume }) {
 	else if (landing?.pose === 'salviaWard') {
 		const w = v.ward
 		const strike = poseStrike(landing.fire, landing.settle)
-		hand.z -= w.thrust * strike
-		hand.y += w.rise * strike
-		costume.rotation.z = -w.sweep * strike
-		costume.rotation.x = -w.lunge * strike
+		motion.pull = -w.thrust * strike
+		motion.lift = w.rise * strike
+		motion.roll = -w.sweep * strike
+		motion.lean = -w.lunge * strike
 	} else if (unit?.attack) {
 		const b = v.basic
 		const basic = unit.definition?.basic
@@ -172,10 +97,11 @@ export function animate(unit, rig, { pose, progress, time, alpha, costume }) {
 			gather = (1 - easeOut(fire)) * settle
 			strike = poseStrike(fire, settle)
 		}
-		hand.y += b.rise * gather
-		hand.z += b.pull * gather - b.throw * strike
-		costume.rotation.x = b.lean * gather - b.lunge * strike
+		motion.lift = b.rise * gather
+		motion.pull = b.pull * gather - b.throw * strike
+		motion.lean = b.lean * gather - b.lunge * strike
 	}
+	rig.pose(time * STEP, motion)
 }
 
 function leafGeometry() {
@@ -256,7 +182,7 @@ export function extras(scene) {
 	let now = 0
 
 	const at = (u) => u.body.mesh?.position ?? u.body.position
-	// Where a cast leaves her: the satchel's mouth, or her middle.
+	// Where a cast leaves her: her open palm, or her middle.
 	const handOf = (u) => {
 		if (!u.body.mouth) return { x: at(u).x, y: mv.height, z: at(u).z }
 		u.body.mouth.getWorldPosition(mouth)
@@ -355,7 +281,7 @@ export function extras(scene) {
 				}
 			}
 
-			// Mend's cast: leaves drawn into her satchel, beads running the tether, a ring filling under the ally.
+			// Mend's cast: leaves drawn into her glove, beads running the tether, a ring filling under the ally.
 			for (const rig of rigs) {
 				for (const mesh of [rig.beam, rig.fill, rig.base, ...rig.beads]) mesh.visible = false
 				for (const l of rig.leaves) l.ink.visible = l.body.visible = false

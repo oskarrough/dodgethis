@@ -2,8 +2,9 @@ import * as THREE from 'three'
 import { STEP } from '../core/app.js'
 import { createBody } from '../core/body.js'
 // Heroes before their views: the ability registry must settle first.
-import { listedHeroes } from '../modes/moba/heroes.js'
+import { heroDefinition, listedHeroes } from '../modes/moba/heroes.js'
 import { dressHero } from '../modes/moba/hero-view.js'
+import { animate as animateSalvia } from '../modes/moba/heroes/salvia/salvia-view.js'
 import { wardenFigure } from '../modes/moba/mechanics/dungeon/dungeon-figures.js'
 import T from '../modes/campaign/tune.js'
 import { jarPose, pufferPose } from '../modes/campaign/sim.js'
@@ -178,31 +179,48 @@ function heron() {
 	}
 }
 
-// The campaign's own Salvia: the body you see in a replay, scarf and all.
+// Keep the replay figure on the plinth even for the hero's casts.
 function traveller() {
+	const casts = heroCasts(heroDefinition('salvia'))
 	const at = lead
+	const movements = [
+		clip('stand', 'Stand', 2),
+		clip('run', 'Run', 2),
+		clip('catch', 'Catch', at + 1.2, [{ t: at, kind: 'catch' }]),
+		clip('throw', 'Throw', at + 1.2, [{ t: at, kind: 'throw' }]),
+	]
 	return {
 		id: 'salvia',
 		group: 'campaign',
 		facing: Math.PI,
-		actions: [
-			clip('stand', 'Stand', 2),
-			clip('run', 'Run', 2),
-			clip('catch', 'Catch', at + 1.2, [{ t: at, kind: 'catch' }]),
-			clip('throw', 'Throw', at + 1.2, [{ t: at, kind: 'throw' }]),
-		],
+		// The longer reach of a cast shouldn't pull the camera back from the traveller.
+		frameActions: movements,
+		actions: [...movements, ...casts],
 		build(holder) {
-			const salvia = createReplaySalvia()
-			salvia.root.visible = true
-			holder.add(salvia.root)
+			const figure = createReplaySalvia()
+			figure.root.visible = true
+			holder.add(figure.root)
 			const still = { vx: 0, vy: 0, vz: 0 }
 			const running = { vx: 0, vy: 0, vz: -T.speed }
 			return {
 				draw(t, action) {
+					const cast = casts.find((c) => c.id === action)
+					if (cast) {
+						figure.held.visible = false
+						const pose = cast.ability.effects.pose
+						const hit = at + cast.castTime
+						animateSalvia(null, figure.rig, {
+							time: t / STEP,
+							pose: t >= at && t < hit ? pose : null,
+							progress: clamp01((t - at) / cast.castTime),
+							impact: t >= hit ? { pose, tick: hit / STEP } : null,
+						})
+						return
+					}
 					const kind = action === 'catch' || action === 'throw' ? action : null
 					const held =
 						action === 'catch' ? (t >= at ? 0 : null) : action === 'throw' && t < at ? 0 : null
-					salvia.draw({
+					figure.draw({
 						t,
 						p: [0, 0, 0, 0, 0],
 						velocity: action === 'run' ? running : still,
@@ -212,31 +230,36 @@ function traveller() {
 						playerAction: kind && t >= at ? { kind, age: t - at } : null,
 					})
 				},
-				dispose: () => salvia.dispose(),
+				dispose: () => figure.dispose(),
 			}
 		},
 	}
 }
 
-// Heroes wear their real costume on a replica body; casts run through the real pose code.
-function hero(definition) {
-	const casts = Object.entries(definition.abilities)
+function heroCasts(definition) {
+	return Object.entries(definition.abilities)
 		.filter(([, a]) => a?.effects?.pose)
 		.map(([slot, a]) => {
 			const castTime = Math.max(0.3, a.stats?.castPoint ?? 0)
-			return { slot, ability: a, castTime, end: lead + castTime + 1 }
+			const hit = lead + castTime
+			return {
+				...clip(a.id, nameOf(a), hit + 1, [{ t: hit, kind: 'throw' }]),
+				slot,
+				ability: a,
+				castTime,
+			}
 		})
+}
+
+// Heroes wear their real costume on a replica body; casts run through the real pose code.
+function hero(definition) {
+	const casts = heroCasts(definition)
 	return {
 		id: `hero-${definition.id}`,
 		name: definition.name,
 		group: 'heroes',
 		facing: Math.PI,
-		actions: [
-			clip('stand', 'Stand', 2),
-			...casts.map(({ ability, castTime, end }) =>
-				clip(ability.id, nameOf(ability), end, [{ t: lead + castTime, kind: 'throw' }]),
-			),
-		],
+		actions: [clip('stand', 'Stand', 2), ...casts],
 		build(holder) {
 			const body = createBody(holder, null, null, {
 				profile: definition.base,
@@ -340,7 +363,7 @@ export const subjects = [
 	snapper(),
 	heron(),
 	traveller(),
-	...heroes.map(hero),
+	...heroes.filter((h) => h.id !== 'salvia').map(hero),
 	warden('manos', 'Manos'),
 	warden('tinaja', 'Tinaja'),
 	warden('botijo', 'Botijo'),

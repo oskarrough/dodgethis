@@ -101,7 +101,7 @@ Oskar settled these names on 2026-10-24. Each hero keeps its kit and silhouette;
 - **Lasso** (old id `hook`). A crescent of a fisherman who throws a weighted line. He fishes the cloud sea for whatever falls off the mesas, and on match days he fishes for people.
 - **Oolong** (old id `brew`). A drum-shaped wrestler-monk who drinks tea in the middle of a fight. He takes everything you have, drinks it off, and is still standing when you run out.
 - **Undine** (old id `wata`). A squat water spirit with a spouted jug who plants a sprinkler that keeps working after she has moved on.
-- **Salvia** (old id `mender`). A herb-gatherer with a satchel of sage, who mends what the court breaks and wards what it will break next.
+- **Salvia** (old id `mender`). A herb-gatherer in a sage hood and a vermilion scarf, who mends what the court breaks and wards what it will break next.
 
 ## Keywords
 

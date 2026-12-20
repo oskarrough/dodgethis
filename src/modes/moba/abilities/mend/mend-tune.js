@@ -29,7 +29,7 @@ export default {
 		preview: { radius: 1.1, width: 0.12, pulse: 6, opacity: 0.85, line: 0.45 },
 		beam: { width: 0.07, grow: 0.12, opacity: 0.5, glow: 0.5, bead: 0.22 },
 		fill: { radius: 1.25, width: 0.18 },
-		// Leaves drawn into her satchel while the cast runs, and beads running down the tether to the ally.
+		// Leaves drawn into her glove while the cast runs, and beads running down the tether to the ally.
 		gather: { leaves: 6, trips: 2, radius: 1.7, size: 0.34, spin: 1.1, from: 0.1 },
 		stream: { beads: 3, cycles: 3 },
 		// On landing: a bright stroke along the tether and one quiet ring; the spokes come from healImpact.

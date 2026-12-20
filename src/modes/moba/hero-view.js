@@ -180,13 +180,16 @@ export function dressHero(body, heroId = DEFAULT_HERO, team = 'A') {
 		}) ?? {}
 	const { bow = null, hand = null, bowString = null, drawArm = null } = dressed
 	if (dressed.mouth) body.mouth = dressed.mouth
-	// Move geometry, not the animated root: core's capsule centre is still physics.
-	torso.geometry.computeBoundingBox()
-	// The team disc reaches past the widest of the collider and the torso, so the accent shows from above.
-	const corners = torso.geometry.attributes.position
+	// A complete figure can remove the mannequin torso and supply its own footprint.
 	let footprint = body.radius
-	for (let i = 0; i < corners.count; i++)
-		footprint = Math.max(footprint, Math.hypot(corners.getX(i), corners.getZ(i)))
+	if (torso.parent) {
+		// Move geometry, not the animated root: core's capsule centre is still physics.
+		torso.geometry.computeBoundingBox()
+		torso.geometry.translate(0, discY - torso.geometry.boundingBox.min.y, 0)
+		const corners = torso.geometry.attributes.position
+		for (let i = 0; i < corners.count; i++)
+			footprint = Math.max(footprint, Math.hypot(corners.getX(i), corners.getZ(i)))
+	}
 	const discRadius = (dressed.footprintRadius ?? footprint) + t.discReach
 	const flat = (inner, outer) =>
 		own(new THREE.RingGeometry(inner, outer, t.segments * 2).rotateX(-Math.PI / 2))
@@ -198,8 +201,7 @@ export function dressHero(body, heroId = DEFAULT_HERO, team = 'A') {
 	const yoursOuter = yoursInner + t.yoursWidth
 	yoursRing.geometry = flat(discRadius, yoursOuter + t.discBorder / 2)
 	yoursFill.geometry = flat(yoursInner, yoursOuter)
-	torso.geometry.translate(0, discY - torso.geometry.boundingBox.min.y, 0)
-	if (dressed.border !== false) {
+	if (torso.parent && dressed.border !== false) {
 		const border = part(torso.geometry.clone(), ink)
 		border.geometry.computeBoundingBox()
 		const bounds = border.geometry.boundingBox
