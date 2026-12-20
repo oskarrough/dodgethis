@@ -18,7 +18,7 @@ export default {
 	fall: 9, // per second, back toward idle
 	burst: 0.18, // real seconds a catch or throw spends at whole time
 	grabBurst: 0.06, // a swipe at empty air
-	// Kappa
+	// Player
 	speed: 4.55,
 	accel: 14, // per second: how quickly she reaches the speed you ask for, and stops
 	jump: 8.2,
@@ -120,7 +120,7 @@ export default {
 	heldRadius: (ballRadius * 4) / 3,
 	arcDots: 5, // steps of flight to show ahead of an incoming ball in slow time
 	weave: 0.65, // seconds the jars remember a reversal
-	melee: 3.5, // within this distance of the mouth, always intercept Kappa
+	melee: 3.5, // within this distance of the mouth, always intercept the player
 	bounce: 0.45,
 	linger: 2.2, // seconds a spent ball rolls before it is gone
 	jarRadius: 1.15, // generous belly contact
@@ -146,7 +146,7 @@ export default {
 		magnetPull: 0.38,
 		wheelFriction: 13, // per real second, flywheel coast decay after a flick
 		resumeZip: 0.15, // real seconds to reel back to the live edge on resume
-		orbitDistance: 4.2, // metres from Kappa when stepping out of her eyes
+		orbitDistance: 4.2, // metres from the player in third person
 		flySpeed: 9.5, // metres per real second for free camera flight
 	},
 }

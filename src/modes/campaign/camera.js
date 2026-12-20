@@ -335,7 +335,7 @@ export function createCamera(canvas, signal, pickScene) {
 			)
 				return
 			if (e.code === 'KeyG' && !e.repeat) return orbit(null)
-			if (/^(Key[WASDQE]|ShiftLeft|ShiftRight)$/.test(e.code)) {
+			if (/^(Key[WASD]|ShiftLeft|ShiftRight)$/.test(e.code)) {
 				e.preventDefault()
 				heldKeys.add(e.code)
 			}
@@ -369,23 +369,19 @@ export function createCamera(canvas, signal, pickScene) {
 	function stepFreeFly(realDt) {
 		if (!enabled || !heldKeys.size) return
 		let forwardMove = 0,
-			rightMove = 0,
-			upMove = 0
+			rightMove = 0
 		if (heldKeys.has('KeyW')) forwardMove += 1
 		if (heldKeys.has('KeyS')) forwardMove -= 1
 		if (heldKeys.has('KeyD')) rightMove += 1
 		if (heldKeys.has('KeyA')) rightMove -= 1
-		if (heldKeys.has('KeyE')) upMove += 1
-		if (heldKeys.has('KeyQ')) upMove -= 1
-		if (!forwardMove && !rightMove && !upMove) return
+		if (!forwardMove && !rightMove) return
 		fly()
 		axes()
-		const len = Math.hypot(forwardMove, rightMove, upMove)
+		const len = Math.hypot(forwardMove, rightMove)
 		const fast = heldKeys.has('ShiftLeft') || heldKeys.has('ShiftRight')
 		const step = (T.time.flySpeed * realDt * (fast ? 3 : 1)) / len
 		move.addScaledVector(fwdVec, forwardMove * step)
 		move.addScaledVector(rightVec, rightMove * step)
-		move.y += upMove * step
 	}
 
 	// Stop just short of contact so the next motion can pull away from the wall.

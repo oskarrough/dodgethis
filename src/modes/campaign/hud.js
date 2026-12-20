@@ -23,7 +23,6 @@ const controls = [
 	['2× click', 'Set orbit centre'],
 	['G', 'Centre on Salvia'],
 	['WASD', 'Fly · Shift for speed'],
-	['Q E', 'Fly down / up'],
 	['Space', 'Skip replay'],
 	['R', 'Restart'],
 ]
@@ -32,7 +31,7 @@ export function createHud(
 	signal,
 	{ onBack, onPause, onConfirm, onEdit, range, onRange, onToggleCamera },
 ) {
-	const keys = onEdit ? [...controls, ['E', 'Edit during play']] : controls
+	const keys = onEdit ? [...controls, ['E', 'Edit map']] : controls
 	const el = document.createElement('div')
 	el.className = 'jars-hud'
 	el.innerHTML = `
@@ -163,7 +162,6 @@ export function createHud(
 		update({
 			aim,
 			completed,
-			inspecting,
 			cameraDragging,
 			title,
 			action,
@@ -177,11 +175,6 @@ export function createHud(
 			set('completed', completed, (text) => {
 				completion.textContent = text ?? ''
 				completion.hidden = !text
-			})
-			set('flying', inspecting, (v) => {
-				const edit = tools.querySelector('.jars-edit')
-				if (v) edit?.removeAttribute('aria-keyshortcuts')
-				else edit?.setAttribute('aria-keyshortcuts', 'E')
 			})
 			set('cameraDragging', cameraDragging, (v) => el.classList.toggle('camera-dragging', v))
 			set('waiting', waiting, (waiting) => {

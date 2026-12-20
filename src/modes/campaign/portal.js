@@ -151,7 +151,7 @@ export function createLevelPortal(app, { at, yaw, nextLevel, seconds, near, far 
 
 	return {
 		reset(player) {
-			// A fall returns Kappa to her mark without walking through the gate.
+			// A fall returns the player to the starting mark without walking through the gate.
 			previous.set(player.x, player.y + T.eye, player.z)
 		},
 		update(dt, camera, player, bob = 0) {

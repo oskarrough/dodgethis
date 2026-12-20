@@ -53,7 +53,7 @@ function puffer(kind, spatial, pitch) {
 	}
 }
 
-// Take a fresh bearing at the spit: Kappa may have turned since the jar drew breath.
+// Take a fresh bearing at the spit: the player may have turned since the jar drew breath.
 function creatureCue(kind, listener, source) {
 	let spatial
 	let pitch = 1

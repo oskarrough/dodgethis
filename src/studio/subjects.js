@@ -209,7 +209,7 @@ function traveller() {
 						grounded: true,
 						landAge: Infinity,
 						held,
-						kappaAction: kind && t >= at ? { kind, age: t - at } : null,
+						playerAction: kind && t >= at ? { kind, age: t - at } : null,
 					})
 				},
 				dispose: () => salvia.dispose(),

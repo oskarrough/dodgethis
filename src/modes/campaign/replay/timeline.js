@@ -422,7 +422,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		return { active, landings }
 	}
 
-	function kappaActionAt(t) {
+	function playerActionAt(t) {
 		const from = firstFactFrom(t - 0.45)
 		const total = facts.length
 		let latest = null
@@ -593,7 +593,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 			landings,
 			shards: shardsAt(t),
 			marks: a.marks,
-			kappaAction: kappaActionAt(t),
+			playerAction: playerActionAt(t),
 		}
 	}
 

@@ -3,7 +3,7 @@ import { keyCapHtml } from '../../../core/keycap.js'
 import { pieceNames, placePieces } from '../courts/pieces.js'
 import { hasCourtyard, wallFinish } from '../courts/courtyard.js'
 import { createHerons, rift } from '../creatures/heron.js'
-import { fitsArchitecture, footprint as presetRadius, walkers } from '../sim.js'
+import { findArrival, fitsArchitecture, footprint as presetRadius, walkers } from '../sim.js'
 import T from '../tune.js'
 import { clayColors } from '../courts/light.js'
 import { clayWorld, loadBearing } from '../courts/architecture.js'
@@ -16,8 +16,8 @@ const finishes = Object.keys(clayColors)
 // court offers its tool and the piece a fresh placement starts from. Order is palette order.
 const shooter = (preset) => () => ({ preset, fireAt: 0.75 })
 const kinds = {
-	big: { name: 'Big', label: 'Big jar', list: 'jars', tool: 'both', fresh: shooter('big') },
-	tall: { name: 'Tall', label: 'Tall jar', list: 'jars', tool: 'both', fresh: shooter('tall') },
+	big: { name: 'Tinaja', list: 'jars', tool: 'both', fresh: shooter('big') },
+	tall: { name: 'Botijo', list: 'jars', tool: 'both', fresh: shooter('tall') },
 	small: { name: 'Puffer', list: 'jars', tool: 'both', fresh: shooter('small') },
 	...walkers,
 	snapper: {
@@ -45,7 +45,7 @@ const kinds = {
 			waitForDefeat: false,
 		}),
 	},
-	kappa: { name: 'Start', tool: 'architecture' }, // Moves draft.spawn.
+	spawn: { name: 'Player start', tool: 'architecture' }, // Moves draft.spawn.
 	// The ceramic courts' placeable architecture, one tool per piece.
 	...Object.fromEntries(
 		pieceNames.map((piece) => [
@@ -64,7 +64,8 @@ const enemyLists = ['jars', 'snappers', 'zones']
 const enemies = (d) => enemyLists.flatMap((key) => d[key] ?? [])
 const firstPiece = (d) => enemies(d)[0]
 const kindOf = (p) => p.piece ?? (p.r ? 'zone' : (p.preset ?? 'wall'))
-const labelOf = (kind) => kinds[kind].label ?? kinds[kind].name
+const placementName = (kind) =>
+	presets.includes(kind) || walkers[kind] ? kinds[kind].name : kinds[kind].name.toLowerCase()
 // A zone's limits, shared by the importer, the inspector and the radius handle.
 const zoneMin = { r: 1.5, count: 1, firstAt: 0, shotDelay: 0, interval: 0.1 }
 const zoneMaxCount = 12
@@ -284,7 +285,9 @@ function readDraft(text, obstacles, architecture, bounds, cut) {
 		spawn: point(spawn),
 		jars: jars.map(({ preset, fireAt, ...p }) => {
 			if (!presets.includes(preset) || !Number.isFinite(fireAt) || fireAt < 0)
-				throw Error('Use big or tall for jars, small for Puffer. First shot must be 0 s or later.')
+				throw Error(
+					'Use big for Tinaja, tall for Botijo and small for Puffer. First shot must be 0 s or later.',
+				)
 			const jar = { preset, ...point(p), fireAt }
 			if (architecture && p.opening !== undefined) {
 				const { range, z, flight } = p.opening
@@ -361,6 +364,7 @@ function readDraft(text, obstacles, architecture, bounds, cut) {
 	const solids = architecture ? [] : [...obstacles]
 	const draftArchitecture = architecture && cut(draft)
 	for (const part of pieces(draft)) {
+		if (part.r) continue
 		const error = placement(part, solids, draftArchitecture, bounds)
 		if (error) throw Error(error)
 		solids.push(part)
@@ -376,7 +380,7 @@ function stamp(kind) {
 		return `<circle r="1.1" stroke-dasharray=".27 .14" fill="#9ecac0"/><path d="M-.55 0H.55M0-.55V.55" stroke-width=".22" stroke-linecap="round"/>`
 	if (kind === 'wall')
 		return '<path d="M-1-.46H1V.58H-1Z" fill="#958599"/><path fill="#d3c6d1" d="M-1-.62H1V.29H-1ZM-.15-.62V.29"/>'
-	if (kind === 'kappa')
+	if (kind === 'spawn')
 		return `<circle r=".69" fill="var(--ui-cream)"/><path fill="#73a999" d="M-.55.22L-.53-.26 0-.53 .56-.25 .55.2 0 .51Z"/><path d="M-.29-.75L0-1.11 .29-.75Z"/><path fill="#d37d57" d="M.3.16L.64-.24 .92-.16 .98.33 .69.61Z"/>`
 	if (kind === 'snapper')
 		return `<path fill="#86ab58" d="M0-.7Q-.95-1.25 0-.98Q.8-1.19 0-.7Z"/><circle r=".92" fill="#ed662d"/><path fill="var(--ui-cream)" d="M-.86-.19Q0-.42.86-.19Q.79 1.15-.68.48Z"/><path fill="none" d="M-.8.1H.8M-.4-.26V.57M0-.3V.63M.4-.26V.55M-.56-.56L-.16-.45M.56-.56L.16-.45"/>`
@@ -497,7 +501,7 @@ export function openEditor({
 				.filter((k) => [architecture ? 'architecture' : 'mesa', 'both'].includes(kinds[k].tool))
 				.map(
 					(kind) =>
-						`<button data-tool="${kind}" title="Place ${labelOf(kind).toLowerCase()}"><svg viewBox="-1.25 -1.25 2.5 2.5" stroke="currentColor" stroke-width=".1">${stamp(kind)}</svg>${kinds[kind].name}</button>`,
+						`<button data-tool="${kind}" title="Place ${placementName(kind)}"><svg viewBox="-1.25 -1.25 2.5 2.5" stroke="currentColor" stroke-width=".1">${stamp(kind)}</svg>${kinds[kind].name}</button>`,
 				)
 				.join('')}</section>
 			<section class="je-selection"></section>
@@ -714,7 +718,7 @@ export function openEditor({
 	}
 
 	function marker(p, index, at, active) {
-		const kind = p.preset ?? 'kappa'
+		const kind = p.preset ?? 'spawn'
 		const r = footprint(p).r
 		const focus = active && !tool
 		const handle = 6 / unit
@@ -728,8 +732,7 @@ export function openEditor({
 		if (p.r)
 			return `<g data-piece="${index}" transform="translate(${p.x} ${p.z})">
 			<circle r="${p.r}" fill="#67b6a4" fill-opacity="${focus ? 0.4 : 0.22}" stroke="currentColor" stroke-width="${(focus ? 3 : 2) / unit}" stroke-dasharray=".35 .18"/>
-			<text text-anchor="middle" y="${-p.r - 7 / unit}" font-size="${clamp(unit * 0.6, 14, 20) / unit}">${kinds[p.preset].name} × ${p.count} · ${seconds(p.firstAt)}</text>
-			${focus ? `<circle data-edge="radius" cx="${p.r}" r="${handle}" fill="var(--ui-cream)" stroke="currentColor" stroke-width="${2 / unit}" style="cursor:ew-resize"/>` : ''}</g>`
+			<text text-anchor="middle" y="${-p.r - 7 / unit}" font-size="${clamp(unit * 0.6, 14, 20) / unit}">${kinds[p.preset].name} × ${p.count} · ${seconds(p.firstAt)}</text></g>`
 		const wall = p.halfX !== undefined
 		const edges =
 			wall && focus
@@ -797,9 +800,13 @@ export function openEditor({
 				)
 				.join('')}</g>`
 				: ''
+		// Paint rings underneath the pieces they surround, widest first. Keep
+		// the draft indices for picking and for the preview's moving jars.
+		const order = [...list.keys()].sort((a, b) => (list[b].r ?? 0) - (list[a].r ?? 0))
+		const ring = !tool && selected?.r && visible(selected) && (ghost || selected)
 		find('.je-pieces').innerHTML =
 			patrol +
-			list.map(part).join('') +
+			order.map((i) => part(list[i], i)).join('') +
 			(moving
 				? ''
 				: spawned
@@ -811,6 +818,9 @@ export function openEditor({
 						.join('')) +
 			(ghost
 				? `<g class="je-ghost" opacity=".82" color="${blocked(ghost) ? '#b43639' : 'currentColor'}">${marker(ghost, -1, ghost, true)}</g>`
+				: '') +
+			(ring
+				? `<circle data-piece="${list.indexOf(selected)}" data-edge="radius" cx="${ring.x + ring.r}" cy="${ring.z}" r="${6 / unit}" fill="var(--ui-cream)" stroke="currentColor" stroke-width="${2 / unit}" style="cursor:ew-resize"/>`
 				: '')
 		find('.je-paths').style.visibility = moving ? 'hidden' : 'visible'
 		find('.je-balls').innerHTML = moving
@@ -835,7 +845,7 @@ export function openEditor({
 			b.setAttribute('aria-pressed', b.dataset.tool === tool?.kind)
 		const panel = find('.je-selection')
 		if (tool) {
-			panel.innerHTML = `<h2>Place ${labelOf(tool.kind).toLowerCase()}</h2><button data-act="cancel">Cancel</button>`
+			panel.innerHTML = `<h2>Place ${placementName(tool.kind)}</h2><button data-act="cancel">Cancel</button>`
 			return
 		}
 		if (!p) {
@@ -843,7 +853,7 @@ export function openEditor({
 			return
 		}
 		if (p === draft.spawn) {
-			panel.innerHTML = '<h2>Kappa</h2>'
+			panel.innerHTML = `<h2>${kinds.spawn.name}</h2>`
 			return
 		}
 		const building = !!p.piece
@@ -871,7 +881,7 @@ export function openEditor({
 					: p.preset === 'snapper'
 						? ''
 						: field('First shot', 'fireAt', 0, 0.01, 's')
-		panel.innerHTML = `<h2>${p.r ? 'Spawn zone' : labelOf(kindOf(p))}</h2>${settings}
+		panel.innerHTML = `<h2>${p.r ? 'Spawn zone' : kinds[kindOf(p)].name}</h2>${settings}
 			<div class="je-actions">${wall || building ? '<button data-act="turn">Rotate</button>' : ''}
 				<button data-act="duplicate" aria-label="Duplicate" title="Duplicate (Ctrl/⌘ D)" aria-keyshortcuts="Control+D Meta+D">
 					<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 16H3L3.4 3 16 2.7V6"/><path d="M8 8.5 21 8 20.7 21 8 21.3Z"/></svg>
@@ -921,44 +931,68 @@ export function openEditor({
 		if (changed) fit()
 		board.focus()
 	}
-	function blocked(p) {
-		const replaced = tool?.kind === 'kappa' ? draft.spawn : tool ? null : selected
-		if (replaced?.piece && bears(replaced)) return carrying
-		const others = pieces(draft).filter((other) => other !== replaced)
-		if (total([...others, p]) > 40) return limit
-		const error = placement(
-			p,
-			architecture ? others : [...obstacles, ...others],
-			architecture,
-			bounds,
-		)
-		return error || (p.piece ? crowded(p, replaced) : '')
-	}
-	// A building may not come down on a piece already standing: cut the clay as it
-	// would be and check that everything else still has its footing.
-	function crowded(p, replaced) {
-		const buildings = (draft.buildings ?? []).filter((b) => b !== replaced).concat(p)
-		const next = cut({ ...draft, buildings })
-		const standing = pieces(draft).filter((q) => !q.piece)
-		return standing.every((q) => fitsArchitecture(next, q))
-			? ''
-			: 'Leave the pieces here their footing.'
-	}
-	function edit(p, keepFields) {
-		const error = p ? blocked(p) : selected?.piece && bears(selected) && carrying
-		if (error) {
-			say(error)
-			inspect()
-			draw()
-			return
+	// Validate the resulting layout, not just the piece under the cursor. Moving
+	// a wall or a starting piece can take away the last clear spot in a ring.
+	function zoneError(next) {
+		if (!next.zones?.length) return ''
+		const { architecture, obstacles, onFloor } = worldFor(next)
+		const ground = { architecture, obstacles: [...obstacles, ...next.boxes], bounds, onFloor }
+		const cast = {
+			player: next.spawn,
+			jars: next.jars,
+			snappers: next.snappers,
+			herons: architecture?.herons ? createHerons() : [],
 		}
+		for (const zone of next.zones) {
+			if (walkers[zone.preset] && (zone.y ?? 0) !== 0)
+				return 'Snappers and herons need level ground on the lowest floor.'
+			if (architecture && !architecture.floors.some((y) => atHeight(zone, y)))
+				return 'Find clear, level stone on this floor.'
+			if (!findArrival(zone, ground, cast))
+				return `Leave room for ${kinds[zone.preset].name} to stand inside the ring.`
+		}
+		return ''
+	}
+	function changed(p) {
 		const next = { ...draft }
-		if (tool?.kind === 'kappa' || (selected === draft.spawn && !tool)) next.spawn = p
+		if (tool?.kind === 'spawn' || (selected === draft.spawn && !tool)) next.spawn = p
 		else {
 			const key = kinds[kindOf(tool?.piece ?? selected)].list
 			next[key] = draft[key]?.slice() ?? []
 			if (tool) next[key].push(p)
 			else next[key].splice(next[key].indexOf(selected), 1, ...(p ? [p] : []))
+		}
+		return next
+	}
+	function blocked(p, next = changed(p)) {
+		const replaced = tool?.kind === 'spawn' ? draft.spawn : tool ? null : selected
+		if (replaced?.piece && bears(replaced)) return carrying
+		if (total(pieces(next)) > 40) return limit
+		const others = pieces(draft).filter((other) => other !== replaced && !other.r)
+		if (p && !p.r) {
+			const error = placement(
+				p,
+				architecture ? others : [...obstacles, ...others],
+				architecture,
+				bounds,
+			)
+			if (error) return error
+		}
+		if (p?.piece || replaced?.piece) {
+			const recut = cut(next)
+			if (others.some((q) => !q.piece && !fitsArchitecture(recut, q)))
+				return 'Leave the pieces here their footing.'
+		}
+		return zoneError(next)
+	}
+	function edit(p, keepFields) {
+		const next = changed(p)
+		const error = blocked(p, next)
+		if (error) {
+			say(error)
+			inspect()
+			draw()
+			return
 		}
 		commit(next, p, keepFields)
 	}
@@ -1130,6 +1164,8 @@ export function openEditor({
 			const next = readDraft(text.value, obstacles, architecture, bounds, cut)
 			// Pasted without buildings: it stands among the court's own.
 			if (architecture && !next.buildings) next.buildings = cut(next).buildings
+			const error = zoneError(next)
+			if (error) throw Error(error)
 			commit(next, architecture ? next.spawn : firstPiece(next))
 			if (architecture) changeFloor(architecture.floors.findIndex((y) => atHeight(next.spawn, y)))
 			else fit()
@@ -1190,7 +1226,7 @@ export function openEditor({
 		if (b.dataset.due !== undefined) return jump(Number(b.dataset.due))
 		const { act, tool: kind } = b.dataset
 		if (act) return actions[act]()
-		if (kind === 'kappa') return arm(tool?.kind === kind ? null : kind, draft.spawn)
+		if (kind === 'spawn') return arm(tool?.kind === kind ? null : kind, draft.spawn)
 		arm(tool?.kind === kind ? null : kind, kinds[kind].fresh(architecture))
 	}
 	root.oncancel = (e) => {

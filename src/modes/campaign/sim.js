@@ -1,5 +1,6 @@
 import T from './tune.js'
-import { createHeron, createHerons, heronHit, stepHerons } from './creatures/heron.js'
+import { supported, zoneSpot } from './zone.js'
+import { createHeron, createHerons, heronHit, rift, stepHerons } from './creatures/heron.js'
 import {
 	createSnappers,
 	pursuit,
@@ -10,7 +11,7 @@ import {
 	toothRadius,
 } from './creatures/snapper.js'
 
-// Campaign rules, free of three and the DOM: Kappa, the jars and the balls between them.
+// Campaign rules, free of three and the DOM: the player, the jars and the balls between them.
 // `step(dt, input)` runs `dt` seconds of world time; the mode decides how much time the frame earns.
 // Facts (throw, catch, knock, shatter, …) are kept with their world time so a replay can retell them.
 
@@ -109,15 +110,14 @@ export function freeplay() {
 	}
 }
 
-// A jar can stand on a narrower ledge than its belly. A zone, on the other
-// hand, needs room under the whole ring so every seed has a way to arrive.
+// A placed jar can stand on a narrower ledge than its belly.
 export function fitsArchitecture(architecture, point) {
 	const { x, y = 0, z, preset } = point
 	const spec = T.shooters.find((j) => j.preset === preset)
 	if (walkers[preset] && y !== 0) return false
-	const radius = point.r ?? walkers[preset]?.r ?? (spec ? footprint(spec) : T.radius)
+	const radius = walkers[preset]?.r ?? (spec ? footprint(spec) : T.radius)
 	const profile = spec && T.profiles[spec.id]
-	const foot = point.r ?? (profile ? profile[1][0] * spec.scale : radius)
+	const foot = profile ? profile[1][0] * spec.scale : radius
 	const top = y + (spec ? clearance(spec) : (walkers[preset]?.height ?? T.height))
 	for (const o of architecture.stonework) {
 		if (o.height <= y + 1e-5 || o.bottom >= top - 1e-5) continue
@@ -125,13 +125,40 @@ export function fitsArchitecture(architecture, point) {
 		const dz = Math.max(0, Math.abs(z - o.z) - o.halfZ)
 		if (dx * dx + dz * dz < (radius - 1e-5) ** 2) return false
 	}
-	const supported = (a, b) => Math.abs(architecture.floor(a, y + 1e-5, b) - y) < 1e-5
-	if (!supported(x, z)) return false
-	for (let i = 0; i < 16; i++) {
-		const a = (i * Math.PI) / 8
-		if (!supported(x + foot * Math.cos(a), z + foot * Math.sin(a))) return false
+	return supported(architecture, x, y, z, foot)
+}
+
+// The editor supplies the opening cast; live waves use whoever is still standing.
+// Other zones have no body. A blocked wave waits until the ground is free again.
+export function findArrival(zone, world, cast, angle) {
+	const { architecture, obstacles } = world
+	const { player, jars, t = 0 } = cast
+	const { preset, y = 0 } = zone
+	const walker = walkers[preset]
+	if (walker && y !== 0) return null
+	const spec = T.shooters.find((j) => j.preset === preset)
+	const r = walker?.r ?? footprint(spec)
+	const top = y + (walker?.height ?? clearance(spec))
+	const walls = architecture
+		? obstacles.filter((o) => o.height > y + 1e-5 && o.bottom < top - 1e-5)
+		: [...obstacles]
+	// Reserve the player's landing even at the crest of a jump over a small jar.
+	const py = player.y ?? 0
+	const ground = architecture?.floor(player.x, py + 1e-5, player.z) ?? 0
+	if (py + T.height > y && ground < top)
+		walls.push({ x: player.x, z: player.z, r: T.radius + 0.35 })
+	for (const j of jars) {
+		if (j.alive === false || (j.y ?? 0) >= top) continue
+		const jar = T.shooters.find((s) => s.preset === j.preset)
+		if ((j.y ?? 0) + clearance(jar) > y) walls.push({ x: j.x, z: j.z, r: footprint(jar) })
 	}
-	return true
+	for (const { list, height, r } of Object.values(walkers)) {
+		if (y >= height) continue
+		for (const a of cast[list] ?? [])
+			if (a.downAt == null && (a.enterAt ?? 0) <= t) walls.push({ x: a.x, z: a.z, r })
+	}
+	if (architecture?.herons && y < walkers.heron.height) walls.push({ ...rift, r: walkers.heron.r })
+	return zoneSpot(zone, r, angle, walls, world)
 }
 
 // A fresh court, no camera or effects. Include the exact hit even between samples.
@@ -383,7 +410,7 @@ export function createSimulation(
 	}
 
 	// Clip to the solid's height before sweeping its footprint. Sight has no radius;
-	// a throw has to clear the whole ball on the way from Kappa to her fingertips.
+	// a throw has to clear the whole ball on the way from the player's body to the fingertips.
 	function crossing(a, b, o, radius, bottom = o.bottom ?? 0) {
 		const low = bottom - radius,
 			high = o.height + radius
@@ -396,7 +423,7 @@ export function createSimulation(
 		return hit === null ? null : start + (end - start) * hit
 	}
 
-	// Pull the replay eye in when a corridor wall would hide Kappa.
+	// Pull the replay eye in when a corridor wall would hide the player.
 	sim.cameraReach = (from, to) => {
 		let reach = 1
 		for (const o of obstacles) reach = Math.min(reach, crossing(from, to, o, 0.18) ?? 1)
@@ -576,7 +603,7 @@ export function createSimulation(
 		const far = along(eye, f, 80)
 		const hit = firstHit(eye, far, 0)
 		// Aim the ball's tangent at the sight point. Correct the lower release fully,
-		// but leave a tenth of the drop for Kappa to judge at range.
+		// but leave a tenth of the drop for the player to judge at range.
 		const target = hit ? along(hit.point, hit.normal, T.ballRadius) : along(eye, f, 14)
 		const origin = { x: player.x, y: player.y + T.eye - 0.25, z: player.z }
 		const hand = along(origin, f, Math.min(0.6, distanceTo(eye, target) * 0.45))
@@ -768,7 +795,7 @@ export function createSimulation(
 		}
 	}
 
-	// Lose only the velocity into the face. The rest carries Kappa around it.
+	// Lose only the velocity into the face. The rest carries the player around it.
 	function slide(p, o) {
 		const n = sideContact(p, o, T.radius)
 		if (!n) return
@@ -826,7 +853,7 @@ export function createSimulation(
 		const hop = jar.hop
 		if (!hop || sim.t < hop.at) return
 		const { x, y } = hopAt(jar, sim.t)
-		// If Kappa steps into the path, land here instead of carrying her along.
+		// If the player steps into the path, land here rather than push them along.
 		if (
 			Math.hypot(player.x - x, player.z - jar.z) < T.radius + jar.r ||
 			jars.some(
@@ -887,24 +914,7 @@ export function createSimulation(
 		else if (jar.step?.rest != null) planHop(jar, jar.step.rest)
 	}
 
-	function clearArrival(p, height) {
-		const { x, y, z, r } = p
-		const near = (other, radius) => Math.hypot(x - other.x, z - other.z) < r + radius
-		// Reserve Kappa's landing spot even at the crest of a jump over a small jar.
-		if (near(player, T.radius + 0.35)) {
-			const ground = architecture?.floor(player.x, player.y + 1e-5, player.z) ?? 0
-			if (player.y + T.height > y && ground < y + height) return false
-		}
-		for (const j of jars) {
-			if (!j.alive || j.y >= y + height || j.y + clearance(j) <= y) continue
-			if (near(j, j.r)) return false
-		}
-		for (const [walker, actors] of foes)
-			if (y < walker.height && actors.some((a) => present(a) && near(a, walker.r))) return false
-		if (architecture) return fitsArchitecture(architecture, p)
-		if (sweepObstacles(p, p, r, obstacles) !== null || !onFloor(p)) return false
-		return [-1, 1].every((dx) => [-1, 1].every((dz) => onFloor({ x: x + dx * r, z: z + dz * r })))
-	}
+	const ground = { architecture, obstacles, bounds: navigation.bounds, onFloor }
 
 	function spawn({ preset, x, y = 0, z, shotDelay = T.zoneShotDelay }, zoneIndex) {
 		const readyAt = sim.t + shotDelay
@@ -929,30 +939,23 @@ export function createSimulation(
 	function arrive() {
 		for (const zone of zones) {
 			if (sim.t + 1e-9 < zone.next) continue
-			const { preset } = zone
-			const walker = walkers[preset]
-			const spec = T.shooters.find((j) => j.preset === preset)
-			const r = walker?.r ?? footprint(spec)
-			const height = walker?.height ?? clearance(spec)
-			const angle = zone.random() * Math.PI * 2
-			zone.next = sim.t + 0.1
-			// An even spiral from the rim in, including the centre as a fallback.
-			for (let i = 32; i >= 0; i--) {
-				const radius = (zone.r - r) * Math.sqrt(i / 32)
-				const x = zone.x + Math.cos(angle + i * 2.4) * radius
-				const z = zone.z + Math.sin(angle + i * 2.4) * radius
-				if (!clearArrival({ x, y: zone.y ?? 0, z, r, preset }, height)) continue
-				spawn({ ...zone, x, z }, zone.index)
-				zone.remaining--
-				zone.next = zone.remaining && !zone.waitForDefeat ? sim.t + zone.interval : Infinity
-				break
+			const point = findArrival(zone, ground, sim, zone.random() * Math.PI * 2)
+			if (!point) {
+				zone.next = sim.t + 0.1
+				continue
 			}
+			spawn({ ...zone, ...point }, zone.index)
+			zone.remaining--
+			zone.next = zone.remaining && !zone.waitForDefeat ? sim.t + zone.interval : Infinity
 		}
 	}
-	// Practice keeps a stationary target at the centre, never a live wave.
+	// Practice keeps a stationary target at the centre when it fits, never a live wave.
 	if (range) {
-		for (const zone of rings)
-			if (walkers[zone.preset] || encounter.herons || !encounter.jars.length) spawn(zone)
+		for (const zone of rings) {
+			if (!walkers[zone.preset] && !encounter.herons && encounter.jars.length) continue
+			const point = findArrival(zone, ground, sim)
+			if (point) spawn({ ...zone, ...point })
+		}
 	} else arrive()
 
 	function stepJars(dt) {
@@ -990,7 +993,7 @@ export function createSimulation(
 	})
 
 	// Only the incoming shot nearest the reticle. Trace a copy with the same gravity and
-	// contacts as a real shot, never showing a continuation through Kappa or cover.
+	// contacts as a real shot, never showing a continuation through the player or cover.
 	sim.arc = () => {
 		const f = forwardOf(player.yaw, player.pitch)
 		let incoming = null,
@@ -1436,7 +1439,7 @@ export function createSimulation(
 		stepBalls(dt)
 	}
 
-	// Kappa is moving if anything about her is: feet, a jump or a dash.
+	// Walking, jumping and dashing all count as player movement.
 	sim.moving = (input) =>
 		Math.hypot(input.move.x, input.move.z) > 0.01 || !player.grounded || player.dash > 0
 

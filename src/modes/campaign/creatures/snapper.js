@@ -88,7 +88,7 @@ export function createSnappers(
 		if (!goal) return
 		const step = Math.min(4.9 * dt, gap(s, goal))
 		const heading = Math.atan2(goal.x - s.x, goal.z - s.z)
-		// Skirt a live pot or a partner on the turn; never shove Kappa into cover.
+		// Skirt a live pot or a partner on the turn; never shove the player into cover.
 		for (const angle of [heading, heading + Math.PI / 2, heading - Math.PI / 2]) {
 			const next = ahead(s, angle, step)
 			if (!supported(next) || sweepObstacles(s, next, snapperRadius - 1e-5, obstacles) !== null)

@@ -11,7 +11,7 @@ import { campaignLevel, rememberLevel, heltborgLevel } from './progress.js'
 import { openEditor } from './editor/index.js'
 
 // ?mode=jars opens freeplay; &level=1 starts the first puzzle.
-// Time moves when Kappa does. Win or lose, the round replays at true speed
+// Time moves when you do. Win or lose, the round replays at true speed
 // from behind her. One button: catch what is near, throw what is held. R starts over at any moment.
 
 // Keep the opening sight line when possible. A draft can put a wall in it, or move
@@ -394,7 +394,10 @@ export function campaignMode(app, prepareMesa) {
 			}
 			run.intents.suspend(() => !!closeEditor || !active)
 			// Only the standalone Editor opens from Home. E and the pencil always return to court.
-			if (params.has('editor')) edit(level ? null : back)
+			// Opened from Studio's Levels tab, the editor's back arrow returns to Studio.
+			const toStudio = () => location.assign('/?mode=jars&studio')
+			if (params.has('editor'))
+				edit(level ? null : params.get('from') === 'studio' ? toStudio : back)
 			function act() {
 				if (closeEditor || portal) return
 				if (phase === 'replay') return skip()
@@ -497,7 +500,7 @@ export function campaignMode(app, prepareMesa) {
 					arrows.add(e.code)
 					turnAge = 0
 					if (arrows.size === 1) turnBy(e.code === 'ArrowLeft' ? T.arrow.tap : -T.arrow.tap)
-				} else if (e.code === 'KeyE' && !inspecting) return edit()
+				} else if (e.code === 'KeyE') return edit()
 				if (e.key === 'Enter' && !active) confirmCard(false)
 				else if (e.code === 'KeyC' && (phase === 'replay' || (phase === 'play' && active))) act()
 				else if (e.code === 'KeyR') {
@@ -611,7 +614,7 @@ export function campaignMode(app, prepareMesa) {
 					}
 					if (silent || (phase !== 'play' && ['crack', 'shatter', 'won'].includes(fact.kind)))
 						continue
-					// A replay hears each cue from Kappa's ears, not the chase camera.
+					// A replay puts the listener at the player, not the chase camera.
 					const recorded = phase === 'replay' ? timeline.at(fact.t) : null
 					const listener = recorded
 						? { x: recorded.p[0], z: recorded.p[2], yaw: recorded.p[3] }
@@ -878,7 +881,6 @@ export function campaignMode(app, prepareMesa) {
 					(phase === 'beat' || phase === 'replay')
 				hud.update({
 					completed: winning ? `Level ${level} · ${sim.endedAt.toFixed(1)} s` : null,
-					inspecting,
 					cameraDragging: rig.dragging,
 					title,
 					action,

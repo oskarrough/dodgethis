@@ -113,7 +113,7 @@ export function createReplaySalvia() {
 			t,
 			p: [x, y, z, yaw, pitch],
 			velocity: { vx, vy, vz },
-			kappaAction: action,
+			playerAction: action,
 		} = frame
 		const age = (kind) => (action?.kind === kind ? action.age : Infinity)
 		const reach = 1 - smoothstep(Math.min(age('catch'), age('grab')), 0.02, 0.19)
