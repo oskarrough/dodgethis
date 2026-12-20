@@ -14,7 +14,7 @@ const { smoothstep: ease } = THREE.MathUtils
 function bloom(light, face = false) {
 	return new THREE.ShaderMaterial({
 		defines: { FACE: face },
-		uniforms: { sun: light, acting: { value: new THREE.Vector4() } },
+		uniforms: { sun: light, acting: { value: new THREE.Vector4() }, hurt: { value: false } },
 		vertexColors: true,
 		transparent: true,
 		depthWrite: false,
@@ -33,6 +33,7 @@ function bloom(light, face = false) {
 		fragmentShader: /* glsl */ `
 			varying vec3 dye,n,eye,p;
 			uniform vec3 sun;
+			uniform bool hurt;
 			uniform vec4 acting; // blink, astonishment, glance, frown
 			void main() {
 				vec3 N=normalize(n), V=normalize(eye);
@@ -42,6 +43,10 @@ function bloom(light, face = false) {
 				color+=glint*vec3(.16,.095,.06);
 				float alpha=.92*smoothstep(.04,.31,dot(N,V));
 				#ifdef FACE
+					if (hurt) {
+						float bruise=smoothstep(.04,.18,p.x+.32*p.y);
+						color=mix(color,vec3(.36,.055,.15)*color.r,bruise);
+					}
 					float shock=acting.y;
 					vec2 q=vec2(abs(p.x)-.245, p.y-.395-.31*(p.z-.496));
 					float aa=clamp(fwidth(q.x)*.5,.002,.025);
@@ -386,11 +391,14 @@ export function snapperFigure(index = 0) {
 	const phase = index * 2.39
 	return {
 		root,
-		draw({ stride, center, coil, chomp, skid, deathAge }, t) {
+		draw({ stride, center, coil, chomp, skid, hurt = false, deathAge }, t) {
 			const age = deathAge ?? 0
 			runner.visible = age < 0.64
 			shadow.visible = age < 0.49
 			if (!runner.visible) return
+			// The first body blow plucks one leaf and bruises the skin beneath it.
+			leaves[1].visible = !hurt
+			face.uniforms.hurt.value = hurt
 			// A plucked fruit folds, rebounds once and tumbles out of the court.
 			const u = age / 0.64,
 				out = ease(u, 0.1, 1),

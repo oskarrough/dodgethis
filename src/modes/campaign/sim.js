@@ -612,7 +612,8 @@ export function createSimulation(
 				if (snapper.downAt !== null) continue
 				const pose = snapperPose(snapper, sim.t)
 				const body = { x: snapper.x, y: pose.center, z: snapper.z }
-				const touch = roundHit(a, b, radius, [body, 0.65], [teeth(snapper, pose), toothRadius])
+				const mouth = teeth(snapper, pose)
+				const touch = roundHit(a, b, radius, [body, 0.65], [mouth, toothRadius, true])
 				if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, foe: snapper }
 			}
 		if (herons)

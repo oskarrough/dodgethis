@@ -18,7 +18,8 @@ export function snapperPose(s, t) {
 	const stride = skid ? Math.round(s.stride / Math.PI) * Math.PI : s.stride
 	const hop = Math.abs(Math.sin(stride)) * (1 - coil) * (1 - chomp)
 	const center = 0.96 + 0.24 * hop - 0.24 * coil + 0.12 * chomp
-	return { stride, center, coil, chomp, skid, deathAge: s.downAt === null ? null : t - s.downAt }
+	const deathAge = s.downAt === null ? null : t - s.downAt
+	return { stride, center, coil, chomp, skid, hurt: s.hurt, deathAge }
 }
 
 export function teeth(s, pose) {
@@ -74,6 +75,7 @@ export function createSnappers(
 			stride: snappers.length * Math.PI,
 			readyAt: 0,
 			attackAt: null,
+			hurt: false,
 			downAt: null,
 		}
 		snappers.push(s)
