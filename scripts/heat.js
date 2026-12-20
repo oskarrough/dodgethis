@@ -259,7 +259,7 @@ async function page(data, directory) {
 	await writeFile(
 		join(directory, 'index.html'),
 		`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} heat maps · Dodgethis</title><link rel="stylesheet" href="/reviews/page.css"><style>.page section img { aspect-ratio: 16 / 9; } .page h2 { margin-top: 0; }</style></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} heat maps · DodgeThis</title><link rel="stylesheet" href="/reviews/page.css"><style>.page section img { aspect-ratio: 16 / 9; } .page h2 { margin-top: 0; }</style></head>
 <body class="page"><main><p><a href="/reviews/">Pinboard</a></p><h1>${title} heat maps</h1>
 <p>${data.matches.length} matches · ${number(seconds)} simulated seconds · ${number(seconds / data.matches.length)} seconds per match · ${timeouts} timeouts.</p>
 <p>Six hard bots, with Kappa, Ibis and a seeded random hero on each team. Seeds 2–${data.matches.at(-1).seed}. The court is counted in 1 m squares; each colour grows stronger from zero to its own busiest square on a logarithmic scale. A soft blur joins neighbouring squares. Open an image to inspect the ground.</p>

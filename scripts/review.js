@@ -35,7 +35,7 @@ export function writePage(item) {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>${item.title} · dodgethis</title>
+<title>${item.title} · DodgeThis</title>
 <link rel="stylesheet" href="/reviews/page.css" />
 </head>
 <body class="page">
