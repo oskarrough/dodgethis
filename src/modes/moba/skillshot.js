@@ -1,5 +1,5 @@
 import { tune } from './tune.js'
-import { OBSTACLES, FLOOR, sweepHit, sweepObstacles, mapExit, contactNormal } from './obstacles.js'
+import { overthrow, sweepHit, sweepObstacles, mapExit, contactNormal } from './obstacles.js'
 export { sweepHit } from './obstacles.js'
 
 // Closest approach of a→b to a point: the fraction along it and the distance.
@@ -25,7 +25,9 @@ export function interceptShot(shot, dt, intercept, context) {
 				from,
 				to,
 				shot.radius,
-				(context.obstacles ?? OBSTACLES).filter((o) => !['tower', 'core'].includes(o.kind)),
+				(context.obstacles ?? overthrow.obstacles).filter(
+					(o) => !['tower', 'core'].includes(o.kind),
+				),
 			)
 	const edge = mapExit(from, to, shot.radius, context.bounds)
 	const at = Math.min(obstacle ?? 1, edge ?? 1)
@@ -63,7 +65,14 @@ function cushion(shot, cover, bounds) {
 // Advance one shot by `dt` against `targets` ({ id, x, z, radius }). Returns { hit, point } for the first body touched,
 // { expired } once the range is spent, and lists `nearMisses` it passed within `nearMiss` of without touching.
 // A cushion ends this leg; `remaining` seconds go back through interception on the new heading.
-export function stepShot(shot, dt, targets, nearMiss, obstacles = OBSTACLES, bounds = FLOOR) {
+export function stepShot(
+	shot,
+	dt,
+	targets,
+	nearMiss,
+	obstacles = overthrow.obstacles,
+	bounds = overthrow.bounds,
+) {
 	const step = Math.min(shot.speed * dt, shot.range - shot.travelled)
 	const ax = shot.x
 	const az = shot.z

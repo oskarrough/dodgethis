@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { aimArrowSpeed, projectArrowFlight } from '../src/modes/dodgeball/arrow.js'
+import { aimArrowSpeed, projectArrowFlight } from '../src/modes/dodgeball/projectile.js'
 import { createChargeMeter } from '../src/modes/dodgeball/weapons.js'
 import { tune } from '../src/modes/dodgeball/tune.js'
 

@@ -6,7 +6,7 @@ import { ARENA, clamp as clampToCourt, onCourt } from './arena.js'
 import { PALETTE } from '../../core/style.js'
 import { makeStyleMaterial, FORWARD_LAYER } from '../../core/stylepass.js'
 
-// Held → flying → grounded → held (git history: plan.md): only flying arrows own bodies; held arrows ride hands, grounded arrows are pickup markers.
+// Only a flying projectile owns a body. Both arrows and bowling balls return to the ground as pickup arrows.
 
 const FORWARD = new THREE.Vector3(0, 0, 1)
 const GROUND_Y = 0.045
@@ -82,7 +82,7 @@ export function aimArrowSpeed(distance, height, availableSpeed) {
 
 let _id = 0
 
-// Shared for the application lifetime; arrow disposal owns only its geometry.
+// Shared for the application lifetime; projectile disposal owns only its geometry.
 const shaftMat = makeStyleMaterial('ammoShaft')
 const tipMat = makeStyleMaterial('ammoTip')
 const fletchMat = makeStyleMaterial('ammoFletch')
@@ -107,7 +107,7 @@ function buildMesh() {
 
 const TRAIL_N = 20
 
-export function createArrow(
+export function createProjectile(
 	scene,
 	world,
 	RAPIER,
@@ -239,7 +239,7 @@ export function createArrow(
 	}
 
 	// Launch from the hand at `speed` m/s (reticle-solved or tunable default); opts selects arrow/bowl and a perfect-release trail.
-	function loose(fromPos, dir, team = null, speed = tune.arrow.impulse, opts = {}) {
+	function launch(fromPos, dir, team = null, speed = tune.arrow.impulse, opts = {}) {
 		if (replica) return
 		state = 'flying'
 		pickup.visible = false
@@ -248,7 +248,7 @@ export function createArrow(
 		perfect = !!opts.perfect
 		source = { id: opts.sourceId ?? null, team, isHuman: !!opts.sourceIsHuman }
 		if (kind === 'bowl') {
-			looseBowl(fromPos, dir, speed)
+			rollBowl(fromPos, dir, speed)
 			launchDirection.copy(body.linvel())
 			return
 		}
@@ -279,7 +279,7 @@ export function createArrow(
 	}
 
 	// Bowl rolls from ground level below the hand: slower, wider hits, then a pickup arrow when momentum dies (update).
-	function looseBowl(fromPos, dir, speed) {
+	function rollBowl(fromPos, dir, speed) {
 		const r = tune.weapons.bowlRadius
 		mesh.visible = false
 		ball.visible = true
@@ -419,7 +419,7 @@ export function createArrow(
 	// Only replica.js calls these after whole-packet validation. The same meshes,
 	// markers and trail implement both simulated and replicated presentation.
 	function applyReplicaState(data) {
-		if (!replica) throw new Error('Cannot apply replica state to a simulated arrow')
+		if (!replica) throw new Error('Cannot apply replica state to a simulated projectile')
 		const changed =
 			!replicaInitialized ||
 			state !== data.state ||
@@ -446,7 +446,7 @@ export function createArrow(
 	}
 
 	function setReplicaPose(position, quaternion) {
-		if (!replica) throw new Error('Cannot set replica pose on a simulated arrow')
+		if (!replica) throw new Error('Cannot set replica pose on a simulated projectile')
 		mesh.position.copy(position)
 		mesh.quaternion.copy(quaternion)
 		ball.position.copy(position)
@@ -505,7 +505,8 @@ export function createArrow(
 		hold,
 		carry,
 		setHeldPose,
-		loose,
+		launch,
+		loose: launch, // game.round.arrows[i].loose(...) in the console.
 		ground,
 		snapshotImpact,
 		snapshot,

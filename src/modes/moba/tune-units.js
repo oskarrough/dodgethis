@@ -1,5 +1,5 @@
 import { units as modUnits } from './all-tunes.js'
-import { frontUnits } from './front/units.js'
+import { frontUnits } from './front/tune-units.js'
 
 // A field declares its dimension once. Exact dotted suffixes beat bare names;
 // a block declaration is a default only when no field declaration matches.
@@ -241,12 +241,12 @@ export const tuneUnits = {
 	'juice.shakeTaken': 'm',
 	'juice.shakeTakedown': 'm',
 
-	// Splash controls use pixels and screen fractions, not world metres (front/units.js).
+	// Home controls use pixels and screen fractions, not world metres (front/tune-units.js).
 	...frontUnits,
 }
 
 // No patterns or name guessing: try exact suffixes, longest first, then block defaults.
-export function resolveUnit(path) {
+export function resolveTuneUnit(path) {
 	const parts = path.split('.')
 	for (let end = parts.length; end > 0; end--)
 		for (let start = 0; start < end; start++) {
@@ -256,7 +256,7 @@ export function resolveUnit(path) {
 }
 
 // Resolve actual target objects, not GUI folder names (some sliders edit nested/aliased objects).
-export function unitResolver(root) {
+export function tuneUnitResolver(root) {
 	const paths = new WeakMap()
 	function walk(object, path) {
 		if (!object || typeof object !== 'object') return
@@ -267,6 +267,6 @@ export function unitResolver(root) {
 	walk(root, [])
 	return (object, key) => {
 		const path = paths.get(object)
-		return path && resolveUnit([...path, key].join('.'))
+		return path && resolveTuneUnit([...path, key].join('.'))
 	}
 }

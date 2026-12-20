@@ -56,7 +56,7 @@ export default {
 	},
 }
 
-// The dimension of each number above that its name alone does not settle (src/modes/moba/units.js).
+// The dimension of each number above that its name alone does not settle (src/modes/moba/tune-units.js).
 const talent = (id, key) => `heroes.carambola.talents.${id}.${key}`
 export const units = {
 	[talent('thirdCushion', 'bounces')]: 'count',

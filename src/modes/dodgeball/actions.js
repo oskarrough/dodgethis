@@ -1,4 +1,4 @@
-import { aimArrowSpeed } from './arrow.js'
+import { aimArrowSpeed } from './projectile.js'
 import { WEAPONS, bowlSpeed, createChargeMeter } from './weapons.js'
 
 // Weapon slots in the intent vocabulary: slot1 is the bow, slot2 the bowl.
@@ -102,7 +102,7 @@ function fire(round, unit, seat, target) {
 	}
 	aimAt(unit, target)
 	if (seat.weapon === 'bowl') {
-		round.looseArrow(unit, unit.aim, bowlSpeed(), { kind: 'bowl' })
+		round.launch(unit, unit.aim, bowlSpeed(), { kind: 'bowl' })
 		return
 	}
 	const shot = seat.meter.release()
@@ -111,7 +111,7 @@ function fire(round, unit, seat, target) {
 	const distance = target
 		? Math.max(0, Math.hypot(target.x - unit.position.x, target.z - unit.position.z) - 0.6)
 		: Infinity
-	round.looseArrow(unit, unit.aim, aimArrowSpeed(distance, unit.handPosition().y, shot.speed), {
+	round.launch(unit, unit.aim, aimArrowSpeed(distance, unit.handPosition().y, shot.speed), {
 		kind: 'arrow',
 		perfect: shot.perfect,
 	})

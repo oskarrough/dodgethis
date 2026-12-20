@@ -1,7 +1,7 @@
 import { createMusicToggle } from '../core/volume.js'
 import { mountImpact } from './impact.js'
 import { tune } from '../modes/moba/front/tune.js'
-import { unitResolver } from '../modes/moba/front/units.js'
+import { tuneUnitResolver } from '../modes/moba/front/tune-units.js'
 import { playUse } from '../modes/moba/front/sounds.js'
 import { currentLevel, heltborgLevel } from '../modes/campaign/progress.js'
 import { applyTiles, tileControls } from './tiles.js'
@@ -104,7 +104,7 @@ export function homeMenu(
 			})
 		return otherGamesPromise
 	}
-	const unitAt = unitResolver({ front: tune })
+	const unitAt = tuneUnitResolver({ front: tune })
 	app.debug.tune('front', tune, { units: unitAt }, (folder, values) => {
 		const loading = folder.addFolder('loading')
 		for (const key of ['duration'])

@@ -5,14 +5,9 @@ export { flagfallLayoutTune } from './maps/flagfall/flagfall-layout.js'
 
 const m = tune.map
 // Compatibility defaults for geometry helpers; each run gets its own layout.
-const defaults = overthrowLayout()
-export const FLOOR = defaults.bounds
-export const SPAWN = defaults.spawns.A
-export const PILLARS = defaults.pillars
-export const BOXES = defaults.boxes
-export const OBSTACLES = defaults.obstacles
+export const overthrow = overthrowLayout()
 
-export function clampMap(p, margin = 0, bounds = FLOOR) {
+export function clampMap(p, margin = 0, bounds = overthrow.bounds) {
 	if (bounds.radius !== undefined) {
 		const distance = Math.hypot(p.x, p.z)
 		const scale = Math.min(1, Math.max(0, bounds.radius - margin) / (distance || 1))
@@ -25,7 +20,7 @@ export function clampMap(p, margin = 0, bounds = FLOOR) {
 }
 
 // First exit from the map, preserving a shot/aim's heading rather than bending it along the edge.
-export function mapExit(a, b, margin = 0, bounds = FLOOR) {
+export function mapExit(a, b, margin = 0, bounds = overthrow.bounds) {
 	if (bounds.radius !== undefined) {
 		const r = Math.max(0, bounds.radius - margin)
 		const dx = b.x - a.x,
@@ -53,12 +48,19 @@ export function mapExit(a, b, margin = 0, bounds = FLOOR) {
 	return at
 }
 
-export function projectMap(a, b, bounds = FLOOR) {
+export function projectMap(a, b, bounds = overthrow.bounds) {
 	const t = mapExit(a, b, 0, bounds) ?? 1
 	return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }
 }
 
-export function walkable(x, z, radius = 0, clearance = 0, obstacles = OBSTACLES, bounds = FLOOR) {
+export function walkable(
+	x,
+	z,
+	radius = 0,
+	clearance = 0,
+	obstacles = overthrow.obstacles,
+	bounds = overthrow.bounds,
+) {
 	const r = radius + clearance
 	if (bounds.radius !== undefined && Math.hypot(x, z) > bounds.radius - r) return false
 	if (Math.abs(x) > bounds.halfX - r || Math.abs(z) > bounds.halfZ - r) return false
@@ -72,7 +74,13 @@ export function walkable(x, z, radius = 0, clearance = 0, obstacles = OBSTACLES,
 	)
 }
 
-export function clampWalkable(point, radius, clearance = 0, obstacles = OBSTACLES, bounds = FLOOR) {
+export function clampWalkable(
+	point,
+	radius,
+	clearance = 0,
+	obstacles = overthrow.obstacles,
+	bounds = overthrow.bounds,
+) {
 	const r = radius + clearance + tune.collision.separation
 	let p = clampMap(point, r, bounds)
 	for (let pass = 0; pass < tune.collision.clampPasses; pass++) {
@@ -152,7 +160,7 @@ function sweepBox(a, b, x, z, hx, hz) {
 }
 
 // Swept discs against circles and rounded boxes: exact corners, shared by shots and path edges.
-export function sweepObstacles(a, b, radius = 0, obstacles = OBSTACLES) {
+export function sweepObstacles(a, b, radius = 0, obstacles = overthrow.obstacles) {
 	let at = null
 	const keep = (t) => {
 		if (t !== null && (at === null || t < at)) at = t
@@ -173,7 +181,12 @@ export function sweepObstacles(a, b, radius = 0, obstacles = OBSTACLES) {
 
 // The outward normal of whatever a disc at `p` is touching: the nearest obstacle surface or map edge.
 // Called once per contact (a bounce), never per tick.
-export function contactNormal(p, radius = 0, obstacles = OBSTACLES, bounds = FLOOR) {
+export function contactNormal(
+	p,
+	radius = 0,
+	obstacles = overthrow.obstacles,
+	bounds = overthrow.bounds,
+) {
 	let best = null,
 		gap = Infinity
 	const keep = (g, x, z) => {
@@ -206,7 +219,13 @@ export function contactNormal(p, radius = 0, obstacles = OBSTACLES, bounds = FLO
 	return best
 }
 
-export function segmentClear(a, b, inflate = 0, obstacles = OBSTACLES, bounds = FLOOR) {
+export function segmentClear(
+	a,
+	b,
+	inflate = 0,
+	obstacles = overthrow.obstacles,
+	bounds = overthrow.bounds,
+) {
 	if (Math.abs(b.x) > bounds.halfX - inflate || Math.abs(b.z) > bounds.halfZ - inflate) return false
 	return sweepObstacles(a, b, Math.max(0, inflate - tune.collision.epsilon), obstacles) === null
 }
@@ -229,8 +248,8 @@ function ellipsePrism(halfX, halfZ, depth, segments = 64) {
 export function buildColliders(
 	world,
 	RAPIER,
-	obstacles = OBSTACLES,
-	bounds = FLOOR,
+	obstacles = overthrow.obstacles,
+	bounds = overthrow.bounds,
 	scale = 1,
 	island = null,
 ) {

@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import { tune } from './tune.js'
-import { launchVelocity, solveLaunch } from './arrow.js'
+import { launchVelocity, solveLaunch } from './projectile.js'
 import { nearest } from '../../core/spatial.js'
 import { ARENA, blockOutward, bounds } from './arena.js'
 import { blocksSight, steerAround } from './obstacles.js'
 
-// Each cheap brain returns { move, grab, shoot }: dodge inbound arrows, lead and loose when armed, or claim ammo; difficulty uses reaction and jitter, with no pathfinding.
+// Each cheap brain returns { move, grab, shoot }: dodge inbound projectiles, lead and loose when armed, or claim ammo; difficulty uses reaction and jitter, with no pathfinding.
 
 // Per-round modifiers make later brains react faster and aim tighter.
 export function createBrain(unit, { reactionMul = 1, jitterMul = 1, rng = Math.random } = {}) {
@@ -27,18 +27,18 @@ export function createBrain(unit, { reactionMul = 1, jitterMul = 1, rng = Math.r
 	const aim = new THREE.Vector3()
 	const pred = new THREE.Vector3()
 
-	// Blend perpendicular escapes from every imminent intersecting arrow, weighted by time to impact; return null when safe.
-	function incomingDodge(arrows, me) {
+	// Blend perpendicular escapes from every imminent intersecting projectile, weighted by time to impact; return null when safe.
+	function incomingDodge(projectiles, me) {
 		let ex = 0
 		let ez = 0
 		let minT = Infinity // soonest closest-approach among real threats
 		let threatened = false
-		for (const a of arrows) {
+		for (const a of projectiles) {
 			if (a.state !== 'flying' || a.ownerTeam === unit.team) continue
 			const v = a.velocity
 			const vlen2 = v.x * v.x + v.z * v.z
 			if (vlen2 < 1e-4) continue
-			const rx = me.x - a.position.x // me relative to the arrow, ground plane
+			const rx = me.x - a.position.x // me relative to the projectile, ground plane
 			const rz = me.z - a.position.z
 			const t = -(rx * v.x + rz * v.z) / vlen2
 			if (t < 0 || t > DODGE_HORIZON) continue
@@ -47,7 +47,7 @@ export function createBrain(unit, { reactionMul = 1, jitterMul = 1, rng = Math.r
 			if (mx * mx + mz * mz > HIT_R * HIT_R) continue
 			threatened = true
 			if (t < minT) minT = t
-			// Step toward the current side of the path, weighted so the most imminent arrow dominates.
+			// Step toward the current side of the path, weighted so the most imminent projectile dominates.
 			const vlen = Math.sqrt(vlen2)
 			let px = -v.z / vlen
 			let pz = v.x / vlen
@@ -97,7 +97,7 @@ export function createBrain(unit, { reactionMul = 1, jitterMul = 1, rng = Math.r
 		lastTarget = target
 		lastPos.copy(target.position)
 
-		const dodge = incomingDodge(ctx.arrows, me)
+		const dodge = incomingDodge(ctx.projectiles, me)
 		if (dodge) {
 			move.set(dodge.x, 0, dodge.z)
 			unit.aim.set(target.position.x - me.x, 0, target.position.z - me.z)
@@ -177,7 +177,7 @@ export function createBrain(unit, { reactionMul = 1, jitterMul = 1, rng = Math.r
 			pickupTimer <= 0 ||
 			(pickup.arrow && pickup.arrow.state !== 'grounded')
 		) {
-			pickup = claimArrow(ctx.arrows, ctx.units, me, unit)
+			pickup = claimArrow(ctx.projectiles, ctx.units, me, unit)
 			pickupInitialized = true
 			if (pickupTimer <= 0) pickupTimer = DECISION_INTERVAL
 		}
@@ -220,13 +220,13 @@ const CONTEST_MARGIN = 2
 const DASH_CLAIM_MIN = 2
 const DASH_CLAIM_MAX = 7
 
-function claimArrow(arrows, units, me, self) {
+function claimArrow(projectiles, units, me, self) {
 	let grounded = 0
-	for (const a of arrows) if (a.state === 'grounded') grounded++
+	for (const a of projectiles) if (a.state === 'grounded') grounded++
 	let arrow = null
 	let best = Infinity
 	let contested = false
-	for (const a of arrows) {
+	for (const a of projectiles) {
 		if (a.state !== 'grounded') continue
 		const myD = Math.hypot(a.position.x - me.x, a.position.z - me.z)
 		let rivalD = Infinity

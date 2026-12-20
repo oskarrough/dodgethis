@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { makeStyleMaterial, FORWARD_LAYER } from '../../core/stylepass.js'
 import { PALETTE } from '../../core/style.js'
-import { clampArrowLanding, projectArrowFlight } from './arrow.js'
+import { clampArrowLanding, projectArrowFlight } from './projectile.js'
 import { TRAIL } from './weapons.js'
 import { createAimLine } from './aimline.js'
 

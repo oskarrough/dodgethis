@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import * as THREE from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
-import { createArrow } from '../src/modes/dodgeball/arrow.js'
+import { createProjectile } from '../src/modes/dodgeball/projectile.js'
 import { buildCourt } from '../src/modes/dodgeball/court.js'
 import { tune } from '../src/core/tune.js'
 
@@ -17,39 +17,39 @@ test.each(['arrow', 'bowl'])(
 		const world = new RAPIER.World({ x: 0, y: tune.physics.gravity, z: 0 })
 		buildCourt(scene, world, RAPIER)
 		const courtColliders = world.colliders.len()
-		const arrow = createArrow(scene, world, RAPIER, { position: [1, 0, 2] })
+		const projectile = createProjectile(scene, world, RAPIER, { position: [1, 0, 2] })
 		// Ammo at rest is grabbable and owns no collider; only a flying shot does.
 		function expectGrounded() {
-			expect(arrow.state).toBe('grounded')
+			expect(projectile.state).toBe('grounded')
 			expect(world.colliders.len()).toBe(courtColliders)
-			expect(Math.abs(arrow.position.x)).toBeLessThanOrEqual(5)
-			expect(Math.abs(arrow.position.z)).toBeLessThanOrEqual(11.5)
+			expect(Math.abs(projectile.position.x)).toBeLessThanOrEqual(5)
+			expect(Math.abs(projectile.position.z)).toBeLessThanOrEqual(11.5)
 		}
 		try {
 			expectGrounded()
-			arrow.hold()
-			arrow.setHeldPose(hand, aim)
-			expect(arrow.state).toBe('held')
+			projectile.hold()
+			projectile.setHeldPose(hand, aim)
+			expect(projectile.state).toBe('held')
 			expect(world.colliders.len()).toBe(courtColliders)
-			arrow.ground() // eliminated holder drops ammo at the hand
+			projectile.ground() // eliminated holder drops ammo at the hand
 			expectGrounded()
 
-			arrow.loose(hand, aim, 'A', 15, { kind })
-			expect(arrow.state).toBe('flying')
+			projectile.launch(hand, aim, 'A', 15, { kind })
+			expect(projectile.state).toBe('flying')
 			expect(world.colliders.len()).toBe(courtColliders + 1)
 			for (let i = 0; i < 10; i++) world.step()
-			arrow.ground() // hit drops from the body, including the bowl's hidden arrow mesh
+			projectile.ground() // hit drops from the body, including the bowl's hidden arrow mesh
 			expectGrounded()
 
-			arrow.hold()
-			arrow.loose(hand, aim, 'A', 30, { kind })
-			for (let i = 0; i < 600 && arrow.state === 'flying'; i++) {
+			projectile.hold()
+			projectile.launch(hand, aim, 'A', 30, { kind })
+			for (let i = 0; i < 600 && projectile.state === 'flying'; i++) {
 				world.step()
-				arrow.update()
+				projectile.update()
 			}
 			expectGrounded() // natural touchdown / bowl settlement, including the rim clamp
 		} finally {
-			arrow.dispose()
+			projectile.dispose()
 			world.free()
 		}
 	},

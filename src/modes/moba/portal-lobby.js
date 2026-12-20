@@ -533,7 +533,7 @@ export function createPortalLobby({
 			picker.style.top = `${y}px`
 		}
 	}
-	function loadLane() {
+	function loadMatch() {
 		ending = transferred = true
 		drawn = ''
 		update()
@@ -551,13 +551,15 @@ export function createPortalLobby({
 		if (ending || !app.session.authoritative || !readySeats.allReady()) return
 		syncPick()
 		setup.difficulty = gallery.difficulty
-		const roster = readySeats.laneRoster(hero.id, setup.difficulty, setup.seed)
+		const roster = readySeats.matchRoster(hero.id, setup.difficulty, setup.seed)
 		// Picks keep each seat's side: back in the lobby they rebuild both teams of three.
 		setup.picks = Object.fromEntries(roster.map((r) => [r.id, { heroId: r.heroId, team: r.team }]))
 		handoff = { setup: structuredClone(setup), roster }
-		loadLane()
+		loadMatch()
 	}
 	update()
+	// Keep the old spelling on game.portalParty.readySeats for console callers.
+	readySeats.laneRoster = readySeats.matchRoster
 	run.debug.expose({
 		get screen() {
 			return ending ? 'descent' : 'lobby'
@@ -597,7 +599,7 @@ export function createPortalLobby({
 			if (!validLobbyHandoff(next, { setup, sim, readySeats })) return false
 			handoff = structuredClone(next)
 			handoff.setup.edgePan = setup.edgePan
-			loadLane()
+			loadMatch()
 			return true
 		},
 		frozen: () => false,

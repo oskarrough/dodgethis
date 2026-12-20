@@ -4,7 +4,7 @@ import mapViews from './maps/all-map-views.js'
 import { tune } from './tune.js'
 
 // Where map mechanics plug into the sim, in two passes. The ground comes before any body: the lane's
-// view, tower obstacles and their colliders, and the cover abilities place.
+// view, removable obstacles and their colliders, and the cover abilities place.
 export function layMechanicGround({
 	mechanics,
 	scene,
@@ -21,10 +21,10 @@ export function layMechanicGround({
 		: null
 	// A tower's height is its kind's; any other post (a dungeon door) carries its own.
 	const heightOf = (o) => o.height ?? tune[o.kind].height
-	const towerObstacles = mechanics.flatMap((mechanic) => mechanic.obstacles?.(layout) ?? [])
-	const obstacles = [...mapObstacles, ...towerObstacles]
-	const towerColliders = new Map(
-		towerObstacles.map((o) => [
+	const mechanicObstacles = mechanics.flatMap((mechanic) => mechanic.obstacles?.(layout) ?? [])
+	const obstacles = [...mapObstacles, ...mechanicObstacles]
+	const mechanicColliders = new Map(
+		mechanicObstacles.map((o) => [
 			o.id,
 			world.createCollider(
 				RAPIER.ColliderDesc.cylinder(heightOf(o) / 2, o.r).setTranslation(
@@ -51,21 +51,21 @@ export function layMechanicGround({
 		if (collider) world.removeCollider(collider, true)
 		coverColliders.delete(o)
 	}
-	function removeTower(unit) {
-		const obstacle = towerObstacles.find((o) => o.id === unit.id)
+	function removeObstacle(id) {
+		const obstacle = mechanicObstacles.find((o) => o.id === id)
 		const index = obstacles.indexOf(obstacle)
 		if (index >= 0) obstacles.splice(index, 1)
-		const collider = towerColliders.get(unit.id)
+		const collider = mechanicColliders.get(id)
 		if (collider) world.removeCollider(collider, true)
-		towerColliders.delete(unit.id)
+		mechanicColliders.delete(id)
 		replan()
 	}
 	function dispose() {
 		laneView?.dispose()
-		for (const collider of towerColliders.values()) world.removeCollider(collider, true)
+		for (const collider of mechanicColliders.values()) world.removeCollider(collider, true)
 		for (const o of coverColliders.keys()) removeCover(o)
 	}
-	return { laneMechanic, laneView, obstacles, addCover, removeCover, removeTower, dispose }
+	return { laneMechanic, laneView, obstacles, addCover, removeCover, removeObstacle, dispose }
 }
 
 // Then, once heroes stand, the mechanics that act: the lane, neutral camps, and each mechanic's population
@@ -84,7 +84,7 @@ export function plugMechanics({
 	difficulty,
 	systems,
 }) {
-	const { laneMechanic, laneView, obstacles, removeTower } = ground
+	const { laneMechanic, laneView, obstacles, removeObstacle } = ground
 	const lane = laneView
 		? laneMechanic.create({
 				layout,
@@ -95,7 +95,7 @@ export function plugMechanics({
 				present,
 				makeBody: laneView.makeBody,
 				obstacles,
-				removeTower,
+				removeObstacle,
 				damage(source, target, damage) {
 					systems().hit(
 						{
@@ -133,7 +133,7 @@ export function plugMechanics({
 			layout,
 			makeBody: bodyAt,
 			makeMinion: laneView?.makeBody,
-			removeObstacle: (id) => removeTower({ id }),
+			removeObstacle,
 			targets: () => [...heroes, ...(lane?.structures ?? [])],
 			vulnerable: (unit) => lane?.vulnerable(unit) ?? true,
 			obstacles,

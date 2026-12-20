@@ -1,6 +1,6 @@
 import { tune } from './tune.js'
-import { units } from '../../core/units.js'
-import { resolveUnit } from './units.js'
+import { units } from '../../core/tune-units.js'
+import { resolveTuneUnit } from './tune-units.js'
 
 // The words on a card: tune numbers spelled with their unit, and keyword markup.
 // Templates read tune live, so a card follows a `&debug` edit or a level-up.
@@ -11,7 +11,7 @@ export const pct = (v) => `${Math.round(v * 100)}%`
 // Local tokens ({radius}) read tune[scope]; dotted tokens ({catching.pocketLife}) read
 // from tune's root. hp has two prose spellings so sentences can say "damage" and "HP".
 export function formatCardValue(path, value, format) {
-	const unit = resolveUnit(path)
+	const unit = resolveTuneUnit(path)
 	if (!Number.isFinite(value) || !Object.hasOwn(units, unit ?? ''))
 		throw new Error(`MOBA card reference: tune.${path} needs a finite number and a declared unit`)
 	if (format !== undefined) {

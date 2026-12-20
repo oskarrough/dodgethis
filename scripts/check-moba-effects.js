@@ -22,7 +22,7 @@ import {
 } from '../src/modes/moba/ability.js'
 import manifests from '../src/modes/moba/abilities/all-abilities.js'
 import { tune } from '../src/modes/moba/tune.js'
-import { resolveUnit, tuneUnits } from '../src/modes/moba/units.js'
+import { resolveTuneUnit, tuneUnits } from '../src/modes/moba/tune-units.js'
 
 // Optional scratch module: default { id, manifest, tune, units }. Never registers a mod.
 const declarations = { ...manifests }
@@ -46,8 +46,10 @@ function checkRef(id, field, ref, unit) {
 		errors.push(`${id} ${field}: missing tune reference ${String(ref)}`)
 	else if (!Number.isFinite(stats[ref]))
 		errors.push(`${id} ${field}: tune.${path} must be a finite number`)
-	else if (resolveUnit(path) !== unit)
-		errors.push(`${id} ${field}: tune.${path} needs ${unit}, got ${resolveUnit(path) ?? 'no unit'}`)
+	else if (resolveTuneUnit(path) !== unit)
+		errors.push(
+			`${id} ${field}: tune.${path} needs ${unit}, got ${resolveTuneUnit(path) ?? 'no unit'}`,
+		)
 }
 function checkUnit(id, declaration, source = () => id) {
 	if (!declaration || typeof declaration !== 'object') {

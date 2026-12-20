@@ -28,7 +28,7 @@ export default {
 	view: { dial: 2.4, rim: 0.16, segments: 48, lift: 0.004 },
 }
 
-// The dimension of each number above that its name alone does not settle (src/modes/moba/units.js).
+// The dimension of each number above that its name alone does not settle (src/modes/moba/tune-units.js).
 export const units = {
 	'gnomon.damage': 'multiplier',
 	'gnomon.shadow.every': 's',

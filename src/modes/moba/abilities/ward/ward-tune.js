@@ -45,7 +45,7 @@ export default {
 	},
 }
 
-// The dimension of each number above that its name alone does not settle (src/modes/moba/units.js).
+// The dimension of each number above that its name alone does not settle (src/modes/moba/tune-units.js).
 export const units = {
 	'ward.view.grow': 's',
 	'ward.view.flash': 's',

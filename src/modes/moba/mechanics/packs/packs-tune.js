@@ -19,7 +19,7 @@ export default {
 	},
 }
 
-// The dimension of each number above that its name alone does not settle (src/modes/moba/units.js).
+// The dimension of each number above that its name alone does not settle (src/modes/moba/tune-units.js).
 export const units = {
 	'packs.spread': 'm',
 	'packs.detour': 'm',

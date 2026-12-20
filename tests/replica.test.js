@@ -78,6 +78,7 @@ test('replica exposes local roster/spawn visuals immediately without unit bodies
 	expect(replica.localPlayer.team).toBe('B')
 	expect(replica.brains).toHaveLength(0)
 	expect(replica.step).toBeUndefined()
+	expect(replica.launchLocal).toBeUndefined()
 	expect(replica.looseHuman).toBeUndefined()
 	for (let i = 0; i < roster.length; i++) {
 		const unit = replica.units[i]
@@ -99,7 +100,7 @@ test('host snapshot synchronizes stable numeric ids, owned metadata, held refere
 	host.lateUpdate()
 	const packet = deliver()
 	expect(replica.units.map((u) => u.id)).toEqual(host.units.map((u) => u.id))
-	expect(replica.arrows.map((a) => a.id)).toEqual(host.arrows.map((a) => a.id))
+	expect(replica.projectiles.map((a) => a.id)).toEqual(host.projectiles.map((a) => a.id))
 	for (let i = 0; i < roster.length; i++) {
 		const unit = replica.units[i]
 		expect(unit.participant).toEqual(packet.units[i].participant)
@@ -121,13 +122,13 @@ test.each(['arrow', 'bowl'])(
 	'replicated %s flight uses the existing projectile/trail visuals, then grounded pickup markers',
 	(kind) => {
 		const shot = host.localPlayer.heldArrow
-		host.looseArrow(host.localPlayer, { x: 1, z: 0 }, 15, { kind, perfect: kind === 'arrow' })
+		host.launch(host.localPlayer, { x: 1, z: 0 }, 15, { kind, perfect: kind === 'arrow' })
 		for (let i = 0; i < 3; i++) {
 			host.step(1 / 60, { x: 0, z: 0 })
 			host.lateUpdate()
 		}
 		const packet = deliver()
-		const arrow = replica.arrows.find((a) => a.id === shot.id)
+		const arrow = replica.projectiles.find((a) => a.id === shot.id)
 		const snapshot = packet.arrows.find((a) => a.id === shot.id)
 		const received = arrow.snapshot()
 		// Quaternion interpolation normalizes Rapier's float32 rotation slightly.
@@ -247,7 +248,7 @@ test('arrival-time interpolation blends position/aim/yaw, clamps to newest and p
 })
 
 test('projectile interpolation blends quaternions/trails but new state applies immediately', () => {
-	host.looseHuman({ x: 1, z: 0 }, 15, { kind: 'bowl' })
+	host.launchLocal({ x: 1, z: 0 }, 15, { kind: 'bowl' })
 	const first = copyPacket()
 	const shot = first.arrows.find((a) => a.state === 'flying')
 	shot.position = { x: 0, y: 0.5, z: 0 }
@@ -259,7 +260,7 @@ test('projectile interpolation blends quaternions/trails but new state applies i
 	moved.quaternion = { x: 0, y: 1, z: 0, w: 0 }
 	expect(replica.push(second, 1.1)).toBe(true)
 	replica.lateUpdate(1.13)
-	const arrow = replica.arrows.find((a) => a.id === shot.id)
+	const arrow = replica.projectiles.find((a) => a.id === shot.id)
 	expect(arrow.ball.position.x).toBeCloseTo(1, 5)
 	expect(arrow.ball.quaternion.y).toBeCloseTo(Math.SQRT1_2, 5)
 	expect(arrow.trail.geometry.attributes.position.array[0]).toBeCloseTo(1, 5)
@@ -435,7 +436,7 @@ test('invalid first packet allocates no arrows or host ids; stale arrivals and r
 	invalid.arrows.at(-1).velocity.x = NaN
 	const children = scene.children.length
 	expect(replica.push(invalid, 0)).toBe(false)
-	expect(replica.arrows).toHaveLength(0)
+	expect(replica.projectiles).toHaveLength(0)
 	expect(replica.localPlayer.id).toBeNull()
 	expect(scene.children).toHaveLength(children)
 	const alive = deliver(1)

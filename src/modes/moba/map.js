@@ -8,7 +8,6 @@ import { glowTexture } from './isle.js'
 import { buildColliders } from './obstacles.js'
 import { DEFAULT_MAP, maps, mapLayout } from './maps/all-maps.js'
 import mapViews from './maps/all-map-views.js'
-export { FLOOR, PILLARS, SPAWN, walkable, clampWalkable } from './obstacles.js'
 
 // Selection, loading and gameplay share this owner, not the browser's dodgeball world.
 // The kernel aborts the previous run before starting its successor.

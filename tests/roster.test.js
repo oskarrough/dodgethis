@@ -65,7 +65,7 @@ test('two humans have no brains, remain neutral, and both advance gravity each t
 		expect(u.position.x).toBeCloseTo(before[i].x, 5)
 		expect(u.position.z).toBeCloseTo(before[i].z, 5)
 		expect(u.position.y).toBeLessThan(before[i].y)
-		expect(u.heldArrow).toBe(round.arrows[i])
+		expect(u.heldArrow).toBe(round.projectiles[i])
 	}
 	expect(ctx.events.map((event) => event.type)).toEqual(['land', 'land'])
 })
@@ -113,9 +113,9 @@ test('local convenience actions target B, not the first human in the roster', ()
 	make([human('a', 'A'), human('b', 'B')], 'b')
 	const [remote, local] = round.units
 	const shot = local.heldArrow
-	round.looseHuman({ x: 0, z: 1 }, 15)
+	round.launchLocal({ x: 0, z: 1 }, 15)
 	expect(local.heldArrow).toBeNull()
-	expect(remote.heldArrow).toBe(round.arrows[0])
+	expect(remote.heldArrow).toBe(round.projectiles[0])
 	expect(shot.snapshotImpact().source).toEqual({ id: local.id, team: 'B', isHuman: true })
 	expect(round.dashHuman({ x: 1, z: 0 })).toBe(true)
 	expect(local.dashing).toBe(true)
@@ -154,12 +154,12 @@ test('initial allocation and participant identity are independent of local playe
 	make(roster, 'a', { arrowCount: 1 })
 	const ids = round.units.map((u) => u.id)
 	const snapshot = round.roster
-	expect(round.units[1].heldArrow).toBe(round.arrows[0])
+	expect(round.units[1].heldArrow).toBe(round.projectiles[0])
 	round.dispose()
 	make(roster, 'b', { arrowCount: 1 })
 	expect(round.roster).toEqual(snapshot)
 	expect(round.units.map((u) => u.id)).not.toEqual(ids)
-	expect(round.units[1].heldArrow).toBe(round.arrows[0])
+	expect(round.units[1].heldArrow).toBe(round.projectiles[0])
 	expect(round.localPlayer.heldArrow).toBeNull()
 	roster[1].team = 'B'
 	expect(round.units[1].participant.team).toBe('A')
@@ -170,7 +170,7 @@ test('shared release/dash and fixed-tick auto-pickup work identically for both h
 	make([human('a', 'A'), human('b', 'B')])
 	const held = round.units.map((u) => u.heldArrow)
 	for (const u of round.units) {
-		round.looseArrow(u, { x: 1, z: 0 }, 15, { kind: 'bowl' })
+		round.launch(u, { x: 1, z: 0 }, 15, { kind: 'bowl' })
 		expect(u.heldArrow).toBeNull()
 	}
 	for (let i = 0; i < 2; i++) {

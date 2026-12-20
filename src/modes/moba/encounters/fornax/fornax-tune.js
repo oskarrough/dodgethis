@@ -24,7 +24,7 @@ export default {
 	view: { ring: 0.9, rim: 0.14, segments: 40, lift: 0.004 },
 }
 
-// The dimension of each number above that its name alone does not settle (src/modes/moba/units.js).
+// The dimension of each number above that its name alone does not settle (src/modes/moba/tune-units.js).
 export const units = {
 	'fornax.damage': 'multiplier',
 	'fornax.heat.burn': 'hp',

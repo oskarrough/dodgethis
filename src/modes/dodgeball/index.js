@@ -8,7 +8,7 @@ import { scenarioFromURL } from './scenario.js'
 import { buildCourt } from './court.js'
 import { onCourt } from './arena.js'
 import { createMatchFlow } from './matchflow.js'
-import { aimArrowSpeed } from './arrow.js'
+import { aimArrowSpeed } from './projectile.js'
 import { WEAPONS, TRAIL } from './weapons.js'
 import { createActions, aimAt } from './actions.js'
 import { handPoint } from './loadout.js'
@@ -292,7 +292,7 @@ export default function dodgeball(app, lobbyExit) {
 			f.add(t, 'maxSpeed', 10, 60, 0.5).name('max speed').unit = 'm/s'
 			f.add(t, 'launchAngle', 0, 60, 1).name('launch angle')
 			f.add(t, 'linearDamping', 0, 2, 0.01).onChange(() => {
-				if (flow?.round) for (const a of flow.round.arrows) a.applyDamping()
+				if (flow?.round) for (const a of flow.round.projectiles) a.applyDamping()
 			})
 		})
 		debug.tune(
@@ -491,10 +491,11 @@ export default function dodgeball(app, lobbyExit) {
 								const p = unit.mesh.position
 								cast(p.x, p.y - 1, p.z, 0.46)
 							}
-							for (const arrow of round.arrows) {
-								if (arrow.state !== 'flying') continue
-								const p = arrow.kind === 'bowl' ? arrow.ball.position : arrow.mesh.position
-								cast(p.x, p.y, p.z, arrow.kind === 'bowl' ? 0.5 : 0.2)
+							for (const projectile of round.projectiles) {
+								if (projectile.state !== 'flying') continue
+								const p =
+									projectile.kind === 'bowl' ? projectile.ball.position : projectile.mesh.position
+								cast(p.x, p.y, p.z, projectile.kind === 'bowl' ? 0.5 : 0.2)
 							}
 						}),
 				)

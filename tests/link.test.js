@@ -63,7 +63,7 @@ test('the host charges the bow and owns the shot; a frame cannot name its speed'
 	expect(shot.source.id).toBe(remote.id)
 	expect(shot.source.team).toBe('B')
 	expect(shot.perfect).toBe(false)
-	const arrow = host.flow.round.arrows.find((a) => a.id === shot.arrowId)
+	const arrow = host.flow.round.projectiles.find((a) => a.id === shot.arrowId)
 	expect(arrow.ownerTeam).toBe('B')
 	expect(arrow.velocity.length()).toBeLessThan(100)
 	expect(remote.heldArrow?.id).not.toBe(shot.arrowId)

@@ -1,5 +1,5 @@
 import { tune } from './tune.js'
-import { FLOOR, clampMap } from './obstacles.js'
+import { overthrow, clampMap } from './obstacles.js'
 
 // Ground intersections of the four view corners. Pitch stays fixed; oversized
 // live camera tunes still fit the lane's width without changing scale near a base.
@@ -17,7 +17,7 @@ function viewFootprint(t, aspect, fov = t.fov) {
 	}
 }
 
-export function clampView(point, t, aspect = 1, reserve = 0, bounds = FLOOR) {
+export function clampView(point, t, aspect = 1, reserve = 0, bounds = overthrow.bounds) {
 	let fov = t.fov + reserve,
 		footprint = viewFootprint(t, aspect, fov)
 	const padding = t.viewPadding ?? tune.follow.viewPadding
@@ -44,7 +44,7 @@ export function clampView(point, t, aspect = 1, reserve = 0, bounds = FLOOR) {
 
 // Follow framing: a critically damped spring on the rendered hero. Only pad aim gets look-ahead.
 // Runs per rendered frame, so it is as smooth as the interpolation it reads.
-export function createFollow(t = tune.follow, bounds = FLOOR) {
+export function createFollow(t = tune.follow, bounds = overthrow.bounds) {
 	const at = { x: 0, z: 0 }
 	const vel = { x: 0, z: 0 }
 	let pendingKick = 0

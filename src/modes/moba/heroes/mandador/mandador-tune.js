@@ -105,7 +105,7 @@ export default {
 	},
 }
 
-// The dimension of each number above that its name alone does not settle (src/modes/moba/units.js).
+// The dimension of each number above that its name alone does not settle (src/modes/moba/tune-units.js).
 const talent = (id, key) => `heroes.mandador.talents.${id}.${key}`
 export const units = {
 	'heroes.mandador.cutout.searchStep': 'm',

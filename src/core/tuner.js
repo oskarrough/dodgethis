@@ -7,7 +7,7 @@
 // Values come from the registry: every tune value, plus hand-made controls (src/core/registry.js).
 import './tuner.css'
 import { folderOf, shareIssue, tuneSnippet } from './tuner-share.js'
-import { units } from './units.js'
+import { units } from './tune-units.js'
 
 const STORE = 'dt-tuner'
 const OLD_STORE = 'dt-desk' // pins and values saved before the desk was renamed

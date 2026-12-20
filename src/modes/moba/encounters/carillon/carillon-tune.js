@@ -22,7 +22,7 @@ export default {
 	view: { rim: 0.16, segments: 48, lift: 0.004, bell: 1.6 },
 }
 
-// The dimension of each number above that its name alone does not settle (src/modes/moba/units.js).
+// The dimension of each number above that its name alone does not settle (src/modes/moba/tune-units.js).
 export const units = {
 	'carillon.damage': 'multiplier',
 	'carillon.shut': 'multiplier',

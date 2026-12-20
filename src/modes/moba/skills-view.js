@@ -8,12 +8,18 @@ import { heroDefinition } from './heroes.js'
 import HERO_VIEWS from './heroes/all-hero-views.js'
 import ABILITY_VIEWS from './abilities/all-ability-views.js'
 import { stepShot } from './skillshot.js'
-import { clampMap, projectMap, OBSTACLES, FLOOR, sweepObstacles, mapExit } from './obstacles.js'
+import { clampMap, projectMap, overthrow, sweepObstacles, mapExit } from './obstacles.js'
 
 // Presentation reads ability identity and stats, never what happens to occupy Q/W/E.
 // Every catch window, Catch's or Dive's, wears Catch's fan.
 const fan = abilityOf('catch').look
-export function lineReach(point, yaw, stats, obstacles = OBSTACLES, bounds = FLOOR) {
+export function lineReach(
+	point,
+	yaw,
+	stats,
+	obstacles = overthrow.obstacles,
+	bounds = overthrow.bounds,
+) {
 	const end = { x: point.x - Math.sin(yaw) * stats.range, z: point.z - Math.cos(yaw) * stats.range }
 	const blocked = sweepObstacles(
 		point,
@@ -26,7 +32,13 @@ export function lineReach(point, yaw, stats, obstacles = OBSTACLES, bounds = FLO
 
 // Trace a disposable shot through the same sweeps, cushion normals and range budget as play.
 // Bodies aren't predicted: this shows the bank route through the current cover and map edges.
-export function bouncedLinePath(point, yaw, stats, obstacles = OBSTACLES, bounds = FLOOR) {
+export function bouncedLinePath(
+	point,
+	yaw,
+	stats,
+	obstacles = overthrow.obstacles,
+	bounds = overthrow.bounds,
+) {
 	const shot = {
 		x: point.x,
 		z: point.z,
@@ -221,8 +233,8 @@ export function createSkillsView(scene) {
 			lobby = false,
 			casters = [],
 			units = casters,
-			obstacles = OBSTACLES,
-			bounds = FLOOR,
+			obstacles = overthrow.obstacles,
+			bounds = overthrow.bounds,
 			alpha = 0,
 			tick = 0,
 		},

@@ -21,7 +21,7 @@ export default {
 	view: { tether: 0.08, ring: 1.6, rim: 0.16, segments: 40, lift: 0.005 },
 }
 
-// The dimension of each number above that its name alone does not settle (src/modes/moba/units.js).
+// The dimension of each number above that its name alone does not settle (src/modes/moba/tune-units.js).
 export const units = {
 	'tinajaBotijo.damage': 'multiplier',
 	'tinajaBotijo.apart': 'm',

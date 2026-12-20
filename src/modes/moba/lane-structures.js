@@ -52,11 +52,11 @@ export const vulnerability = (structures) => (unit) => {
 		: (after.all ?? []).every(fallen) && (!after.any?.length || after.any.some(fallen))
 }
 
-// A structure's death: the tower comes off the map, a fort reinforces the enemy's waves in its lane,
-// the killers get XP, and a core ends the match.
+// A fallen structure clears the way and awards XP. A fort reinforces the enemy's waves in
+// its lane, and a core ends the match.
 export function structureDown(shared, unit, killerTeam, t, credit) {
-	const { removeTower, reinforcements, addXp, present, match } = shared
-	removeTower(unit)
+	const { removeObstacle, reinforcements, addXp, present, match } = shared
+	removeObstacle(unit.id)
 	if (unit.kind === 'fort') {
 		const key = `${unit.team === 'A' ? 'B' : 'A'}-${unit.lane}`
 		reinforcements[key] = (reinforcements[key] ?? 0) + 1

@@ -2,14 +2,7 @@ import { expect, test } from 'bun:test'
 import { bootMoba } from './moba-harness.js'
 import { buildMap } from '../src/modes/moba/map.js'
 import { tune } from '../src/modes/moba/tune.js'
-import {
-	BOXES,
-	FLOOR,
-	PILLARS,
-	walkable,
-	segmentClear,
-	sweepObstacles,
-} from '../src/modes/moba/obstacles.js'
+import { overthrow, walkable, segmentClear, sweepObstacles } from '../src/modes/moba/obstacles.js'
 import { createPathPlanner } from '../src/modes/moba/path.js'
 import { stepShot } from '../src/modes/moba/skillshot.js'
 
@@ -34,7 +27,7 @@ function shot(x, z, dx, dz, slot = 'slot1') {
 }
 
 test('non-homing shots stop at each hedge before a target beyond it', () => {
-	for (const b of BOXES.filter((b) => b.kind === 'hedge'))
+	for (const b of overthrow.boxes.filter((b) => b.kind === 'hedge'))
 		for (const slot of ['slot1', 'primary']) {
 			const s = shot(b.x, b.z - b.halfZ - 2, 0, 1, slot)
 			const r = stepShot(s, 0.1, [{ id: 'enemy', x: b.x, z: b.z + 3, radius: 0.45 }], 0.8)
@@ -43,7 +36,7 @@ test('non-homing shots stop at each hedge before a target beyond it', () => {
 		}
 	const edge = shot(50, 0, 1, 0)
 	expect(stepShot(edge, 0.1, [], 0.8).blocked).toBe(true)
-	expect(edge.x).toBeCloseTo(FLOOR.halfX - edge.radius)
+	expect(edge.x).toBeCloseTo(overthrow.bounds.halfX - edge.radius)
 	const s = shot(18, 3, 0, 1)
 	expect(stepShot(s, 0.1, [{ id: 'near', x: 18, z: 4, radius: 0.45 }], 0.8).hit.id).toBe('near')
 })
@@ -52,23 +45,25 @@ test('rounded box corners and pillars use swept discs, including tangencies and 
 	const box = [{ x: 0, z: 0, halfX: 1, halfZ: 1 }]
 	expect(sweepObstacles({ x: 1.4, z: 1.4 }, { x: 1.4, z: 1.4 }, 0.5, box)).toBeNull()
 	expect(sweepObstacles({ x: 1.3, z: 1.3 }, { x: 1.3, z: 1.3 }, 0.5, box)).toBe(0)
-	const p = PILLARS[0]
+	const p = overthrow.pillars[0]
 	expect(sweepObstacles({ x: p.x - 4, z: p.z }, { x: p.x + 4, z: p.z }, 0.3)).toBeCloseTo(
 		(4 - p.r - 0.3) / 8,
 	)
 })
 
 test('every grid edge and shortcut stays outside every box, including routes into the base throat', () => {
-	const journeys = BOXES.filter((b) => b.kind === 'hedge').flatMap((b) => [
-		[
-			{ x: b.x, z: b.z - 3 },
-			{ x: b.x, z: b.z + 3 },
-		],
-		[
-			{ x: b.x - b.halfX - 2, z: b.z },
-			{ x: b.x + b.halfX + 2, z: b.z },
-		],
-	])
+	const journeys = overthrow.boxes
+		.filter((b) => b.kind === 'hedge')
+		.flatMap((b) => [
+			[
+				{ x: b.x, z: b.z - 3 },
+				{ x: b.x, z: b.z + 3 },
+			],
+			[
+				{ x: b.x - b.halfX - 2, z: b.z },
+				{ x: b.x + b.halfX + 2, z: b.z },
+			],
+		])
 	journeys.push(
 		[
 			{ x: -48, z: 0 },

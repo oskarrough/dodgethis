@@ -53,7 +53,7 @@ export function createSandbox(app, { flow, blocked, updateHud }) {
 				position: { ...u.position },
 				heldArrow: u.heldArrow?.id ?? null,
 			})),
-			arrows: f.round.arrows.map((a) => ({
+			arrows: f.round.projectiles.map((a) => ({
 				id: a.id,
 				state: a.state,
 				kind: a.kind,

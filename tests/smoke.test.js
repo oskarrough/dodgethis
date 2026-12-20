@@ -4,7 +4,7 @@ import {
 	launchVelocity,
 	projectArrowFlight,
 	solveLaunch,
-} from '../src/modes/dodgeball/arrow.js'
+} from '../src/modes/dodgeball/projectile.js'
 import { tune } from '../src/modes/dodgeball/tune.js'
 import { tune as coreTune } from '../src/core/tune.js'
 

@@ -1,7 +1,7 @@
 import { ARENA, ammoPoint, makeRng, spawnPoint, freeSpawnPoint } from './arena.js'
 import { pointInside } from './obstacles.js'
 import { createPlayer } from './unit.js'
-import { createArrow, solveLaunch } from './arrow.js'
+import { createProjectile, solveLaunch } from './projectile.js'
 import { createBrain } from './ai.js'
 import { createNearMissTracker } from './nearmiss.js'
 import { nearest } from '../../core/spatial.js'
@@ -11,7 +11,7 @@ import { validateRoster } from '../../core/roster.js'
 
 const STILL = Object.freeze({ x: 0, z: 0 })
 
-// A Round owns one round's units, AI, and arrows; tick it with step + lateUpdate, dispose it for a real reset, and handle its one-shot onOver(winner) signal; ctx provides borrowed game services.
+// A Round owns one round's units, AI, and projectiles; tick it with step + lateUpdate, dispose it for a real reset, and handle its one-shot onOver(winner) signal; ctx provides borrowed game services.
 export function createRound(
 	ctx,
 	{
@@ -70,7 +70,7 @@ export function createRound(
 
 	// One arrow per human in roster order, while the pool lasts. Solo still starts
 	// with exactly one nocked arrow; explicit rosters never privilege local identity.
-	const arrows = []
+	const projectiles = []
 	for (let i = 0; i < arrowCount; i++) {
 		// Retry scattered ammo that lands inside an obstacle; each attempt is one ammoPoint draw so the seed still drives everything.
 		let spot = ammoPoint(rng)
@@ -80,14 +80,16 @@ export function createRound(
 			tries++
 		)
 			spot = ammoPoint(rng)
-		arrows.push(createArrow(scene, world, RAPIER, { position: [spot.x, 0, spot.z], smooth }))
+		projectiles.push(
+			createProjectile(scene, world, RAPIER, { position: [spot.x, 0, spot.z], smooth }),
+		)
 	}
-	for (let i = 0; i < Math.min(humans.length, arrows.length); i++) {
-		humans[i].heldArrow = arrows[i]
-		arrows[i].hold()
+	for (let i = 0; i < Math.min(humans.length, projectiles.length); i++) {
+		humans[i].heldArrow = projectiles[i]
+		projectiles[i].hold()
 	}
 
-	// Whiffs past enemies become their own feedback events, tracked across steps per arrow/unit pair.
+	// Whiffs past enemies become their own feedback events, tracked across steps per projectile/unit pair.
 	const nearMiss = createNearMissTracker({ radius: tune.arrow.nearMiss })
 
 	if (lobby) combat.push('lobby — step into a portal to fight')
@@ -105,35 +107,36 @@ export function createRound(
 	let ending = false
 
 	// `opts` carries the human weapon and perfect shot; AI omission means plain arrows.
-	function looseArrow(unit, dir, speed, opts = {}) {
+	function launch(unit, dir, speed, opts = {}) {
 		if (over || !unit.alive) return
 		const a = unit.heldArrow
 		if (!a) return
 		unit.aim.set(dir.x, 0, dir.z)
 		if (unit.aim.lengthSq() > 1e-4) unit.aim.normalize()
 		unit.face(unit.aim)
-		a.loose(unit.handPosition(), unit.aim, unit.team, speed, {
+		a.launch(unit.handPosition(), unit.aim, unit.team, speed, {
 			...opts,
 			sourceId: unit.id,
 			sourceIsHuman: unit.isHuman,
 		})
 		unit.heldArrow = null
-		const tag = opts.kind === 'bowl' ? ' (bowl)' : opts.perfect ? ' — PERFECT!' : ''
+		const shot = a.kind === 'bowl' ? 'rolled ball' : 'loosed arrow'
+		const tag = opts.perfect ? ' — PERFECT!' : ''
 		combat.push(
-			`Team ${unit.team} unit #${unit.id} loosed arrow #${a.id}${tag}`,
+			`Team ${unit.team} unit #${unit.id} ${shot} #${a.id}${tag}`,
 			opts.perfect ? 'win' : '',
 		)
 		present({ ...a.snapshotImpact(), type: 'shot' })
 	}
 
-	function looseHuman(dir, speed, opts = {}) {
-		looseArrow(localPlayer, dir, speed, opts)
+	function launchLocal(dir, speed, opts = {}) {
+		launch(localPlayer, dir, speed, opts)
 	}
 
 	function grabNearestArrow(unit) {
 		if (over || unit.heldArrow || !unit.alive) return
 		const p = unit.body.translation()
-		const { item: best, d2 } = nearest(arrows, p.x, p.z, (a) => a.state === 'grounded')
+		const { item: best, d2 } = nearest(projectiles, p.x, p.z, (a) => a.state === 'grounded')
 		if (best && d2 <= tune.player.pickupRadius ** 2) {
 			best.hold()
 			unit.heldArrow = best
@@ -151,10 +154,10 @@ export function createRound(
 	// fresh one so shooting never stalls on the scarce pool.
 	function nockInfinite(unit) {
 		if (!tune.cheats.infiniteAmmo || lobby || over || !unit.alive || unit.heldArrow) return
-		const a = createArrow(scene, world, RAPIER, { position: [0, 0, 0], smooth })
+		const a = createProjectile(scene, world, RAPIER, { position: [0, 0, 0], smooth })
 		a.hold()
 		unit.heldArrow = a
-		arrows.push(a)
+		projectiles.push(a)
 		combat.push('infinite ammo — fresh arrow nocked', 'pickup')
 	}
 
@@ -175,14 +178,14 @@ export function createRound(
 
 	function thinkAI(dt) {
 		if (!tune.ai.enabled) return
-		const ictx = { units, arrows, obstacles: ctx.obstacles ?? [] }
+		const ictx = { units, projectiles, obstacles: ctx.obstacles ?? [] }
 		for (const b of brains) {
 			if (!b.unit.alive) continue
 			const intent = b.think(ictx, dt)
 			if (intent.dash) dashUnit(b.unit, intent.move)
 			b.unit.update(intent.move, dt, plannedPositions)
 			if (intent.grab) grabNearestArrow(b.unit)
-			if (intent.shoot) looseArrow(b.unit, intent.shoot, solveLaunch(intent.shoot.dist))
+			if (intent.shoot) launch(b.unit, intent.shoot, solveLaunch(intent.shoot.dist))
 		}
 	}
 
@@ -190,19 +193,20 @@ export function createRound(
 		if (over) return // round already decided; ignore late contacts
 		eventQueue.drainCollisionEvents((h1, h2, started) => {
 			if (!started) return
-			const arrow = arrows.find(
+			const projectile = projectiles.find(
 				(a) => a.state === 'flying' && (a.colliderHandle === h1 || a.colliderHandle === h2),
 			)
-			if (!arrow) return
+			if (!projectile) return
 			const unit = units.find(
 				(u) => u.alive && (u.colliderHandle === h1 || u.colliderHandle === h2),
 			)
-			if (!unit || unit.team === arrow.ownerTeam) return
-			const event = arrow.snapshotImpact()
+			if (!unit || unit.team === projectile.ownerTeam) return
+			const event = projectile.snapshotImpact()
+			const weapon = projectile.kind === 'bowl' ? 'ball' : 'arrow'
 			event.surface = 'unit'
 			event.target = { id: unit.id, team: unit.team, isHuman: unit.isHuman }
 			world.contactPair(
-				world.getCollider(arrow.colliderHandle),
+				world.getCollider(projectile.colliderHandle),
 				unit.collider,
 				(manifold, flipped) => {
 					if (event.pointKind === 'contact' || !manifold.numSolverContacts()) return
@@ -215,30 +219,33 @@ export function createRound(
 					event.normal = { x: normal.x * sign, y: normal.y * sign, z: normal.z * sign }
 				},
 			)
-			// Godmode: the human shrugs off the hit (the arrow still drops, grabbable).
+			// Godmode: the human shrugs off the hit (the projectile still drops, grabbable).
 			if (unit.isHuman && tune.cheats.godmode) {
-				arrow.ground()
-				combat.push(`godmode — arrow #${arrow.id} bounced off you`, 'pickup')
+				projectile.ground()
+				combat.push(`godmode — ${weapon} #${projectile.id} bounced off you`, 'pickup')
 				event.outcome = 'deflected'
 				present(event)
 				return
 			}
 			if (unit.damage(1)) {
 				unit.eliminate()
-				arrow.ground()
-				combat.push(`HIT — arrow #${arrow.id} eliminated Team ${unit.team} unit #${unit.id}`, 'hit')
+				projectile.ground()
+				combat.push(
+					`HIT — ${weapon} #${projectile.id} eliminated Team ${unit.team} unit #${unit.id}`,
+					'hit',
+				)
 				event.outcome = 'eliminated'
 				present(event)
 				return
 			}
-			// Wounded but standing: the arrow drops and the held one is forfeit, so a hit always costs ammo.
-			arrow.ground()
+			// Wounded but standing: the projectile drops and the held one is forfeit, so a hit always costs ammo.
+			projectile.ground()
 			if (unit.heldArrow) {
 				unit.heldArrow.ground()
 				unit.heldArrow = null
 			}
 			combat.push(
-				`HIT — arrow #${arrow.id} hurt Team ${unit.team} unit #${unit.id} (${unit.hp}/${unit.maxHp} hp)`,
+				`HIT — ${weapon} #${projectile.id} hurt Team ${unit.team} unit #${unit.id} (${unit.hp}/${unit.maxHp} hp)`,
 				'hit',
 			)
 			event.outcome = 'hurt'
@@ -336,8 +343,8 @@ export function createRound(
 		checkPits()
 		// Check victory once after all same-step eliminations so mutual wipes remain draws.
 		checkWin()
-		nearMiss.scan(arrows, units, present)
-		for (const a of arrows) {
+		nearMiss.scan(projectiles, units, present)
+		for (const a of projectiles) {
 			const event = a.update()
 			if (event) present(event)
 		}
@@ -419,9 +426,9 @@ export function createRound(
 		plannedPositions.clear()
 		nearMiss.reset()
 		for (const u of units) u.dispose()
-		for (const a of arrows) a.dispose()
+		for (const a of projectiles) a.dispose()
 		units.length = 0
-		arrows.length = 0
+		projectiles.length = 0
 		brains.length = 0
 		humans.length = 0
 	}
@@ -435,7 +442,7 @@ export function createRound(
 		},
 		units,
 		brains,
-		arrows,
+		projectiles,
 		get over() {
 			return over
 		},
@@ -444,13 +451,17 @@ export function createRound(
 		},
 		step,
 		lateUpdate,
-		looseArrow,
+		launch,
 		grabNearestArrow,
 		dashUnit,
-		looseHuman,
+		launchLocal,
 		dashHuman,
 		addUnit,
 		removeUnit,
 		dispose,
+		// game.round is also the public console API.
+		arrows: projectiles,
+		looseArrow: launch,
+		looseHuman: launchLocal,
 	}
 }

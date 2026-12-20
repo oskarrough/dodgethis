@@ -37,7 +37,7 @@ export function createLane({
 	damage,
 	projectile,
 	makeBody,
-	removeTower,
+	removeObstacle,
 	obstacles,
 	wavesEnabled = () => true,
 }) {
@@ -62,7 +62,7 @@ export function createLane({
 		heroes,
 		present,
 		makeBody,
-		removeTower,
+		removeObstacle,
 		obstacles,
 		wavesEnabled,
 		minions,

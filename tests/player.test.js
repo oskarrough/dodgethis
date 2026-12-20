@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test'
 import * as THREE from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { createPlayer } from '../src/modes/dodgeball/unit.js'
-import { createArrow } from '../src/modes/dodgeball/arrow.js'
+import { createProjectile } from '../src/modes/dodgeball/projectile.js'
 
 await RAPIER.init({})
 let scene, world, unit
@@ -35,8 +35,8 @@ test('cosmetic preparation and recovery never change gameplay pose or launch poi
 	expect(unit.body.translation()).toEqual(body)
 	expect(unit.collider.translation()).toEqual(collider)
 	expect(unit.aim.toArray()).toEqual([1, 0, 0])
-	const arrow = createArrow(scene, world, RAPIER)
-	arrow.loose(unit.handPosition(), unit.aim, 'A', 15)
+	const arrow = createProjectile(scene, world, RAPIER)
+	arrow.launch(unit.handPosition(), unit.aim, 'A', 15)
 	expect(arrow.position.x).toBeCloseTo(hand.x, 5)
 	expect(arrow.position.y).toBeCloseTo(hand.y, 5)
 	expect(arrow.position.z).toBeCloseTo(hand.z, 5)

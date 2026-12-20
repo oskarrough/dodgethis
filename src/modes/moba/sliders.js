@@ -2,8 +2,8 @@
 // Each section maps a key to [min, max, step, label?, object?]. T is one clock step.
 import { ABILITIES } from './ability.js'
 import { maps } from './maps/all-maps.js'
-import { units } from '../../core/units.js'
-import { resolveUnit, unitResolver } from './units.js'
+import { units } from '../../core/tune-units.js'
+import { resolveTuneUnit, tuneUnitResolver } from './tune-units.js'
 
 export const T = 'clock step'
 
@@ -41,7 +41,7 @@ const numbers = (stats, path) =>
 		Object.entries(stats ?? {})
 			.filter(([, v]) => typeof v === 'number')
 			.map(([key, v]) => {
-				const unit = units[resolveUnit(`${path}.${key}`)]
+				const unit = units[resolveTuneUnit(`${path}.${key}`)]
 				const [min, max] = unit?.range ?? [0, 1]
 				return [key, [Math.min(min, v), Math.max(max, v), unit?.step ?? 0.01]]
 			}),
@@ -291,7 +291,7 @@ export function sliderSections(tune, look, setup, mapId = setup.map, camera = tu
 	for (const id of Object.keys(ABILITIES)) sections[id] ??= numbers(tune[id], id)
 	const dig = (root, path) => path.split('/').reduce((o, key) => o?.[key], root)
 	const object = (path) => dig(tune, path) ?? dig(look, path)
-	const unitAt = unitResolver({ ...look, ...tune })
+	const unitAt = tuneUnitResolver({ ...look, ...tune })
 	return Object.entries(sections).map(([path, sliders]) => [path, object(path), sliders, unitAt])
 }
 
@@ -340,7 +340,7 @@ export function addSliders(debug, sections, step, more = {}) {
 	placed.sort(([a], [b]) => (a < b ? -1 : 1))
 	for (const [where, path, object, sliders, unitAt] of placed) {
 		const units = (o, key, dotted) =>
-			unitAt?.(o, key) ?? resolveUnit(`${path.replaceAll('/', '.')}.${dotted}`)
+			unitAt?.(o, key) ?? resolveTuneUnit(`${path.replaceAll('/', '.')}.${dotted}`)
 		const build = (f) => {
 			for (const [key, [min, max, by, label, target = object]] of Object.entries(sliders)) {
 				const slider = f.add(target, key, at(min), at(max), at(by))
@@ -350,7 +350,7 @@ export function addSliders(debug, sections, step, more = {}) {
 			for (const controller of f.controllers)
 				controller.unit =
 					unitAt?.(controller.object, controller.property) ??
-					resolveUnit(`${path.replaceAll('/', '.')}.${controller.property}`)
+					resolveTuneUnit(`${path.replaceAll('/', '.')}.${controller.property}`)
 		}
 		const [group, featured] = FEATURED[path] ?? []
 		debug.tune(where, object, { units, featured, group, rank: RANK[group] }, build)

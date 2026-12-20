@@ -24,7 +24,7 @@ export default {
 	},
 }
 
-// The dimension of each number above that its name alone does not settle (src/modes/moba/units.js).
+// The dimension of each number above that its name alone does not settle (src/modes/moba/tune-units.js).
 const talent = (id, key) => `heroes.kappa.talents.${id}.${key}`
 export const units = {
 	[talent('skippingStone', 'cut')]: 's',

@@ -5,7 +5,7 @@ import { buildCourt } from '../src/modes/dodgeball/court.js'
 import { createRound } from '../src/modes/dodgeball/round.js'
 import { createSharedMatch, frame } from './shared-match.js'
 import { makeRng } from '../src/modes/dodgeball/arena.js'
-import { solveLaunch } from '../src/modes/dodgeball/arrow.js'
+import { solveLaunch } from '../src/modes/dodgeball/projectile.js'
 import { tune } from '../src/modes/dodgeball/tune.js'
 import { tune as coreTune } from '../src/core/tune.js'
 
@@ -22,7 +22,7 @@ const vec = (p) => (p ? { x: r(p.x), y: r(p.y ?? 0), z: r(p.z) } : null)
 const base = { unit: 0, arrow: 0 }
 function rebase(round) {
 	base.unit = Math.min(...round.units.map((u) => u.id))
-	base.arrow = Math.min(...round.arrows.map((a) => a.id))
+	base.arrow = Math.min(...round.projectiles.map((a) => a.id))
 }
 const unitId = (id) => (id === undefined ? undefined : id - base.unit)
 const fact = (e) => ({
@@ -102,7 +102,7 @@ test('scripted solo round: every shot and where it lands', () => {
 			const dx = bot.position.x - human.position.x
 			const dz = bot.position.z - human.position.z
 			const dist = Math.hypot(dx, dz)
-			round.looseHuman({ x: dx / dist, z: dz / dist }, solveLaunch(dist), { kind: 'arrow' })
+			round.launchLocal({ x: dx / dist, z: dz / dist }, solveLaunch(dist), { kind: 'arrow' })
 		}
 		round.step(DT, move)
 		round.lateUpdate(DT)
@@ -118,7 +118,9 @@ test('scripted solo round: every shot and where it lands', () => {
 		// Launch speed as the physics body carries it after the first step.
 		for (const s of shots)
 			if (s.tick === tick)
-				s.speed = r(round.arrows.find((a) => a.id - base.arrow === s.arrowId).velocity.length())
+				s.speed = r(
+					round.projectiles.find((a) => a.id - base.arrow === s.arrowId).velocity.length(),
+				)
 	}
 	const result = {
 		ticks: tick,

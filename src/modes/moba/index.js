@@ -3,7 +3,7 @@ import { createShadows } from '../../core/shadows.js'
 import { tune as coreTune } from '../../core/tune.js'
 import { tune } from './tune.js'
 import { look } from './look.js'
-import { FLOOR } from './obstacles.js'
+import { overthrow } from './obstacles.js'
 import { matchRecipe, onlineMaps, maps } from './maps/all-maps.js'
 import mechanicViews from './mechanics/all-mechanic-views.js'
 import { createMeterView } from './meter/meter-view.js'
@@ -30,7 +30,7 @@ import { createMatchDebug } from './debug.js'
 import { createFog } from './fog.js'
 import { restyle, styleKnobs } from './restyle.js'
 import { addSliders, sliderSections } from './sliders.js'
-import { resolveUnit } from './units.js'
+import { resolveTuneUnit } from './tune-units.js'
 import { createPortalLobby } from './portal-lobby.js'
 import { createDifficultyGallery, createBell } from './lobby-props.js'
 import { createLobbyReplica } from './lobby-replica.js'
@@ -199,7 +199,7 @@ export default function moba(app, map) {
 			audio.setMusicScene(isLobby ? 'theme' : options.ready ? 'wind' : 'play')
 			const juice = createJuice(scene)
 			const stamps = createStamps(scene)
-			const ground = isLobby ? FLOOR : layout.bounds
+			const ground = isLobby ? overthrow.bounds : layout.bounds
 			const shadows = createShadows(scene, {
 				onGround: (x, z) => Math.abs(x) <= ground.halfX && Math.abs(z) <= ground.halfZ,
 				// Units stand in the map's light: a contact shadow underfoot and one cast shadow.
@@ -461,7 +461,7 @@ export default function moba(app, map) {
 				run.debug.tune(
 					`lane/${debugTune.name}`,
 					debugTune.values,
-					{ units: (o, key, dotted) => resolveUnit(`${debugTune.name}.${dotted}`) },
+					{ units: (o, key, dotted) => resolveTuneUnit(`${debugTune.name}.${dotted}`) },
 					debugTune.add,
 				)
 				const repaint = () => {
@@ -476,7 +476,8 @@ export default function moba(app, map) {
 							debugTune.values[section],
 							{
 								onChange: repaint,
-								units: (o, key, dotted) => resolveUnit(`${debugTune.name}.${section}.${dotted}`),
+								units: (o, key, dotted) =>
+									resolveTuneUnit(`${debugTune.name}.${section}.${dotted}`),
 							},
 							(f, o) => {
 								add(f, o)
@@ -974,7 +975,7 @@ export default function moba(app, map) {
 					...(party && isLobby
 						? {
 								partyBots: sim.readySeats
-									.laneRoster(local, difficulty, setup.seed)
+									.matchRoster(local, difficulty, setup.seed)
 									.filter((seat) => seat.controller === 'bot'),
 							}
 						: {}),

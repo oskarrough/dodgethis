@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { STEP, bootMoba } from './moba-harness.js'
 import { tune } from '../src/modes/moba/tune.js'
-import { PILLARS, clampWalkable, walkable } from '../src/modes/moba/map.js'
+import { overthrow, clampWalkable, walkable } from '../src/modes/moba/obstacles.js'
 import { segmentClear } from '../src/modes/moba/obstacles.js'
 import { createPathPlanner } from '../src/modes/moba/path.js'
 import { closest, stepShot, sweepHit } from '../src/modes/moba/skillshot.js'
@@ -52,7 +52,7 @@ test('an order arrives exactly: full speed until the last step, no overshoot, st
 })
 
 test('orders path around pillars and clicks off the walkable area clamp to it', () => {
-	const pillar = PILLARS[0]
+	const pillar = overthrow.pillars[0]
 	place(pillar.x - 4, pillar.z)
 	const goal = { x: pillar.x + 4, z: pillar.z }
 	feed({ order: goal })

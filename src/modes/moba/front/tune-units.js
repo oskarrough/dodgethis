@@ -1,5 +1,5 @@
-// Splash controls use pixels and screen fractions, not world metres.
-// Shared with ../units.js so Home never pulls all-tunes.js while check-moba-units.js validates one table.
+// Home controls use pixels and screen fractions, not world metres.
+// Shared with ../tune-units.js so Home never pulls all-tunes.js while check-tune-units.js validates one table.
 export const frontUnits = {
 	'front.skyFade': 's',
 	'front.loading.preview': 's',
@@ -64,7 +64,7 @@ function resolveFrontUnit(path) {
 		}
 }
 
-export function unitResolver(root) {
+export function tuneUnitResolver(root) {
 	const paths = new WeakMap()
 	function walk(object, path) {
 		if (!object || typeof object !== 'object') return

@@ -9,7 +9,7 @@
 		"dev:agent": "sh scripts/dev-agent.sh",
 		"build": "bun run check && vite build",
 		"preview": "vite preview",
-		"check": "bun run collect-mods && bun scripts/check-moba-units.js && bun scripts/check-unread.js && bun scripts/check-moba-effects.js && oxlint --quiet && oxfmt --check",
+		"check": "bun run collect-mods && bun scripts/check-tune-units.js && bun scripts/check-unread.js && bun scripts/check-moba-effects.js && oxlint --quiet && oxfmt --check",
 		"test": "bun test --parallel --only-failures",
 		"prepare": "git config core.hooksPath .githooks || true",
 		"test:slow": "SLOW=1 bun test",

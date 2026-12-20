@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import { createPlayer } from './unit.js'
-import { createArrow } from './arrow.js'
+import { createProjectile } from './projectile.js'
 import { validateRoster } from '../../core/roster.js'
 import { createSnapshotBuffer } from '../../core/snapshot-buffer.js'
 import { spawnPoint } from './arena.js'
 
-const MAX_ARROWS = 1000
+const MAX_PROJECTILES = 1000
 const vector = (v) => ({ x: v.x, y: v.y, z: v.z })
 const numericId = (id) => Number.isSafeInteger(id) && id >= 0
 const finite = (n, limit = 10000) => Number.isFinite(n) && Math.abs(n) <= limit
@@ -66,7 +66,7 @@ export function snapshotRound(round) {
 			weapon: unit.weapon ?? 'bow',
 			heldArrow: unit.heldArrow?.id ?? null,
 		})),
-		arrows: round.arrows.map((arrow) => arrow.snapshot()),
+		arrows: round.projectiles.map((projectile) => projectile.snapshot()),
 	}
 }
 
@@ -88,8 +88,8 @@ export function createReplicaRound(ctx, { roster, localParticipantId }) {
 	)
 	const byParticipant = new Map(units.map((unit) => [unit.participantId, unit]))
 	const localPlayer = byParticipant.get(localParticipantId)
-	const arrows = []
-	const byArrow = new Map()
+	const projectiles = []
+	const byProjectile = new Map()
 	const buffer = createSnapshotBuffer({ delay: 0.08, size: 6 })
 	let initialized = false
 	let disposed = false
@@ -104,7 +104,7 @@ export function createReplicaRound(ctx, { roster, localParticipantId }) {
 			!Array.isArray(snapshot.units) ||
 			snapshot.units.length !== units.length ||
 			!Array.isArray(snapshot.arrows) ||
-			snapshot.arrows.length > MAX_ARROWS
+			snapshot.arrows.length > MAX_PROJECTILES
 		)
 			return false
 		const seenParticipants = new Set(),
@@ -150,39 +150,40 @@ export function createReplicaRound(ctx, { roster, localParticipantId }) {
 			seenParticipants.add(unit.participantId)
 			seenUnits.set(state.id, state)
 		}
-		const seenArrows = new Set()
-		for (const arrow of snapshot.arrows) {
-			if (!arrow || !numericId(arrow.id) || seenArrows.has(arrow.id)) return false
+		const seenProjectiles = new Set()
+		for (const projectile of snapshot.arrows) {
+			if (!projectile || !numericId(projectile.id) || seenProjectiles.has(projectile.id))
+				return false
 			if (
-				!['held', 'flying', 'grounded'].includes(arrow.state) ||
-				!['arrow', 'bowl'].includes(arrow.kind) ||
-				typeof arrow.perfect !== 'boolean'
+				!['held', 'flying', 'grounded'].includes(projectile.state) ||
+				!['arrow', 'bowl'].includes(projectile.kind) ||
+				typeof projectile.perfect !== 'boolean'
 			)
 				return false
-			if (arrow.state !== 'flying' && arrow.kind !== 'arrow') return false
+			if (projectile.state !== 'flying' && projectile.kind !== 'arrow') return false
 			if (
-				!validVector(arrow.position) ||
-				!validQuaternion(arrow.quaternion) ||
-				!validVector(arrow.velocity)
+				!validVector(projectile.position) ||
+				!validQuaternion(projectile.quaternion) ||
+				!validVector(projectile.velocity)
 			)
 				return false
-			if (![null, 'A', 'B'].includes(arrow.ownerTeam)) return false
-			if (arrow.source !== null) {
-				const source = seenUnits.get(arrow.source?.id)
+			if (![null, 'A', 'B'].includes(projectile.ownerTeam)) return false
+			if (projectile.source !== null) {
+				const source = seenUnits.get(projectile.source?.id)
 				if (
 					!source ||
-					arrow.source.team !== source.participant.team ||
-					arrow.ownerTeam !== arrow.source.team ||
-					arrow.source.isHuman !== (source.participant.controller === 'human')
+					projectile.source.team !== source.participant.team ||
+					projectile.ownerTeam !== projectile.source.team ||
+					projectile.source.isHuman !== (source.participant.controller === 'human')
 				)
 					return false
-			} else if (arrow.ownerTeam !== null || arrow.state === 'flying') return false
-			if ((arrow.state === 'held') !== held.has(arrow.id)) return false
-			seenArrows.add(arrow.id)
+			} else if (projectile.ownerTeam !== null || projectile.state === 'flying') return false
+			if ((projectile.state === 'held') !== held.has(projectile.id)) return false
+			seenProjectiles.add(projectile.id)
 		}
-		for (const id of held) if (!seenArrows.has(id)) return false
+		for (const id of held) if (!seenProjectiles.has(id)) return false
 		// A round's scarce pool can grow (infinite-ammo fixtures) but never loses ids.
-		for (const arrow of arrows) if (!seenArrows.has(arrow.id)) return false
+		for (const projectile of projectiles) if (!seenProjectiles.has(projectile.id)) return false
 		return true
 	}
 
@@ -197,13 +198,13 @@ export function createReplicaRound(ctx, { roster, localParticipantId }) {
 		if (!valid(copy)) return false
 		// No scene/entity mutations above this point: invalid packets are atomic no-ops.
 		for (const state of copy.arrows) {
-			let arrow = byArrow.get(state.id)
-			if (!arrow) {
-				arrow = createArrow(ctx.scene, null, null, { replica: true, id: state.id })
-				byArrow.set(state.id, arrow)
-				arrows.push(arrow)
+			let projectile = byProjectile.get(state.id)
+			if (!projectile) {
+				projectile = createProjectile(ctx.scene, null, null, { replica: true, id: state.id })
+				byProjectile.set(state.id, projectile)
+				projectiles.push(projectile)
 			}
-			arrow.applyReplicaState(state)
+			projectile.applyReplicaState(state)
 		}
 		for (const state of copy.units) {
 			const unit = byParticipant.get(state.participant.id)
@@ -214,11 +215,11 @@ export function createReplicaRound(ctx, { roster, localParticipantId }) {
 			}
 			if (!initialized || unit !== localPlayer) unit.aim.copy(state.aim)
 			unit.applyReplicaState(state)
-			unit.heldArrow = byArrow.get(state.heldArrow) ?? null
+			unit.heldArrow = byProjectile.get(state.heldArrow) ?? null
 		}
 		buffer.push(nowSeconds, {
 			units: new Map(copy.units.map((unit) => [unit.id, unit])),
-			arrows: new Map(copy.arrows.map((arrow) => [arrow.id, arrow])),
+			projectiles: new Map(copy.arrows.map((projectile) => [projectile.id, projectile])),
 		})
 		initialized = true
 		return true
@@ -240,10 +241,10 @@ export function createReplicaRound(ctx, { roster, localParticipantId }) {
 				unit.aim.copy(aim.lengthSq() > 1e-6 ? aim.normalize() : b.aim)
 			}
 		}
-		for (const arrow of arrows) {
-			const state = latest.arrows.get(arrow.id)
-			const a = before.arrows.get(arrow.id),
-				b = after.arrows.get(arrow.id)
+		for (const projectile of projectiles) {
+			const state = latest.projectiles.get(projectile.id)
+			const a = before.projectiles.get(projectile.id),
+				b = after.projectiles.get(projectile.id)
 			// State changes snap: a newly grounded bowl must not remain visibly flying.
 			const continuous =
 				a &&
@@ -257,8 +258,8 @@ export function createReplicaRound(ctx, { roster, localParticipantId }) {
 			if (continuous) {
 				position.copy(a.position).lerp(b.position, blend)
 				quaternion.copy(a.quaternion).slerp(targetQuaternion.copy(b.quaternion), blend)
-				arrow.setReplicaPose(position, quaternion)
-			} else arrow.setReplicaPose(state.position, state.quaternion)
+				projectile.setReplicaPose(position, quaternion)
+			} else projectile.setReplicaPose(state.position, state.quaternion)
 		}
 		for (const unit of units) {
 			if (unit.alive && unit.heldArrow) unit.heldArrow.setHeldPose(unit.handPosition(), unit.aim)
@@ -269,17 +270,18 @@ export function createReplicaRound(ctx, { roster, localParticipantId }) {
 		if (disposed) return
 		disposed = true
 		for (const unit of units) unit.dispose()
-		for (const arrow of arrows) arrow.dispose()
+		for (const projectile of projectiles) projectile.dispose()
 		units.length = 0
-		arrows.length = 0
+		projectiles.length = 0
 		byParticipant.clear()
-		byArrow.clear()
+		byProjectile.clear()
 		buffer.clear()
 	}
 
 	return {
 		units,
-		arrows,
+		projectiles,
+		arrows: projectiles, // game.round.arrows, as on the host.
 		brains: [],
 		roster: participants,
 		localPlayer,

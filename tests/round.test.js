@@ -66,7 +66,7 @@ describe('headless round', () => {
 		expect(winner).toBe('B')
 		round.dispose()
 		expect(round.units.length).toBe(0)
-		expect(round.arrows.length).toBe(0)
+		expect(round.projectiles.length).toBe(0)
 	})
 
 	test('every arrow stays grabbable on the court (no pool loss)', () => {
@@ -76,7 +76,7 @@ describe('headless round', () => {
 		const limX = 11 / 2 // COURT.width
 		const limZ = 24 / 2 // COURT.depth
 		let accounted = 0
-		for (const a of round.arrows) {
+		for (const a of round.projectiles) {
 			if (a.state === 'flying') continue // mid-air when the round ended
 			accounted++
 			expect(['held', 'grounded']).toContain(a.state)
@@ -93,7 +93,7 @@ describe('headless round', () => {
 		const ctx = makeCtx()
 		const round = createRound(ctx, { enemies: 1, arrowCount: 2 })
 		const bowl = round.localPlayer.heldArrow
-		round.looseHuman({ x: 1, z: 0 }, tune.weapons.bowlSpeed, { kind: 'bowl' })
+		round.launchLocal({ x: 1, z: 0 }, tune.weapons.bowlSpeed, { kind: 'bowl' })
 		for (let i = 0; i < 10; i++) round.step(1 / 60, STILL)
 		const before = { x: bowl.position.x, z: bowl.position.z }
 		bowl.ground()
@@ -115,7 +115,7 @@ describe('headless round', () => {
 			onOver: () => overCalls++,
 		})
 		try {
-			expect(round.arrows).toHaveLength(0)
+			expect(round.projectiles).toHaveLength(0)
 			expect(round.localPlayer.heldArrow).toBeNull()
 			round.localPlayer.body.setTranslation({ x: 0, y: -20, z: 8 }, true)
 			for (let i = 0; i < 120; i++) {
@@ -124,7 +124,7 @@ describe('headless round', () => {
 			}
 			expect(round.localPlayer.alive).toBe(true)
 			expect(round.localPlayer.position.y).toBeGreaterThan(0)
-			expect(round.arrows).toHaveLength(0)
+			expect(round.projectiles).toHaveLength(0)
 			expect(round.over).toBe(false)
 			expect(overCalls).toBe(0)
 			expect(ctx.events).toHaveLength(0)
@@ -172,7 +172,7 @@ describe('contact facts', () => {
 	])('%s hit (perfect=%s) emits one copied elimination after teardown', (kind, perfect) => {
 		const shot = round.localPlayer.heldArrow
 		round.localPlayer.heldArrow = null
-		shot.loose(new THREE.Vector3(-1, 1, 0), { x: 1, z: 0 }, 'A', 12, {
+		shot.launch(new THREE.Vector3(-1, 1, 0), { x: 1, z: 0 }, 'A', 12, {
 			kind,
 			perfect,
 			sourceId: round.localPlayer.id,
@@ -191,24 +191,24 @@ describe('contact facts', () => {
 		expect(event.direction.x).toBeGreaterThan(0.9)
 		expect(round.units[1].alive).toBe(false)
 		expect(shot.state).toBe('grounded')
-		expect(round.arrows).toHaveLength(2)
+		expect(round.projectiles).toHaveLength(2)
 		expect(round.winner).toBe('A')
 		const saved = structuredClone(event)
 		for (let i = 0; i < 120; i++) round.step(1 / 60, STILL)
 		expect(ctx.events).toHaveLength(1)
 		shot.hold()
-		shot.loose(new THREE.Vector3(3, 2, 4), { x: 0, z: 1 }, 'B', 15)
+		shot.launch(new THREE.Vector3(3, 2, 4), { x: 0, z: 1 }, 'B', 15)
 		expect(event).toEqual(saved) // reusing ammo cannot rewrite an old event
 	})
 
 	test('shot, pickup and dash feedback each emit once, after the state actually changes', () => {
 		// Keep randomly scattered spare ammo out of the pickup pool: this fixture
 		// checks feedback for retrieving the shot, not which grounded arrow is nearest.
-		round.units[1].heldArrow = round.arrows[1]
-		round.arrows[1].hold()
+		round.units[1].heldArrow = round.projectiles[1]
+		round.projectiles[1].hold()
 		const shot = round.localPlayer.heldArrow
-		round.looseHuman({ x: 0, z: -1 }, 15)
-		round.looseHuman({ x: 0, z: -1 }, 15) // empty-handed: no second shot
+		round.launchLocal({ x: 0, z: -1 }, 15)
+		round.launchLocal({ x: 0, z: -1 }, 15) // empty-handed: no second shot
 		expect(ctx.actions.map((event) => event.type)).toEqual(['shot'])
 		expect(round.localPlayer.heldArrow).toBeNull()
 		shot.ground()
@@ -235,13 +235,13 @@ describe('contact facts', () => {
 	])('perfect miss at speed %s is %s, never a kill', (speed, outcome) => {
 		round.units[1].place(4, 1, 5)
 		round.localPlayer.place(0, 1, 5)
-		round.looseHuman({ x: 0, z: -1 }, speed, { perfect: true })
+		round.launchLocal({ x: 0, z: -1 }, speed, { perfect: true })
 		const event = stepUntilEvent()
 		expect(event.outcome).toBe(outcome)
 		expect(event.perfect).toBe(true)
 		expect(event.target).toBeUndefined()
 		expect(round.over).toBe(false)
-		expect(round.arrows).toHaveLength(2)
+		expect(round.projectiles).toHaveLength(2)
 		if (outcome === 'landed') {
 			expect(event.point.y).toBe(0)
 			expect(event.normal).toEqual({ x: 0, y: 1, z: 0 })
@@ -253,7 +253,7 @@ describe('contact facts', () => {
 	test('a whiff past an enemy reports one near miss before it lands', () => {
 		round.units[1].place(0.6, 1, 0)
 		round.localPlayer.place(0, 1, 5)
-		round.looseHuman({ x: 0, z: -1 }, 12)
+		round.launchLocal({ x: 0, z: -1 }, 12)
 		for (let i = 0; i < 600 && ctx.events.length < 2; i++) round.step(1 / 60, STILL)
 		expect(ctx.events.map((event) => event.outcome)).toEqual(['nearMiss', 'landed'])
 		const [miss] = ctx.events
@@ -273,8 +273,8 @@ describe('contact facts', () => {
 		tune.cheats.godmode = true
 		round.localPlayer.place(0, 1, 0)
 		round.units[1].place(4, 1, 4)
-		const shot = round.arrows[1]
-		shot.loose(new THREE.Vector3(-1, 1, 0), { x: 1, z: 0 }, 'B', 12)
+		const shot = round.projectiles[1]
+		shot.launch(new THREE.Vector3(-1, 1, 0), { x: 1, z: 0 }, 'B', 12)
 		const event = stepUntilEvent()
 		expect(event.outcome).toBe('deflected')
 		expect(event.target.isHuman).toBe(true)
@@ -307,13 +307,13 @@ describe('contact facts', () => {
 		round.localPlayer.place(-2, 1, 0)
 		round.units[1].place(2, 1, 0)
 		round.localPlayer.heldArrow = null
-		round.arrows[0].loose(new THREE.Vector3(1.6, 1, 0), { x: 1, z: 0 }, 'A', 12)
-		round.arrows[1].loose(new THREE.Vector3(-1.6, 1, 0), { x: -1, z: 0 }, 'B', 12)
+		round.projectiles[0].launch(new THREE.Vector3(1.6, 1, 0), { x: 1, z: 0 }, 'A', 12)
+		round.projectiles[1].launch(new THREE.Vector3(-1.6, 1, 0), { x: -1, z: 0 }, 'B', 12)
 		round.step(1 / 60, STILL)
 		expect(ctx.events.map((event) => event.outcome)).toEqual(['eliminated', 'eliminated'])
 		expect(round.over).toBe(true)
 		expect(round.winner).toBeNull()
-		expect(round.arrows.every((arrow) => arrow.state === 'grounded')).toBe(true)
+		expect(round.projectiles.every((arrow) => arrow.state === 'grounded')).toBe(true)
 		for (let i = 0; i < 180; i++) round.step(1 / 60, STILL)
 		expect(winners).toEqual([null])
 		expect(ctx.events).toHaveLength(2)
@@ -330,10 +330,10 @@ describe('hit points', () => {
 			round.localPlayer.place(-4, 1, 4)
 			const foe = round.units[1]
 			foe.place(0, 1, 0)
-			foe.heldArrow = round.arrows[1] // a wound must still cost the held arrow
-			round.arrows[1].hold()
+			foe.heldArrow = round.projectiles[1] // a wound must still cost the held arrow
+			round.projectiles[1].hold()
 			const shot = round.localPlayer.heldArrow
-			shot.loose(new THREE.Vector3(-1, 1, 0), { x: 1, z: 0 }, 'A', 12, {
+			shot.launch(new THREE.Vector3(-1, 1, 0), { x: 1, z: 0 }, 'A', 12, {
 				kind: 'arrow',
 				sourceId: round.localPlayer.id,
 				sourceIsHuman: true,
@@ -350,7 +350,7 @@ describe('hit points', () => {
 			expect(shot.state).toBe('grounded')
 			// A second hit on the wounded unit takes the last hp and decides the round.
 			shot.hold()
-			shot.loose(new THREE.Vector3(-1, 1, 0), { x: 1, z: 0 }, 'A', 12, {
+			shot.launch(new THREE.Vector3(-1, 1, 0), { x: 1, z: 0 }, 'A', 12, {
 				kind: 'arrow',
 				sourceId: round.localPlayer.id,
 				sourceIsHuman: true,

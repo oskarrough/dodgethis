@@ -228,7 +228,7 @@ export function createReadySeats({ present, party = null, portal = false }) {
 					? 0
 					: Math.max(0, Math.min(1, ((tick - seat.enteredAt) * step) / v.fillTime))
 		},
-		laneRoster(local, difficulty, seed) {
+		matchRoster(local, difficulty, seed) {
 			if (party)
 				return seats
 					.filter((s) => s.occupant)

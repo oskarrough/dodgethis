@@ -2,8 +2,8 @@
 import { tune } from '../src/modes/moba/tune.js'
 import { look } from '../src/modes/moba/look.js'
 import { tune as front } from '../src/modes/moba/front/tune.js'
-import { units } from '../src/core/units.js'
-import { resolveUnit, tuneUnits } from '../src/modes/moba/units.js'
+import { units } from '../src/core/tune-units.js'
+import { resolveTuneUnit, tuneUnits } from '../src/modes/moba/tune-units.js'
 
 const errors = []
 for (const [key, unit] of Object.entries(tuneUnits))
@@ -17,7 +17,7 @@ function walk(object, path = []) {
 		paths.push(next.join('.'))
 		if (typeof value === 'number') {
 			count++
-			if (!resolveUnit(next.join('.'))) errors.push(`tune.${next.join('.')}`)
+			if (!resolveTuneUnit(next.join('.'))) errors.push(`tune.${next.join('.')}`)
 		} else if (value && typeof value === 'object') walk(value, next)
 	}
 }
@@ -35,7 +35,7 @@ for (const key of Object.keys(tuneUnits))
 		errors.push(`Stale declaration ${key}: no tune path ends with it`)
 if (errors.length) {
 	console.error(
-		`MOBA unit schema: ${errors.length} missing/invalid declarations:\n${errors.join('\n')}`,
+		`MOBA tune units: ${errors.length} missing/invalid declarations:\n${errors.join('\n')}`,
 	)
 	process.exitCode = 1
-} else console.log(`MOBA unit schema: ${count} numbers declared.`)
+} else console.log(`MOBA tune units: ${count} numbers declared.`)

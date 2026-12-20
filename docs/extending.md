@@ -50,7 +50,7 @@ A hero, ability, map, mechanic or encounter is a folder under `src/modes/moba/{h
 
 - `<id>.js` is the logic. The headless simulation loads it, so it never imports drawing code.
 - `<id>-view.js` is the drawing. Only the browser loads it.
-- `<id>-tune.js` is the numbers. The root `tune.js` gathers every folder's numbers into one `tune` object, so sliders, replays and every reader see one tree. A number whose name alone does not say its dimension (`manos.fill` is seconds, not a fraction) is declared in the same file, as `export const units = { 'manos.fill': 's' }`; `collect-mods` gathers these into `all-tunes.js` for `units.js`, and `bun run check` fails on a missing or stale one. Bare field names shared by many folders stay in `units.js`.
+- `<id>-tune.js` is the numbers. The root `tune.js` gathers every folder's numbers into one `tune` object, so sliders, replays and every reader see one tree. A number whose name alone does not say its dimension (`manos.fill` is seconds, not a fraction) is declared in the same file, as `export const units = { 'manos.fill': 's' }`; `collect-mods` gathers these into `all-tunes.js` for `tune-units.js`, and `bun run check` fails on a missing or stale one. Bare field names shared by many folders stay in `tune-units.js`.
 
 Everything else in the folder is yours. `bun run collect-mods` writes the `all-*.js` lists the game imports and runs before `dev` and `check`, so adding a folder is enough. Ids are unique; a duplicate fails to load.
 
@@ -68,7 +68,7 @@ Copy `heroes/undine/` and `abilities/balloon/`.
 
 `unit-definition.js` resolves this MOBA-local shape for heroes, the Warden (`heroes.js` `WARDEN_UNIT`), minions (`lane-waves.js`) and structures (`lane-structures.js`). Numeric fields name local tune keys; `attack` may instead map damage/rate/range/tell to tune keys. `brain: 'lane'` and `'boss'` identify the existing controllers, not a new dispatcher. Spawn order, live getters and each controller's evaluation points stay unchanged. `bun scripts/check-moba-effects.js` checks unit references and rejects unknown fields; computed fields stay code. Dodgeball keeps its own definitions.
 
-Every new MOBA tune number needs a [unit](#drop-a-folder-in). In [units.js](../src/modes/moba/units.js), exact dotted suffixes override bare fields and blocks can declare defaults. `bun scripts/check-moba-units.js` enforces coverage.
+Every new MOBA tune number needs a [unit](#drop-a-folder-in). In [tune-units.js](../src/modes/moba/tune-units.js), exact dotted suffixes override bare fields and blocks can declare defaults. `bun scripts/check-tune-units.js` enforces coverage.
 
 A mechanic is something a map switches on: structures, minions, the Ball, bots, camps, the flag, practice dummies. `mechanics/ball/` is the whole example: logic, bots, drawing, numbers (`ball-tune.js`, its keys at the top of `tune`), keywords (`terms`) and a top-bar countdown (the view's `timer`: `icon`, `read`, `card`, shown by `hud.js` for any mechanic that has one; a view's `goal` works the same way for the top-bar goal line and its card, as the dungeon's does). Casting, catching, bounce and damage are the engine every ability runs through; an ability is a data head and a code body in that path, never its own projectile loop.
 

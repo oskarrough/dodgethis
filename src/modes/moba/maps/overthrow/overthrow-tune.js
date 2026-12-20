@@ -321,7 +321,7 @@ const overthrow = {
 
 export default { map: overthrowMap, overthrowTerrain, overthrow }
 
-// The dimension of each number above that its name alone does not settle (src/modes/moba/units.js).
+// The dimension of each number above that its name alone does not settle (src/modes/moba/tune-units.js).
 export const units = {
 	'overthrow.decals': 'm',
 	'overthrow.decals.count': 'count',

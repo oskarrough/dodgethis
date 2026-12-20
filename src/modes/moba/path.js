@@ -1,7 +1,11 @@
-import { OBSTACLES, FLOOR, walkable, clampWalkable, segmentClear } from './obstacles.js'
+import { overthrow, walkable, clampWalkable, segmentClear } from './obstacles.js'
 
 // Cache the static grid for a run. Live radius/clearance/grid changes invalidate it on the next order, not on a tick.
-export function createPathPlanner(options, obstacles = OBSTACLES, bounds = FLOOR) {
+export function createPathPlanner(
+	options,
+	obstacles = overthrow.obstacles,
+	bounds = overthrow.bounds,
+) {
 	let grid = buildGrid(options, obstacles, bounds)
 	return (from, to, next = options) => {
 		if (next.radius !== grid.radius || next.clearance !== grid.clearance || next.grid !== grid.grid)
