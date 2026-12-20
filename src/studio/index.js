@@ -37,7 +37,8 @@ export function studio(app, prepareMesa) {
 		scheme: 'direct',
 		start(run) {
 			const mesa = prepareMesa()
-			app.setPalette({ ...mesa.palette() })
+			// The proof sheet: the court's light on the sitter, a clay plinth on the workshop's brown.
+			app.setPalette({ ...mesa.palette(), page: 0x1e1511, hole: 0x8f8070 })
 			return startStudio(
 				app,
 				run,
@@ -52,25 +53,36 @@ function startStudio(app, run, back, params) {
 	const signal = run.signal
 	const canvas = document.querySelector('.app')
 	signal.addEventListener('abort', () => app.setPalette({}), { once: true })
-	app.audio.setMusicScene('lobby')
+	// Studio is the proof sheet behind the finished game: the sky is left clear so a warm workshop
+	// brown with a faint cutting-mat grid shows behind the sitter (studio.css, .studio-sheet).
+	const clearSky = app.setStylePreset?.({ alpha: true })
+	canvas.classList.add('studio-sheet')
+	signal.addEventListener(
+		'abort',
+		() => {
+			clearSky?.()
+			canvas.classList.remove('studio-sheet')
+		},
+		{ once: true },
+	)
 
 	const el = document.createElement('div')
 	el.className = 'jars-hud studio'
 	el.innerHTML = `
 		<nav class="studio-tabs" aria-label="Studio">
 			<a href="/?mode=jars&amp;studio" aria-current="page">Units</a>
-			<a href="/?mode=jars&amp;editor">Levels</a>
+			<a href="/?mode=jars&amp;editor&amp;from=studio">Levels</a>
 			<a href="/studio/sound/">Sound</a>
 			<a href="/studio/type/">Type</a>
 			<a href="/studio/interface/">Interface</a>
 			<a href="/reviews/">Reviews</a>
 		</nav>
 		<div class="studio-side">
-			<aside class="studio-card studio-now">
+			<div class="studio-now">
 				<h1 class="studio-name"></h1>
 				<div class="studio-actions" role="group" aria-label="Movement"></div>
 				<input class="studio-link" type="text" readonly hidden aria-label="Link to this moment">
-			</aside>
+			</div>
 			<aside class="studio-card studio-roster">
 				<nav class="studio-list" aria-label="Creatures"></nav>
 				<div class="studio-steps">
@@ -92,7 +104,8 @@ function startStudio(app, run, back, params) {
 	const nav = createCornerNav(el)
 	nav.online.remove()
 	nav.back.onclick = back
-	const cardEl = el.querySelector('.studio-side')
+	const cardEl = el.querySelector('.studio-roster')
+	const captionEl = el.querySelector('.studio-now')
 	const nameEl = el.querySelector('.studio-name')
 	const actionsEl = el.querySelector('.studio-actions')
 	const listEl = el.querySelector('.studio-list')
@@ -105,10 +118,10 @@ function startStudio(app, run, back, params) {
 	app.scene.add(stage)
 	const holder = new THREE.Group()
 	const plinthGeometry = new THREE.CylinderGeometry(1, 1.04, 0.16, 48).translate(0, -0.08, 0)
-	const plinthMaterial = makeStyleMaterial('sand')
+	const plinthMaterial = makeStyleMaterial('hole', { flat: true }) // unlit, so the warm court light can't lift it
 	const plinth = new THREE.Mesh(plinthGeometry, plinthMaterial)
 	const shadowGeometry = new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2)
-	const shadowMaterial = glowMaterial('#26445f', 0.28)
+	const shadowMaterial = glowMaterial('#0b161c', 0.4)
 	const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial)
 	shadow.layers.set(FORWARD_LAYER)
 	shadow.position.y = 0.01
@@ -149,8 +162,10 @@ function startStudio(app, run, back, params) {
 		const card = cardEl.getBoundingClientRect()
 		const scrub = scrubRoot.hidden ? null : scrubRoot.getBoundingClientRect()
 		const across = card.width > W * 0.6
-		const left = across ? 0 : card.right
-		const top = across ? card.bottom : 0
+		captionEl.style.left = ''
+		const caption = captionEl.getBoundingClientRect()
+		// On a phone the caption sits under the roster and the sitter takes what is left below.
+		const top = across ? Math.max(card.bottom, caption.bottom) : 0
 		const bottom = scrub ? scrub.top : H
 		// Fit the clip's width and height, seen from the home angle, into the free area.
 		const c = Math.cos(home.pitch)
@@ -172,12 +187,25 @@ function startStudio(app, run, back, params) {
 			spans[2] = Math.max(spans[2], Math.abs(corner.dot(dir)))
 		}
 		const fill = 0.82 * tanHalf * 2
-		const wide = Math.max(80, W - left) / H
 		const tall = Math.max(80, bottom - top) / H
-		home.distance =
-			spans[2] + Math.max(0.8, (2 * spans[0]) / (fill * wide), (2 * spans[1]) / (fill * tall))
-		shift.x = left / (2 * H)
+		const fitFrom = (left) => {
+			const wide = Math.max(80, W - left) / H
+			home.distance =
+				spans[2] + Math.max(0.8, (2 * spans[0]) / (fill * wide), (2 * spans[1]) / (fill * tall))
+			shift.x = left / (2 * H)
+		}
 		shift.y = (top + bottom - H) / 2 / H
+		if (across) return fitFrom(0)
+		// Beside the roster the caption is lettered just left of the plinth's rim, worked out from the
+		// home view, so it holds still while the camera turns. If the plinth leaves too little room,
+		// the sitter moves right instead.
+		const clear = card.right + 44 // past the roster's step tabs
+		fitFrom(clear)
+		const reach = Math.max(spans[0], plinth.scale.x)
+		const rim = clear + (W - clear) / 2 - (reach / (home.distance * tanHalf)) * (H / 2)
+		const from = Math.max(clear, rim - 28 - caption.width)
+		captionEl.style.left = `${from - cardEl.parentElement.getBoundingClientRect().left}px`
+		if (from + caption.width + 16 > rim) fitFrom(from + caption.width + 16)
 	}
 	window.addEventListener('resize', layout, { signal })
 	canvas.addEventListener(
@@ -261,13 +289,16 @@ function startStudio(app, run, back, params) {
 		home.yaw = (subject.facing ?? 0) + 0.55
 		home.pitch = 0.22
 	}
-	// Frame every pose of the current clip, so the view holds still while you scrub it.
-	function fitClip() {
+	// Frame every pose of every clip, so the sitter, caption and marks hold still while you scrub
+	// or switch movements.
+	function fitSubject() {
 		const pose = new THREE.Box3()
 		fit.box.makeEmpty()
-		for (let t = 0; t <= action.end + 1e-6; t += 0.1) {
-			sitter.draw(t, action.id)
-			fit.box.union(pose.setFromObject(holder))
+		for (const clip of subject.actions) {
+			for (let t = 0; t <= clip.end + 1e-6; t += 0.1) {
+				sitter.draw(t, clip.id)
+				fit.box.union(pose.setFromObject(holder))
+			}
 		}
 		fit.box.getCenter(fit.center)
 		layout()
@@ -298,8 +329,9 @@ function startStudio(app, run, back, params) {
 		history.replaceState(history.state, '', url)
 		linkEl.hidden = true
 		paint()
-		// Fit once the card and scrubber have taken their size; a new clip keeps your angle and zoom.
-		fitClip()
+		// Fit a new sitter once the card and scrubber have taken their size; another clip keeps
+		// the frame, your angle and zoom.
+		if (fresh) fitSubject()
 		if (fresh) resetView()
 		if (moment?.view) {
 			view.yaw = moment.view.yaw

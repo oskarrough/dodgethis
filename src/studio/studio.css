@@ -26,40 +26,19 @@
 	border-radius: 10px;
 }
 .studio-name {
-	margin: 0 16px 10px;
-	font: 400 clamp(24px, 1.8vw, 32px) / 1.05 var(--title-font);
+	margin: 0 0 10px;
+	font: 400 clamp(30px, 2.6vw, 46px) / 1 var(--title-font);
 }
+/* Who is sitting and its movements, lettered straight onto the room beside the plinth: no card.
+   It stays put while the camera turns and the movements play. */
 .studio-now {
-	position: relative;
-	z-index: 1;
-	isolation: isolate;
-	flex: none;
-	box-sizing: border-box;
-	margin: 0 -8px;
-	padding: 10px 14px 14px;
-	background: transparent no-repeat 100% 100% / 100% 100%;
-	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='5,9 100,5 100,100 5,100'/></svg>");
-	border: 0;
-	border-radius: 0;
-}
-.studio-now::before,
-.studio-now::after {
-	content: '';
 	position: absolute;
-	inset: 0;
-	z-index: -1;
-	pointer-events: none;
-	background: no-repeat 0 0 / 100% 100%;
-}
-.studio-now::before {
-	background-color: var(--ui-paper);
-	clip-path: polygon(1.5% 5%, 18% 1.5%, 41% 4%, 63% 1%, 84% 3.5%, 99% 1%, 100% 100%, 0% 100%);
-}
-.studio-now::after {
-	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='1.5,5 18,1.5 41,4 63,1 84,3.5 99,1 98.5,95 84,98 55,96 28,99 4,97 0.5,50'/></svg>");
-}
-.studio-now .studio-name {
-	margin: 0 2px 8px;
+	top: calc(50dvh - 24px - clamp(44px, 3.6vw, 58px));
+	left: calc(100% + 58px);
+	translate: 0 -50%;
+	width: clamp(150px, 12vw, 210px);
+	color: var(--studio-ink, var(--ui-cream));
+	pointer-events: auto;
 }
 .studio-roster {
 	position: relative;
@@ -122,14 +101,33 @@
 	overflow: visible;
 }
 .studio-actions {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	align-content: center;
-	gap: 6px;
-	margin: 0 2px;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 2px;
 }
-.studio-actions button:only-child {
-	grid-column: 1 / -1;
+.studio-actions button {
+	appearance: none;
+	position: relative;
+	margin: 0 0 0 -8px;
+	padding: 5px 8px 7px;
+	border: 0;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+	font: 400 clamp(17px, 1.3vw, 22px) / 1.1 var(--action-font);
+	text-align: left;
+}
+/* The chosen movement gets the brushed wash the paper menus use; focus gets the ink ring. */
+.studio-actions button[aria-pressed='true'] {
+	color: var(--ui-text);
+	background: no-repeat center / 100% 100%
+		url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'><path d='M3 22C8 9 30 6 52 8s40 0 45 10-6 17-30 16-52 3-60-2S-1 30 3 22Z' fill='%23f3c98b'/></svg>");
+}
+.studio-actions button:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 1px;
+	border-radius: 4px;
 }
 .studio-card button {
 	appearance: none;
@@ -138,21 +136,6 @@
 	color: inherit;
 	cursor: pointer;
 	text-align: left;
-}
-.studio-actions button {
-	position: relative;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	min-height: 40px;
-	box-sizing: border-box;
-	padding: 6px 6px 8px;
-	font: 400 15px / 1.1 var(--action-font);
-	text-align: center;
-}
-.studio-actions button[aria-pressed='true'] {
-	--paper-tint: var(--ui-wash);
-	transform: translate(2px, 2px);
 }
 .studio-list button[aria-current] {
 	background: var(--ui-wash);
@@ -204,7 +187,8 @@
 		background: color-mix(in srgb, var(--ui-wash) 55%, transparent);
 	}
 	.studio-actions button:not([aria-pressed='true']):hover {
-		--paper-tint: color-mix(in srgb, var(--ui-wash) 45%, var(--ui-cream));
+		background: no-repeat center / 100% 100%
+			url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'><path d='M3 22C8 9 30 6 52 8s40 0 45 10-6 17-30 16-52 3-60-2S-1 30 3 22Z' fill='%23fffdf4' fill-opacity='.16'/></svg>");
 	}
 }
 /* Without the eyes key the bank holds play and speed only. */
@@ -220,11 +204,19 @@
 	.studio-card {
 		padding-top: 10px;
 	}
-	.studio-name {
-		font-size: 24px;
+	.studio-now {
+		position: static;
+		translate: none;
+		width: auto;
+		margin: 2px 4px 0;
 	}
 	.studio-name {
-		margin-bottom: 8px;
+		margin-bottom: 4px;
+		font-size: 26px;
+	}
+	.studio-actions {
+		flex-flow: row wrap;
+		gap: 2px 10px;
 	}
 	.studio-roster {
 		margin-right: 48px;
@@ -278,4 +270,98 @@
 	font: 400 16px / 1 var(--action-font);
 	color: var(--ui-text);
 	text-decoration: none;
+}
+/* Where the tabs would run into the corner tiles, they drop to a row of their own beneath them
+   and scroll sideways; the roster moves down to make room. */
+@media (max-width: 860px) {
+	.studio-tabs {
+		top: calc(20px + clamp(44px, 3.6vw, 58px));
+		left: 12px;
+		right: 12px;
+		translate: none;
+		overflow: auto hidden;
+		padding: 4px 6px 4px 2px;
+		scrollbar-width: none;
+	}
+	.studio-tabs a {
+		flex: none;
+	}
+	.studio-side {
+		top: calc(76px + clamp(44px, 3.6vw, 58px));
+	}
+}
+
+/* Each tab is its own scrap of paper, cut and tilted like the corner tiles beside it, in the same
+   warm paper, rather than one shape stretched six ways. */
+.studio-tabs a {
+	--paper-tint: var(--ui-paper);
+	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='6,22 100,16 98,100 4,97'/></svg>");
+}
+.studio-tabs a:nth-child(1) {
+	rotate: -2deg;
+}
+.studio-tabs a:nth-child(1)::before {
+	clip-path: polygon(3% 9%, 40% 4%, 97% 7%, 95% 47%, 98% 93%, 55% 97%, 4% 94%, 1% 50%);
+}
+.studio-tabs a:nth-child(1)::after {
+	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='3,9 40,4 97,7 95,47 98,93 55,97 4,94 1,50'/></svg>");
+}
+.studio-tabs a:nth-child(2) {
+	rotate: 1.5deg;
+}
+.studio-tabs a:nth-child(2)::before {
+	clip-path: polygon(2% 4%, 60% 8%, 98% 3%, 96% 52%, 97% 96%, 38% 92%, 3% 97%, 5% 46%);
+}
+.studio-tabs a:nth-child(2)::after {
+	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='2,4 60,8 98,3 96,52 97,96 38,92 3,97 5,46'/></svg>");
+}
+.studio-tabs a:nth-child(3) {
+	rotate: -1deg;
+}
+.studio-tabs a:nth-child(3)::before {
+	clip-path: polygon(4% 7%, 35% 3%, 96% 8%, 98% 55%, 94% 95%, 62% 98%, 2% 93%, 3% 40%);
+}
+.studio-tabs a:nth-child(3)::after {
+	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='4,7 35,3 96,8 98,55 94,95 62,98 2,93 3,40'/></svg>");
+}
+.studio-tabs a:nth-child(4) {
+	rotate: 2deg;
+}
+.studio-tabs a:nth-child(4)::before {
+	clip-path: polygon(1% 5%, 52% 9%, 95% 4%, 98% 44%, 96% 97%, 45% 93%, 5% 96%, 2% 55%);
+}
+.studio-tabs a:nth-child(4)::after {
+	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='1,5 52,9 95,4 98,44 96,97 45,93 5,96 2,55'/></svg>");
+}
+.studio-tabs a:nth-child(5) {
+	rotate: -1.5deg;
+}
+.studio-tabs a:nth-child(5)::before {
+	clip-path: polygon(3% 3%, 45% 7%, 98% 6%, 94% 50%, 98% 92%, 30% 97%, 2% 95%, 5% 48%);
+}
+.studio-tabs a:nth-child(5)::after {
+	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='3,3 45,7 98,6 94,50 98,92 30,97 2,95 5,48'/></svg>");
+}
+.studio-tabs a:nth-child(6) {
+	rotate: 1deg;
+}
+.studio-tabs a:nth-child(6)::before {
+	clip-path: polygon(2% 8%, 65% 3%, 97% 5%, 96% 48%, 95% 94%, 50% 98%, 4% 92%, 1% 45%);
+}
+.studio-tabs a:nth-child(6)::after {
+	background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='2,8 65,3 97,5 96,48 95,94 50,98 4,92 1,45'/></svg>");
+}
+.studio-tabs a[aria-current='page'] {
+	--paper-tint: var(--ui-wash);
+}
+
+/* The proof sheet behind the sitter: workshop brown, a soft pool of light where it stands and a
+   faint cutting-mat grid. */
+.app.studio-sheet {
+	background:
+		linear-gradient(#f6e3c80d 1px, transparent 1px) 0 0 / 40px 40px,
+		linear-gradient(90deg, #f6e3c80d 1px, transparent 1px) 0 0 / 40px 40px,
+		linear-gradient(#f6e3c818 1px, transparent 1px) 0 0 / 200px 200px,
+		linear-gradient(90deg, #f6e3c818 1px, transparent 1px) 0 0 / 200px 200px,
+		radial-gradient(ellipse 50% 45% at 62% 42%, #6b4e3a 0%, #3d2b20 45%, #1e1511 85%);
 }
