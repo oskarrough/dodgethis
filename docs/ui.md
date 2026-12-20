@@ -1,6 +1,6 @@
 # UI
 
-Home and Tempo set the example for every screen in DodgeThis. See [Look](look.md#ui-skin) for the paper, ink and light.
+Home and the campaign set the example for every screen in DodgeThis. See [Look](look.md#ui-skin) for the paper, ink and light.
 
 ## Oskar's rules
 

@@ -12,7 +12,7 @@ A hero is done when a player can name them from the match camera at a glance and
 3. **Build** the hero in `src/modes/moba/heroes/<id>/`.
 4. **Read.** Run `bun run shot overthrow --lineup --read` and look at `read.png`: the whole cast in colour, then in grayscale at match size. Fix the build and shoot again until the new hero is clearly their own shape in grayscale. To stand them beside mobs or Wardens, list them: `--lineup ibis,mob:jar,warden:fornax --photo`.
 5. **Feel.** Run `bun run cast <id> --clip` through the `ability-feel` skill, with the basic attack and at least one ability. Every press should answer on its first frame. Look at the `sheet-*.jpg` it writes beside the clip, one per step.
-6. **Second eye.** Have a different model critique `read.png` and the clip sheet: `bb thread spawn --project $BB_PROJECT_ID --parent-self --provider codex --prompt-file -` with the image paths and what to judge, then read its answer with `bb thread output <id>`. Fix one round of what it finds, and file the rest as a GitHub issue assigned to oskarrough (`gh issue create --assignee oskarrough`) rather than dropping them.
+6. For a risky change, follow [Coordinating](../../../AGENTS.md#coordinating). If the reviewer needs to judge the silhouette or motion, include `read.png` and the clip sheet.
 
 ## What has gone wrong before
 

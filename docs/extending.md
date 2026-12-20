@@ -3,7 +3,7 @@
 ## Glossary
 
 - **core** (`src/core/`): the engine. Physics, loop, intents, camera, sound, screens. Imports nothing above it.
-- **mode** (`src/modes/<id>/`): a game you can play. `dodgeball` and `moba`. A mode owns a loop, a ground and a win condition, and imports only core.
+- **mode** (`src/modes/<id>/`): a game you can play. Dodgeball and the MOBA have their own folders. The first-person campaign, Freeplay and Editor share the `jars` mode in [`moba/jars/`](../src/modes/moba/jars/).
 - **mod** (`src/modes/moba/<kind>/<id>/`): a piece dropped into a mode. A hero, ability, map, mechanic or encounter: three fixed files (an encounter needs two), found by folder. Today only moba has mods.
 - **online** (`src/online/`): networking. Not a mode and not core; it imports core and restarts whichever mode is running.
 - **plugin**: the mechanism, `function (app) { … }`. Modes and online are plugins; the word names how they attach, never a folder.
@@ -12,21 +12,21 @@
 
 1. A plugin is `function (app) { … }`. Everything it registers through `app` is removed when `app.signal` (an `AbortController` signal) aborts; it may return a cleanup for anything else. Keyed registrations throw on duplicates.
 2. The loop runs five fixed phases: `input` → `intents` → `simulate` (fixed 1/60 s, only when `session.authoritative` and not paused) → `replicate` → `present` (gets `alpha`). Plugins attach with `app.system(phase, fn)`.
-3. Devices produce intents. There is one plain frame per participant per step: `{ move, order, aim, held, pressed: [{ action, at }], released }`. The actions are `primary dash jump stop cancel slot1–slot5`. The mode declares a scheme (`direct` or `pointClick`) that binds devices to this vocabulary. Modes read `app.intents.get(participantId)` and never touch devices. When one step sees an action both pressed and released, `held` says which came last. An `order` point is an edge too: it stays until a step has seen it, so a 144 Hz screen cannot drop one between steps.
+3. Devices produce intents. There is one plain frame per participant per step: `{ move, order, aim, held, pressed: [{ action, at }], released }`. See `ACTIONS` in [intents.js](../src/core/intents.js) for the action names. The mode declares a scheme (`direct` or `pointClick`) that binds devices to this vocabulary. Dodgeball and the MOBA read `app.intents.get(participantId)`; the campaign handles pointer lock in [jars.js](../src/modes/moba/jars/jars.js). When one step sees an action both pressed and released, `held` says which came last. An `order` point is an edge too: it stays until a step has seen it, so a 144 Hz screen cannot drop one between steps.
 4. Plugins define modes: `app.modes.define(id, { scheme, start(run, { roster, options }) })`. One runs at a time, and `run` is a scope that is disposed on stop.
-5. `start` returns `{ epoch, snapshot(), apply(state, now), validFact(fact) }`. State is opaque plain JSON. `apply` validates everything before changing anything. A non-authoritative run builds no bodies and interpolates with the core's `createSnapshotBuffer`.
+5. `start` returns `{ snapshot(), apply(state, now), validFact(fact) }` and an `epoch` for replication. State is opaque plain JSON. `apply` validates everything before changing anything. A guest interpolates with the core's `createSnapshotBuffer` rather than stepping the sim.
 6. `app.session` is `{ local, authoritative, shared, actions }`, set by `app.modes.start(id, { roster, options, session })` and solo by default; `actions` lists the session verbs the local player may use (`pause restart cheat`). A mode may read those four and nothing else about the people around it; "online" never appears in a mode.
 7. Events: `app.present(fact)` for gameplay facts (plain data; online replicates these), plus core `menu`, `blur` and `session`. There are no other events and no service registry.
 8. Core services are fields on `app`: `scene world clock input intents smooth camera audio overlay debug session modes`. `camera.frame(fn)` takes mode framing, `clock.scale(fn)` takes a clock slowdown (ignored when shared; the moba mode only uses it as a frame timer), and `debug.tune/cheat/expose` fill the GUI and `window.game`. The shell's scoped `debug.world(world)` selects the physics world for collider drawing, `window.game.world` and the gravity slider; the latest live registration wins, then falls back on scope abort (or the returned release), ultimately to the shell's default world. `clock.stepOnce()` advances one paused authoritative solo tick, bypassing holds and clearing frame debt; its caller must reject loading and terminal states. The shell also passes `RAPIER` (modes build their bodies with `core/body.js`), `renderer`, `renderStyled(target, camera)` (the styled scene from another camera into a target, for `core/portal.js`) and `setPalette`.
-9. Online owns everything network: seats of remote intents (fed with `app.intents.feed`), the `{ matchId, epoch, seq, state, facts }` envelope at 20 Hz, dedupe and timeouts. It calls only the four members from line 5, and restarts whichever mode is running rather than naming one.
+9. Online owns everything network: seats of remote intents (fed with `app.intents.feed`), the `{ matchId, epoch, seq, state, facts }` envelope at 20 Hz, dedupe and timeouts. The [match link](../src/online/link.js) calls only the four members from line 5. [Room handoffs](network.md#simulation-ownership) use the host's mode and roster.
 10. Core imports only core; a mode and online import core and themselves; nothing imports sideways. `tests/boundaries.test.js` enforces this.
 
 ## Settled
 
-- `feedback.js`: core gets a juice kit of verbs (`burst`, `mark`, `flash`, `retire`). Each mode keeps its own fact-to-verb switch.
+- [juice.js](../src/core/juice.js) supplies `burst`, `mark`, `crack`, `puff`, `flash` and `retire`. Each mode keeps its own fact-to-verb switch.
 - Camera: core owns the rig, shake, FOV kick and the unshaken aim camera. The mode supplies `frame(dt) → { eye, target }`, applied to both cameras, with shake applied to the render camera only.
 - Unit visual: it lives on the core body (root `mesh`, a cosmetic `visual` child, a default mannequin). Loadouts parent their parts to `visual`.
-- Lobby: dodgeball owns its difficulty portals. A fresh visit opens the splash in `moba/front/`, where the MOBA maps are the default and Dodgeball is a bonus pick; there's no in-game mode switch. `?mode=dodgeball` opens the hub, `?mode=moba` opens MOBA difficulty, and adding `&play` starts the match directly.
+- Lobby: Dodgeball owns its difficulty portals. [Home](../src/modes/moba/front/index.js) opens the campaign; [Other games](../src/modes/moba/front/other-games.js) offers MOBA maps and Dodgeball. See [direct routes](verify.md#routes).
 - Oskar's calls: one input path for solo and online humans; `shared` as the single social flag; each mode owns its replica; movement feel is a per-mode tune value; no talents in the MVP's lanes (the dungeon has them, docs/dungeon.md); pad casts hold to aim and release to fire.
 
 ## Tune it live
@@ -35,7 +35,7 @@ Press `` ` `` (Backquote, the key above Tab) while playing to open the **Tuner**
 
 When a change feels better, **Share** opens a GitHub issue (Tuning idea template, `tuning` label) with old → new values and the JSON. **Copy** puts that JSON on the clipboard. A maintainer or agent can then write it into the matching `<id>-tune.js`.
 
-## Folders: How dodgethis can be modified
+## Folders: How DodgeThis can be modified
 
 It's an ongoing goal of the game to be extremely malleable, inspired by emacs, neovim plugins, Claude Code mods and many others. Folders add features; synchronous aura hooks let them react to each other.
 
@@ -45,7 +45,7 @@ A hero, ability, map, mechanic or encounter is a folder under `src/modes/moba/{h
 
 - `<id>.js` is the logic. The headless simulation loads it, so it never imports drawing code.
 - `<id>-view.js` is the drawing. Only the browser loads it.
-- `<id>-tune.js` is the numbers. The root `tune.js` gathers every folder's numbers into one `tune` object, so sliders, replays and every reader see one tree. A number whose name alone does not say its dimension (`manos.fill` is seconds, not a fraction) is declared in the same file, as `export const units = { 'manos.fill': 's' }`; `collect-mods` gathers these into `units.js`, and `bun run check` fails on a missing or stale one. Bare field names shared by many folders stay in `units.js`.
+- `<id>-tune.js` is the numbers. The root `tune.js` gathers every folder's numbers into one `tune` object, so sliders, replays and every reader see one tree. A number whose name alone does not say its dimension (`manos.fill` is seconds, not a fraction) is declared in the same file, as `export const units = { 'manos.fill': 's' }`; `collect-mods` gathers these into `all-tunes.js` for `units.js`, and `bun run check` fails on a missing or stale one. Bare field names shared by many folders stay in `units.js`.
 
 Everything else in the folder is yours. `bun run collect-mods` writes the `all-*.js` lists the game imports and runs before `dev` and `check`, so adding a folder is enough. Ids are unique; a duplicate fails to load.
 
@@ -63,7 +63,7 @@ Copy `heroes/undine/` and `abilities/balloon/`.
 
 `unit-definition.js` resolves this MOBA-local shape for heroes, the Warden (`heroes.js` `WARDEN_UNIT`), minions (`lane-waves.js`) and structures (`lane-structures.js`). Numeric fields name local tune keys; `attack` may instead map damage/rate/range/tell to tune keys. `brain: 'lane'` and `'boss'` identify the existing controllers, not a new dispatcher. Spawn order, live getters and each controller's evaluation points stay unchanged. `bun scripts/check-moba-effects.js` checks unit references and rejects unknown fields; computed fields stay code. Dodgeball keeps its own definitions.
 
-Every new MOBA tune number needs a unit in `src/modes/moba/units.js` (exact dotted suffixes override bare fields; blocks can declare defaults); `bun scripts/check-moba-units.js` enforces coverage.
+Every new MOBA tune number needs a [unit](#drop-a-folder-in). In [units.js](../src/modes/moba/units.js), exact dotted suffixes override bare fields and blocks can declare defaults. `bun scripts/check-moba-units.js` enforces coverage.
 
 A mechanic is something a map switches on: structures, minions, the Ball, bots, camps, the flag, practice dummies. `mechanics/ball/` is the whole example: logic, bots, drawing, numbers (`ball-tune.js`, its keys at the top of `tune`), keywords (`terms`) and a top-bar countdown (the view's `timer`: `icon`, `read`, `card`, shown by `hud.js` for any mechanic that has one; a view's `goal` works the same way for the top-bar goal line and its card, as the dungeon's does). Casting, catching, bounce and damage are the engine every ability runs through; an ability is a data head and a code body in that path, never its own projectile loop.
 
@@ -71,7 +71,7 @@ An encounter is a fight a dungeon map places. Its folder holds `encounters/<id>/
 
 ## Find where anything lives
 
-`docs/feature-map.md`: one line per player-facing feature, with the files and symbols behind it.
+`bun run where <word>` searches the [feature map](feature-map.md): one line per player-facing feature, with the files and symbols behind it.
 
 ## Declare an area ability
 

@@ -2,7 +2,7 @@
 
 Read this before you draw, write, compose or name anything. It sets the mood; [look.md](look.md) holds the art rules, [sound.md](sound.md) the audio rules, and the Voice section of [AGENTS.md](../AGENTS.md#voice) says how we write. Where this page and those disagree, they win.
 
-The game is called DodgeThis; a new name was weighed in #25 and none has won yet. The world has a working name, Tepui. What follows is the current direction. **Settled** means it is built or Oskar has said so; **Open** means nobody should treat it as decided, least of all in a commit.
+The game is called DodgeThis. What follows is the current direction. **Settled** means it is built or Oskar has said so; **Open** means nobody should treat it as decided, least of all in a commit.
 
 ## The setting
 
@@ -20,17 +20,17 @@ The tallest of them is Altamesa, and it is hollow. Mesa is Spanish for table, so
 
 ## What is settled and what is open
 
-| Settled                                                                                                                                                                                               | Open                                                                                                                         |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Floating stone over cloud; Moebius line and sky; Escher stairs and arches; the desert mesa is the hub and each map keeps its own biome (Overthrow green isles, Flagfall night jungle) in the same sky | The game's name (#25); it stays DodgeThis until one wins, and Tepui is the world's working name (Oskar liked it, 2026-10-24) |
-| The terracotta terrero lobby, pastel apricot-to-violet sky, distant mesas, the portal                                                                                                                 |                                                                                                                              |
-| Overthrow by day, Flagfall by night; teams are sashes, not sides                                                                                                                                      | Hero looks and origins beyond the one-liners below (#24)                                                                     |
-| Cream paper cards with a thin navy ink line; one navy ink, never black                                                                                                                                |                                                                                                                              |
-| Altamesa and its cast: Gnomon, Tinaja and Botijo, Fornax, Carillon, Espejo, Barquero, Manos and the court Tagoror; one naming palette for the whole world                                             |                                                                                                                              |
-| Vallotton woodcuts for the splash map cards, cut from each map's real layout                                                                                                                          | Who the heroes are, and why they come up to fight                                                                            |
-| Type: Redaction for every role (see [ui.md](ui.md))                                                                                                                                                   | Music beyond the first jukebox scores (theme, Overthrow, Flagfall, Altamesa)                                                 |
-| No text where the world can show it: the portal fills with light instead of counting                                                                                                                  |                                                                                                                              |
-| Charm with weight: cute proportions, worn materials, never plush                                                                                                                                      |                                                                                                                              |
+| Settled                                                                                                                                                                                               | Open                                                                         |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Floating stone over cloud; Moebius line and sky; Escher stairs and arches; the desert mesa is the hub and each map keeps its own biome (Overthrow green isles, Flagfall night jungle) in the same sky | Tepui is the world's working name (Oskar liked it, 2026-10-24)               |
+| The terracotta terrero lobby, pastel apricot-to-violet sky, distant mesas, the portal                                                                                                                 |                                                                              |
+| Overthrow by day, Flagfall by night; teams are sashes, not sides                                                                                                                                      | Hero looks and origins beyond the one-liners below (#24)                     |
+| Cream paper cards with a thin navy ink line; one navy ink, never black                                                                                                                                |                                                                              |
+| Altamesa and its cast: Gnomon, Tinaja and Botijo, Fornax, Carillon, Espejo, Barquero, Manos and the court Tagoror; one naming palette for the whole world                                             |                                                                              |
+| Vallotton woodcuts for the splash map cards, cut from each map's real layout                                                                                                                          | Who the heroes are, and why they come up to fight                            |
+| Type: Redaction for every role (see [ui.md](ui.md))                                                                                                                                                   | Music beyond the first jukebox scores (theme, Overthrow, Flagfall, Altamesa) |
+| No text where the world can show it: the portal fills with light instead of counting                                                                                                                  |                                                                              |
+| Charm with weight: cute proportions, worn materials, never plush                                                                                                                                      |                                                                              |
 
 ## The feeling
 
@@ -138,7 +138,7 @@ What the shelf agrees on: plain readable floors, with richness in the walls, the
 
 ## Prompting images
 
-Paste the style block from [look.md](look.md#concept-art) whole, follow its recipe, then add the nouns for the scene from Keywords above. For the front end (splash, lobby, cards) add: "ligne claire, thin navy line, pastels mixed toward cream, apricot horizon to violet sky, floating red mesas in haze, terracotta courtyard". For a map card add: "Vallotton woodcut, a handful of flat colours, ink masses, gouged sky".
+The [art skill](../.agents/skills/art/SKILL.md) combines the full [style block](look.md#concept-art) with the keywords above and the avoid list below. For the front end (splash, lobby, cards) add: "ligne claire, thin navy line, pastels mixed toward cream, apricot horizon to violet sky, floating red mesas in haze, terracotta courtyard". For a map card add: "Vallotton woodcut, a handful of flat colours, ink masses, gouged sky".
 
 Avoid: plush, felt, glossy eyes, blush, chibi faces, mobile-card-game rendering, Hearthstone, black outlines, rainbow or neon palettes, gold outside the Ball, schoolyard or seaside props, photographed surfaces, busy texture on the floor, and the words "cute", "fun" and "toy-like", which drag the model straight to Hearthstone.
 

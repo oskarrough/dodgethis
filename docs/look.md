@@ -1,6 +1,6 @@
 # Look
 
-Home and Tempo set the direction for all of DodgeThis. Judge a new screen against the light on the vase, the view through a courtyard arch and the marks on the paused court. [UI](ui.md) covers what the player can do and how they know it.
+Home and the campaign set the direction for all of DodgeThis. Judge a new screen against the light on the vase, the view through a courtyard arch and the marks on the paused court. [UI](ui.md) covers what the player can do and how they know it.
 
 ## Direction
 

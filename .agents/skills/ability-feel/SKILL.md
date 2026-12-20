@@ -33,7 +33,7 @@ It boots a fresh Overthrow match, clears the field, stands a target and an ally 
 - Reload to see edits: the dev server does not live-reload, and `cast` opens a fresh page each run, so it always sees your latest code. In a git worktree, `cast` and `shot` start a dev server of that worktree's own, so they render your code.
 - With `--clip` each step also gets `sheet-<n>-<step>.jpg`, 18 frames tiled, so you can see the clip without watching it.
 - Needs a prerequisite state (a pocketed shot for Toss's return, a live Bank for Swap)? Stage it through `dt.game.moba.sim` in a one-off page; `cast` does not set it up. It also cannot show online guests: check a guest's data shapes by reading the snapshot your view consumes.
-- Publish a clip as the brief says, usually a folder of your own under `pages/`, never storage paths.
+- Attach the clip directly in the thread. Publish a review page only when Oskar wants a page to keep or share.
 
 ## Where the pieces are
 
@@ -54,7 +54,7 @@ It boots a fresh Overthrow match, clears the field, stands a target and an ally 
 
 ## Integrated checks
 
-A full run looks like `bun run cast kappa --steps basic,slot1,slot1:miss,slot2,slot3 --clip --size 960x540 --out pages/feel-kappa/integrated --budget 300`. The shared runner counts heal facts by `source`, preserves amount/status/contact details and allows resolved target selection to differ from the cursor. It does not stage support damage, an incoming catch, a dead cutout or a crowded fight; the existing proof-folder scripts show those specific setups.
+A full run looks like `bun run cast kappa --steps basic,slot1,slot1:miss,slot2,slot3 --clip --size 960x540 --budget 300`. The shared runner counts heal facts by `source`, preserves amount/status/contact details and allows resolved target selection to differ from the cursor. It does not stage support damage, an incoming catch, a dead cutout or a crowded fight; the existing proof-folder scripts show those specific setups.
 
 `bun pages/cast-feel/capture.js` stages one four-against-four encounter using the same capture and in-page stepping helpers. Undine uses real pointer and Q/W events, seven ordinary hard bots act around her. It asserts both local casts and at least four casting heroes, then writes the clip and facts. This is a staged fight without HUD, not a match outcome or hardware benchmark. Do not run it for routine edits.
 

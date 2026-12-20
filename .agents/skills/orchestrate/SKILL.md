@@ -1,38 +1,24 @@
 ---
 name: orchestrate
-description: Run several agent threads on dodgethis at once as their coordinator, briefing, steering and judging. Use when a job is bigger than one thread (several maps, a look pass, a set of tools), or when Oskar says go and leaves you in charge.
+description: Coordinate several DodgeThis threads when a job spans areas or Oskar leaves you in charge.
 ---
 
 # Orchestrate
 
-The coordinator holds the goal and the bar; builders hold the code.
-
-## Who does what
-
-- **A standing builder per area.** One thread that keeps the code in its head beats a fresh thread per task: it learns the map code once and then builds three maps, structures, lights and units. Send follow-ups with `bb thread tell` to that thread. Start fresh threads for one-off paintings and standalone tools.
-- **Pick the model for the job.** Fable for art and visual design, Opus for building features and tools, Sonnet only for mechanical work; the images themselves still come from a Codex thread (art skill).
-- **Painting is a service.** Code threads ask a painter thread by message for an image with an exact path and spec, then wait. Never ask a thread that can't make images to make one.
-- **The coordinator doesn't dig.** Hunting through code for where a thing lives is a worker's job, even a small one: hand it to a cheap model with the leads you have, and stay free to talk with Oskar.
-- **Bring Oskar ideas, unasked.** Between his messages, look at the game the way a new player would (screens, a headless run, the workers' proof pages) and come back with what's weakest and your pick for it. Most of what he asks for, you could have proposed first.
-
-- **Spread across machines.** office-linux has the GPU and Oskar's dev server: browser, shot and clip jobs go there. Headless jobs (simulate, docs, logic, tuning) go to hetzner (`bb thread spawn --machine hetzner --new-environment worktree`); it is slower, which shows up slowness that a fast box hides.
+While Oskar playtests, name one [live editor](../../../AGENTS.md#coordinating). Keep immediate tweaks with that editor.
 
 ## The brief
 
-While Oskar playtests, follow Live iteration in `AGENTS.md` instead of the proof workflow below. Brief: “[Outcome]. You own [files]. Pass when [observable result]. [Name] integrates [shared boundaries].”
+Give each outcome one owner. Split work only when files are disjoint and neither outcome depends on unlanded edits. Otherwise keep it together or wait. Send corrections to the same builder.
 
-Otherwise, name the player’s goal, skill, owned files, off-limits files and their owners, fast check and how to report. For a visual proof, include the target image and ask for the shot path.
+“[Outcome for the player]. You own [files]. Pass when [observable result]. [Name] integrates.”
 
-## Steering
+Name the skill, visual target where relevant and cheapest [check](../../../docs/verify.md). Live builders use static checks only. Use the machine serving Oskar's playtest for live work. Compare timings on the same machine.
 
-- Steer the first step or two hard, with numbered notes, each a look fact ("the haze swallows the cliff"), not a code instruction. Then let go: "send a compare every two steps", "go to the end".
-- Judge with `bun run shot <map> --compare <target> --gray`: one picture, one look.
-- When a builder reports a bug in a file you own, fix it at once and tell them; when a builder needs a shared file, hand it over by name for one job.
+## Handoff
 
-## Serving and review links
+1. Start parallel writers with Arbe `checkout: "own"` on the editor's runner in the same jj repository. Each stays in its assigned workspace.
+2. When ready, the builder runs `jj st`, sends the snapshot commit ID and paths, then pauses until the editor confirms pickup.
+3. The editor checks the diff against pending edits for overlap, resolves conflicts with the owner and brings only ready paths into shared `main` locally. Verify the combined result and play through any changed route before sharing it.
 
-Workers hand Oskar a link, never a path: `bun run dev:agent --lan <pagepath>` serves a page on the tailnet and fails if it or its media is missing, and `bun run review` (`--pair`, `--body`, `--update <slug>`) pins a proof and prints its checked tailnet link while that server runs.
-
-## Keep the thread
-
-Long sessions drift. Keep the plan and every next step in GitHub issues, labelled per project, and close them in commit messages. Report to Oskar per real beat with one before-and-after image; a decision he must make becomes an issue assigned to him (AGENTS.md, Coordinating).
+The coordinator owns `AGENTS.md` and arranges [independent review](../../../AGENTS.md#coordinating) when needed. Follow [Proving](../../../AGENTS.md#proving) for screenshots, clips and pages. Give `pages/items.json` one owner.

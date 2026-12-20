@@ -12,15 +12,10 @@ A small, toy-like hero brawler that grew out of dodgeball, set in the world over
 
 ## Now
 
-- Find the game's name ([world.md](world.md), #25).
 - Flagfall: Dunk (knock heroes into the sea) and lanes that meet.
 - Dungeon ([dungeon.md](dungeon.md)): Altamesa's seven encounters for one to five heroes, solo or with friends and optional bots; next, what the dial scales and what remembers you. Proved fun (Oskar, 2026-10-20: "visual impact made all the difference").
 - Abilities, heroes and units are declared data ([schema design](../pages/schema-design/)): every tune number has a unit, effects, areas, ground fields, shots and triggers are declarations, the Tuner pins any value (`?knobs=`). New abilities are data first, as Lob and Rally ring are.
 - Make the agent harness faster: feature map, [verify.md](verify.md), ast-grep.
-
-### Waiting on Oskar
-
-GitHub issues assigned to Oskar (AGENTS.md, Coordinating).
 
 ### Agent todo
 
