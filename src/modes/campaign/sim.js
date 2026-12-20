@@ -1346,9 +1346,14 @@ export function createSimulation(
 			return
 		}
 		if (hit.target !== undefined) touchBell(ball, hit.target)
+		// How hard it struck, for the ear only: speed along the normal, before the rebound.
+		const speed = -Math.min(0, ball.vx * normal.x + ball.vy * normal.y + ball.vz * normal.z)
 		Object.assign(ball, along(point, normal, T.ballRadius + 1e-5))
+		if (normal.y !== 1 && normal.y !== -1 && hit.target === undefined && speed > 2)
+			fact('wall', { ball: ball.id, ...point, speed })
 		if (normal.y === 1) {
-			if (Math.abs(ball.vy) > 1.2) fact('bounce', { ball: ball.id, ...point, hard: !ball.bounced })
+			if (Math.abs(ball.vy) > 1.2)
+				fact('bounce', { ball: ball.id, ...point, hard: !ball.bounced, speed })
 			ball.vy = Math.abs(ball.vy) * T.bounce
 			ball.vx *= 0.75
 			ball.vz *= 0.75

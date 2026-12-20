@@ -1,4 +1,5 @@
 import { blip, noise, onBus, playSample, sfx } from '../../core/audio.js'
+import T from './tune.js'
 
 // The court's sounds come from the shipped library: the twins' own breaking glaze for a shattered jar,
 // a wooden knock for a catch, the throw from the lane. Facts in, sounds out.
@@ -13,6 +14,56 @@ const POP = kept('warden.espejo.arrival--glass-light-003')
 const CATCH = kept('loose.hit--impact-wood-medium-001')
 const THROW = kept('loose.shot--game-player-hit-throw-002')
 const SPIT = kept('loose.hit--impact-wood-light-002')
+const BELL = kept('ball-hit--impact-bell-heavy-004')
+
+// How hard a blow was, 0 to 1, from the speed along the surface normal (a throw is 26).
+const force = (speed = 12) => Math.max(0, Math.min(1, speed / 24))
+
+// Paving: a dry flat tick and a short stone thud. The first landing tells the most; the
+// small bounces after it thin out and sink, so a rolling ball never machine-guns.
+// A wall is wood-mid and hollow, with no floor thump under it.
+// Where a blow lands for this listener: real 3D distance (ears at the eye), pan from the facing, and
+// a gain that falls to true silence at BALL_REACH metres. Null when it is too far to hear.
+const BALL_REACH = 36
+function heard(fact, listener) {
+	if (!listener || fact.x === undefined) return { pan: 0, gain: 1 }
+	const dx = fact.x - listener.x
+	const dy = (fact.y ?? 0) - ((listener.y ?? 0) + T.eye)
+	const dz = fact.z - listener.z
+	const distance = Math.hypot(dx, dy, dz)
+	const gain = (1 - Math.min(1, distance / BALL_REACH)) ** 2
+	if (gain < 0.003) return null
+	const right = dx * Math.cos(listener.yaw ?? 0) - dz * Math.sin(listener.yaw ?? 0)
+	return { pan: Math.max(-0.9, Math.min(0.9, (1.15 * right) / Math.max(distance, 1))), gain }
+}
+
+function contact(kind, fact, last, listener) {
+	const f = force(fact.speed)
+	const now = performance.now()
+	const gap = now - last.at
+	last.at = now
+	const spatial = heard(fact, listener)
+	if (!spatial) return
+	if (kind === 'bounce') {
+		if (fact.hard) {
+			playSample(SPIT, { spatial, gain: 0.35 + 0.4 * f, rate: 2.3, rateJitter: 0.04 })
+			// The same low blip sfx.thud makes, placed in the world.
+			blip({
+				spatial,
+				freq: Math.max(70, Math.min(140, 140 - (4 + 3 * f) * 4)),
+				type: 'triangle',
+				dur: 0.07,
+				gain: (0.05 + 0.07 * Math.min(1, (4 + 3 * f) / 12)) * (0.5 + 0.7 * f),
+			})
+		} else if (fact.speed >= 3.5 && gap > 140) {
+			playSample(SPIT, { spatial, gain: 0.1 + 0.2 * f, rate: 2.7, rateJitter: 0.05 })
+		}
+		return
+	}
+	if (gap < 90) return
+	playSample(CATCH, { spatial, gain: 0.3 + 0.5 * f, rate: 0.7 + 0.25 * f, rateJitter: 0.05 })
+	noise({ spatial, from: 900, to: 380, dur: 0.05, gain: 0.05 + 0.09 * f, q: 0.7 })
+}
 
 // Air through a small mouth: a rising gulp, a wet burst and a hollow skin under tension.
 function puffer(kind, spatial, pitch) {
@@ -109,9 +160,68 @@ function creatureCue(kind, listener, source) {
 	} else playSample(SPIT, { spatial, gain: 0.68, rate: pitch, rateJitter: 0.025 })
 }
 
+// A shot you cannot see, on course for you, gets one short air whistle from its side: a thin
+// band sweeping down as it passes. Straight-line closest approach on the flat plane, the arc
+// only for height. Once per ball, outside a ~55 degree half-view, 0.35 to 1 second of
+// movement-time out. Called each live step, so pause, slow motion and replay need nothing more.
+const WHISTLE_FROM = 1
+const WHISTLE_TO = 0.35
+const SEEN = Math.cos((55 * Math.PI) / 180)
+function whistle(ball, player) {
+	const dx = ball.x - player.x
+	const dz = ball.z - player.z
+	const flat = ball.vx * ball.vx + ball.vz * ball.vz
+	if (flat < 1e-6 || dx * ball.vx + dz * ball.vz >= 0) return false
+	const t = -(dx * ball.vx + dz * ball.vz) / flat
+	if (t > WHISTLE_FROM || t < WHISTLE_TO) return false
+	const px = dx + ball.vx * t
+	const pz = dz + ball.vz * t
+	if (Math.hypot(px, pz) > T.radius + T.ballRadius + 0.3) return false
+	const y = ball.y + ball.vy * t - 0.5 * ball.gravity * t * t
+	if (y < player.y - 0.1 || y > player.y + T.height + 0.1) return false
+	const distance = Math.hypot(dx, dz) || 1
+	const forward = (-dx * Math.sin(player.yaw) - dz * Math.cos(player.yaw)) / distance
+	if (forward > SEEN) return false
+	const right = (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / distance
+	const pitch = forward < 0 ? 0.75 : 1
+	const spatial = { pan: Math.max(-0.9, Math.min(0.9, 1.15 * right)), gain: 1 }
+	onBus('world', () => {
+		noise({
+			spatial,
+			from: 2600 * pitch,
+			to: 900 * pitch,
+			attack: 0.04,
+			dur: 0.3,
+			gain: 0.2,
+			q: 2.2,
+		})
+		blip({ spatial, freq: 1500 * pitch, slideTo: 620 * pitch, dur: 0.24, gain: 0.05 })
+	})
+	return true
+}
+
 export function createSounds() {
 	let n = 0
+	const last = { at: 0 }
+	let warned = new WeakSet()
+	let warnedAt = -1
 	return {
+		// Live play only. One whistle per ball and at most one per half second.
+		warn(sim) {
+			// Time running backwards means a retry or a checkpoint rewind: forget the old attempt.
+			if (sim.t < warnedAt) {
+				warnedAt = -1
+				warned = new WeakSet()
+			}
+			if (sim.over || sim.t - warnedAt < 0.5) return
+			for (const ball of sim.balls) {
+				if (ball.owner !== 'jar' || ball.bounced || ball.gone || warned.has(ball)) continue
+				if (!whistle(ball, sim.player)) continue
+				warned.add(ball)
+				warnedAt = sim.t
+				return
+			}
+		},
 		// Drop the bright court sounds on a knock. Low, sinking notes under the fall,
 		// then the little hollow tap of the ball is the first thing back in focus.
 		impact() {
@@ -160,7 +270,7 @@ export function createSounds() {
 				playSample(CATCH, { gain: 0.9, rateJitter: 0.05 })
 			} else if (kind === 'throw') playSample(THROW, { gain: 0.8, rateJitter: 0.06 })
 			else if (kind === 'knock') sfx.hit()
-			else if (kind === 'bounce' && fact.hard) sfx.thud(null, 4, 0.6)
+			else if (kind === 'bounce' || kind === 'wall') contact(kind, fact, last, listener)
 			else if (kind === 'won') sfx.win()
 			else if (kind === 'lost') sfx.fall()
 			else if (kind === 'grab') sfx.whoosh(null, 0.32)
@@ -169,6 +279,8 @@ export function createSounds() {
 			else if (kind === 'socket') playSample(POP, { gain: 0.6, rate: 1.4 })
 			else if (kind === 'strike') {
 				const pitch = fact.on ? 1 : 0.75
+				// A struck bell is the one real bronze here: the library bell, a step lower when it goes off.
+				playSample(BELL, { gain: 0.8, rate: pitch })
 				blip({ freq: 880 * pitch, slideTo: 860 * pitch, dur: 0.45, gain: 0.16 })
 				blip({ freq: 1320 * pitch, slideTo: 1300 * pitch, dur: 0.3, gain: 0.08 })
 			} else if (kind === 'plate') {

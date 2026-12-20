@@ -794,7 +794,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					// A replay puts the listener at the player, not the chase camera.
 					const recorded = phase === 'replay' ? timeline.at(fact.t) : null
 					const listener = recorded
-						? { x: recorded.p[0], z: recorded.p[2], yaw: recorded.p[3] }
+						? { x: recorded.p[0], y: recorded.p[1], z: recorded.p[2], yaw: recorded.p[3] }
 						: sim.player
 					let source = fact.x === undefined ? undefined : { x: fact.x, z: fact.z }
 					if (fact.kind === 'windup' || fact.kind === 'spit') {
@@ -899,6 +899,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					return
 				}
 				tellFactsUpTo(sim.t)
+				if (!sim.over && !range) sounds.warn(sim)
 				return sim.over
 			}
 
