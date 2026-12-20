@@ -27,9 +27,8 @@
 		"seed": 146,
 		"spawn": { "x": -6, "z": 3.75 },
 		"jars": [
-			{ "preset": "small", "x": -6, "z": -1.65, "fireAt": 0.42 },
-			{ "preset": "big", "x": -10.25, "z": -1.25, "fireAt": 1.22 },
-			{ "preset": "tall", "x": -1.75, "z": -1.25, "fireAt": 1.88 }
+			{ "preset": "small", "x": -7.8, "z": -3.55, "fireAt": 0.32 },
+			{ "preset": "small", "x": -2.35, "z": -1.6, "fireAt": 0.91 }
 		],
 		"boxes": [
 			{ "id": "north", "x": -6, "z": -5.5, "halfX": 7.75, "halfZ": 0.25, "height": 3.2 },
@@ -37,15 +36,6 @@
 			{ "id": "east", "x": 1.5, "z": -1.25, "halfX": 0.25, "halfZ": 4, "height": 3.2 },
 			{ "id": "left", "x": -11.5, "z": -4, "halfX": 1.75, "halfZ": 1.25, "height": 3.2 },
 			{ "id": "right", "x": -0.5, "z": -4, "halfX": 1.75, "halfZ": 1.25, "height": 3.2 },
-			{
-				"id": "basin",
-				"x": -6,
-				"z": -0.3,
-				"halfX": 1.65,
-				"halfZ": 0.2,
-				"height": 1.28,
-				"finish": "celadon"
-			},
 			{ "id": "entry-1", "x": -10.75, "z": 2.5, "halfX": 2.5, "halfZ": 0.25, "height": 2.2 },
 			{ "id": "entry-2", "x": -1.25, "z": 2.5, "halfX": 2.5, "halfZ": 0.25, "height": 2.2 },
 			{ "id": "entry-3", "x": -9.75, "z": 3.75, "halfX": 0.25, "halfZ": 1, "height": 3.2 },
@@ -56,9 +46,12 @@
 	{
 		"title": "4",
 		"seed": 51,
-		"spawn": { "x": -10.5, "z": 4.25 },
-		"snappers": [{ "preset": "snapper", "x": -8.25, "z": -1.75 }],
-		"jars": [{ "preset": "big", "x": -10.5, "z": -3, "fireAt": 0.1 }],
+		"spawn": { "x": -10.5, "z": 4.6 },
+		"snappers": [
+			{ "preset": "snapper", "x": -10.5, "z": 0.1 },
+			{ "preset": "snapper", "x": -0.75, "z": -2.25 }
+		],
+		"jars": [],
 		"boxes": [
 			{ "id": "north", "x": -5.5, "z": -5.75, "halfX": 9, "halfZ": 0.25, "height": 3.6 },
 			{ "id": "west", "x": -14.25, "z": 0, "halfX": 0.25, "halfZ": 5.5, "height": 3.6 },
@@ -69,21 +62,11 @@
 		],
 		"zones": [
 			{
-				"x": 0.25,
-				"z": -3.75,
-				"r": 1.5,
-				"preset": "tall",
-				"firstAt": 0.5,
-				"interval": 1,
-				"count": 1,
-				"waitForDefeat": false
-			},
-			{
-				"x": -4.5,
+				"x": 1.25,
 				"z": -0.75,
 				"r": 1.5,
-				"preset": "small",
-				"firstAt": 2.1,
+				"preset": "snapper",
+				"firstAt": 0.85,
 				"interval": 1,
 				"count": 1,
 				"waitForDefeat": false
@@ -114,7 +97,11 @@
 		"title": "6",
 		"seed": 96,
 		"spawn": { "x": 27.5, "z": -12.75 },
-		"jars": [{ "preset": "tall", "x": 27.5, "z": -20, "fireAt": 0.2 }],
+		"jars": [
+			{ "preset": "tall", "x": 27.5, "z": -19.35, "fireAt": 0.2 },
+			{ "preset": "small", "x": 27.5, "z": -21.55, "fireAt": 0.87 },
+			{ "preset": "big", "x": 32.75, "z": -18.6, "fireAt": 1.48 }
+		],
 		"boxes": [
 			{ "id": "north", "x": 28.5, "z": -24.25, "halfX": 7, "halfZ": 0.25, "height": 3.6 },
 			{ "id": "south", "x": 28.5, "z": -7.75, "halfX": 7, "halfZ": 0.25, "height": 3.6 },
@@ -127,26 +114,15 @@
 		],
 		"zones": [
 			{
-				"x": 33,
-				"z": -21.25,
-				"r": 1.75,
-				"preset": "big",
-				"firstAt": 0.5,
+				"x": 23.75,
+				"z": -22.25,
+				"r": 1.5,
+				"preset": "small",
+				"firstAt": 1.52,
 				"shotDelay": 0.65,
 				"interval": 1,
 				"count": 1,
 				"waitForDefeat": false
-			},
-			{
-				"x": 27.5,
-				"z": -10,
-				"r": 1.5,
-				"preset": "small",
-				"firstAt": 1.5,
-				"shotDelay": 0.65,
-				"interval": 3.5,
-				"count": 2,
-				"waitForDefeat": true
 			}
 		]
 	},
