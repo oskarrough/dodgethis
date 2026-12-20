@@ -242,7 +242,7 @@ Paths are under `src/modes/moba/` unless they start with `src/`. `tune.js` means
 - Sticker names over heroes and in the room panel: `online/names.js` `playerName`; online `index.js` `showNames`; moba `index.js` `names`; `health-bars.js`
 - Refresh mid-match gets the same seat back: `names.js` `seatKey`; `online-session.js` `onPeerJoin` (`left`, `prefer`); moba `seatLate`; online `tune.js` `room.rejoinFor`
 - Stale build gets "New version, reload": `net.js` `BUILD`, `staleBuild`; `vite.config.js` `define`; `online-ui.js` `stale`; dev fake `/CODE?build=old`
-- Link previews (og tags, key art `public/og.jpg`) and the room's own preview title: `index.html`; `worker/index.js` `roomPage`
+- Link previews (og tags, key art `public/og-home-vase-and-ball.jpg`, cropped from `public/splash/impact.webp`) and the room's own preview title: `index.html`; `worker/index.js` `roomPage`
 - Result card Copy link (a line of the match plus the address bar's link, the room's when shared): moba `menu.js` `share`
 - A dungeon run's result page (a quiet beat on the last fall, then the Warden marks, the run's time, your level, the party's deaths and your talent build; Retry after a fall, or Play again after a win, starts the same party and difficulty afresh, Leave goes home): moba `run-result.js`, `run-result.css`, `menu.js` `result`; `tune.hud.runEnding`
 - Transport (peer link, envelopes): `src/online/net.js` `Net`, `plainJoinData`; `src/online/link.js` `createLink`

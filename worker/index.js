@@ -22,13 +22,17 @@ function roomPage(page, url, code) {
 		'og:title': `Join my DodgeThis game · ${code.toUpperCase()}`,
 		'og:description': 'Tap to join. No install; it plays in the browser.',
 		'og:url': url.href,
-		'og:image': new URL('/og.jpg', url).href,
+		'og:image': new URL('/og-home-vase-and-ball.jpg', url).href,
 	}
 	const rewriter = new HTMLRewriter()
 	for (const [property, value] of Object.entries(content))
 		rewriter.on(`meta[property="${property}"]`, {
 			element: (meta) => meta.setAttribute('content', value),
 		})
+	// The plain description tag is what search results and some previews read.
+	rewriter.on('meta[name="description"]', {
+		element: (meta) => meta.setAttribute('content', content['og:description']),
+	})
 	return rewriter.transform(page)
 }
 

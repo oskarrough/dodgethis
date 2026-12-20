@@ -8,7 +8,7 @@ Oskar, 2026-10-10: "the game is fast, snappy and fun and rewards mechanics ala s
 
 And: "the game feels alive, in sackboy the menu IS the game. i love that."
 
-A small, toy-like hero brawler that grew out of dodgeball, set in the world over the fence ([world.md](world.md)). It's played solo against bots for weeks, then with friends, and then put out in public.
+Under Other games, a small, toy-like hero brawler that grew out of dodgeball, set in the world over the fence ([world.md](world.md)). It's played solo against bots for weeks, then with friends, and then put out in public.
 
 ## Now
 
