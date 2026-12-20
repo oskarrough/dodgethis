@@ -55,11 +55,11 @@ function orchard([north, south, west, east, hurdle, near, far], { wall, on }) {
 	wall(west, ivory)
 	wall(east, ochre)
 
-	// Leave the notch northwest of the two trees open to the distant gate.
+	// Leave the notch northwest of the two trees open to the distant gate (and clear of the World stair).
 	on([north], ({ block, vault, dome, tree }) => {
 		block(ochre, -8.67, 10.96, 4.95, 3.2, -0.25, 2.37)
-		tree(-10.22, 11, 2.37, 0.48)
-		tree(-8.57, 10.4, 2.37, 0.82)
+		tree(-7.68, 11.94, 2.37, 0.48)
+		tree(-7.45, 10.48, 2.37, 0.82)
 		block(red, -3.72, 10.66, 5.04, 3.84, -0.25, 3.4)
 		vault(ivory, -3.67, 10.43, 4.24, 2.52, 3.34, 7, 1.46, 5, { rise: 1.34, flare: 0.23 })
 		dome(ochre, -3.67, 10.43, 6.94, 1.25)
