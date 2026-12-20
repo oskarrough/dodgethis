@@ -220,22 +220,26 @@ export function createMatchMenu({
 			subtitle: sim.dungeon ? '' : won ? 'Enemy core destroyed' : 'Your core fell',
 			actions: solo
 				? [
-						{ label: 'Try again', key: 'KeyR', keyLabel: 'R', onSelect: runAgain },
+						{
+							label: won ? 'Play again' : 'Retry',
+							result: true,
+							key: 'KeyR',
+							keyLabel: 'R',
+							onSelect: runAgain,
+						},
 						{ label: 'Leave', onSelect: quit },
 					]
 				: app.session.shared
 					? [
 							{
-								label: app.session.authoritative
-									? 'Return to lobby'
-									: 'Room menu · waiting for host',
+								label: app.session.authoritative ? 'Back to lobby' : 'Room menu · waiting for host',
 								onSelect: leave,
 							},
 							share,
 						]
 					: [
-							{ label: 'Again', key: 'KeyR', keyLabel: 'R', onSelect: restart },
-							{ label: 'Return to lobby', onSelect: leave },
+							{ label: 'Play again', result: true, key: 'KeyR', keyLabel: 'R', onSelect: restart },
+							{ label: 'Back to lobby', onSelect: leave },
 							share,
 						],
 		})

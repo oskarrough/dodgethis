@@ -92,7 +92,7 @@ export function mobaReplay(app) {
 					subtitle: 'Esc / menu · resume',
 					actions: [
 						{ label: 'Resume', onSelect: resume },
-						{ label: 'Again', onSelect: restart },
+						{ label: 'Watch again', onSelect: restart },
 						{ label: 'Modes', onSelect: () => app.modes.start('home') },
 					],
 				})
@@ -178,7 +178,7 @@ export function mobaReplay(app) {
 								: `Partial match · ${replay.result.reason}`
 							: 'This build does not reproduce the recording',
 						actions: [
-							{ label: 'Again', onSelect: restart },
+							{ label: 'Watch again', result: true, onSelect: restart },
 							{ label: 'Modes', onSelect: () => app.modes.start('home') },
 						],
 					})

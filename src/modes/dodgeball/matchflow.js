@@ -335,7 +335,11 @@ export function createMatchFlow({
 				? { label: 'Replay round', onSelect: restartRound }
 				: over
 					? {
-							label: 'Rematch',
+							label: 'Play again',
+							result: true,
+							// R is this verdict's own key; the others keep Enter.
+							key: 'KeyR',
+							keyLabel: 'R',
 							onSelect: () =>
 								transition('ROUND 1 · AGAIN', () =>
 									startMatch(match.enemies, { ...match, roster: participants, localParticipantId }),

@@ -1,6 +1,5 @@
 import { tune } from './tune.js'
 import { overthrowLayout } from './maps/overthrow/overthrow-layout.js'
-export { mapLayout } from './maps/all-maps.js'
 export { flagfallLayoutTune } from './maps/flagfall/flagfall-layout.js'
 
 const m = tune.map

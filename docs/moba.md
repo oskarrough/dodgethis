@@ -35,7 +35,7 @@ The boundary can enter the view near a base: the lens never zooms in just to hid
  Esc/B    tiles shake        back to splash             swallowed            pause
  shot     splash ──0.7 s──▶ lobby ──────0.6 s─────────▶ apex ──0.8 s fade──▶ gone
             ▲                  │ ▲                                            │
-            └──────Esc/B───────┘ └──── pause ▸ Leave, result ▸ Return to lobby ┘
+            └──────Esc/B───────┘ └──── pause ▸ Leave, result ▸ Back to lobby ┘
 ```
 
 From [Other games](../src/home/other-games.js), choose a map to enter the [lobby](#lobby) before a match. The crane and descent between lobby and match are one camera move, not a screen, and take no input. Each screen gives Enter one meaning. `?mode=moba&play&hero=kappa&bots=hard` skips the front end and cuts straight into the match. `src/modes/moba/front/` owns the backdrop, descent and numbers sheet; [portal-lobby.js](../src/modes/moba/portal-lobby.js) owns the lobby. The in-game look is [look.md](look.md).
