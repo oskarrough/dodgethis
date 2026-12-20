@@ -4,7 +4,9 @@ import { tune } from '../modes/moba/front/tune.js'
 import { tuneUnitResolver } from '../modes/moba/front/tune-units.js'
 import { playUse } from '../modes/moba/front/sounds.js'
 import { currentLevel, heltborgLevel } from '../modes/campaign/progress.js'
-import { applyTiles, tileControls } from './tiles.js'
+import { applyTiles } from './tiles.js'
+import { tileControls } from './controls.js'
+import { SECTIONS, addStyle } from '../../studio/nav.js'
 import './home.css'
 
 function homeHtml() {
@@ -14,14 +16,15 @@ function homeHtml() {
 	})
 	return `<div class="front-start front-modes">
 		<ol aria-label="Levels">${entries.join('')}</ol>
-		<div class="front-tools">
-			<button data-destination="">Freeplay</button>
-			<button data-destination="editor">Editor</button>
-		</div>
 	</div>
 	<div class="front-aside">
 		<button class="front-other" data-switch>Other games</button>
-		<button class="front-studio" data-destination="studio">Studio</button>
+		<div class="front-studio-wrap">
+			<button class="front-studio" aria-haspopup="true" aria-expanded="false">Studio</button>
+			<nav class="studio-nav front-choose" aria-label="Studio" hidden>
+				<div class="studio-nav-menu">${SECTIONS.map(([, name, href]) => `<a class="studio-nav-item" href="${href.replace(/&/g, '&amp;')}">${name}</a>`).join('')}</div>
+			</nav>
+		</div>
 	</div>`
 }
 
@@ -262,6 +265,56 @@ export function homeMenu(
 				el.append(music)
 			} else music = createMusicToggle(el)
 			const buttons = [...chrome.querySelectorAll('button')]
+			// Studio opens a paper list of its six sections. Each is a plain link, so the tools load
+			// as their own pages and Units opens as a fresh boot, with no game fetched to show it.
+			const studioButton = chrome.querySelector('.front-studio')
+			const chooser = chrome.querySelector('.front-choose')
+			if (chooser) addStyle()
+			const choices = chooser ? [...chooser.querySelectorAll('a')] : []
+			let choosing = -1
+			const setChoice = (i) => {
+				choosing = (i + choices.length) % choices.length
+				choices[choosing].focus({ preventScroll: true })
+			}
+			const closeChooser = (refocus) => {
+				if (!chooser || chooser.hidden) return
+				chooser.hidden = true
+				studioButton.ariaExpanded = 'false'
+				choosing = -1
+				if (refocus) studioButton.focus({ preventScroll: true })
+			}
+			const openChooser = () => {
+				chooser.hidden = false
+				studioButton.ariaExpanded = 'true'
+				setChoice(0)
+			}
+			const chooserOpen = () => !!chooser && !chooser.hidden
+			if (chooser) {
+				window.addEventListener(
+					'pointerdown',
+					(event) => {
+						if (chooserOpen() && !event.target.closest?.('.front-studio-wrap')) closeChooser(false)
+					},
+					{ capture: true, signal: run.signal },
+				)
+				// Open, the list owns the keys: they never reach the level buttons.
+				window.addEventListener(
+					'keydown',
+					(event) => {
+						if (!chooserOpen() || event.ctrlKey || event.altKey || event.metaKey) return
+						const down = ['ArrowDown', 'ArrowRight'].includes(event.code)
+						const up = ['ArrowUp', 'ArrowLeft'].includes(event.code)
+						if (event.code === 'Escape') closeChooser(true)
+						else if (event.code === 'Tab') setChoice(choosing + (event.shiftKey ? -1 : 1))
+						else if (down || up) setChoice(choosing + (down ? 1 : -1))
+						else if (event.code === 'Enter' || event.code === 'Space') choices[choosing].click()
+						else return
+						event.preventDefault()
+						event.stopImmediatePropagation()
+					},
+					{ capture: true, signal: run.signal },
+				)
+			}
 			const notice = el.querySelector('.front-notice')
 			const brief = el.querySelector('.front-brief')
 			// Only map cards carry a brief.
@@ -392,6 +445,11 @@ export function homeMenu(
 			async function activate(index) {
 				if (leaving) return
 				if (buttons[index].hasAttribute('data-switch')) return switchPage()
+				if (buttons[index] === studioButton) {
+					if (chooserOpen()) closeChooser(true)
+					else openChooser()
+					return
+				}
 				const { mode, destination, map: mapId } = buttons[index].dataset
 				leaving = true
 				el.ariaBusy = 'true'
@@ -499,11 +557,9 @@ export function homeMenu(
 			// never on entry or while it stays there.
 			const levels = [...el.querySelectorAll('.front-start ol button')]
 			const noteOf = (button) => {
-				const { scale, tools, other } = tune.note
+				const { scale, studio, other } = tune.note
 				if (button.matches('.front-other')) return other
-				if (button.matches('.front-studio')) return tools[2]
-				const tool = [...el.querySelectorAll('.front-tools button')].indexOf(button)
-				if (tool >= 0) return tools[tool % tools.length]
+				if (button.matches('.front-studio')) return studio
 				const rung = levels.indexOf(button) + 1
 				return scale[rung % scale.length] + 12 * Math.floor(rung / scale.length)
 			}
@@ -533,7 +589,7 @@ export function homeMenu(
 			}
 			if (!others) {
 				// A pointer that left a control and came back strikes its note again; entering never
-				// fires from inside, and the note itself waits for a real move (tiles.js, `hear`).
+				// fires from inside, and the note itself waits for a real move.
 				el.addEventListener(
 					'pointerenter',
 					(event) => {
@@ -588,7 +644,16 @@ export function homeMenu(
 				},
 				{ signal: run.signal },
 			)
-			run.system('input', () => controls.pad(app.input.consumeMenuInput(), app.input.pad()))
+			let padBack = false
+			run.system('input', () => {
+				const input = app.input.consumeMenuInput()
+				if (!chooserOpen()) return controls.pad(input, app.input.pad())
+				const held = !!app.input.pad()?.buttons[1]
+				if (held && !padBack) closeChooser(true)
+				else if (input.move) setChoice(choosing + input.move)
+				else if (input.confirm) choices[choosing].click()
+				padBack = held
+			})
 			run.debug.expose({
 				screen: 'splash',
 				front: {

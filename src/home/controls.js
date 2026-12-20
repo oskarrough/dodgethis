@@ -1,5 +1,7 @@
+import { playUse } from '../modes/moba/front/sounds.js'
+
 // One cursor and rising-edge pad back. Tab navigates; it never confirms.
-export function createControls({ focus, activate, back, device, count, initialBackHeld = false }) {
+function createControls({ focus, activate, back, device, count, initialBackHeld = false }) {
 	let index = 0
 	let backHeld = initialBackHeld
 	const move = (delta) => {
@@ -48,4 +50,50 @@ export function createControls({ focus, activate, back, device, count, initialBa
 			if (confirm) activate(index)
 		},
 	}
+}
+
+// A single selection follows the pointer, keyboard focus or controller, without a cue on entry.
+// `move(index, entry)` takes over the cursor's sound; it hears every point, the first as `entry`.
+export function tileControls(
+	app,
+	run,
+	buttons,
+	{ focus, activate, back, move, device = () => {} },
+) {
+	let focused = -1
+	const controls = createControls({
+		count: buttons.length,
+		initialBackHeld: !!app.input.pad()?.buttons[1],
+		focus(index) {
+			focus?.(index)
+			buttons.forEach((button, i) => button.classList.toggle('selected', i === index))
+			if (move) move(index, focused < 0)
+			else if (focused !== index && focused >= 0) playUse(app.audio, 'splash.move')
+			focused = index
+			if (document.activeElement !== buttons[index]) buttons[index].focus({ preventScroll: true })
+		},
+		activate,
+		back,
+		device,
+	})
+	let pointerMoved = false
+	window.addEventListener('pointermove', () => (pointerMoved = true), { signal: run.signal })
+	buttons.forEach((button, index) => {
+		button.onpointerenter = () => {
+			if (!pointerMoved) return
+			device('mouse')
+			controls.point(index)
+		}
+		button.onpointermove = () => {
+			device('mouse')
+			controls.point(index)
+		}
+		button.onfocus = () => controls.point(index)
+		button.onclick = (event) => {
+			device(event.pointerType === 'touch' ? 'touch' : 'mouse')
+			controls.point(index)
+			activate(index)
+		}
+	})
+	return controls
 }

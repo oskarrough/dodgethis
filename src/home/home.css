@@ -402,6 +402,7 @@
 	display: grid;
 	justify-items: start;
 	gap: 2vh;
+	order: -1;
 }
 .front-home .front-chrome button {
 	pointer-events: auto;
@@ -443,19 +444,8 @@
 	background: center / contain no-repeat
 		url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 68 62'><path fill='none' stroke='%23ffbf46' stroke-width='2.6' stroke-linecap='round' d='M46 7C22 3 4 17 4 34C4 52 24 60 43 54C71 45 68 14 48 9Q32 4 17 15'/></svg>");
 }
-.front-tools {
-	display: flex;
-	gap: min(4vw, 2em);
-	white-space: nowrap;
-}
-.front-tools button {
-	font: 400 clamp(20px, 1.9vw, 30px) / 1 var(--body-font);
-}
 /* Other games and Studio sit quietly in the corner, under the things a player came for. */
 .front-home .front-aside {
-	position: absolute;
-	left: var(--margin);
-	bottom: 4vh;
 	display: flex;
 	gap: min(3vw, 1.6em);
 }
@@ -493,26 +483,21 @@
 		padding: 0;
 		justify-content: flex-end;
 	}
+	.front-home .front-chrome {
+		gap: 2.5vh;
+		padding-bottom: max(3vh, 20px);
+	}
 	.front-home .front-heading {
-		position: absolute;
-		top: 5vh;
-		left: var(--margin);
-		font-size: min(13.5vw, 9vh);
+		font-size: min(17vw, 9vh);
 	}
 	.front-start {
 		justify-items: center;
-		gap: 2vh;
-		margin-bottom: max(10vh, 64px);
 	}
 	.front-start ol {
 		width: min(96vw, 690px);
 		grid-auto-flow: column;
 		grid-template-columns: none;
 		margin: 0;
-	}
-	.front-home .front-aside {
-		left: auto;
-		bottom: 1.4vh;
 	}
 	.front-start li button {
 		font-size: min(5.35vw, 38px);
@@ -531,9 +516,6 @@
 	}
 	.front-start li button {
 		font-size: max(16px, 2.5vw);
-	}
-	.front-home .front-aside {
-		bottom: 1vh;
 	}
 }
 /* The other games keep their map prints and lobby transition. */
@@ -942,5 +924,35 @@
 	.front-bonuses {
 		bottom: 12px;
 		font-size: 14px;
+	}
+}
+
+/* Studio's sections as a paper list above the quiet link. */
+.front-studio-wrap {
+	position: relative;
+}
+.front-choose {
+	position: absolute;
+	left: 0;
+	bottom: calc(100% + 4px);
+	pointer-events: auto;
+	white-space: nowrap;
+}
+.front-choose .studio-nav-menu {
+	position: static;
+}
+@media (max-aspect-ratio: 4/5) {
+	.front-choose {
+		left: auto;
+		right: -0.5em;
+	}
+}
+/* Side by side with the art, the title and the quiet row sit lower; the levels stay put. */
+@media (min-aspect-ratio: 5/4) and (min-height: 511px) {
+	.front-home .front-heading,
+	.front-home .front-aside {
+		position: relative;
+		left: 0;
+		top: 8vh;
 	}
 }
