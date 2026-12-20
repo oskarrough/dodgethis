@@ -7,9 +7,11 @@ export default {
 	// Tagoror, Altamesa's central court, between its four council pillars, looking north into the shade wing.
 	spawn: { x: -6, z: 8 },
 	sun: { x: -0.85, y: 0.4, z: -0.45 }, // where the drawn sun hangs; lower than the light, so you can see it
+	portalRadius: 1.35, // metres from the paving to the centre of a World portal
 	leverReach: 2, // metres from the eye to the handle
 	beckonBeat: 0.6, // real seconds until the fingers curl and the ball or challenger answers
 	challengeReach: 3, // metres beyond a resting creature's own size that it hears a challenge
+	challengeSpace: 2, // metres from each waking creature, enough room to see its first move
 	resetGuard: 0.35, // real seconds before R resets the walk after a winning replay
 	eye: 1.05,
 	look: 0.0022, // radians per pixel of mouse

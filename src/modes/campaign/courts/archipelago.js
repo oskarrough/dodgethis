@@ -8,7 +8,7 @@ import { aqueduct, buildHeltborg, clayWorld, pottersYard } from './architecture.
 import { pigment } from './architecture-view.js'
 import { courtyardTree, courtyardWall } from './courtyard.js'
 import { lowerCourts } from './lower-courts.js'
-import { upperCourts } from './upper-courts.js'
+import { sluiceLookout, sluiceLookoutDevices, upperCourts } from './upper-courts.js'
 import { clayColors, clayPalette } from './light.js'
 import { buildArchRoute } from './arch-route.js'
 
@@ -553,6 +553,13 @@ export function buildArchipelago() {
 			doors: [
 				{ axis: 'z', x: 20, z: 76.5, width: 3.4 },
 				{ axis: 'z', x: 34, z: 70, width: 3.4 },
+				// The lookout's doorway in the south wall (court offset -1.5, +90).
+				{
+					axis: 'x',
+					x: sluiceLookout.x - 1.5,
+					z: sluiceLookout.z + 90,
+					width: sluiceLookout.width,
+				},
 			],
 		},
 		{
@@ -577,6 +584,7 @@ export function buildArchipelago() {
 		},
 	]
 	for (const spec of courtSpecs) islands.push(buildCourtIsland(collision, spec))
+	devices.push(...sluiceLookoutDevices(islands.find((i) => i.level === 6).offset))
 
 	// 5. Bridges and landings (grouped into compact local sun-plates for crisp cast shadows).
 	const bridgeGroups = [
@@ -642,6 +650,17 @@ export function buildArchipelago() {
 		{
 			name: 'bridges-east',
 			build(local) {
+				// The Sluice's lookout, behind its door in the south wall, over the valley and the yard.
+				addLanding(local, collision, {
+					cx: sluiceLookout.x - 1.5,
+					cz: 84,
+					y: 3.6,
+					w: 3.2,
+					d: 3,
+					clay: 'sand',
+					kerb: 'biscuit',
+					open: ['north'],
+				})
 				addBridge(local, collision, { from: [34, 3.6, 70], to: [46.8, 3.6, 70] })
 				addLanding(local, collision, {
 					cx: 49,

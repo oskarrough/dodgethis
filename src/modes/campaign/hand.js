@@ -62,6 +62,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	)
 	arm.add(forearm)
 	const ball = new THREE.Mesh(ballGeometry, ballMaterial)
+	const dropFrom = new THREE.Vector3()
 	sway.add(ball)
 
 	// Two brush cuts along the wrist's path. Only contact gets a crown of short rays.
@@ -130,7 +131,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		const left = beckonEnd - beat
 		owed = Math.max(owed, left > 0.02 ? left : left + beckonPeriod)
 	}
-	function stepBeckon(dt, down, held) {
+	function stepBeckon(dt, down, held, dropAge) {
 		const { clamp, lerp, smoothstep } = THREE.MathUtils
 		const going = down || owed > 0
 		if (lift === 0) {
@@ -154,6 +155,14 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		// Over an orb the long fingers stay nearer the curl and hook less far.
 		pose[9] = lerp(-0.51, -0.3, grip) * k + lerp(0.85, 0.6, grip) * pull(beat) * hook
 		pose[10] = lerp(-0.47, -0.28, grip) * k + lerp(0.77, 0.55, grip) * pull(beat - 0.055) * hook
+		if (dropAge != null) {
+			// Turn the palm inward and open the fingers as the creature bows.
+			const tip = smoothstep(dropAge, 0, 0.12) * k
+			pose[5] += 0.76 * tip
+			pose[6] -= 0.22 * tip
+			pose[7] += 0.4 * tip
+			pose[8] -= 0.38 * tip
+		}
 		poseFingers()
 	}
 	function reset() {
@@ -245,6 +254,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	function draw(eye, facing, dt, bob, held, beckoning, slice) {
 		rig.position.copy(eye)
 		rig.quaternion.copy(facing)
+		const dropAge = held ? slice?.dropAge : null
 		age += dt
 		if (keys) {
 			scrubbed = false
@@ -263,7 +273,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			if (age >= keys.at(-1)[0]) keys = null
 		} else if (action !== 'knock' && (beckoning || owed > 0 || lift > 0)) {
 			scrubbed = false
-			stepBeckon(dt, beckoning, held)
+			stepBeckon(dt, beckoning, held, dropAge)
 		} else if (scrubbed) {
 			scrubbed = false
 			poseFingers()
@@ -286,6 +296,15 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 				ball.position.y += bob * 0.38 * (1 - remaining)
 			} else ball.position.copy(seat).applyQuaternion(palm.quaternion).add(palm.position)
 			ball.scale.setScalar(ballScale + (sourceScale - ballScale) * remaining)
+			// Once over the edge of the palm, fall clear of the lowering wrist in eye space.
+			if (dropAge === 0) dropFrom.copy(ball.position)
+			if (dropAge > 0) {
+				ball.position.set(
+					dropFrom.x - 0.92 * dropAge,
+					dropFrom.y - 5.2 * dropAge ** 2,
+					dropFrom.z - 0.18 * dropAge,
+				)
+			}
 		}
 		const strokeTime = age / (action === 'catch' ? contact : 0.095)
 		rush.visible = !!action && action !== 'knock' && strokeTime < 1

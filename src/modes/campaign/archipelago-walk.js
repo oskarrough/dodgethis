@@ -4,6 +4,7 @@ import { createPortal } from '../../core/portal.js'
 import { FORWARD_LAYER } from '../../core/stylepass.js'
 import { createCamera } from './camera.js'
 import { buildArchipelago } from './courts/archipelago.js'
+import { buildApproachCourt } from './courts/architecture.js'
 import { createArchipelagoView } from './courts/archipelago-view.js'
 import { createAqueductCurrent } from './courts/aqueduct-current.js'
 import { aqueductSounds } from './courts/aqueduct-water.js'
@@ -23,13 +24,13 @@ import { clayPalette } from './courts/light.js'
 import { copyText } from '../../core/player-feedback.js'
 import { createHud } from './hud.js'
 import { deviceGroups } from './devices.js'
-import { createSimulation, pufferPose, walkers } from './sim.js'
+import { createSimulation, fitsArchitecture, pufferPose, walkers } from './sim.js'
 import { createSounds } from './sounds.js'
 import { createLevelView } from './view.js'
-import { keptDraft, openEditor } from './editor/index.js'
+import { fitsChallenge, keptDraft, openEditor } from './editor/index.js'
 import T from './tune.js'
 
-const PORTAL_RADIUS = 1.35
+const PORTAL_RADIUS = T.portalRadius
 const PORTAL_COOLDOWN = 0.45
 
 function portalLabel(text) {
@@ -88,7 +89,7 @@ function createArchipelagoPortals(app, scene, view, pairs, palette) {
 		}
 	}
 
-	function addMouth(near, far) {
+	function addMouth(near, far, powered) {
 		const centre = new THREE.Vector3(near.at.x, near.at.y + PORTAL_RADIUS, near.at.z)
 		const normal = new THREE.Vector3(Math.sin(near.yaw), 0, Math.cos(near.yaw))
 		const exitCentre = new THREE.Vector3(far.at.x, far.at.y + PORTAL_RADIUS, far.at.z)
@@ -98,17 +99,19 @@ function createArchipelagoPortals(app, scene, view, pairs, palette) {
 			samples: 0,
 			layer: FORWARD_LAYER,
 			radius: PORTAL_RADIUS,
-			openTime: 0.6,
+			openTime: powered ? 0.25 : 0.6,
+			...(powered && { closeTime: 0.12 }),
 		})
 		portal.place(centre, normal)
 		// Walking into the front (-normal) emerges along the partner's outward normal (+exitOut).
 		portal.exit(exitCentre, exitOut.clone().negate())
-		const label = portalLabel(near.label)
-		portal.object.add(label)
+		const label = near.label && portalLabel(near.label)
+		if (label) portal.object.add(label)
 		scene.add(portal.object)
-		portal.open()
+		if (!powered || powered()) portal.open()
 		mouths.push({
 			portal,
+			powered,
 			label,
 			centre,
 			normal,
@@ -124,6 +127,43 @@ function createArchipelagoPortals(app, scene, view, pairs, palette) {
 		addMouth(pair.a, pair.b)
 		addMouth(pair.b, pair.a)
 	}
+	const fixed = mouths.length
+
+	function faceExit(m, front) {
+		m.portal.exit(m.exitCentre, m.exitOut.clone().multiplyScalar(front ? -1 : 1))
+	}
+
+	// A throw can come from the side opposite the eye. Use the same aperture and rigid
+	// transform as the traveller, without turning the far camera around for the next step.
+	function ballPassage(a, b, limit) {
+		let mouth, front
+		for (const m of mouths) {
+			if (!m.portal.isOpen || (m.powered && !m.powered())) continue
+			const from = m.plane.distanceToPoint(a)
+			const to = m.plane.distanceToPoint(b)
+			if (from > 0 === to > 0) continue
+			const t = from / (from - to)
+			if (t >= limit) continue // stone wins a tie
+			// The lens alone may have nudged the picture past its near clip plane.
+			m.portal.object.position.copy(m.centre)
+			if (!m.portal.crossed(a, b)) continue
+			limit = t
+			mouth = m
+			front = from > 0
+		}
+		if (!mouth) return null
+		const m = mouth
+		if (front !== m.front) faceExit(m, front)
+		const point = new THREE.Vector3().copy(a).lerp(b, limit)
+		const exit = m.portal.toFar(point)
+		const end = m.portal.toFar(new THREE.Vector3().copy(b))
+		// Where local +X goes determines the whole rotation about the vertical.
+		const axis = m.portal.toFar(m.centre.clone().setX(m.centre.x + 1)).sub(m.exitCentre)
+		if (front !== m.front) faceExit(m, m.front)
+		// Even a step ending exactly on the plane leaves on the outward side.
+		end.addScaledVector(m.exitOut, 1e-6)
+		return { time: limit, exit, end, axis }
+	}
 
 	function syncAll(player, bob = 0) {
 		eye.set(player.x, player.y + T.eye + bob, player.z)
@@ -131,7 +171,7 @@ function createArchipelagoPortals(app, scene, view, pairs, palette) {
 			m.previous.copy(eye)
 			const approaching = m.plane.distanceToPoint(eye) > 0
 			m.front = approaching
-			m.portal.exit(m.exitCentre, m.exitOut.clone().multiplyScalar(approaching ? -1 : 1))
+			faceExit(m, approaching)
 		}
 	}
 
@@ -159,6 +199,15 @@ function createArchipelagoPortals(app, scene, view, pairs, palette) {
 	}
 
 	return {
+		ballPassage,
+		setDevices(pairs) {
+			// Editing the plan must not tear down the routes between islands.
+			for (const m of mouths.splice(fixed)) m.portal.dispose()
+			for (const pair of pairs) {
+				addMouth(pair.a, pair.b, pair.powered)
+				addMouth(pair.b, pair.a, pair.powered)
+			}
+		},
 		reset(player, bob = 0) {
 			cooldown = PORTAL_COOLDOWN
 			syncAll(player, bob)
@@ -170,10 +219,14 @@ function createArchipelagoPortals(app, scene, view, pairs, palette) {
 			for (const m of mouths) {
 				m.portal.object.position.copy(m.centre)
 				m.portal.object.updateMatrixWorld(true)
+				if (m.powered) {
+					if (m.powered()) m.portal.open()
+					else m.portal.collapse()
+				}
 				const dist = m.centre.distanceTo(eye)
 				const planeDist = m.plane.distanceToPoint(eye)
 				if (
-					!crossed &&
+					m.portal.isOpen &&
 					cooldown <= 0 &&
 					dist < PORTAL_RADIUS * 2.5 &&
 					m.portal.crossed(m.previous, eye)
@@ -186,11 +239,12 @@ function createArchipelagoPortals(app, scene, view, pairs, palette) {
 				const approaching = planeDist > 0
 				if (m.front !== approaching) {
 					m.front = approaching
-					m.portal.exit(m.exitCentre, m.exitOut.clone().multiplyScalar(approaching ? -1 : 1))
+					faceExit(m, approaching)
 				}
 				m.portal.update(dt, camera, { far: dist < 70 })
-				m.label.material.opacity =
-					m.portal.openness * THREE.MathUtils.clamp(1 - (dist - 16) / 26, 0, 1)
+				if (m.label)
+					m.label.material.opacity =
+						m.portal.openness * THREE.MathUtils.clamp(1 - (dist - 16) / 26, 0, 1)
 				if (m.portal.covers(camera, camera.near * 2)) {
 					m.portal.object.position.addScaledVector(m.normal, m.front ? -camera.near : camera.near)
 				}
@@ -202,18 +256,48 @@ function createArchipelagoPortals(app, scene, view, pairs, palette) {
 		syncAll,
 		dispose() {
 			for (const m of mouths) {
-				m.label.removeFromParent()
-				m.label.material.dispose()
+				m.label?.removeFromParent()
+				m.label?.material.dispose()
 				m.portal.dispose()
 			}
 		},
 	}
 }
 
+// A trial borrows a deck, not the player's draft or bookmark. All points are on its editor plan.
+const worldTrials = new Map([
+	[
+		'4',
+		{
+			key: 'island-level-6',
+			spawn: { x: -4.25, z: 7.4, yaw: 0, pitch: 0.02 },
+			devices: [
+				{ device: 'plate', x: -4.25, z: 5.5, to: ['portal1'] },
+				{ device: 'portal', id: 'portal1', x: -4.25, z: 2.5, turn: 0 },
+				{ device: 'portal', id: 'portal1', x: -4.25, z: -5.5, turn: 3 },
+				{ device: 'target', x: 0, z: -5.5, to: ['portal1'] },
+			],
+		},
+	],
+	[
+		'6',
+		{
+			key: 'island-level-3',
+			spawn: { x: -1.85, z: 0.25, yaw: -0.45, pitch: 0.02 },
+			devices: [
+				{ device: 'target', x: -1.5, z: -0.75, to: ['door1'] },
+				{ device: 'door', id: 'door1', x: 0.25, z: -1.5, halfX: 0.25, halfZ: 1.5, height: 2.5 },
+			],
+		},
+	],
+])
+
 export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const params = new URLSearchParams(location.search)
 	const fromStudio = params.get('from') === 'studio'
-	const preview = fromStudio || params.has('editor') || params.has('start') || params.has('at')
+	const trial = worldTrials.get(params.get('trial'))
+	const preview =
+		trial || fromStudio || params.has('editor') || params.has('start') || params.has('at')
 	const memory = preview ? null : worldMemory()
 	const cleared = memory?.cleared ?? new Set()
 	let bellOpened = memory?.bell ?? false
@@ -221,7 +305,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const back = () => (fromStudio ? toLevels() : app.modes.start('home'))
 	const canvas = document.querySelector('.app')
 	const archipelago = buildArchipelago()
-	const { architecture, spawn, fallY } = archipelago
+	const { architecture, fallY } = archipelago
+	const deck = trial && archipelago.editable.find((i) => i.key === trial.key)
+	const spawn = deck
+		? { ...trial.spawn, x: deck.x + trial.spawn.x, y: deck.y, z: deck.z + trial.spawn.z }
+		: archipelago.spawn
 	const view = createArchipelagoView(app.scene, archipelago)
 	const walk = new THREE.Group()
 	app.scene.add(walk)
@@ -264,9 +352,17 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// plan (centred on it, no heights); the world gets them at that deck's height.
 	const editableIslands = archipelago.editable.map((island) => ({
 		...island,
-		slot: `world:${island.key}`,
-		deck: { halfX: island.halfX, halfZ: island.halfZ, place: 'island' },
-		placed: [], // the island's devices, in plan coordinates
+		slot: island === deck ? `world:trial-${params.get('trial')}` : `world:${island.key}`,
+		deck: {
+			halfX: island.halfX,
+			halfZ: island.halfZ,
+			place: 'island',
+			// A vault might clear a walker but cut through the upper half of a portal.
+			overhead: architecture.stonework
+				.filter((o) => o.bottom >= island.y + T.height && o.bottom < island.y + 2 * PORTAL_RADIUS)
+				.map((o) => ({ ...o, x: o.x - island.x, z: o.z - island.z })),
+		},
+		placed: island === deck ? structuredClone(trial.devices) : [],
 		groups: deviceGroups([]),
 	}))
 	const home = editableIslands[0]
@@ -317,13 +413,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			...fixedPortals.filter(near),
 		].map((o) => ({ ...o, x: o.x - island.x, z: o.z - island.z }))
 	}
-	for (const island of editableIslands)
-		island.placed =
-			keptDraft(island.slot, {
-				obstacles: fixedStone(island),
-				bounds: island.deck,
-				island: true,
-			})?.devices ?? []
+	for (const island of editableIslands) {
+		const draft = keptDraft(island.slot, {
+			obstacles: fixedStone(island),
+			bounds: island.deck,
+			island: true,
+		})
+		if (draft) island.placed = draft.devices ?? []
+	}
 
 	// The world's own devices come first, so a draft rebuilt over them keeps them as they were.
 	const authored = deviceGroups(archipelago.devices)
@@ -344,8 +441,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				...architecture,
 				fallY,
 				currents,
+				ballPassage: portals.ballPassage,
 				devices,
-				weights: () => [statue.weight()],
+				weights: () => [statue.weight(), bell.weight()],
 				spawn: { x: spawn.x, y: spawn.y, z: spawn.z, pitch: spawn.pitch },
 				boxes: [],
 				jars: [],
@@ -385,6 +483,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		editableIslands.forEach((island, i) => {
 			island.groups = nextGroups[i]
 		})
+		portals.setDevices(next.portalPairs)
 		return next
 	}
 	let sim = makeSim()
@@ -393,7 +492,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let flying = false // Debug: the lens leaves the player's eyes; the player waits where it began.
 	let lockedAtTakeoff = false
 	let rightHeld = false
-	// A challenge beckons first, then wakes the fight once the fingers have plainly hooked.
+	// A challenge beckons first; the challenger nods as the glove comes down, and the fight
+	// wakes once the hand has finished.
 	let challenging = null
 	// An empty hand's beckon calls the ball home at the same curl.
 	let calling = null
@@ -519,7 +619,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			}
 		}
 		const url = new URL(location.pathname, location.origin)
-		for (const key of ['mode', 'world', 'lens', 'biome'])
+		for (const key of ['mode', 'world', 'trial', 'lens', 'biome'])
 			if (params.has(key)) url.searchParams.set(key, params.get(key))
 		url.searchParams.set(
 			'at',
@@ -676,7 +776,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		rightHeld = false
 		calling = null
 		play.hand.beckon()
-		challenging = { start, left: T.beckonBeat }
+		challenging = { start, age: 0, nod: null }
 	}
 
 	function throwBall() {
@@ -852,23 +952,42 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		hud.setEdit(Boolean(currentIsland()) && !flying && !closeEditor)
 		const nearby = nearbyChallenger()
 		if (challenging && nearby !== challenging.start) challenging = null
-		hud.invite(
-			nearby && !challenging && (cleared.has(nearby.island.name) ? 'Challenge again' : 'Challenge'),
-		)
+		if (challenging?.nod != null) hud.invite('Challenge accepted', false)
+		else
+			hud.invite(
+				nearby &&
+					!challenging &&
+					(cleared.has(nearby.island.name) ? 'Challenge again' : 'Challenge'),
+			)
 		// A resting creature is the invitation: in reach it turns to face you and rises a little.
 		for (const s of starts) {
 			const { figure, at, scale, rest } = s
 			const p = sim.player
 			const distance = Math.hypot(p.x - at.x, p.z - at.z)
 			figure.root.visible = !closeEditor && distance > scale * 0.6
-			const heed = s === nearby || inReach(s)
+			// A hop or a step across the challenge line isn't a second visit.
+			if (s === nearby && cleared.has(s.island.name)) s.bowAge ??= 0
+			if (s.bowAge === 1 && distance > scale + T.challengeReach + 1.5) s.bowAge = null
+			const heed = s.bowAge !== null || s === nearby || inReach(s)
 			const k = 1 - Math.exp(-dt * 5)
 			s.heed += ((heed ? 1 : 0) - s.heed) * k
 			const want = heed ? Math.atan2(p.x - at.x, p.z - at.z) : rest
 			let turn = want - figure.root.rotation.y
 			turn = Math.atan2(Math.sin(turn), Math.cos(turn))
 			figure.root.rotation.y += turn * k
-			figure.root.position.y = at.y + 0.06 * scale * s.heed
+			const answering = challenging?.start === s
+			const nodAge = answering ? challenging.nod : null
+			const nod = nodAge === null ? 0 : Math.sin(Math.PI * Math.min(nodAge / 0.36, 1))
+			figure.root.rotation.x = 0.2 * nod
+			figure.root.position.y = at.y + scale * (0.06 * s.heed - 0.04 * nod)
+			if (s.bowAge !== null && s.bowAge < 1) {
+				// Meet the player's eye, bow, hold, then rise. A beckon cuts the courtesy short.
+				if (nodAge !== null) s.bowAge = 1
+				else if (active && !flying) s.bowAge = Math.min(1, s.bowAge + dt * (answering ? 2 : 1))
+				const down = THREE.MathUtils.smoothstep(s.bowAge, 0.12, 0.4)
+				const up = THREE.MathUtils.smoothstep(s.bowAge, 0.58, 1)
+				s.bow(down - up)
+			}
 		}
 		let slice = currentSlice()
 		camera = rig.evaluate(slice, {
@@ -890,6 +1009,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			p.z = arrival.foot.z
 			p.vx = arrival.vx
 			p.vz = arrival.vz
+			p.dashX = arrival.dashX
+			p.dashZ = arrival.dashZ
 			yaw = p.yaw = arrival.yaw
 			pitch = p.pitch = arrival.pitch
 			stairOffset = 0
@@ -901,7 +1022,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 
 		play.hand.rig.visible = active && !flying && camera.showHand
-		if (play.hand.rig.visible) play.stepLiveHand(slice, camera, dt, rightHeld)
+		if (play.hand.rig.visible) {
+			// Only the drawing lets go. A loose ball returning during the nod stays out of sight.
+			if (challenging?.nod != null) {
+				slice.held = challenging.offered
+				slice.dropAge = challenging.nod
+			}
+			play.stepLiveHand(slice, camera, dt, rightHeld)
+		}
 		if (active) water(camera)
 		if (active && !flying && !closeEditor) toll(camera, dt, !!sim.deviceState().targets[bellTarget])
 		bell(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
@@ -925,7 +1053,20 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			waiting: !active,
 			hideCross: !camera.lockedPov,
 		})
-		if (challenging && (challenging.left -= dt) <= 0) startIslandRound(challenging.start)
+		if (challenging) {
+			// Read the real glove: the nod starts as the last beckon runs out, the fight once the
+			// hand is down. Without a glove in view, the beat stands in for it.
+			const c = challenging
+			const hand = play.hand
+			const shown = hand.rig.visible
+			c.age += dt
+			if (c.nod !== null) c.nod += dt
+			else if (shown ? hand.snapshot().owed < 0.12 : c.age >= T.beckonBeat) {
+				c.nod = 0
+				c.offered = sim.player.held
+			}
+			if (shown ? !hand.animating() : c.age >= 2 * T.beckonBeat) startIslandRound(c.start)
+		}
 		if (calling && (calling.left -= dt) <= 0) {
 			calling = null
 			if (sim.callHome()) tellFacts()
@@ -1043,54 +1184,108 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		})
 	}
 
-	// Resting figures have no combat clock, projectiles or collision.
+	// Resting figures have no combat clock, projectiles or collision. Check the paving
+	// and the whole opening cast before offering a fight, not just the figure on show.
+	const flat = mesa.ground()
 	const starts = archipelago.islands
 		.filter((i) => i.level)
 		.map((island) => {
-			const { spawn, jars, snappers } = levelEncounter(island.level, island.heltborg)
-			const first = island.heltborg ? createHerons()[0] : (jars[0] ?? snappers[0])
+			const stone = island.heltborg ?? buildApproachCourt(island.level, undefined, true)
+			const encounter = levelEncounter(island.level, stone)
+			const { spawn, jars, snappers = [], boxes } = encounter
+			const flock = island.heltborg ? createHerons().filter((bird) => bird.enterAt === 0) : []
+			const cast = [...flock, ...jars, ...snappers]
+			const first = cast[0]
+			const walls = [...flat.obstacles, ...boxes]
+			function clearOpening(p) {
+				if (cast.some((foe) => Math.hypot(p.x - foe.x, p.z - foe.z) < T.challengeSpace))
+					return false
+				if (stone) return fitsArchitecture(stone, p)
+				// A World doorway can close around us, or between us and the challenger.
+				const { sweepObstacles } = mesa.navigation
+				return (
+					p.y === 0 &&
+					flat.onFloor(p) &&
+					sweepObstacles(p, p, T.radius, walls) === null &&
+					sweepObstacles(p, first, 0, walls) === null
+				)
+			}
 			const shooter = T.shooters.find((spec) => spec.preset === first.preset)
 			const scale = island.heltborg
 				? walkers.heron.height / 2
 				: (shooter?.scale ?? walkers.snapper.r)
-			let figure
+			let figure, bow
 			if (island.heltborg) {
 				figure = heronFigure()
-				figure.draw(heronPose(first, 0), 0)
+				bow = (depth) => {
+					// Lower the long bill without tipping the bird off its feet.
+					const pose = heronPose(first, 0)
+					pose.head.y -= 0.66 * depth
+					pose.head.z += 0.26 * depth
+					pose.tip.y -= 1.22 * depth
+					pose.tip.z -= 0.22 * depth
+					figure.draw(pose, 0)
+				}
+				bow(0)
 			} else if (first.preset === 'snapper') {
 				figure = snapperFigure()
-				figure.draw(snapperPose({ stride: 0, attackAt: null, downAt: null }, 0), 0)
+				const pose = snapperPose({ stride: 0, attackAt: null, downAt: null }, 0)
+				bow = (depth) => {
+					figure.draw({ ...pose, center: pose.center - 0.25 * depth }, 0)
+					figure.root.rotation.x += 0.22 * depth
+				}
+				bow(0)
 			} else if (shooter.id === 'puffer') {
 				figure = pufferFigure(0)
 				figure.draw(0, 0, pufferPose(0), false, 0)
+				bow = (depth) => {
+					figure.root.rotation.x += 0.55 * depth
+					figure.root.position.y -= 0.16 * depth
+				}
 			} else {
 				figure = jarFigure(shooter.id)
 				figure.root.scale.setScalar(scale)
+				bow = (depth) => {
+					figure.root.rotation.x += 0.48 * depth
+					figure.root.position.y += 0.12 * scale * depth
+				}
 			}
 			const at = new THREE.Vector3(first.x, first.y ?? 0, first.z).add(island.offset)
 			at.y += figure.root.position.y
 			figure.root.position.copy(at)
 			const rest = Math.atan2(spawn.x - first.x, spawn.z - first.z)
+			figure.root.rotation.order = 'YXZ' // a nod tips it towards whoever it faces
 			figure.root.rotation.y = rest
 			walk.add(figure.root)
 			return {
 				island,
+				stone,
+				encounter,
+				clearOpening,
 				figure,
 				at,
 				ground: (first.y ?? 0) + island.offset.y,
 				rest,
 				heed: 0,
+				bow,
+				bowAge: null,
 				scale,
 				start: new THREE.Vector3(spawn.x, spawn.y ?? 0, spawn.z).add(island.offset),
 			}
 		})
 
+	function localFeet({ offset }) {
+		const { x, y, z } = sim.player
+		return { x: x - offset.x, y: y - offset.y, z: z - offset.z }
+	}
+
 	// The resting creature itself is the challenge, cleared or not: walk up to it on its floor,
 	// a few strides away, with no stone between your eye and its body.
-	function inReach({ at, ground, scale }) {
+	function inReach({ island, at, ground, scale, clearOpening }) {
 		const p = sim.player
 		if (!p.grounded || Math.abs(p.y - ground) > 0.75) return false
 		if (Math.hypot(p.x - at.x, p.z - at.z) > scale + T.challengeReach) return false
+		if (!clearOpening(localFeet(island))) return false
 		return lineClear({ x: p.x, y: p.y + T.eye, z: p.z }, { x: at.x, y: ground + scale, z: at.z })
 	}
 	function lineClear(a, b) {
@@ -1182,8 +1377,47 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	}
 	let round = null
 	let stopWalk = run.use(controlWalk)
+	// The flat decks without reinforcements or roaming foes (3 and 5) need no new paths.
+	// Keep the plan whole or play the ordinary fight, never a switch without its door.
+	function challengeDevices({ island, stone, encounter }) {
+		if (stone || encounter.zones?.length || encounter.snappers?.length) return
+		const plan = currentIsland()
+		if (plan?.key !== island.name || !plan.placed.length) return
+		const devices = plan.placed.map((d) => ({
+			...d,
+			x: d.x + plan.x - island.offset.x,
+			z: d.z + plan.z - island.offset.z,
+		}))
+		const walls = [...flat.obstacles, ...encounter.boxes, ...encounter.jars]
+		if (!fitsChallenge(devices, walls, mesa.navigation.bounds)) return
+		// The walk can step over a low sill. In the fight even a finger of door above
+		// the paving stops the player. A door already sunk beneath their feet is safe.
+		const p = sim.player
+		const raised = solids.filter((o) => o.height > p.y && o.bottom < p.y + T.height)
+		if (mesa.navigation.sweepObstacles(p, p, T.radius - 1e-5, raised) !== null) return
+
+		// The walk stays frozen. Take just this island's rows from each replay channel.
+		const openingDevices = sim.deviceState()
+		for (const kind in openingDevices) {
+			let at = authored[kind].length
+			for (const other of editableIslands) {
+				if (other === plan) break
+				at += other.groups[kind].length
+			}
+			openingDevices[kind] = openingDevices[kind].slice(at, at + plan.groups[kind].length)
+		}
+		return { devices, openingDevices }
+	}
+
 	function startIslandRound(start) {
-		const { island } = start
+		// A portal can move the player after the prompt was drawn. Never search for
+		// a different place to stand: the last frame of the greeting opens every retry.
+		if (nearbyChallenger() !== start) return cancelBeckon()
+		const { island, stone, encounter } = start
+		const opening = { ...localFeet(island), yaw, pitch }
+		const layout = challengeDevices(start)
+		// At arm's length even the quickest jar owes us its whole windup.
+		const jars = encounter.jars.map((jar) => ({ ...jar, fireAt: Math.max(T.windup, jar.fireAt) }))
 		stopWalk()
 		if (!locked()) canvas.requestPointerLock?.()?.catch?.(() => {})
 		arrows.clear()
@@ -1197,6 +1431,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			round = playRound(scope, {
 				level: island.level,
 				heltborg: island.heltborg,
+				architecture: stone,
+				encounter: { ...encounter, ...layout, spawn: opening, jars },
+				walked,
+				stairOffset,
 				towerStone,
 				print: island.print,
 				present(camera, dt, playing) {
@@ -1214,6 +1452,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					if (finish) {
 						returnedAt = performance.now()
 						cleared.add(island.name)
+						if (island.level === 6) bell.goHome() // it heard the fight, and runs for its nook
 						const { x, y, z, yaw, pitch } = finish
 						const spot = new THREE.Vector3(x, y, z).add(island.offset)
 						settle({ ...spot, yaw, pitch })

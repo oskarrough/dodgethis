@@ -41,6 +41,19 @@ export function createDevices(list = []) {
 	const sockets = mounted(groups.sockets, socket, socket.stem)
 	const switches = { plates, targets, levers, sockets }
 	const inputs = Object.values(switches).flat()
+	// The two mouths share a wire. With no switch attached the way stands open.
+	// Power follows the live switches, including immediately after a restore.
+	const pairs = new Map()
+	for (const d of list) {
+		if (d.device !== 'portal') continue
+		const end = { at: d, yaw: (-(d.turn ?? 0) * Math.PI) / 2 }
+		const pair = pairs.get(d.id)
+		if (pair) pair.b = end
+		else {
+			const wires = inputs.filter((t) => t.to.includes(d.id))
+			pairs.set(d.id, { a: end, powered: () => !wires.length || wires.some((t) => t.on) })
+		}
+	}
 
 	function place(door) {
 		const travel = door.full + sink
@@ -68,6 +81,7 @@ export function createDevices(list = []) {
 
 	return {
 		any: list.length > 0,
+		portalPairs: [...pairs.values()].filter((pair) => pair.b),
 		solids: [...doors.map((d) => d.solid), ...posts],
 		// Bells for the ball's contact test, by index. The caller decides what is a fresh blow.
 		bells: targets,

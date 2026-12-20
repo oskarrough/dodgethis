@@ -244,8 +244,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				beat = 0
 				yaw = sim.player.yaw
 				pitch = sim.player.pitch
-				walked = 0
-				stairOffset = 0
+				walked = island?.walked ?? 0
+				stairOffset = island?.stairOffset ?? 0
 				if (!preparedSim) view.reset(sim.jars)
 				startTimeline()
 				app.intents.drain('local')
@@ -264,7 +264,9 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					architecture,
 					zonesCount: encounter.zones?.length,
 				})
-				recordLive(0)
+				const opening = recordLive(0)
+				// The walk hands over mid-frame. Show the real door height before time advances.
+				if (island) view.draw(opening, { cameraState: camera, live: true })
 			}
 
 			// The scrubber owns a read head, not the clock that brought us here. Even in
@@ -808,11 +810,9 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					if (portal) body.walk(dt, step)
 					else body.step(dt, step)
 					// The foot lands on each tread; ease the eye and the reticle together.
-					if (architecture && !architecture.approach) {
-						if (body.player.grounded)
-							stairOffset = THREE.MathUtils.clamp(stairOffset + foot - body.player.y, -0.3, 0.3)
-						stairOffset = THREE.MathUtils.damp(stairOffset, 0, 20, dt)
-					}
+					if (architecture && !architecture.approach && body.player.grounded)
+						stairOffset = THREE.MathUtils.clamp(stairOffset + foot - body.player.y, -0.3, 0.3)
+					if (stairOffset) stairOffset = THREE.MathUtils.damp(stairOffset, 0, 20, dt)
 					// A collision on this step wins over a closing glove.
 					left -= dt
 					first = false

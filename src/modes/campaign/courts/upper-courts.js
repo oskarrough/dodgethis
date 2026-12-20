@@ -11,6 +11,39 @@ export function upperCourts(level, boxes, kit) {
 	if (level === 8) belfry(boxes, kit)
 }
 
+// The Sluice's lookout: a teal door in the south wall, just east of the little bell's first corner,
+// gives onto a kerbed landing over the valley. Nobody wired it for the bell. Its plate lies in the
+// pocket behind the low head wall, the bell's favourite nook (creatures/little-bell.js), so the door
+// stands open whenever the bell is hiding there and shuts the moment it is flushed out. Leave it be
+// and walk round; a second plate on the landing lets you back in. Court coordinates, as in levels.json.
+export const sluiceLookout = { x: 23.6, z: -7.75, width: 1.6, height: 2.75 } // the lintel's foot
+const nookPlate = { x: 33.45, z: -9.25 } // under the bell, hidden or peeking
+
+export function sluiceLookoutDevices({ x, y, z }) {
+	const id = 'sluice:lookout-door'
+	const door = sluiceLookout
+	return [
+		{
+			device: 'door',
+			id,
+			x: door.x + x,
+			y,
+			z: door.z + z,
+			halfX: door.width / 2,
+			halfZ: 0.25,
+			height: door.height,
+		},
+		{ device: 'plate', x: nookPlate.x + x, y, z: nookPlate.z + z, to: [id] },
+		{
+			device: 'plate',
+			x: door.x + x,
+			y,
+			z: door.z + 0.25 + 0.75 + z,
+			to: [id],
+		}, // meets the door's outer face
+	]
+}
+
 function sluice([north, south, west, east, left, right, tail, head], { wall, on }) {
 	// The two lock cheeks stop exactly at the throat. Look straight past Botijo
 	// through the high span to the needle across the valley.

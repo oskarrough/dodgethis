@@ -199,8 +199,10 @@ export function createHud(
 	return {
 		lens,
 		scrubber,
-		invite(label) {
-			set('invitation', label, (text) => {
+		// A plain line (no keys) answers a challenge already made.
+		invite(label, keys = true) {
+			set('invitation', label && `${keys ? '' : 'plain:'}${label}`, () => {
+				const text = label
 				if (!text) {
 					if (invitation) invitation.hidden = true
 					return
@@ -212,6 +214,7 @@ export function createHud(
 					el.append(invitation)
 				}
 				invitation.firstElementChild.textContent = text
+				invitation.classList.toggle('plain', !keys)
 				invitation.hidden = false
 			})
 		},

@@ -28,12 +28,10 @@ function levelBuildings(level, draft) {
 
 // Cut the fixed courts with a draft's buildings. Placed architecture is solid, so it
 // belongs to the clay world that walks the player, not to the editable boxes.
-function buildArchitecture(level, draft, range, island) {
+function buildArchitecture(level, draft, range) {
 	const buildings = levelBuildings(level, draft)
 	const architecture =
-		level === heltborgLevel
-			? buildHeltborg(buildings)
-			: buildApproachCourt(level, buildings, !!island)
+		level === heltborgLevel ? buildHeltborg(buildings) : buildApproachCourt(level, buildings)
 	if (architecture) architecture.range = range
 	return architecture
 }
@@ -60,7 +58,7 @@ export function buildLevel(
 	mesa,
 	{ level, range = false, draft = null, sharedTerrain = null, visible = true, island },
 ) {
-	const architecture = island?.heltborg ?? buildArchitecture(level, draft, range, island)
+	const architecture = island ? island.architecture : buildArchitecture(level, draft, range)
 	// World keeps its own paving and skyline, but the flat encounters still walk
 	// the numbered mesa, right down to its pillars and Snapper navigation.
 	const showMesa = !island && !architecture
@@ -70,7 +68,7 @@ export function buildLevel(
 	const { onFloor, obstacles } = architecture
 		? { onFloor: architecture.onFloor, obstacles: architecture.stonework }
 		: mesa.ground()
-	const encounter = draft ?? levelEncounter(level, architecture)
+	const encounter = island?.encounter ?? draft ?? levelEncounter(level, architecture)
 	const group = new THREE.Group()
 	group.name = level ? `level-${level}` : 'playground'
 	group.visible = visible

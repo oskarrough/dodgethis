@@ -23,11 +23,14 @@ const HEARS = 2.6 // and knows you are there this close, line or not
 const SPEEDS = [4.1, 3.4, 2.7] // per flight, slower as it tires; the player walks at 4.55
 const STARTLE = 0.62
 const STEP = 0.17 // m per footfall
+const HOME = 0 // the nook behind the head wall, on the lookout's plate
+const HOMEWARD = 3.0 // its pace there after a won fight, slow enough to be heard all the way
+const SETTLE = 6 // seconds it trusts its nook after getting home, whoever is looking
 
 // The Sluice in its own court coordinates: two halves split by the lock cheeks, one throat between.
 // Each nook faces into its corner, with `out` the way it pads when it peeks.
 const NOOKS = [
-	{ x: 33.9, z: -9.0, face: 0.8, out: [-1, -0.6] }, // behind the low head wall
+	{ x: 33.9, z: -9.0, face: 0.8, out: [-1, -0.6] }, // behind the low head wall, on the lookout's plate
 	{ x: 33.9, z: -23.2, face: 2.4, out: [-0.7, 1] }, // behind the tail
 	{ x: 22.6, z: -17.4, face: -0.8, out: [1, -0.4] }, // under the west lock cheek
 	{ x: 22.6, z: -8.6, face: -0.8, out: [1, -0.5] }, // the south-west corner
@@ -218,6 +221,9 @@ export function littleBell(scene, archipelago, signal) {
 	let ringAt = 0
 	let lean = 0
 	let shy = 0 // no tagging it again until it has had a head start
+	let homeward = false // a won fight sends it scurrying to its favourite nook
+	let settling = false // on its way there
+	let calm = 0 // and once there it sits tight until this time, seen or not
 	const heard = { gain: 0, pan: 0 }
 	const eye = new THREE.Vector3()
 	const right = new THREE.Vector3()
@@ -310,14 +316,23 @@ export function littleBell(scene, archipelago, signal) {
 		const restless = mode === 'hiding' || mode === 'peeking' || mode === 'running'
 		if (near && far < CATCH && t > shy && (restless || mode === 'startled' || mode === 'found')) {
 			set('ringing')
+			settling = false
 			rings = 0
 			ringAt = 0
 		}
 
+		if (homeward) {
+			homeward = false
+			settling = true
+			flights = 0
+			runTo(HOME, HOMEWARD)
+		}
+		const wary = t > calm
+
 		if (mode === 'hiding') {
 			const n = NOOKS[bell.nook]
 			bell.yaw = turn(bell.yaw, n.face, 1 - Math.exp(-6 * dt))
-			if (seen && age > 0.3) set(flights >= SPEEDS.length ? 'found' : 'startled')
+			if (seen && wary && age > 0.3) set(flights >= SPEEDS.length ? 'found' : 'startled')
 			else if (age > nextPeek && near && far < 22) {
 				path = [
 					{ x: bell.x, z: bell.z },
@@ -332,7 +347,7 @@ export function littleBell(scene, archipelago, signal) {
 			if (path.length > 1) patter(dt)
 			else if (age < 2.4) {
 				bell.yaw = Math.atan2(n.out[0], n.out[1]) + Math.sin(age * 3.2) * 0.9
-				if (seen) set(flights >= SPEEDS.length ? 'found' : 'startled')
+				if (seen && wary) set(flights >= SPEEDS.length ? 'found' : 'startled')
 			} else if (age >= 2.4) {
 				path = [
 					{ x: bell.x, z: bell.z },
@@ -356,6 +371,8 @@ export function littleBell(scene, archipelago, signal) {
 			if (patter(dt)) {
 				set('hiding')
 				nextPeek = 4 + Math.random() * 3
+				if (settling) calm = t + SETTLE
+				settling = false
 			}
 		} else if (mode === 'found') {
 			// Out of nooks, it hides in plain sight: back to you, eyes to the wall, feet and clapper
@@ -466,6 +483,13 @@ export function littleBell(scene, archipelago, signal) {
 		step(Math.min(dt, 1 / 20), player)
 		pose(Math.min(dt, 1 / 20))
 	}
+	// After the Sluice's fight is won: it scurries, jingling, from wherever it was to the nook on the
+	// lookout's plate, and sits tight there a while before the game goes on.
+	update.goHome = () => {
+		homeward = true
+	}
+	// For the plates: it weighs what any bronze its size weighs. The lookout's plate lies in its nook.
+	update.weight = () => ({ x: bell.x + offset.x, y: floorY, z: bell.z + offset.z, r: RADIUS })
 	update.state = () => ({
 		mode,
 		flights,

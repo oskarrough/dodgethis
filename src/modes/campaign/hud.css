@@ -366,3 +366,6 @@
 	font: 18px / 1 var(--action-font);
 	cursor: pointer;
 }
+.jars-invitation.plain .key-cap {
+	display: none;
+}

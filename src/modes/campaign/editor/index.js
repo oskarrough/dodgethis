@@ -65,6 +65,12 @@ const kinds = {
 		tool: 'mesa',
 		fresh: () => ({ device: 'door', halfX: 1, halfZ: 0.25, height: 2.5 }),
 	},
+	portal: {
+		name: 'Portal',
+		list: 'devices',
+		tool: 'island',
+		fresh: () => ({ device: 'portal', turn: 0 }),
+	},
 	spawn: { name: 'Player start', tool: 'architecture' }, // Moves draft.spawn.
 	// The ceramic courts' placeable architecture, one tool per piece.
 	...Object.fromEntries(
@@ -79,18 +85,19 @@ const kinds = {
 		]),
 	),
 }
-const islandTools = [...triggers, 'door']
+const islandTools = [...triggers, 'door', 'portal']
 // The lists that hold enemies, in the order the editor looks for a first piece.
 const enemyLists = ['jars', 'snappers', 'zones']
 const enemies = (d) => enemyLists.flatMap((key) => d[key] ?? [])
 const firstPiece = (d) => enemies(d)[0]
 const kindOf = (p) => p.device ?? p.piece ?? (p.r ? 'zone' : (p.preset ?? 'wall'))
-const doorsOf = (d) => (d.devices ?? []).filter((p) => p.device === 'door')
-function freshDoorId(d) {
-	const taken = new Set(doorsOf(d).map((p) => p.id))
+const outlet = (p) => p?.device === 'door' || p?.device === 'portal'
+const outlets = (d) => (d.devices ?? []).filter(outlet)
+function freshId(d, kind) {
+	const taken = new Set(outlets(d).map((p) => p.id))
 	let n = 1
-	while (taken.has(`door${n}`)) n++
-	return `door${n}`
+	while (taken.has(`${kind}${n}`)) n++
+	return `${kind}${n}`
 }
 // A plate is paving: a body may start on it, but nothing solid may stand in it.
 const paving = (p) => p.device === 'plate'
@@ -240,6 +247,11 @@ function footprint(p) {
 		const f = shape(p).plan
 		return { ...p, x: p.x + f.x, z: p.z + f.z, halfX: f.halfX, halfZ: f.halfZ }
 	}
+	// Reserve a landing on both sides, including the traveller's shoulders and a dash step.
+	if (p.device === 'portal') {
+		const half = T.portalRadius + T.radius
+		return { ...p, halfX: half, halfZ: half }
+	}
 	if (p.device === 'plate') return { ...p, halfX: plateHalf, halfZ: plateHalf }
 	if (triggers.includes(p.device)) return { ...p, r: 0.4 }
 	if (p.halfX || p.r) return p
@@ -291,8 +303,16 @@ function placement(p, all, architecture, bounds) {
 		Math.abs(p.z) + (plan.r ?? plan.halfZ) > halfZ
 	)
 		return `Keep the piece on the ${bounds.place ?? 'mesa'}.`
+	if (p.device === 'portal' && bounds.overhead?.some((o) => overlaps(plan, o)))
+		return 'Find a higher ceiling for both sides of the portal.'
 	if (others.some((other) => overlaps(plan, footprint(other)))) return 'That spot is taken.'
 	return ''
+}
+
+// The bridges close and the whole cast wakes up. Check the draft against the new
+// walls and every creature, allowing a plate beneath a creature as in the editor.
+export function fitsChallenge(devices, obstacles, bounds) {
+	return devices.every((d) => d.device !== 'portal' && !placement(d, obstacles, null, bounds))
 }
 
 // Only the encounter's own fields cross the clipboard, never a sim, a view or editor state.
@@ -388,6 +408,12 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 	if (snappers.length) draft.snappers = snappers.map((p) => ({ preset: 'snapper', ...point(p) }))
 	if (devices.length) {
 		draft.devices = devices.map(({ device, id, to = [], halfX, halfZ, height, ...p }) => {
+			if (device === 'portal' && island) {
+				const turn = p.turn ?? 0
+				if (typeof id !== 'string' || !id || ![0, 1, 2, 3].includes(turn))
+					throw Error('Give the portal an id and a turn from 0 to 3.')
+				return { device, id, ...point(p), turn }
+			}
 			if (device === 'door') {
 				if (![halfX, halfZ, height].every((v) => Number.isFinite(v) && v > 0))
 					throw Error('Give each door positive dimensions.')
@@ -396,13 +422,17 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 			}
 			if (!triggers.includes(device)) throw Error('Choose a plate, target, lever, socket or door.')
 			if (!Array.isArray(to) || !to.every((door) => typeof door === 'string'))
-				throw Error('Wire each switch to door ids.')
+				throw Error('Wire each switch to a device id.')
 			return { device, ...point(p), to }
 		})
-		const ids = doorsOf(draft).map((d) => d.id)
-		if (new Set(ids).size !== ids.length) throw Error('Give each door its own id.')
+		const mouths = draft.devices.filter((d) => d.device === 'portal')
+		if (mouths.length && (mouths.length !== 2 || mouths[0].id !== mouths[1].id))
+			throw Error('Place one pair of portals with a shared id.')
+		const ids = draft.devices.filter((d) => d.device === 'door').map((d) => d.id)
+		if (mouths.length) ids.push(mouths[0].id)
+		if (new Set(ids).size !== ids.length) throw Error('Give each door or pair its own id.')
 		if (draft.devices.some((d) => d.to?.some((id) => !ids.includes(id))))
-			throw Error('Wire only to doors in this court.')
+			throw Error('Wire only to doors or portals on this map.')
 	}
 	if (!island && spawn.pitch !== undefined) {
 		if (!Number.isFinite(spawn.pitch) || Math.abs(spawn.pitch) > 1.35)
@@ -470,6 +500,8 @@ function stamp(kind) {
 		return '<path fill="#d8c39a" d="M-1 .38H1V1H-1Z"/><path fill="#7fb5b0" d="M-.2 .46 .4-.7 .7-.54 .2 .46Z"/><circle cx=".57" cy="-.61" r=".41" fill="#d37d57"/>'
 	if (kind === 'socket')
 		return '<path fill="#c98462" d="M-.7 .54H.7L.88 1H-.88Z"/><circle cy="-.14" r=".88" fill="#7fb5b0"/><circle cy="-.14" r=".56" fill="var(--ui-cream)"/>'
+	if (kind === 'portal')
+		return '<ellipse rx="1" ry=".34" fill="#7fb5b0"/><path fill="var(--ui-cream)" d="M-.36.46H.36L0 1Z"/>'
 	if (kind === 'door')
 		return '<path d="M-1-.45H1V.45H-1Z" fill="#7fb5b0"/><path d="M-.6 .45V-.45M0 .45V-.45M.6 .45V-.45" stroke-width=".08"/>'
 	if (kind === 'spawn')
@@ -696,7 +728,8 @@ export function openEditor({
 	const pick = () => enemies(draft).find(visible) ?? (visible(draft.spawn) ? draft.spawn : null)
 	let selected = architecture ? pick() : firstPiece(draft)
 	let tool, drag, ghost, timer, frames, zoom, cx, cz, unit
-	let wiring = null // the switch waiting for a door
+	let wiring = null // the switch waiting for a door or portal
+	const destination = island ? 'a door or portal' : 'a door'
 
 	function say(message) {
 		clearTimeout(timer)
@@ -870,6 +903,12 @@ export function openEditor({
 		const r = footprint(p).r
 		const focus = active && !tool
 		const handle = 6 / unit
+		if (p.device === 'portal') {
+			const half = footprint(p).halfX
+			return `<g data-piece="${index}" transform="translate(${p.x} ${p.z}) rotate(${90 * p.turn})" stroke="currentColor" stroke-width="${2 / unit}">
+			<rect x="${-half}" y="${-half}" width="${2 * half}" height="${2 * half}" fill="transparent" stroke-dasharray=".21 .1" opacity="${focus ? 1 : 0.3}"/>
+			${stamp('portal')}</g>`
+		}
 		if (triggers.includes(p.device)) {
 			const size = p.device === 'plate' ? plateHalf : footprint(p).r
 			return `<g data-piece="${index}" transform="translate(${p.x} ${p.z})">
@@ -962,21 +1001,20 @@ export function openEditor({
 		// the draft indices for picking and for the preview's moving jars.
 		const order = [...list.keys()].sort((a, b) => (list[b].r ?? 0) - (list[a].r ?? 0))
 		const ring = !tool && selected?.r && visible(selected) && (ghost || selected)
-		// Each switch draws a thread to the doors it opens.
-		const doors = new Map(doorsOf(draft).map((d) => [d.id, d]))
+		// The switch drives both mouths, whichever one caught the wire.
+		const ends = outlets(draft)
 		const wires = (draft.devices ?? [])
 			.flatMap((t) =>
-				(t.to ?? []).map((id) => {
-					const d = doors.get(id)
-					const lit = t === selected || d === selected
-					return d
-						? `<line x1="${t.x}" y1="${t.z}" x2="${d.x}" y2="${d.z}" stroke="currentColor" stroke-width="${(lit ? 3 : 1.5) / unit}" stroke-dasharray="${6 / unit} ${4 / unit}" opacity="${lit ? 0.9 : 0.45}"/>`
-						: ''
-				}),
+				ends
+					.filter((d) => t.to?.includes(d.id))
+					.map((d) => {
+						const lit = t === selected || d === selected
+						return `<line x1="${t.x}" y1="${t.z}" x2="${d.x}" y2="${d.z}" stroke="currentColor" stroke-width="${(lit ? 3 : 1.5) / unit}" stroke-dasharray="${6 / unit} ${4 / unit}" opacity="${lit ? 0.9 : 0.45}"/>`
+					}),
 			)
 			.join('')
 		find('.je-pieces').innerHTML =
-			`<g pointer-events="none">${wires}</g>` +
+			`<g pointer-events="none">${wires}${tool?.first ? marker(tool.first, -1, tool.first, false) : ''}</g>` +
 			patrol +
 			order.map((i) => part(list[i], i)).join('') +
 			(moving
@@ -1018,7 +1056,7 @@ export function openEditor({
 			b.setAttribute('aria-pressed', b.dataset.tool === tool?.kind)
 		const panel = find('.je-selection')
 		if (tool) {
-			panel.innerHTML = `<h2>Place ${placementName(tool.kind)}</h2><button data-act="cancel">Cancel</button>`
+			panel.innerHTML = `<h2>Place ${tool.first ? 'the other portal' : placementName(tool.kind)}</h2><button data-act="cancel">Cancel</button>`
 			return
 		}
 		if (!p) {
@@ -1030,6 +1068,7 @@ export function openEditor({
 			return
 		}
 		const building = !!p.piece
+		const portal = p.device === 'portal'
 		const devices = draft.devices?.length ?? 0
 		const counted = enemies(draft).includes(p) || !!p.device
 		const last = !island && counted && enemies(draft).length + devices === 1
@@ -1044,23 +1083,24 @@ export function openEditor({
 								.map((id) => `<button data-door="${id}" title="Unwire ${id}">${id} ×</button>`)
 								.join('')
 						: '<span>Opens nothing yet</span>'
-				}</div><button data-act="wire" aria-pressed="${!!wiring}">${wiring ? 'Choose a door' : 'Wire to a door'}</button>`
-			: p.device === 'door'
+				}</div><button data-act="wire" aria-pressed="${!!wiring}">${wiring ? 'Choose' : 'Wire to'} ${destination}</button>`
+			: outlet(p)
 				? `<p class="je-wires">${escapeHtml(p.id)} · ${
 						draft.devices
 							.filter((d) => d.to?.includes(p.id))
 							.map(names)
-							.join(', ') || 'Nothing opens it yet'
+							.join(', ') || (p.device === 'portal' ? 'Always open' : 'Nothing opens it yet')
 					}</p>`
 				: ''
 		const finish =
 			wall && courtyard
 				? `<label>Finish<select data-field="finish"><option value="">Auto</option>${finishes.map((key) => `<option value="${key}" ${key === p.finish ? 'selected' : ''}>${key[0].toUpperCase() + key.slice(1)}</option>`).join('')}</select></label>`
 				: ''
-		const settings = opens
-			? wires
-			: p.r
-				? `
+		const settings =
+			opens || portal
+				? wires
+				: p.r
+					? `
 			<label>Enemy<select data-field="preset">${zonePresets.map((k) => `<option value="${k}" ${p.preset === k ? 'selected' : ''}>${kinds[k].name}</option>`).join('')}</select></label>
 			${field('Radius', 'r', zoneMin.r, 0.25, 'm')}
 			${field('Count', 'count', zoneMin.count, 1, '')}
@@ -1068,23 +1108,27 @@ export function openEditor({
 			${field(walkers[p.preset] ? 'May attack' : 'First shot', 'shotDelay', zoneMin.shotDelay, 0.01, 's')}
 			${field('Interval', 'interval', zoneMin.interval, 0.1, 's')}
 			<label class="je-wait" title="Start the interval when the previous enemy from this zone falls."><input type="checkbox" data-field="waitForDefeat" ${p.waitForDefeat ? 'checked' : ''}>Wait for defeat</label>`
-				: building
-					? ''
-					: wall
-						? field('Width', 'halfX', 0.25, 0.25, 'm') +
-							field('Depth', 'halfZ', 0.25, 0.25, 'm') +
-							field('Height', 'height', 0.1, 0.1, 'm') +
-							finish
-						: p.preset === 'snapper'
-							? ''
-							: field('First shot', 'fireAt', 0, 0.01, 's')
+					: building
+						? ''
+						: wall
+							? field('Width', 'halfX', 0.25, 0.25, 'm') +
+								field('Depth', 'halfZ', 0.25, 0.25, 'm') +
+								field('Height', 'height', 0.1, 0.1, 'm') +
+								finish
+							: p.preset === 'snapper'
+								? ''
+								: field('First shot', 'fireAt', 0, 0.01, 's')
 		const doorNote = p.device === 'door' ? wires : ''
 		panel.innerHTML = `<h2>${p.r ? 'Spawn zone' : kinds[kindOf(p)].name}</h2>${settings}${doorNote}
-			<div class="je-actions">${wall || building ? '<button data-act="turn">Rotate</button>' : ''}
-				<button data-act="duplicate" aria-label="Duplicate" title="Duplicate (Ctrl/⌘ D)" aria-keyshortcuts="Control+D Meta+D">
+			<div class="je-actions">${wall || building || portal ? '<button data-act="turn">Rotate</button>' : ''}
+				${
+					portal
+						? ''
+						: `<button data-act="duplicate" aria-label="Duplicate" title="Duplicate (Ctrl/⌘ D)" aria-keyshortcuts="Control+D Meta+D">
 					<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 16H3L3.4 3 16 2.7V6"/><path d="M8 8.5 21 8 20.7 21 8 21.3Z"/></svg>
-				</button>
-				<button data-act="delete" aria-label="Delete" title="${last ? `Keep at least one enemy${devices ? ', zone or device' : ' or zone'}.` : 'Delete (Del or Backspace)'}" aria-keyshortcuts="Delete Backspace" ${last ? 'disabled' : ''}>
+				</button>`
+				}
+				<button data-act="delete" aria-label="${portal ? 'Delete pair' : 'Delete'}" title="${last ? `Keep at least one enemy${devices ? ', zone or device' : ' or zone'}.` : portal ? 'Delete pair' : 'Delete (Del or Backspace)'}" aria-keyshortcuts="Delete Backspace" ${last ? 'disabled' : ''}>
 					<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6.4 21 6M9 6V3h6v3M5.5 6.4 7 21l10-.2 1.5-14.7M10 10l.4 7M14 10l-.4 7"/></svg>
 				</button>
 			</div>`
@@ -1169,13 +1213,16 @@ export function openEditor({
 		else {
 			const key = kinds[kindOf(tool?.piece ?? selected)].list
 			next[key] = draft[key]?.slice() ?? []
-			if (tool) next[key].push(p)
+			if (tool?.first) next[key].push(tool.first, p)
+			else if (tool) next[key].push(p)
 			else next[key].splice(next[key].indexOf(selected), 1, ...(p ? [p] : []))
-			// A removed door takes its wires with it.
-			if (!p && selected?.device === 'door')
-				next.devices = next.devices.map((d) =>
-					d.to?.includes(selected.id) ? { ...d, to: d.to.filter((id) => id !== selected.id) } : d,
-				)
+			// A pair is placed or removed in one edit, along with its wires.
+			if (!p && outlet(selected))
+				next.devices = next.devices
+					.filter((d) => d.id !== selected.id)
+					.map((d) =>
+						d.to?.includes(selected.id) ? { ...d, to: d.to.filter((id) => id !== selected.id) } : d,
+					)
 		}
 		return next
 	}
@@ -1186,6 +1233,7 @@ export function openEditor({
 		const others = pieces(draft).filter(
 			(other) => other !== replaced && !other.r && !(island && other === draft.spawn),
 		)
+		if (tool?.first) others.push(tool.first)
 		if (p && !p.r) {
 			const error = placement(
 				p,
@@ -1203,8 +1251,7 @@ export function openEditor({
 		return zoneError(next)
 	}
 	function editPiece(p, keepFields) {
-		// A new or copied door gets a name of its own for the wires to find.
-		if (p?.device === 'door' && (tool || !p.id)) p = { ...p, id: freshDoorId(draft) }
+		if (tool && outlet(p)) p = { ...p, id: tool.first?.id ?? freshId(draft, p.device) }
 		const next = draftWith(p)
 		const error = blocked(p, next)
 		if (error) {
@@ -1213,9 +1260,18 @@ export function openEditor({
 			draw()
 			return
 		}
+		if (tool?.kind === 'portal' && !tool.first) {
+			tool.first = p
+			tool.piece = { ...p, turn: 2 }
+			ghost = null
+			renderInspector()
+			return draw()
+		}
 		commit(next, p, keepFields)
 	}
 	function armPlacement(kind, piece) {
+		if (kind === 'portal' && draft.devices?.some((d) => d.device === 'portal'))
+			return say('One pair per island. Move a portal or delete the pair.')
 		wiring = null
 		tool = kind ? { kind, piece } : null
 		ghost = null
@@ -1239,18 +1295,18 @@ export function openEditor({
 			z: snap(z - dz) + dz,
 		}
 	}
-	// A click on a door wires it to the waiting switch, or unwires it.
-	function wireToDoor(door) {
+	// A second click on either mouth removes the wire from the pair.
+	function wireSwitch(end) {
 		const trigger = wiring
 		wiring = null
-		if (door?.device !== 'door') {
-			say('Wire to a door.')
+		if (!outlet(end)) {
+			say(`Wire to ${destination}.`)
 			renderInspector()
 			return draw()
 		}
-		const to = trigger.to.includes(door.id)
-			? trigger.to.filter((id) => id !== door.id)
-			: [...trigger.to, door.id]
+		const to = trigger.to.includes(end.id)
+			? trigger.to.filter((id) => id !== end.id)
+			: [...trigger.to, end.id]
 		selected = trigger
 		editPiece({ ...trigger, to }, false)
 	}
@@ -1288,7 +1344,7 @@ export function openEditor({
 		board.focus()
 		const point = world(e)
 		if (tool) return editPiece(move(tool.piece, point.x, point.z))
-		if (wiring) return wireToDoor(pieces(draft)[e.target.closest('[data-piece]')?.dataset.piece])
+		if (wiring) return wireSwitch(pieces(draft)[e.target.closest('[data-piece]')?.dataset.piece])
 		selected = pieces(draft)[e.target.closest('[data-piece]')?.dataset.piece]
 		drag = {
 			id: e.pointerId,
@@ -1444,7 +1500,7 @@ export function openEditor({
 		},
 		turn: () =>
 			editPiece(
-				selected.piece
+				selected.piece || selected.device === 'portal'
 					? { ...selected, turn: ((selected.turn ?? 0) + 1) % 4 }
 					: { ...selected, halfX: selected.halfZ, halfZ: selected.halfX },
 			),

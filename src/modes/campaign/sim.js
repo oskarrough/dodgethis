@@ -204,6 +204,8 @@ export function createSimulation(
 ) {
 	const { sweepObstacles } = navigation
 	const devices = createDevices(encounter.devices)
+	// Every retry begins at the last instant of the greeting, even mid-travel.
+	if (encounter.openingDevices) devices.restore(encounter.openingDevices)
 	const obstacles = [...stonework, ...encounter.boxes, ...devices.solids]
 	const architecture = encounter.walk ? encounter : null
 	// The archipelago includes even the zero-height slabs in its stonework. Below
@@ -221,7 +223,7 @@ export function createSimulation(
 		vx: 0,
 		vy: 0,
 		vz: 0,
-		yaw: 0,
+		yaw: encounter.spawn.yaw ?? 0,
 		pitch: encounter.spawn.pitch ?? 0.05,
 		grounded: true,
 		jumping: false,
@@ -352,11 +354,10 @@ export function createSimulation(
 		player.held = nextId++
 		balls.push({ id: player.held, owner: 'held', ...sim.hand(), vx: 0, vy: 0, vz: 0 })
 	}
-	if (range) refillHand()
 	// A court without enemies hands you a ball, and another after every throw.
 	const supply =
 		!range && !jars.length && !rings.length && !encounter.snappers?.length && !encounter.herons
-	if (supply) refillHand()
+	if (range || supply) refillHand()
 	// The World trial carries one ball: it comes back when spent, lost or called home.
 	const one = supply && !!encounter.oneBall
 
@@ -633,17 +634,42 @@ export function createSimulation(
 		return hit
 	}
 
+	// Split at the first open mouth before the first solid. Only the unused part of the
+	// step travels on the other deck; there is never a sweep between the two islands.
+	function throwHit(a, b, radius) {
+		const near = firstHit(a, b, radius)
+		const passage = encounter.ballPassage?.(a, b, near?.time ?? Infinity)
+		if (!passage) return { hit: near }
+		const { exit, end, axis, time } = passage
+		const hit = firstHit(exit, end, radius)
+		if (radius || !hit) return { hit, passage }
+		// Bring the far sight point and its normal back to the thrower's side.
+		const { x, y, z } = hit.normal
+		hit.point = along(a, delta(a, b), time + (1 - time) * hit.time)
+		hit.normal = { x: x * axis.x + z * axis.z, y, z: z * axis.x - x * axis.z }
+		return { hit }
+	}
+
+	function carryBall(ball, { end, axis }) {
+		const { vx, vz } = ball
+		ball.vx = vx * axis.x - vz * axis.z
+		ball.vz = vz * axis.x + vx * axis.z
+		Object.assign(ball, end)
+		ball.bells?.clear()
+	}
+
 	function launch(ball, bob) {
 		const eye = { x: player.x, y: player.y + T.eye + bob, z: player.z }
 		const f = forwardOf(player.yaw, player.pitch)
 		const far = along(eye, f, 80)
-		const hit = firstHit(eye, far, 0)
+		const { hit } = throwHit(eye, far, 0)
 		// Aim the ball's tangent at the sight point. Correct the lower release fully,
 		// but leave a tenth of the drop for the player to judge at range.
 		const target = hit ? along(hit.point, hit.normal, T.ballRadius) : along(eye, f, 14)
 		const origin = { x: player.x, y: player.y + T.eye - 0.25, z: player.z }
 		const hand = along(origin, f, Math.min(0.6, distanceTo(eye, target) * 0.45))
-		const blocked = firstHit(origin, hand, T.ballRadius)
+		// Even the short reach from chest to fingertips may pass through a portal.
+		const { hit: blocked, passage } = throwHit(origin, hand, T.ballRadius)
 		// Only open sky within a degree of vertical gets a soft toss. One second
 		// to the apex; keep the exact heading and let gravity bring it back.
 		const toss = !hit && !blocked && player.pitch > Math.PI / 2 - Math.PI / 180
@@ -661,6 +687,7 @@ export function createSimulation(
 			bounced: false,
 			rest: 0,
 		})
+		if (passage) carryBall(ball, passage)
 		return { eye, f, hit, blocked }
 	}
 
@@ -1341,8 +1368,9 @@ export function createSimulation(
 	}
 
 	function shotContact(ball, dt) {
-		const hit = firstHit(rewind(ball, dt), ball, T.ballRadius)
-		if (!hit) ball.vy -= ball.gravity * dt * 0.5
+		const { hit, passage } = throwHit(rewind(ball, dt), ball, T.ballRadius)
+		if (passage) carryBall(ball, passage)
+		if (!hit && !ball.bounced) ball.vy -= ball.gravity * dt * 0.5
 		return hit
 	}
 
@@ -1423,7 +1451,10 @@ export function createSimulation(
 				shotStep(ball, dt)
 				continue
 			}
-			const hit = stoneHit(rewind(ball, dt), ball, T.ballRadius, ball.owner === 'you')
+			const hit =
+				encounter.ballPassage && ball.owner === 'you'
+					? shotContact(ball, dt)
+					: stoneHit(rewind(ball, dt), ball, T.ballRadius, ball.owner === 'you')
 			if (hit) {
 				bounceShot(ball, hit)
 				if (ball.gone) continue
@@ -1584,6 +1615,7 @@ export function createSimulation(
 		devices.step(dt, weights, bodies, fact)
 	}
 	// Doors and posts, for a world that keeps its own collider.
+	sim.portalPairs = devices.portalPairs
 	sim.deviceSolids = devices.solids
 	sim.deviceState = devices.frame
 	sim.restoreDevices = (state) => {
