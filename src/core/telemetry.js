@@ -1,10 +1,39 @@
 // Error reports and a handful of counters, sent to Sentry from the deployed game only.
 // Development builds and builds without a DSN never load the SDK or remember anything for it.
+// Only our own host reports; a build named for some other environment (a local verify) reports from anywhere.
 const dsn = import.meta.env?.VITE_SENTRY_DSN
-export const telemetryOn = Boolean(import.meta.env?.PROD && dsn)
+const named = import.meta.env?.VITE_SENTRY_ENVIRONMENT
+const ourHost = globalThis.location?.hostname === 'dodgethis.0sk.ar'
+export const telemetryOn = Boolean(
+	import.meta.env?.PROD && dsn && (ourHost || (named && named !== 'production')),
+)
 
-// Counters carry only these attributes (the environment keeps test builds out of the numbers); whatever else the SDK adds is dropped before sending.
-const kept = ['step', 'cohort', 'sentry.environment']
+// Metrics carry only these attributes, each with only the values listed (the environment keeps test builds
+// out of the numbers); whatever else the SDK adds is dropped before sending.
+const among =
+	(...words) =>
+	(value) =>
+		words.includes(value)
+const kept = {
+	step: among('entered', 'started', 'won', 'continued'),
+	cohort: (value) => /^\d{4}-W\d{2}$/.test(value),
+	mode: among('home', 'world', 'campaign', 'dodgeball', 'moba', 'moba-lobby', 'moba-replay'),
+	island: (value) => /^(heltborg|island-level-\d{1,2})$/.test(value),
+	outcome: among('started', 'won', 'lost', 'retried', 'abandoned', 'created', 'joined', 'failed'),
+	reason: among(
+		'unavailable-id',
+		'peer-unavailable',
+		'browser-incompatible',
+		'network',
+		'server-error',
+		'socket-error',
+		'socket-closed',
+		'refused',
+		'stale-build',
+		'old-room',
+	),
+	'sentry.environment': () => true,
+}
 // Breadcrumbs and console capture record what the player did; sessions are a ping we don't read.
 const dropped = new Set(['Breadcrumbs', 'Console', 'BrowserSession'])
 
@@ -67,34 +96,57 @@ export function initTelemetry() {
 			quietly(() =>
 				Sentry.init({
 					dsn,
-					environment: import.meta.env?.VITE_SENTRY_ENVIRONMENT || 'production',
+					environment: named || 'production',
 					sendDefaultPii: false,
 					maxBreadcrumbs: 0,
 					integrations: (defaults) => defaults.filter((i) => !dropped.has(i.name)),
 					beforeBreadcrumb: () => null,
 					beforeSend: scrubEvent,
-					beforeSendMetric({ name, value, type, attributes }) {
+					beforeSendMetric({ name, value, type, unit, attributes }) {
 						const only = {}
-						for (const key of kept) if (key in (attributes ?? {})) only[key] = attributes[key]
-						return { name, value, type, attributes: only }
+						for (const [key, allowed] of Object.entries(kept)) {
+							const said = attributes?.[key]
+							if (typeof said === 'string' && allowed(said)) only[key] = said
+						}
+						return { name, value, type, unit, attributes: only }
 					},
 				}),
 			)
 			sentry = Sentry
-			for (const [name, attributes] of waiting.splice(0)) count(name, attributes)
+			for (const send of waiting.splice(0)) quietly(send)
 		})
 		.catch(() => {
 			// A blocked or failed download leaves the game exactly as it was.
 		})
 }
 
-// One tally of `name`, queued until the SDK arrives.
+// Studio, editors and preview links (a trial, a start or a World location) are us at work, not players.
+// A page that opened as one stays quiet after its address changes.
+function atWork() {
+	if (location.pathname.startsWith('/studio')) return true
+	const query = new URLSearchParams(location.search)
+	return ['studio', 'editor', 'from', 'trial', 'start', 'at'].some((key) => query.has(key))
+}
+const openedAtWork = telemetryOn && atWork()
+const quiet = () => openedAtWork || atWork()
+
+// Metrics wait in a short queue until the SDK arrives; a page that never loads it drops them.
+// Each goes out under a trace of its own, so no two can be joined to each other or to an error report.
+function send(work) {
+	if (!telemetryOn || quiet()) return
+	const alone = () => sentry.startNewTrace(() => work(sentry))
+	if (sentry) return quietly(alone)
+	if (waiting.length < 50) waiting.push(alone)
+	initTelemetry()
+}
+
+// One tally of `name`.
 export function count(name, attributes) {
-	if (!telemetryOn) return
-	if (!sentry) {
-		waiting.push([name, attributes])
-		initTelemetry()
-		return
-	}
-	quietly(() => sentry.metrics.count(name, 1, { attributes }))
+	send((Sentry) => Sentry.metrics.count(name, 1, { attributes }))
+}
+
+// One sample of a measured `value` in `unit` ('millisecond', 'ratio').
+export function distribution(name, value, unit, attributes) {
+	if (!Number.isFinite(value)) return
+	send((Sentry) => Sentry.metrics.distribution(name, value, { unit, attributes }))
 }

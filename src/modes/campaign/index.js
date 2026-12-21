@@ -234,6 +234,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				startPlay()
 			}
 			function retryRound() {
+				island?.tally('retried')
 				if (!checkpoint || sim.over !== 'lost') return beginRound()
 				sim.restore(checkpoint.sim)
 				checkpoint.rewind()
@@ -970,6 +971,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					if (result === 'retreated')
 						return island.leave({ retreat: sim.player, walked, stairOffset, arrows, turnAge })
 					if (result) {
+						if (result === 'won' || result === 'lost') island?.tally(result)
 						if (flying) endFlight()
 						phase = 'beat'
 						beckoning = false

@@ -19,7 +19,7 @@ import { pufferFigure } from './creatures/puffer-figure.js'
 import { snapperFigure } from './creatures/snapper-figure.js'
 import { snapperPose } from './creatures/snapper.js'
 import { levelEncounter } from './level.js'
-import { rememberWorld, worldJourney, worldMemory } from './progress.js'
+import { challengeRound, rememberWorld, worldJourney, worldMemory } from './progress.js'
 import { littleBell } from './creatures/little-bell.js'
 import { stoneFollower } from './creatures/stone-follower.js'
 import { roscaFigure } from './creatures/rosca.js'
@@ -1602,6 +1602,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (nearbyChallenger().start !== start) return cancelBeckon()
 		const { island, stone, encounter } = start
 		if (memory) worldJourney('started', island.name)
+		// A round ends won or lost the moment it is decided; leaving before then abandons it.
+		let ended = false
+		const tally = (outcome) => {
+			if (outcome === 'won' || outcome === 'lost') ended = true
+			else if (outcome === 'retried' || outcome === 'started') ended = false
+			else if (ended) return
+			if (memory) challengeRound(island.name, outcome)
+		}
+		tally('started')
 		const opening = { ...localFeet(island), yaw, pitch }
 		const layout = challengeDevices(start)
 		// At arm's length even the quickest jar owes us its whole windup.
@@ -1629,6 +1638,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				stairOffset,
 				towerStone,
 				print: island.print,
+				tally,
 				present(camera, dt, playing) {
 					view.skyAt(camera.eye)
 					if (playing) elapsed += dt
@@ -1642,6 +1652,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					view.focus(null)
 					walk.visible = true
 					const { won, retreat } = result
+					tally('abandoned')
 					if (!retreat) run.intents.cancel('local')
 					if (won || retreat) {
 						returnedAt = performance.now()

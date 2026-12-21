@@ -130,3 +130,9 @@ export function worldJourney(step, island) {
 		tellJourney('won')
 	}
 }
+
+// Every World Challenge round, by island and how it went. Walking up to the challenger starts a round, a retry
+// starts another, and each ends once: won, lost, or abandoned by leaving before it was decided.
+export function challengeRound(island, outcome) {
+	count('challenge.round', { island, outcome })
+}

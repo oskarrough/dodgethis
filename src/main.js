@@ -1,5 +1,6 @@
 import { followScreen, isOtherGames, roomCode } from './address.js'
 import { createBrowserApp, reportBootError } from './core/browser.js'
+import { bootFinished } from './core/play-metrics.js'
 import { initTelemetry } from './core/telemetry.js'
 
 // Retryable once-loader: deduplicates in-flight calls, caches the resolved value, and resets on rejection.
@@ -255,6 +256,7 @@ try {
 	}
 
 	await route(new URL(location.href), true)
+	bootFinished()
 	document.body.removeAttribute('data-booting')
 	followScreen(app, route)
 	app.run()

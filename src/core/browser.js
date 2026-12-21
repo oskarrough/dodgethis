@@ -4,6 +4,8 @@ import { createApp, STEP } from './app.js'
 import { direct, pointClick, POINT_CLICK, PRESETS } from './intents.js'
 import { createOverlay } from './overlay.js'
 import { createPerformanceMonitor } from './performance.js'
+import { framePlayed } from './play-metrics.js'
+import { telemetryOn } from './telemetry.js'
 import { applyCssVariables } from './style.js'
 import { log, createCombatLog, createDebugPanel } from './debug.js'
 import { createProofApi } from './proof.js'
@@ -374,11 +376,13 @@ export function createBrowserApp() {
 		app.frame(dt)
 		stage?.drawColliders(activeWorld())
 		const renderStart = perf.enabled ? performance.now() : 0
+		const drawn = !!stage && app.shouldRender
 		if (stage) {
-			if (app.shouldRender) stage.view.render()
+			if (drawn) stage.view.render()
 			else stage.view.renderer.info.reset()
 		}
 		const renderEnd = perf.enabled ? performance.now() : 0
+		if (telemetryOn) framePlayed(app.modes.active, interval, drawn, app.clock.paused)
 
 		frames++
 		fpsTimer += interval / 1000

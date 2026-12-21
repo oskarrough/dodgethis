@@ -1,3 +1,4 @@
+import { count } from '../core/telemetry.js'
 import { createMusicToggle } from '../core/volume.js'
 import { mountImpact } from './impact.js'
 import { tune } from '../modes/moba/front/tune.js'
@@ -446,6 +447,7 @@ export function homeMenu(
 					return
 				}
 				const { mode, destination, map: mapId } = buttons[index].dataset
+				count('home.pick', { mode: destination ?? mode })
 				leaving = true
 				el.ariaBusy = 'true'
 				try {

@@ -1,4 +1,5 @@
 // Private, host-and-spoke PeerJS transport. Lobby/game authority lives in the session model.
+import { count } from '../core/telemetry.js'
 import { tune } from './tune.js'
 
 // 4: the host's mode id is part of the lobby/start contract. 5: the welcome carries the build id, hello a seat key.
@@ -55,6 +56,23 @@ function errorMessage(error) {
 	}
 }
 const cancelled = () => new Error('Connection attempt cancelled')
+// A failed room reports only which of these it was, never its message.
+const failures = new Set([
+	'unavailable-id',
+	'peer-unavailable',
+	'browser-incompatible',
+	'network',
+	'server-error',
+	'socket-error',
+	'socket-closed',
+	'refused',
+	'stale-build',
+	'old-room',
+])
+function roomFailed(error) {
+	const reason = [error?.type, error?.code].find((word) => failures.has(word))
+	count('online.room', reason ? { outcome: 'failed', reason } : { outcome: 'failed' })
+}
 // The newer side can't help the older one: an old guest reloads, a new guest waits for the host to.
 function staleBuild(host, mine) {
 	const behind = !(host <= mine)
@@ -158,9 +176,13 @@ export class Net {
 			if (generation !== this._generation) throw cancelled()
 			this.hostId = this.id
 			this.connected = true
+			count('online.room', { outcome: 'created' })
 			return this.code
 		} catch (error) {
-			if (generation === this._generation) this.leave()
+			if (generation === this._generation) {
+				roomFailed(error)
+				this.leave()
+			}
 			throw error
 		}
 	}
@@ -183,9 +205,13 @@ export class Net {
 			})
 			await this._joinConnection(conn, generation, data)
 			if (generation !== this._generation) throw cancelled()
+			count('online.room', { outcome: 'joined' })
 			return this.code
 		} catch (error) {
-			if (generation === this._generation) this.leave()
+			if (generation === this._generation) {
+				roomFailed(error)
+				this.leave()
+			}
 			throw error
 		}
 	}
