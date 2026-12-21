@@ -25,6 +25,8 @@ import { stoneFollower } from './creatures/stone-follower.js'
 import { roscaFigure } from './creatures/rosca.js'
 import { statueRoom } from './courts/statue-room.js'
 import { sluiceCage } from './courts/upper-courts.js'
+import { createGnomonDial } from './courts/gnomon-hint.js'
+import { places } from './courts/regions.js'
 import { clayPalette } from './courts/light.js'
 import { copyText } from '../../core/player-feedback.js'
 import { createHud } from './hud.js'
@@ -336,6 +338,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const play = createLevelView(walk, null, false, { world: architecture })
 	let hud, rig
 	const sounds = createSounds()
+	const dial = createGnomonDial(walk, places.gnomon)
 	const water = aqueductSounds(archipelago, run.signal)
 	const currents = createAqueductCurrent(archipelago, T.ballRadius)
 	const toll = bellCall(archipelago.islands.find((island) => island.level === 2).offset)
@@ -387,6 +390,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			play.dispose()
 			statue.dispose()
 			for (const { figure } of starts) figure.dispose()
+			dial.dispose()
 			walk.removeFromParent()
 			portals.dispose()
 			view.dispose()
@@ -972,6 +976,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			}
 			play.tellHand(fact)
 			sounds.play(fact, sim.player, { x: fact.x, z: fact.z })
+			dial.tell(fact, sim)
 		}
 		sim.facts.length = 0
 	}
@@ -1005,6 +1010,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			mirrorEcho.beforeSim(sim)
 			sim.step(sub, first ? input : { ...input, jump: false, dash: false })
 			mirrorEcho.afterSim(sim, sub, mirrorPortalOpen())
+			dial.hold(sim, Math.hypot(input.move.x, input.move.z) > 0.01 || input.jump || input.dash)
 			if (p.grounded) stairOffset = THREE.MathUtils.clamp(stairOffset + foot - p.y, -0.4, 0.4)
 			left -= sub
 			first = false
@@ -1041,6 +1047,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (active) elapsed += dt
 		view.setTime(elapsed)
 		if (active && !flying && !closeEditor) stepWalk(dt)
+		if (active) dial.step(dt)
 		hud.setEdit(Boolean(currentIsland()) && !flying && !closeEditor)
 		const { start: nearby, hint } = nearbyChallenger()
 		if (challenging && nearby !== challenging.start) challenging = null
