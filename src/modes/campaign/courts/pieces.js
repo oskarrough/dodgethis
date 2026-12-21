@@ -6,10 +6,30 @@ const ochre = 'biscuit',
 	celadon = 'celadon'
 
 export const pieces = {
-	// The potter's gate: a thin glazed arch shows around the inside of the warm red one.
+	// Across the water the potter's gates stand one behind the other. Cut the red
+	// lights wider and further out so the sky still shows from the tower stair.
 	gate({ vault }) {
-		vault(red, 0, 0, 11.6, 1.4, 0, 6.95, 3.85, 2.85, { rise: 3.25, flare: 0.5, bevel: 0.16 })
-		vault(celadon, 0, -1.05, 10.4, 0.76, 0, 6.65, 3.5, 2.75, { rise: 3.05 })
+		vault(red, 0, 0, 11.6, 1.4, 0, 6.95, 3.85, 2.85, {
+			rise: 3.25,
+			flare: 0.5,
+			bevel: 0.14,
+			roll: 0.86,
+			lights: [
+				[-4.42, 5, 1.03, 5.61, 0.96],
+				[3.34, 5.36, 0.3, 6.06, 0.44],
+				[4.64, 4, 0.65, 5.82, 0.78],
+			],
+		})
+		vault(celadon, 0, -1.05, 10.4, 0.76, 0, 6.65, 3.5, 2.75, {
+			rise: 3.05,
+			bevel: 0.135,
+			roll: 0.96,
+			lights: [
+				[-3.83, 4.86, 0.8, 5.5, 0.8],
+				[3.26, 5, 0.25, 5.85, 0.36],
+				[4.35, 3.8, 0.5, 5.67, 0.66],
+			],
+		})
 	},
 	// A long biscuit arcade, open along its length.
 	arcade({ vault }) {
@@ -55,7 +75,7 @@ function place(world, { piece, x = 0, y = 0, z = 0, turn = 0 }, offset) {
 			world.dome(clay, ...at(dx, dz), low + lift, radius)
 		},
 		vault(clay, vx, vz, w, d, low, top, radius, spring, options = {}) {
-			let { side = false, bow = 0, lights = [] } = options
+			let { side = false, bow = 0, lights = [], roll, ...cut } = options
 			// A vault along x becomes one along z unchanged; one along z comes back along
 			// -x, so its openings and its bow mirror.
 			for (let i = 0; i < turns; i++) {
@@ -67,11 +87,20 @@ function place(world, { piece, x = 0, y = 0, z = 0, turn = 0 }, offset) {
 			}
 			const raise = ([cx, sill, r, shoulder, h]) => [cx, sill + lift, r, shoulder + lift, h]
 			world.vault(clay, ...at(vx, vz), w, d, low + lift, top + lift, radius, spring + lift, {
-				...options,
+				...cut,
 				side,
 				bow,
 				lights: lights.map(raise),
 			})
+			if (roll) {
+				const form = world.geometry.forms.at(-1)
+				const shoulder = top + lift - roll
+				form.feet = form.feet.filter(([, y]) => y < shoulder)
+				for (let i = 0; i <= 8; i++) {
+					const a = (i * Math.PI) / 16
+					form.feet.push([w / 2 - roll * (1 - Math.cos(a)), shoulder + roll * Math.sin(a), 0])
+				}
+			}
 		},
 	})
 	for (const form of world.geometry.forms.slice(before)) {

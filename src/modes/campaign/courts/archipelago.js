@@ -39,19 +39,18 @@ function mirrorWorld(local, collision, offset) {
 		},
 		vault(clay, x, z, w, d, low, top, radius, spring, options) {
 			local.vault(clay, x, z, w, d, low, top, radius, spring, options)
-			if (!scenery)
-				collision.vault(
-					clay,
-					x + ox,
-					z + oz,
-					w,
-					d,
-					low + oy,
-					top + oy,
-					radius,
-					spring + oy,
-					options,
-				)
+			if (scenery) return
+			if (oy && options?.lights?.length) {
+				const lights = options.lights.map(([cx, sill, r, shoulder, h]) => [
+					cx,
+					sill + oy,
+					r,
+					shoulder + oy,
+					h,
+				])
+				options = { ...options, lights }
+			}
+			collision.vault(clay, x + ox, z + oz, w, d, low + oy, top + oy, radius, spring + oy, options)
 		},
 		backdrop(on = true) {
 			scenery = on

@@ -64,6 +64,8 @@ export function clayWorld() {
 		})
 		forms.push({ clay, x, z, d, side, feet, openings, bevel, bend })
 		if (scenery) return
+		// The drawing needs the main arch first, but each course fills from the left.
+		const across = lights.length ? [...openings].sort(([a], [b]) => a - b) : openings
 		// Slice at every sill and spring, with short chords around the round heads.
 		const cuts = new Set([low, top])
 		for (const [, sill, , shoulder, h] of openings) {
@@ -79,15 +81,16 @@ export function clayWorld() {
 			const y = (bottom + height) / 2
 			let left = -outer(y)
 			function fill(right) {
+				if (right <= left) return
 				const mid = (left + right) / 2 + bend(y)
 				if (side) solid(x, z + mid, d, right - left, bottom, height)
 				else solid(x + mid, z, right - left, d, bottom, height)
 			}
-			for (const [cx, sill, r, shoulder, h] of openings) {
+			for (const [cx, sill, r, shoulder, h] of across) {
 				if (y < sill || y >= shoulder + h) continue
 				const half = r * Math.sqrt(1 - (Math.max(0, y - shoulder) / h) ** 2)
 				fill(cx - half)
-				left = cx + half
+				left = Math.max(left, cx + half)
 			}
 			fill(outer(y))
 			bottom = height
