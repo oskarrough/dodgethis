@@ -158,7 +158,7 @@ function belfry([north, south, west, east, pier, left, right], { wall, on }) {
 	wall(east, ochre)
 
 	// Carry the central spine back through the wall. Its narrow crown leaves the
-	// western lantern and eastern aqueduct visible on either side of the fork.
+	// western lantern and eastern aqueduct visible on either side of it.
 	const { x } = pier
 	on([north, pier], ({ block, vault, dome }) => {
 		const z = -27.82
@@ -170,8 +170,7 @@ function belfry([north, south, west, east, pier, left, right], { wall, on }) {
 		})
 		block(red, x, z, 2.14, 1.57, 10.6, 11.26)
 		dome(ivory, x, z, 11.22, 0.75)
-		// From the fork the near end of the pier hides everything below 8.1 m.
-		// Hang the clapper a little higher so it still reads against the sky.
+		// Hang the clapper high on the spine so it still reads against the sky.
 		block('umber', x, z, 0.13, 0.16, 9.37, 10.04, 0.04)
 		dome(ochre, x, z, 8.94, 0.52)
 		block(ochre, x, z, 1.09, 0.93, 8.68, 9, 0.14)
