@@ -318,6 +318,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	if (memory) worldJourney('entered')
 	const cleared = memory?.cleared ?? new Set()
 	let bellOpened = memory?.bell ?? false
+	let waterOpen = memory?.water ?? false // the lever by the Water stair stands pulled
 	const toLevels = () => location.assign('/studio/levels/')
 	const back = () => (fromStudio ? toLevels() : app.modes.start('home'))
 	const canvas = document.querySelector('.app')
@@ -477,6 +478,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const authored = deviceGroups(archipelago.devices)
 	const bellTarget = authored.targets.findIndex((d) => d.to?.includes(bellDoorId))
 	const bellDoor = authored.doors.findIndex((d) => d.id === bellDoorId)
+	// The Water shortcut's lever and door, found by the wire between them, never by editor index.
+	const waterGate = 'water:gate'
+	const waterLever = authored.levers.findIndex((d) => d.to?.includes(waterGate))
+	const waterDoor = authored.doors.findIndex((d) => d.id === waterGate)
 	const cagePlate = authored.plates.findIndex((d) => d.to?.includes(sluiceCage.id))
 	function makeSim(carry, rebuilt = null) {
 		for (const solid of solids)
@@ -532,10 +537,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				})
 			}
 			next.restoreDevices(state)
-		} else if (bellOpened) {
-			// Lower the bell door before checking the walker's footing. Other devices start afresh.
+		} else if (bellOpened || waterOpen) {
+			// Lower the open doors before checking the walker's footing. Other devices start afresh.
 			const state = next.deviceState()
-			state.targets[bellTarget] = state.doors[bellDoor] = 1
+			if (bellOpened) state.targets[bellTarget] = state.doors[bellDoor] = 1
+			if (waterOpen && waterLever >= 0 && waterDoor >= 0)
+				state.levers[waterLever] = state.doors[waterDoor] = 1
 			next.restoreDevices(state)
 		}
 		editableIslands.forEach((island, i) => {
@@ -620,7 +627,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 	function saveProgress() {
 		if (!memory || flying || closeEditor) return
-		rememberWorld({ ...lastSafe, yaw, pitch }, cleared, bellOpened)
+		rememberWorld({ ...lastSafe, yaw, pitch }, cleared, bellOpened, waterOpen)
 	}
 
 	function restart() {
@@ -972,6 +979,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (fact.kind === 'land') lastLand = fact.t
 			if (fact.kind === 'strike' && fact.target === bellTarget && fact.on && !bellOpened) {
 				bellOpened = true
+				saveProgress()
+			}
+			if (memory && fact.kind === 'lever' && fact.lever === waterLever && fact.on !== waterOpen) {
+				waterOpen = fact.on
 				saveProgress()
 			}
 			play.tellHand(fact)

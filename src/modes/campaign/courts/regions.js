@@ -311,13 +311,59 @@ function buildWaterStair(collision) {
 			gaps: { south: [[x, 1.7]], east: [[z, 1.7]] },
 		})
 		addSpan(local, collision, { from: [x + 2.2, y, z], to: [-57.45, y, z], width: 3 })
-		// A gatehouse round the door, its wings reaching well past the kerbs over the drop, so
-		// nobody jumps round the door from the level 4 side.
-		const w = solid(local, collision)
+		// Only the door gives passage. The wings reach well past the kerbs over the drop,
+		// and the little lights in them admit the sky but neither a traveller nor a ball.
 		const gx = x + 2.6
-		for (const side of [-1, 1])
-			w.block('biscuit', gx, z + side * 3.05, 0.7, 2.9, y - 9, y + 4.2, 0.1)
-		w.block('celadon', gx, z, 0.8, 9, y + 2.8, y + 3.4, 0.08)
+		const gate = ['oxide', gx, z, 9, 0.7, y - 9, y + 4.2, 1.6, y + 2.6]
+		const arch = { side: true, rise: 0.2, bevel: 0.05 }
+		collision.vault(...gate, arch)
+
+		// Roll the two outside edges of the vault inwards from the shoulder. Leave a
+		// short flat at the crown rather than pinching the bevel to a point.
+		local.backdrop()
+		function roundCrown(shoulder, radius) {
+			const vault = local.geometry.forms.at(-1)
+			const [half, top] = vault.feet.at(-1)
+			vault.feet = vault.feet.filter(([, h]) => h < shoulder)
+			for (let i = 0; i < 12; i++) {
+				const a = (i * Math.PI) / 24
+				vault.feet.push([
+					half - radius * (1 - Math.cos(a)),
+					shoulder + (top - shoulder) * Math.sin(a),
+					0,
+				])
+			}
+		}
+		local.vault(...gate, {
+			...arch,
+			lights: [
+				[-4.02, y + 2.1, 0.15, y + 3.28, 0.2],
+				[-2.98, y + 1.22, 0.29, y + 3.57, 0.34],
+				[-0.63, y + 3, 0.16, y + 3.35, 0.2],
+				[0, y + 3, 0.26, y + 3.46, 0.3],
+				[0.63, y + 3, 0.16, y + 3.35, 0.2],
+				[2.62, y + 1.84, 0.16, y + 3.21, 0.2],
+				[3.4, y + 1.46, 0.19, y + 3.54, 0.24],
+				[3.98, y + 1.46, 0.14, y + 2.92, 0.17],
+			],
+		})
+		roundCrown(y + 3.44, 0.76)
+
+		// Each lip wraps both faces at once. The tall one to the north carries on above
+		// the wall, open to the sky a second time.
+		function lip(clay, offset, depth, radius, spring, rise, thickness) {
+			const outer = radius + thickness
+			const top = y + spring + rise + thickness
+			const base = y - 9 + depth * 0.1
+			const cut = { side: true, rise, flare: 0.1, bevel: 0.055 }
+			local.vault(clay, gx, z + offset, 2 * outer, depth, base, top, radius, y + spring, cut)
+			roundCrown(y + spring, outer)
+		}
+		lip('celadon', 0, 0.96, 1.7, 2.24, 1.62, 0.43)
+		lip('porcelain', 0, 1.32, 1.87, 2.24, 1.79, 0.22)
+		lip('porcelain', -2.98, 1.12, 0.48, 5.15, 0.62, 0.21)
+		lip('celadon', 3.69, 0.96, 0.58, 3.98, 0.71, 0.2)
+		local.backdrop(false)
 	})
 	const devices = [
 		{ device: 'door', id: waterDoor, x: x + 2.6, y, z, halfX: 0.25, halfZ: 1.9, height: 2.6 },

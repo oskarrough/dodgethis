@@ -47,11 +47,13 @@ export function worldMemory() {
 		at: valid ? { x, y, z, yaw: yaw % (Math.PI * 2), pitch } : null,
 		cleared: new Set(Array.isArray(world?.cleared) ? world.cleared : []),
 		bell: world?.bell === true,
+		// The Water shortcut's lever, as the player last left it.
+		water: world?.water === true,
 	}
 }
 
-export function rememberWorld(at, cleared, bell) {
-	world = { at, cleared: [...cleared], bell }
+export function rememberWorld(at, cleared, bell, water = false) {
+	world = { at, cleared: [...cleared], bell, water }
 	try {
 		localStorage.setItem(worldKey, JSON.stringify(world))
 	} catch {
