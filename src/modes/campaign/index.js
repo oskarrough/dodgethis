@@ -803,6 +803,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						source = { x: recorded ? recorded.jars[fact.jar][3] : jar.x, z: jar.z }
 					}
 					if (source && fact.jar !== undefined) source.creature = sim.jars[fact.jar]?.id
+					if (source && fact.creature) source.creature = fact.creature
 					sounds.play(fact, listener, source)
 				}
 			}

@@ -1,4 +1,5 @@
 import { tune } from '../../../core/tune.js'
+import { BREAK_HOLD } from '../creatures/blow.js'
 import { walkerLists } from '../sim.js'
 import { devicesBetween } from '../devices.js'
 import T from '../tune.js'
@@ -48,7 +49,7 @@ function hermite(p0, v0, p1, v1, dt, u) {
 
 // Precompute a broken clay jar's 34 shards into exact piecewise-parabolic bounce segments.
 // Evaluating any shard at arbitrary `t` (forward, reverse or frozen at 1/32x) is O(1) arithmetic.
-function solveShardBurst(fact, spec, seed, architecture, count = 34) {
+function solveShardBurst(fact, spec, seed, architecture, count, chips = false) {
 	const rand = seeded(
 		(seed ^ Math.imul((fact.jar ?? 0) + 1, 0x9e3779b1) ^ Math.round(fact.t * 10000)) >>> 0,
 	)
@@ -63,10 +64,24 @@ function solveShardBurst(fact, spec, seed, architecture, count = 34) {
 		let x0 = fact.x + Math.cos(a) * 0.5 * size
 		let y0 = (fact.y ?? 0) + (0.15 + rand() * 0.8) * height
 		let z0 = fact.z + Math.sin(a) * 0.5 * size
-		const scale = (0.6 + rand() * 1.4) * size
+		const scale = (0.6 + rand() * 1.4) * size * (chips ? 0.42 : 1)
 		let vx = Math.cos(a) * out
 		let vy = 2 + rand() * 6
 		let vz = Math.sin(a) * out
+		if (chips) {
+			// A few flakes jump back off the spot the ball struck.
+			x0 = fact.x
+			y0 = fact.y
+			z0 = fact.z
+			vx = vx * 0.3 - fact.push.x * 2.6
+			vy *= 0.55
+			vz = vz * 0.3 - fact.push.z * 2.6
+		} else if (fact.push) {
+			// The ball goes on through: what it struck is driven out of the far side.
+			const drive = 1.5 + rand() * 4.5
+			vx = vx * 0.55 + fact.push.x * drive
+			vz = vz * 0.55 + fact.push.z * drive
+		}
 		let sx = rand() * 14 - 7
 		let sy = rand() * 14 - 7
 		let sz = rand() * 14 - 7
@@ -191,6 +206,11 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		} else if (fact.kind === 'crack') {
 			const info = jarInfo.get(fact.jar) ?? { crackedAt: fact.t, brokeAt: Infinity, burst: null }
 			info.crackedAt = Math.min(info.crackedAt, fact.t)
+			if (fact.push && specs?.[fact.jar]?.id !== 'puffer') {
+				info.crack = fact
+				const count = Math.round(2 + 6 * fact.square)
+				info.chips = solveShardBurst(fact, specs?.[fact.jar], seed, architecture, count, true)
+			}
 			jarInfo.set(fact.jar, info)
 		} else if (fact.kind === 'shatter') {
 			const spec = specs?.[fact.jar]
@@ -200,6 +220,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 				burst: null,
 			}
 			info.brokeAt = fact.t
+			info.break = fact
 			if (spec?.id !== 'puffer') info.burst = solveShardBurst(fact, spec, seed, architecture, 34)
 			jarInfo.set(fact.jar, info)
 		} else if (fact.kind === 'arrive') {
@@ -492,7 +513,10 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 	function shardsAt(t) {
 		const bursts = []
 		for (const info of jarInfo.values()) {
-			if (info.burst && t >= info.brokeAt) bursts.push({ burst: info.burst, age: t - info.brokeAt })
+			if (info.chips && t >= info.crackedAt)
+				bursts.push({ burst: info.chips, age: t - info.crackedAt })
+			const age = t - info.brokeAt - BREAK_HOLD
+			if (info.burst && age >= 0) bursts.push({ burst: info.burst, age })
 		}
 		return bursts
 	}
@@ -570,6 +594,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 				ja[7],
 				brokeAt,
 				beats.get(idx),
+				alive ? (cracked ? info.crack : undefined) : info.break,
 			]
 		})
 
@@ -623,6 +648,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		return {
 			t,
 			p,
+			at,
 			playerAt,
 			velocity: {
 				vx: mix(a.velocity.vx, b.velocity.vx),

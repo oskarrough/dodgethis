@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
 import { glowMaterial } from '../../../core/marks.js'
+import { affronted } from './blow.js'
 import { heronFigure } from './heron-figure.js'
 import { heronPose, rift } from './heron.js'
 
@@ -43,7 +44,7 @@ export function createFlock(root, own, shots) {
 				figure.root.position.copy(bird)
 				figure.root.rotation.y = bird.yaw
 				const pose = heronPose(bird, t)
-				figure.draw(pose, t)
+				figure.draw(affronted(pose, bird, t), t, bird.hurt)
 				highlight?.(pose)
 			})
 		},

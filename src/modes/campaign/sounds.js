@@ -201,6 +201,31 @@ function whistle(ball, player) {
 	return true
 }
 
+function potStruck(fact) {
+	// A graze ticks off the glaze; a square blow gets the hollow belly behind it.
+	const { square = 1 } = fact
+	playSample(POP, { gain: 0.35 + 0.25 * square, rate: 1.15 - 0.5 * square })
+	sfx.thud(null, 2 + 4 * square, 1.15)
+	blip({
+		freq: 262 - 70 * square,
+		slideTo: 176 - 42 * square,
+		type: 'triangle',
+		dur: 0.12 + 0.12 * square,
+		gain: 0.06 + 0.16 * square,
+	})
+}
+
+function staggered(source) {
+	// Feathers over a full crop, and no bright note: this one is still standing.
+	sfx.thud(null, 6, 1.3)
+	noise({ from: 950, to: 260, dur: 0.12, gain: 0.2, q: 0.5 })
+	if (source?.creature === 'heron') {
+		// Then what she has to say about it.
+		blip({ type: 'sawtooth', delay: 0.13, freq: 345, slideTo: 225, dur: 0.1, gain: 0.09 })
+		blip({ type: 'sawtooth', delay: 0.25, freq: 310, slideTo: 150, dur: 0.16, gain: 0.1 })
+	}
+}
+
 export function createSounds() {
 	let n = 0
 	const last = { at: 0 }
@@ -258,11 +283,12 @@ export function createSounds() {
 			if (fishHit || kind === 'arrive' || kind === 'windup' || kind === 'spit') {
 				onBus('world', () => creatureCue(kind, listener, source))
 			} else if (kind === 'crack') {
-				playSample(POP, { gain: 0.55, rate: 0.7 })
-				sfx.thud(null, 5, 1.15)
+				potStruck(fact)
 			} else if (kind === 'shatter') {
 				playSample(BREAK[0], { gain: 1.1, rateJitter: 0.08 })
 				playSample(BREAK[1 + (n++ % 2)], { gain: 0.8, rate: 0.8, rateJitter: 0.1 })
+			} else if (kind === 'pop' && fact.staggered) {
+				staggered(source)
 			} else if (kind === 'pop') {
 				blip({ freq: 820, slideTo: 120, dur: 0.085, gain: 0.3 })
 				playSample(POP, { gain: 0.65, rate: 1.6 })

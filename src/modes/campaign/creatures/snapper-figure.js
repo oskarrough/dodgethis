@@ -391,7 +391,7 @@ export function snapperFigure(index = 0) {
 	const phase = index * 2.39
 	return {
 		root,
-		draw({ stride, center, coil, chomp, skid, hurt = false, deathAge }, t) {
+		draw({ stride, center, coil, chomp, skid, hurt = false, deathAge, whip }, t) {
 			const age = deathAge ?? 0
 			runner.visible = age < 0.64
 			shadow.visible = age < 0.49
@@ -428,6 +428,12 @@ export function snapperFigure(index = 0) {
 			fruit.position.set(0.05 * lean, center - 0.28 * trip, 0.088 * coil + 0.265 * chomp)
 			fruit.rotation.set(0.84 * trip - 0.18 * slide, 0.034 * lean, -0.114 * lean + 0.13 * slide)
 			fruit.scale.set(1 + 0.55 * squeeze, 1 - squeeze, 1 + 0.446 * chomp)
+			if (whip) {
+				fruit.position.x += 0.3 * whip.x * whip.bend
+				fruit.position.z += 0.3 * whip.z * whip.bend
+				fruit.rotation.x += 0.75 * whip.z * whip.bend
+				fruit.rotation.z -= 0.75 * whip.x * whip.bend
+			}
 			fruit.updateMatrix()
 			pivot(crown, -0.319 * gape)
 			pivot(chin, 0.361 * gape)
@@ -452,6 +458,10 @@ export function snapperFigure(index = 0) {
 					0.28 * s,
 					-s * (0.55 + 0.21 * i + 0.43 * coil + 0.32 * flap + 0.65 * pop),
 				)
+				if (whip) {
+					leaves[i].rotation.x -= 1.5 * whip.z * whip.late
+					leaves[i].rotation.z += 1.5 * whip.x * whip.late
+				}
 			}
 		},
 		dispose() {

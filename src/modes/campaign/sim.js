@@ -1405,25 +1405,36 @@ export function createSimulation(
 		if (range) return markRangeHit(ball, hit)
 		if (!hit.jar && !hit.foe) return bounceShot(ball, hit)
 		const { point: contact, precision, jar, foe } = hit
+		const speed = Math.hypot(ball.vx, ball.vy, ball.vz) || 1
+		const push = { x: ball.vx / speed, y: ball.vy / speed, z: ball.vz / speed }
+		const { x, y, z } = hit.normal
+		// How the blow landed, for the eye and ear only: which way it drove, and how squarely.
+		const blow = { push, square: Math.max(0, -(x * push.x + y * push.y + z * push.z)) }
 		Object.assign(ball, along(contact, hit.normal, T.ballRadius))
 		ball.vx *= -0.25
 		ball.vz *= -0.25
 		ball.vy = 3
 		ball.bounced = true
 		if (foe) {
-			fact('pop', { ball: ball.id, precision, ...contact })
 			// A body blow only staggers a foe that can be hurt; the next one drops it.
-			if (foe.hurt === false && !precision) {
+			const creature = herons?.includes(foe) ? 'heron' : 'snapper'
+			const staggered = foe.hurt === false && !precision
+			fact('pop', { ball: ball.id, precision, ...contact, ...blow, staggered, creature })
+			if (staggered) {
 				foe.hurt = true
+				foe.blow = { t: sim.t, ...contact, ...blow }
 				return
 			}
 			foe.downAt = sim.t
 			defeat(foe)
 			return
 		}
+		// Where on the pot it landed: round from its face, and up from its foot in its own size.
+		blow.turn = Math.atan2(contact.x - jar.x, contact.z - jar.z) - jar.yaw
+		blow.rise = (contact.y - jar.y) / jar.scale
 		if (!precision && !jar.cracked) {
 			jar.cracked = true
-			fact('crack', { jar: jar.index, ball: ball.id, ...contact })
+			fact('crack', { jar: jar.index, ball: ball.id, ...contact, ...blow })
 			return
 		}
 		jar.alive = false
@@ -1437,6 +1448,7 @@ export function createSimulation(
 			precision,
 			...(jar.id === 'puffer' ? { puff: pufferPose(jar.windup).puff } : {}),
 			contact,
+			...blow,
 		})
 		defeat(jar)
 	}

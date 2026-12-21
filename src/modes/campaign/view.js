@@ -18,6 +18,7 @@ import { tinajaAct } from './creatures/tinaja-acting.js'
 import { pufferFigure } from './creatures/puffer-figure.js'
 import { createFlock } from './creatures/heron-view.js'
 import { snapperPose } from './creatures/snapper.js'
+import { BREAK_HOLD, parted, recoil, rockPot, turned } from './creatures/blow.js'
 import { snapperFigure } from './creatures/snapper-figure.js'
 import { createHand } from './hand.js'
 import { shardPoseAt } from './replay/timeline.js'
@@ -283,7 +284,15 @@ function createTimeEffects(parent, own) {
 			for (const { fact, age } of entries) {
 				const at = { x: fact.x ?? 0, z: fact.z ?? 0 }
 				if (fact.kind === 'crack') {
-					drawFlare(at, age, { color: cream, size: 1.15, streak: 2, life: 0.16, y: fact.y })
+					// Small enough to see the crack open under it, and smaller still for a graze.
+					const { square = 1 } = fact
+					drawFlare(at, age, {
+						color: cream,
+						size: 0.4 + 0.4 * square,
+						streak: 0.5 + 0.9 * square,
+						life: 0.09,
+						y: fact.y,
+					})
 				} else if (fact.kind === 'shatter') {
 					const spec = specs?.[fact.jar]
 					if (spec?.id === 'puffer') {
@@ -295,9 +304,11 @@ function createTimeEffects(parent, own) {
 					if (fact.precision) {
 						const hit = fact.contact
 						drawShell(hit, age, { color: cream, from: 0.22, to: 1.85, life: 0.2, y: hit.y })
-						drawFlare(hit, age, { color: cream, size: 4, streak: 7, life: 0.32, y: hit.y })
+						drawFlare(hit, age, { color: cream, size: 1.7, streak: 5, life: 0.16, y: hit.y })
 					} else {
-						drawFlare(at, age, { size: 3.2, streak: 5, life: 0.35, y: (fact.y ?? 0) + 1.1 })
+						// The pieces tell this one. The light only marks where the ball went in.
+						const hit = fact.contact
+						drawFlare(hit, age, { size: 1.1, streak: 2.2, life: 0.1, y: hit.y })
 					}
 					drawSpokes(at, age, {
 						color: cream,
@@ -317,7 +328,9 @@ function createTimeEffects(parent, own) {
 						width: 0.16,
 					})
 				} else if (fact.kind === 'pop') {
-					drawShell(at, age, { color: gold, from: 0.14, to: 0.66, life: 0.21, y: fact.y })
+					// The gold ring means it is finished. A stagger earns only the flash.
+					if (!fact.staggered)
+						drawShell(at, age, { color: gold, from: 0.14, to: 0.66, life: 0.21, y: fact.y })
 					drawFlare(at, age, { color: cream, size: 0.85, streak: 1.65, life: 0.13, y: fact.y })
 				} else if (fact.kind === 'catch') {
 					drawCatch(fact, age, forces.get(fact) ?? 0)
@@ -454,12 +467,15 @@ export function createLevelView(
 		const figure = fish ? pufferFigure(index, range ? null : shotMesh()) : jarFigure(j.id)
 		const holder = new THREE.Group()
 		if (!fish) holder.scale.setScalar(j.scale)
-		holder.add(figure.root)
+		// A blow rocks the pot here, outside whatever attitude it has struck for itself.
+		const rocker = new THREE.Group()
+		rocker.add(figure.root)
+		holder.add(rocker)
 		const shadow = new THREE.Mesh(footprint, shade)
 		shadow.layers.set(FORWARD_LAYER)
 		root.add(holder, shadow)
 		const highlight = shots?.highlight(fish ? holder : figure.root, j.id)
-		jar = { figure, holder, shadow, highlight, spec: j }
+		jar = { figure, holder, rocker, shadow, highlight, spec: j }
 		jars.set(index, jar)
 		return jar
 	}
@@ -631,6 +647,21 @@ export function createLevelView(
 		return tinajaAct({ t: Math.min(slice.t, brokeAt), windup, beat, ball, hand, aimed })
 	}
 
+	// How a jar stood the instant before a ball met it. Kept with the blow, because the frames that
+	// tell it are forgotten long before the crack is.
+	const struck = new WeakMap()
+	function struckAs(slice, blow, i, jar) {
+		let was = struck.get(blow)
+		if (was) return was
+		const then = slice.at?.(blow.t - 1e-4)
+		if (!then?.jars[i]) return null
+		const [, windup, yaw, x, y, crouch, , , , beat] = then.jars[i]
+		const mood = jar.figure.act && moodOf(then, beat, jar, x, y, yaw, windup, Infinity)
+		was = { mood, spin: mood?.spin ?? 0, ...jarPose(windup, crouch) }
+		struck.set(blow, was)
+		return was
+	}
+
 	// Tracking a moving surface must use the requested pose, never the last draw.
 	function poseCast(slice, fallen) {
 		if (fallen != null) {
@@ -651,7 +682,7 @@ export function createLevelView(
 			if (!s) continue
 			figure.root.position.set(s.x, 0, s.z)
 			figure.root.rotation.y = s.yaw
-			figure.draw(snapperPose(s, slice.t), slice.t)
+			figure.draw(recoil(snapperPose(s, slice.t), s, slice.t), slice.t)
 		}
 
 		// A backward seek can cross several waves, not just the next arrival.
@@ -659,7 +690,10 @@ export function createLevelView(
 			if (i >= slice.jars.length) jar.holder.visible = jar.shadow.visible = false
 		}
 		slice.jars.forEach(
-			([alive, windup, jarYaw, x, y, crouch, cracked, ground, brokeAt = Infinity, beat], i) => {
+			(
+				[alive, windup, jarYaw, x, y, crouch, cracked, ground, brokeAt = Infinity, beat, blow],
+				i,
+			) => {
 				if (!specs[i]) return
 				const jar = jarAt(i)
 				jar.holder.visible = true
@@ -676,10 +710,19 @@ export function createLevelView(
 					jar.figure.draw(slice.t, windup, pose, cracked, flight)
 					return
 				}
-				jar.figure.fracture.visible = !!cracked
+				jar.figure.fracture.visible = !!cracked || !alive
+				const was = blow && struckAs(slice, blow, i, jar)
+				const spin = was?.spin ?? 0
+				// The clay keeps its crack, so it is drawn on whichever side she had turned to the ball.
+				if (blow)
+					jar.figure.wound(blow.turn - spin, blow.rise, alive ? 0.55 + 0.6 * blow.square : 1.9)
+				const slender = jar.spec.id === 'botijo'
+				const stance = { x, z: jar.spec.z, yaw: jarYaw, base: slender ? 0.46 : 0.74, slender }
 				jar.shadow.scale.setScalar(jar.spec.scale * (1 - (y - base) * 0.4))
-				const mood = jar.figure.act && moodOf(slice, beat, jar, x, y, jarYaw, windup, brokeAt)
-				if (mood) jar.figure.act(mood)
+				const mood =
+					(!alive && was?.mood) ||
+					(jar.figure.act && moodOf(slice, beat, jar, x, y, jarYaw, windup, brokeAt))
+				if (mood && alive) jar.figure.act(mood)
 				if (alive) {
 					jar.figure.crack(0)
 					// Once she has won, she needn't hang there with her last hop unfinished.
@@ -688,14 +731,31 @@ export function createLevelView(
 					jar.figure.root.rotation.x = tilt * keep
 					jar.figure.root.scale.set(width, height, width)
 					jar.holder.position.set(x, base + (y - base) * keep, jar.spec.z)
+					rockPot(jar.rocker, blow, blow ? slice.t - blow.t : -1, {
+						...stance,
+						calm: 1 - THREE.MathUtils.smoothstep(windup, 0, 0.4),
+					})
 				} else {
-					const broke = Number.isFinite(brokeAt)
-						? Math.min(1, Math.max(0, (slice.t - brokeAt) * 5))
-						: 1
-					jar.figure.root.rotation.x = 0
-					jar.figure.root.scale.set(1, 1, 1)
-					jar.figure.crack(1 - (1 - broke) ** 3)
+					const broke = Number.isFinite(brokeAt) ? parted(slice.t - brokeAt) : 1
+					// She parts in the attitude she was struck in, and it leaves the pieces as they fall.
+					const gone = easeOut(broke)
+					const held = 1 - gone
+					const { tilt = 0, width = 1, height = 1 } = was ?? {}
+					if (mood) jar.figure.act({ ...mood, lean: mood.lean * held })
+					jar.figure.root.rotation.x = tilt * held
+					jar.figure.root.scale.set(
+						1 + (width - 1) * held,
+						1 + (height - 1) * held,
+						1 + (width - 1) * held,
+					)
+					jar.figure.crack(gone, blow?.push && turned(blow.push, jarYaw + spin))
 					jar.holder.position.set(x, base + (y - base) * (1 - broke), jar.spec.z)
+					rockPot(
+						jar.rocker,
+						blow && { ...blow, ...blow.contact },
+						Math.min(slice.t - brokeAt, BREAK_HOLD),
+						{ ...stance, calm: held },
+					)
 				}
 			},
 		)

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { FORWARD_LAYER, instanceStyle, makeStyleMaterial } from '../../../core/stylepass.js'
 import { hex } from '../../../core/style.js'
+import { featherAt } from './blow.js'
 import { glowMaterial } from '../../../core/marks.js'
 
 const sides = [-1, 1]
@@ -338,9 +339,25 @@ export function heronFigure(index = 0) {
 		return { plume, lid, pupil }
 	})
 	const phase = index * 2.39
+	const down = quill(
+		[
+			[-0.19, 0.05, 0, 0],
+			[-0.08, 0.01, 0.062, 0.012],
+			[0.08, 0, 0.07, 0.014],
+			[0.19, 0.03, 0, 0],
+		],
+		6,
+	)
+	const loose = [ivory, slate, ivory].map((plumage) => add(down, plumage, root))
 	return {
 		root,
-		draw(pose, t) {
+		draw(pose, t, hurt = false) {
+			const { affront } = pose
+			for (const [i, feather] of loose.entries())
+				feather.visible = !!affront && featherAt(i, affront, feather)
+			const shove = affront?.shove ?? 0,
+				whipped = affront?.whip ?? 0,
+				pride = affront?.pride ?? 0
 			const { body, head, tip, stride, coil, lunge, stuck, stuckAge, deathAge } = pose
 			const age = deathAge ?? 0
 			bird.visible = age < 0.82
@@ -364,6 +381,12 @@ export function heronFigure(index = 0) {
 				-0.21 + 0.095 * sin(stride),
 				0.085 * sin(stride) * (1 - coil),
 			)
+			if (affront) {
+				torso.rotation.x += affront.back.z * 0.5 * shove
+				torso.rotation.z -= affront.back.x * 0.5 * shove
+			}
+			// Every feather on end while she looks you over.
+			torso.scale.setScalar(1 + 0.13 * pride)
 			stretch(body, head, coil, lunge, 0.11 * jolt)
 			skull.position.copy(head)
 			bill.position.copy(head)
@@ -378,6 +401,8 @@ export function heronFigure(index = 0) {
 				0.055 * (1 - lunge),
 				tilt + 0.14 * tense - 0.12 * jolt,
 			)
+			skull.rotation.x += 0.55 * whipped - 0.16 * pride
+			skull.rotation.z += (affront?.back.x ?? 0) * 0.5 * whipped + 0.2 * pride
 			const blink = ease(sin(t * 2.21 + phase), 0.992, 1) * (1 - coil)
 			for (const [i, s] of sides.entries()) {
 				const { plume, lid, pupil } = eyes[i]
@@ -388,8 +413,11 @@ export function heronFigure(index = 0) {
 					-s * (0.41 + 0.12 * whip + 0.18 * flick),
 					0,
 				)
+				plume.rotation.x += 0.75 * whipped + 0.75 * pride
+				// The bent plume stays bent: this one goes down to the next blow.
+				if (hurt && i) plume.rotation.set(-0.35 + 0.3 * whipped, -1.15, 0.7)
 				const stare = stuck * ease(hit, 0.16 + 0.15 * i, 0.85 + 0.14 * i)
-				const wide = Math.max(stuck, whip, flee)
+				const wide = Math.max(stuck, whip, flee, shove, 0.7 * pride)
 				lid.rotation.z = s * (0.11 + 0.28 * tense - 0.13 * wide)
 				lid.scale.y = (1 - 0.95 * blink) * (0.82 - (0.4 + 0.12 * s) * tense + 0.29 * wide)
 				pupil.scale.setScalar(0.063 - 0.025 * wide)
@@ -402,6 +430,8 @@ export function heronFigure(index = 0) {
 					-s * (0.18 + 0.28 * tense + 0.48 * whip + 0.27 * stuck + flap),
 					s * (0.11 + 0.33 * whip),
 				)
+				wing.rotation.y -= s * (0.85 * shove + 0.3 * pride)
+				wing.rotation.z += s * (0.6 * shove + 0.22 * pride)
 			}
 		},
 		dispose() {

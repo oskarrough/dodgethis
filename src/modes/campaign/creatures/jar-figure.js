@@ -261,6 +261,79 @@ const rested = {
 	hands: [still, still],
 }
 
+// The split runs out from wherever the ball landed. Each stave wears its own copy of the
+// print, unrolled round the pot from that spot, so a split can cross from one to the next.
+function fractureOn(staves, material, owned, { belly, faceY, body, chip }) {
+	const sheets = staves.map((stave) => {
+		const { position, normal } = stave.geometry.attributes
+		const geometry = new THREE.BufferGeometry()
+		geometry.setIndex(stave.geometry.index)
+		geometry.setAttribute('position', position)
+		geometry.setAttribute('normal', normal)
+		geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(position.count * 2), 2))
+		owned.push(geometry)
+		const sheet = new THREE.Mesh(geometry, material)
+		sheet.layers.set(FORWARD_LAYER)
+		sheet.renderOrder = 1
+		sheet.visible = false
+		stave.add(sheet)
+		return { geometry, sheet, middle: stave.userData.angle }
+	})
+	const near = (a) => Math.atan2(Math.sin(a), Math.cos(a))
+	let drawn = null
+	function wound(turn = 0.18, rise = faceY * chip[1], size = 1) {
+		const key = `${turn} ${rise} ${size}`
+		if (key === drawn) return
+		drawn = key
+		const i = body.findIndex((p) => p.y > rise)
+		const reach = Math.max(0.4, body[i < 0 ? body.length - 1 : i].x)
+		for (const { geometry, middle } of sheets) {
+			const { position, uv } = geometry.attributes
+			const away = near(middle - turn)
+			for (let j = 0; j < position.count; j++) {
+				const a = away + near(Math.atan2(position.getX(j), position.getZ(j)) - middle)
+				uv.setXY(
+					j,
+					chip[0] + (a * reach) / (2 * belly * size),
+					chip[1] + (position.getY(j) - rise) / (faceY * size),
+				)
+			}
+			uv.needsUpdate = true
+		}
+	}
+	wound()
+	return {
+		wound,
+		get visible() {
+			return sheets[0].sheet.visible
+		},
+		set visible(on) {
+			for (const { sheet } of sheets) sheet.visible = on
+		},
+	}
+}
+
+// A stave turns over its own foot and comes to rest on the floor, never through it. The one the
+// ball struck is driven in, and lies face up among the wreck; the others are thrown open.
+const hinge = new THREE.Vector3()
+function layDown(stave, body, k, push) {
+	const a = stave.userData.angle
+	const out = { x: Math.sin(a), z: Math.cos(a) }
+	const away = push ? out.x * push.x + out.z * push.z : 0
+	const fall = k * (away < -0.6 ? -1.45 : 1.4)
+	const foot = body[1].x
+	let low = 0
+	for (const p of body) low = Math.min(low, p.y * Math.cos(fall) - (p.x - foot) * Math.sin(fall))
+	const reach = foot - foot * Math.cos(fall) + k * (0.35 + 0.35 * away)
+	const drive = push ? 0.4 * k : 0
+	stave.position.set(
+		out.x * reach + drive * (push?.x ?? 0),
+		foot * Math.sin(fall) - low,
+		out.z * reach + drive * (push?.z ?? 0),
+	)
+	stave.quaternion.setFromAxisAngle(hinge.set(out.z, 0, -out.x), fall)
+}
+
 export function jarFigure(id) {
 	const root = new THREE.Group()
 	// Whoever holds the figure poses `root`. Her own acting happens inside it.
@@ -447,30 +520,24 @@ export function jarFigure(id) {
 		})
 		act = countenance({ pot, face, handles, belly, body, faceY, faceR, add, ink, eye })
 	}
-	// Project from the face, so even a split that crosses several facets stays flush.
-	const surface = front.geometry
-	const { position, uv } = surface.attributes
-	for (let i = 0; i < position.count; i++)
-		uv.setXY(i, 0.5 + position.getX(i) / (2 * belly), position.getY(i) / faceY)
 	const print = chipPrint(id)
 	print.users++
-	const fracture = new THREE.Mesh(surface, print.material)
-	fracture.layers.set(FORWARD_LAYER)
-	fracture.renderOrder = 1
-	fracture.visible = false
-	front.add(fracture)
+	const fracture = fractureOn(staves, print.material, owned, {
+		belly,
+		faceY,
+		body,
+		chip: botijo ? [0.434, 0.5625] : [0.59, 0.547],
+	})
 	const loose = pot.children.filter((c) => !staves.includes(c))
 	return {
 		root,
 		fracture,
+		wound: fracture.wound,
 		mouth: top,
 		act, // only Tinaja's: takes a pose from `tinajaAct`
-		crack(k) {
-			for (const stave of staves) {
-				const a = stave.userData.angle
-				stave.position.set(Math.sin(a) * k * 0.9, -k * 0.15, Math.cos(a) * k * 0.9)
-				stave.rotation.set(Math.cos(a) * k * 1.35, 0, -Math.sin(a) * k * 1.35)
-			}
+		// `push` is the way the ball drove, in the pot's own turned space.
+		crack(k, push) {
+			for (const stave of staves) layDown(stave, body, k, push)
 			for (const part of loose) part.visible = k === 0
 		},
 		dispose() {
