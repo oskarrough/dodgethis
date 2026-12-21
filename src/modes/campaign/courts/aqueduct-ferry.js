@@ -49,7 +49,19 @@ function chime(marks, { gain, pan }) {
 	}
 }
 
-export function buildBasin({ block, vault }, parts) {
+// The first of Water's three spouts stands clear of the boat, on the outside of the bend.
+const bendSpout = { x: -22.25, z: lane + 4.65 }
+const landingSpouts = [-1, 1].map((side) => ({ side, x: landingX + 4.15, z: lane + side * 3.35 }))
+
+function spout({ block, vault, dome }, { x, z }) {
+	vault('porcelain', x, z, 2.5, 1.7, 3.22, 6.5, 0.83, 4.77, { side: true })
+	block('celadon', x, z, 1.94, 2.76, 6.42, 6.78, 0.08)
+	dome('porcelain', x, z, 6.77, 0.86)
+	block('celadon', x + 0.55, z, 2.32, 1.86, 3.2, 3.46, 0.05)
+}
+
+export function buildBasin(world, parts) {
+	const { block, vault } = world
 	block('slate', home, lane, 5.8, 6.4, -4.4, bed, 0.15)
 	vault('oxide', home, lane, 5.6, 5.8, -16, -4.28, 1.8, -7, { rise: 2.2 })
 	block('celadon', home - 2.7, lane, 0.4, 5, bed, 0.26, 0.06)
@@ -70,21 +82,29 @@ export function buildBasin({ block, vault }, parts) {
 	vault('porcelain', -15, 82.03, 2.1, 1.22, -9, 3.78, 0.56, 2.35, { rise: 0.9 })
 	block('celadon', -15, 82.03, 2.28, 1.36, 3.7, 3.94, 0.07)
 	block('sand', -15, 82.31, 1.27, 1.7, 1.61, 1.83, 0.05)
+
+	world.backdrop()
+	vault('porcelain', bendSpout.x, bendSpout.z, 2.55, 1.74, -16, 3.25, 0.76, 0.48, {
+		side: true,
+		rise: 1.83,
+		flare: 0.9,
+		bow: -0.22,
+	})
+	spout(world, bendSpout)
 }
 
-export function buildWaterLanding({ block, vault, dome }, parts) {
+export function buildWaterLanding(world, parts) {
+	const { block, vault } = world
 	block('slate', landingX, lane, 10, 10, -3.2, quay, 0.18)
 	vault('celadon', landingX, lane, 10, 9.6, -16, -3.1, 3.4, -8, { side: true, rise: 4 })
 	// Leave the north steps and the seaward end open. A pair of falls frames the arriving boat.
 	const kerbs = []
-	for (const side of [-1, 1]) {
-		kerbs.push(block('celadon', landingX + side * 3.4, lane - 4.82, 3.2, 0.36, 0.58, 1.26, 0.06))
-		const z = lane + side * 3.35
-		block('porcelain', landingX + 4.15, z, 1.7, 2.5, -12, 3.25)
-		vault('porcelain', landingX + 4.15, z, 2.5, 1.7, 3.22, 6.5, 0.83, 4.77, { side: true })
-		block('celadon', landingX + 4.15, z, 1.94, 2.76, 6.42, 6.78, 0.08)
-		dome('porcelain', landingX + 4.15, z, 6.77, 0.86)
-		block('celadon', landingX + 4.7, z, 2.32, 1.86, 3.2, 3.46, 0.05)
+	for (const mouth of landingSpouts) {
+		kerbs.push(
+			block('celadon', landingX + mouth.side * 3.4, lane - 4.82, 3.2, 0.36, 0.58, 1.26, 0.06),
+		)
+		block('porcelain', mouth.x, mouth.z, 1.7, 2.5, -12, 3.25)
+		spout(world, mouth)
 	}
 	for (const side of [-1, 1])
 		kerbs.push(block('celadon', landingX - 4.82, lane + side * 3.4, 0.36, 2.8, 0.62, 1.26, 0.06))
@@ -254,20 +274,20 @@ export function createFerry(root, architecture, signal, progress, at) {
 	})
 	current.rotation.y = Math.PI / 2
 	current.position.set(home - length / 2, 0, lane)
+	// The spill turns east, so its width runs south to north along -z.
 	const falls = flow.spill(
-		...[-1, 1].map((side) => ({
-			cx: side * 3.35,
+		...[bendSpout, ...landingSpouts].map(({ x, z }) => ({
+			cx: -z,
 			width: 1.65,
 			footWidth: 3.3,
 			lipY: 3.46,
 			lipR: 0.35,
-			lipZ: 0,
+			lipZ: x + 1.71,
 			throwZ: 1.2,
 			dirZ: 1,
 		})),
 	)
 	falls.rotation.y = Math.PI / 2
-	falls.position.set(landingX + 5.86, 0, lane)
 	signal.addEventListener(
 		'abort',
 		() => {

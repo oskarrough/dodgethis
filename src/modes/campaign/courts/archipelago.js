@@ -22,7 +22,7 @@ import {
 } from './upper-courts.js'
 import { clayColors, clayPalette } from './light.js'
 import { buildArchRoute } from './arch-route.js'
-import { buildRegions, regionGaps, regionNames } from './regions.js'
+import { buildRegions, regionGaps, regionNames, sunLouvres } from './regions.js'
 
 const sun = new THREE.Vector3(...clayPalette.light.dir).divideScalar(clayPalette.light.dir[1])
 
@@ -801,6 +801,7 @@ export function buildArchipelago() {
 					from: [11.25, 0.9, 76.5],
 					to: [20, 3.6, 76.5],
 				})
+				sunLouvres(local, 16, 81.75, 7.8)
 			},
 		},
 		{
@@ -869,6 +870,7 @@ export function buildArchipelago() {
 					from: [34, 3.6, 70],
 					to: [46.8, 3.6, 70],
 				})
+				sunLouvres(local, 41, 76, 9.5)
 				addLanding(local, collision, {
 					cx: 49,
 					cz: 70,

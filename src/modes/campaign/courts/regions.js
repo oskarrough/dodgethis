@@ -87,17 +87,52 @@ function carvedFlight(w, { from, to, width, floor, clay = 'sand' }) {
 	}
 }
 
+// Roll the two outside edges of the vault inwards from the shoulder. Leave a
+// short flat at the crown rather than pinching the bevel to a point.
+function roundCrown(local, shoulder, radius) {
+	const vault = local.geometry.forms.at(-1)
+	const [half, top] = vault.feet.at(-1)
+	vault.feet = vault.feet.filter(([, h]) => h < shoulder)
+	for (let i = 0; i < 12; i++) {
+		const a = (i * Math.PI) / 24
+		vault.feet.push([
+			half - radius * (1 - Math.cos(a)),
+			shoulder + (top - shoulder) * Math.sin(a),
+			0,
+		])
+	}
+}
+
+// The two cheeks of each tread turn out into the same little silvered arch.
+// The porcelain stands proud of its glass, but neither comes in over the tread.
+function glassCheeks(local, stairX, kerbs) {
+	for (const kerb of kerbs) {
+		const x = kerb.x + Math.sign(kerb.x - stairX) * 0.26
+		const { z, top } = kerb
+		local.vault('porcelain', x, z, 0.62, kerb.d - 0.68, top - 1, top + 0.18, 0.19, top - 0.22, {
+			rise: 0.28,
+			bevel: 0.03,
+		})
+		roundCrown(local, top - 0.22, 0.31)
+		local.block('celadon', x, z, 0.44, kerb.d - 0.81, top - 0.96, top + 0.09, 0.16)
+	}
+}
+
 function buildMirrors(collision) {
 	return makeSegment('mirrors', (local) => {
 		const w = solid(local, collision)
 		const { westGlass: west, eastGlass: east } = places
 		// Home: a long shallow stair off the Aqueduct's north edge.
+		const stairX = -3.4
+		const first = local.geometry.forms.length
 		addSpan(local, collision, {
-			from: [-3.4, 0.9, 69.5],
-			to: [-3.4, 0, west.z + west.d / 2],
+			from: [stairX, 0.9, 69.5],
+			to: [stairX, 0, west.z + west.d / 2],
 			width: 2.2,
 			kerb: 'celadon',
 		})
+		const kerbs = local.geometry.forms.slice(first).filter((f) => f.clay === 'celadon')
+		glassCheeks(local, stairX, kerbs)
 		addTerrace(local, collision, {
 			cx: west.x,
 			cz: west.z,
@@ -105,7 +140,7 @@ function buildMirrors(collision) {
 			w: west.w,
 			d: west.d,
 			gaps: {
-				south: [[-3.4, 1.15]],
+				south: [[stairX, 1.15]],
 				west: [[52.8, 1.7]],
 				north: [[-6.7, 0.7]],
 				east: [[55, 1.6]],
@@ -144,6 +179,25 @@ function buildMirrors(collision) {
 	})
 }
 
+// On the climb east the same four pale louvres stand clear of the cliff.
+// Sink the lower one well into each jamb and let the others project like the
+// treads of a stair. All four are beyond the south parapet, out over the cloud.
+export function sunLouvres(local, x, z, spring) {
+	local.vault('oxide', x, z, 2.98, 0.94, -16, spring + 1.76, 1.04, spring, {
+		side: true,
+		rise: 1.33,
+		flare: 1.35,
+		bow: -0.38,
+		bevel: 0.09,
+	})
+	roundCrown(local, spring, 1.49)
+	for (let i = 0; i < 4; i++) {
+		const y = spring - 1.65 + i * 0.55
+		const reach = 0.14 + i * 0.17
+		local.block('sand', x - reach / 2, z - 0.05, 0.78 + reach, 2.5, y, y + 0.14, 0.045).segments = 1
+	}
+}
+
 function buildAltamesa(collision) {
 	const parts = []
 	const island = makeSegment('altamesa', (local) => {
@@ -160,6 +214,7 @@ function buildAltamesa(collision) {
 			width: 3.2,
 			kerb: 'oxide',
 		})
+		sunLouvres(local, 58.2, 75.6, 11.6)
 		// The north passage and the western sun window are cut deep into the rock.
 		const exit = { x0: 72.4, x1: 74.8 }
 		// The louvres admit light only. The wall is still solid to the player and the ball.
@@ -318,22 +373,7 @@ function buildWaterStair(collision) {
 		const arch = { side: true, rise: 0.2, bevel: 0.05 }
 		collision.vault(...gate, arch)
 
-		// Roll the two outside edges of the vault inwards from the shoulder. Leave a
-		// short flat at the crown rather than pinching the bevel to a point.
 		local.backdrop()
-		function roundCrown(shoulder, radius) {
-			const vault = local.geometry.forms.at(-1)
-			const [half, top] = vault.feet.at(-1)
-			vault.feet = vault.feet.filter(([, h]) => h < shoulder)
-			for (let i = 0; i < 12; i++) {
-				const a = (i * Math.PI) / 24
-				vault.feet.push([
-					half - radius * (1 - Math.cos(a)),
-					shoulder + (top - shoulder) * Math.sin(a),
-					0,
-				])
-			}
-		}
 		local.vault(...gate, {
 			...arch,
 			lights: [
@@ -347,7 +387,7 @@ function buildWaterStair(collision) {
 				[3.98, y + 1.46, 0.14, y + 2.92, 0.17],
 			],
 		})
-		roundCrown(y + 3.44, 0.76)
+		roundCrown(local, y + 3.44, 0.76)
 
 		// Each lip wraps both faces at once. The tall one to the north carries on above
 		// the wall, open to the sky a second time.
@@ -357,7 +397,7 @@ function buildWaterStair(collision) {
 			const base = y - 9 + depth * 0.1
 			const cut = { side: true, rise, flare: 0.1, bevel: 0.055 }
 			local.vault(clay, gx, z + offset, 2 * outer, depth, base, top, radius, y + spring, cut)
-			roundCrown(y + spring, outer)
+			roundCrown(local, y + spring, outer)
 		}
 		lip('celadon', 0, 0.96, 1.7, 2.24, 1.62, 0.43)
 		lip('porcelain', 0, 1.32, 1.87, 2.24, 1.79, 0.22)
