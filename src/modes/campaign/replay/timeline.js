@@ -352,7 +352,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 	function interpolateHand(a, b, k) {
 		if (!a && !b) return null
 		if (!a || !b || !k) return a ?? b
-		const out = new Float32Array(18)
+		const out = new Float32Array(19)
 		for (let i = 0; i < 11; i++) out[i] = a[i] + (b[i] - a[i]) * k
 		const aBall = a[11] > 1e-4,
 			bBall = b[11] > 1e-4
@@ -364,6 +364,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		out[15] = a[15] > 1e-4 || b[15] > 1e-4 ? a[15] + (b[15] - a[15]) * k : 0
 		out[16] = a[16] > 1e-4 || b[16] > 1e-4 ? a[16] + (b[16] - a[16]) * k : 0
 		out[17] = a[17] + (b[17] - a[17]) * k
+		out[18] = a[18] + (b[18] - a[18]) * k
 		return out
 	}
 

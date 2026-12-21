@@ -472,13 +472,15 @@ export function createLevelView(
 		const trail = new THREE.Mesh(trailGeometry, trailMaterials[0])
 		trail.layers.set(FORWARD_LAYER)
 		root.add(mesh, shadow, ring, trail)
-		b = { mesh, shadow, ring, trail, seen: 0 }
+		b = { mesh, shadow, ring, trail, seen: 0, flight: new THREE.Vector3() }
 		balls.set(id, b)
 		return b
 	}
 
 	const hand = createHand(root, own, heldGeometry, ballMaterial)
 	let reload = 0
+	const incoming = new THREE.Vector3(),
+		running = new THREE.Vector3()
 
 	// The open sky: apricot at the horizon to violet overhead, and a huge pale sun low in the light's quarter.
 	const dome = own(new THREE.SphereGeometry(160, 32, 16))
@@ -559,7 +561,9 @@ export function createLevelView(
 			fact.kind === 'throw' ||
 			fact.kind === 'knock'
 		) {
-			hand.start(fact)
+			// The fact says where the ball was caught. Its last flight on screen says how hard it came.
+			const flight = fact.kind === 'catch' ? balls.get(fact.ball)?.flight : null
+			hand.start(fact, flight ? incoming.copy(flight).sub(running) : null)
 			if (fact.kind === 'throw' && shots) reload = 0.32
 		}
 	}
@@ -667,6 +671,7 @@ export function createLevelView(
 				continue
 			const b = ball(id)
 			b.seen = 1
+			b.flight.set(vx, vy, vz)
 			const culprit = id === knock?.ball
 			const squash =
 				culprit && knock.bounce !== null
@@ -736,6 +741,7 @@ export function createLevelView(
 	function stepLiveHand(slice, camera, realDt, beckoning) {
 		const { knock, bob } = slice
 		if (reload > 0) reload -= realDt
+		if (slice.velocity) running.set(slice.velocity.vx, slice.velocity.vy, slice.velocity.vz)
 		hand.draw(
 			camera.eye,
 			camera.quaternion,

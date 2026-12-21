@@ -14,21 +14,37 @@ const offer = [0.235, -0.19, -0.575, 0.62, 0.56, 0.2, 0.5, 0.12, 0.55]
 // One beckon ends once both long fingers have hooked and opened again.
 const beckonEnd = 0.96,
 	beckonPeriod = 1.04
-const pinch = [0.096, -0.114, -0.71, 0.69, 0.46, 1.08, 1, 0, 1]
+// How a hand gets from one drawing to the next. `snap` arrives at once and brakes;
+// `settle` is a sprung wrist that swings a little past its mark and comes back.
+const eases = {
+	smooth: (t) => t * t * (3 - 2 * t),
+	snap: (t) => 1 - (1 - t) ** 3,
+	settle: (t) => (t < 1 ? 1 - Math.exp(-6 * t) * (Math.cos(8 * t) + 0.75 * Math.sin(8 * t)) : 1),
+}
+// The last pose channel stretches the glove along its fingers, or flattens it when negative.
+const key = (end, drawing, ease, stretch = 0) => [end, [...drawing, 0, 0, stretch], ease]
+// Snap shut on nothing, tumble on with the swing, then turn up an empty palm.
 const miss = [
-	[0.063, [0.08, -0.105, -0.76, 0.52, 0.65, 0.83, -0.06, 1, 0]],
-	[0.127, pinch],
-	[0.158, pinch],
-	[0.29, [0.345, -0.313, -0.57, 0.38, 0.31, 0.78, 0.46, 0.06, 0.51]],
-	[0.405, ready],
+	key(0.05, [0.08, -0.12, -0.78, 0.52, 0.65, 0.83, -0.06, 1, 0], 'snap', 0.16),
+	key(0.085, [0.07, -0.135, -0.74, 0.62, 0.5, 1.08, 1, 0, 1], 'snap', -0.2),
+	key(0.15, [0.05, -0.235, -0.68, 0.3, 0.66, 1.62, 1.04, 0, 1], 'smooth', 0.05),
+	key(0.235, [0.3, -0.27, -0.6, 0.42, 0.3, 0.2, -0.1, 1, 0], 'snap'),
+	key(0.41, ready, 'settle'),
 ]
+// The ball is already gone, so the fingers fly open first. The wrist then whips over,
+// drags the arm down across the body and swings back.
 const hurl = [
-	[0.043, [0.095, -0.125, -0.72, 0.22, 0.7, 0.9, 0.31, 0.48, 0.31]],
-	[0.088, [0.066, -0.095, -0.84, -0.19, 0.75, 0.18, -0.09, 1, 0]],
-	[0.155, [0.145, -0.155, -0.77, -0.39, 0.47, -0.34, 0.12, 0.65, 0.12]],
-	[0.32, [0.35, -0.305, -0.6, 0.61, 0.28, 0.69, 0.24, 0.34, 0.28]],
-	[0.415, ready],
+	key(0.028, [0.17, -0.19, -0.74, 0.72, 0.4, 1.35, -0.08, 0.95, 0], 'snap', 0.14),
+	key(0.07, [0.1, -0.215, -0.86, -0.02, 0.5, 2.25, -0.06, 0.9, 0], 'snap', 0.24),
+	key(0.13, [0.045, -0.345, -0.76, -0.72, 0.62, 2.62, 0.3, 0.3, 0.3], 'snap', -0.05),
+	key(0.175, [0.075, -0.375, -0.71, -0.62, 0.55, 2.4, 0.38, 0.2, 0.4], 'smooth'),
+	key(0.265, [0.29, -0.365, -0.62, 0.12, 0.34, 1.15, 0.36, 0.18, 0.36], 'smooth'),
+	key(0.42, ready, 'settle'),
 ]
+const fingerDrag = 0.016 // seconds the thrown-open fingers trail the wrist
+// Where a caught ball carries the hand before it rises into the cradle.
+const cupped = [0.3, -0.34, -0.61, 0.36, 0.42, 0.6, 0.48, 0.1, 0.58]
+const shoved = [0.275, -0.295, -0.5, 1.05, 0.5, 1.12, 0.72, 0.02, 0.78]
 // The wrist gives, the palm turns down to brace, then skids out along the tiles.
 const brace = [
 	[0.09, [0.35, -0.36, -0.56, 0.63, 0.28, 1.02, 0.38, 0.15, 0.44]],
@@ -114,10 +130,17 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	const rest = ready.slice() // where this beckon rose from and sinks back to
 	// The last two channels are extra curl on the long fingers. Ordinary actions
 	// ease them out from the current drawing, just like the wrist.
-	const pose = [...ready, 0, 0]
+	const pose = [...ready, 0, 0, 0]
+	// What is on screen: the pose, tipped by the weight of a ball rolling in the palm.
+	const drawn = pose.slice()
+	const roll = { x: 0, z: 0, vx: 0, vz: 0 }
+	const lastFacing = new THREE.Quaternion(),
+		turned = new THREE.Quaternion()
+	let force = 0 // how hard the last catch struck, 0 for a drop and 1 for a full shove
 	const source = new THREE.Vector3(),
 		meeting = new THREE.Vector3(),
-		direction = new THREE.Vector3()
+		direction = new THREE.Vector3(),
+		toEye = new THREE.Quaternion()
 	function poseFingers(p = pose, relax = 0) {
 		flex(p, relax)
 	}
@@ -165,6 +188,34 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		}
 		poseFingers()
 	}
+	function stillBall() {
+		roll.x = roll.z = roll.vx = roll.vz = 0
+		lastFacing.identity()
+		rolling = false
+	}
+	// The ball lags as the view swings, climbs the side of the palm and rolls back.
+	let rolling = false
+	function rollBall(facing, dt, held) {
+		if (!held || !dt) {
+			if (!held) stillBall()
+			return
+		}
+		if (rolling) turned.copy(lastFacing).invert().multiply(facing)
+		else turned.identity()
+		rolling = true
+		lastFacing.copy(facing)
+		const sign = turned.w < 0 ? -2 : 2
+		const { clamp } = THREE.MathUtils
+		const yaw = clamp((sign * turned.y) / dt, -5, 5),
+			pitch = clamp((sign * turned.x) / dt, -5, 5)
+		for (let left = Math.min(dt, 0.1); left > 1e-6; left -= 1 / 120) {
+			const h = Math.min(left, 1 / 120)
+			roll.vx += (-210 * roll.x - 11 * roll.vx - 1.15 * yaw) * h
+			roll.vz += (-210 * roll.z - 11 * roll.vz + 0.85 * pitch) * h
+			roll.x = clamp(roll.x + roll.vx * h, -0.024, 0.024)
+			roll.z = clamp(roll.z + roll.vz * h, -0.018, 0.018)
+		}
+	}
 	function reset() {
 		sway.position.y = 0
 		relaxing = false
@@ -173,13 +224,16 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		lift = beat = owed = grip = 0
 		pose.fill(0)
 		age = 0
+		stillBall()
 		for (let i = 0; i < ready.length; i++) pose[i] = ready[i]
+		for (let i = 0; i < pose.length; i++) drawn[i] = pose[i]
 		poseFingers()
 		ball.visible = rush.visible = impact.visible = false
 	}
-	function start(fact) {
+	// `incoming` is the ball's velocity as the player meets it, when it had one.
+	function start(fact, incoming) {
 		// An interruption starts at the last drawing, never at the rest pose.
-		from = pose.slice()
+		from = drawn.slice()
 		lift = beat = owed = 0
 		age = 0
 		action = fact.kind
@@ -196,7 +250,10 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			return
 		}
 		// Transfer the one visible orb from its last screen position into the palm.
-		source.copy(fact).sub(rig.position).applyQuaternion(rig.quaternion.clone().invert())
+		toEye.copy(rig.quaternion).invert()
+		source.copy(fact).sub(rig.position)
+		const climb = source.y / Math.max(0.1, source.length())
+		source.applyQuaternion(toEye)
 		// Undo the rig's reflection so the incoming ball stays on its actual side of the sight.
 		source.x = -source.x
 		const project = 0.74 / Math.max(0.1, -source.z)
@@ -204,25 +261,52 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		sourceScale = (project * T.ballRadius) / T.heldRadius
 		// An early grab is already reaching. Finish that squeeze without opening twice.
 		contact = fact.closing ? 0.03 : 0.055
-		const meet = [
-			source.x * 0.7 + 0.084,
-			source.y * 0.7 - 0.094,
-			-0.76,
-			0.48,
-			0.6,
-			1.02,
-			...(fact.closing ? from.slice(6, 9) : [-0.05, 1, 0]),
+		const { clamp, lerp } = THREE.MathUtils
+		const speed = incoming ? incoming.length() : 0
+		// A flat ball strikes the palm; a falling one drops into it.
+		const drop = speed ? clamp((-1.8 * incoming.y) / speed, 0, 1) : 1
+		force = clamp((speed - 4) / 10, 0, 1) * (1 - 0.65 * drop)
+		const soft = 1 - force
+		const high = clamp(4.5 * source.y + 1.4 * climb, -1, 1),
+			low = Math.max(0, -high),
+			up = Math.max(0, high)
+		// Fingers up to pluck a high ball, a scoop for a low one, an open cup for a gentle one.
+		const turn = [
+			0.48 + 0.6 * up - 0.75 * low - 0.18 * soft,
+			0.6 - 0.2 * up,
+			1.02 - 0.55 * low - 0.4 * soft * (1 - up),
 		]
-		meeting.copy(seat).applyEuler(new THREE.Euler(meet[3], meet[4], meet[5], 'YXZ'))
-		meeting.add(direction.fromArray(meet))
-		const clamp = [...meet.slice(0, 6), 0.66, 0.02, 0.77]
+		meeting.copy(source).multiplyScalar(0.88)
+		meeting.x += 0.03
+		meeting.y -= 0.04
+		direction.copy(seat).applyEuler(new THREE.Euler(...turn, 'YXZ'))
+		const reach = [meeting.x - direction.x, meeting.y - direction.y, -0.76]
+		meeting.z = reach[2] + direction.z
+		const open = fact.closing ? from.slice(6, 9) : [-0.05, 1, 0]
+		// The hand gives way along the ball's own path.
+		if (speed) direction.copy(incoming).applyQuaternion(toEye).divideScalar(speed)
+		else direction.set(0, 0, 0)
+		const give = [
+			reach[0] - 0.1 * direction.x * force + 0.05 * force,
+			reach[1] + 0.1 * direction.y - 0.04 - 0.03 * force,
+			reach[2] + 0.04 + 0.2 * force,
+			turn[0] + 0.5 * force,
+			turn[1],
+			turn[2] + 0.12 * force,
+			lerp(0.42, 0.74, force),
+			0.02,
+			lerp(0.5, 0.82, force),
+		]
+		const sink = cupped.map((from, i) => lerp(from, shoved[i], force))
+		sink[1] += 0.05 * up
+		sink[3] += 0.3 * up - 0.3 * low
+		const struck = contact + lerp(0.06, 0.035, force)
 		keys = [
-			[contact, meet],
-			[0.083, clamp],
-			[0.116, clamp],
-			[0.205, [0.236, -0.27, -0.505, 0.89, 0.54, 1.1, 0.62, 0.04, 0.7]],
-			[0.33, [0.332, -0.287, -0.594, 0.55, 0.36, 0.72, 0.54, 0.1, 0.62]],
-			[0.41, cradle],
+			key(contact, [...reach, ...turn, ...open], 'snap', fact.closing ? 0 : 0.12),
+			key(struck, give, 'snap', -0.26 * force),
+			key(struck + 0.022 * force, give, 'smooth', -0.18 * force),
+			key(contact + lerp(0.17, 0.125, force), sink, 'smooth'),
+			key(0.42, cradle, 'settle'),
 		]
 	}
 	// World velocity is the jump clock. The wrist gives as the feet push off,
@@ -250,6 +334,33 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		sway.position.y = free * (held ? 0.4 : 1) * (0.017 * crest - 0.021 * lag - 0.018 * dip)
 		return held ? 0 : free * crest * 0.08
 	}
+	// Follow some of the pose channels along the keys.
+	function follow(at, first, end) {
+		let last = from,
+			time = 0
+		for (const [until, target, ease = 'smooth'] of keys) {
+			const t = THREE.MathUtils.clamp((at - time) / (until - time), 0, 1)
+			const k = eases[ease](t)
+			for (let i = first; i < end; i++)
+				pose[i] = THREE.MathUtils.lerp(last[i] ?? 0, target[i] ?? 0, k)
+			if (t < 1) return
+			last = target
+			time = until
+		}
+	}
+	// Squash and stretch keep the glove's bulk. Both cameras and the replay pose it here.
+	function placeGlove(p, bob) {
+		const [x, y, z, pitch, yaw, roll] = p
+		const stretch = p[11] ?? 0
+		palm.position.set(x, y + bob * 0.38, z)
+		palm.rotation.set(pitch, yaw, roll, 'YXZ')
+		if (stretch < 0) palm.scale.set(1 - stretch * 0.6, 1 + stretch, 1 - stretch * 0.3)
+		else palm.scale.set(1 - stretch * 0.4, 1 - stretch * 0.4, 1 + stretch)
+		arm.position.set(0, -0.006, 0.054).applyQuaternion(palm.quaternion).add(palm.position)
+		direction.copy(elbow).sub(arm.position)
+		forearm.scale.z = direction.length()
+		arm.quaternion.setFromUnitVectors(axis, direction.normalize())
+	}
 	let relaxing = false
 	function draw(eye, facing, dt, bob, held, beckoning, slice) {
 		rig.position.copy(eye)
@@ -258,19 +369,13 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		age += dt
 		if (keys) {
 			scrubbed = false
-			let last = from,
-				time = 0
-			for (const [end, target] of keys) {
-				const t = Math.min(1, (age - time) / (end - time))
-				const k = t * t * (3 - 2 * t)
-				for (let i = 0; i < pose.length; i++)
-					pose[i] = THREE.MathUtils.lerp(last[i] ?? 0, target[i] ?? 0, k)
-				if (t < 1) break
-				last = target
-				time = end
-			}
+			// They let go at once, and only then trail.
+			const drag = action === 'throw' ? Math.min(fingerDrag, Math.max(0, age - hurl[0][0])) : 0
+			follow(age, 0, 6)
+			follow(age - drag, 6, 11)
+			follow(age, 11, 12)
 			poseFingers()
-			if (age >= keys.at(-1)[0]) keys = null
+			if (age >= keys.at(-1)[0] + drag) keys = null
 		} else if (action !== 'knock' && (beckoning || owed > 0 || lift > 0)) {
 			scrubbed = false
 			stepBeckon(dt, beckoning, held, dropAge)
@@ -281,20 +386,25 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		const relax = jumpSway(pose, held, slice)
 		if (relax || relaxing) poseFingers(pose, relax)
 		relaxing = relax > 0
-		const [x, y, z, pitch, yaw, roll] = pose
-		palm.position.set(x, y + bob * 0.38, z)
-		palm.rotation.set(pitch, yaw, roll, 'YXZ')
-		arm.position.set(0, -0.006, 0.054).applyQuaternion(palm.quaternion).add(palm.position)
-		direction.copy(elbow).sub(arm.position)
-		forearm.scale.z = direction.length()
-		arm.quaternion.setFromUnitVectors(axis, direction.normalize())
+		rollBall(facing, dt, held && dropAge == null)
+		for (let i = 0; i < pose.length; i++) drawn[i] = pose[i]
+		// The wrist tips to keep the ball aboard.
+		drawn[3] += 2.2 * roll.z
+		drawn[5] -= 3.2 * roll.x
+		placeGlove(drawn, bob)
 		ball.visible = held
 		if (held) {
 			const remaining = action === 'catch' ? Math.max(0, 1 - age / contact) : 0
 			if (remaining > 0) {
 				ball.position.lerpVectors(meeting, source, remaining)
 				ball.position.y += bob * 0.38 * (1 - remaining)
-			} else ball.position.copy(seat).applyQuaternion(palm.quaternion).add(palm.position)
+			} else {
+				ball.position.copy(seat)
+				ball.position.x += roll.x
+				ball.position.z += roll.z
+				ball.position.y += 7 * (roll.x ** 2 + roll.z ** 2)
+				ball.position.applyQuaternion(palm.quaternion).add(palm.position)
+			}
 			ball.scale.setScalar(ballScale + (sourceScale - ballScale) * remaining)
 			// Once over the edge of the palm, fall clear of the lowering wrist in eye space.
 			if (dropAge === 0) dropFrom.copy(ball.position)
@@ -313,21 +423,21 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			rush.scale.setScalar(Math.sin(Math.PI * strokeTime))
 		}
 		const hit = (age - contact) / 0.061
-		impact.visible = held && action === 'catch' && hit >= 0 && hit < 1
+		impact.visible = held && action === 'catch' && force > 0.18 && hit >= 0 && hit < 1
 		if (impact.visible) {
 			impact.position.copy(ball.position)
-			impact.scale.setScalar(0.8 + hit * 0.52)
+			impact.scale.setScalar((0.8 + hit * 0.52) * (0.5 + 0.45 * force))
 		}
 	}
 
-	// Compact 18-channel drawing state so any moment in time reconstructs the exact finger curl,
+	// Compact 19-channel drawing state so any moment in time reconstructs the exact finger curl,
 	// palm-to-orb transfer and ink contact rays without mutating live hand momentum.
 	let lastBob = 0
 	let scrubbed = false
 	function capture(bob = lastBob) {
 		lastBob = bob
-		const out = new Float32Array(18)
-		for (let i = 0; i < 11; i++) out[i] = pose[i] ?? 0
+		const out = new Float32Array(19)
+		for (let i = 0; i < 11; i++) out[i] = drawn[i]
 		out[11] = ball.visible ? ball.scale.x : 0
 		out[12] = ball.position.x
 		out[13] = ball.position.y
@@ -335,26 +445,22 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		out[15] = rush.visible ? rush.scale.x : 0
 		out[16] = impact.visible ? impact.scale.x : 0
 		out[17] = bob
+		out[18] = drawn[11]
 		return out
 	}
 
 	const rollAxis = new THREE.Vector3(0, 0, 1)
-	const scrubPose = new Float32Array(11)
+	const scrubPose = new Float32Array(12)
 	function applyPose(eye, facing, channels, roll = 0, slice) {
 		scrubbed = true
 		rig.position.copy(eye)
 		rig.quaternion.copy(facing)
 		if (roll) rig.rotateOnAxis(rollAxis, roll)
 		for (let i = 0; i < 11; i++) scrubPose[i] = channels[i]
+		scrubPose[11] = channels[18]
 		poseFingers(scrubPose, jumpSway(scrubPose, channels[11] > 1e-4, slice))
 		const bob = channels[17]
-		const [x, y, z, pitch, yaw, r] = scrubPose
-		palm.position.set(x, y + bob * 0.38, z)
-		palm.rotation.set(pitch, yaw, r, 'YXZ')
-		arm.position.set(0, -0.006, 0.054).applyQuaternion(palm.quaternion).add(palm.position)
-		direction.copy(elbow).sub(arm.position)
-		forearm.scale.z = direction.length()
-		arm.quaternion.setFromUnitVectors(axis, direction.normalize())
+		placeGlove(scrubPose, bob)
 		ball.visible = channels[11] > 1e-4
 		if (ball.visible) {
 			ball.scale.setScalar(channels[11])
@@ -376,10 +482,12 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		return {
 			age,
 			action,
-			keys: keys ? keys.map(([end, target]) => [end, target.slice()]) : null,
+			keys: keys ? keys.map(([end, target, ease]) => [end, target.slice(), ease]) : null,
 			from: from ? from.slice() : null,
 			sourceScale,
 			contact,
+			force,
+			roll: { ...roll },
 			lift,
 			beat,
 			owed,
@@ -394,16 +502,19 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	function restore(snap) {
 		age = snap.age
 		action = snap.action
-		keys = snap.keys ? snap.keys.map(([end, target]) => [end, target.slice()]) : null
+		keys = snap.keys ? snap.keys.map(([end, target, ease]) => [end, target.slice(), ease]) : null
 		from = snap.from ? snap.from.slice() : null
 		sourceScale = snap.sourceScale
 		contact = snap.contact
+		force = snap.force
+		stillBall()
+		Object.assign(roll, snap.roll)
 		lift = snap.lift
 		beat = snap.beat
 		owed = snap.owed ?? 0
 		grip = snap.grip ?? 0
 		if (snap.rest) for (let i = 0; i < rest.length; i++) rest[i] = snap.rest[i]
-		for (let i = 0; i < pose.length; i++) pose[i] = snap.pose[i] ?? 0
+		for (let i = 0; i < pose.length; i++) drawn[i] = pose[i] = snap.pose[i] ?? 0
 		source.fromArray(snap.source)
 		meeting.fromArray(snap.meeting)
 		poseFingers()
