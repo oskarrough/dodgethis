@@ -9,14 +9,24 @@ import { addMaidenhair } from './maidenhair.js'
 import { addCaper } from './caper.js'
 import { addHonesty } from './honesty.js'
 import { addAeonium } from './aeonium.js'
+import { addPoppies } from './poppies.js'
+import { addGhostPipes } from './ghost-pipes.js'
+import { addIris } from './iris.js'
+import { addMorningGlory } from './morning-glory.js'
+import { addHaresTail } from './hares-tail.js'
 import { addDrainWater, drainDoorIndex } from './aqueduct-drain.js'
 import { addAqueductWater } from './aqueduct-water.js'
 import { addCrownLamp, heltborgCrown } from './heltborg-crown.js'
 import { addMirrorGlass } from './mirror-glass.js'
 import { addLitWindow } from './lit-window.js'
 
-// One small wild plant to find in each region, by the island it grows on.
+// Small wild plants to find on the walk, by the island each grows on.
 const wildPlants = {
+	'island-level-1': addPoppies,
+	'island-level-2': addGhostPipes,
+	'island-level-5': addIris,
+	'island-level-7': addMorningGlory,
+	'bridges-east': addHaresTail,
 	drain: addMaidenhair,
 	basin: addCaper,
 	mirrors: addHonesty, // the terraces, not the arches' island of the same name

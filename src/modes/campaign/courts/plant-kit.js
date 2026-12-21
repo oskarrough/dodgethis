@@ -102,7 +102,12 @@ export function plantKit({ sun, plate, frame }, seed) {
 				indices.push(inner + k, outer + k, outer + k + 1, outer + k + 1, inner + k + 1, inner + k)
 			} else indices.push(centre, outer + k, outer + k + 1)
 		}
-		casters.push({ at: middle, r: r * 0.5 })
+		caster(middle, r * 0.5)
+	}
+
+	// A custom leaf or flower can throw the same soft shadow as a blade.
+	function caster(at, r) {
+		casters.push({ at, r })
 	}
 
 	// One squashed dome on a surface: moss, soil or a fleshy knot. `normal` points out of it.
@@ -229,5 +234,18 @@ export function plantKit({ sun, plate, frame }, seed) {
 	}
 
 	const triangle = (a, b, c) => indices.push(a, b, c)
-	return { random, daylight, point, triangle, wire, blade, dome, cast, stain, finish, toSun }
+	return {
+		random,
+		daylight,
+		point,
+		triangle,
+		wire,
+		blade,
+		dome,
+		caster,
+		cast,
+		stain,
+		finish,
+		toSun,
+	}
 }
