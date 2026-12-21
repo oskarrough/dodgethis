@@ -44,19 +44,44 @@ if (link && /(?:^|[?&])world(?:[=&]|$)/.test(word)) {
 				? `Editor plan XZ (${deck.name}, draft world:${deck.key}): ${f(x - deck.x)}, ${f(z - deck.z)}`
 				: 'Editor plan XZ: not on an editable deck',
 		)
-		const src = readFileSync(`${root}/src/modes/campaign/courts/archipelago.js`, 'utf8').split('\n')
+		const courts = `${root}/src/modes/campaign/courts`
+		const found = (file, key) => {
+			const line = readFileSync(`${courts}/${file}`, 'utf8')
+				.split('\n')
+				.findIndex((t) => t.includes(key))
+			return line < 0 ? null : `src/modes/campaign/courts/${file}:${line + 1} (${key})`
+		}
+		const named = {
+			mirrors: [
+				['regions.js', 'function buildMirrors('],
+				['mirror-pair.js', 'buildMirrorPair'],
+			],
+			altamesa: [
+				['regions.js', 'function buildAltamesa('],
+				['altamesa.js', 'export function cutAltamesa('],
+			],
+			drain: [
+				['archipelago.js', "'drain',"],
+				['chair-terrace.js', 'export function buildChairTerrace('],
+			],
+			water: [
+				['archipelago.js', "['water', buildWaterLanding]"],
+				['regions.js', 'function buildWaterStair('],
+			],
+		}
 		const key = island.heltborg
-			? 'buildHeltborg()'
+			? ['archipelago.js', 'buildHeltborg()']
 			: island.level === 1
-				? 'pottersYard('
+				? ['archipelago.js', 'pottersYard(']
 				: island.level === 2
-					? 'aqueduct(mirrorWorld'
+					? ['archipelago.js', 'aqueduct(mirrorWorld']
 					: island.level
-						? `level: ${island.level},`
-						: `name: '${island.name}'`
-		const line = src.findIndex((t) => t.includes(key)) + 1
+						? ['archipelago.js', `level: ${island.level},`]
+						: null
+		const picks = named[island.name] ?? (key ? [key] : [])
+		const lines = picks.map(([f, k]) => found(f, k)).filter(Boolean)
 		console.log(
-			`Build source: src/modes/campaign/courts/archipelago.js${line ? `:${line}` : ''} (${key})`,
+			`Build source: ${lines.length ? lines.join('; ') : 'src/modes/campaign/courts/archipelago.js (not located)'}`,
 		)
 	}
 	process.exit(0)
