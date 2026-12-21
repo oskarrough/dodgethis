@@ -4,6 +4,7 @@ import { heltborgLevel } from '../progress.js'
 import { bellStairDevices, buildBellStair, kerbGap } from './aqueduct-bell.js'
 import { buildStatueRoom, statuePortal, statueRoomDevices } from './statue-room.js'
 import { buildDrainPool, drainDevices } from './aqueduct-drain.js'
+import { buildChairTerrace, chairDevices } from './chair-terrace.js'
 import { buildBasin, buildWaterLanding, ferryGap } from './aqueduct-ferry.js'
 import { channelOutletGap } from './aqueduct-current.js'
 import { aqueduct, buildHeltborg, clayWorld, pottersYard, seatKerbs } from './architecture.js'
@@ -610,7 +611,13 @@ export function buildArchipelago() {
 	for (const [name, build] of [
 		['basin', buildBasin],
 		['water', buildWaterLanding],
-		['drain', buildDrainPool],
+		[
+			'drain',
+			(w) => {
+				buildDrainPool(w)
+				buildChairTerrace(w)
+			},
+		],
 	]) {
 		const offset = { x: 0, y: 0, z: 0 }
 		const local = clayWorld()
@@ -900,6 +907,7 @@ export function buildArchipelago() {
 	const regions = buildRegions(collision)
 	islands.push(...regions.islands)
 	devices.push(...regions.devices)
+	devices.push(...chairDevices())
 
 	// Two-way same-scene portal pairs:
 	// 1) Heltborg's summit roof arch ↔ L2 Aqueduct north overlook (closes the grand loop)

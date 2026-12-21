@@ -23,6 +23,8 @@ import { challengeRound, rememberWorld, worldJourney, worldMemory } from './prog
 import { littleBell } from './creatures/little-bell.js'
 import { stoneFollower } from './creatures/stone-follower.js'
 import { roscaFigure } from './creatures/rosca.js'
+import { chairFigure } from './creatures/chair.js'
+import { chairSpots } from './courts/chair-terrace.js'
 import { statueRoom } from './courts/statue-room.js'
 import { sluiceCage } from './courts/upper-courts.js'
 import { createGnomonDial } from './courts/gnomon-hint.js'
@@ -375,6 +377,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	architecture.stonework.push(statue.solid)
 	const rosca = roscaFigure(walk, archipelago, run.signal)
 	architecture.stonework.push(rosca.solid)
+	const chair = chairFigure(walk, chairSpots, run.signal)
+	architecture.stonework.push(chair.solid)
 	const mirrorEcho = createMirrorEcho(archipelago, view.root)
 	let mirrorPortalOpen = () => false
 
@@ -504,6 +508,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					statue.weight(),
 					bell.weight(),
 					captive.weight(),
+					chair.weight(),
 					// While the small bell crosses, its plate stays down whoever steps off it.
 					...(captive.crossing() ? [{ ...authored.plates[cagePlate], r: 0.1 }] : []),
 				],
@@ -639,6 +644,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		rightHeld = false
 		challenging = calling = beckon = null
 		statue.reset()
+		chair.reset()
 		ferry.reset(spawn)
 		sim = makeSim()
 		settle(spawn)
@@ -1172,6 +1178,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (active && !flying && !closeEditor) toll(camera, dt, !!sim.deviceState().targets[bellTarget])
 		bell(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		rosca(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
+		chair(
+			active && !flying && !closeEditor ? dt : 0,
+			sim.player,
+			slice.balls,
+			active ? camera : null,
+		)
 		captive(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		if (sim.deviceState().plates[cagePlate] && captive.release()) {
 			reunited = true

@@ -20,9 +20,12 @@ const poolTo = 9
 const poolHalf = 2
 const mouth = 14 // the passage ends here, behind the falls
 const roof = 3.2
+const bay = { from: 10.5, to: 12.6 } // between the passage's two arches, open to the south
 
 const x = (west) => hook.x - west
 export const DRAIN_ID = 'drain:basin'
+// For the chair's terrace off the passage's middle bay (chair-terrace.js).
+export { hook as drainHook, x as drainWest, bed as DRAIN_BED, roof as DRAIN_ROOF, bay as DRAIN_BAY }
 
 export function buildDrainPool({ block, vault }) {
 	const z = hook.z
@@ -46,8 +49,11 @@ export function buildDrainPool({ block, vault }) {
 			0.02,
 		)
 	}
-	// The passage, a slab cut with an arch, taller than the walker by a good margin.
-	vault('porcelain', x(11.5), z, 6, mouth - poolTo, bed, roof, 1.3, 0.5, { side: true, rise: 1.1 })
+	// The passage, two slabs cut with an arch, taller than the walker by a good margin. The bay
+	// between them opens south onto the chair's terrace (chair-terrace.js).
+	const arch = { side: true, rise: 1.1 }
+	vault('porcelain', x((poolTo + bay.from) / 2), z, 6, bay.from - poolTo, bed, roof, 1.3, 0.5, arch)
+	vault('porcelain', x((bay.to + mouth) / 2), z, 6, mouth - bay.to, bed, roof, 1.3, 0.5, arch)
 	// Low kerb at the lip, so the first sight of the sea comes before the first step off.
 	block('oxide', x(mouth - 0.15), z, 0.3, 2.6, bed, bed + 0.7, 0.05)
 	// The stream above, the cistern behind it and a kerb to either side.
@@ -74,9 +80,15 @@ export function drainDevices() {
 			halfZ: poolHalf,
 			height: water - bed,
 		},
-		{ device: 'lever', x: x(4.2), y: quay, z: hook.z - poolHalf - 0.8, to: [DRAIN_ID] },
+		{
+			device: 'lever',
+			x: x(4.2),
+			y: quay,
+			z: hook.z - poolHalf - 0.8,
+			to: [DRAIN_ID],
+		},
 		// Inside, so a walker who comes back to a full pool can always let it out.
-		{ device: 'lever', x: x(12.4), y: bed, z: hook.z - 0.85, to: [DRAIN_ID] },
+		{ device: 'lever', x: x(9.8), y: bed, z: hook.z - 0.85, to: [DRAIN_ID] },
 	]
 }
 
