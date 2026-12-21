@@ -1,3 +1,4 @@
+import { count, telemetryOn } from '../../core/telemetry.js'
 import levels from './levels.json'
 
 export const heltborgLevel = levels.length + 1
@@ -55,5 +56,75 @@ export function rememberWorld(at, cleared, bell) {
 		localStorage.setItem(worldKey, JSON.stringify(world))
 	} catch {
 		// Home can still return to the walk in this tab.
+	}
+}
+
+// How far a World save has come, each step told to Sentry once: entering the walk, starting
+// a first Challenge, winning one, then starting a Challenge on a different island.
+// Saves that had walked or cleared anything before this record existed are `legacy` and stay silent.
+const journeyKey = 'dodgethis.tempo.journey'
+const cohortShape = /^\d{4}-W\d{2}$/
+let journey // read on the first step, so previews never look at it
+
+function readJourney() {
+	try {
+		const saved = localStorage.getItem(journeyKey)
+		if (saved === null) return null
+		const record = JSON.parse(saved)
+		if (record?.constructor !== Object) return { legacy: true }
+		if (!record.legacy && !cohortShape.test(record.cohort)) return { legacy: true }
+		return record
+	} catch {
+		// Without storage every visit would look new, so nothing is sent.
+		return { legacy: true }
+	}
+}
+
+// ISO week of the first entry, like 2026-W52.
+function isoWeek(date) {
+	const day = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
+	day.setUTCDate(day.getUTCDate() + 4 - (day.getUTCDay() || 7))
+	const week = Math.ceil(((day - Date.UTC(day.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7)
+	return `${day.getUTCFullYear()}-W${String(week).padStart(2, '0')}`
+}
+
+function keepJourney() {
+	try {
+		localStorage.setItem(journeyKey, JSON.stringify(journey))
+		return true
+	} catch {
+		return false
+	}
+}
+
+// The step is written down before it is sent, so a reload never counts it twice.
+function tellJourney(step) {
+	if (keepJourney()) count('world.progress', { step, cohort: journey.cohort })
+}
+
+// Called with the island's name for `started` and `won`. Previews never call this.
+export function worldJourney(step, island) {
+	if (!telemetryOn) return
+	if (journey === undefined) journey = readJourney()
+	if (!journey) {
+		const { at, cleared } = worldMemory()
+		journey = at || cleared.size > 0 ? { legacy: true } : { cohort: isoWeek(new Date()) }
+		keepJourney()
+	}
+	if (journey.legacy) return
+	if (step === 'entered' && !journey.entered) {
+		journey.entered = true
+		tellJourney('entered')
+	} else if (step === 'started' && journey.entered) {
+		if (!journey.started) {
+			journey.started = true
+			tellJourney('started')
+		} else if (journey.won && !journey.continued && island !== journey.won) {
+			journey.continued = true
+			tellJourney('continued')
+		}
+	} else if (step === 'won' && journey.started && !journey.won) {
+		journey.won = island
+		tellJourney('won')
 	}
 }

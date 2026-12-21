@@ -19,7 +19,7 @@ import { pufferFigure } from './creatures/puffer-figure.js'
 import { snapperFigure } from './creatures/snapper-figure.js'
 import { snapperPose } from './creatures/snapper.js'
 import { levelEncounter } from './level.js'
-import { rememberWorld, worldMemory } from './progress.js'
+import { rememberWorld, worldJourney, worldMemory } from './progress.js'
 import { littleBell } from './creatures/little-bell.js'
 import { stoneFollower } from './creatures/stone-follower.js'
 import { roscaFigure } from './creatures/rosca.js'
@@ -313,6 +313,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const preview =
 		trial || fromStudio || params.has('editor') || params.has('start') || params.has('at')
 	const memory = preview ? null : worldMemory()
+	if (memory) worldJourney('entered')
 	const cleared = memory?.cleared ?? new Set()
 	let bellOpened = memory?.bell ?? false
 	const toLevels = () => location.assign('/studio/levels/')
@@ -1582,6 +1583,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		// a different place to stand: the last frame of the greeting opens every retry.
 		if (nearbyChallenger().start !== start) return cancelBeckon()
 		const { island, stone, encounter } = start
+		if (memory) worldJourney('started', island.name)
 		const opening = { ...localFeet(island), yaw, pitch }
 		const layout = challengeDevices(start)
 		// At arm's length even the quickest jar owes us its whole windup.
@@ -1637,6 +1639,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 							)
 								beckon = { yard: start, start: aqueduct, age: 0, seen: null }
 							cleared.add(island.name)
+							if (memory) worldJourney('won', island.name)
 							if (island.level === 6) bell.goHome() // it heard the fight, and runs for its nook
 							settle({ ...spot, yaw: p.yaw, pitch: p.pitch })
 						} else {

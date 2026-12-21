@@ -1,5 +1,6 @@
 import { followScreen, isOtherGames, roomCode } from './address.js'
 import { createBrowserApp, reportBootError } from './core/browser.js'
+import { initTelemetry } from './core/telemetry.js'
 
 // Retryable once-loader: deduplicates in-flight calls, caches the resolved value, and resets on rejection.
 function lazy(load) {
@@ -26,6 +27,10 @@ function lazy(load) {
 	Object.defineProperty(run, 'loaded', { get: () => done })
 	return run
 }
+
+// Error reports load once the page has, so they never hold up the first frame.
+if (document.readyState === 'complete') initTelemetry()
+else addEventListener('load', initTelemetry, { once: true })
 
 // Composition owns route-driven loading and cross-mode destinations; modes and online never import each other.
 try {
