@@ -1264,7 +1264,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			view.skyAt(camera.eye)
 		}
 
-		if (active) moonflowers.draw(camera.eye, dt)
+		if (active) moonflowers.draw(camera.eye, sim.player, dt)
 		play.hand.rig.visible = active && !flying && camera.showHand
 		if (play.hand.rig.visible) {
 			// Only the drawing lets go. A loose ball returning during the nod stays out of sight.

@@ -1,5 +1,6 @@
 import { Color, MathUtils, Vector3 } from 'three'
 import { radial, up } from './flower-forms.js'
+import { createHawkMoth } from './hawk-moth.js'
 import { plantKit } from './plant-kit.js'
 
 // The seam round Gnomon's paving is wide enough for a root. Only the flowers
@@ -55,7 +56,8 @@ export function createMoonflowers(at, uniforms, slowSun) {
 				}
 			}
 		}
-		flowers.push({ foot, bud, start: (heart + 1) * 3, open: 1 })
+		const throat = base.clone().addScaledVector(face, size * 0.38)
+		flowers.push({ foot, throat, size, bud, start: (heart + 1) * 3, open: 1 })
 		for (let i = 0; i < 3; i++) {
 			const tip = base.clone().addScaledVector(face, size * (0.6 + i * 0.06))
 			tip.addScaledVector(radial(face, phase + i * 2.1), size * 0.1)
@@ -116,15 +118,20 @@ export function createMoonflowers(at, uniforms, slowSun) {
 	}
 
 	const { group, dispose } = finish('moonflowers')
+	const moth = createHawkMoth(uniforms)
+	group.add(moth.group)
 	group.visible = false
 	const geometry = group.children[0].geometry
 	geometry.computeBoundingSphere()
 	const position = geometry.attributes.position
 	const bloom = position.array.slice()
-	function draw(eye, dt) {
+	function draw(eye, player, dt) {
 		const arriving = !group.visible
 		group.visible = eye.distanceToSquared(centre) < 14 ** 2
-		if (!group.visible) return
+		if (!group.visible) {
+			if (!arriving) moth.reset()
+			return
+		}
 		let changed = false
 		for (const flower of flowers) {
 			const { foot, start, bud, open } = flower
@@ -144,6 +151,14 @@ export function createMoonflowers(at, uniforms, slowSun) {
 			}
 		}
 		if (changed) position.needsUpdate = true
+		moth.draw(flowers, player, dt)
 	}
-	return { group, draw, dispose }
+	return {
+		group,
+		draw,
+		dispose() {
+			moth.dispose()
+			dispose()
+		},
+	}
 }
