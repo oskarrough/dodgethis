@@ -274,6 +274,28 @@ function createArchipelagoPortals(app, scene, view, pairs, palette) {
 	}
 }
 
+// The plans a deck starts from until this tab keeps a draft of its own. On Level 3 a screen stands
+// between the two Puffers, so whichever door you come in by, the far fish can't see you. Stand just
+// behind the bell and the near one's shot rings it: the screen sinks, and the far fish is yours to
+// hit, as you are its. Points are on the deck's editor plan.
+const worldPlans = new Map([
+	[
+		'island-level-3',
+		[
+			{ device: 'target', x: -1.5, z: -0.75, to: ['door1'] },
+			{
+				device: 'door',
+				id: 'door1',
+				x: 0.25,
+				z: -1.5,
+				halfX: 0.25,
+				halfZ: 1.5,
+				height: 2.5,
+			},
+		],
+	],
+])
+
 // A trial borrows a deck, not the player's draft or bookmark. All points are on its editor plan.
 const worldTrials = new Map([
 	[
@@ -294,18 +316,7 @@ const worldTrials = new Map([
 		{
 			key: 'island-level-3',
 			spawn: { x: -1.85, z: 0.25, yaw: -0.45, pitch: 0.02 },
-			devices: [
-				{ device: 'target', x: -1.5, z: -0.75, to: ['door1'] },
-				{
-					device: 'door',
-					id: 'door1',
-					x: 0.25,
-					z: -1.5,
-					halfX: 0.25,
-					halfZ: 1.5,
-					height: 2.5,
-				},
-			],
+			devices: worldPlans.get('island-level-3'),
 		},
 	],
 ])
@@ -418,7 +429,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				.filter((o) => o.bottom >= island.y + T.height && o.bottom < island.y + 2 * PORTAL_RADIUS)
 				.map((o) => ({ ...o, x: o.x - island.x, z: o.z - island.z })),
 		},
-		placed: island === deck ? structuredClone(trial.devices) : [],
+		placed: structuredClone(island === deck ? trial.devices : (worldPlans.get(island.key) ?? [])),
 		groups: deviceGroups([]),
 	}))
 	const home = editableIslands[0]
