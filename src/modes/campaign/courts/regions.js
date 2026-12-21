@@ -151,6 +151,8 @@ function buildAltamesa(collision) {
 		const { x0, x1, z0, z1, rim, floor } = places.altamesa
 		const h = places.hollow
 		const base = -16
+		const walk = 80.35
+		const edge = walk + 2.8
 		// The bridge climbs from the Sluice's landing to the west rim.
 		addSpan(local, collision, {
 			from: [51.2, 3.6, 70],
@@ -158,13 +160,11 @@ function buildAltamesa(collision) {
 			width: 3.2,
 			kerb: 'oxide',
 		})
-		// Four walls of red rock round the hollow; the north one cut by a passage.
+		// The north passage and the western sun window are cut deep into the rock.
 		const exit = { x0: 72.4, x1: 74.8 }
 		// The louvres admit light only. The wall is still solid to the player and the ball.
 		collision.block('oxide', (x0 + h.x0) / 2, (z0 + z1) / 2, h.x0 - x0, z1 - z0, base, rim, 0.3)
-		cutAltamesa(parts, places, base, exit)
-		w.block('oxide', (h.x1 + x1) / 2, (z0 + z1) / 2, x1 - h.x1, z1 - z0, base, rim, 0.3)
-		w.block('oxide', (h.x0 + h.x1) / 2, (h.z1 + z1) / 2, h.x1 - h.x0, z1 - h.z1, base, rim, 0.3)
+		cutAltamesa(parts, places, { base, exit, walk, edge, local, collision })
 		w.block(
 			'oxide',
 			(h.x0 + exit.x0) / 2,
@@ -229,10 +229,10 @@ function buildAltamesa(collision) {
 				rim + 0.002,
 				0.08,
 			)
-		cap(x0 - 0.2, h.x0, z0 - 0.2, z1 + 0.2)
-		cap(h.x1, x1 + 0.2, z0 - 0.2, z1 + 0.2)
+		cap(x0 - 0.2, h.x0, z0 - 0.2, edge + 0.2)
+		cap(h.x1, x1 + 0.2, z0 - 0.2, edge + 0.2)
 		cap(h.x0, h.x1, z0 - 0.2, h.z0)
-		cap(h.x0, h.x1, h.z1, z1 + 0.2)
+		cap(h.x0, h.x1, walk, edge + 0.2)
 		const lip = (x, z, dx, dz) => {
 			local.block('umber', x, z, dx + 0.16, dz + 0.16, rim - 0.26, rim - 0.01, 0.045)
 			w.block('sand', x, z, dx, dz, rim, rim + 0.5, 0.06)
@@ -241,11 +241,28 @@ function buildAltamesa(collision) {
 		lip(h.x0 + 0.15, (71.2 + h.z1) / 2, 0.3, h.z1 - 71.2)
 		lip(h.x1 - 0.15, (h.z0 + h.z1) / 2, 0.3, h.z1 - h.z0)
 		lip((h.x0 + h.x1) / 2, h.z0 + 0.15, h.x1 - h.x0, 0.3)
-		lip((h.x0 + h.x1) / 2, h.z1 - 0.15, h.x1 - h.x0, 0.3)
+		// The stair comes up through the break in the parapet.
+		lip(75.4, walk + 0.15, 9.2, 0.3)
+		lip(73, edge - 0.15, 11.6, 0.3)
 		// Down into the hollow: east from the rim, a turn on a rock shelf, then north to the floor.
 		carvedFlight(w, { from: [h.x0, rim, 70], to: [72.4, 4.5, 70], width: 2.4, floor })
 		w.block('sand', 73.6, 70, 2.4, 2.4, floor, 4.5, 0.05)
 		carvedFlight(w, { from: [73.6, 4.5, 68.8], to: [73.6, floor, 63.4], width: 2.4, floor })
+		// Past the setting sun, turn twice under the high arch. The middle flight
+		// bridges the lower gallery; you can also walk straight underneath it.
+		carvedFlight(w, { from: [76.6, floor, 71.3], to: [76.6, 3.8, 75.25], width: 2.4, floor })
+		w.block('sand', 76.6, 76.45, 2.4, 2.4, floor, 3.8, 0.07)
+		w.block('biscuit', 76.6, 77.52, 2.36, 0.24, 3.76, 4.21, 0.05)
+		addSpan(local, collision, {
+			from: [75.4, 3.8, 76.45],
+			to: [70.6, 5.95, 76.45],
+			width: 2.4,
+			kerb: 'biscuit',
+			arches: false,
+		})
+		w.block('sand', 69.4, 76.45, 2.4, 2.4, floor, 5.95, 0.07)
+		w.block('biscuit', 68.33, 76.45, 0.24, 2.36, 5.91, 6.36, 0.05)
+		carvedFlight(w, { from: [69.4, 5.95, 77.65], to: [69.4, rim, walk], width: 2.4, floor })
 		// Out through the passage, north, then up the long stair to High Bastion's east door.
 		addSpan(local, collision, {
 			from: [73.6, floor, z0],

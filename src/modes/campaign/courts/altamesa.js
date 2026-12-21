@@ -81,16 +81,96 @@ function strata(parts, x, z, length, turn, height) {
 	}
 }
 
-export function cutAltamesa(parts, places, base, exit) {
+// A raised band worked into the face of the arch, broad at the feet and
+// drawn to a fine line over the stair. Its inner edge follows the cut.
+const arch = { x: 73, z: 73.55, depth: 1.16, radius: 5.14, spring: 8.85, rise: 6.05 }
+function archBand(parts, floor) {
+	const { x, z, depth, radius, spring, rise } = arch
+	const band = new THREE.Shape()
+	band.moveTo(radius + 0.72, floor)
+	band.absellipse(0, spring, radius + 0.43, rise + 0.32, 0, Math.PI, false)
+	band.lineTo(-radius - 0.72, floor)
+	band.lineTo(-radius - 0.18, floor)
+	band.absellipse(0, spring, radius + 0.18, rise + 0.18, Math.PI, 0, true)
+	band.lineTo(radius + 0.18, floor)
+	const g = new THREE.ExtrudeGeometry(band, {
+		depth: 0.12,
+		bevelThickness: 0.04,
+		bevelSize: 0.035,
+		bevelSegments: 2,
+	})
+	parts.push(pigment(g.translate(x, 0, z - depth / 2 - 0.08), clayColors.biscuit))
+}
+
+const eastWallEnd = 72.3
+
+// Keep the half sun backed by solid rock. Beyond its last ray the rim stands on
+// three arches, with another walk in their shade, level with the dial.
+function gallery(w, { altamesa: a, hollow: h }, base, walk, edge) {
+	const { z0, z1, floor, rim } = a
+	w.block('oxide', 80.5, (z0 + eastWallEnd) / 2, 3, eastWallEnd - z0, base, rim, 0.16)
+	w.block('oxide', 73, (h.z1 + z1) / 2, 12, z1 - h.z1, base, floor, 0.1)
+	w.block('oxide', 80.5, (eastWallEnd + z1) / 2, 3, z1 - eastWallEnd, base, floor, 0.1)
+	w.vault('umber', 73, (z1 + edge) / 2, 18, edge - z1, base, floor - 0.6, 6.7, -6.5, {
+		rise: 6.85,
+		bevel: 0.22,
+	})
+	w.block('biscuit', 73, (z1 + edge) / 2, 18, edge - z1, floor - 0.69, floor, 0.1)
+	w.vault('oxide', 65.5, (z1 + edge) / 2, edge - z1, 3, floor, rim, 2.6, 3.65, {
+		side: true,
+		rise: 2.35,
+	})
+	w.vault('oxide', 80.5, (eastWallEnd + edge) / 2, edge - eastWallEnd, 3, floor, rim, 4.65, 3.1, {
+		side: true,
+		rise: 3.05,
+	})
+	w.vault('biscuit', 73, (walk + edge) / 2, 12, edge - walk, floor, rim, 5.2, 3.75, {
+		rise: 2.65,
+	})
+	// Low sills keep a visitor who has come to look out from going over the brink.
+	w.block('sand', 64.18, 79.6, 0.32, 5.4, floor, floor + 0.45, 0.06)
+	w.block('sand', 81.82, 77.7, 0.32, 9.5, floor, floor + 0.45, 0.06)
+	w.block('sand', 73, edge - 0.18, 10.6, 0.32, floor, floor + 0.45, 0.06)
+
+	// Two windows in the eastern shoulder, clear of the arch below.
+	const { x, z, depth, radius, spring, rise } = arch
+	w.vault('oxide', x, z, 11.84, depth, floor, 15.65, radius, spring, {
+		rise,
+		bevel: 0.14,
+		flare: 0.18,
+		lights: [
+			[3.96, 13.95, 0.26, 14.72, 0.35],
+			[4.9, 12.55, 0.29, 14.72, 0.38],
+		],
+	})
+
+	// At the east corner the taller arch leans north. Leave the walk
+	// on the inside of both shells free all the way round the turn.
+	w.vault('biscuit', 81.67, 73.9, 4.9, 0.76, rim, 18.4, 1.67, 14.9, {
+		side: true,
+		rise: 2.95,
+		bow: -0.38,
+		flare: 0.38,
+	})
+	w.vault('oxide', 81.51, 78.76, 4.72, 0.8, rim, 13.8, 1.77, 9.86, {
+		side: true,
+		rise: 1.72,
+		lights: [-1.04, 0, 1.04].map((z) => [z, 12.06, 0.3, 13.03, 0.36]),
+	})
+}
+
+export function cutAltamesa(parts, places, { base, exit, walk, edge, local, collision }) {
 	const { altamesa: a, hollow: h, gnomon: pin } = places
 	const centre = (h.z0 + h.z1) / 2
 	const west = -Math.PI / 2
 	sunWindow(parts, places, base)
+	archBand(parts, a.floor)
+	for (const w of [local, collision]) gallery(w, places, base, walk, edge)
 	strata(parts, a.x0, centre, a.z1 - a.z0, west, 0.5)
-	strata(parts, h.x1, centre, h.z1 - h.z0, west, 3.55)
+	strata(parts, h.x1, (eastWallEnd + h.z0) / 2, eastWallEnd - h.z0, west, 3.55)
 	strata(parts, (h.x0 + exit.x0) / 2, h.z0, exit.x0 - h.x0, 0, 3.55)
 	strata(parts, (exit.x1 + h.x1) / 2, h.z0, h.x1 - exit.x1, 0, 3.55)
-	strata(parts, (h.x1 + h.x0) / 2, h.z1, h.x1 - h.x0, Math.PI, 3.55)
+	strata(parts, (h.x1 + h.x0) / 2, a.z1, h.x1 - h.x0, 0, -3.2)
 	hours(parts, a.x0, -2.7, centre, 6.7, true)
 	hours(parts, h.x1, a.floor - 0.12, centre, 4.96, false)
 	// A keystone of the same pale clay over the north passage.
