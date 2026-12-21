@@ -25,7 +25,15 @@ const bay = { from: 10.5, to: 12.6 } // between the passage's two arches, open t
 const x = (west) => hook.x - west
 export const DRAIN_ID = 'drain:basin'
 // For the chair's terrace off the passage's middle bay (chair-terrace.js).
-export { hook as drainHook, x as drainWest, bed as DRAIN_BED, roof as DRAIN_ROOF, bay as DRAIN_BAY }
+// And for the maidenhair at the passage's mouth (maidenhair.js).
+export {
+	hook as drainHook,
+	x as drainWest,
+	bed as DRAIN_BED,
+	roof as DRAIN_ROOF,
+	bay as DRAIN_BAY,
+	mouth as DRAIN_MOUTH,
+}
 
 export function buildDrainPool({ block, vault }) {
 	const z = hook.z

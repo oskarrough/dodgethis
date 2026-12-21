@@ -5,10 +5,22 @@ import { glaze } from './light.js'
 import { addSkyline } from './skyline.js'
 import { addGarden } from './garden.js'
 import { addInkCaps } from './inkcaps.js'
+import { addMaidenhair } from './maidenhair.js'
+import { addCaper } from './caper.js'
+import { addHonesty } from './honesty.js'
+import { addAeonium } from './aeonium.js'
 import { addDrainWater, drainDoorIndex } from './aqueduct-drain.js'
 import { addAqueductWater } from './aqueduct-water.js'
 import { addCrownLamp, heltborgCrown } from './heltborg-crown.js'
 import { addMirrorGlass } from './mirror-glass.js'
+
+// One small wild plant to find in each region, by the island it grows on.
+const wildPlants = {
+	drain: addMaidenhair,
+	basin: addCaper,
+	mirrors: addHonesty, // the terraces, not the arches' island of the same name
+	altamesa: addAeonium,
+}
 
 export function createArchipelagoView(scene, archipelago, renderer) {
 	const root = new THREE.Group()
@@ -94,6 +106,14 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 		if (island.name === 'drain') {
 			drain = addDrainWater(group, coat.uniforms, time, drainDoorIndex(archipelago.devices))
 			clearers.push(drain.dispose)
+		}
+		// The plant hides with its island's stone while a Challenge has the floor.
+		const plant = island.mirrorArches ? null : wildPlants[island.name]
+		if (plant) {
+			const { group: pocket, dispose } = plant(coat.uniforms)
+			group.add(pocket)
+			stone.get(island).push(pocket)
+			clearers.push(dispose)
 		}
 		if (island.level === 2) {
 			clearers.push(addAqueductWater(group, coat.uniforms, time))
