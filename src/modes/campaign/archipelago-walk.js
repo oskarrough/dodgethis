@@ -32,7 +32,7 @@ import { places } from './courts/regions.js'
 import { clayPalette } from './courts/light.js'
 import { copyText } from '../../core/player-feedback.js'
 import { createHud } from './hud.js'
-import { deviceGroups } from './devices.js'
+import { createDevices, deviceGroups, triggers } from './devices.js'
 import { createSimulation, fitsArchitecture, footprint, pufferPose, walkers } from './sim.js'
 import { createRegionMusic } from './region-music.js'
 import { createSounds } from './sounds.js'
@@ -434,6 +434,37 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	}))
 	const home = editableIslands[0]
 	let solids = [] // live doors and posts shared with the world collider
+	// The chairs a draft has set on its island: the Drowned Stair's chair again, each with its own
+	// home and hiding place. They press plates as anyone's feet do and know nothing of the doors.
+	const placedChairs = new Map() // island → chairs
+	const chairSolids = () => [...placedChairs.values()].flat().map((c) => c.solid)
+	function seatChairs(island) {
+		for (const c of placedChairs.get(island) ?? []) {
+			c.stop.abort()
+			architecture.stonework.splice(architecture.stonework.indexOf(c.solid), 1)
+		}
+		const chairs = island.placed
+			.filter((d) => d.device === 'chair')
+			.map((d) => {
+				const stop = new AbortController()
+				const seat = { x: d.x + island.x, y: island.y, z: d.z + island.z }
+				const hide = { x: d.hide.x + island.x, y: island.y, z: d.hide.z + island.z }
+				// Content, it watches the way it came from cover.
+				const rest = Math.atan2(seat.x - hide.x, seat.z - hide.z)
+				const c = chairFigure(
+					walk,
+					{ home: seat, hide, rest },
+					AbortSignal.any([run.signal, stop.signal]),
+				)
+				c.stop = stop
+				architecture.stonework.push(c.solid)
+				return c
+			})
+		placedChairs.set(island, chairs)
+	}
+	const eachChair = (fn) => {
+		for (const chairs of placedChairs.values()) chairs.forEach(fn)
+	}
 	// Each draft's door ids and wires are its own; in the world they carry the island's name, so a
 	// pasted draft can never open another island's or one of the world's doors.
 	const local = (island, id) => `${island.key}:${id}`
@@ -458,6 +489,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			bottom: d.y ?? 0,
 			height: (d.y ?? 0) + d.height,
 		}))
+	// Authored posts too (the Baths' target, a lever, a socket), marked so only a chair's way to
+	// cover heeds them: older drafts of other pieces keep the room they were saved with.
+	const fixedPosts = createDevices(
+		archipelago.devices.filter((d) => triggers.includes(d.device)),
+	).solids.map((o) => ({ ...o, post: true }))
 	const fixedPortals = archipelago.portals.flatMap((pair) =>
 		[pair.a.at, pair.b.at].map((at) => ({
 			x: at.x,
@@ -470,13 +506,17 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	)
 	// What the plan shows as fixed stone: the island's own masonry, authored doors and portals.
 	function fixedStone(island) {
+		const placed = chairSolids()
 		const around = (o) =>
 			Math.abs(o.x - island.x) < island.halfX + 1 + o.halfX &&
 			Math.abs(o.z - island.z) < island.halfZ + 1 + o.halfZ
 		const near = (o) => around(o) && o.height > island.y + 0.05 && o.bottom < island.y + T.height
 		return [
-			...architecture.stonework.filter((o) => !solids.includes(o) && near(o)),
+			...architecture.stonework.filter(
+				(o) => !solids.includes(o) && !placed.includes(o) && near(o),
+			),
 			...fixedDoors.filter(near),
+			...fixedPosts.filter(near),
 			...fixedPortals.filter(near),
 		].map((o) => ({ ...o, x: o.x - island.x, z: o.z - island.z }))
 	}
@@ -502,9 +542,17 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		for (const solid of solids)
 			architecture.stonework.splice(architecture.stonework.indexOf(solid), 1)
 		const nextGroups = editableIslands.map((island) => deviceGroups(island.placed))
+		// A rebuilt island's chairs start again at home; the others stay where they cower.
+		for (const island of editableIslands)
+			if (!carry || island === rebuilt || !placedChairs.has(island)) seatChairs(island)
 		const devices = [
 			...archipelago.devices,
-			...editableIslands.flatMap((island) => inWorld(island, island.placed)),
+			...editableIslands.flatMap((island) =>
+				inWorld(
+					island,
+					island.placed.filter((d) => d.device !== 'chair'),
+				),
+			),
 		]
 		play.reset([])
 		play.setLayout({ boxes: [], devices })
@@ -520,6 +568,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					bell.weight(),
 					captive.weight(),
 					chair.weight(),
+					...[...placedChairs.values()].flat().map((c) => c.weight()),
 					// While the small bell crosses, its plate stays down whoever steps off it.
 					...(captive.crossing() ? [{ ...authored.plates[cagePlate], r: 0.1 }] : []),
 				],
@@ -1201,6 +1250,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			sim.player,
 			slice.balls,
 			active ? camera : null,
+		)
+		eachChair((c) =>
+			c(
+				active && !flying && !closeEditor ? dt : 0,
+				sim.player,
+				slice.balls,
+				active ? camera : null,
+			),
 		)
 		captive(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		if (sim.deviceState().plates[cagePlate] && captive.release()) {

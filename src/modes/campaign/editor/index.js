@@ -71,6 +71,13 @@ const kinds = {
 		tool: 'island',
 		fresh: () => ({ device: 'portal', turn: 0 }),
 	},
+	// The Drowned Stair's chair (creatures/chair.js), placed twice: where it sits, then where it hides.
+	chair: {
+		name: 'Chair',
+		list: 'devices',
+		tool: 'island',
+		fresh: () => ({ device: 'chair' }),
+	},
 	spawn: { name: 'Player start', tool: 'architecture' }, // Moves draft.spawn.
 	// The ceramic courts' placeable architecture, one tool per piece.
 	...Object.fromEntries(
@@ -85,7 +92,7 @@ const kinds = {
 		]),
 	),
 }
-const islandTools = [...triggers, 'door', 'portal']
+const islandTools = [...triggers, 'door', 'portal', 'chair']
 // The lists that hold enemies, in the order the editor looks for a first piece.
 const enemyLists = ['jars', 'snappers', 'zones']
 const enemies = (d) => enemyLists.flatMap((key) => d[key] ?? [])
@@ -102,7 +109,24 @@ function freshId(d, kind) {
 // A plate is paving: a body may start on it, but nothing solid may stand in it.
 const paving = (p) => p.device === 'plate'
 const standing = (p) =>
-	p.preset !== undefined || (p.halfX === undefined && !p.device && !p.piece && !p.r)
+	p.preset !== undefined ||
+	p.device === 'chair' ||
+	(p.halfX === undefined && !p.device && !p.piece && !p.r)
+// The chair bolts straight from home to its hiding place. Its whole way, a little wider than
+// the chair, must be clear deck: no stone, door, post, portal or other chair across it.
+const chairRoom = 0.32
+const chairLeast = 1 // metres between home and hiding place
+function chairLane({ x, z, hide }) {
+	const n = Math.max(1, Math.ceil(Math.hypot(hide.x - x, hide.z - z) / 0.1))
+	return Array.from({ length: n + 1 }, (_, i) => ({
+		x: x + ((hide.x - x) * i) / n,
+		z: z + ((hide.z - z) * i) / n,
+		r: chairRoom,
+	}))
+}
+const crosses = (chair, plan) => chairLane(chair).some((spot) => overlaps(spot, plan))
+// Two chairs may neither share a hiding place nor cross each other's way.
+const lanesMeet = (a, b) => chairLane(a).some((spot) => crosses(b, spot))
 const neighbours = (p, others) =>
 	paving(p)
 		? others.filter((o) => !standing(o))
@@ -158,6 +182,7 @@ const json = (draft) =>
 			'halfX',
 			'halfZ',
 			'height',
+			'hide',
 			'finish',
 			'turn',
 		],
@@ -253,6 +278,7 @@ function footprint(p) {
 		return { ...p, halfX: half, halfZ: half }
 	}
 	if (p.device === 'plate') return { ...p, halfX: plateHalf, halfZ: plateHalf }
+	if (p.device === 'chair') return { ...p, r: chairRoom }
 	if (triggers.includes(p.device)) return { ...p, r: 0.4 }
 	if (p.halfX || p.r) return p
 	if (walkers[p.preset]) return { ...p, r: walkers[p.preset].r }
@@ -277,6 +303,8 @@ const near = (a, b) => Math.abs(a - b) < 1e-5
 const carrying = 'The stone above rests on this; it stays where it was built.'
 const atHeight = (p, y) => near(p.y ?? 0, y)
 function placement(p, all, architecture, bounds) {
+	// An authored post in the world plan stands only in a chair's way.
+	if (p.device !== 'chair') all = all.filter((o) => !o.post)
 	const plan = footprint(p)
 	const others = neighbours(p, all)
 	if (walkers[p.preset] && (p.y ?? 0) !== 0)
@@ -306,13 +334,28 @@ function placement(p, all, architecture, bounds) {
 	if (p.device === 'portal' && bounds.overhead?.some((o) => overlaps(plan, o)))
 		return 'Find a higher ceiling for both sides of the portal.'
 	if (others.some((other) => overlaps(plan, footprint(other)))) return 'That spot is taken.'
+	if (others.some((other) => other.device === 'chair' && other.hide && crosses(other, plan)))
+		return 'Leave the chair its way to cover.'
+	if (p.device === 'chair' && p.hide) {
+		const { hide } = p
+		if (Math.abs(hide.x) + chairRoom > halfX || Math.abs(hide.z) + chairRoom > halfZ)
+			return `Let the chair hide on the ${bounds.place ?? 'mesa'}.`
+		if (Math.hypot(hide.x - p.x, hide.z - p.z) < chairLeast)
+			return 'Send the chair at least a metre from home.'
+		if (others.some((other) => crosses(p, footprint(other))))
+			return 'Something stands in the chair’s way.'
+		if (others.some((other) => other.device === 'chair' && other.hide && lanesMeet(p, other)))
+			return 'Give each chair its own way to cover.'
+	}
 	return ''
 }
 
 // The bridges close and the whole cast wakes up. Check the draft against the new
 // walls and every creature, allowing a plate beneath a creature as in the editor.
 export function fitsChallenge(devices, obstacles, bounds) {
-	return devices.every((d) => d.device !== 'portal' && !placement(d, obstacles, null, bounds))
+	return devices.every(
+		(d) => !['portal', 'chair'].includes(d.device) && !placement(d, obstacles, null, bounds),
+	)
 }
 
 // Only the encounter's own fields cross the clipboard, never a sim, a view or editor state.
@@ -414,6 +457,12 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 					throw Error('Give the portal an id and a turn from 0 to 3.')
 				return { device, id, ...point(p), turn }
 			}
+			if (device === 'chair' && island) {
+				const { hide } = p
+				if (![hide?.x, hide?.z].every(Number.isFinite))
+					throw Error('Give the chair a hiding place with an x and z.')
+				return { device, ...point(p), hide: { x: hide.x, z: hide.z } }
+			}
 			if (device === 'door') {
 				if (![halfX, halfZ, height].every((v) => Number.isFinite(v) && v > 0))
 					throw Error('Give each door positive dimensions.')
@@ -500,6 +549,8 @@ function stamp(kind) {
 		return '<path fill="#d8c39a" d="M-1 .38H1V1H-1Z"/><path fill="#7fb5b0" d="M-.2 .46 .4-.7 .7-.54 .2 .46Z"/><circle cx=".57" cy="-.61" r=".41" fill="#d37d57"/>'
 	if (kind === 'socket')
 		return '<path fill="#c98462" d="M-.7 .54H.7L.88 1H-.88Z"/><circle cy="-.14" r=".88" fill="#7fb5b0"/><circle cy="-.14" r=".56" fill="var(--ui-cream)"/>'
+	if (kind === 'chair')
+		return '<path fill="#c9a47a" d="M-.62-.9H.62V-.62H-.62Z"/><path fill="#d8c39a" d="M-.7-.5H.7V.6H-.7Z"/><path fill="#c98462" d="M-.42-.84H.42V-.68H-.42Z"/><circle cx="-.22" cy=".34" r=".1" fill="currentColor"/><circle cx=".22" cy=".34" r=".1" fill="currentColor"/>'
 	if (kind === 'portal')
 		return '<ellipse rx="1" ry=".34" fill="#7fb5b0"/><path fill="var(--ui-cream)" d="M-.36.46H.36L0 1Z"/>'
 	if (kind === 'door')
@@ -909,6 +960,17 @@ export function openEditor({
 			<rect x="${-half}" y="${-half}" width="${2 * half}" height="${2 * half}" fill="transparent" stroke-dasharray=".21 .1" opacity="${focus ? 1 : 0.3}"/>
 			${stamp('portal')}</g>`
 		}
+		if (p.device === 'chair') {
+			const size = Math.max(0.36, 11 / unit)
+			const hide = p.hide
+			const way = hide
+				? `<line x1="0" y1="0" x2="${hide.x - p.x}" y2="${hide.z - p.z}" stroke="currentColor" stroke-width="${2 / unit}" stroke-dasharray="${5 / unit} ${3 / unit}" opacity="${focus ? 0.9 : 0.5}"/>
+			<circle cx="${hide.x - p.x}" cy="${hide.z - p.z}" r="${focus ? 8 / unit : chairRoom}" fill="${focus ? 'var(--ui-cream)' : 'transparent'}" stroke="currentColor" stroke-width="${2 / unit}" stroke-dasharray="${focus ? 'none' : '.12 .08'}" style="cursor:move"><title>Where the chair hides</title></circle>`
+				: ''
+			return `<g data-piece="${index}" transform="translate(${p.x} ${p.z})">${way}
+			<circle r="${size * 1.25}" fill="${focus ? 'var(--ui-cream)' : 'transparent'}" stroke="${focus ? 'currentColor' : 'none'}" stroke-width="${2 / unit}" stroke-dasharray=".21 .1"/>
+			<g transform="scale(${size})" stroke="currentColor" stroke-width="${2 / unit / size}">${stamp('chair')}</g></g>`
+		}
 		if (triggers.includes(p.device)) {
 			const size = p.device === 'plate' ? plateHalf : footprint(p).r
 			return `<g data-piece="${index}" transform="translate(${p.x} ${p.z})">
@@ -1001,6 +1063,8 @@ export function openEditor({
 		// the draft indices for picking and for the preview's moving jars.
 		const order = [...list.keys()].sort((a, b) => (list[b].r ?? 0) - (list[a].r ?? 0))
 		const ring = !tool && selected?.r && visible(selected) && (ghost || selected)
+		// The hiding ring's handle sits above every piece, so a plate on the spot can't bury it.
+		const lair = !tool && selected?.hide && visible(selected) && (ghost ?? selected).hide
 		// The switch drives both mouths, whichever one caught the wire.
 		const ends = outlets(draft)
 		const wires = (draft.devices ?? [])
@@ -1014,7 +1078,7 @@ export function openEditor({
 			)
 			.join('')
 		find('.je-pieces').innerHTML =
-			`<g pointer-events="none">${wires}${tool?.first ? marker(tool.first, -1, tool.first, false) : ''}</g>` +
+			`<g pointer-events="none">${wires}${tool?.first && tool.kind === 'portal' ? marker(tool.first, -1, tool.first, false) : ''}</g>` +
 			patrol +
 			order.map((i) => part(list[i], i)).join('') +
 			(moving
@@ -1031,6 +1095,9 @@ export function openEditor({
 				: '') +
 			(ring
 				? `<circle data-piece="${list.indexOf(selected)}" data-edge="radius" cx="${ring.x + ring.r}" cy="${ring.z}" r="${6 / unit}" fill="var(--ui-cream)" stroke="currentColor" stroke-width="${2 / unit}" style="cursor:ew-resize"/>`
+				: '') +
+			(lair
+				? `<circle data-piece="${list.indexOf(selected)}" data-edge="hide" cx="${lair.x}" cy="${lair.z}" r="${7 / unit}" fill="var(--ui-cream)" stroke="currentColor" stroke-width="${2 / unit}" style="cursor:move"><title>Where the chair hides</title></circle>`
 				: '')
 		find('.je-paths').style.visibility = moving ? 'hidden' : 'visible'
 		find('.je-balls').innerHTML = moving
@@ -1056,7 +1123,12 @@ export function openEditor({
 			b.setAttribute('aria-pressed', b.dataset.tool === tool?.kind)
 		const panel = find('.je-selection')
 		if (tool) {
-			panel.innerHTML = `<h2>Place ${tool.first ? 'the other portal' : placementName(tool.kind)}</h2><button data-act="cancel">Cancel</button>`
+			const what = !tool.first
+				? placementName(tool.kind)
+				: tool.kind === 'chair'
+					? 'where the chair hides'
+					: 'the other portal'
+			panel.innerHTML = `<h2>Place ${what}</h2><button data-act="cancel">Cancel</button>`
 			return
 		}
 		if (!p) {
@@ -1099,8 +1171,10 @@ export function openEditor({
 		const settings =
 			opens || portal
 				? wires
-				: p.r
-					? `
+				: p.device === 'chair'
+					? ''
+					: p.r
+						? `
 			<label>Enemy<select data-field="preset">${zonePresets.map((k) => `<option value="${k}" ${p.preset === k ? 'selected' : ''}>${kinds[k].name}</option>`).join('')}</select></label>
 			${field('Radius', 'r', zoneMin.r, 0.25, 'm')}
 			${field('Count', 'count', zoneMin.count, 1, '')}
@@ -1108,17 +1182,22 @@ export function openEditor({
 			${field(walkers[p.preset] ? 'May attack' : 'First shot', 'shotDelay', zoneMin.shotDelay, 0.01, 's')}
 			${field('Interval', 'interval', zoneMin.interval, 0.1, 's')}
 			<label class="je-wait" title="Start the interval when the previous enemy from this zone falls."><input type="checkbox" data-field="waitForDefeat" ${p.waitForDefeat ? 'checked' : ''}>Wait for defeat</label>`
-					: building
-						? ''
-						: wall
-							? field('Width', 'halfX', 0.25, 0.25, 'm') +
-								field('Depth', 'halfZ', 0.25, 0.25, 'm') +
-								field('Height', 'height', 0.1, 0.1, 'm') +
-								finish
-							: p.preset === 'snapper'
-								? ''
-								: field('First shot', 'fireAt', 0, 0.01, 's')
-		const doorNote = p.device === 'door' ? wires : ''
+						: building
+							? ''
+							: wall
+								? field('Width', 'halfX', 0.25, 0.25, 'm') +
+									field('Depth', 'halfZ', 0.25, 0.25, 'm') +
+									field('Height', 'height', 0.1, 0.1, 'm') +
+									finish
+								: p.preset === 'snapper'
+									? ''
+									: field('First shot', 'fireAt', 0, 0.01, 's')
+		const doorNote =
+			p.device === 'door'
+				? wires
+				: p.device === 'chair'
+					? '<p class="je-wires">Throw a ball past it and it bolts to the ring. Drag the ring to choose where it hides; put a plate there and it presses it.</p>'
+					: ''
 		panel.innerHTML = `<h2>${p.r ? 'Spawn zone' : kinds[kindOf(p)].name}</h2>${settings}${doorNote}
 			<div class="je-actions">${wall || building || portal ? '<button data-act="turn">Rotate</button>' : ''}
 				${
@@ -1213,7 +1292,7 @@ export function openEditor({
 		else {
 			const key = kinds[kindOf(tool?.piece ?? selected)].list
 			next[key] = draft[key]?.slice() ?? []
-			if (tool?.first) next[key].push(tool.first, p)
+			if (tool?.first && tool.kind === 'portal') next[key].push(tool.first, p)
 			else if (tool) next[key].push(p)
 			else next[key].splice(next[key].indexOf(selected), 1, ...(p ? [p] : []))
 			// A pair is placed or removed in one edit, along with its wires.
@@ -1233,7 +1312,7 @@ export function openEditor({
 		const others = pieces(draft).filter(
 			(other) => other !== replaced && !other.r && !(island && other === draft.spawn),
 		)
-		if (tool?.first) others.push(tool.first)
+		if (tool?.first && tool.kind === 'portal') others.push(tool.first)
 		if (p && !p.r) {
 			const error = placement(
 				p,
@@ -1252,6 +1331,8 @@ export function openEditor({
 	}
 	function editPiece(p, keepFields) {
 		if (tool && outlet(p)) p = { ...p, id: tool.first?.id ?? freshId(draft, p.device) }
+		// The chair's second click is its hiding place, measured against the chair just put down.
+		if (tool?.kind === 'chair' && tool.first) p = { ...tool.first, hide: { x: p.x, z: p.z } }
 		const next = draftWith(p)
 		const error = blocked(p, next)
 		if (error) {
@@ -1263,6 +1344,12 @@ export function openEditor({
 		if (tool?.kind === 'portal' && !tool.first) {
 			tool.first = p
 			tool.piece = { ...p, turn: 2 }
+			ghost = null
+			renderInspector()
+			return draw()
+		}
+		if (tool?.kind === 'chair' && !p.hide) {
+			tool.first = p
 			ghost = null
 			renderInspector()
 			return draw()
@@ -1288,11 +1375,13 @@ export function openEditor({
 	function move(p, x, z) {
 		const dx = p.halfX ?? 0,
 			dz = p.halfZ ?? 0
+		const to = { x: snap(x - dx) + dx, z: snap(z - dz) + dz }
 		return {
 			...p,
 			...(architecture ? { y: floor } : {}),
-			x: snap(x - dx) + dx,
-			z: snap(z - dz) + dz,
+			...to,
+			// A duplicated chair keeps its way to cover; dragging one moves only its home.
+			...(p.hide && { hide: { x: p.hide.x + to.x - p.x, z: p.hide.z + to.z - p.z } }),
 		}
 	}
 	// A second click on either mouth removes the wire from the pair.
@@ -1362,13 +1451,22 @@ export function openEditor({
 	board.onpointermove = (e) => {
 		if (e.buttons & 2 && (drag || tool)) return cancelPlacement()
 		const at = world(e)
-		if (tool) ghost = move(tool.piece, at.x, at.z)
+		if (tool?.kind === 'chair' && tool.first)
+			ghost = { ...tool.first, hide: { x: snap(at.x), z: snap(at.z) } }
+		else if (tool) ghost = move(tool.piece, at.x, at.z)
 		else if (drag?.id !== e.pointerId) return
 		else if (!ghost && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 3) return
 		else if (!selected) {
 			cx = drag.cx - (e.clientX - drag.x) / unit
 			cz = drag.cz - (e.clientY - drag.y) / unit
 			return viewport()
+		} else if (drag.edge === 'hide') {
+			ghost = { ...selected, hide: { x: snap(at.x), z: snap(at.z) } }
+		} else if (selected.device === 'chair') {
+			ghost = {
+				...move(selected, selected.x + at.x - drag.point.x, selected.z + at.z - drag.point.z),
+				hide: selected.hide,
+			}
 		} else if (drag.edge === 'radius') {
 			ghost = {
 				...selected,
@@ -1396,7 +1494,9 @@ export function openEditor({
 				p.x !== selected.x ||
 				p.z !== selected.z ||
 				p.halfX !== selected.halfX ||
-				p.halfZ !== selected.halfZ)
+				p.halfZ !== selected.halfZ ||
+				p.hide?.x !== selected.hide?.x ||
+				p.hide?.z !== selected.hide?.z)
 		)
 			editPiece(p)
 		else draw()

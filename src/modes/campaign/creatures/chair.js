@@ -12,7 +12,8 @@ import { makeStyleMaterial } from '../../../core/stylepass.js'
 // walk brings it a little nearer home, and when you stop it stops too, caught with two legs in the
 // air. It cannot hear you jump. Go right away and it creeps home by itself in the end.
 //
-// Hook: `const chair = chairFigure(scene, chairSpots, signal)`; push `chair.solid` into the walk's
+// Hook: `const chair = chairFigure(scene, chairSpots, signal)`, with `spots.rest` the bearing it
+// watches when content (west, at the falls, if left out); push `chair.solid` into the walk's
 // collider; give `chair.weight` to the sim; then `chair(dt, player, balls, camera)` each frame, with
 // `balls` the frame's loose balls, `camera` null and `dt` 0 while paused; `chair.reset()` on a restart.
 
@@ -105,7 +106,7 @@ function buildChair(owned) {
 }
 
 export function chairFigure(scene, spots, signal) {
-	const { home, hide } = spots
+	const { home, hide, rest = REST } = spots
 	const owned = []
 	const { root, body, legs } = buildChair(owned)
 	scene.add(root)
@@ -127,7 +128,7 @@ export function chairFigure(scene, spots, signal) {
 		height: home.y + C.height,
 	}
 	let mode = 'home' // home, bolting, hidden (and creeping out)
-	let yaw = REST
+	let yaw = rest
 	let heard = 0 // metres of footsteps since it got under the table
 	let out = 0 // metres it has crept along the way home
 	let travelled = 0 // for the gait: a stride for every so far
@@ -222,7 +223,7 @@ export function chairFigure(scene, spots, signal) {
 			const dx = player.x - at.x,
 				dz = player.z - at.z
 			const near = Math.hypot(dx, dz) < C.wary && Math.abs(player.y - home.y) < 1
-			const want = near ? Math.atan2(dx, dz) : REST
+			const want = near ? Math.atan2(dx, dz) : rest
 			yaw += wrap(want - yaw) * Math.min(1, dt * (near ? 2.5 : 1.2))
 		}
 	}
@@ -246,7 +247,7 @@ export function chairFigure(scene, spots, signal) {
 
 	function reset() {
 		mode = 'home'
-		yaw = REST
+		yaw = rest
 		heard = out = 0
 		last = null
 		at.x = solid.x = home.x
