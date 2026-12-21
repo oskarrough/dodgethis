@@ -7,6 +7,7 @@ import { buildDrainPool, drainDevices } from './aqueduct-drain.js'
 import { buildChairTerrace, chairDevices } from './chair-terrace.js'
 import { buildBasin, buildWaterLanding, ferryGap } from './aqueduct-ferry.js'
 import { channelOutletGap } from './aqueduct-current.js'
+import { buildTowerStair, towerGap } from './aqueduct-tower.js'
 import { aqueduct, buildHeltborg, clayWorld, pottersYard, seatKerbs } from './architecture.js'
 import { pigment } from './architecture-view.js'
 import { courtyardTree, courtyardWall } from './courtyard.js'
@@ -590,10 +591,11 @@ export function buildArchipelago() {
 			southGaps: [[-5, 1.9]],
 			westGaps: [[3, 1.9], ferryGap],
 			eastGaps: [[3, 1.9]],
-			northGaps: [channelOutletGap, kerbGap, ...regionGaps.aqueductNorth],
+			northGaps: [channelOutletGap, towerGap, kerbGap, ...regionGaps.aqueductNorth],
 			skipChannel: true,
 			footedTower: true,
 		})
+		buildTowerStair(mirrorWorld(local, collision, offset))
 		buildBellStair(mirrorWorld(local, collision, offset))
 		devices.push(...bellStairDevices(offset))
 		buildStatueRoom(mirrorWorld(local, collision, offset))

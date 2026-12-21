@@ -73,7 +73,7 @@ export function buildStatueRoom(world) {
 	box(stone, west, d0, wall.north, wall.south, 0, wallTop)
 	box(stone, d1, east, wall.north, wall.south, 0, wallTop)
 	box(stone, d0, d1, wall.north, wall.south, doorTop, wallTop)
-	// A celadon rim along every wall head, as on the house; the room stays open to the sky.
+	// A celadon rim along every wall head, as on the house.
 	for (const [x0, x1, z0, z1] of [
 		[5.07, west + 0.08, porch - 0.43, -7.55],
 		[east - 0.08, east + 0.43, porch - 0.43, -3.92],
@@ -82,6 +82,20 @@ export function buildStatueRoom(world) {
 		[west, east, wall.north - 0.08, wall.south + 0.08],
 	])
 		box(trim, x0, x1, z0, z1, wallTop, wallTop + 0.22, 0.05)
+	// From the tower spout you can jump onto the bell house. Carry the roof over
+	// the statue and its porch too, or you could drop behind either locked door.
+	// The high leaf arches over the low one, admitting a blade of western sun.
+	const northEdge = porch - 0.35
+	const southEdge = -4
+	const span = southEdge - northEdge
+	const middle = (northEdge + southEdge) / 2
+	box(stone, 5.17, 6.84, northEdge + 0.04, southEdge - 0.04, 3.1, 3.36, 0.055)
+	world.vault(paving, 8.6, middle, span, 3.7, 3.09, 4.32, span / 2 - 0.4, 3.51, {
+		side: true,
+		rise: 0.52,
+		bevel: 0.04,
+	})
+
 	// Corbelled underneath, like the house beside it.
 	box(stone, west + 0.05, east + 0.3, porch - 0.3, -4.05, base - 1.2, base, 0.12)
 	box(stone, west + 0.7, east - 0.4, porch + 0.6, -4.6, base - 2.6, base - 1.2, 0.14)
