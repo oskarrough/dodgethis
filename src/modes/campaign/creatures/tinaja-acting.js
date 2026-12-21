@@ -29,6 +29,13 @@ const rest = {
 	land: 0, // 1 once she has dropped out of an unfinished hop
 }
 
+const HOLD = 0.5 // she keeps her back to you while the blow rocks her
+const HOME = 0.4 // seconds before her next warning that she starts to compose herself
+const minds = ({ missAt, next }) => missAt !== undefined && next - missAt > 1.45
+// Struck once she had turned far enough that the crack is somewhere she can't see.
+const behind = (beat) =>
+	minds(beat) && beat.throwAt === undefined && beat.crackAt - beat.missAt > 0.8
+
 function feel({ t, windup, beat, ball = [0, 0], hand = [0, 0], aimed = 0 }) {
 	const pose = { ...rest }
 	// The warning is the jar you have always known, unless the round is already hers.
@@ -50,10 +57,18 @@ function feel({ t, windup, beat, ball = [0, 0], hand = [0, 0], aimed = 0 }) {
 	}
 	// In a crowd there may be no time to mind. Then she doesn't.
 	if (catchAt !== undefined && next - catchAt > 1) dread(mix, pose, t - catchAt, hand, aimed)
-	else if (missAt !== undefined && next - missAt > 1.45) sulk(mix, t - missAt, side)
+	else if (minds(beat)) sulk(mix, (behind(beat) ? Math.min(t, crackAt) : t) - missAt, side)
 	else mix(rest, Math.max(over(catchAt), over(missAt), over(popAt)))
 	// Your throw and her own next warning both cut her short. She is never late for either.
-	mix(rest, Math.max(over(throwAt), over(crackAt), ease(t, next - 0.4, 0.32)))
+	let cracked = over(crackAt)
+	if (behind(beat)) {
+		const spare = next - HOME - crackAt - HOLD
+		if (spare >= 0.4) {
+			cracked = 0
+			affront(mix, pose, t - crackAt, Math.min(0.8, spare))
+		} else cracked = ease(t, crackAt + HOLD, 0.14)
+	}
+	mix(rest, Math.max(over(throwAt), cracked, ease(t, next - HOME, 0.32)))
 	return pose
 }
 
@@ -85,6 +100,15 @@ function sulk(mix, age, side) {
 	mix({ spin: -side * 2.4, droop: 0.35 }, turned)
 }
 
+// In the back! She stops dead until the clay is quiet, then grinds round to see who would do such
+// a thing. Her eyes are on you before the rest of her is, and narrow once she has you in front.
+function affront(mix, pose, age, time) {
+	mix({ open: 2.6, pupil: 1, brow: 0.16, bend: 0, y: 0 }, ease(age, 0, 0.08))
+	mix({ spin: 0 }, ease(age, HOLD, time))
+	mix({ x: clamp(-pose.spin / 0.35, -1, 1) }, ease(age, 0, 0.08))
+	mix({ open: 1.9, brow: 0.02, bend: -0.32, droop: 0.5 }, ease(age, HOLD + time * 0.55, time * 0.4))
+}
+
 // It hit you. She drops out of her hop, rocks back, very nearly goes over, clatters home, and
 // looks to either side in case somebody saw.
 function gloat(mix, pose, age) {
@@ -113,7 +137,7 @@ export function tinajaAct(scene) {
 	// The handles are loose in their sockets and hear about everything a moment later.
 	const late = (delay) => feel({ ...scene, t: t - delay })
 	const quiet = !beat || (scene.windup > 0 && beat.hitAt === undefined)
-	const settled = quiet ? 0 : beat.hitAt === undefined ? 1 - ease(t, beat.next - 0.4, 0.32) : 1
+	const settled = quiet ? 0 : beat.hitAt === undefined ? 1 - ease(t, beat.next - HOME, 0.32) : 1
 	const hands = [late(0.05), late(0.085)].map(({ droop, lean, spin }, i) => {
 		const hand = { lift: 0, droop }
 		if (!settled) return hand
@@ -133,6 +157,7 @@ export function tinajaAct(scene) {
 			// A pot can't tremble, but its handles can.
 			if (pose.open < 0.6) hand.droop += 0.035 * settled * sin(t * 62 + i * 2)
 		}
+		if (behind(beat)) jolt(beat.crackAt, 0.24)
 		return hand
 	})
 	return { ...pose, hands }
