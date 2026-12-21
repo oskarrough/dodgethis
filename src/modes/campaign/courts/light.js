@@ -117,10 +117,26 @@ export function glaze(geometry, print = towerPrint) {
 	const { x, z, width, n, sun } = print
 	const plate = sunPlate(geometry, print)
 	const field = weatherField()
+	const defines = print === towerPrint ? {} : { COURTYARD: 1 }
+	// The paving sheet is flat. Where its height survived the sun print, the sun hit it.
+	// Filtering this mask averages the light over a patch without softening the cast shadow.
+	const paving = geometry.attributes.glazeTop.array.indexOf(-2)
+	let sunlitPaving
+	if (paving !== -1) {
+		const y = geometry.attributes.position.getY(paving)
+		const mask = new Uint8Array(n * n)
+		for (let i = 0; i < mask.length; i++) if (plate.image.data[i] === y) mask[i] = 255
+		sunlitPaving = new THREE.DataTexture(mask, n, n, THREE.RedFormat)
+		sunlitPaving.generateMipmaps = true
+		sunlitPaving.minFilter = THREE.LinearMipmapLinearFilter
+		sunlitPaving.needsUpdate = true
+		defines.PAVING_Y = y.toFixed(6)
+	}
 	const material = new THREE.ShaderMaterial({
-		defines: print === towerPrint ? {} : { COURTYARD: 1 },
+		defines,
 		uniforms: {
 			plate: { value: plate },
+			sunlitPaving: { value: sunlitPaving },
 			frame: { value: new THREE.Vector4(x, z, width, n) },
 			sun: { value: sun },
 			weather: { value: field },
@@ -146,7 +162,7 @@ export function glaze(geometry, print = towerPrint) {
 			}`,
 		fragmentShader: /* glsl */ `
 			uniform vec3 sun;
-			uniform sampler2D plate;
+			uniform sampler2D plate, sunlitPaving;
 			uniform vec4 frame;
 			uniform highp sampler3D weather;
 			uniform float rain;
@@ -233,6 +249,17 @@ export function glaze(geometry, print = towerPrint) {
 				} else {
 					vec3 shadow = clay * vec3(.38,.29,.45) * sky + vec3(.01,.012,.034);
 					vec3 honey = clay * vec3(1.34,1.14,.93) + vec3(.11,.055,.03);
+					#ifdef PAVING_Y
+					// Only shaded porcelain facing the nearby flags picks up their warmth.
+					float height = p.y - PAVING_Y;
+					float reach = smoothstep(0.,.24,height) * (1. - smoothstep(0.,2.25,height));
+					float wall = porcelain * (1. - abs(N.y)) * (1. - dry) * reach;
+					if (wall > 0.) {
+						vec2 uv = (p.xz + 1.5 * N.xz - sun.xz * PAVING_Y - frame.xy) / frame.z;
+						float paving = textureLod(sunlitPaving, uv, log2(2. * frame.w / frame.z)).r;
+						shadow += vec3(.12,.047,.012) * paving * wall;
+					}
+					#endif
 					col = mix(shadow, honey, sunlight);
 					col *= 1. - damp * .35 * (1. - .72 * porcelain * (1. - foot) * (1. - rim));
 					float lichen = smoothstep(.50,.70,tips) * damp;
@@ -272,6 +299,7 @@ export function glaze(geometry, print = towerPrint) {
 	})
 	material.addEventListener('dispose', () => {
 		plate.dispose()
+		sunlitPaving?.dispose()
 		field.dispose()
 	})
 	return material
