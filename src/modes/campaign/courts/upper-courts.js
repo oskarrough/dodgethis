@@ -148,14 +148,16 @@ function orchard([north, south, west, east, hurdle, near, far], { wall, on }) {
 	})
 }
 
-function belfry([north, south, west, east, pier, left, right], { wall, on }) {
+function belfry([north, south, west, east, pier, left, right, parapet], { wall, on }) {
 	wall(pier, ivory)
-	wall(left, red, { cap: ochre, piers: 3.5 })
-	wall(right, red, { cap: ochre, piers: 3.5 })
+	wall(left, 'celadon', { cap: ivory, rolled: true, piers: 3.5 })
+	wall(right, 'celadon', { cap: ivory, rolled: true, piers: 3.5 })
 	wall(north, ochre)
 	wall(south, ivory)
 	wall(west, ochre)
 	wall(east, ochre)
+	// Roll the clay down from the lip. Botijo has only a spout's breadth to spare.
+	wall(parapet, 'celadon', { cap: ivory, rolled: true })
 
 	// Carry the central spine back through the wall. Its narrow crown leaves the
 	// western lantern and eastern aqueduct visible on either side of it.

@@ -65,7 +65,7 @@ function riding(find, supports) {
 
 // The plinth and coping describe the exact box. Recess the slip between
 // the piers rather than growing columns out into the player's dash.
-export function courtyardWall(block, box, clay, { cap = clay, piers } = {}) {
+export function courtyardWall(block, box, clay, { cap = clay, piers, rolled } = {}) {
 	const { x, z, halfX, halfZ, height: h } = box
 	const along = halfZ > halfX
 	const span = 2 * Math.max(halfX, halfZ)
@@ -73,9 +73,33 @@ export function courtyardWall(block, box, clay, { cap = clay, piers } = {}) {
 	const lip = Math.min(0.24, h * 0.12, depth * 0.38)
 	const foot = Math.min(0.45, h * 0.16)
 	const inset = Math.min(0.085, depth * 0.1)
-	block(clay, x, z, halfX * 2, halfZ * 2, -0.07, foot, Math.min(foot * 0.3, inset))
-	block(clay, x, z, halfX * 2 - inset, halfZ * 2 - inset, foot * 0.65, h - lip * 0.6, inset)
-	block(cap, x, z, halfX * 2, halfZ * 2, h - lip, h, lip * 0.37)
+	const base = block(clay, x, z, halfX * 2, halfZ * 2, -0.07, foot, Math.min(foot * 0.3, inset))
+	const body = block(
+		clay,
+		x,
+		z,
+		halfX * 2 - inset,
+		halfZ * 2 - inset,
+		foot * 0.65,
+		h - lip * 0.6,
+		inset,
+	)
+	const rim = block(cap, x, z, halfX * 2, halfZ * 2, h - lip, h, lip * 0.37)
+	if (rolled) {
+		// The World has already taken its solids. Draw in the bare foot and let
+		// the belly swell beneath the roll. Stagger the faces where the walls cross.
+		const tuck = piers ? 2.5 * inset : 1.8 * inset
+		base.clay = 'biscuit'
+		base.w -= tuck
+		base.d -= tuck
+		if (piers) {
+			body.w -= inset
+			body.d -= inset
+		}
+		body.bevel = depth * 0.4
+		rim.low = h - lip * (piers ? 1.9 : 1.45)
+		rim.bevel = (h - rim.low) / 2
+	}
 	if (!piers || span < 2) return
 	const bays = Math.max(1, Math.round(span / piers))
 	const width = Math.min(0.59, span / 5)
@@ -89,7 +113,7 @@ export function courtyardWall(block, box, clay, { cap = clay, piers } = {}) {
 			along ? width : depth - inset * 0.3,
 			foot * 0.78,
 			h - lip * 0.74,
-			inset,
+			rolled ? depth * 0.47 : inset,
 		)
 	}
 }
