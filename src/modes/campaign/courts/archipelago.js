@@ -13,6 +13,7 @@ import { pigment } from './architecture-view.js'
 import { courtyardTree, courtyardWall } from './courtyard.js'
 import { lowerCourts } from './lower-courts.js'
 import {
+	buildOrchardStair,
 	buildSluiceCage,
 	sluiceLanding,
 	sluiceLookout,
@@ -107,9 +108,7 @@ function wallGaps(x0, x1, z0, z1, alongZ, doors) {
 	return gaps
 }
 
-// Extra World-only plantings for islands that otherwise stand bare of trees. Every tree roots
-// in either an existing terrace or an outer stone bastion descending cleanly with the plinth.
-// Orchard's west pavilion (base, arched hall, tree roof), reachable from the wall tops:
+// Orchard's west pavilion (base, arched hall, tree roof), reached from the bridge:
 // its visible stone takes feet and balls, the arch stays open.
 const footedStone = {
 	7: [
@@ -119,6 +118,8 @@ const footedStone = {
 	],
 }
 
+// Extra World-only plantings for islands that otherwise stand bare of trees. Every tree roots
+// in either an existing terrace or an outer stone bastion descending cleanly with the plinth.
 const courtPlantings = {
 	3: {
 		blocks: [['biscuit', -12.0, 6.55, 3.3, 2.7, -11, 2.4, 0.14]],
@@ -280,6 +281,8 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 		const cap = level === 9 && i <= 3 ? 'sand' : level === 10 && i <= 3 ? 'porcelain' : clay
 		emitWall(box, clay, { cap, piers: i <= 3 ? 4.5 : undefined })
 	}
+
+	if (collision && level === 7) buildOrchardStair(w)
 
 	// Decorative upper storeys stay non-colliding; split low backing blocks that would plug a door.
 	w.backdrop()

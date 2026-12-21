@@ -108,6 +108,9 @@ function sluice([north, south, west, east, left, right, tail, head], { wall, on 
 	})
 }
 
+const orchardTerrace = 3.26
+const orchardRoof = 5.43
+
 function orchard([north, south, west, east, hurdle, near, far], { wall, on }) {
 	// One unbroken saddle for the chase. All the planting is beyond the parapet.
 	wall(hurdle, ochre, { cap: ivory })
@@ -133,19 +136,52 @@ function orchard([north, south, west, east, hurdle, near, far], { wall, on }) {
 	// A lower, open side pavilion and its shaded terrace come into view on the turn.
 	on([west], ({ block, vault, tree }) => {
 		block(ivory, -16.12, 19.25, 3.38, 9.25, -0.25, 2.36)
-		vault(red, -16.14, 17.26, 5.08, 2.54, 2.31, 5.43, 1.88, 3.39, {
+		vault(red, -16.14, 17.26, 5.08, 2.54, 2.31, orchardRoof, 1.88, 3.39, {
 			side: true,
 			rise: 1.54,
 			bevel: 0.13,
 		})
-		block(ochre, -16.16, 22.06, 3.27, 3.66, 2.28, 3.26)
-		tree(-16.1, 21.97, 3.26, 0.79)
+		block(ochre, -16.16, 22.06, 3.27, 3.66, 2.28, orchardTerrace)
+		tree(-16.1, 21.97, orchardTerrace, 0.79)
 	})
 	on([east], ({ block, tree }) => {
 		block(red, 2.72, 18.46, 2.56, 6.16, -0.25, 2.35)
 		tree(2.56, 17.18, 2.35, 0.58)
 		tree(2.87, 19.54, 2.35, 0.41)
 	})
+}
+
+// In the World the bridge runs through the pavilion. Turn south before the door,
+// climb to the tree, then turn back onto the crown of the red arch.
+export function buildOrchardStair({ block, vault }) {
+	// The bridge's south kerb is the second riser. Give it a full tread without
+	// cutting the kerb or narrowing the level way through the west door.
+	const foot = -20.45
+	block('sand', foot, 18.15, 1.82, 0.5, -0.03, 0.17, 0.035)
+	block(ochre, foot, 18.775, 1.82, 0.23, -0.35, 0.34, 0.035)
+	vault(ivory, foot, 19.03, 2.32, 0.72, -11, orchardRoof, 0.95, 2.44, {
+		rise: 1.54,
+		bevel: 0.065,
+		lights: [-0.52, 0, 0.52].map((x) => [x, 4.23, 0.16, 4.88, 0.28]),
+	})
+
+	// Two flights of half-metre treads hang between the arch and the far turn.
+	const rise = (orchardTerrace - 0.34) / 13
+	for (let i = 0; i < 10; i++) {
+		const top = 0.34 + (i + 1) * rise
+		block('sand', foot, 19.14 + i / 2, 1.82, 0.5, top - 0.62, top, 0.045)
+	}
+	vault(red, -18.47, 24.89, 5.6, 1.76, -11, 2.5, 2.3, -1.32, { rise: 3.32, flare: 0.28 })
+	block('sand', foot, 24.89, 1.82, 2, 2.48, orchardTerrace - 2 * rise, 0.05)
+	block('sand', -19.29, 24.89, 0.5, 2, 2.48, orchardTerrace - rise, 0.05)
+	block(ochre, -17.31, 24.89, 3.46, 2, 2.48, orchardTerrace, 0.09)
+	block(ivory, -18.47, 25.75, 5.72, 0.22, 2.74, orchardTerrace + 0.34, 0.055)
+
+	for (let i = 0; i < 9; i++) {
+		const top = orchardTerrace + ((i + 1) * (orchardRoof - orchardTerrace)) / 10
+		block('sand', -18.66, 23.64 - i / 2, 1.76, 0.5, top - 0.62, top, 0.045)
+	}
+	block(ivory, -18.35, 18.39, 1.88, 2, orchardRoof - 0.48, orchardRoof, 0.09)
 }
 
 function belfry([north, south, west, east, pier, left, right, parapet], { wall, on }) {
