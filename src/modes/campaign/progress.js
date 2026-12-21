@@ -49,11 +49,13 @@ export function worldMemory() {
 		bell: world?.bell === true,
 		// The Water shortcut's lever, as the player last left it.
 		water: world?.water === true,
+		// The East Glass bell, as the player last rang it. Socket and ball power are never kept.
+		glass: world?.glass === true,
 	}
 }
 
-export function rememberWorld(at, cleared, bell, water = false) {
-	world = { at, cleared: [...cleared], bell, water }
+export function rememberWorld(at, cleared, bell, water = false, glass = false) {
+	world = { at, cleared: [...cleared], bell, water, glass }
 	try {
 		localStorage.setItem(worldKey, JSON.stringify(world))
 	} catch {
