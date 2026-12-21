@@ -76,13 +76,18 @@ function street([north, west, east, long, short, south], { wall, on }) {
 		tree(0.55, 2.87, 8.98, 0.66)
 	})
 
+	// The loggia over the west door. Its arcade stands on the outer face, so from the floor
+	// behind it the widest arch frames the Water gate at the far end of the bridge. The
+	// openings differ, as a hand would cut them, and a low sill stops each one.
 	on([west], ({ block, vault, dome, tree }) => {
-		block(ivory, -15.83, -0.08, 2.87, 10.85, -0.2, 3.52)
-		for (const z of [-3.58, -0.08, 3.42]) {
-			vault(ochre, -15.26, z, 3.5, 1.65, 3.44, 7.95, 1.22, 5.58, {
+		block(ivory, -15.83, -0.08, 2.87, 10.85, -0.2, loggiaFloor)
+		for (const [z, r, spring, rise, lights] of loggiaArches) {
+			vault(ochre, loggiaArcade, z, 3.5, 1.65, 3.44, 7.95, r, spring, {
 				side: true,
-				rise: 1.51,
+				rise,
+				lights,
 			})
+			block(ivory, loggiaSill, z, 0.37, 2 * r + 0.04, 3.44, loggiaFloor + 0.34, 0.04)
 		}
 		block(red, -15.68, -0.08, 2.72, 10.8, 7.87, 8.29)
 		block(ivory, -15.74, -2.8, 2.64, 4.6, 8.21, 9.49)
@@ -100,6 +105,52 @@ function street([north, west, east, long, short, south], { wall, on }) {
 		})
 		vault(ivory, 5.31, -2, 6, 1.7, 3.48, 9.62, 2.25, 5.92, { side: true, rise: 2.81 })
 	})
+}
+
+// From the Water bridge a flight climbs the loggia's outer face, curls round its north
+// pier on a landing and comes in behind the arches. World only: the fight never sees it.
+export const loggiaFloor = 3.52
+const loggiaArcade = -16.44
+const loggiaSill = -17.08
+const loggiaArches = [
+	[-3.58, 0.9, 4.75, 0.95, [-0.42, 0.42].map((u) => [u, 6.3, 0.15, 6.6, 0.18])],
+	[-0.08, 0.55, 6.35, 0.55, [[1.08, 6.9, 0.13, 7.12, 0.15]]],
+	[3.42, 1.3, 5.75, 1.75, []],
+]
+
+export function buildLoggiaStair({ block }) {
+	// Half-metre treads, so the next riser never catches a foot still on this one.
+	const face = -17.265,
+		outer = -18.6,
+		rise = loggiaFloor / 16,
+		going = 0.5
+	const flight = 1 - 15 * going
+	for (let i = 0; i < 15; i++) {
+		const top = (i + 1) * rise
+		const z = 1 - going * (i + 0.5)
+		block('sand', (face + outer) / 2, z, face - outer, going, top - 0.14, top, 0.035)
+		block(ivory, outer + 0.06, z, 0.12, going, top - 0.3, top + 0.34, 0.03)
+	}
+	// The landing turns east round the north pier and meets the loggia floor. It stands on
+	// its own pier, clear of the north wall and of the bridge below.
+	const east = -14.5,
+		north = flight - 1.2,
+		low = loggiaFloor - 0.32,
+		rail = loggiaFloor + 0.34
+	block(ivory, -17.75, flight - 0.6, 1.7, 1.2, -11, low + 0.02, 0.12)
+	block(ochre, (outer + east) / 2, flight - 0.6, east - outer, 1.2, low, loggiaFloor, 0.05)
+	block(
+		ochre,
+		(face + east) / 2,
+		(flight - 5.505) / 2,
+		east - face,
+		-5.505 - flight,
+		low,
+		loggiaFloor,
+		0.05,
+	)
+	block(ivory, (outer + east) / 2, north + 0.06, east - outer, 0.12, low, rail, 0.03)
+	block(ivory, outer + 0.06, flight - 0.6, 0.12, 1.2, low, rail, 0.03)
 }
 
 function baths([north, south, west, east, lip], { wall, on }) {

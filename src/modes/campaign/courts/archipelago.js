@@ -11,7 +11,7 @@ import { buildTowerStair, towerGap } from './aqueduct-tower.js'
 import { aqueduct, buildHeltborg, clayWorld, pottersYard, seatKerbs } from './architecture.js'
 import { pigment } from './architecture-view.js'
 import { courtyardTree, courtyardWall } from './courtyard.js'
-import { lowerCourts } from './lower-courts.js'
+import { buildLoggiaStair, lowerCourts } from './lower-courts.js'
 import {
 	buildOrchardStair,
 	buildSluiceCage,
@@ -25,6 +25,19 @@ import { buildArchRoute } from './arch-route.js'
 import { buildRegions, regionGaps, regionNames, sunLouvres } from './regions.js'
 
 const sun = new THREE.Vector3(...clayPalette.light.dir).divideScalar(clayPalette.light.dir[1])
+
+// Raise a vault's small openings with the island, as its sill and spring are raised.
+function liftLights(options, dy) {
+	if (!dy || !options?.lights?.length) return options
+	const lights = options.lights.map(([cx, sill, r, shoulder, h]) => [
+		cx,
+		sill + dy,
+		r,
+		shoulder + dy,
+		h,
+	])
+	return { ...options, lights }
+}
 
 // Mirror every solid form from an island's local clayWorld into the shared world collider.
 function mirrorWorld(local, collision, offset) {
@@ -41,17 +54,18 @@ function mirrorWorld(local, collision, offset) {
 		vault(clay, x, z, w, d, low, top, radius, spring, options) {
 			local.vault(clay, x, z, w, d, low, top, radius, spring, options)
 			if (scenery) return
-			if (oy && options?.lights?.length) {
-				const lights = options.lights.map(([cx, sill, r, shoulder, h]) => [
-					cx,
-					sill + oy,
-					r,
-					shoulder + oy,
-					h,
-				])
-				options = { ...options, lights }
-			}
-			collision.vault(clay, x + ox, z + oz, w, d, low + oy, top + oy, radius, spring + oy, options)
+			collision.vault(
+				clay,
+				x + ox,
+				z + oz,
+				w,
+				d,
+				low + oy,
+				top + oy,
+				radius,
+				spring + oy,
+				liftLights(options, oy),
+			)
 		},
 		backdrop(on = true) {
 			scenery = on
@@ -111,6 +125,14 @@ function wallGaps(x0, x1, z0, z1, alongZ, doors) {
 // Orchard's west pavilion (base, arched hall, tree roof), reached from the bridge:
 // its visible stone takes feet and balls, the arch stays open.
 const footedStone = {
+	// The west loggia's floor, arcade and sills, so its stair leads somewhere you can stand.
+	4: [
+		[-15.83, -0.08],
+		...[-3.58, -0.08, 3.42].flatMap((z) => [
+			[-16.44, z],
+			[-17.08, z],
+		]),
+	],
 	7: [
 		[-16.12, 19.25],
 		[-16.14, 17.26],
@@ -283,6 +305,7 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 	}
 
 	if (collision && level === 7) buildOrchardStair(w)
+	if (collision && level === 4) buildLoggiaStair(w)
 
 	// Decorative upper storeys stay non-colliding; split low backing blocks that would plug a door.
 	w.backdrop()
@@ -337,7 +360,7 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 						top + offset.y,
 						radius,
 						spring + offset.y,
-						options,
+						liftLights(options, offset.y),
 					)
 				}
 			},

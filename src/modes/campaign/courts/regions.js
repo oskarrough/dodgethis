@@ -365,7 +365,19 @@ function buildWaterStair(collision) {
 			kerb: 'biscuit',
 			gaps: { south: [[x, 1.7]], east: [[z, 1.7]] },
 		})
-		addSpan(local, collision, { from: [x + 2.2, y, z], to: [-57.45, y, z], width: 3 })
+		// The north kerb stops where the loggia stair leaves the bridge; the south runs on.
+		const end = -57.45,
+			foot = -61.1,
+			face = -59.765
+		addSpan(local, collision, {
+			from: [x + 2.2, y, z],
+			to: [end, y, z],
+			width: 3,
+			kerbTrimEnd: end - foot,
+		})
+		const w = solid(local, collision)
+		w.block('celadon', (end + foot) / 2, z + 1.63, end - foot, 0.26, y - 0.6, y + 0.34, 0.05)
+		w.block('celadon', (end + face) / 2, z - 1.63, end - face, 0.26, y - 0.6, y + 0.34, 0.05)
 		// Only the door gives passage. The wings reach well past the kerbs over the drop,
 		// and the little lights in them admit the sky but neither a traveller nor a ball.
 		const gx = x + 2.6
