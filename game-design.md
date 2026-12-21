@@ -90,6 +90,10 @@ Watch the run once for the player who planned it and once for the friend who mis
 
 _What tells me I’ve been here before?_
 
+_What did I walk past ten minutes ago that I suddenly want to go back and try?_
+
+Let the player see something ordinary, learn a habit elsewhere and come back with a daft theory that turns out to work. A door that needs your weight looks different the moment you catch a statue following you.
+
 Show what the player has done in the place itself. A secret stair stays open, and the creature still takes rematches.
 
 ## The playtest
