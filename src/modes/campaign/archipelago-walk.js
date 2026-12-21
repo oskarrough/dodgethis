@@ -23,6 +23,7 @@ import { challengeRound, rememberWorld, worldJourney, worldMemory } from './prog
 import { littleBell } from './creatures/little-bell.js'
 import { stoneFollower } from './creatures/stone-follower.js'
 import { roscaFigure } from './creatures/rosca.js'
+import { homecomings } from './creatures/homecoming.js'
 import { mirrorTwins } from './creatures/mirror-twins.js'
 import { chairFigure } from './creatures/chair.js'
 import { chairSpots } from './courts/chair-terrace.js'
@@ -1210,6 +1211,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				s.bow(down - up)
 			}
 		}
+		homecoming(
+			active && !flying && !closeEditor ? dt : 0,
+			sim,
+			app.camera.view,
+			challenging?.start,
+			beckon?.seen === null ? beckon.yard : null,
+		)
 		let slice = currentSlice()
 		camera = rig.evaluate(slice, {
 			sim,
@@ -1606,6 +1614,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 	}
 
+	const homecoming = homecomings(walk, starts, cleared, run.signal)
 	settle(memory?.at ?? spawn)
 	// Open on the score of the place you start in (the synth lobby only where no region has one).
 	if (!regionMusic.sync(nearestIsland(archipelago, sim.player))) app.audio.setMusicScene('lobby')
