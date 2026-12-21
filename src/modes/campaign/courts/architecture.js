@@ -294,6 +294,9 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 	block(red, 12.55, 7.45, 1.62, 1.88, -8, east - 0.8)
 	block(ochre, 12.46, 7.45, 2.12, 2.32, east - 0.95, east - 0.34)
 	block(white, 12.35, 7.45, 2.7, 2.72, east - 0.4, east, 0.08)
+	// A thin porcelain arch leaps from the landing through the tall white window,
+	// its deck spanning the two metres between landing and post, its feet splayed below.
+	vault(white, 10, 7.45, 2, 1.5, east - 2.6, east, 0.7, east - 1.8, { flare: 0.3, bevel: 0.06 })
 
 	// The high bridge is watched along two diagonals. Carry the north
 	// perch off the red arcade and the south one out over the gate.
