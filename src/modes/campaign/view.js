@@ -183,6 +183,34 @@ function createTimeEffects(parent, own) {
 		}
 	}
 
+	// A warm smudge where the ball was met. The glove and the ball stand in front of it,
+	// and a harder ball leaves a larger one. It carries no bloom, which would spill over the fingers.
+	let smudge = null
+	function drawCatch(at, age, force) {
+		const life = 0.06 + 0.05 * force
+		if (age < 0 || age >= life) return
+		if (!smudge) {
+			smudge = new THREE.Sprite(
+				own(
+					new THREE.SpriteMaterial({
+						map: airbrush().glow,
+						color: gold,
+						transparent: true,
+						depthWrite: false,
+					}),
+				),
+			)
+			smudge.frustumCulled = false
+			smudge.layers.set(FORWARD_LAYER)
+			parent.add(smudge)
+		}
+		const k = age / life
+		smudge.visible = true
+		smudge.position.set(at.x, at.y, at.z)
+		smudge.scale.setScalar((0.2 + 0.35 * force) * (0.7 + 0.3 * easeOut(k)))
+		smudge.material.opacity = (0.1 + 0.6 * force) * (1 - k) ** 1.5
+	}
+
 	function drawShell(at, age, { color, from = 1, to = 1.9, life = 0.35, y = 1, opacity = 1.4 }) {
 		if (age < 0 || age >= life) return
 		const k = age / life
@@ -244,12 +272,13 @@ function createTimeEffects(parent, own) {
 	}
 
 	return {
-		draw(entries, specs) {
+		draw(entries, specs, forces) {
 			const prevFlares = flareUsed,
 				prevShells = shellUsed,
 				prevRings = ringUsed,
 				prevSpokes = spokeUsed
 			flareUsed = shellUsed = ringUsed = spokeUsed = 0
+			if (smudge) smudge.visible = false
 			for (const { fact, age } of entries) {
 				const at = { x: fact.x ?? 0, z: fact.z ?? 0 }
 				if (fact.kind === 'crack') {
@@ -290,7 +319,7 @@ function createTimeEffects(parent, own) {
 					drawShell(at, age, { color: gold, from: 0.14, to: 0.66, life: 0.21, y: fact.y })
 					drawFlare(at, age, { color: cream, size: 0.85, streak: 1.65, life: 0.13, y: fact.y })
 				} else if (fact.kind === 'catch') {
-					drawFlare(at, age, { size: 0.9, streak: 1.2, life: 0.18, y: fact.y })
+					drawCatch(fact, age, forces.get(fact) ?? 0)
 				} else if (fact.kind === 'knock') {
 					drawRing(at, age, {
 						color: cream,
@@ -326,6 +355,7 @@ function createTimeEffects(parent, own) {
 		},
 		reset() {
 			flareUsed = shellUsed = ringUsed = spokeUsed = 0
+			if (smudge) smudge.visible = false
 			hideUnused(flares.length, shells.length, rings.length, spokePairs.length)
 		},
 		clearSprites() {
@@ -479,6 +509,8 @@ export function createLevelView(
 
 	const hand = createHand(root, own, heldGeometry, ballMaterial)
 	let reload = 0
+	// How hard each catch struck, kept with its fact so a replay draws the same mark.
+	const catchForces = new WeakMap()
 
 	// The open sky: apricot at the horizon to violet overhead, and a huge pale sun low in the light's quarter.
 	const dome = own(new THREE.SphereGeometry(160, 32, 16))
@@ -559,7 +591,8 @@ export function createLevelView(
 			fact.kind === 'throw' ||
 			fact.kind === 'knock'
 		) {
-			hand.start(fact)
+			const force = hand.start(fact)
+			if (fact.kind === 'catch') catchForces.set(fact, force)
 			if (fact.kind === 'throw' && shots) reload = 0.32
 		}
 	}
@@ -730,7 +763,7 @@ export function createLevelView(
 		traveller.root.visible = !preview && !cameraState.showHand && !cameraState.hideBody
 
 		drawShards(slice.shards ?? [])
-		timeEffects.draw(slice.effects ?? [], specs)
+		timeEffects.draw(slice.effects ?? [], specs, catchForces)
 	}
 
 	function stepLiveHand(slice, camera, realDt, beckoning) {

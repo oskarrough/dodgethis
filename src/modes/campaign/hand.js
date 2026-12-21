@@ -231,6 +231,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		poseFingers()
 		ball.visible = rush.visible = impact.visible = false
 	}
+	// A catch answers how hard it struck, from 0 to 1.
 	function start(fact) {
 		// An interruption starts at the last drawing, never at the rest pose.
 		from = drawn.slice()
@@ -307,6 +308,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			key(contact + lerp(0.17, 0.125, force), sink, 'smooth'),
 			key(0.42, cradle, 'settle'),
 		]
+		return force
 	}
 	// World velocity is the jump clock. The wrist gives as the feet push off,
 	// drifts weightless at the crest and takes the landing a beat after the feet.
@@ -425,7 +427,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		impact.visible = held && action === 'catch' && force > 0.18 && hit >= 0 && hit < 1
 		if (impact.visible) {
 			impact.position.copy(ball.position)
-			impact.scale.setScalar((0.8 + hit * 0.52) * (0.5 + 0.45 * force))
+			impact.scale.setScalar((0.8 + hit * 0.52) * (0.5 + 0.7 * force))
 		}
 	}
 
