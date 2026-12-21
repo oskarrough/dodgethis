@@ -797,7 +797,14 @@ export function createSimulation(
 			if (wall) bounceShot(ball, wall)
 		}
 		balls.push(ball)
-		fact('spit', { jar: jar.index, ball: ball.id, x: ball.x, y: ball.y, z: ball.z })
+		fact('spit', {
+			jar: jar.index,
+			ball: ball.id,
+			x: ball.x,
+			y: ball.y,
+			z: ball.z,
+			next: jar.next, // when the following warning is due
+		})
 	}
 
 	function stepPlayer(dt, input, emit) {
@@ -1441,6 +1448,18 @@ export function createSimulation(
 		if (jars.every((j) => !j.alive) && zones.every((z) => !z.remaining)) endRound('won')
 	}
 
+	// Past your reach or on the paving: the one who spat it can see that it missed, and on
+	// which side of you. Nothing in the rules depends on this.
+	function tellMiss(ball) {
+		const hand = sim.hand()
+		if (!ball.bounced && (approaching(ball, hand) || distanceTo(ball, hand) <= T.reach)) return
+		ball.missed = true
+		const { yaw } = jars[ball.from]
+		const across = (ball.x - player.x) * Math.cos(yaw) - (ball.z - player.z) * Math.sin(yaw)
+		const { x, y, z } = ball
+		fact('miss', { jar: ball.from, ball: ball.id, x, y, z, side: Math.sign(across) || 1 })
+	}
+
 	function stepBalls(dt) {
 		for (const ball of balls) if (ball.owner !== 'held') flyBall(ball, dt)
 		if (!range && !sim.over && balls.length > 1) interceptShots(dt)
@@ -1461,6 +1480,7 @@ export function createSimulation(
 				ball.gone = true
 				continue
 			}
+			if (ball.owner === 'jar' && !ball.missed && !sim.over) tellMiss(ball)
 			const carried = currents?.step(ball, dt, T.ballGravity)
 			if (ball.bounced) {
 				if (!carried) ball.rest += dt

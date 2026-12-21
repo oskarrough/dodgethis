@@ -174,8 +174,98 @@ function chipPrint(id) {
 	return print
 }
 
+// Tinaja's brow is one stroke until something worries her, and her eyes are two slits until they
+// need to see. At rest she is the same quiet pot she always was.
+function countenance({ pot, face, handles, belly, body, faceY, faceR, add, ink, eye }) {
+	const half = belly * 0.425
+	const brows = [-1, 1].map((side) => {
+		const brow = new THREE.Group()
+		face.add(brow)
+		// Overlap in the middle, so a bent brow stays one stroke.
+		const stroke = new THREE.BoxGeometry(half + 0.03, 0.11, 0.06)
+		add(stroke, ink, brow).position.x = side * (half / 2 - 0.015)
+		return { side, brow }
+	})
+	const eyes = [-1, 1].map((side) => {
+		const white = add(new THREE.BoxGeometry(0.16, 0.09, 0.05), eye, face)
+		const pupil = add(new THREE.BoxGeometry(0.08, 0.1, 0.05), ink, face)
+		return { side, white, pupil }
+	})
+	// Follow the belly down, so a bowed face never sinks into the clay or leaves it.
+	function radiusAt(y) {
+		const i = Math.max(
+			1,
+			body.findIndex((p) => p.y >= y),
+		)
+		const a = body[i - 1],
+			b = body[i]
+		return THREE.MathUtils.mapLinear(y, a.y, b.y, a.x, b.x)
+	}
+	const proud = faceR - radiusAt(faceY)
+	const foot = body[1].x
+	const edge = new THREE.Vector3()
+	const axis = new THREE.Vector3()
+	const turn = new THREE.Quaternion()
+	const up = new THREE.Vector3(0, 1, 0)
+	function act({ lean, toward, spin, bow, brow, bend, open, wink, pupil, x, y, hands }) {
+		// Tip over the rim of the foot, not through the floor.
+		const rim = lean < 0 ? -foot : foot
+		edge.set(Math.sin(toward) * rim, 0, Math.cos(toward) * rim)
+		axis.set(Math.cos(toward), 0, -Math.sin(toward))
+		turn.setFromAxisAngle(axis, lean)
+		pot.position.copy(edge)
+		pot.position.sub(edge.applyQuaternion(turn))
+		pot.quaternion.setFromAxisAngle(up, spin).premultiply(turn)
+		face.position.set(0, faceY - bow, radiusAt(faceY - bow) + proud)
+		face.rotation.x = -0.12 + bow * 0.9
+		for (const b of brows) {
+			b.brow.position.set(0, 0.12 + brow + 0.16 * bend, 0)
+			b.brow.rotation.z = -b.side * bend
+		}
+		for (const { side, white, pupil: dot } of eyes) {
+			const tall = side < 0 ? THREE.MathUtils.lerp(open, 0.14, wink) : open
+			const wide = Math.max(0, tall - 1)
+			white.position.set(side * belly * 0.24 + 0.04 * x, -0.02 + 0.025 * y, 0.01)
+			white.scale.set(1 + 0.3 * wide, tall, 1)
+			dot.visible = pupil > 0.02 && wide > 0
+			dot.scale.setScalar(Math.max(0.01, pupil * Math.min(1, wide * 1.4)))
+			dot.position.set(
+				white.position.x + x * 0.045 * (1 + 0.3 * wide),
+				white.position.y + y * Math.max(0, 0.045 * tall - 0.045),
+				0.022,
+			)
+		}
+		handles.forEach(({ side, handle, socket }, i) => {
+			const { lift, droop } = hands[i]
+			handle.position.copy(socket)
+			handle.position.y += lift
+			handle.rotation.z = -side * droop
+		})
+	}
+	act(rested)
+	return act
+}
+const still = { lift: 0, droop: 0 }
+const rested = {
+	lean: 0,
+	toward: 0,
+	spin: 0,
+	bow: 0,
+	brow: 0,
+	bend: 0,
+	open: 1,
+	wink: 0,
+	pupil: 0,
+	x: 0,
+	y: 0,
+	hands: [still, still],
+}
+
 export function jarFigure(id) {
 	const root = new THREE.Group()
+	// Whoever holds the figure poses `root`. Her own acting happens inside it.
+	const pot = new THREE.Group()
+	root.add(pot)
 	const owned = []
 	const material = (role, flat = false) => {
 		const m = makeStyleMaterial(role, { flat })
@@ -189,7 +279,7 @@ export function jarFigure(id) {
 	const ink = material('ink', true)
 	const eye = material('cream', true)
 	const hole = material('hole', true)
-	const add = (geometry, mat, parent = root) => {
+	const add = (geometry, mat, parent = pot) => {
 		owned.push(geometry)
 		const mesh = new THREE.Mesh(geometry, mat)
 		parent.add(mesh)
@@ -249,13 +339,16 @@ export function jarFigure(id) {
 	face.position.set(0, faceY, faceR)
 	face.rotation.x = -0.12
 	front.add(face)
-	add(new THREE.BoxGeometry(belly * 0.85, 0.11, 0.06), ink, face).position.set(0, 0.12, 0)
-	for (const side of [-1, 1])
-		add(new THREE.BoxGeometry(0.16, 0.09, 0.05), eye, face).position.set(
-			side * belly * 0.24,
-			-0.02,
-			0.01,
-		)
+	let act
+	if (botijo) {
+		add(new THREE.BoxGeometry(belly * 0.85, 0.11, 0.06), ink, face).position.set(0, 0.12, 0)
+		for (const side of [-1, 1])
+			add(new THREE.BoxGeometry(0.16, 0.09, 0.05), eye, face).position.set(
+				side * belly * 0.24,
+				-0.02,
+				0.01,
+			)
+	}
 	if (botijo) {
 		// Roll the pale lip back into a hollow throat at the original aim point.
 		const { x, y, z, radius: r } = T.spout
@@ -304,19 +397,27 @@ export function jarFigure(id) {
 		// A little stepped Heltborg house on each lug. Keep the walls shallow
 		// enough to see through the angled slits from either side.
 		const ivory = material('cream')
-		for (const side of [-1, 1]) {
+		const handles = [-1, 1].map((side) => {
 			const stave = staves[side < 0 ? 2 : 1]
+			// Each lug is loose where it meets the belly.
+			const handle = new THREE.Group()
+			const socket = new THREE.Vector3(1.1 * side, 0.84, 0)
+			handle.position.copy(socket)
+			stave.add(handle)
+			const lug = new THREE.Group()
+			lug.position.copy(socket).negate()
+			handle.add(lug)
 			glazed(
 				new THREE.CylinderGeometry(0.206, 0.084, 0.51, 8)
 					.rotateZ(-0.25 * side)
 					.translate(1.15 * side, 1.06, 0),
-				stave,
+				lug,
 			)
 			const house = new THREE.Group()
 			house.position.set(1.21 * side, 1.285, 0)
 			house.rotation.y = side * -0.28
 			house.scale.x = side
-			stave.add(house)
+			lug.add(house)
 			const h = side < 0 ? 0.45 : 0.37
 			const facade = new THREE.Shape()
 			facade
@@ -342,7 +443,9 @@ export function jarFigure(id) {
 			}
 			const walls = new THREE.ExtrudeGeometry(facade, { depth: 0.1, bevelEnabled: false })
 			add(walls.translate(0, 0, -0.05), ivory, house)
-		}
+			return { side, handle, socket }
+		})
+		act = countenance({ pot, face, handles, belly, body, faceY, faceR, add, ink, eye })
 	}
 	// Project from the face, so even a split that crosses several facets stays flush.
 	const surface = front.geometry
@@ -356,11 +459,12 @@ export function jarFigure(id) {
 	fracture.renderOrder = 1
 	fracture.visible = false
 	front.add(fracture)
-	const loose = root.children.filter((c) => !staves.includes(c))
+	const loose = pot.children.filter((c) => !staves.includes(c))
 	return {
 		root,
 		fracture,
 		mouth: top,
+		act, // only Tinaja's: takes a pose from `tinajaAct`
 		crack(k) {
 			for (const stave of staves) {
 				const a = stave.userData.angle

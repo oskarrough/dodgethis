@@ -9,6 +9,7 @@ import { wardenFigure } from '../modes/moba/mechanics/dungeon/dungeon-figures.js
 import T from '../modes/campaign/tune.js'
 import { jarPose, pufferPose } from '../modes/campaign/sim.js'
 import { jarFigure } from '../modes/campaign/creatures/jar-figure.js'
+import { tinajaAct } from '../modes/campaign/creatures/tinaja-acting.js'
 import { pufferFigure } from '../modes/campaign/creatures/puffer-figure.js'
 import { snapperPose } from '../modes/campaign/creatures/snapper.js'
 import { snapperFigure } from '../modes/campaign/creatures/snapper-figure.js'
@@ -33,6 +34,42 @@ function windupAt(t, at) {
 	return age < 0.22 + 0.35 ? -Math.max(0.001, age) : 0
 }
 
+// Tinaja's three ways of finding out, against a player who stands off to the front of her.
+const exchanges = (() => {
+	const spitAt = lead + T.windup
+	const told = spitAt + 0.55
+	const next = spitAt + T.every[0]
+	const winding = (t) =>
+		t < spitAt ? windupAt(t, spitAt) : t < next ? 0 : windupAt(t, next + T.windup)
+	const smooth = THREE.MathUtils.smoothstep
+	const scene = (facts, more) => (t) => {
+		const beat = { spitAt, next }
+		// Only what has happened by now.
+		for (const [key, at] of Object.entries(facts)) if (t >= at) beat[key] = at
+		if (beat.missAt) beat.side = 1
+		return { windup: Math.max(0, winding(t)), beat: t < spitAt ? undefined : beat, ...more(t) }
+	}
+	const spit = { t: spitAt, kind: 'spit' }
+	return [
+		{
+			// Aimed at, spared, and aimed at again.
+			clip: clip('caught', 'Caught', next + 0.2, [spit, { t: told, kind: 'catch' }]),
+			scene: scene({ catchAt: told }, (t) => ({
+				hand: [0.1, -0.15],
+				aimed: 1 - smooth(t, told + 0.85, told + 0.95) + smooth(t, told + 1.4, told + 1.48),
+			})),
+		},
+		{
+			clip: clip('dodged', 'Dodged', next + 0.2, [spit, { t: told, kind: 'dash' }]),
+			scene: scene({ missAt: told }, (t) => ({ ball: [0.45 * smooth(t, spitAt, told + 0.2), 0] })),
+		},
+		{
+			clip: clip('hit', 'Hit', told + 1.7, [spit, { t: told, kind: 'knock' }]),
+			scene: scene({ hitAt: told }, () => ({})),
+		},
+	]
+})()
+
 function jar(id) {
 	const spec = T.shooters.find((j) => j.id === id)
 	const { lift, time, rest } = spec.step
@@ -48,6 +85,7 @@ function jar(id) {
 				{ t: lead + hop * 2, kind: 'arrive' },
 			]),
 			clip('break', 'Break', lead + 0.9, [{ t: lead, kind: 'shatter' }]),
+			...(id === 'tinaja' ? exchanges.map((e) => e.clip) : []),
 		],
 		build(holder) {
 			const figure = jarFigure(id)
@@ -67,12 +105,18 @@ function jar(id) {
 						return
 					}
 					figure.crack(0)
+					figure.act?.(tinajaAct({ t, windup: 0 }))
 					let windup = 0,
 						crouch = 0,
 						y = 0
 					if (action === 'spit') {
 						const w = windupAt(t, spitAt)
 						windup = w > 0 ? w : 0
+					} else if (id === 'tinaja' && !['spit', 'hop'].includes(action)) {
+						const { scene } = exchanges.find((e) => e.clip.id === action)
+						const at = scene(t)
+						windup = at.windup
+						figure.act(tinajaAct({ t, ...at }))
 					} else if (action === 'hop' && t >= lead) {
 						const u = (t - lead) % hop
 						if (u < rest) crouch = Math.sin((u / rest) * Math.PI)

@@ -12,8 +12,9 @@ import {
 	spokeGeometry,
 } from '../../core/marks.js'
 import { sandstone } from '../../core/sandstone.js'
-import { jarPose, pufferPose } from './sim.js'
+import { forwardOf, jarPose, pufferPose } from './sim.js'
 import { jarFigure } from './creatures/jar-figure.js'
+import { tinajaAct } from './creatures/tinaja-acting.js'
 import { pufferFigure } from './creatures/puffer-figure.js'
 import { createFlock } from './creatures/heron-view.js'
 import { snapperPose } from './creatures/snapper.js'
@@ -597,6 +598,39 @@ export function createLevelView(
 		}
 	}
 
+	// Where the ball and your glove lie from her face. She breaks in the attitude she was struck in.
+	function moodOf(slice, beat, jar, x, y, yaw, windup, brokeAt) {
+		const eye = y + 1.1 * jar.spec.scale
+		const toward = (px, py, pz) => {
+			const dx = px - x,
+				dz = pz - jar.spec.z
+			const bearing = Math.atan2(dx, dz) - yaw
+			return [
+				Math.atan2(Math.sin(bearing), Math.cos(bearing)),
+				Math.atan2(py - eye, Math.hypot(dx, dz)),
+			]
+		}
+		const [px, py, pz, look, pitch] = slice.p
+		const hand = toward(px, py + T.eye - 0.25, pz)
+		const flying = beat && slice.balls.find((b) => b[0] === beat.ball)
+		const { missed } = beat ?? {}
+		const ball = flying
+			? toward(flying[1], flying[2], flying[3])
+			: missed
+				? toward(missed.x, missed.y, missed.z)
+				: hand
+		// How squarely you are facing her, allowing for her size at this distance.
+		const dx = x - px,
+			dy = y + 0.8 * jar.spec.scale - (py + T.eye),
+			dz = jar.spec.z - pz
+		const away = Math.hypot(dx, dy, dz)
+		const f = forwardOf(look, pitch)
+		const off = Math.acos(Math.min(1, (dx * f.x + dy * f.y + dz * f.z) / away))
+		const size = Math.atan2(jar.spec.scale, away)
+		const aimed = 1 - THREE.MathUtils.smoothstep(off, size + 0.02, size + 0.14)
+		return tinajaAct({ t: Math.min(slice.t, brokeAt), windup, beat, ball, hand, aimed })
+	}
+
 	// Tracking a moving surface must use the requested pose, never the last draw.
 	function poseCast(slice, fallen) {
 		if (fallen != null) {
@@ -625,7 +659,7 @@ export function createLevelView(
 			if (i >= slice.jars.length) jar.holder.visible = jar.shadow.visible = false
 		}
 		slice.jars.forEach(
-			([alive, windup, jarYaw, x, y, crouch, cracked, ground, brokeAt = Infinity], i) => {
+			([alive, windup, jarYaw, x, y, crouch, cracked, ground, brokeAt = Infinity, beat], i) => {
 				if (!specs[i]) return
 				const jar = jarAt(i)
 				jar.holder.visible = true
@@ -644,12 +678,16 @@ export function createLevelView(
 				}
 				jar.figure.fracture.visible = !!cracked
 				jar.shadow.scale.setScalar(jar.spec.scale * (1 - (y - base) * 0.4))
+				const mood = jar.figure.act && moodOf(slice, beat, jar, x, y, jarYaw, windup, brokeAt)
+				if (mood) jar.figure.act(mood)
 				if (alive) {
 					jar.figure.crack(0)
-					const { tilt, width, height } = jarPose(windup, crouch)
-					jar.figure.root.rotation.x = tilt
+					// Once she has won, she needn't hang there with her last hop unfinished.
+					const keep = 1 - (mood?.land ?? 0)
+					const { tilt, width, height } = jarPose(windup, crouch * keep)
+					jar.figure.root.rotation.x = tilt * keep
 					jar.figure.root.scale.set(width, height, width)
-					jar.holder.position.set(x, y, jar.spec.z)
+					jar.holder.position.set(x, base + (y - base) * keep, jar.spec.z)
 				} else {
 					const broke = Number.isFinite(brokeAt)
 						? Math.min(1, Math.max(0, (slice.t - brokeAt) * 5))

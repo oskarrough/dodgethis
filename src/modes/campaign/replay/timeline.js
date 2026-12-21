@@ -7,6 +7,7 @@ import T from '../tune.js'
 // free backward and forward scrubbing and the end-of-round replay.
 
 const EFFECT_WINDOW = 0.55
+const BEAT_WINDOW = 5 // longer than any jar waits between a spit and its next warning
 const SCRUB_EVENTS = new Set([
 	'throw',
 	'catch',
@@ -462,6 +463,32 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		return latest
 	}
 
+	// Each jar's latest spit and what became of it, read back from the facts so far.
+	function beatsAt(t) {
+		const beats = new Map()
+		const thrower = new Map()
+		for (let i = firstFactFrom(t - BEAT_WINDOW); i < facts.length; i++) {
+			const f = facts[i]
+			if (f.t > t) break
+			if (f.kind === 'spit') {
+				beats.set(f.jar, { spitAt: f.t, next: f.next, ball: f.ball })
+				thrower.set(f.ball, f.jar)
+				continue
+			}
+			const beat = beats.get(
+				f.jar ?? thrower.get(f.kind === 'pop' ? (f.incoming ?? f.ball) : f.ball),
+			)
+			if (!beat) continue
+			if (f.kind === 'miss') Object.assign(beat, { missAt: f.t, side: f.side, missed: f })
+			else if (f.kind === 'catch') beat.catchAt = f.t
+			else if (f.kind === 'throw' && beat.catchAt !== undefined) beat.throwAt ??= f.t
+			else if (f.kind === 'pop') beat.popAt = f.t
+			else if (f.kind === 'crack') beat.crackAt = f.t
+			else if (f.kind === 'knock') beat.hitAt = f.t
+		}
+		return beats
+	}
+
 	function shardsAt(t) {
 		const bursts = []
 		for (const info of jarInfo.values()) {
@@ -524,6 +551,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 				}
 			})
 		}
+		const beats = beatsAt(t)
 		const jars = a.jars.map((ja, idx) => {
 			const jb = b.jars[idx] ?? ja
 			const info = jarInfo.get(idx)
@@ -541,6 +569,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 				cracked,
 				ja[7],
 				brokeAt,
+				beats.get(idx),
 			]
 		})
 
