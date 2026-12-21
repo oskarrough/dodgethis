@@ -118,9 +118,8 @@ function glassCheeks(local, stairX, kerbs) {
 	}
 }
 
-function buildMirrors(collision) {
+function buildMirrors(collision, glassSteps) {
 	return makeSegment('mirrors', (local) => {
-		const w = solid(local, collision)
 		const { westGlass: west, eastGlass: east } = places
 		// Home: a long shallow stair off the Aqueduct's north edge.
 		const stairX = -3.4
@@ -170,6 +169,7 @@ function buildMirrors(collision) {
 		})
 		addSpan(local, collision, { from: [23, 3.6, 59.2], to: [23, 3.6, 65.05], width: 3 })
 		// The Glass Steps: stone posts rising toward the forecourt's south kerb.
+		const w = solid(local, glassSteps)
 		for (const { x, z, top } of places.glassSteps) {
 			// Only the glaze reaches the tread. Keep the whole post solid beneath it.
 			const post = w.block('slate', x, z, 0.9, 0.9, top - 9, top, 0.06)
@@ -424,11 +424,16 @@ function buildWaterStair(collision) {
 	return { island, devices }
 }
 
-export function buildRegions(collision) {
+export function buildRegions(collision, glassSteps = collision) {
 	const water = buildWaterStair(collision)
 	const glass = buildMirrorPair(collision)
 	return {
-		islands: [buildMirrors(collision), ...glass.islands, buildAltamesa(collision), water.island],
+		islands: [
+			buildMirrors(collision, glassSteps),
+			...glass.islands,
+			buildAltamesa(collision),
+			water.island,
+		],
 		devices: [...water.devices, ...glass.devices],
 		portals: glass.portals,
 	}

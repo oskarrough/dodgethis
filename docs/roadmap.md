@@ -20,7 +20,7 @@ Standing in the World:
 - West and East Glass: seat your ball on the west socket to wake the reflection and cross. A direct throw into a dormant arch is swallowed and comes back a moment later, slowly enough to sidestep or catch, which is Espejo’s trick asked of the player.
 - Altamesa’s floor holds a dial of twelve marks and Gnomon’s pillar, with no fight yet.
 - The Stone follower keeps the Aqueduct’s statue room, creeping after you only while none of it is on screen and pressing plates like anyone. The Sluice has a captive bell you can free and reunite with the stray. Rosca waits in High Bastion’s east bay.
-- Heltborg’s forecourt and spans end a Challenge unfinished if you step back onto them; other islands simply close their doors.
+- Heltborg’s forecourt leaves room to dodge. Climbing either side bridge or jumping onto the Glass Steps ends the Challenge unfinished. Other islands simply close their doors.
 
 In the Challenges:
 

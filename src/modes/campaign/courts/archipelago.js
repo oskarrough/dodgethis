@@ -400,7 +400,11 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 }
 
 // Axis-aligned stone bridge or stair flight with low side kerbs and deep viaduct arches below.
-function addBridge(local, collision, { from, to, width = 3.2, clay = 'sand', kerb = 'biscuit' }) {
+function addBridge(
+	local,
+	collision,
+	{ from, to, width = 3.2, clay = 'sand', kerb = 'biscuit', retreat },
+) {
 	const [x0, y0, z0] = from
 	const [x1, y1, z1] = to
 	const alongZ = Math.abs(z1 - z0) >= Math.abs(x1 - x0)
@@ -438,16 +442,19 @@ function addBridge(local, collision, { from, to, width = 3.2, clay = 'sand', ker
 		}
 	} else {
 		const tread = len / steps
+		// The last tread meets the landing flush. Only the flight beyond it leads away.
+		const flight = retreat ? mirrorWorld(local, retreat, { x: 0, y: 0, z: 0 }) : w
 		for (let i = 0; i < steps; i++) {
+			const stone = i === steps - 1 ? w : flight
 			const t = (i + 0.5) / steps
 			const cx = x0 + (x1 - x0) * t
 			const cz = z0 + (z1 - z0) * t
 			let top = y0 + dy * ((i + 1) / steps)
 			if (Math.abs(top) < 1e-4) top = 0.002
 			const slab = tread + 0.04
-			w.block(clay, cx, cz, alongZ ? width : slab, alongZ ? slab : width, top - 0.9, top, 0.035)
+			stone.block(clay, cx, cz, alongZ ? width : slab, alongZ ? slab : width, top - 0.9, top, 0.035)
 			for (const s of [-1, 1]) {
-				w.block(
+				stone.block(
 					kerb,
 					alongZ ? cx + s * kerbOff : cx,
 					alongZ ? cz : cz + s * kerbOff,
@@ -563,19 +570,21 @@ export function buildArchipelago() {
 
 	// 1. Heltborg stays at (0, 0, 0) so its sun plate, garden, inkcaps and Great Gate stay intact.
 	const tower = buildHeltborg()
-	// The walk and the Challenge share the same treads, but only the walk continues
-	// past the spans. Keep the tower's own floor to tell which stone took the step.
+	// The forecourt and its kerb leave room to dodge. Mark only the stones leading
+	// away from it, keeping those same stones solid in both the Challenge and the walk.
 	const connected = clayWorld()
 	for (const ground of [collision.geometry, connected.geometry]) {
 		ground.base.push(...tower.base)
 		ground.stonework.push(...tower.stonework)
 	}
 	const approaches = mirrorWorld(connected, collision, { x: 0, y: 0, z: 0 })
+	const exits = clayWorld()
+	const retreat = mirrorWorld(exits, approaches, { x: 0, y: 0, z: 0 })
 	const heltborg = {
 		...tower,
 		...connected.geometry,
 		forms: tower.forms,
-		leftIsland: ({ x, y, z }) => tower.floor(x, y, z) !== y,
+		leftIsland: ({ x, y, z }) => Number.isFinite(exits.geometry.floor(x, y + 1e-5, z)),
 	}
 	islands.push({
 		name: 'heltborg',
@@ -867,6 +876,7 @@ export function buildArchipelago() {
 				addBridge(local, approaches, {
 					from: [-13.5, 0.9, 39.2],
 					to: [-6, 0, 39.2],
+					retreat,
 				})
 			},
 		},
@@ -915,6 +925,7 @@ export function buildArchipelago() {
 				addBridge(local, approaches, {
 					from: [13.5, 1.8, 41.5],
 					to: [6, 0, 41.5],
+					retreat,
 				})
 			},
 		},
@@ -933,7 +944,7 @@ export function buildArchipelago() {
 		})
 	}
 	islands.push(...buildArchRoute(collision))
-	const regions = buildRegions(collision)
+	const regions = buildRegions(collision, retreat)
 	islands.push(...regions.islands)
 	devices.push(...regions.devices)
 	devices.push(...chairDevices())
