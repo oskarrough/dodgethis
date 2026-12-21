@@ -68,17 +68,30 @@ export function turned(push, yaw) {
 }
 
 // A Snapper is all stalk and sap. The fruit whips over on its legs and springs back past upright,
-// losing a little each time. None of it shows once the jaws draw back to bite.
+// losing a little each time. Met head on that is hard to see, so it also squats flat under the
+// blow, eyes shut, and stretches up again with its head knocked to one side. None of it shows once
+// the jaws draw back to bite.
 export function recoil(pose, snapper, t) {
 	const { blow } = snapper
 	const age = blow && snapper.downAt === null ? t - blow.t : -1
 	if (age < 0 || age > 1) return pose
 	const free = (1 - ease(pose.coil, 0, 0.35)) * (1 - pose.chomp)
-	const sway = (0.5 + 0.5 * blow.square) * free * exp(-age * 5)
+	const sway = (0.65 + 0.35 * blow.square) * free * exp(-age * 4)
 	const { x, z } = turned(blow.push, snapper.yaw)
+	const late = max(0, age - 0.05)
+	// Knocked towards the side the ball did not touch.
+	const side = turned({ x: blow.x - snapper.x, z: blow.z - snapper.z }, snapper.yaw).x > 0 ? -1 : 1
 	return {
 		...pose,
-		whip: { x, z, bend: sway * sin(age * 19), late: sway * sin(max(0, age - 0.05) * 19) },
+		whip: {
+			x,
+			z,
+			bend: sway * sin(age * 19),
+			late: sway * sin(late * 19),
+			askew: side * sway * sin(late * 12),
+			wince: free * ease(age, -0.01, 0.02) * (1 - ease(age, 0.16, 0.24)),
+			daze: free * ease(age, 0.2, 0.26) * (1 - ease(age, 0.5, 0.75)),
+		},
 	}
 }
 

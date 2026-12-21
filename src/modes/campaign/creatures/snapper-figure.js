@@ -429,10 +429,15 @@ export function snapperFigure(index = 0) {
 			fruit.rotation.set(0.84 * trip - 0.18 * slide, 0.034 * lean, -0.114 * lean + 0.13 * slide)
 			fruit.scale.set(1 + 0.55 * squeeze, 1 - squeeze, 1 + 0.446 * chomp)
 			if (whip) {
-				fruit.position.x += 0.3 * whip.x * whip.bend
-				fruit.position.z += 0.3 * whip.z * whip.bend
-				fruit.rotation.x += 0.75 * whip.z * whip.bend
-				fruit.rotation.z -= 0.75 * whip.x * whip.bend
+				const { x, z, bend, askew } = whip
+				const squat = bend > 0 ? bend : 0.6 * bend
+				fruit.position.x += 0.3 * x * bend + 0.12 * askew
+				fruit.position.y -= 0.3 * squat
+				fruit.position.z += 0.3 * z * bend
+				fruit.rotation.x += 0.75 * z * bend
+				fruit.rotation.z -= 0.75 * x * bend + 0.65 * askew
+				fruit.scale.x *= 1 + 0.32 * squat
+				fruit.scale.y *= 1 - 0.36 * squat
 			}
 			fruit.updateMatrix()
 			pivot(crown, -0.319 * gape)
@@ -443,8 +448,8 @@ export function snapperFigure(index = 0) {
 			const blink = ease(sin(t * 2.7 + phase), 0.993, 1) * run
 			const shock = stop * ease(skid, 0.057, 0.118)
 			face.uniforms.acting.value.set(
-				Math.max(blink, clack, 0.92 * trip),
-				shock,
+				Math.max(blink, clack, 0.92 * trip, whip?.wince ?? 0),
+				Math.max(shock, whip?.daze ?? 0),
 				shock * ease(skid, 0.18, 0.26),
 				coil,
 			)
@@ -460,7 +465,7 @@ export function snapperFigure(index = 0) {
 				)
 				if (whip) {
 					leaves[i].rotation.x -= 1.5 * whip.z * whip.late
-					leaves[i].rotation.z += 1.5 * whip.x * whip.late
+					leaves[i].rotation.z += 1.5 * whip.x * whip.late + s * 1.1 * whip.late + 0.9 * whip.askew
 				}
 			}
 		},
