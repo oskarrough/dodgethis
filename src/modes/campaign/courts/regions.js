@@ -200,6 +200,7 @@ export function sunLouvres(local, x, z, spring) {
 
 function buildAltamesa(collision) {
 	const parts = []
+	let pin
 	const island = makeSegment('altamesa', (local) => {
 		const w = solid(local, collision)
 		const { x0, x1, z0, z1, rim, floor } = places.altamesa
@@ -342,10 +343,11 @@ function buildAltamesa(collision) {
 			kerb: 'oxide',
 		})
 		// Gnomon's dial on the open floor beside the second flight.
-		buildGnomonHint(w, parts, places.gnomon)
+		pin = buildGnomonHint(w, parts, places.gnomon)
 		for (const form of local.geometry.forms) form.segments = 1
 	})
 	island.print.sun = lowSun
+	island.print.pin = pin
 	return { ...island, parts }
 }
 

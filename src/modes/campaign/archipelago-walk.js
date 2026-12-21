@@ -29,6 +29,7 @@ import { chairSpots } from './courts/chair-terrace.js'
 import { statueRoom } from './courts/statue-room.js'
 import { sluiceCage } from './courts/upper-courts.js'
 import { createGnomonDial } from './courts/gnomon-hint.js'
+import { createSlowSun } from './courts/slow-sun.js'
 import { places } from './courts/regions.js'
 import { clayPalette } from './courts/light.js'
 import { copyText } from '../../core/player-feedback.js'
@@ -354,7 +355,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const play = createLevelView(walk, null, false, { world: architecture })
 	let hud, rig
 	const sounds = createSounds()
-	const dial = createGnomonDial(walk, places.gnomon)
+	const altamesa = archipelago.islands.find((island) => island.name === 'altamesa')
+	const slowSun = createSlowSun(altamesa.print.pin, places.hollow)
+	const dial = createGnomonDial(places.gnomon, slowSun)
 	const water = aqueductSounds(archipelago, run.signal)
 	const currents = createAqueductCurrent(archipelago, T.ballRadius)
 	const toll = bellCall(archipelago.islands.find((island) => island.level === 2).offset)
@@ -409,7 +412,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			play.dispose()
 			statue.dispose()
 			for (const { figure } of starts) figure.dispose()
-			dial.dispose()
 			walk.removeFromParent()
 			portals.dispose()
 			view.dispose()
@@ -1114,6 +1116,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			first = false
 		}
 		stairOffset *= Math.exp(-16 * dt)
+		slowSun.walk(beforeX, beforeZ, p)
 		tellFacts()
 		if (p.grounded) {
 			walked += Math.hypot(p.x - beforeX, p.z - beforeZ)
@@ -1145,7 +1148,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (active) elapsed += dt
 		view.setTime(elapsed)
 		if (active && !flying && !closeEditor) stepWalk(dt)
-		if (active) dial.step(dt)
+		if (active) slowSun.step(dt)
 		hud.setEdit(Boolean(currentIsland()) && !flying && !closeEditor)
 		const { start: nearby, hint } = nearbyChallenger()
 		if (challenging && nearby !== challenging.start) challenging = null
@@ -1443,6 +1446,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				click: throwBall,
 				restart,
 				pause,
+				slowSun,
 			},
 		})
 	}

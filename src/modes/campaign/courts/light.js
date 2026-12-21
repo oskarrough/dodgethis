@@ -20,7 +20,7 @@ export const clayPalette = {
 // The approach courts need only a small, local print; Heltborg's garden
 // and inkcaps still sample its original 80 m plate.
 const towerPrint = { n: 1536, width: 80, x: -32, z: -40, sun }
-function sunPlate(geometry, { n, width, x, z, sun }) {
+function sunPlate(geometry, { n, width, x, z, sun, pin }) {
 	const scale = n / width
 	const heights = new Float32Array(n * n).fill(-40)
 	const p = geometry.attributes.position
@@ -28,7 +28,11 @@ function sunPlate(geometry, { n, width, x, z, sun }) {
 		const y = p.getY(i)
 		return [(p.getX(i) - y * sun.x - x) * scale - 0.5, (p.getZ(i) - y * sun.z - z) * scale - 0.5, y]
 	}
+	// A pin with a slow sun casts its own shadow (slow-sun.js), so it stays out of the print.
+	const ofPin = (i) =>
+		Math.max(Math.abs(p.getX(i) - pin.box.x), Math.abs(p.getZ(i) - pin.box.y)) < pin.box.z + 1e-4
 	for (let i = 0; i < p.count; i += 3) {
+		if (pin && ofPin(i) && ofPin(i + 1) && ofPin(i + 2)) continue
 		const [ax, az, a] = corner(i),
 			[bx, bz, b] = corner(i + 1),
 			[cx, cz, c] = corner(i + 2)
@@ -114,10 +118,11 @@ export function wallGlaze(uLightDir) {
 }
 
 export function glaze(geometry, print = towerPrint) {
-	const { x, z, width, n, sun } = print
+	const { x, z, width, n, sun, pin } = print
 	const plate = sunPlate(geometry, print)
 	const field = weatherField()
 	const defines = print === towerPrint ? {} : { COURTYARD: 1 }
+	if (pin) defines.PIN = 1
 	// The paving sheet is flat. Where its height survived the sun print, the sun hit it.
 	// Filtering this mask averages the light over a patch without softening the cast shadow.
 	const paving = geometry.attributes.glazeTop.array.indexOf(-2)
@@ -139,6 +144,7 @@ export function glaze(geometry, print = towerPrint) {
 			sunlitPaving: { value: sunlitPaving },
 			frame: { value: new THREE.Vector4(x, z, width, n) },
 			sun: { value: sun },
+			...(pin && { pin: { value: pin.box }, pinSun: { value: pin.sun } }),
 			weather: { value: field },
 			rain: {
 				value: new URLSearchParams(globalThis.location?.search).get('biome') === 'dry' ? 0 : 1,
@@ -186,6 +192,22 @@ export function glaze(geometry, print = towerPrint) {
 				vec4 w = vec4(1.-f.x,f.x,1.-f.x,f.x) * vec4(1.-f.y,1.-f.y,f.y,f.y);
 				return vec2(dot(lit,w), dot(seam,w));
 			}
+			#ifdef PIN
+			uniform vec4 pin;
+			uniform vec3 pinSun;
+			// How far inside the pin's shadow a point lies, in metres, softened as the print is.
+			float pastPin(vec3 q, float soft) {
+				vec2 d = q.xz - pin.xy;
+				vec2 s = pinSun.xz + vec2(1e-5);
+				float reach = length(s);
+				float side = (pin.z * (abs(s.x) + abs(s.y)) - abs(d.x * s.y - d.y * s.x)) / reach;
+				vec2 near = (-d - sign(s) * pin.z) / s;
+				vec2 far = (-d + sign(s) * pin.z) / s;
+				float tip = (pin.w - q.y - max(0., max(near.x, near.y))) * reach;
+				float inside = min(side, min(tip, min(far.x, far.y) * reach));
+				return 1. - smoothstep(-soft, soft, inside);
+			}
+			#endif
 			float grit(vec3 q) {
 				q = fract(floor(q) * vec3(0.1031,0.1030,0.0973));
 				q += dot(q, q.yxz + 33.33);
@@ -197,6 +219,13 @@ export function glaze(geometry, print = towerPrint) {
 				float light = max(0., dot(N, normalize(sun)));
 				vec2 sunPlate = exposure(p + N * 0.072);
 				float direct = sunPlate.x;
+				#ifdef PIN
+				if (all(lessThan(abs(p.xz - pin.xy), vec2(pin.z + .001)))) light = max(0., dot(N, normalize(pinSun)));
+				// The walls' shade gives way over the dial, so every hour can be read. Gnomon's paving
+				// ends 1.66 m out (altamesa.js); the pin stands in the same pool of light.
+				direct = max(direct, 1. - smoothstep(1.64, 1.68, length(p.xz - pin.xy)));
+				direct *= pastPin(p + N * .072, max(.02, .0012 * distanceToEye));
+				#endif
 				float sky = 0.37 + 0.31 * N.y + 0.29 * smoothstep(0., 15., p.y);
 				float sunlight = pow(light,.55) * direct;
 				bool glazed = lipHeight > 0.;

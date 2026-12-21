@@ -2,9 +2,10 @@ import * as THREE from 'three'
 import { blip, onBus } from '../../../core/audio.js'
 import { pigment } from './architecture-view.js'
 import { clayColors, clayPalette } from './light.js'
+import { pinShadow } from './slow-sun.js'
 
 // A hint of Gnomon on the floor of Altamesa's hollow: one cut pillar on a dial of twelve marks,
-// and the hollow's own static sun lays its shadow across the hour. No tick and no fight. It sits
+// and its shadow lies across the hour, creeping on as you walk (slow-sun.js). No fight. It sits
 // west of the second flight, so you pass it on your left all the way down the stair.
 
 const DIAL = { count: 12, inner: 1.12, outer: 1.42, hourInner: 1.02, hourOuter: 1.5 }
@@ -35,43 +36,20 @@ export function buildGnomonHint(world, parts, at) {
 		mark.translate(x + dx * mid, y + MARK.lift + MARK.thick / 2, z + dz * mid)
 		parts.push(pigment(mark, clayColors.umber))
 	}
+	return pinShadow(x, z, PIN.width / 2, y + PIN.height)
 }
 
-// Strike the pin with the Ball and it rings, and a hand of sunlight steps one hour round the dial
-// from the shadow. On every quarter Gnomon keeps the Ball where it struck: it hangs in the air off
-// the pin for as long as you stand still, and flies on as you take your first step. Twelve strikes
-// bring the hand home to the shadow, and the day starts again.
-const HAND = { near: 0.32, far: 1.36, root: 0.15, tip: 0.04, lift: 0.03, opacity: 0.62 }
+// Strike the pin with the Ball and it rings, and the shadow swings one mark on round the dial
+// (slow-sun.js); the note is the hour it comes to. When a strike carries it to a quarter, Gnomon
+// keeps the Ball where it struck: it hangs in the air off the pin for as long as you stand still,
+// and flies on as you take your first step.
 const STRIKE_GAP = 0.6 // seconds; a ball rattling against the pin strikes it only once
 // A lithophone's hours: a pentatonic in D climbing from A, so the quarters land on D, A and E.
 const HOURS = [440, 494, 587, 659, 740, 880, 988, 1175, 1319, 1480, 1760, 587]
 
-export function createGnomonDial(scene, at) {
+export function createGnomonDial(at, slowSun) {
 	const { x, y, z } = at
-	const shape = new THREE.BufferGeometry()
-	// prettier-ignore
-	shape.setAttribute('position', new THREE.Float32BufferAttribute([
-		-HAND.root, 0, HAND.near, HAND.root, 0, HAND.near, HAND.tip, 0, HAND.far,
-		-HAND.root, 0, HAND.near, HAND.tip, 0, HAND.far, -HAND.tip, 0, HAND.far,
-	], 3))
-	const material = new THREE.MeshBasicMaterial({
-		color: clayPalette.light.sun,
-		transparent: true,
-		opacity: 0,
-		depthWrite: false,
-		side: THREE.DoubleSide,
-		blending: THREE.AdditiveBlending,
-	})
-	const hand = new THREE.Mesh(shape, material)
-	hand.position.set(x, y + HAND.lift, z)
-	hand.rotation.y = shadowAngle
-	hand.layers.set(1) // drawn forward, over the inked clay
-	hand.visible = false
-	scene.add(hand)
-
-	let hours = 0
 	let lastStrike = -Infinity
-	let fading = 0
 	let kept = null // the Ball Gnomon is holding, as it was the moment it struck
 	let clock = null // the simulation whose time lastStrike and kept belong to
 	// A restart or an editor rebuild starts a new simulation at t = 0, and Gnomon forgets the old one.
@@ -104,12 +82,9 @@ export function createGnomonDial(scene, at) {
 			attend(sim)
 			if (!struck(fact) || sim.t - lastStrike < STRIKE_GAP) return
 			lastStrike = sim.t
-			hours += 1
-			ring(hours, sim.player)
-			if (fading) hand.rotation.y = shadowAngle
-			hand.visible = true
-			fading = 0
-			if (hours % 3 === 0) {
+			const { hour, quarter } = slowSun.push()
+			ring(hour, sim.player)
+			if (quarter) {
 				const ball = sim.balls.find((b) => b.id === fact.ball && !b.gone)
 				if (ball)
 					kept = {
@@ -122,10 +97,6 @@ export function createGnomonDial(scene, at) {
 						vz: ball.vz,
 						rest: ball.rest,
 					}
-			}
-			if (hours === 12) {
-				hours = 0
-				fading = 1
 			}
 		},
 		// After each step of the simulation: hold the kept Ball in its moment until you move.
@@ -149,27 +120,6 @@ export function createGnomonDial(scene, at) {
 				vz: kept.vz,
 				rest: kept.rest,
 			})
-		},
-		step(dt) {
-			if (!hand.visible) return
-			// The hand swings to its hour; at noon it sinks back into the shadow and fades.
-			const target = hourAngle(fading ? 12 : hours)
-			hand.rotation.y += (target - hand.rotation.y) * (1 - Math.exp(-7 * dt))
-			const settled = Math.abs(target - hand.rotation.y) < 0.01
-			if (fading && settled) {
-				fading -= dt / 1.2
-				if (fading <= 0) {
-					fading = 0
-					hand.visible = false
-					hand.rotation.y = shadowAngle
-				}
-			}
-			material.opacity = HAND.opacity * (fading || 1)
-		},
-		dispose() {
-			hand.removeFromParent()
-			shape.dispose()
-			material.dispose()
 		},
 	}
 }
