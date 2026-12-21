@@ -19,7 +19,7 @@ const portalX = 3.38 // 0.70 m off the inner mirror-plate (2.68), so a 0.45 m wa
 export const glassId = 'mirrors:glass'
 
 // Exact strip bounds agreed with regions.js: x in ±[2.4, 3.9], z in [52.5, 57.5].
-const mirrorPair = {
+export const mirrorPair = {
 	id: glassId,
 	westMouth: { x: -portalX, y: floorY, z: zMid, turn: 1 },
 	eastMouth: { x: portalX, y: floorY, z: zMid, turn: 3 },

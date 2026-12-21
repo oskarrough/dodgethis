@@ -43,7 +43,7 @@ const ease = (u) => {
 
 // Three firings: shade and sun for each, the paler colour where glaze runs thin over an edge, and
 // for the lid a painted line (its height, half-width and colour).
-const GLAZES = {
+export const GLAZES = {
 	petrol: { deep: [0.01, 0.07, 0.13], lit: [0.03, 0.21, 0.31], thin: [0.2, 0.5, 0.56] },
 	jade: { deep: [0.1, 0.32, 0.29], lit: [0.4, 0.7, 0.56], thin: [0.72, 0.88, 0.74] },
 	porcelain: {
@@ -54,7 +54,7 @@ const GLAZES = {
 	},
 }
 
-function firing({ deep, lit, thin, line = [0, -1, 0, 0, 0] }, light) {
+export function firing({ deep, lit, thin, line = [0, -1, 0, 0, 0] }, light) {
 	return new THREE.ShaderMaterial({
 		uniforms: {
 			uLightDir: light,
@@ -108,7 +108,7 @@ function firing({ deep, lit, thin, line = [0, -1, 0, 0, 0] }, light) {
 }
 
 // Flat sides, and each vertex told how low and high its piece runs, for the glaze line.
-function faceted(geometry) {
+export function faceted(geometry) {
 	const flat = geometry.toNonIndexed()
 	geometry.dispose()
 	flat.computeVertexNormals()

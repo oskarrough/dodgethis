@@ -23,6 +23,7 @@ import { challengeRound, rememberWorld, worldJourney, worldMemory } from './prog
 import { littleBell } from './creatures/little-bell.js'
 import { stoneFollower } from './creatures/stone-follower.js'
 import { roscaFigure } from './creatures/rosca.js'
+import { mirrorTwins } from './creatures/mirror-twins.js'
 import { chairFigure } from './creatures/chair.js'
 import { chairSpots } from './courts/chair-terrace.js'
 import { statueRoom } from './courts/statue-room.js'
@@ -390,6 +391,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	architecture.stonework.push(rosca.solid)
 	const chair = chairFigure(walk, chairSpots, run.signal)
 	architecture.stonework.push(chair.solid)
+	const twins = mirrorTwins(walk, run.signal)
 	const mirrorEcho = createMirrorEcho(archipelago, view.root)
 	let mirrorPortalOpen = () => false
 
@@ -1245,6 +1247,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (active && !flying && !closeEditor) toll(camera, dt, !!sim.deviceState().targets[bellTarget])
 		bell(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		rosca(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
+		twins(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		chair(
 			active && !flying && !closeEditor ? dt : 0,
 			sim.player,
