@@ -231,8 +231,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		poseFingers()
 		ball.visible = rush.visible = impact.visible = false
 	}
-	// `incoming` is the ball's velocity as the player meets it, when it had one.
-	function start(fact, incoming) {
+	function start(fact) {
 		// An interruption starts at the last drawing, never at the rest pose.
 		from = drawn.slice()
 		lift = beat = owed = 0
@@ -263,7 +262,8 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		// An early grab is already reaching. Finish that squeeze without opening twice.
 		contact = fact.closing ? 0.03 : 0.055
 		const { clamp, lerp } = THREE.MathUtils
-		const speed = incoming ? incoming.length() : 0
+		const { incoming } = fact
+		const speed = incoming ? Math.hypot(incoming.x, incoming.y, incoming.z) : 0
 		force = catchForce(incoming)
 		const soft = 1 - force
 		const high = clamp(4.5 * source.y + 1.4 * climb, -1, 1),
