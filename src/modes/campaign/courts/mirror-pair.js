@@ -5,7 +5,8 @@
 // Facing east into the West Arch looks straight onto East Glass at 1:1 reflection distance (and
 // back again from East to West), because the two terraces are already mirrored across x = 0.
 // West Glass holds a ball socket on its north cheek and a bare post on its south; East Glass
-// holds the matching bare post on its north cheek and a bell on its south. Seat your ball on
+// holds a bell on its south cheek and its own bare post in the kerb's corner behind the bell,
+// where the arches hide neither post from someone standing by the other. Seat your ball on
 // West Glass to wake the reflection and cross onto East Glass, recall your ball, and ring the
 // East bell to latch the glass open both ways — or spot that bell across the drop and ring it
 // from West Glass. Striking the bell again shuts the glass.
@@ -25,6 +26,9 @@ export const mirrorPair = {
 	eastMouth: { x: portalX, y: floorY, z: zMid, turn: 3 },
 	socket: { x: -3.58, y: floorY, z: 52.85 },
 	bell: { x: 3.58, y: floorY, z: 57.15 },
+	// The bare posts, where creatures/mirror-twins.js stand.
+	westPost: { x: -3.58, z: 57.15 },
+	eastPost: { x: 2.98, z: 58.4 },
 }
 
 function solid(local, collision) {
@@ -72,9 +76,8 @@ export function buildMirrorPair(collision) {
 		const w = solid(local, collision)
 		buildArch(w, -1)
 		buildArch(w, 1)
-		// Each side keeps an empty stone post where its reflection holds the socket or the bell.
-		buildEmptyPedestal(w, -mirrorPair.bell.x, mirrorPair.bell.z, 0.44, 0.24)
-		buildEmptyPedestal(w, -mirrorPair.socket.x, mirrorPair.socket.z, 0.52, 0.3)
+		buildEmptyPedestal(w, mirrorPair.westPost.x, mirrorPair.westPost.z, 0.44, 0.24)
+		buildEmptyPedestal(w, mirrorPair.eastPost.x, mirrorPair.eastPost.z, 0.52, 0.3)
 	})
 
 	island.mirrorArches = island.forms.filter((form) => form.openings)

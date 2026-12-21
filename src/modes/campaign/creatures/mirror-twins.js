@@ -5,8 +5,8 @@ import { mirrorPair } from '../courts/mirror-pair.js'
 import T from '../tune.js'
 import { GLAZES, faceted, firing } from './rosca.js'
 
-// Two small glazed figures on the empty posts of Mirrors, one on each terrace, opposite the socket
-// and the bell. They are the same figure fired twice. The one on your side watches you: its head
+// Two small glazed figures on the empty posts of Mirrors, one on each terrace, both at the south end
+// so that a thrower on either bank sees the pair of them past the arches. They are the same figure fired twice. The one on your side watches you: its head
 // follows you about, it cocks it when you come close, it blinks. The one across the drop is its
 // reflection and does all of that too, mirrored and a beat late, as a reflection in old glass would.
 //
@@ -27,8 +27,8 @@ import { GLAZES, faceted, firing } from './rosca.js'
 
 const POST_TOP = 0.62 // mirror-pair.js buildEmptyPedestal's stem
 const POSTS = {
-	west: { x: -mirrorPair.bell.x, z: mirrorPair.bell.z, rest: -Math.PI / 2 }, // looks over West Glass
-	east: { x: -mirrorPair.socket.x, z: mirrorPair.socket.z, rest: Math.PI / 2 },
+	west: { ...mirrorPair.westPost, rest: -Math.PI / 2 }, // looks over West Glass
+	east: { ...mirrorPair.eastPost, rest: Math.PI / 2 },
 }
 const SCALE = 2.1 // about 0.7 m, so its face and arms read from across the drop
 const HEAD = POST_TOP + 0.45 // where its eyes are, for looking up at yours
