@@ -270,7 +270,7 @@ export function createSounds() {
 				// A soft scoop is quieter and duller; a full shove keeps the wooden knock.
 				// A jar's flat shot met standing (about 0.65) already knocks as hard as it ever did.
 				// A catch with no flight to judge (the sound board) is the ordinary hard one.
-				const f = fact.incoming ? Math.min(1, catchForce(fact.incoming) / 0.65) : 1
+				const f = fact.relativeVelocity ? Math.min(1, catchForce(fact.relativeVelocity) / 0.65) : 1
 				sfx.thud(null, 3 + 4 * f, 0.5 + 0.9 * f)
 				playSample(CATCH, { gain: 0.35 + 0.55 * f, rate: 0.85 + 0.15 * f, rateJitter: 0.05 })
 			} else if (kind === 'throw') playSample(THROW, { gain: 0.8, rateJitter: 0.06 })

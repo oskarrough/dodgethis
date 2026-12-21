@@ -263,9 +263,11 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		// An early grab is already reaching. Finish that squeeze without opening twice.
 		contact = fact.closing ? 0.03 : 0.055
 		const { clamp, lerp } = THREE.MathUtils
-		const { incoming } = fact
-		const speed = incoming ? Math.hypot(incoming.x, incoming.y, incoming.z) : 0
-		force = catchForce(incoming)
+		const { relativeVelocity } = fact
+		const speed = relativeVelocity
+			? Math.hypot(relativeVelocity.x, relativeVelocity.y, relativeVelocity.z)
+			: 0
+		force = catchForce(relativeVelocity)
 		const soft = 1 - force
 		const high = clamp(4.5 * source.y + 1.4 * climb, -1, 1),
 			low = Math.max(0, -high),
@@ -284,7 +286,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		meeting.z = reach[2] + direction.z
 		const open = fact.closing ? from.slice(6, 9) : [-0.05, 1, 0]
 		// The hand gives way along the ball's own path.
-		if (speed) direction.copy(incoming).applyQuaternion(toEye).divideScalar(speed)
+		if (speed) direction.copy(relativeVelocity).applyQuaternion(toEye).divideScalar(speed)
 		else direction.set(0, 0, 0)
 		const give = [
 			reach[0] - 0.1 * direction.x * force + 0.05 * force,
