@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { makeStyleMaterial } from '../../core/stylepass.js'
 import { createGlove } from '../../core/traveller/glove.js'
 import T from './tune.js'
+import { catchForce } from './catch-force.js'
 
 // Drawings in eye space: palm xyz, pitch/yaw/roll, finger curl, spread, thumb opposition.
 // Local +Y is out of the palm, -Z runs along the fingers. The rig mirrors the drawings for the left hand.
@@ -263,9 +264,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		contact = fact.closing ? 0.03 : 0.055
 		const { clamp, lerp } = THREE.MathUtils
 		const speed = incoming ? incoming.length() : 0
-		// A flat ball strikes the palm; a falling one drops into it.
-		const drop = speed ? clamp((-1.8 * incoming.y) / speed, 0, 1) : 1
-		force = clamp((speed - 4) / 10, 0, 1) * (1 - 0.65 * drop)
+		force = catchForce(incoming)
 		const soft = 1 - force
 		const high = clamp(4.5 * source.y + 1.4 * climb, -1, 1),
 			low = Math.max(0, -high),

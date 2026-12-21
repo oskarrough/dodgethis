@@ -472,10 +472,12 @@ export function createSimulation(
 
 	let closing = null
 	function catchBall(ball) {
+		// The ball's velocity as the player meets it, so the ear can judge the blow as the glove does.
+		const incoming = { x: ball.vx - player.vx, y: ball.vy - player.vy, z: ball.vz - player.vz }
 		ball.owner = 'held'
 		ball.gravity = T.ballGravity
 		player.held = ball.id
-		fact('catch', { ball: ball.id, x: ball.x, y: ball.y, z: ball.z, closing: !!closing })
+		fact('catch', { ball: ball.id, x: ball.x, y: ball.y, z: ball.z, closing: !!closing, incoming })
 		closing = null
 		return 'catch'
 	}
@@ -1491,7 +1493,7 @@ export function createSimulation(
 		if (player.held !== null) return
 		closing = null
 		refillHand()
-		fact('catch', { ball: player.held, ...sim.hand() })
+		fact('catch', { ball: player.held, ...sim.hand(), incoming: { x: 0, y: 0, z: 0 } })
 	}
 
 	const birdWalls = hasZone('heron') && walls('heron')
