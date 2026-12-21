@@ -10,6 +10,26 @@ _What would I do twice just to see it happen again?_
 
 Leave the player room to fool about, even while choosing a level or waiting for a friend. Give the world a good answer to something nobody asked the player to do.
 
+## The discovery
+
+_What will the player notice, and what will they try because of it, before anyone has told them to?_
+
+Rosca's head follows you wherever you go. Most people walk round it, simply because it is watching, and round it goes until it is wound too tight and the lid pops off. Nobody was asked to do anything. Begin with something the player does anyway, such as walking, looking, turning away or throwing a ball at a wall, and let one inhabitant take it personally.
+
+The statue under the Aqueduct moves only while you are not looking. The first time, that is a fright. Then you find that it presses a plate as well as you do, and the fright becomes a colleague. A good secret has that second half: once you know the trick, there is something to do with it. A door that opens on an empty room is a promise broken, so put something behind it or leave it as a wall.
+
+Let one discovery point to the next without a word or a marker: a lamp in a far window, a jar leaning towards the stairs, water a little higher than it was this morning. Some things should lead nowhere at all and be worth the walk.
+
+## The character
+
+_With the sound off, could I tell what this creature wants, and how it feels about not getting it?_
+
+The Heron is our measure. It watches you, makes up its mind, strikes with its whole body, and then has to stand there with its bill stuck in the paving. You can read every one of those moments from across the level, and the last one is funny because the bird was so sure of itself.
+
+Give every creature the same four beats: it notices, it decides, it commits, and it finds out how that went. The last is the one we forget. A jar that spits and misses should mind. Let the feeling show in the whole outline before the face, and never let it lengthen a warning or move the place where a blow lands.
+
+Then look at it at rest. A creature waiting for you should have been busy with something before you came.
+
 ## The first encounter
 
 _If I came here straight from the last level, what would I try out of habit? What would surprise me enough to try something else?_
