@@ -13,6 +13,7 @@ import { addDrainWater, drainDoorIndex } from './aqueduct-drain.js'
 import { addAqueductWater } from './aqueduct-water.js'
 import { addCrownLamp, heltborgCrown } from './heltborg-crown.js'
 import { addMirrorGlass } from './mirror-glass.js'
+import { addLitWindow } from './lit-window.js'
 
 // One small wild plant to find in each region, by the island it grows on.
 const wildPlants = {
@@ -117,6 +118,9 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 		}
 		if (island.level === 2) {
 			clearers.push(addAqueductWater(group, coat.uniforms, time))
+			const lit = addLitWindow(group, time)
+			stone.get(island).push(lit.root)
+			clearers.push(lit.dispose)
 		}
 	}
 
