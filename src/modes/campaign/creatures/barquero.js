@@ -81,10 +81,12 @@ export function createBarquero() {
 	let time = 0
 	let waiting = 0
 	let rowing = 0
+	let hailing = Infinity
 	function update(dt, fill, afloat, sailing) {
 		time += dt
 		waiting = afloat ? waiting + dt : 0
 		rowing = damp(rowing, sailing ? 1 : 0, 7, dt)
+		hailing += dt
 		// Two knocks, then an ear to the pole as if he expected an answer.
 		const beat = time % 4.2
 		const dry = 1 - ease(fill, 0, 0.33)
@@ -95,8 +97,12 @@ export function createBarquero() {
 		// Once the ferry floats, beckon twice. Wait long enough and he peers
 		// out from under the brim with just one eye.
 		const t = waiting % 6.4
-		const welcome = (1 - rowing) * (ease(t, 0, 0.4) - ease(t, 1.8, 2.38))
-		const beckon = welcome * (pulse(t, 0.4, 0.66, 0.99) + pulse(t, 1, 1.27, 1.71))
+		// A hail lifts the same welcoming hand mid-stroke, once, as he whistles.
+		const hail = pulse(hailing, 0, 0.3, 1.5)
+		const welcome = Math.max((1 - rowing) * (ease(t, 0, 0.4) - ease(t, 1.8, 2.38)), hail)
+		const beckon =
+			welcome * (pulse(t, 0.4, 0.66, 0.99) + pulse(t, 1, 1.27, 1.71)) +
+			hail * pulse(hailing, 0.35, 0.6, 0.95)
 		const peek = (1 - rowing) * pulse(t, 4.25, 4.56, 5.55)
 		coat.scale.y = 0.86 + 0.14 * lift + 0.04 * knock - 0.055 * listen + 0.013 * Math.sin(time * 2.6)
 		face.position.set(0.076 * listen, 0.74 * coat.scale.y + 0.075, -0.025)
@@ -135,6 +141,9 @@ export function createBarquero() {
 	return {
 		root,
 		update,
+		hail() {
+			hailing = 0
+		},
 		dispose() {
 			root.traverse((part) => part.geometry?.dispose())
 			for (const material of Object.values(materials)) material.dispose()

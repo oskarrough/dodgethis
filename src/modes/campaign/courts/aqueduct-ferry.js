@@ -25,6 +25,13 @@ export const ferryGap = [lane - 73.5, 1.25]
 // higher for every deed the ferry owes you. Heard faint across the islands when you earn it,
 // and again full at the quay as the water climbs past each mark.
 const peal = [659, 784, 988]
+// Coming home, the ferryman whistles up and down, the way he'd hail a friend on the quay.
+function whistle(pan) {
+	const spatial = { pan, gain: 1 }
+	blip({ freq: 1320, slideTo: 1760, dur: 0.22, gain: 0.05, spatial })
+	blip({ freq: 1760, slideTo: 1175, dur: 0.34, gain: 0.05, delay: 0.3, spatial })
+}
+
 function chime(marks, { gain, pan }) {
 	const spatial = { pan, gain: 1 }
 	noise({ spatial, from: 1500, to: 420, dur: 0.2, gain: 0.11 * gain, q: 2.2 })
@@ -286,6 +293,7 @@ export function createFerry(root, architecture, signal, progress, at) {
 	let owed = null
 	let voyage = null
 	let berth = home
+	let homecoming = false
 	function moor(x) {
 		const y = level === 1 ? quay : Math.max(bed + 0.61, pool.height + draught)
 		const z = lane + bend(x)
@@ -306,6 +314,7 @@ export function createFerry(root, architecture, signal, progress, at) {
 	}
 	function reset(point) {
 		voyage = null
+		homecoming = false
 		berth = level === 1 && point && Math.hypot(point.x - water, point.z - lane) < 14 ? water : home
 		fill()
 		moor(berth)
@@ -335,6 +344,12 @@ export function createFerry(root, architecture, signal, progress, at) {
 			return !!voyage
 		},
 		quiet: () => rush(),
+		// True once, on the step Barquero whistles for the Aqueduct quay.
+		hailed() {
+			const was = homecoming
+			homecoming = false
+			return was
+		},
 		invite(p) {
 			return aboard(p) && (berth === home ? 'Sail to Water' : 'Sail to the Aqueduct')
 		},
@@ -391,6 +406,13 @@ export function createFerry(root, architecture, signal, progress, at) {
 			const nearEnd = 1 - THREE.MathUtils.smoothstep(k, 0, 0.48)
 			p.x = deck.x + voyage.offset * nearEnd
 			p.z = deck.z + voyage.side * nearEnd
+			// Late enough that the quay fills the bow, early enough that the jar's answer lands before you do.
+			if (voyage.to === home && !voyage.hailed && voyage.age > 0.62 * T.ferry.voyage) {
+				voyage.hailed = true
+				barquero.hail()
+				whistle(towardQuay(p, distance))
+				homecoming = true
+			}
 			if (k === 1) {
 				berth = voyage.to
 				voyage = null

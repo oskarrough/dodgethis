@@ -830,6 +830,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		beckon.age += dt
 		if (beckon.seen === null) {
 			if (beckon.age > BECKON_POINT + 0.6 && inSight(beckon.start)) beckon.seen = 0
+			else if (beckon.age > (beckon.until ?? Infinity)) beckon = null
 			return
 		}
 		const was = beckon.seen
@@ -1017,6 +1018,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 		const p = sim.player
 		ferry.step(dt, p)
+		// Barquero whistles for the quay and the beaten Aqueduct jar answers with a hop, once it's in sight.
+		if (ferry.hailed() && !beckon) {
+			const aqueduct = starts.find((s) => s.island.level === 2)
+			if (aqueduct && cleared.has(aqueduct.island.name))
+				beckon = { start: aqueduct, age: BECKON_POINT + 0.6, seen: null, until: BECKON_POINT + 9 }
+		}
 		const beforeX = p.x,
 			beforeZ = p.z
 		let left = Math.min(dt, 1 / 30)
