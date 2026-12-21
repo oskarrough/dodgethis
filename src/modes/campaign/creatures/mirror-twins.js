@@ -16,8 +16,13 @@ import { GLAZES, faceted, firing } from './rosca.js'
 // once and stays very still. A moment later the one on your side narrows its eyes, and of course the
 // reflection narrows its eyes too.
 //
-// Hook: `const twins = mirrorTwins(scene, signal)`, then `twins(dt, player, camera)` each frame, with
-// `camera` null and `dt` 0 while the walk is paused. They stand on the posts' tops and take no part
+// Send a ball at the one on your side and it flattens itself just in time, stays down, puts its eyes
+// over the rim, looks both ways and only then gets up. The reflection does all of that a beat later,
+// with nothing coming. Send one at the reflection itself and it forgets whose turn it is and ducks at
+// once, which the one on your side finds suspicious.
+//
+// Hook: `const twins = mirrorTwins(scene, signal)`, then `twins(dt, player, camera, balls)` each frame,
+// after the balls have moved, with `camera` null and `dt` 0 while the walk is paused. They stand on the posts' tops and take no part
 // in collision or targeting.
 
 const POST_TOP = 0.62 // mirror-pair.js buildEmptyPedestal's stem
@@ -35,6 +40,10 @@ const GAZE = Math.cos(0.45) // how near the middle of your view the reflection m
 const REST_AGAIN = 7 // seconds before it dares again, however still you stand
 const SNAP = 0.07 // seconds to get back into its place
 const SUSPECT = [0.55, 1.6] // when the near one narrows its eyes after a cheat, and for how long
+const FLINCH = 0.09 // seconds before the ball arrives that it starts to go down
+const REACH = 0.45 // metres from a post's middle at which a ball would touch the figure
+const TOP = 1.45 // a ball's middle above this clears its head
+const COWER = 1.65 // seconds from the ball's passing until it is all the way up again
 
 const TAP = '/sfx/kept/loose.hit--impact-wood-light-001.ogg'
 const CLINK = '/sfx/kept/ball-hit--impact-glass-heavy-003.ogg'
@@ -53,6 +62,7 @@ const POSE = {
 	lean: 0,
 	hop: 0,
 	squash: 0,
+	tuck: 0,
 	blink: 1,
 	wink: 1,
 	armL: 0,
@@ -70,6 +80,60 @@ function blend(a, b, k) {
 	for (const key in POSE)
 		out[key] = key === 'body' ? lerpAngle(a.body, b.body, k) : a[key] + (b[key] - a[key]) * k
 	return out
+}
+
+// How far down a figure should be for the balls in flight: 0 for none coming, 1 while one passes.
+function threat(post, balls) {
+	let most = 0
+	for (const ball of balls) {
+		const speed = Math.hypot(ball.vx, ball.vz)
+		if (ball.gone || ball.owner === 'held' || speed < 1.5) continue
+		const dx = post.x - ball.x
+		const dz = post.z - ball.z
+		const along = (dx * ball.vx + dz * ball.vz) / speed
+		const miss = (dx * ball.vz - dz * ball.vx) / speed
+		if (Math.abs(miss) > REACH) continue
+		const half = Math.sqrt(REACH * REACH - miss * miss)
+		const arrives = (along - half) / speed
+		if (along < -half || arrives > FLINCH) continue
+		const u = Math.max(0, along) / speed
+		const g = ball.bounced ? T.ballGravity : (ball.gravity ?? T.ballGravity)
+		const y = ball.y + ball.vy * u - 0.5 * g * u * u
+		if (y > POST_TOP && y < TOP) most = Math.max(most, ease((FLINCH - arrives) / (FLINCH - 0.015)))
+	}
+	return most
+}
+
+// The body stays flat until the head has come up as far as the eyes and looked both ways.
+const crouch = ({ peak, age }) => peak * (1 - ease((age - 1.15) / (COWER - 1.15)))
+
+function frighten(fright, post, balls, dt) {
+	const now = threat(post, balls)
+	if (now > 0) {
+		fright.peak = Math.max(now, crouch(fright))
+		fright.age = 0
+	} else fright.age += dt
+}
+
+function duck(p, fright) {
+	const { peak, age } = fright
+	const low = crouch(fright)
+	if (!low) return p
+	const head = peak * (1 - 0.55 * ease((age - 0.42) / 0.14) - 0.45 * ease((age - 1.1) / 0.35))
+	const look = ease((age - 0.6) / 0.12) - 2 * ease((age - 0.85) / 0.12) + ease((age - 1.1) / 0.15)
+	const up = 1 - low
+	p.head = p.head * up + look * 0.9 * peak
+	p.nod *= up
+	p.tilt *= up
+	p.lean *= up
+	p.hop *= up
+	p.squash = Math.max(p.squash, 0.56 * low)
+	p.tuck = Math.max(p.tuck, 0.12 * head)
+	// Flippers flat out along the post, never up where the ball is.
+	p.armL += (1.4 - p.armL) * low
+	p.armR += (1.4 - p.armR) * low
+	p.brow -= (p.brow + 0.8) * low
+	return p
 }
 
 function buildTwin(scene, owned, at) {
@@ -190,6 +254,7 @@ function buildTwin(scene, owned, at) {
 		body.position.y = p.hop
 		body.rotation.x = p.lean
 		body.scale.set(1 + p.squash * 0.5, 1 - p.squash, 1 + p.squash * 0.5)
+		head.position.y = 0.185 - p.tuck
 		head.rotation.set(p.nod, p.head, p.tilt, 'YXZ')
 		eyes[0].scale.y = p.blink * p.wink
 		eyes[1].scale.y = p.blink
@@ -221,6 +286,7 @@ export function mirrorTwins(scene, signal) {
 	let lastCheat = { ...POSE }
 	let since = 99 // seconds since the last cheat ended
 	let landed = 0
+	const frights = { west: { peak: 0, age: 99 }, east: { peak: 0, age: 99 } }
 	const last = new THREE.Vector3()
 	const heard = { gain: 0, pan: 0 }
 	const forward = new THREE.Vector3()
@@ -362,7 +428,7 @@ export function mirrorTwins(scene, signal) {
 		heard.pan = (0.8 * (dx * right.x + dz * right.z)) / Math.max(d, 1)
 	}
 
-	function step(dt, player, camera) {
+	function step(dt, player, camera, balls) {
 		t += dt
 		since += dt
 		const here = onMirrors(player)
@@ -381,9 +447,13 @@ export function mirrorTwins(scene, signal) {
 			player,
 			here && Math.hypot(player.x - POSTS[side].x, player.z - POSTS[side].z) < NOTICE,
 		)
-		history.push({ t, p: near })
+		for (const name in POSTS) frighten(frights[name], POSTS[name], balls, dt)
+		const farFright = frights[side === 'west' ? 'east' : 'west']
+		history.push({ t, p: duck(near, frights[side]) })
 		const far = copied()
 		const farPost = POSTS[side === 'west' ? 'east' : 'west']
+		// No cheating until both of them are up again.
+		const scared = Math.min(frights[side].age, farFright.age) < COWER + LAG
 
 		// Are you standing still and looking across at it?
 		let looking = false
@@ -395,7 +465,7 @@ export function mirrorTwins(scene, signal) {
 		const moved = here ? Math.hypot(player.x - last.x, player.y - last.y, player.z - last.z) : 1
 		last.set(player?.x ?? 0, player?.y ?? 0, player?.z ?? 0)
 		const resting = here && moved < 0.6 * dt + 0.002
-		still = resting && looking ? still + dt : 0
+		still = resting && looking && !scared ? still + dt : 0
 		calm += dt
 
 		let farPose = far
@@ -403,7 +473,7 @@ export function mirrorTwins(scene, signal) {
 			act.age += dt
 			const { pose, done } = cheat(far, player)
 			farPose = lastCheat = pose
-			if (done || !resting || !looking) {
+			if (done || !resting || !looking || scared) {
 				// Back in its place before you can be sure, and a little stiff about it.
 				act = null
 				caught = 0
@@ -425,8 +495,9 @@ export function mirrorTwins(scene, signal) {
 				...farPose,
 				lean: farPose.lean + Math.sin(since * 30) * 0.05 * Math.exp(-since * 9),
 			}
+		if (farFright.age === 0) since = 0
 		show[side](near)
-		show[side === 'west' ? 'east' : 'west'](farPose)
+		show[side === 'west' ? 'east' : 'west'](duck(farPose, farFright))
 	}
 
 	signal.addEventListener(
@@ -438,10 +509,10 @@ export function mirrorTwins(scene, signal) {
 		{ once: true },
 	)
 
-	const update = (dt, player, camera) => {
+	const update = (dt, player, camera, balls = []) => {
 		if (!dt) return
 		listen(camera)
-		step(Math.min(dt, 1 / 20), player, camera)
+		step(Math.min(dt, 1 / 20), player, camera, balls)
 	}
 	update(1 / 60, null, null)
 	return update

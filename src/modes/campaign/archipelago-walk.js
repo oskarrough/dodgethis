@@ -1270,7 +1270,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (active && !flying && !closeEditor) toll(camera, dt, !!sim.deviceState().targets[bellTarget])
 		bell(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		rosca(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
-		twins(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
+		twins(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null, sim.balls)
 		chair(
 			active && !flying && !closeEditor ? dt : 0,
 			sim.player,
