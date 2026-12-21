@@ -30,6 +30,7 @@ import { chairSpots } from './courts/chair-terrace.js'
 import { statueRoom } from './courts/statue-room.js'
 import { sluiceCage } from './courts/upper-courts.js'
 import { createGnomonDial } from './courts/gnomon-hint.js'
+import { createMoonflowers } from './courts/moonflowers.js'
 import { createSlowSun } from './courts/slow-sun.js'
 import { places } from './courts/regions.js'
 import { clayPalette } from './courts/light.js'
@@ -359,6 +360,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const altamesa = archipelago.islands.find((island) => island.name === 'altamesa')
 	const slowSun = createSlowSun(altamesa.print.pin, places.hollow)
 	const dial = createGnomonDial(places.gnomon, slowSun)
+	const dialStone = view.root
+		.getObjectByName(altamesa.name)
+		.children.find((m) => m.material?.uniforms?.pin)
+	const moonflowers = createMoonflowers(places.gnomon, dialStone.material.uniforms, slowSun)
+	walk.add(moonflowers.group)
 	const water = aqueductSounds(archipelago, run.signal)
 	const currents = createAqueductCurrent(archipelago, T.ballRadius)
 	const toll = bellCall(archipelago.islands.find((island) => island.level === 2).offset)
@@ -412,6 +418,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (document.pointerLockElement === canvas) document.exitPointerLock()
 			play.dispose()
 			statue.dispose()
+			moonflowers.dispose()
 			for (const { figure } of starts) figure.dispose()
 			walk.removeFromParent()
 			portals.dispose()
@@ -1257,6 +1264,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			view.skyAt(camera.eye)
 		}
 
+		if (active) moonflowers.draw(camera.eye, dt)
 		play.hand.rig.visible = active && !flying && camera.showHand
 		if (play.hand.rig.visible) {
 			// Only the drawing lets go. A loose ball returning during the nod stays out of sight.
