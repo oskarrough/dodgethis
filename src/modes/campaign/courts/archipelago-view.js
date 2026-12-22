@@ -18,6 +18,7 @@ import { addDrainWater, drainDoorIndex } from './aqueduct-drain.js'
 import { addAqueductWater } from './aqueduct-water.js'
 import { addCrownLamp, heltborgCrown } from './heltborg-crown.js'
 import { addCrownSwifts } from './crown-swifts.js'
+import { bathsPool, stillWater } from './still-water.js'
 import { addMirrorGlass } from './mirror-glass.js'
 import { addLitWindow } from './lit-window.js'
 import { towerRoom } from './aqueduct-tower.js'
@@ -90,7 +91,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 	const curvedShade = own(makeStyleMaterial('courtShade'))
 	const flatShade = own(makeStyleMaterial('courtShade', { flat: true }))
 
-	let drain, room, swifts
+	let drain, room, basin, swifts
 	const stone = new Map()
 	for (const island of archipelago.islands) {
 		const group = new THREE.Group()
@@ -130,6 +131,13 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 			stone.get(island).push(pocket)
 			clearers.push(dispose)
 		}
+		// The Baths' water hides for the Challenge too: the fish fight on dry paving.
+		if (island.level === 5) {
+			basin = stillWater(coat.uniforms, time, bathsPool, island.offset.y, island.offset)
+			group.add(basin.mesh)
+			stone.get(island).push(basin.mesh)
+			clearers.push(basin.dispose)
+		}
 		if (island.level === 2) {
 			clearers.push(addAqueductWater(group, coat.uniforms, time))
 			const lit = addLitWindow(group, time)
@@ -144,6 +152,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 	return {
 		root,
 		drawDrain: drain.draw,
+		basin,
 		// The round brings its own unbroken kerbs and uses the numbered level's coordinates.
 		// Draw back the spans it no longer walks on. The stream and sky stay in place.
 		focus(island) {

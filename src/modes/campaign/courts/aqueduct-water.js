@@ -197,6 +197,32 @@ function makeBuffer({ positions, normals, uvs, kinds, falls, indices }) {
 	return g
 }
 
+// The enamel every still or running surface shares, and the sun print that lights it.
+// Wants the `plate`, `frame` and `sun` uniforms.
+export const WATER_GLAZE = /* glsl */ `
+	const vec3 shallowSun = vec3(0.39, 0.72, 0.70);
+	const vec3 deepSun = vec3(0.20, 0.50, 0.53);
+	const vec3 shadeCol = vec3(0.20, 0.33, 0.45);
+	const vec3 ink = vec3(0.11, 0.17, 0.27);
+
+	float sunExposure(vec3 point) {
+		vec2 uv = (point.xz - sun.xz * point.y - frame.xy) / frame.z;
+		if (any(greaterThan(abs(uv - 0.5), vec2(0.5)))) return 1.0;
+		vec2 xy = uv * frame.w - 0.5;
+		vec2 cell = (floor(xy) + 0.5) / frame.w;
+		vec2 d = vec2(1.0 / frame.w, 0.0);
+		vec4 h = vec4(
+			texture2D(plate, cell).r,
+			texture2D(plate, cell + d.xy).r,
+			texture2D(plate, cell + d.yx).r,
+			texture2D(plate, cell + d.xx).r
+		);
+		vec4 lit = step(h, vec4(point.y + 0.05));
+		vec2 f = fract(xy);
+		vec4 w = vec4(1.0 - f.x, f.x, 1.0 - f.x, f.x) * vec4(1.0 - f.y, 1.0 - f.y, f.y, f.y);
+		return dot(lit, w);
+	}`
+
 // The two glazes are shared by all the strips and spills on a stretch of water.
 export function aqueductFlow(root, light, time, own) {
 	const surfMat = own(
@@ -232,23 +258,7 @@ export function aqueductFlow(root, light, time, own) {
 				varying vec3 vLocal, vWorld;
 				varying vec2 vUv, vKind;
 
-				float sunExposure(vec3 point) {
-					vec2 uv = (point.xz - sun.xz * point.y - frame.xy) / frame.z;
-					if (any(greaterThan(abs(uv - 0.5), vec2(0.5)))) return 1.0;
-					vec2 xy = uv * frame.w - 0.5;
-					vec2 cell = (floor(xy) + 0.5) / frame.w;
-					vec2 d = vec2(1.0 / frame.w, 0.0);
-					vec4 h = vec4(
-						texture2D(plate, cell).r,
-						texture2D(plate, cell + d.xy).r,
-						texture2D(plate, cell + d.yx).r,
-						texture2D(plate, cell + d.xx).r
-					);
-					vec4 lit = step(h, vec4(point.y + 0.05));
-					vec2 f = fract(xy);
-					vec4 w = vec4(1.0 - f.x, f.x, 1.0 - f.x, f.x) * vec4(1.0 - f.y, 1.0 - f.y, f.y, f.y);
-					return dot(lit, w);
-				}
+				${WATER_GLAZE}
 
 				void main() {
 					float u = vUv.x;
@@ -277,11 +287,7 @@ export function aqueductFlow(root, light, time, own) {
 					float tile = 1.0 - smoothstep(0.015, 0.055, abs(fract(dist * 0.64) - 0.5));
 
 					// Palette: richer glazed celadon-teal in sun, cool jade-lilac in gate shadow, navy ink banks.
-					vec3 shallowSun = vec3(0.39, 0.72, 0.70);
-					vec3 deepSun = vec3(0.20, 0.50, 0.53);
-					vec3 shadeCol = vec3(0.20, 0.33, 0.45);
 					vec3 foamCol = mix(vec3(0.82, 0.89, 0.95), vec3(1.0, 0.98, 0.92), direct);
-					vec3 ink = vec3(0.11, 0.17, 0.27);
 
 					float edgeDepth = 1.0 - smoothstep(0.02, 0.26, bankDist);
 					vec3 base = mix(shallowSun, deepSun, edgeDepth * 0.78 + (1.0 - n1) * 0.18);

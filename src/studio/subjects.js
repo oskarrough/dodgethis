@@ -15,6 +15,10 @@ import { snapperPose } from '../modes/campaign/creatures/snapper.js'
 import { snapperFigure } from '../modes/campaign/creatures/snapper-figure.js'
 import { createHeron, heronPose } from '../modes/campaign/creatures/heron.js'
 import { heronFigure } from '../modes/campaign/creatures/heron-figure.js'
+import { heronAtWater } from '../modes/campaign/creatures/vain-heron.js'
+import { bathsPool, stillWater } from '../modes/campaign/courts/still-water.js'
+import { clayPalette } from '../modes/campaign/courts/light.js'
+import { makeStyleMaterial } from '../core/stylepass.js'
 import { createReplaySalvia } from '../modes/campaign/replay/salvia.js'
 
 // Studio's sitters. Each one is a real game figure driven by its real pose function at
@@ -193,31 +197,90 @@ function snapper() {
 	}
 }
 
+// The Baths' own water on a slab of paving, with the heron at the origin as he stands in it.
+function heronBasin() {
+	const root = new THREE.Group()
+	const time = { value: 0 }
+	const plate = new THREE.DataTexture(
+		new Float32Array([-40]), // no stone overhead: the sun reaches all of it
+		1,
+		1,
+		THREE.RedFormat,
+		THREE.FloatType,
+	)
+	plate.needsUpdate = true
+	const light = {
+		plate: { value: plate },
+		frame: { value: new THREE.Vector4(-50, -50, 100, 1) },
+		sun: { value: new THREE.Vector3(...clayPalette.light.dir) },
+	}
+	const { halfX, halfZ } = bathsPool
+	const z = 0.9 // he stands towards the back of it
+	const pool = stillWater(light, time, { x: 0, z, halfX, halfZ }, 0, root.position)
+	const paving = new THREE.Mesh(
+		new THREE.BoxGeometry(2 * halfX + 0.5, 0.1, 2 * halfZ + 0.5),
+		makeStyleMaterial('sand', { flat: true }),
+	)
+	paving.position.set(0, -0.032, z)
+	const bird = heronAtWater(pool)
+	root.add(paving, pool.mesh, bird.root)
+	return {
+		root,
+		draw(t) {
+			time.value = t
+			bird.draw(t)
+		},
+		dispose() {
+			bird.dispose()
+			pool.dispose()
+			plate.dispose()
+			paving.geometry.dispose()
+			paving.material.dispose()
+			root.removeFromParent()
+		},
+	}
+}
+
 function heron() {
 	const pace = (1.2 * Math.PI) / 1.05
 	const strikeAt = lead
+	const movements = [
+		clip('stalk', 'Stalk', 2.6),
+		clip('strike', 'Strike', strikeAt + 0.84 + 1.65 + 0.48 + 0.4, [
+			{ t: strikeAt + 0.84, kind: 'pin' },
+		]),
+		clip('fall', 'Fall', lead + 1.6, [{ t: lead, kind: 'crack' }]),
+	]
 	return {
 		id: 'heron',
 		group: 'campaign',
-		actions: [
-			clip('stalk', 'Stalk', 2.6),
-			clip('strike', 'Strike', strikeAt + 0.84 + 1.65 + 0.48 + 0.4, [
-				{ t: strikeAt + 0.84, kind: 'pin' },
-			]),
-			clip('fall', 'Fall', lead + 1.6, [{ t: lead, kind: 'crack' }]),
-		],
+		// The basin is wider than any of his movements, and must not push the camera back from them.
+		frameActions: movements,
+		actions: [...movements, clip('admire', 'Admire', 6)],
 		build(holder) {
 			const figure = heronFigure(0)
 			holder.add(figure.root)
 			const bird = createHeron(0, 0, 0)
+			let basin
 			return {
 				draw(t, action) {
+					const admiring = action === 'admire'
+					figure.root.visible = !admiring
+					if (admiring) {
+						basin ??= heronBasin()
+						holder.add(basin.root)
+						return basin.draw(t)
+					}
+					basin?.root.removeFromParent()
 					bird.stride = action === 'stalk' ? t * pace : 0
 					bird.attackAt = action === 'strike' ? strikeAt : null
 					bird.downAt = action === 'fall' && t >= lead ? lead : null
 					figure.draw(heronPose(bird, t), t)
 				},
-				dispose: () => figure.dispose(),
+				dispose() {
+					basin?.dispose()
+					figure.dispose()
+				},
 			}
 		},
 	}

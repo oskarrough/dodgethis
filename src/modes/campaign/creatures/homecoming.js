@@ -3,6 +3,7 @@ import { playSample } from '../../../core/audio.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
 import T from '../tune.js'
 import { doorSnapper } from './door-snapper.js'
+import { vainHeron } from './vain-heron.js'
 
 // A creature you have beaten does not stay in its ring. Once you are looking elsewhere it moves into
 // Potter's Yard, lays down a rug and takes up a habit. The first to arrive is the Yard's own jar,
@@ -20,10 +21,20 @@ import { doorSnapper } from './door-snapper.js'
 // A later arrival is one more entry here: the win that brings it (its level, whose figure it is),
 // where it settles (world x and z, and the way it faces alone), and what it does there. One with
 // `lodger` instead of `habit` is another of that level's cast: its ring keeps the figure you challenge,
-// and the lodger brings its own.
+// and the lodger brings its own. A lodger may settle outside the Yard: `on` is the level whose floor it
+// stands on, and `bulk` the sphere that must be out of sight before it appears.
 const ARRIVALS = [
 	{ level: 1, home: { x: 2.4, z: 108.8 }, rest: -1.9, habit: gulp },
 	{ level: 4, home: { x: -5.25, z: 104.6 }, rest: Math.PI / 2, lodger: doorSnapper },
+	{
+		level: 11,
+		on: 5,
+		// Side-on to both ways round the lip, with the bill reaching towards it.
+		home: { x: -45.6, z: 26.25 },
+		rest: 0,
+		bulk: { radius: 3, up: 1 },
+		lodger: vainHeron,
+	},
 ]
 
 const UNSEEN = 7 // metres: never move nearer than this, seen or not
@@ -65,13 +76,19 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 		return rug
 	}
 
-	const ground = starts.find((s) => s.island.level === 1).ground
-	const guests = ARRIVALS.filter((a) => !a.lodger || yard.kiln).map((arrival) => {
-		const { level, home, rest, habit, lodger } = arrival
+	const groundOf = (level) => starts.find((s) => s.island.level === level).ground
+	const guests = ARRIVALS.filter((a) => a.lodger !== doorSnapper || yard.kiln).map((arrival) => {
+		const { level, on = 1, home, rest, bulk, habit, lodger } = arrival
 		const start = starts.find((s) => s.island.level === level)
 		if (lodger) {
-			const bed = new THREE.Vector3(home.x, ground, home.z)
-			return { start, home: bed, moved: false, lodger: lodger(scene, bed, rest, yard, signal) }
+			const bed = new THREE.Vector3(home.x, groundOf(on), home.z)
+			return {
+				start,
+				home: bed,
+				bulk,
+				moved: false,
+				lodger: lodger(scene, bed, rest, yard, signal),
+			}
 		}
 		const ring = start.at.clone()
 		const guest = {
@@ -109,10 +126,11 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 
 	const frustum = new THREE.Frustum()
 	const matrix = new THREE.Matrix4()
-	const sphere = new THREE.Sphere(new THREE.Vector3(), 1.6)
-	function unseen(point, player) {
+	const sphere = new THREE.Sphere()
+	function unseen(point, player, { radius, up } = { radius: 1.6, up: 0.8 }) {
 		if (Math.hypot(point.x - player.x, point.z - player.z) < UNSEEN) return false
-		sphere.center.set(point.x, point.y + 0.8, point.z)
+		sphere.radius = radius
+		sphere.center.set(point.x, point.y + up, point.z)
 		return !frustum.intersectsSphere(sphere)
 	}
 
@@ -132,10 +150,10 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 			matrix.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse),
 		)
 		for (const guest of guests) {
-			const { start, ring, home, lodger } = guest
+			const { start, ring, home, bulk, lodger } = guest
 			if (lodger) {
 				if (guest.moved) lodger.step(step, sim)
-				else if (cleared.has(start.island.name) && unseen(home, sim.player)) move(guest)
+				else if (cleared.has(start.island.name) && unseen(home, sim.player, bulk)) move(guest)
 				continue
 			}
 			if (!guest.moved) {

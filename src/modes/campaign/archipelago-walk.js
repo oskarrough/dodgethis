@@ -1660,6 +1660,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	}
 
 	const homecoming = homecomings(walk, starts, cleared, run.signal, {
+		pool: view.basin,
 		kiln: crackedKiln,
 		stonework: architecture.stonework,
 		solid: sleeper,

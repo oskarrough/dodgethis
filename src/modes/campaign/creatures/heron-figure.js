@@ -6,6 +6,8 @@ import { featherAt } from './blow.js'
 import { glowMaterial } from '../../../core/marks.js'
 
 const sides = [-1, 1]
+const upright = new THREE.Vector3(0, 1, 0)
+const swivel = new THREE.Quaternion()
 const { sin, cos, PI } = Math
 const { smoothstep: ease, lerp } = THREE.MathUtils
 
@@ -50,7 +52,7 @@ function throat(add, ivory) {
 		front = p.clone(),
 		n = p.clone()
 	const right = new THREE.Vector3(1, 0, 0)
-	return (body, head, coil, lunge, shiver) => {
+	return (body, head, coil, lunge, shiver, arch) => {
 		const [chest, crop, bend, nape, crown] = knots
 		chest.copy(body).addScaledVector(right, 0.06)
 		chest.z += 0.28
@@ -63,7 +65,7 @@ function throat(add, ivory) {
 		// at full reach, like a bamboo rod flexing after the point has stopped.
 		for (let i = 1; i < 4; i++) {
 			p.lerpVectors(chest, crown, i / 4)
-			p.y += sin((PI * i) / 4) * (0.16 + shiver)
+			p.y += sin((PI * i) / 4) * (0.16 + shiver + arch)
 			knots[i].lerp(p, lunge)
 		}
 		for (let i = 0; i <= rings; i++) {
@@ -387,7 +389,7 @@ export function heronFigure(index = 0) {
 			}
 			// Every feather on end while she looks you over.
 			torso.scale.setScalar(1 + 0.13 * pride)
-			stretch(body, head, coil, lunge, 0.11 * jolt)
+			stretch(body, head, coil, lunge, 0.11 * jolt, pose.arch ?? 0)
 			skull.position.copy(head)
 			bill.position.copy(head)
 			const dx = tip.x - head.x,
@@ -403,6 +405,13 @@ export function heronFigure(index = 0) {
 			)
 			skull.rotation.x += 0.55 * whipped - 0.16 * pride
 			skull.rotation.z += (affront?.back.x ?? 0) * 0.5 * whipped + 0.2 * pride
+			// Turn the whole head on the end of the neck, bill and all, and cock it over.
+			const { turn = 0, cock = 0 } = pose
+			if (cock) skull.rotation.z += cock
+			if (turn) {
+				skull.quaternion.premultiply(swivel.setFromAxisAngle(upright, turn))
+				bill.quaternion.premultiply(swivel)
+			}
 			const blink = ease(sin(t * 2.21 + phase), 0.992, 1) * (1 - coil)
 			for (const [i, s] of sides.entries()) {
 				const { plume, lid, pupil } = eyes[i]
