@@ -123,7 +123,7 @@ export default {
 	bounce: 0.45,
 	linger: 2.2, // seconds a spent ball rolls before it is gone
 	jarRadius: 1.15, // generous belly contact
-	spout: { x: 0.44, y: 2.08, z: 0.75, radius: 0.22 }, // Botijo's forward lip in local space
+	spout: { x: 0.44, y: 2.08, z: 0.75, radius: 0.22, tilt: [0.9, 0, -0.35] }, // Botijo's forward lip in local space, and its lean in radians
 	rimHold: 0.065, // real seconds on a clean mouth hit
 	// After the end
 	beat: 1.1, // real seconds of slow motion before the replay

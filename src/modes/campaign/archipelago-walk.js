@@ -25,6 +25,7 @@ import { stoneFollower } from './creatures/stone-follower.js'
 import { roscaFigure } from './creatures/rosca.js'
 import { softPot } from './creatures/soft-pot.js'
 import { sleeperSolid } from './creatures/door-snapper.js'
+import { sundialStone } from './creatures/sundial-botijo.js'
 import { homecomings } from './creatures/homecoming.js'
 import { mirrorTwins } from './creatures/mirror-twins.js'
 import { chairFigure } from './creatures/chair.js'
@@ -406,6 +407,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	if (kilnOpen && memory?.softClay?.fired === true) pot?.fire(aqueductOffset)
 	const sleeper = sleeperSolid()
 	architecture.stonework.push(sleeper)
+	const sundial = sundialStone()
+	architecture.stonework.push(sundial)
 	const kilnBricks = view.root.getObjectByName('kiln-bricks')
 	if (kilnOpen && crackedKiln) {
 		for (const o of crackedKiln.bricks) o.x = 1e6
@@ -1664,6 +1667,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		kiln: crackedKiln,
 		stonework: architecture.stonework,
 		solid: sleeper,
+		slowSun,
+		sundialStone: sundial,
 		floor: architecture.floor,
 		navigation: mesa.navigation,
 		cue: (kind, at) => sounds.play({ kind, x: at.x, z: at.z }, sim.player, at),

@@ -424,9 +424,9 @@ export function jarFigure(id) {
 	}
 	if (botijo) {
 		// Roll the pale lip back into a hollow throat at the original aim point.
-		const { x, y, z, radius: r } = T.spout
+		const { x, y, z, radius: r, tilt } = T.spout
 		const frame = new THREE.Matrix4()
-			.makeRotationFromEuler(new THREE.Euler(0.9, 0, -0.35))
+			.makeRotationFromEuler(new THREE.Euler(...tilt))
 			.setPosition(x, y, z)
 		const sides = pullSpout(front.geometry, body, frame)
 		const turn = (points) =>

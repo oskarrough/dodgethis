@@ -21,6 +21,7 @@ import {
 	studioFling,
 	studioVisits,
 } from '../modes/campaign/creatures/vain-heron.js'
+import { studioSundial } from '../modes/campaign/creatures/sundial-botijo.js'
 import { bathsPool, stillWater } from '../modes/campaign/courts/still-water.js'
 import { clayPalette } from '../modes/campaign/courts/light.js'
 import { makeStyleMaterial } from '../core/stylepass.js'
@@ -79,25 +80,63 @@ const exchanges = (() => {
 	]
 })()
 
+// A plain dial like the one in Altamesa's hollow, with a shadow you can turn, and your ball.
+function smallDial({ at, half, top }) {
+	const root = new THREE.Group()
+	const owned = []
+	function part(geometry, role, x, y, z, parent = root) {
+		const material = makeStyleMaterial(role, { flat: true })
+		const mesh = new THREE.Mesh(geometry, material)
+		mesh.position.set(x, y, z)
+		owned.push(geometry, material)
+		parent.add(mesh)
+		return mesh
+	}
+	const paved = 1.66
+	const floor = part(new THREE.CylinderGeometry(paved, paved, 0.02, 48), 'sand', at.x, 0.01, at.z)
+	part(new THREE.BoxGeometry(2 * half, top, 2 * half), 'scenery', at.x, top / 2, at.z)
+	const shadow = new THREE.Group()
+	floor.add(shadow)
+	part(new THREE.BoxGeometry(2 * half, 0.012, paved), 'ink', 0, 0.014, paved / 2, shadow)
+	const ball = part(new THREE.IcosahedronGeometry(T.ballRadius, 2), 'ammo', 0, 0, 0)
+	return {
+		root,
+		show(scene) {
+			shadow.rotation.y = scene.shadow
+			ball.visible = !!scene.ball
+			if (scene.ball) ball.position.copy(scene.ball)
+		},
+		dispose() {
+			for (const thing of owned) thing.dispose()
+			root.removeFromParent()
+		},
+	}
+}
+
 function jar(id) {
 	const spec = T.shooters.find((j) => j.id === id)
 	const { lift, time, rest } = spec.step
 	const spitAt = lead + T.windup
 	const hop = rest + time
+	const movements = [
+		clip('spit', 'Spit', spitAt + 1, [{ t: spitAt, kind: 'spit' }]),
+		clip('hop', 'Hop', lead + hop * 2, [
+			{ t: lead + hop, kind: 'arrive' },
+			{ t: lead + hop * 2, kind: 'arrive' },
+		]),
+		clip('break', 'Break', lead + 0.9, [{ t: lead, kind: 'shatter' }]),
+		...(id === 'tinaja' ? exchanges.map((e) => e.clip) : []),
+	]
+	const { end, markers } = studioSundial
 	return {
 		id,
 		group: 'campaign',
-		actions: [
-			clip('spit', 'Spit', spitAt + 1, [{ t: spitAt, kind: 'spit' }]),
-			clip('hop', 'Hop', lead + hop * 2, [
-				{ t: lead + hop, kind: 'arrive' },
-				{ t: lead + hop * 2, kind: 'arrive' },
-			]),
-			clip('break', 'Break', lead + 0.9, [{ t: lead, kind: 'shatter' }]),
-			...(id === 'tinaja' ? exchanges.map((e) => e.clip) : []),
-		],
+		// The dial must not push the camera back from his other movements.
+		frameActions: movements,
+		actions: id === 'botijo' ? [...movements, clip('sundial', 'Sundial', end, markers)] : movements,
 		build(holder) {
 			const figure = jarFigure(id)
+			let dial
 			const body = new THREE.Group()
 			body.scale.setScalar(spec.scale)
 			body.add(figure.root)
@@ -105,6 +144,18 @@ function jar(id) {
 			return {
 				draw(t, action) {
 					figure.fracture.visible = action === 'break' && t >= lead
+					// The sundial's own pose has his scale and height in it.
+					body.scale.setScalar(action === 'sundial' ? 1 : spec.scale)
+					if (action === 'sundial') {
+						dial ??= smallDial(studioSundial)
+						holder.add(dial.root)
+						figure.crack(0)
+						body.position.y = 0
+						return dial.show(studioSundial.draw(figure.root, t))
+					}
+					dial?.root.removeFromParent()
+					figure.root.rotation.y = 0
+					figure.root.position.y = 0
 					if (action === 'break') {
 						const broke = clamp01((t - lead) * 5)
 						figure.root.rotation.x = 0
@@ -137,6 +188,7 @@ function jar(id) {
 					body.position.y = y
 				},
 				dispose() {
+					dial?.dispose()
 					figure.dispose()
 					body.removeFromParent()
 				},

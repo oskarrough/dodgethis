@@ -1,8 +1,9 @@
 import * as THREE from 'three'
-import { playSample } from '../../../core/audio.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
 import T from '../tune.js'
 import { doorSnapper } from './door-snapper.js'
+import { GULP, SPIT, jarVoice } from './jar-voice.js'
+import { sundialBotijo, sundialSpot } from './sundial-botijo.js'
 import { heronSpot, vainHeron } from './vain-heron.js'
 
 // A creature you have beaten does not stay in its ring. Once you are looking elsewhere it moves into
@@ -22,9 +23,10 @@ import { heronSpot, vainHeron } from './vain-heron.js'
 // where it settles (world x and z, and the way it faces alone), and what it does there. One with
 // `lodger` instead of `habit` is another of that level's cast: its ring keeps the figure you challenge,
 // and the lodger brings its own. A lodger may settle outside the Yard: `on` is the level whose floor it
-// stands on, and `bulk` the sphere that must be out of sight before it appears.
+// stands on, or `home` has a height `y` of its own, and `bulk` the sphere that must be out of sight before it appears.
 const ARRIVALS = [
 	{ level: 1, home: { x: 2.4, z: 108.8 }, rest: -1.9, habit: gulp },
+	{ level: 2, home: sundialSpot, lodger: sundialBotijo }, // the shadow has the way he faces
 	{ level: 4, home: { x: -5.25, z: 104.6 }, rest: Math.PI / 2, lodger: doorSnapper },
 	{
 		level: 11,
@@ -79,7 +81,7 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 		const { level, on = 1, home, rest, bulk, habit, lodger } = arrival
 		const start = starts.find((s) => s.island.level === level)
 		if (lodger) {
-			const bed = new THREE.Vector3(home.x, groundOf(on), home.z)
+			const bed = new THREE.Vector3(home.x, home.y ?? groundOf(on), home.z)
 			return {
 				start,
 				home: bed,
@@ -193,8 +195,6 @@ const CHEW = 0.9 // seconds before the ball comes back
 const FAKE = 0.55 // and how much longer when it pretends first
 const NEAR = 11 // metres: it watches you this close
 
-const GULP = '/sfx/kept/loose.hit--impact-wood-medium-001.ogg'
-const SPIT = '/sfx/kept/camp--popup-popup-002.ogg'
 const HIC = '/sfx/kept/tap--tick-005.ogg'
 const GLEE = '/sfx/kept/ball-hit--impact-glass-heavy-003.ogg'
 
@@ -217,19 +217,7 @@ function gulp(guest) {
 	let glad = -9
 	let sulk = -9
 
-	function sound(url, player, gain, rate) {
-		const dx = start.at.x - player.x
-		const dz = start.at.z - player.z
-		const d = Math.hypot(dx, dz)
-		const right = dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)
-		const pan = THREE.MathUtils.clamp((1.15 * right) / Math.max(d, 1), -0.9, 0.9)
-		if (d < 24)
-			playSample(url, {
-				rate,
-				rateJitter: 0.04,
-				spatial: { gain: gain / (1 + (d / 6) ** 2), pan },
-			})
-	}
+	const sound = (url, player, gain, rate) => jarVoice(url, start.at, player, gain, rate)
 
 	// Did the ball's last stride pass through the jar?
 	function fed(ball, dt) {
