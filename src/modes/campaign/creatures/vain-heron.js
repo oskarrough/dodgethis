@@ -1,6 +1,8 @@
 import * as THREE from 'three'
+import { noise } from '../../../core/audio.js'
 import { glowMaterial } from '../../../core/marks.js'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
+import { earshot } from '../courts/aqueduct-earshot.js'
 import { bathsBell, bathsPool, reflectIn } from '../courts/still-water.js'
 import { target } from '../devices.js'
 import T from '../tune.js'
@@ -328,6 +330,8 @@ export function heronAtWater(pool) {
 				stand: moved ? plan.to : plan.from,
 				free: atLeisure(plan, age),
 				next: moved ? visit + 1 : visit,
+				// When his bill meets the water on this visit, and where.
+				strike: { t: began + plan.hit, at: inPool(plan.from, 0, plan.reach) },
 			}
 			show(place, pose, t, rings, age)
 			return { mode: modeAt(plan, age), ...place }
@@ -435,6 +439,20 @@ const bellRoom = target.r + T.ballRadius
 const lip = {
 	west: bathsPool.lip.x - bathsPool.lip.halfX - heronSpot.x,
 	z: bathsPool.lip.z + bathsPool.lip.halfZ - heronSpot.z,
+}
+
+const slapReach = 21 // metres; it falls silent at twice this
+
+// His bill on the water. It lies barely two fingers deep over the stone, so it slaps and is gone.
+function slap(at, player) {
+	const dx = at.x - player.x
+	const dz = at.z - player.z
+	const distance = hypot(dx, at.y - (player.y + T.eye), dz)
+	const gain = earshot(distance, slapReach, 1)
+	if (gain < 0.003) return
+	const right = dx * cos(player.yaw) - dz * sin(player.yaw)
+	const spatial = { pan: (0.8 * right) / max(distance, 1), gain }
+	noise({ spatial, from: 2100, to: 480, dur: 0.13, gain: 0.24, q: 1.4, attack: 0.003 })
 }
 
 export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
@@ -619,6 +637,7 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 			const eager = !errand && (wet || slighted)
 			// Called away in the middle of a step, he finishes it, but he hurries.
 			pace = lerp(pace, eager && !bird.now().free ? 2 : 1, 1 - exp(-6 * dt))
+			const before = t
 			t += dt * pace
 			since += dt
 			onlooker.x = player.x - home.x
@@ -642,6 +661,10 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 			state = errand
 				? bird.run(errand, t, onlooker, rings)
 				: bird.draw(t, onlooker, rings, bristling * (1 - ease(since, 1, 6)))
+			const { strike } = bird.now()
+			// Only as it happens: a leap in time passes over it in silence.
+			if (!errand && before < strike.t && t >= strike.t && t - before < 0.25)
+				slap({ x: home.x + strike.at.x, y: home.y + surface, z: home.z + strike.at.z }, player)
 			if (wet?.near) carry(sim)
 			if (flung) shyOfBell(flung.ball)
 		},
