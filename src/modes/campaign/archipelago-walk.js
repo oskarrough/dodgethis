@@ -1154,8 +1154,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 	function presentWalk({ dt }) {
 		if (active) elapsed += dt
-		view.setTime(elapsed)
-		if (active && !flying && !closeEditor) stepWalk(dt)
+		const walking = active && !flying && !closeEditor
+		if (walking) stepWalk(dt)
+		view.setTime(elapsed, dt, walking ? sim.player : null)
 		if (active) slowSun.step(dt)
 		hud.setEdit(Boolean(currentIsland()) && !flying && !closeEditor)
 		const { start: nearby, hint } = nearbyChallenger()

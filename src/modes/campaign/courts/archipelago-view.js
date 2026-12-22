@@ -157,9 +157,9 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 			room.root.visible = !island
 			return towerStone
 		},
-		setTime(t) {
+		setTime(t, dt, visitor) {
 			time.value = t
-			if (room.root.visible) room.draw(t)
+			if (room.root.visible) room.draw(t, dt, visitor)
 		},
 		skyAt(position) {
 			sky.position.copy(position).sub(root.position)

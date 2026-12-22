@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { playSample } from '../../../core/audio.js'
 import { FORWARD_LAYER, glows } from '../../../core/stylepass.js'
 
 // Coming through the north door you see the turning pot just to the left of the
@@ -317,6 +318,61 @@ function steam(time) {
 	})
 }
 
+// The wheel is already turning when you arrive. Even a quick look in through
+// the door leaves it coasting. The lip can still be seen from the turn, so
+// wait for a foot on the flight below it before the potter sets to work.
+function pottersWheel(head, offset, room) {
+	const fast = 7.2 // radians per second
+	let speed = 4.5
+	let coasting = false
+	return (dt, visitor) => {
+		if (!visitor || !dt) return
+		const x = visitor.x - offset.x
+		const z = visitor.z - offset.z
+		const below = room.floor + offset.y - visitor.y
+		if (coasting && visitor.grounded && below > 3.6) {
+			coasting = false
+			speed = fast
+		}
+		if (!speed) return
+		const inside =
+			x > room.x0 &&
+			x < room.x1 &&
+			z >= room.door.outside &&
+			z < room.south &&
+			below < 0.25 &&
+			below > -1.05
+		if (inside) coasting = true
+		const before = head.rotation.y
+		const previous = speed
+		if (coasting) speed = Math.max(0, speed - 0.86 * dt)
+		head.rotation.y = (before + (dt * (previous + speed)) / 2) % (2 * Math.PI)
+
+		// One worn spot on the axle, then a lighter brush a third of a turn later.
+		const rub = head.rotation.y < before
+		const brush = before < 2.1 && head.rotation.y >= 2.1
+		if (!speed || (!rub && !brush)) return
+		// The last flight rises a quarter metre per tread. Keep the sound out
+		// of the parallel flight and the arches directly underneath.
+		const back = room.door.outside - z
+		const climbing =
+			x > -0.15 && x < 1.25 && back > 0 && back < 6.7 && below < 0.4 + back * 0.5 && below > -1.05
+		if (!inside && !climbing) return
+		const dx = wheel.x - x,
+			dz = wheel.z - z
+		const distance = Math.hypot(dx, dz, below)
+		const right = dx * Math.cos(visitor.yaw) - dz * Math.sin(visitor.yaw)
+		const strength = speed / fast
+		playSample('/sfx/kept/warden.gnomon.arrival--slide-rock.ogg', {
+			rate: (rub ? 1.05 : 1.4) + 0.9 * strength,
+			spatial: {
+				gain: ((rub ? 0.18 : 0.08) * strength) / (1 + (distance / 5) ** 2),
+				pan: (0.8 * right) / Math.max(distance, 1),
+			},
+		})
+	}
+}
+
 export function addPotterRoom(group, room, time) {
 	const root = new THREE.Group()
 	root.name = 'potter-room'
@@ -334,6 +390,7 @@ export function addPotterRoom(group, room, time) {
 	const clay = wetClay(wick.clone().add(group.position))
 	const head = add(wheelHead(), clay)
 	head.position.set(wheel.x, room.floor + wheel.height, wheel.z)
+	const spin = pottersWheel(head, group.position, room)
 	add(shelfWare(cup, lamp), clay)
 	const breath = add(new THREE.PlaneGeometry(0.16, 0.29).translate(0, 0.145, 0), steam(time))
 	breath.position.copy(cup)
@@ -362,8 +419,8 @@ export function addPotterRoom(group, room, time) {
 	glows(flame, '#ff912a')
 	return {
 		root,
-		draw(t) {
-			head.rotation.y = 1.65 * t
+		draw(t, dt, visitor) {
+			spin(dt, visitor)
 			const flicker = 0.06 * Math.sin(7 * t) + 0.04 * Math.sin(16 * t)
 			flame.scale.y = 1 + flicker
 			flame.rotation.x = 0.14 * Math.sin(4.3 * t)
