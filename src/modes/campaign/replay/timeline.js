@@ -22,13 +22,20 @@ const SCRUB_EVENTS = new Set([
 	'arrive',
 ])
 
-// Stone shows where a ball struck it. One rattling in a corner marks only its first knock.
-const RATTLE = 0.25
+// Stone shows where a ball struck it, and both walls of a bank shot show it. A knock close behind
+// another of the same ball's, in time and place, is a rattle and adds nothing. Every knock on stone
+// counts here, marked or not: a long rattle keeps to its first mark, and the answer never depends on
+// facts older than RATTLE, which may be gone.
+const RATTLE = 0.25 // seconds
+const RATTLE_REACH = 0.76 // metres, where two of the widest rings only just touch
 export function marksStone(facts, i) {
 	const f = facts[i]
 	if (f.kind !== 'wall' || !f.normal) return false
-	for (let j = i - 1; j >= 0 && facts[j].t > f.t - RATTLE; j--)
-		if (facts[j].kind === 'wall' && facts[j].ball === f.ball) return false
+	for (let j = i - 1; j >= 0 && facts[j].t > f.t - RATTLE; j--) {
+		const g = facts[j]
+		if (g.kind !== 'wall' || !g.normal || g.ball !== f.ball) continue
+		if (Math.hypot(g.x - f.x, g.y - f.y, g.z - f.z) < RATTLE_REACH) return false
+	}
 	return true
 }
 
