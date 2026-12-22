@@ -42,6 +42,7 @@ import { createHud } from './hud.js'
 import { createDevices, deviceGroups, triggers } from './devices.js'
 import { createSimulation, fitsArchitecture, footprint, pufferPose, walkers } from './sim.js'
 import { createRegionMusic } from './region-music.js'
+import { marksStone } from './replay/timeline.js'
 import { createSounds } from './sounds.js'
 import { createLevelView } from './view.js'
 import { fitsChallenge, keptDraft, openEditor } from './editor/index.js'
@@ -568,7 +569,29 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const waterLever = authored.levers.findIndex((d) => d.to?.includes(waterGate))
 	const waterDoor = authored.doors.findIndex((d) => d.id === waterGate)
 	const cagePlate = authored.plates.findIndex((d) => d.to?.includes(sluiceCage.id))
+	// The walk forgets its facts every frame. Keep the last few knocks on stone and catches, long enough
+	// to draw them fading. The creatures' own solids are left out: a chalk ring there would read as a hit.
+	const struck = []
+	const onCreature = ({ x, y, z }) =>
+		[statue.solid, rosca.solid, chair.solid, sleeper, sundial, ...chairSolids()].some(
+			(o) =>
+				Math.abs(x - o.x) < (o.r ?? o.halfX) + 0.01 &&
+				Math.abs(z - o.z) < (o.r ?? o.halfZ) + 0.01 &&
+				y > (o.bottom ?? 0) - 0.01 &&
+				y < o.height + 0.01,
+		)
+	function keepStruck(fact) {
+		if (fact.kind === 'catch' || (fact.kind === 'wall' && !onCreature(fact))) struck.push(fact)
+	}
+	function struckEffects() {
+		while (struck.length && struck[0].t < sim.t - 0.55) struck.shift()
+		return struck
+			.filter((fact, i) => fact.kind === 'catch' || marksStone(struck, i))
+			.map((fact) => ({ fact, age: sim.t - fact.t }))
+	}
+
 	function makeSim(carry, rebuilt = null) {
+		struck.length = 0
 		for (const solid of solids)
 			architecture.stonework.splice(architecture.stonework.indexOf(solid), 1)
 		const nextGroups = editableIslands.map((island) => deviceGroups(island.placed))
@@ -1104,6 +1127,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				saveProgress()
 			}
 			play.tellHand(fact)
+			keepStruck(fact)
 			sounds.play(fact, sim.player, { x: fact.x, z: fact.z })
 			dial.tell(fact, sim)
 		}
@@ -1179,6 +1203,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			grounded: p.grounded,
 			jumping: p.jumping,
 			landAge: sim.t - lastLand,
+			effects: struckEffects(),
 		})
 	}
 
@@ -1806,6 +1831,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		cancelBeckon()
 		run.intents.cancel('local')
 		walk.visible = false
+		struck.length = 0
 		const towerStone = view.focus(island)
 		const eye = new THREE.Vector3()
 		const stopRound = run.use((scope) => {
