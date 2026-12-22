@@ -451,13 +451,21 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 
 	// There is only ever the one ball, and the simulation keeps it. He moves it while it is still yours
 	// and in play, so that a call takes it out of the water, out of his bill or out of the air alike.
-	let wet = null // the ball in his pool, until he lets go of it
+	let wet = null // the ball in his pool, until he lets go of it or has given it the look
 	let slighted = false // it was taken from him, and he has yet to look at you for it
-	let snubbed = null // a ball he has seen lie too far off, until it is picked up or gone
-	let flung = null // his own throw, until it is caught or gone
-	let errand = null
+	let snubbed = null // the throw he will not fetch, for as long as it is in play
+	let flung = null // the throw he has sent back, until it is caught or gone
+	let errand = null // `errand.wet` is the ball it is for, which need not be the one now in the pool
 	let rings = null
 	let since = Infinity // seconds since the last errand
+
+	// The glove throws the same ball again after a catch, so it takes the ball and the time it was let
+	// go, by you or by him, to tell one throw from the next.
+	const throwOf = (ball) => ({ ball, at: ball.releasedAt })
+	const still = (known, ball) => !!ball && known?.ball === ball && known.at === ball.releasedAt
+	const calm = () => {
+		if (rings) rings.until = min(rings.until, rings.age)
+	}
 
 	const relative = ({ x, y, z }) => ({ x: x - home.x, y: y - home.y, z: z - home.z })
 	const put = (ball, at, motion) =>
@@ -489,13 +497,16 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 	function notice(ball, player) {
 		const { stand } = bird.now()
 		const from = { ...relative(ball), vx: ball.vx, vz: ball.vz }
-		const { near, ...at } = settleBall(from, stand, around)
+		const { near: within, ...at } = settleBall(from, stand, around)
+		// His own throw come back to him is beneath him, or he would be at it all day.
+		const near = within && !still(flung, ball)
 		// The floor beneath you, if you were in the air at the time.
 		const y = footing(player.x, player.y + 0.01, player.z)
 		const spot = relative({ ...player, y: Number.isFinite(y) ? y : player.y })
-		wet = { ball, from, at: near ? at : { x: from.x, z: from.z }, near, spot, age: 0 }
+		const thrown = throwOf(ball)
+		wet = { thrown, from, at: near ? at : { x: from.x, z: from.z }, near, spot, age: 0 }
 		rings = { ...wet.at, age: 0, until: near ? Infinity : 1 }
-		if (!near) snubbed = ball
+		if (!near) snubbed = thrown
 	}
 
 	// The stone in the way, and the bell for as long as the ball may still be falling.
@@ -517,7 +528,7 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 	function begin(kind, sim) {
 		const { place, stand, pose } = bird.now()
 		const found = { kind, stand, yaw: place.yaw, pose, ball: wet?.at, pool: around }
-		errand = { plan: null, age: 0 }
+		errand = { plan: null, age: 0, wet: kind === 'stare' ? null : wet }
 		if (kind !== 'fetch') {
 			errand.plan = planErrand(found)
 			return
@@ -556,30 +567,43 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 
 	function minded(sim) {
 		const ball = sim.balls.find((b) => b.owner === 'you' && !b.gone)
-		if (snubbed && (ball !== snubbed || !ball.bounced)) snubbed = null
-		if (flung && ball !== flung) flung = null
-		if (wet?.near && ball !== wet.ball) {
-			rings.until = min(rings.until, rings.age)
-			wet = errand = null
-			slighted = true
+		if (!still(snubbed, ball)) snubbed = null
+		if (!still(flung, ball)) flung = null
+		if (wet?.near && !still(wet.thrown, ball)) {
+			calm()
+			// Only the errand for that very ball is over. Any other he sees through.
+			if (errand?.wet === wet) errand = null
+			slighted = errand?.plan.kind !== 'stare'
+			wet = null
 		}
-		if (!wet && ball && ball !== snubbed && inWater(ball)) {
-			flung = null
+		// Too late to be looking askance at a ball that has long since gone.
+		if (wet && !wet.near && !errand && wet.age > 3) wet = null
+		// One he has yet to snub gives way to your next throw.
+		if (ball && !still(wet?.thrown, ball) && !still(snubbed, ball) && inWater(ball))
 			notice(ball, sim.player)
-		}
 	}
 
-	function carry() {
-		const { ball, from, at, age } = wet
+	function carry(sim) {
+		const { from, at, age } = wet
+		const { ball } = wet.thrown
 		const bobbing = bobAt(from, at, age)
-		const { plan, flight } = errand ?? {}
-		if (!plan || errand.age < plan.pick) return put(ball, bobbing)
-		if (rings) rings.until = min(rings.until, rings.age)
+		// Until he comes for this one, it waits in the water.
+		if (errand?.wet !== wet || errand.age < errand.plan.pick) return put(ball, bobbing)
+		const { plan, flight } = errand
+		calm()
 		if (errand.age < plan.release) return put(ball, ballInBill(plan, errand.age, bobbing))
 		const { vx, vy, vz } = flight
 		// Yours to catch on its way down, like Tinaja's.
-		put(ball, flight.from, { vx, vy, vz, gravity: T.ballGravity, toss: true, bounced: false })
-		flung = ball
+		put(ball, flight.from, {
+			vx,
+			vy,
+			vz,
+			gravity: T.ballGravity,
+			toss: true,
+			bounced: false,
+			releasedAt: sim.t, // or its wake would begin behind his bill
+		})
+		flung = throwOf(ball)
 		wet = null
 	}
 
@@ -605,9 +629,10 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 			if (wet) wet.age += dt
 			if (errand) errand.age += dt
 			else if (eager && bird.now().free) {
-				begin(slighted ? 'stare' : wet.near ? 'fetch' : 'snub', sim)
+				const kind = slighted ? 'stare' : wet.near ? 'fetch' : 'snub'
+				begin(kind, sim)
 				slighted = false
-				if (!wet?.near) wet = null
+				if (kind === 'snub') wet = null
 			}
 			if (errand && errand.age >= errand.plan.end) {
 				errand = null
@@ -617,8 +642,8 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 			state = errand
 				? bird.run(errand, t, onlooker, rings)
 				: bird.draw(t, onlooker, rings, bristling * (1 - ease(since, 1, 6)))
-			if (wet?.near) carry()
-			if (flung) shyOfBell(flung)
+			if (wet?.near) carry(sim)
+			if (flung) shyOfBell(flung.ball)
 		},
 		state: () => ({ mode: state.mode, x: home.x + state.x, z: home.z + state.z }),
 	}
