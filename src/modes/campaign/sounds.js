@@ -66,6 +66,17 @@ function contact(kind, fact, last, listener) {
 	noise({ spatial, from: 900, to: 380, dur: 0.05, gain: 0.05 + 0.09 * f, q: 0.7 })
 }
 
+// The kiln's pot: a damp, dull pat while the clay is soft, a small porcelain ring once it is fired.
+function clayPot(fact, listener) {
+	const spatial = heard(fact, listener)
+	if (!spatial) return
+	const f = force(fact.speed)
+	if (fact.fired)
+		return playSample(POP, { spatial, gain: 0.15 + 0.3 * f, rate: 1.9, rateJitter: 0.04 })
+	playSample(CATCH, { spatial, gain: 0.1 + 0.25 * f, rate: 0.55, rateJitter: 0.05 })
+	noise({ spatial, from: 480, to: 160, dur: 0.07, gain: 0.04 + 0.08 * f, q: 0.6 })
+}
+
 // Air through a small mouth: a rising gulp, a wet burst and a hollow skin under tension.
 function puffer(kind, spatial, pitch) {
 	if (kind === 'arrive') {
@@ -305,8 +316,11 @@ export function createSounds() {
 				noise({ from: 520, to: 210, dur: 0.06, gain: 0.05, q: 0.6 })
 			} else if (kind === 'throw') playSample(THROW, { gain: 0.8, rateJitter: 0.06 })
 			else if (kind === 'knock') sfx.hit()
-			else if (kind === 'bounce' || kind === 'wall') contact(kind, fact, last, listener)
-			else if (kind === 'won') sfx.win()
+			else if (kind === 'pot') onBus('world', () => clayPot(fact, listener))
+			else if (kind === 'bounce' || kind === 'wall') {
+				// A pot speaks for itself, with no stone under it.
+				if (fact.pot === undefined) contact(kind, fact, last, listener)
+			} else if (kind === 'won') sfx.win()
 			else if (kind === 'lost') sfx.fall()
 			else if (kind === 'grab') sfx.whoosh(null, 0.32)
 			// A struck bell rings, higher when it comes on; a plate clicks under the foot; a door grinds in its slot.

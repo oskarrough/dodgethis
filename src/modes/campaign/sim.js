@@ -1376,8 +1376,10 @@ export function createSimulation(
 		// How hard it struck, for the ear only: speed along the normal, before the rebound.
 		const speed = -Math.min(0, ball.vx * normal.x + ball.vy * normal.y + ball.vz * normal.z)
 		Object.assign(ball, along(point, normal, T.ballRadius + 1e-5))
+		// Marks and replays still want these from a pot; the tag only tells the ear to leave the stone out.
+		const clay = hit.pot && { pot: hit.pot.id }
 		if (normal.y !== 1 && normal.y !== -1 && hit.target === undefined && speed > 2)
-			fact('wall', { ball: ball.id, ...point, speed })
+			fact('wall', { ball: ball.id, ...point, speed, ...clay })
 		// Soft clay, told apart from stone: which pot, where on it, and how hard.
 		if (hit.pot && speed > 2)
 			fact('pot', {
@@ -1387,10 +1389,11 @@ export function createSimulation(
 				...point,
 				normal,
 				speed,
+				fired: hit.pot.fired === true,
 			})
 		if (normal.y === 1) {
 			if (Math.abs(ball.vy) > 1.2)
-				fact('bounce', { ball: ball.id, ...point, hard: !ball.bounced, speed })
+				fact('bounce', { ball: ball.id, ...point, hard: !ball.bounced, speed, ...clay })
 			ball.vy = Math.abs(ball.vy) * T.bounce
 			ball.vx *= 0.75
 			ball.vz *= 0.75
