@@ -23,6 +23,8 @@ import {
 	studioFling,
 	studioVisits,
 } from '../modes/campaign/creatures/vain-heron.js'
+import { copycatFigure, standing } from '../modes/campaign/creatures/copycat-figure.js'
+import { adorePose, kerbPose } from '../modes/campaign/creatures/copycat-poses.js'
 import { studioSundial } from '../modes/campaign/creatures/sundial-botijo.js'
 import { studioWelcome } from '../modes/campaign/creatures/tinaja-welcome.js'
 import { bathsPool, stillWater } from '../modes/campaign/courts/still-water.js'
@@ -577,6 +579,33 @@ function warden(id, name) {
 	}
 }
 
+// The small thing on the west bridge, on open ground.
+function copycat() {
+	const poses = {
+		stand: () => standing,
+		kerb: kerbPose,
+		adore: adorePose,
+	}
+	return {
+		id: 'copycat',
+		name: 'Copycat',
+		group: 'campaign',
+		actions: [
+			clip('stand', 'Stand', 1),
+			clip('kerb', 'Walk the kerb', 6),
+			clip('adore', 'Adore', 4),
+		],
+		build(holder) {
+			const figure = copycatFigure()
+			holder.add(figure.root)
+			return {
+				draw: (t, action) => figure.draw(poses[action](t)),
+				dispose: () => figure.dispose(),
+			}
+		},
+	}
+}
+
 const names = {
 	tinaja: 'Tinaja',
 	botijo: 'Botijo',
@@ -600,6 +629,7 @@ export const subjects = [
 	puffer(),
 	snapper(),
 	heron(),
+	copycat(),
 	traveller(),
 	...heroes.filter((h) => h.id !== 'salvia').map(hero),
 	warden('manos', 'Manos'),
