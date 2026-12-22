@@ -4,6 +4,15 @@ import { PALETTE } from '../style.js'
 
 const steps = 28
 const { smoothstep, clamp } = THREE.MathUtils
+const rippleTime = 0.75 // seconds for a tug to run down a tail and die away
+
+// How hard a tug bends the cloth at `u`, from the knot at 0 to the hem at 1.
+function ripple(age, u) {
+	if (age <= 0 || age >= rippleTime) return 0
+	const crest = u - 1.5 * age
+	const strength = smoothstep(age, 0, 0.06) * (1 - smoothstep(age, 0.2, rippleTime))
+	return smoothstep(u, 0, 0.12) * strength * Math.cos(12 * crest) * Math.exp(-25 * crest * crest)
+}
 
 // Vermilion belongs to this cloth, not the team-red palette. Print a dark
 // selvedge on both faces and a lighter fold where the fabric turns into sun.
@@ -84,7 +93,7 @@ export function createScarf(root, coat, own, light) {
 		geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
 		cloth(root, geometry, silk).frustumCulled = false
 		const step = length / steps
-		return (t, [x, y, z, yaw], float, floor, walls) => {
+		return (t, [x, y, z, yaw], float, floor, walls, tugs) => {
 			const c = Math.cos(yaw),
 				s = Math.sin(yaw)
 			point.copy(start)
@@ -114,6 +123,13 @@ export function createScarf(root, coat, own, light) {
 					pitch + flap - fall * 1.52,
 					0.78 * Math.cos(turn) + (dx * s + dz * c) * drag,
 				)
+				for (const tug of tugs) {
+					if (tug.side !== side) continue
+					const bent = ripple(t - tug.at, u)
+					edge.x += bent * (tug.x * c - tug.z * s)
+					edge.y += bent * tug.y
+					edge.z += bent * (tug.x * s + tug.z * c)
+				}
 				// Let a reversal peel the fabric around the shoulders, never through them.
 				if (edge.z < 0 && point.z < 0.6 && Math.abs(point.x) < 0.51) {
 					edge.x += side * (0.6 - point.z) * 2
@@ -157,7 +173,8 @@ export function createScarf(root, coat, own, light) {
 	const long = tail(-1, 2.52, 0.094),
 		short = tail(1, 1.96, 0.082)
 	const nearby = []
-	return (t, { p = [0, 0, 0, 0], playerAt, float = 0, floor = 0, walls = [] }) => {
+	// Each tug pulls one tail (`side` -1 or 1) from time `at`, along a world-space x, y, z.
+	return (t, { p = [0, 0, 0, 0], playerAt, float = 0, floor = 0, walls = [], tugs = [] }) => {
 		const [x, y, z, yaw] = p
 		coat.parent.updateMatrix()
 		start.copy(knot.position).applyMatrix4(coat.matrix).applyMatrix4(coat.parent.matrix)
@@ -174,7 +191,7 @@ export function createScarf(root, coat, own, light) {
 				(o.bottom ?? 0) < y + 3
 			)
 				nearby.push(o)
-		long(t, p, float, floor, nearby)
-		short(t, p, float, floor, nearby)
+		long(t, p, float, floor, nearby, tugs)
+		short(t, p, float, floor, nearby, tugs)
 	}
 }

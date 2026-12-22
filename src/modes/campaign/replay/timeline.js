@@ -3,6 +3,7 @@ import { BREAK_HOLD } from '../creatures/blow.js'
 import { walkerLists } from '../sim.js'
 import { devicesBetween } from '../devices.js'
 import T from '../tune.js'
+import { findCloseShaves } from './close-shaves.js'
 
 // Campaign replay: one bounded, event-pinned timeline that drives live marks,
 // free backward and forward scrubbing and the end-of-round replay.
@@ -192,6 +193,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 	const jarInfo = new Map()
 	const zoneWindows = Array.from({ length: zonesCount }, () => [])
 	let knockRecord = null
+	let closeShaves = [] // found once, when a winning replay begins
 
 	let markers = null
 	let marks = []
@@ -287,6 +289,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 			marks = edge.marks
 			lastLand = edge.lastLand
 			markers = knockRecord = null
+			closeShaves = []
 		}
 	}
 
@@ -653,6 +656,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 			p,
 			at,
 			playerAt,
+			closeShaves,
 			velocity: {
 				vx: mix(a.velocity.vx, b.velocity.vx),
 				vy: mix(a.velocity.vy, b.velocity.vy),
@@ -727,6 +731,9 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		},
 		checkpoint,
 		recordKnock,
+		recallCloseShaves(until, clear) {
+			closeShaves = findCloseShaves(frames.slice(frameHead), facts, until, clear)
+		},
 		captureSample,
 		at,
 		recordHand,

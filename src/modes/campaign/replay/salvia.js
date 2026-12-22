@@ -88,6 +88,7 @@ export function createReplaySalvia() {
 				float: frame.jumping ? 1 - smoothstep(Math.abs(vy), 0.45, 4.7) : 0,
 				floor: frame.grounded ? 0 : -Math.max(0, (T.jump ** 2 - vy ** 2) / (2 * T.gravity)),
 				walls,
+				tugs: frame.closeShaves,
 			},
 		})
 	}

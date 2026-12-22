@@ -913,6 +913,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				replayEnd = (knock ? sim.endedAt + T.beat * 0.35 : sim.t) + T.replayTail
 				knock = null
 				replayTime = timeline.start
+				if (sim.over === 'won')
+					timeline.recallCloseShaves(sim.endedAt, (from, to) => sim.cameraReach(from, to) === 1)
 				told = 0
 				while (told < sim.facts.length && sim.facts[told].t < replayTime) told++
 				rig.startChase()
