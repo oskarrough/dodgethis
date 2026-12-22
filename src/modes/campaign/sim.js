@@ -1084,12 +1084,11 @@ export function createSimulation(
 		z: ball.z - dt * ball.vz,
 	})
 
-	// Only the incoming shot nearest the reticle. Trace a copy with the same gravity and
-	// contacts as a real shot, never showing a continuation through the player or cover.
+	// Only one incoming shot: the one in sight nearest the reticle. Trace a copy with the same
+	// gravity and contacts as a real shot, never showing a continuation through the player or cover.
 	sim.arc = () => {
 		const f = forwardOf(player.yaw, player.pitch)
-		let incoming = null,
-			bestAim = 0.55
+		const shots = []
 		for (const ball of balls) {
 			if (ball.owner !== 'jar' || ball.bounced) continue
 			const dx = ball.x - player.x,
@@ -1097,11 +1096,14 @@ export function createSimulation(
 				dz = ball.z - player.z
 			if (dx * ball.vx + dz * ball.vz >= 0) continue
 			const aim = (dx * f.x + dy * f.y + dz * f.z) / Math.hypot(dx, dy, dz)
-			if (aim > bestAim) {
-				bestAim = aim
-				incoming = ball
-			}
+			if (aim > 0.55) shots.push({ ball, aim })
 		}
+		shots.sort((a, b) => b.aim - a.aim)
+		// Dots behind cover help nobody: favour a ball in sight. A fresh shot may still be
+		// inside its own jar. With none in sight, keep the nearest so a lob can clear the wall.
+		const eye = { x: player.x, y: player.y + T.eye, z: player.z }
+		const seen = shots.length > 1 && shots.find(({ ball }) => !screened(eye, ball, jars[ball.from]))
+		const incoming = (seen || shots[0])?.ball
 		const dots = []
 		if (!incoming) return dots
 		const next = { ...incoming }
