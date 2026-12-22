@@ -39,31 +39,33 @@ export function buildGnomonHint(world, parts, at) {
 	return pinShadow(x, z, PIN.width / 2, y + PIN.height)
 }
 
-// Strike the pin with the Ball and it rings, and the shadow swings one mark on round the dial
-// (slow-sun.js); the note is the hour it comes to. When a strike carries it to a quarter, Gnomon
-// keeps the Ball where it struck: it hangs in the air off the pin for as long as you stand still,
-// and flies on as you take your first step.
-const STRIKE_GAP = 0.6 // seconds; a ball rattling against the pin strikes it only once
+// Strike the pin with the Ball, on its side or its flat top, and it rings, and the shadow swings one
+// mark on round the dial (slow-sun.js); the note is the hour it comes to. Each throw or spit counts
+// once, however the Ball rattles. When a strike carries the shadow to a quarter, Gnomon keeps the
+// Ball where it struck: it hangs in the air off the pin for as long as you stand still, and flies on
+// as you take your first step.
 // A lithophone's hours: a pentatonic in D climbing from A, so the quarters land on D, A and E.
 const HOURS = [440, 494, 587, 659, 740, 880, 988, 1175, 1319, 1480, 1760, 587]
 
 export function createGnomonDial(at, slowSun) {
 	const { x, y, z } = at
-	let lastStrike = -Infinity
+	let counted = null // the last throw or spit to strike, as ball and time of release
 	let kept = null // the Ball Gnomon is holding, as it was the moment it struck
-	let clock = null // the simulation whose time lastStrike and kept belong to
+	let clock = null // the simulation counted and kept belong to
 	// A restart or an editor rebuild starts a new simulation at t = 0, and Gnomon forgets the old one.
 	function attend(sim) {
 		if (sim === clock) return
 		clock = sim
-		lastStrike = -Infinity
+		counted = null
 		kept = null
 	}
 
 	function struck(fact) {
-		if (fact.kind !== 'wall' || fact.y < y || fact.y > y + PIN.height) return false
 		const side = PIN.width / 2 + 0.1
-		return Math.abs(fact.x - x) < side && Math.abs(fact.z - z) < side
+		if (Math.abs(fact.x - x) >= side || Math.abs(fact.z - z) >= side) return false
+		if (fact.kind === 'wall') return fact.y >= y && fact.y <= y + PIN.height
+		// The top reports a bounce, as the paving does, so only its own height will do.
+		return fact.kind === 'bounce' && fact.speed > 2 && Math.abs(fact.y - y - PIN.height) <= 0.01
 	}
 
 	function ring(hour, listener) {
@@ -80,32 +82,35 @@ export function createGnomonDial(at, slowSun) {
 		// A fact from the walk's simulation. Returns nothing; the dial only listens.
 		tell(fact, sim) {
 			attend(sim)
-			if (!struck(fact) || sim.t - lastStrike < STRIKE_GAP) return
-			lastStrike = sim.t
+			if (!struck(fact)) return
+			const ball = sim.balls.find((b) => b.id === fact.ball)
+			if (!ball) return
+			const flight = `${ball.id}:${ball.releasedAt}`
+			if (flight === counted) return
+			counted = flight
 			const { hour, quarter } = slowSun.push()
 			ring(hour, sim.player)
-			if (quarter) {
-				const ball = sim.balls.find((b) => b.id === fact.ball && !b.gone)
-				if (ball)
-					kept = {
-						ball,
-						x: ball.x,
-						y: ball.y,
-						z: ball.z,
-						vx: ball.vx,
-						vy: ball.vy,
-						vz: ball.vz,
-						rest: ball.rest,
-					}
-			}
+			if (quarter && !ball.gone && ball.owner !== 'held')
+				kept = {
+					ball,
+					releasedAt: ball.releasedAt,
+					x: ball.x,
+					y: ball.y,
+					z: ball.z,
+					vx: ball.vx,
+					vy: ball.vy,
+					vz: ball.vz,
+					rest: ball.rest,
+				}
 		},
 		// After each step of the simulation: hold the kept Ball in its moment until you move.
 		hold(sim, moving) {
 			attend(sim)
 			if (!kept) return
 			const { ball } = kept
-			// A recall or a fresh sim takes the Ball out of Gnomon's hands without a sound.
-			if (ball.gone || ball.owner === 'held' || !sim.balls.includes(ball)) return void (kept = null)
+			// A catch, a new release or a fresh sim takes the Ball out of Gnomon's hands without a sound.
+			const taken = ball.owner === 'held' || ball.releasedAt !== kept.releasedAt
+			if (ball.gone || taken || !sim.balls.includes(ball)) return void (kept = null)
 			if (moving) {
 				kept = null
 				onBus('world', () => blip({ freq: 330, slideTo: 660, dur: 0.12, gain: 0.08 }))
