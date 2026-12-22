@@ -996,8 +996,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (rig.detached || flying) return
 		if (e.button === 2 && active) {
 			if (ferry.depart(sim.player)) return
-			const { start } = nearbyChallenger()
-			if (start) return challenge(start)
+			// Look right away from a creature and the beckon is for the ball, unless it is already nodding.
+			const { start, behind } = nearbyChallenger()
+			if (start && (challenging || !behind)) return challenge(start)
 		}
 		if (e.button === 2 && active && locked()) {
 			rightHeld = true
@@ -1184,7 +1185,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		view.setTime(elapsed, dt, walking ? sim.player : null)
 		if (active) slowSun.step(dt)
 		hud.setEdit(Boolean(currentIsland()) && !flying && !closeEditor)
-		const { start: nearby, hint } = nearbyChallenger()
+		const { start: nearby, behind, hint } = nearbyChallenger()
 		if (challenging && nearby !== challenging.start) challenging = null
 		const passage = active && !flying && ferry.invite(sim.player)
 		if (passage) hud.invite(passage)
@@ -1193,6 +1194,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		else
 			hud.invite(
 				nearby &&
+					!behind &&
 					!challenging &&
 					(cleared.has(nearby.island.name) ? 'Challenge again' : 'Challenge'),
 			)
@@ -1634,6 +1636,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 		return true
 	}
+	// Its whole body lies behind your shoulders. Anything your eye could catch at the side is not.
+	function behindBack({ at, scale, bodies }) {
+		const p = sim.player
+		const ahead = -(at.x - p.x) * Math.sin(yaw) - (at.z - p.z) * Math.cos(yaw)
+		return ahead < -Math.max(scale, bodies[0].r)
+	}
 	function nearbyChallenger() {
 		const p = sim.player
 		if (!active || flying || closeEditor || !p.grounded) return {}
@@ -1643,7 +1651,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const blocked = start.bodies.find(
 			(b) => y < b.top && y + T.height > b.y && Math.hypot(x - b.x, z - b.z) < T.radius + b.r,
 		)
-		if (!blocked) return { start }
+		const behind = behindBack(start)
+		if (!blocked) return { start, behind }
+		if (behind) return {}
 		return {
 			hint: blocked === start.bodies[0] ? 'Step back to challenge' : 'Step aside to challenge',
 		}
