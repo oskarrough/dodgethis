@@ -7,7 +7,7 @@ import { clayColors } from './light.js'
 // where they meet. The mast lifts them into the strip of sky that Potter's Yard sees between
 // the Aqueduct's wall and the soffit of its own gate. Every arch on the mesas is half a circle; only Heltborg wears a whole one,
 // and the crossing keeps it round from whichever island you look back from.
-const crown = {
+export const crown = {
 	x: 8.22,
 	z: 10.18,
 	foot: 30.4,
@@ -16,7 +16,7 @@ const crown = {
 	tube: 0.2,
 	jade: '#3d817c',
 }
-const centre = crown.foot + crown.mast + crown.tube + crown.radius
+export const centre = crown.foot + crown.mast + crown.tube + crown.radius
 
 // Clay for the tower's own mesh, so the hoops take its glaze, ink and sun print.
 export function heltborgCrown() {

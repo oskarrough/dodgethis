@@ -17,6 +17,7 @@ import { addHaresTail } from './hares-tail.js'
 import { addDrainWater, drainDoorIndex } from './aqueduct-drain.js'
 import { addAqueductWater } from './aqueduct-water.js'
 import { addCrownLamp, heltborgCrown } from './heltborg-crown.js'
+import { addCrownSwifts } from './crown-swifts.js'
 import { addMirrorGlass } from './mirror-glass.js'
 import { addLitWindow } from './lit-window.js'
 import { towerRoom } from './aqueduct-tower.js'
@@ -89,7 +90,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 	const curvedShade = own(makeStyleMaterial('courtShade'))
 	const flatShade = own(makeStyleMaterial('courtShade', { flat: true }))
 
-	let drain, room
+	let drain, room, swifts
 	const stone = new Map()
 	for (const island of archipelago.islands) {
 		const group = new THREE.Group()
@@ -113,6 +114,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 
 		if (island.heltborg) {
 			clearers.push(addCrownLamp(wash))
+			swifts = addCrownSwifts(group, own)
 			clearers.push(addGarden(group, biome, island.forms, coat.uniforms, time))
 			if (biome !== 'dry') clearers.push(addInkCaps(group, island.forms, coat.uniforms))
 		}
@@ -155,11 +157,15 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 				for (const mesh of meshes) mesh.visible = !hide
 			}
 			room.root.visible = !island
+			if (island) swifts.mesh.visible = false
 			return towerStone
 		},
 		setTime(t, dt, visitor) {
 			time.value = t
-			if (room.root.visible) room.draw(t, dt, visitor)
+			if (room.root.visible) {
+				room.draw(t, dt, visitor)
+				swifts.draw(t)
+			}
 		},
 		skyAt(position) {
 			sky.position.copy(position).sub(root.position)
