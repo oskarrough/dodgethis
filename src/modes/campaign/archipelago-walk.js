@@ -1733,6 +1733,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		pool: view.basin,
 		kiln: crackedKiln,
 		stonework: architecture.stonework,
+		lineClear,
 		solid: sleeper,
 		slowSun,
 		sundialStone: sundial,

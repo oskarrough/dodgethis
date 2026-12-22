@@ -8,7 +8,8 @@ import { heronSpot, vainHeron } from './vain-heron.js'
 // A creature you have beaten does not stay in its ring. Once you are looking elsewhere it moves into
 // Potter's Yard, lays down a rug and takes up a habit. The first to arrive is the Yard's own jar,
 // which eats your ball and lobs it back (tinaja-gulp.js), and when it believes itself alone plays catch
-// with its own cup (tinaja-solo-catch.js). Challenge it again and it hops back to its ring.
+// with its own cup (tinaja-solo-catch.js). It is glad when you come back
+// (tinaja-welcome.js). Challenge it again and it hops back to its ring.
 //
 // Hook: `const homecoming = homecomings(scene, starts, cleared, signal, yard)` once the walk's `starts`
 // exist, then `homecoming(dt, sim, view, challenged, inviting)` each frame after they are posed.
@@ -137,7 +138,9 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 		return !frustum.intersectsSphere(sphere)
 	}
 
+	const eye = new THREE.Vector3()
 	const watched = (point) => frustum.containsPoint(sphere.center.copy(point))
+	const inView = (point) => watched(point) && yard.lineClear(eye, point)
 	const distant = ({ x, z }, player, metres) => Math.hypot(x - player.x, z - player.z) > metres
 
 	signal.addEventListener(
@@ -163,6 +166,7 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 		frustum.setFromProjectionMatrix(
 			matrix.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse),
 		)
+		eye.setFromMatrixPosition(view.matrixWorld)
 		for (const guest of guests) {
 			const { start, ring, home, bulk, lodger, early } = guest
 			if (lodger) {
@@ -201,7 +205,7 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 			root.position.x = THREE.MathUtils.lerp(ring.x, home.x, k)
 			root.position.z = THREE.MathUtils.lerp(ring.z, home.z, k)
 			root.position.y += Math.abs(Math.sin(k * Math.PI * 3)) * 0.55 * (k < 1 ? 1 : 0)
-			guest.habit(step, sim, answering || k < 1, inviting === start)
+			guest.habit(step, sim, answering || k < 1, inviting === start, inView)
 			guest.tip = root.rotation.x - tipped
 			guest.lift = root.position.y - stood
 		}

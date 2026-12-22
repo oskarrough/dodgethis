@@ -3,11 +3,13 @@ import T from '../tune.js'
 import { GULP, SPIT, jarVoice } from './jar-voice.js'
 import { bump } from './motion.js'
 import { soloCatch } from './tinaja-solo-catch.js'
+import { warmWelcome } from './tinaja-welcome.js'
 import { yourBall } from './your-throw.js'
 
 // Tinaja's habit on her rug in Potter's Yard: hit her anywhere and she swallows your ball, thinks about
 // it, and lobs it back to your hand. Catch it and she is so pleased that the next lob goes higher, and by
-// the third she pretends to spit before she does.
+// the third she pretends to spit before she does. Between times she is glad to see you, and sorry to see
+// you go (tinaja-welcome.js).
 //
 // Hook: `habit` of her entry in `ARRIVALS` (homecoming.js).
 
@@ -37,6 +39,10 @@ export function gulp(guest) {
 	const { start } = guest
 	const { root } = start.figure
 	const solo = soloCatch(guest, (player) => sound(HIC, player, 0.5, 1.5))
+	const welcome = warmWelcome(guest, {
+		hopped: (player) => sound(GLEE, player, 0.35, 1.7),
+		landed: (player) => sound(HIC, player, 0.6, 0.8),
+	})
 	const scale = start.scale
 	const mouth = start.figure.mouth * scale
 	let t = 0
@@ -54,6 +60,11 @@ export function gulp(guest) {
 	const drowsing = easing(NOD_OFF, 1)
 	const chewing = easing(CHEWING)
 	const composing = easing(COMPOSE)
+	// Her foot and her rim: with both in view, so is anything she does.
+	const outline = [0.3, mouth].map(
+		(y) => new THREE.Vector3(guest.home.x, start.ground + y, guest.home.z),
+	)
+	const flying = (ball) => Math.hypot(ball.vx, ball.vz) > 1
 
 	const sound = (url, player, gain, rate) => jarVoice(url, start.at, player, gain, rate)
 
@@ -105,9 +116,23 @@ export function gulp(guest) {
 		sound(SPIT, player, 0.9, 0.9 + 0.12 * Math.min(streak, 2))
 	}
 
-	const habit = (dt, sim, busy, inviting) => {
+	const habit = (dt, sim, busy, inviting, inView) => {
 		eat(dt, sim, busy)
-		solo.step(dt, sim, busy || inviting || !!meal || !!thrown)
+		const engaged = busy || inviting || !!meal || !!thrown
+		const p = sim.player
+		const distance = Math.hypot(p.x - start.at.x, p.z - start.at.z)
+		solo.step(dt, sim, engaged || welcome.busy(distance))
+		const bowing = start.bowAge !== null && start.bowAge < 1
+		welcome.step(dt, {
+			player: p,
+			distance,
+			level: Math.abs(p.y - start.ground) < 3,
+			taken: engaged || bowing || sim.balls.some((b) => flying(b) && solo.coming(b)),
+			seen: () => outline.every((point) => inView(point)),
+			ready: solo.ready,
+			caught: glad,
+			now: t,
+		})
 	}
 	function eat(dt, sim, busy) {
 		t += dt
@@ -167,13 +192,15 @@ export function gulp(guest) {
 
 		// Alone it dozes, leaning back in the sun. Company wakes it, and a ball in your hand makes it
 		// tip its mouth your way and fidget. Challenged, it drops all that and stands up straight.
-		if (near && !busy) start.rest = Math.atan2(p.x - start.at.x, p.z - start.at.z)
+		if ((near || welcome.busy()) && !busy)
+			start.rest = Math.atan2(p.x - start.at.x, p.z - start.at.z)
 		const ease = 1 - composing(busy, dt)
-		const eager = leaning(near && p.held !== null, dt)
-		const doze = drowsing(!near, dt) * (1 - solo.awake())
+		const calm = (1 - solo.awake()) * (1 - welcome.presence())
+		const eager = leaning(near && p.held !== null, dt) * (1 - welcome.presence())
+		const doze = drowsing(!near, dt) * calm
 		const full = chewing(!!meal, dt)
 		breathed += dt * (near ? 3.2 : 1.6)
-		const breath = Math.sin(breathed) * (1 - solo.awake())
+		const breath = Math.sin(breathed) * calm
 		const swallow = bump((t - swallowed) / 0.45)
 		const hic = bump((t - hiccup) / 0.3)
 		const joy = (t - glad) / 0.9
@@ -205,6 +232,6 @@ export function gulp(guest) {
 			root.rotation.y += ease * bump(joy) * 0.5 * Math.sin(joy * Math.PI * 6)
 		}
 	}
-	habit.state = () => ({ full: !!meal, streak, solo: solo.state() })
+	habit.state = () => ({ full: !!meal, streak, solo: solo.state(), welcome: welcome.state() })
 	return habit
 }

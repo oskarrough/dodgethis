@@ -358,6 +358,26 @@ export function soloCatch({ start, home, rug }, clink) {
 		cup.quaternion.copy(unturn).multiply(turn)
 	}
 
+	function rest() {
+		resting = true
+		Object.assign(now, EASY)
+		for (const key in speed) speed[key] = 0
+		const still = { lift: 0, droop: 0 }
+		figure.act({ ...EASY, lean: 0, toward: 0, wink: 0, hands: [still, still] })
+		pot.scale.setScalar(1)
+	}
+
+	// True once she is free for something else. The last little tremble is dropped for it.
+	function ready() {
+		if (resting) return true
+		const calm = Object.keys(goal).every((key) => Math.abs(now[key] - goal[key]) < 0.05)
+		if (script || hop || mode !== 'home' || rattle.age < 0.45 || !calm) return false
+		cup.position.copy(place).sub(rug.position).applyQuaternion(unturn)
+		cup.quaternion.identity()
+		rest()
+		return true
+	}
+
 	function step(dt, sim, engaged) {
 		const p = sim.player
 		const distance = Math.hypot(p.x - home.x, p.y - ground, p.z - home.z)
@@ -392,12 +412,13 @@ export function soloCatch({ start, home, rug }, clink) {
 			(key) => Math.abs(now[key] - goal[key]) < 0.002 && Math.abs(speed[key]) < 0.02,
 		)
 		if (script || hop || !quiet || mode !== 'home' || age < 0.6 || rattle.age < 1) return
-		resting = true
-		Object.assign(now, EASY)
-		for (const key in speed) speed[key] = 0
-		const still = { lift: 0, droop: 0 }
-		figure.act({ ...EASY, lean: 0, toward: 0, wink: 0, hands: [still, still] })
-		pot.scale.setScalar(1)
+		rest()
 	}
-	return { step, awake: () => awake, state: () => ({ playing: !!script, cup: mode }) }
+	return {
+		step,
+		ready,
+		coming,
+		awake: () => awake,
+		state: () => ({ playing: !!script, cup: mode }),
+	}
 }

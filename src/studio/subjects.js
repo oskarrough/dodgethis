@@ -24,6 +24,7 @@ import {
 	studioVisits,
 } from '../modes/campaign/creatures/vain-heron.js'
 import { studioSundial } from '../modes/campaign/creatures/sundial-botijo.js'
+import { studioWelcome } from '../modes/campaign/creatures/tinaja-welcome.js'
 import { bathsPool, stillWater } from '../modes/campaign/courts/still-water.js'
 import { clayPalette } from '../modes/campaign/courts/light.js'
 import { makeStyleMaterial } from '../core/stylepass.js'
@@ -145,13 +146,20 @@ function jar(id) {
 		clip('break', 'Break', lead + 0.9, [{ t: lead, kind: 'shatter' }]),
 		...mine.map((e) => e.clip),
 	]
-	const { end, markers } = studioSundial
+	// What each does in the World, once beaten.
+	const worldly =
+		id === 'botijo'
+			? [clip('sundial', 'Sundial', studioSundial.end, studioSundial.markers)]
+			: [
+					clip('welcome', 'Welcome', studioWelcome.welcome.end, studioWelcome.welcome.markers),
+					clip('missing', 'Missing you', studioWelcome.missing.end, studioWelcome.missing.markers),
+				]
 	return {
 		id,
 		group: 'campaign',
 		// The dial must not push the camera back from his other movements.
-		frameActions: movements,
-		actions: id === 'botijo' ? [...movements, clip('sundial', 'Sundial', end, markers)] : movements,
+		frameActions: id === 'botijo' ? movements : [...movements, ...worldly],
+		actions: [...movements, ...worldly],
 		build(holder) {
 			const figure = jarFigure(id)
 			let dial
@@ -175,6 +183,14 @@ function jar(id) {
 					dial?.root.removeFromParent()
 					figure.root.rotation.y = 0
 					figure.root.position.y = 0
+					figure.root.children[0].scale.setScalar(1)
+					if (id === 'tinaja' && studioWelcome[action]) {
+						figure.crack(0)
+						figure.root.rotation.x = 0
+						figure.root.scale.setScalar(1)
+						body.position.y = studioWelcome[action].draw(figure, t) * spec.scale
+						return
+					}
 					if (action === 'break') {
 						const broke = clamp01((t - lead) * 5)
 						figure.root.rotation.x = 0

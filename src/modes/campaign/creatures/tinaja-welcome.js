@@ -1,0 +1,224 @@
+import { bump, clamp, easeOver as ease } from './motion.js'
+
+// Tinaja misses you. Come back after a real absence and she spots you, tries to keep the lid on it, boils
+// over into three hops, and lands to find you looking. After that she was only ever getting comfortable.
+// Walk off in the middle of a game of catch and she cranes after you, and sinks when you look back.
+//
+// Hook: `warmWelcome` in `gulp` (tinaja-gulp.js), stepped after the solo catch. Each pose is a function of
+// its age alone, which is what Studio scrubs.
+const FAR = 30 // metres from her that count as gone: Altamesa and everything past it
+const GONE = 20 // seconds out there before she misses you
+const EXPECT = 19 // metres: she hears you on the stair, and the cup goes back in its place
+const GREET = 14 // near enough to see her face, and far enough to see her finish
+const LEAVING = 11.5 // metres at which a game of catch is being walked out on
+const BACK = 10 // and at which you have thought better of it
+const FORGOTTEN = 26 // too far off to look back at her
+const FRESH = 20 // seconds after a catch that the game still counts as going on
+const YIELD = 0.2 // seconds to drop everything for a ball, a bow or a Challenge
+
+const { sin, PI } = Math
+
+// The welcome, in seconds: spots you at 0, then
+const HOLD = 0.3 // clamps down on it
+const BURST = 0.75 // can't
+const HOPS = [
+	{ time: 0.32, height: 0.3, side: 1 },
+	{ time: 0.42, height: 0.52, side: -1 },
+	{ time: 0.28, height: 0.2, side: 1 },
+]
+const LANDINGS = HOPS.map((_, i) => HOPS.slice(0, i + 1).reduce((t, h) => t + h.time, BURST))
+const LANDED = LANDINGS.at(-1) // on one edge of her foot, eyes on you
+const UPRIGHT = LANDED + 0.4 // draws herself up
+const SETTLE = UPRIGHT + 0.5 // works her foot into the rug, as if that was all it had been
+const PEEK = SETTLE + 1 // one eye, to see whether you believed it
+const END = PEEK + 1.1
+
+// And the droop, from the moment you look back at her.
+const SINK = 0.35
+const SUNK = 1.25
+const RISE = 3
+const OVER = 4
+
+const rest = {
+	lean: 0,
+	toward: 0,
+	spin: 0,
+	bow: 0,
+	brow: 0,
+	bend: 0,
+	open: 1,
+	wink: 0,
+	pupil: 0,
+	x: 0,
+	y: 0,
+	droop: 0, // the handles
+	squash: 0, // positive is flatter
+	hop: 0, // metres off the rug
+	shiver: 0, // of the handles, like a lid on the boil
+}
+function posing() {
+	const pose = { ...rest }
+	const mix = (target, k) => {
+		if (k) for (const key in target) pose[key] += (target[key] - pose[key]) * k
+	}
+	return { pose, mix }
+}
+
+function welcomed(t) {
+	const { pose, mix } = posing()
+	pose.toward = PI / 2 // every lean of hers here is to one side or the other
+	mix({ squash: -0.12, open: 2.9, pupil: 1, brow: 0.18, droop: -0.55 }, ease(t, 0, 0.14))
+	// Down goes the lid, and it rattles.
+	const boil = ease(t, HOLD, 0.16)
+	mix({ squash: 0.17, open: 0.3, pupil: 0, brow: 0, bend: 0.25, bow: 0.08, droop: 0.1 }, boil)
+	const heat = boil * (1 - ease(t, BURST, 0.08)) * clamp((t - HOLD) / (BURST - HOLD))
+	pose.shiver = heat
+	pose.lean = 0.05 * heat * sin(t * 48)
+	if (t >= BURST) {
+		mix({ squash: 0, open: 2.5, pupil: 1, brow: 0.16, bend: 0, bow: 0 }, ease(t, BURST, 0.1))
+		let from = BURST
+		for (const { time, height, side } of HOPS) {
+			const u = (t - from) / time
+			pose.hop += 4 * height * clamp(u) * (1 - clamp(u))
+			pose.lean += side * (0.1 + 0.3 * height) * bump(u)
+			pose.squash += 0.2 * bump((t - from - time) / 0.2) - 0.09 * bump(u)
+			from += time
+		}
+		pose.droop -= 1.5 * pose.hop
+	}
+	// She comes down on the edge of her foot, and there you are, watching.
+	const tipped = ease(t, LANDED - 0.06, 0.14) * (1 - ease(t, UPRIGHT, 0.28))
+	pose.lean += 0.15 * tipped
+	mix({ open: 3.1, brow: 0.2, droop: -0.3 }, ease(t, LANDED, 0.08))
+	mix({ squash: -0.09, open: 0.55, pupil: 0, brow: -0.02, droop: 0 }, ease(t, UPRIGHT, 0.3))
+	// A hen on a nest: left, right, down.
+	const shuffle = t - SETTLE
+	pose.spin = 0.32 * sin((shuffle / 0.9) * 2 * PI) * bump(shuffle / 0.9)
+	pose.lean += 0.05 * sin((shuffle / 0.9) * 4 * PI) * bump(shuffle / 0.9)
+	mix({ squash: 0.07, open: 0.14 }, ease(t, SETTLE + 0.45, 0.4))
+	mix({ wink: 1, open: 1.9, pupil: 1 }, ease(t, PEEK, 0.09) * (1 - ease(t, PEEK + 0.5, 0.08)))
+	mix(rest, ease(t, PEEK + 0.6, END - PEEK - 0.6))
+	return pose
+}
+
+// `looked` is how long ago you looked back, or less than 0 if you have not yet.
+function missing(t, looked) {
+	const { pose, mix } = posing()
+	mix({ squash: -0.08, open: 2.3, pupil: 1, brow: 0.12 }, ease(t, 0, 0.2))
+	// Half a mind to follow. It gets her as far as the air above her own rug.
+	pose.hop = 0.13 * bump((t - 0.35) / 0.26)
+	pose.squash += 0.1 * bump((t - 0.58) / 0.16)
+	mix({ lean: 0.15, squash: -0.1, droop: -0.2 }, ease(t, 0.62, 0.4))
+	const sag = { lean: 0.03, squash: 0.2, bow: 0.24, brow: 0, bend: 0.42, open: 0.6, pupil: 0 }
+	mix({ ...sag, y: -1, droop: 1 }, ease(looked, SINK, SUNK - SINK))
+	mix(rest, ease(looked, RISE, OVER - RISE))
+	return pose
+}
+
+// The handles are loose, and hear of everything a moment later.
+function wear(figure, poseAt, age, weight) {
+	const pose = poseAt(age)
+	const hands = [0.05, 0.085].map((late, i) => {
+		const was = poseAt(Math.max(0, age - late))
+		const droop =
+			was.droop +
+			0.3 * (i ? 1 : -1) * (pose.spin - was.spin) +
+			0.13 * pose.shiver * sin(age * 62 + i * 2)
+		return {
+			lift: 0.03 * weight * pose.shiver * Math.abs(sin(age * 31 + i)),
+			droop: weight * droop,
+		}
+	})
+	const worn = { hands }
+	for (const key in rest) worn[key] = rest[key] + (pose[key] - rest[key]) * weight
+	worn.toward = pose.toward
+	figure.act(worn)
+	const { squash } = worn
+	figure.root.children[0].scale.set(1 + 0.7 * squash, 1 - squash, 1 + 0.7 * squash)
+	return worn.hop
+}
+
+export function warmWelcome({ start }, { hopped, landed }) {
+	const { figure } = start
+	let away = null // seconds you have been gone, or null before the first look round
+	let due = false // you have been missed, and not yet greeted
+	let mood = null // 'welcome' or 'missing'
+	let age = 0
+	let looked = -1
+	let weight = 0
+	let stopping = false
+	let game = null // the last catch she has already been left over
+
+	function begin(next) {
+		mood = next
+		age = 0
+		looked = -1
+		weight = 1
+		stopping = false
+	}
+
+	// `taken` is anything else she has to do, `seen` whether you have a clear view of all of her, `ready`
+	// clears the last of the solo catch away, and `caught` is when you last caught a lob of hers.
+	function step(dt, { player, distance, level, taken, seen, ready, caught, now }) {
+		game ??= caught
+		if (away === null) due = distance > FAR // you have come from a fight, or another day
+		away = distance > FAR ? (away ?? 0) + dt : distance < GREET ? 0 : (away ?? 0)
+		if (away > GONE) due = true
+		if (taken && distance < GREET) due = false
+		if (!mood && !taken) {
+			if (due && distance < GREET && level && seen() && ready()) {
+				due = false
+				begin('welcome')
+			} else if (caught > game && now - caught < FRESH && distance > LEAVING && ready()) {
+				game = caught
+				begin('missing')
+			}
+		}
+		if (!mood) return
+		const before = age
+		age += dt
+		if (mood === 'missing') {
+			if (looked >= 0) looked += dt
+			else if (age > 0.9 && seen()) looked = 0
+			if (distance < BACK || (looked < 0 && distance > FORGOTTEN)) stopping = true
+		} else if (!stopping) {
+			if (before < BURST && age >= BURST) hopped(player)
+			for (const at of LANDINGS) if (before < at && age >= at) landed(player)
+		}
+		if (taken) stopping = true
+		if (stopping) weight = Math.max(0, weight - dt / YIELD)
+		const poseAt = mood === 'welcome' ? welcomed : (t) => missing(t, looked - (age - t))
+		if (weight === 0 || (mood === 'welcome' ? age >= END : looked >= OVER)) {
+			mood = null
+			weight = 0
+			wear(figure, () => rest, 0, 0)
+			return
+		}
+		figure.root.position.y += wear(figure, poseAt, age, ease(weight, 0, 1)) * start.scale
+	}
+
+	// How much of her is taken up with you: the rest of her habit makes room for it.
+	function presence() {
+		if (!mood) return 0
+		const over = mood === 'welcome' ? ease(age, PEEK + 0.6, 0.5) : ease(looked, RISE, OVER - RISE)
+		return ease(age, 0, 0.15) * ease(weight, 0, 1) * (1 - over)
+	}
+	// Nothing else amuses her while this is going on, or about to.
+	const busy = (distance) => mood !== null || (due && distance < EXPECT)
+	return { step, presence, busy, state: () => ({ mood, due, age, looked }) }
+}
+
+// Studio's clips. In the second you look back a second and a half after you walked off.
+const LOOK = 1.5
+export const studioWelcome = {
+	welcome: {
+		end: END + 0.3,
+		markers: [{ t: BURST, kind: 'arrive' }, ...LANDINGS.map((t) => ({ t, kind: 'land' }))],
+		draw: (figure, t) => wear(figure, welcomed, Math.min(t, END), 1),
+	},
+	missing: {
+		end: LOOK + OVER + 0.3,
+		markers: [{ t: LOOK, kind: 'look' }],
+		draw: (figure, t) => wear(figure, (at) => missing(at, at - LOOK), t, 1),
+	},
+}
