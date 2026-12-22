@@ -40,6 +40,7 @@ import { clayPalette } from './courts/light.js'
 import { copyText } from '../../core/player-feedback.js'
 import { createHud } from './hud.js'
 import { createDevices, deviceGroups, triggers } from './devices.js'
+import { createTouchControls } from './touch-controls.js'
 import { createSimulation, fitsArchitecture, footprint, pufferPose, walkers } from './sim.js'
 import { createRegionMusic } from './region-music.js'
 import { marksStone } from './replay/timeline.js'
@@ -360,6 +361,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const walk = new THREE.Group()
 	app.scene.add(walk)
 	const play = createLevelView(walk, null, false, { world: architecture })
+	const touch = createTouchControls(canvas, run)
 	let hud, rig
 	const sounds = createSounds()
 	const altamesa = archipelago.islands.find((island) => island.name === 'altamesa')
@@ -937,14 +939,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				run.intents.cancel('local')
 				if (stay) return
 				resume()
-				canvas.requestPointerLock?.()?.catch?.(() => {})
+				if (!touch.using) canvas.requestPointerLock?.()?.catch?.(() => {})
 			},
 		})
 	}
 
 	function confirmCard(mouse) {
 		if (active) return
-		if (mouse && !flying && !locked()) canvas.requestPointerLock?.()?.catch?.(() => {})
+		if (mouse && !touch.using && !flying && !locked())
+			canvas.requestPointerLock?.()?.catch?.(() => {})
 		resume()
 	}
 
@@ -1016,27 +1019,35 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		tellFacts()
 	}
 
+	// A held call goes on until its release. Without the mouse a right-click can only answer
+	// the ferryman or a creature.
+	function beckonPress(canCall) {
+		// A creature already answering isn't hurried or put off.
+		if (challenging) return
+		// An empty hand only ever beckons the ball. With the ball in it, the beckon is for the ferryman
+		// or a creature, unless you look right away from the creature.
+		if (sim.player.held !== null) {
+			if (ferry.depart(sim.player)) return
+			const { start, behind } = nearbyChallenger()
+			if (start && !behind) return challenge(start)
+		}
+		if (!canCall) return
+		rightHeld = true
+		play.hand.beckon()
+		if (sim.player.held === null) calling ??= { left: T.beckonBeat }
+	}
+
+	function answerInvitation() {
+		if (ferry.depart(sim.player)) return
+		const { start } = nearbyChallenger()
+		if (start) challenge(start)
+	}
+
 	const onDown = (e) => {
-		if (closeEditor) return
+		if (closeEditor || touch.answered()) return
 		if (!active && e.button === 0) return confirmCard(true)
 		if (rig.detached || flying) return
-		if (e.button === 2 && active) {
-			// A creature already answering isn't hurried or put off.
-			if (challenging) return
-			// An empty hand only ever beckons the ball. With the ball in it, the beckon is for the ferryman
-			// or a creature, unless you look right away from the creature.
-			if (sim.player.held !== null) {
-				if (ferry.depart(sim.player)) return
-				const { start, behind } = nearbyChallenger()
-				if (start && !behind) return challenge(start)
-			}
-		}
-		if (e.button === 2 && active && locked()) {
-			rightHeld = true
-			play.hand.beckon()
-			if (sim.player.held === null) calling ??= { left: T.beckonBeat }
-			return
-		}
+		if (e.button === 2 && active) return beckonPress(locked())
 		if (e.button !== 0) return
 		if (!locked() && canvas.requestPointerLock) {
 			canvas.requestPointerLock()?.catch?.(() => {})
@@ -1044,10 +1055,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 		throwBall()
 	}
+	function look(across, down) {
+		yaw -= across
+		pitch = THREE.MathUtils.clamp(pitch - down, -1.35, Math.PI / 2 - 0.001)
+	}
 	const onMove = (e) => {
-		if (!active || !locked()) return
-		yaw -= e.movementX * T.look
-		pitch = THREE.MathUtils.clamp(pitch - e.movementY * T.look, -1.35, Math.PI / 2 - 0.001)
+		if (active && locked()) look(e.movementX * T.look, e.movementY * T.look)
 	}
 	const onKey = (e) => {
 		if (closeEditor || e.ctrlKey || e.metaKey || e.altKey) return
@@ -1072,10 +1085,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (arrows.size === 1) yaw += e.code === 'ArrowLeft' ? T.arrow.tap : -T.arrow.tap
 		} else if (e.key === 'Enter') {
 			if (!active) confirmCard(false)
-			else if (!flying && !ferry.depart(sim.player)) {
-				const { start } = nearbyChallenger()
-				if (start) challenge(start)
-			}
+			else if (!flying) answerInvitation()
 		} else if (e.code === 'KeyC') {
 			throwBall()
 		} else if (e.code === 'KeyE') {
@@ -1150,7 +1160,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const pressed = (action) => intent.pressed.some((p) => p.action === action)
 		const sailing = ferry.sailing
 		const input = {
-			move: sailing ? { x: 0, z: 0 } : intent.move,
+			move: sailing ? { x: 0, z: 0 } : (touch.move ?? intent.move),
 			jump: !sailing && pressed('jump'),
 			dash: !sailing && pressed('dash'),
 			yaw,
@@ -1400,6 +1410,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			waiting: !active,
 			hideCross: !camera.lockedPov,
 		})
+		touch.frame(
+			sim.leverInReach(bob()) !== undefined || catchable
+				? 'catch'
+				: sim.player.held !== null
+					? 'held'
+					: 'idle',
+		)
 		if (challenging) {
 			// Read the real glove: the nod starts as the last beckon runs out, the fight once the
 			// hand is down. Without a glove in view, the beat stands in for it.
@@ -1438,6 +1455,19 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			editLabel: 'Edit island',
 			onFly: toggleFly,
 			onPlace: copyLocation,
+			onAnswer: () => {
+				if (touch.using && active && !flying && !closeEditor) answerInvitation()
+			},
+		})
+		touch.own(scope.signal, {
+			live: () => active && !flying && !closeEditor,
+			look,
+			act: throwBall,
+			beckon: () => beckonPress(true),
+			release: () => {
+				rightHeld = false
+			},
+			pause,
 		})
 		hud.setEdit(false)
 		palette.lens = hud.lens
@@ -1835,7 +1865,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}))
 		stopWalk()
 		ferry.quiet()
-		if (!locked()) canvas.requestPointerLock?.()?.catch?.(() => {})
+		if (!locked() && !touch.using) canvas.requestPointerLock?.()?.catch?.(() => {})
 		arrows.clear()
 		turnAge = 0
 		cancelBeckon()
@@ -1854,6 +1884,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				stairOffset,
 				towerStone,
 				print: island.print,
+				touch,
 				tally,
 				present(camera, dt, playing) {
 					view.skyAt(camera.eye)

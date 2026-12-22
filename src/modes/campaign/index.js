@@ -92,6 +92,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 		// An island lends this round its place in the sky. The clock, glove, retries and
 		// recording all belong to the same round as in the numbered campaign.
 		playRound(run, mesa, params, options, island) {
+			const touch = island?.touch // the World's fingers come along to the fight
 			const { navigation } = mesa
 			const { sweepObstacles } = navigation
 			const back = island ? () => island.leave() : () => app.modes.start('home')
@@ -570,27 +571,35 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const release = () => {
 				beckoning = false
 			}
+			function beckonPress() {
+				beckoning = true
+				view.hand.beckon()
+				if (encounter.oneBall && sim.player.held === null) callAt ??= clock + T.beckonBeat
+			}
 			// Enter needs no pointer lock. A click on the paper works like a click on the canvas.
 			function confirmCard(mouse) {
 				const retry = phase === 'done' || (active && phase === 'replay' && sim.over === 'lost')
 				if (closeEditor || (active && !retry)) return
-				if (mouse && !flying && !locked() && (retry || phase !== 'replay' || sim.over !== 'lost'))
+				if (
+					mouse &&
+					!touch?.using &&
+					!flying &&
+					!locked() &&
+					(retry || phase !== 'replay' || sim.over !== 'lost')
+				)
 					canvas.requestPointerLock?.()?.catch?.(() => {})
 				if (retry) retryRound()
 				else resume()
 			}
 			const onDown = (e) => {
-				if (closeEditor || inspecting) return
+				if (closeEditor || inspecting || touch?.answered()) return
 				// The first click after a pause resumes play, even in flight. Never throw with it.
 				if (!active && e.button === 0) return confirmCard(true)
 				if (flying) return
 				// Core already suppresses the canvas menu. Only a fresh press in play can beckon,
 				// with or without an orb. A tap finishes one beckon; holding keeps it going.
 				if (e.button === 2 && phase === 'play' && active && locked()) {
-					beckoning = true
-					view.hand.beckon()
-					if (encounter.oneBall && sim.player.held === null) callAt ??= clock + T.beckonBeat
-					return
+					return beckonPress()
 				}
 				if (e.button !== 0) return
 				if (phase === 'done') return confirmCard(true)
@@ -606,13 +615,26 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				}
 				clickAction()
 			}
+			// Every glance is priced here, whether a mouse or a thumb turned the eye.
+			function look(across, down) {
+				const before = pitch
+				yaw -= across
+				pitch = THREE.MathUtils.clamp(pitch - down, -1.35, Math.PI / 2 - 0.001)
+				turn += Math.hypot(across, pitch - before)
+			}
 			const onMove = (e) => {
 				if (!active || !locked() || !inControl()) return
-				const before = pitch
-				yaw -= e.movementX * T.look
-				pitch = THREE.MathUtils.clamp(pitch - e.movementY * T.look, -1.35, Math.PI / 2 - 0.001)
-				turn += Math.hypot(e.movementX * T.look, pitch - before)
+				look(e.movementX * T.look, e.movementY * T.look)
 			}
+			touch?.own(run.signal, {
+				live: () => active && phase === 'play' && !flying && !closeEditor,
+				look,
+				act: clickAction,
+				beckon: beckonPress,
+				release,
+				retry: retryRound,
+				pause,
+			})
 			function turnBy(angle) {
 				yaw += angle
 				turn += Math.abs(angle)
@@ -868,7 +890,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				}
 				const pressed = (action) => intent.pressed.some((p) => p.action === action)
 				const input = {
-					move: flying ? { x: 0, z: 0 } : intent.move,
+					move: flying ? { x: 0, z: 0 } : (touch?.move ?? intent.move),
 					jump: !flying && pressed('jump'),
 					dash: !flying && pressed('dash'),
 					yaw,
@@ -888,9 +910,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				const look =
 					T.idle + (T.sweep - T.idle) * THREE.MathUtils.smoothstep(turnSpeed, 0, T.sweepSpeed)
 				let target = moving || burst > 0 ? 1 : look
-				// Only the Space press that launched this jump can slow its crest.
+				// Only the press that launched this jump can slow its crest.
 				const p = body.player
-				holdingJump = app.input.keyHeld('Space') && (input.jump ? p.grounded : holdingJump)
+				const jumpHeld = app.input.keyHeld('Space') || !!touch?.held('jump')
+				holdingJump = jumpHeld && (input.jump ? p.grounded : holdingJump)
 				const dash = p.dash > 0 || (input.dash && p.dashCooldown <= 0)
 				const hanging = holdingJump && p.jumping && !dash && burst === 0
 				if (hanging) {
@@ -1105,6 +1128,15 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					sim.over === 'won' &&
 					(phase === 'beat' || phase === 'replay')
 				const victory = island?.heltborg ? 'Heltborg cleared' : `Level ${level}`
+				const aim =
+					phase === 'play' && !inspecting && sim.leverInReach(bob()) !== undefined
+						? 'catch'
+						: frame.held !== null
+							? 'held'
+							: frame.catchable != null
+								? 'catch'
+								: 'idle'
+				touch?.frame(aim)
 				hud.update({
 					completed: winning ? `${victory} · ${sim.endedAt.toFixed(1)} s` : null,
 					cameraDragging: rig.dragging,
@@ -1112,14 +1144,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					action,
 					knocked: camera.lockedPov && !!frame.knock,
 					impact: camera.lockedPov && frame.knock?.age < T.impact,
-					aim:
-						phase === 'play' && !inspecting && sim.leverInReach(bob()) !== undefined
-							? 'catch'
-							: frame.held !== null
-								? 'held'
-								: frame.catchable != null
-									? 'catch'
-									: 'idle',
+					aim,
 					replay: phase === 'done' || (phase === 'replay' && active),
 					canPause: active && !locked(),
 					waiting: !active,

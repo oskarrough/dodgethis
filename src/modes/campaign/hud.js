@@ -62,6 +62,7 @@ export function createHud(
 		onToggleCamera,
 		onFly,
 		onPlace,
+		onAnswer,
 	},
 ) {
 	const keys = [
@@ -119,6 +120,16 @@ export function createHud(
 		pauseBtn.blur()
 		onPause()
 	}
+	// A second finger gets no click while the first is on the court.
+	pauseBtn.addEventListener(
+		'touchend',
+		(e) => {
+			if (!e.cancelable) return
+			e.preventDefault()
+			onPause()
+		},
+		{ signal },
+	)
 	const cross = el.querySelector('.jars-cross')
 	const card = el.querySelector('section.jars-inscription')
 	const completion = el.querySelector('.jars-inscription')
@@ -232,6 +243,10 @@ export function createHud(
 					invitation = document.createElement('div')
 					invitation.className = 'jars-invitation'
 					invitation.innerHTML = `<span></span>${keyCapHtml('Right click')}${keyCapHtml('Enter')}`
+					// Only the touch controls let a finger reach the words.
+					invitation.addEventListener('pointerdown', (e) => {
+						if (e.pointerType === 'touch') onAnswer?.()
+					})
 					el.append(invitation)
 				}
 				invitation.firstElementChild.textContent = text

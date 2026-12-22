@@ -1,0 +1,145 @@
+/* The sight's own marks, large enough for a thumb: a cream ring between two ink lines, a gold ball
+   when the hand is full. Right is the thumb's arc; left floats to wherever the thumb comes down. */
+.touch-controls {
+	--right: calc(14px + env(safe-area-inset-right, 0px));
+	--bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+	position: fixed;
+	inset: 0;
+	z-index: 5;
+	pointer-events: none;
+}
+.touch-controls[hidden],
+.touch-controls [hidden] {
+	display: none;
+}
+.touch-stick,
+.touch-controls button {
+	position: absolute;
+	box-sizing: border-box;
+	border: 2px solid #fff7e6;
+	border-radius: 50%;
+	background: rgb(38 68 95 / 0.16);
+	box-shadow:
+		0 0 0 1.5px #26445f,
+		inset 0 0 0 1.5px #26445f;
+	opacity: 0.72;
+}
+.touch-controls button {
+	display: grid;
+	place-items: center;
+	width: var(--size);
+	height: var(--size);
+	margin: 0;
+	padding: 0;
+	pointer-events: auto;
+	touch-action: none;
+	-webkit-tap-highlight-color: transparent;
+}
+.touch-controls button[data-held] {
+	background: rgb(255 247 230 / 0.42);
+	opacity: 1;
+	scale: 0.94;
+}
+.touch-controls svg {
+	width: 56%;
+	height: 56%;
+	overflow: visible;
+	fill: none;
+	stroke: #fff7e6;
+	stroke-width: 3;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.touch-controls svg .ink {
+	stroke: #26445f;
+	stroke-width: 6.5;
+}
+.touch-controls .touch-act {
+	--size: 80px;
+	right: var(--right);
+	bottom: calc(var(--bottom) + 52px);
+}
+.touch-controls .touch-jump {
+	--size: 62px;
+	right: calc(var(--right) + 90px);
+	bottom: var(--bottom);
+}
+.touch-controls .touch-dash {
+	--size: 54px;
+	right: calc(var(--right) + 96px);
+	bottom: calc(var(--bottom) + 80px);
+}
+.touch-controls .touch-beckon {
+	--size: 48px;
+	right: calc(var(--right) + 16px);
+	bottom: calc(var(--bottom) + 148px);
+}
+/* Beside Pause and away from both thumbs. */
+.touch-controls .touch-retry {
+	--size: 44px;
+	left: calc(70px + env(safe-area-inset-left, 0px));
+	top: calc(10px + env(safe-area-inset-top, 0px));
+}
+.touch-act i {
+	width: 12px;
+	height: 12px;
+	border-radius: 50%;
+	background: #fff7e6;
+	box-shadow: 0 0 0 2px #26445f;
+}
+.touch-act[data-aim='catch'] {
+	opacity: 1;
+}
+.touch-act[data-aim='catch'] i {
+	width: 34px;
+	height: 34px;
+	background: transparent;
+	box-shadow:
+		0 0 0 3px #fff7e6,
+		0 0 0 5px #26445f;
+}
+.touch-act[data-aim='held'] i {
+	width: 30px;
+	height: 30px;
+	background: #ffd35d;
+}
+.touch-stick {
+	left: calc(82px + env(safe-area-inset-left, 0px));
+	bottom: var(--bottom);
+	width: 112px;
+	height: 112px;
+	translate: -50% 0;
+	display: grid;
+	place-items: center;
+	opacity: 0.34;
+}
+.touch-stick[data-held] {
+	translate: -50% -50%;
+	opacity: 0.72;
+}
+.touch-stick i {
+	width: 44px;
+	height: 44px;
+	border-radius: 50%;
+	background: #fff7e6;
+	box-shadow: 0 0 0 2px #26445f;
+}
+
+/* The World's invitation is its own button, clear of both thumbs. */
+.touch-play .jars-invitation:not([hidden]) {
+	top: 60%;
+	bottom: auto;
+}
+.touch-play .jars-invitation:not([data-keys='none']) {
+	padding: 10px 18px;
+	pointer-events: auto;
+	touch-action: none;
+	-webkit-tap-highlight-color: transparent;
+}
+.touch-play :is(.jars-invitation, .jars-inscription) .key-cap {
+	display: none;
+}
+.touch-play .jars-pause {
+	left: calc(12px + env(safe-area-inset-left, 0px));
+	top: calc(12px + env(safe-area-inset-top, 0px));
+}

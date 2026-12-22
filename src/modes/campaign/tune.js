@@ -34,6 +34,9 @@ export default {
 	resetGuard: 0.35, // real seconds before R resets the walk after a winning replay
 	eye: 1.05,
 	look: 0.0022, // radians per pixel of mouse
+	// Radians per CSS pixel of drag, pixels from the stick's centre to its rim, share of the rim that
+	// still counts as rest, and pixels a thumb on a button slides before it steers the eye.
+	touch: { look: 0.0055, stick: 52, deadzone: 0.18, slop: 8 },
 	arrow: { tap: 0.014, speed: 2.85, ramp: 0.34 }, // radians, radians/s, real seconds to full speed
 	// Time: standing still runs the world at `idle`; movement runs it whole except at the crest of a jump.
 	idle: 0.06,
