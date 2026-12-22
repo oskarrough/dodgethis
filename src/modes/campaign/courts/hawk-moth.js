@@ -1,4 +1,4 @@
-import { Color, MathUtils, Vector3 } from 'three'
+import { CatmullRomCurve3, Color, MathUtils, Vector3 } from 'three'
 import { east, up } from './flower-forms.js'
 import { plantKit } from './plant-kit.js'
 
@@ -63,23 +63,15 @@ export function createHawkMoth(uniforms) {
 			ink,
 		)
 	}
-	body.wire(
-		[
-			p(0, 151, 92),
-			p(0, 130, 77),
-			p(0, 122, 42),
-			p(0, 112, 6),
-			p(0, 94, -10),
-			p(0, 76, -12),
-			p(0, 53, -3),
-			p(0, 35, 3),
-			p(0, 0, 0),
-		],
-		0.0025,
-		0.0014,
-		1,
-		ink,
-	)
+	const straw = new CatmullRomCurve3([
+		p(0, 151, 92),
+		p(0, 132, 67),
+		p(0, 114, 15),
+		p(0, 83, -10),
+		p(0, 35, 1),
+		p(0, 0, 0),
+	])
+	body.wire(straw.getPoints(24), 0.0025, 0.0014, 1, ink)
 
 	// A swept forewing with a pale bar, and a short copper hindwing under it.
 	function panel(y, z, tint, edge, outline) {
