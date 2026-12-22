@@ -4,12 +4,12 @@ import { createCeramicLens } from './ceramic-lens.js'
 import { createScrubber } from './replay/scrubber.js'
 import './hud.css'
 
-const controls = (canFly, onWalk) => [
+const controls = (canFly) => [
 	['Enter', 'Play / resume'],
 	['Mouse', 'Aim'],
 	['Click', 'Catch / throw'],
 	['C', 'Catch / throw'],
-	['Right click', onWalk ? 'Call ball / beckon' : 'Beckon'],
+	['Right click', 'Beckon'],
 	['WASD', 'Move'],
 	['↑↓', 'Forward / back'],
 	['←→', 'Turn / scrub'],
@@ -25,6 +25,26 @@ const controls = (canFly, onWalk) => [
 	['G', 'Centre on Salvia'],
 	['WASD', 'Fly · Shift for speed'],
 	['Space', 'Skip replay'],
+	['R', 'Restart'],
+]
+// The World walk has no replay to step through, but it has creatures and a ferry.
+const walkControls = [
+	['Enter', 'Play / resume'],
+	['Mouse', 'Aim'],
+	['Click', 'Catch / throw'],
+	['C', 'Catch / throw'],
+	['Right click', 'Call ball / beckon'],
+	['Enter', 'Challenge / sail'],
+	['WASD', 'Move'],
+	['↑↓', 'Forward / back'],
+	['←→', 'Turn'],
+	['Space', 'Jump / rise in Fly'],
+	['Shift', 'Dash'],
+	['Esc', 'Pause / resume'],
+	['Drag', 'Left: orbit · right: look'],
+	['Wheel', 'Zoom · middle drag: pan'],
+	['G', 'Centre on Salvia'],
+	['WASD', 'Fly · Shift for speed'],
 	['R', 'Restart'],
 ]
 
@@ -45,7 +65,7 @@ export function createHud(
 	},
 ) {
 	const keys = [
-		...controls(onFly, onPlace), // only the World walk can copy a place
+		...(onPlace ? walkControls : controls(onFly)), // only the World walk can copy a place
 		...(onEdit ? [['E', editLabel]] : []),
 		...(onFly ? [['F', 'Fly / land during play']] : []),
 	]
