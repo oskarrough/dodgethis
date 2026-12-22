@@ -29,6 +29,7 @@ import { sundialStone } from './creatures/sundial-botijo.js'
 import { homecomings } from './creatures/homecoming.js'
 import { mirrorTwins } from './creatures/mirror-twins.js'
 import { chairFigure } from './creatures/chair.js'
+import { copycatOn } from './creatures/copycat.js'
 import { chairSpots } from './courts/chair-terrace.js'
 import { statueRoom } from './courts/statue-room.js'
 import { sluiceCage } from './courts/upper-courts.js'
@@ -405,6 +406,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	architecture.stonework.push(rosca.solid)
 	const chair = chairFigure(walk, chairSpots, run.signal)
 	architecture.stonework.push(chair.solid)
+	const copycat = copycatOn(walk, run.signal)
 	const { crackedKiln } = archipelago
 	const pot = crackedKiln && softPot(walk, crackedKiln.pot, run.signal, memory?.softClay)
 	if (kilnOpen && memory?.softClay?.fired === true) pot?.fire(aqueductOffset)
@@ -770,6 +772,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		challenging = calling = beckon = null
 		statue.reset()
 		chair.reset()
+		copycat.reset()
 		ferry.reset(spawn)
 		sim = makeSim()
 		settle(spawn)
@@ -1358,6 +1361,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		bell(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		rosca(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		twins(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null, sim.balls)
+		copycat(active && !flying && !closeEditor ? dt : 0, sim, active ? camera : null)
 		chair(
 			active && !flying && !closeEditor ? dt : 0,
 			sim.player,

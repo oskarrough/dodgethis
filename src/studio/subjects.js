@@ -25,6 +25,7 @@ import {
 } from '../modes/campaign/creatures/vain-heron.js'
 import { copycatFigure, standing } from '../modes/campaign/creatures/copycat-figure.js'
 import { adorePose, kerbPose } from '../modes/campaign/creatures/copycat-poses.js'
+import { copycatScenes, playScene } from '../modes/campaign/creatures/copycat-scenes.js'
 import { studioSundial } from '../modes/campaign/creatures/sundial-botijo.js'
 import { studioWelcome } from '../modes/campaign/creatures/tinaja-welcome.js'
 import { bathsPool, stillWater } from '../modes/campaign/courts/still-water.js'
@@ -579,6 +580,51 @@ function warden(id, name) {
 	}
 }
 
+// The Copycat's moments on a length of its own bridge. The pale post is you.
+function copycatBridge() {
+	return {
+		id: 'copycat-bridge',
+		name: 'Copycat on its bridge',
+		group: 'campaign',
+		actions: copycatScenes.map(({ id, name, end }) => clip(id, name, end)),
+		frameActions: [clip('overshoot', '', 2.2)],
+		build(holder) {
+			const figure = copycatFigure()
+			const owned = []
+			const block = (w, h, d, role, y, z) => {
+				const geometry = new THREE.BoxGeometry(w, h, d)
+				const material = makeStyleMaterial(role)
+				owned.push(geometry, material)
+				const mesh = new THREE.Mesh(geometry, material)
+				mesh.position.set(0, y, z)
+				holder.add(mesh)
+				return mesh
+			}
+			block(9, 0.1, 3.2, 'sand', -0.05, 0)
+			for (const side of [-1, 1]) block(9, 0.44, 0.26, 'sand', 0.12, side * 1.73)
+			const you = block(0.24, 1.15, 0.24, 'yours', 0, 0)
+			holder.add(figure.root)
+			const played = {}
+			return {
+				draw(t, action) {
+					const scene = (played[action] ??= playScene(copycatScenes.find((s) => s.id === action)))
+					const { x, y, z, yaw, pose, you: at } = scene.at(t)
+					const { middle } = scene
+					figure.root.position.set(x - middle.x, y - 0.9, z - middle.z)
+					figure.root.rotation.y = yaw
+					figure.draw(pose)
+					you.position.set(at.x - middle.x, at.y - 0.9 + 0.575, at.z - middle.z)
+					you.visible = Math.abs(you.position.x) < 4.5
+				},
+				dispose() {
+					figure.dispose()
+					for (const thing of owned) thing.dispose()
+				},
+			}
+		},
+	}
+}
+
 // The small thing on the west bridge, on open ground.
 function copycat() {
 	const poses = {
@@ -630,6 +676,7 @@ export const subjects = [
 	snapper(),
 	heron(),
 	copycat(),
+	copycatBridge(),
 	traveller(),
 	...heroes.filter((h) => h.id !== 'salvia').map(hero),
 	warden('manos', 'Manos'),

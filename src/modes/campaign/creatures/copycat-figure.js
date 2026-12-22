@@ -19,16 +19,16 @@ export const standing = {
 	y: 0, // off the ground, feet and all
 	rise: 0, // the body off its feet, as on tiptoe
 	lean: 0, // forward, over the feet
-	roll: 0, // to its left
+	roll: 0, // to its right
 	down: 0, // 1 when it lies or sits on the ground, its feet in the air
 	squash: 1,
 	crest: 0.35, // 0 stands straight up, 1.4 streams behind, -1.5 hangs over the eyes
 	fold: 0, // a bend half way up the crest
 	look: 0, // the face round the body, to its left
-	open: 0.62, // the eyes
+	open: 0.85, // the eyes
 	gaze: [0, 0], // the pupils, across and up, from -1 to 1
-	brow: 0, // lifted off the eyes, up to 1
-	bend: 0, // 1 has the inner ends up, and the whole brow pleading
+	brow: 0.4, // lifted off the eyes, up to 1
+	bend: 0.35, // 1 has the inner ends up, and the whole brow pleading
 	arms: [0.35, 0.35], // from the sides, up to PI over its head
 	swing: [0, 0], // the arms, forward and round
 	feet: [
@@ -163,7 +163,7 @@ export function copycatFigure() {
 			// Upright it leans from the feet, and lying down it rolls about its own middle.
 			body.position.set(
 				-sin(roll) * height * (1 - down),
-				y + lerp(height * cos(lean) * cos(roll) + rise, 0.27, down),
+				y + lerp(height * cos(lean) * cos(roll) + rise, 0.3, down),
 				sin(lean) * height * (1 - down),
 			)
 			body.rotation.set(lean, 0, roll)
