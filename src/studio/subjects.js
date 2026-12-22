@@ -15,7 +15,12 @@ import { snapperPose } from '../modes/campaign/creatures/snapper.js'
 import { snapperFigure } from '../modes/campaign/creatures/snapper-figure.js'
 import { createHeron, heronPose } from '../modes/campaign/creatures/heron.js'
 import { heronFigure } from '../modes/campaign/creatures/heron-figure.js'
-import { heronAtWater, heronSpot, studioVisits } from '../modes/campaign/creatures/vain-heron.js'
+import {
+	heronAtWater,
+	heronSpot,
+	studioFling,
+	studioVisits,
+} from '../modes/campaign/creatures/vain-heron.js'
 import { bathsPool, stillWater } from '../modes/campaign/courts/still-water.js'
 import { clayPalette } from '../modes/campaign/courts/light.js'
 import { makeStyleMaterial } from '../core/stylepass.js'
@@ -240,17 +245,24 @@ function heronBasin() {
 	const { lip: edge } = outline
 	stone(far, edge.x + edge.halfX, edge.z - edge.halfZ, edge.z + edge.halfZ, 0.22, clay)
 	const bird = heronAtWater(pool)
-	root.add(...stones, pool.mesh, bird.root)
+	const skin = makeStyleMaterial('ammo')
+	materials.push(skin)
+	const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(T.ballRadius, 2), skin)
+	root.add(...stones, pool.mesh, bird.root, ball)
 	return {
 		root,
-		draw(t) {
+		draw(t, action) {
 			time.value = t
-			bird.draw(t, studioVisits.onlooker(t))
+			const at = action === 'fling' ? studioFling.draw(bird, t) : null
+			if (action === 'admire') bird.draw(t, studioVisits.onlooker(t))
+			ball.visible = !!at
+			if (at) ball.position.copy(at)
 		},
 		dispose() {
 			bird.dispose()
 			pool.dispose()
 			plate.dispose()
+			ball.geometry.dispose()
 			for (const { geometry } of stones) geometry.dispose()
 			for (const material of materials) material.dispose()
 			root.removeFromParent()
@@ -273,7 +285,11 @@ function heron() {
 		group: 'campaign',
 		// The basin is wider than any of his movements, and must not push the camera back from them.
 		frameActions: movements,
-		actions: [...movements, clip('admire', 'Admire', studioVisits.end, studioVisits.markers)],
+		actions: [
+			...movements,
+			clip('admire', 'Admire', studioVisits.end, studioVisits.markers),
+			clip('fling', 'Fling', studioFling.end, studioFling.markers),
+		],
 		build(holder) {
 			const figure = heronFigure(0)
 			holder.add(figure.root)
@@ -281,12 +297,12 @@ function heron() {
 			let basin
 			return {
 				draw(t, action) {
-					const admiring = action === 'admire'
-					figure.root.visible = !admiring
-					if (admiring) {
+					const wading = action === 'admire' || action === 'fling'
+					figure.root.visible = !wading
+					if (wading) {
 						basin ??= heronBasin()
 						holder.add(basin.root)
-						return basin.draw(t)
+						return basin.draw(t, action)
 					}
 					basin?.root.removeFromParent()
 					bird.stride = action === 'stalk' ? t * pace : 0

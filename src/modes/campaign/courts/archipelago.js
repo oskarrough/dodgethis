@@ -27,6 +27,7 @@ import {
 	sluiceLookoutDevices,
 	upperCourts,
 } from './upper-courts.js'
+import { bathsBell } from './still-water.js'
 import { buildCrackedKiln, crackedKilnSpots, shaftMouth } from './cracked-kiln.js'
 import { clayColors, clayPalette } from './light.js'
 import { buildArchRoute } from './arch-route.js'
@@ -835,7 +836,7 @@ export function buildArchipelago() {
 			halfZ: lip.halfZ,
 			height: lip.height,
 		},
-		{ device: 'target', x: baths.x, y: baths.y, z: 26.75, to: ['baths:basin'] },
+		{ device: 'target', ...bathsBell, y: baths.y, to: ['baths:basin'] },
 	)
 
 	devices.push(...drainDevices())

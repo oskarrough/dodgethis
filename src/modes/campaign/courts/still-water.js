@@ -23,6 +23,7 @@ export const bathsPool = {
 	south: 29.45,
 	lip: { x: -50, z: 29.5, halfX: 6, halfZ: 0.25 },
 }
+export const bathsBell = { x: -50, z: 26.75 } // on the paving beyond the west shore
 export const poolDepth = 0.045 // above the ground a creature stands on; the paving lies at 0.018
 
 // What has touched the water: where, how many seconds ago, and how hard. The slots belong to a strike

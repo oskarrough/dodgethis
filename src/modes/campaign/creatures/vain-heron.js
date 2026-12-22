@@ -1,9 +1,27 @@
 import * as THREE from 'three'
 import { glowMaterial } from '../../../core/marks.js'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
-import { reflectIn } from '../courts/still-water.js'
-import { createHeron, heronPose } from './heron.js'
+import { bathsBell, bathsPool, reflectIn } from '../courts/still-water.js'
+import { target } from '../devices.js'
+import T from '../tune.js'
+import { heronPose } from './heron.js'
 import { heronFigure } from './heron-figure.js'
+import {
+	aloft,
+	ballInBill,
+	billEnd,
+	bobAt,
+	bristling,
+	errandPlace,
+	errandPose,
+	fromBird,
+	lobAt,
+	planErrand,
+	planLob,
+	settleBall,
+	towards,
+} from './vain-heron-ball.js'
+import { admiring, aimed, blend, offended, risen, standing } from './vain-heron-poses.js'
 
 // The most frightening creature in the World, once you have beaten Heltborg, stands in the Baths'
 // basin and bends down to look at himself. The one on the causeway is another bird.
@@ -12,10 +30,12 @@ import { heronFigure } from './heron-figure.js'
 // you as if you had done it, or, with nobody near, looks about in case somebody saw. He stalks off a
 // couple of steps, offended, and begins again. His bill hurts nobody here.
 //
+// Drop your ball in his pool and he breaks off to give it back to you (vain-heron-ball.js).
+//
 // All of it is a function of the time and of who is looking on, so Studio can scrub it.
 // Hook: one entry in `ARRIVALS` (homecoming.js). `lent.pool` is the basin's `stillWater`.
 
-const { sin, cos, atan2, hypot, min, max, floor, sqrt, PI } = Math
+const { sin, cos, atan2, hypot, min, max, floor, sqrt, exp, PI } = Math
 const { smoothstep: ease, clamp, lerp } = THREE.MathUtils
 
 // Where he settles first, in World metres. He goes to and fro between here and `far`, in the corner
@@ -29,68 +49,22 @@ const spots = [
 	{ ...far, yaw: outward - PI },
 ]
 
-const NEAR = 9 // metres: closer than this, it was your fault
-const bill = 1.65
-const coiling = 0.62 // seconds, as heron.js has them
-const impact = coiling + 0.22
-
-const aimed = (head, pitch, yaw = 0) => ({
-	x: head.x + bill * cos(pitch) * sin(yaw),
-	y: head.y - bill * sin(pitch),
-	z: head.z + bill * cos(pitch) * cos(yaw),
-})
-
-const standing = { ...heronPose(createHeron(0, 0, 0), 0), arch: 0, turn: 0, cock: 0 }
-
-// Feet planted, neck arched over and the long bill a hand's breadth above the water.
-const low = { x: 0, y: 0.92, z: 1.12 }
-const admiring = {
-	...standing,
-	coil: 1,
-	lunge: 1,
-	body: { x: 0, y: 1.36, z: -0.02 },
-	head: low,
-	tip: aimed(low, 0.49),
-	arch: 0.5,
-	// One eye to the water.
-	turn: 0.22,
-	cock: -0.28,
+// The pool about him, from where he settles.
+const around = {
+	north: bathsPool.north - heronSpot.z,
+	east: bathsPool.east - heronSpot.x,
+	west: bathsPool.west - heronSpot.x,
+	south: bathsPool.south - heronSpot.z,
 }
 
-// Upright again, bill nearly level, so that what he caught can run out of the end of it.
-const high = { x: 0.1, y: 2.72, z: 0.5 }
-const risen = { ...standing, head: high, tip: aimed(high, 0.2, 0.1) }
+const NEAR = 9 // metres: closer than this, it was your fault
+const coiling = 0.62 // seconds, as heron.js has them
+const impact = coiling + 0.22
 
 // Chin drawn in and nose in the air, which also keeps the bill out of the wall when he gets there.
 function aloof({ x, y, z }, nod) {
 	const head = { x, y, z: z - 0.25 + nod }
 	return { head, tip: aimed(head, 0.12) }
-}
-
-const between = (a, b, k) => ({
-	x: lerp(a.x, b.x, k),
-	y: lerp(a.y, b.y, k),
-	z: lerp(a.z, b.z, k),
-})
-
-// Halfway between two poses, with the bill kept to its length.
-function blend(a, b, k) {
-	if (k <= 0) return a
-	if (k >= 1) return b
-	const head = between(a.head, b.head, k)
-	const tip = between(a.tip, b.tip, k)
-	const d = { x: tip.x - head.x, y: tip.y - head.y, z: tip.z - head.z }
-	const stretch = bill / (hypot(d.x, d.y, d.z) || 1)
-	const pose = {
-		...b,
-		stuckAge: max(a.stuckAge, b.stuckAge),
-		body: between(a.body, b.body, k),
-		head,
-		tip: { x: head.x + d.x * stretch, y: head.y + d.y * stretch, z: head.z + d.z * stretch },
-	}
-	for (const key of ['coil', 'lunge', 'stuck', 'arch', 'turn', 'cock'])
-		pose[key] = lerp(a[key], b[key], k)
-	return pose
 }
 
 const chance = (visit, i) => {
@@ -174,12 +148,6 @@ function poseAt(plan, age, gaze) {
 	return blend(last, admiring, ease(age, settle, end))
 }
 
-const offended = (pose, pride) => ({
-	...pose,
-	// Feathers up as after a blow, without the blow (creatures/blow.js).
-	affront: { age: 9, shove: 0, whip: 0, pride, back: { x: 0, z: 0 }, force: 0, y: 0 },
-})
-
 function placeAt({ from, to, leave, turn, settle }, age) {
 	const k = ease(age, leave, turn)
 	return {
@@ -203,7 +171,12 @@ const modeAt = ({ strike, up, look, leave, settle }, age) =>
 						? 'stalk'
 						: 'settle'
 
+// His feet are his own to move, and his bill is out of the water.
+const atLeisure = ({ strike, up, leave, settle }, age) =>
+	age < strike || (age >= up && age < leave) || age >= settle
+
 const burst = 12
+const lap = 0.9 // seconds from one ring round a bobbing ball to the next
 
 export function heronAtWater(pool) {
 	const root = new THREE.Group()
@@ -212,7 +185,7 @@ export function heronAtWater(pool) {
 	const clearReflection = reflectIn(pool, figure.root)
 	const bead = new THREE.IcosahedronGeometry(1, 1)
 	const glass = glowMaterial('#d9efeb', 0.85)
-	const drops = new THREE.InstancedMesh(bead, glass, burst + drips.length)
+	const drops = new THREE.InstancedMesh(bead, glass, 2 * burst + drips.length)
 	drops.layers.set(FORWARD_LAYER)
 	drops.renderOrder = 4
 	drops.frustumCulled = false
@@ -227,11 +200,10 @@ export function heronAtWater(pool) {
 	let blamed = null
 	let gaze = 0
 	let last = 0
+	// As he was last drawn. `next` is the visit to begin when an errand has broken into this one.
+	let now = { place: spots[0], stand: spots[0], pose: admiring, free: true, next: 0 }
 
-	const inPool = (place, x, z) => ({
-		x: place.x + cos(place.yaw) * x + sin(place.yaw) * z,
-		z: place.z + cos(place.yaw) * z - sin(place.yaw) * x,
-	})
+	const inPool = (place, x, z) => fromBird(place, { x, y: 0, z })
 	const touch = (slot, at, age, force) =>
 		pool.uniforms.touched.value[slot].set(
 			root.position.x + at.x,
@@ -240,31 +212,44 @@ export function heronAtWater(pool) {
 			force,
 		)
 
+	const drop = (x, y, z, r) => {
+		matrix.makeScale(r, 1.35 * r, r).setPosition(x, y, z)
+		drops.setMatrixAt(drops.count++, matrix)
+	}
+	function leap(at, since) {
+		for (let i = 0; i < burst; i++) {
+			const a = i * 2.4
+			const out = 0.6 + 0.9 * chance(i, 11)
+			const y = surface + (1.6 + 1.7 * chance(i, 12)) * since - 0.5 * gravity * since * since
+			if (y >= surface)
+				drop(
+					at.x + sin(a) * out * since,
+					y,
+					at.z + cos(a) * out * since,
+					0.022 + 0.02 * chance(i, 13),
+				)
+		}
+	}
+
+	// A ball came down at `rings`, `age` seconds ago, and rocks there until `until`.
+	function rock({ x, z, age, until }) {
+		leap({ x, z }, age)
+		// Two slots by turns, so that one ring is still running out as the next begins.
+		const newest = floor(min(age, until) / lap)
+		for (const n of [newest - 1, newest]) {
+			const since = age - n * lap
+			if (n < 0 || since >= 2 * lap) continue
+			touch(n % 2, { x, z }, since, (n ? 0.55 : 1) * (1 - ease(since, 1.3 * lap, 2 * lap)))
+		}
+	}
+
 	function splash(place, age) {
 		const { hit, up, leave, settle, reach } = plan
-		const [blow, drip, foot] = pool.uniforms.touched.value
-		blow.w = drip.w = foot.w = 0
-		drops.count = 0
-		const drop = (x, y, z, r) => {
-			matrix.makeScale(r, 1.35 * r, r).setPosition(x, y, z)
-			drops.setMatrixAt(drops.count++, matrix)
-		}
 		const since = age - hit
 		if (since >= 0 && since < 6) {
 			const at = inPool(place, 0, reach)
 			if (age < leave) touch(0, at, since, 1 - ease(since, 3.5, 5))
-			for (let i = 0; i < burst; i++) {
-				const a = i * 2.4
-				const out = 0.6 + 0.9 * chance(i, 11)
-				const y = surface + (1.6 + 1.7 * chance(i, 12)) * since - 0.5 * gravity * since * since
-				if (y >= surface)
-					drop(
-						at.x + sin(a) * out * since,
-						y,
-						at.z + cos(a) * out * since,
-						0.022 + 0.02 * chance(i, 13),
-					)
-			}
+			leap(at, since)
 		}
 		const mouth = up + 0.65
 		if (age >= mouth && age < leave) {
@@ -272,16 +257,9 @@ export function heronAtWater(pool) {
 				const falling = age - mouth - wait
 				if (falling < 0) break
 				// From wherever the end of his bill was when it let go.
-				const { head, tip, turn } = poseAt(plan, mouth + wait, null)
-				const dx = tip.x - head.x
-				const dz = tip.z - head.z
-				const at = inPool(
-					place,
-					head.x + dx * cos(turn) + dz * sin(turn),
-					head.z + dz * cos(turn) - dx * sin(turn),
-				)
-				const fall = sqrt((2 * (tip.y - surface)) / gravity)
-				if (falling < fall) drop(at.x, tip.y - 0.5 * gravity * falling * falling, at.z, 0.032)
+				const at = fromBird(place, billEnd(poseAt(plan, mouth + wait, null)))
+				const fall = sqrt((2 * (at.y - surface)) / gravity)
+				if (falling < fall) drop(at.x, at.y - 0.5 * gravity * falling * falling, at.z, 0.032)
 				else touch(1, at, falling - fall, 0.16)
 			}
 		}
@@ -296,14 +274,34 @@ export function heronAtWater(pool) {
 			const side = whole % 2 ? 1 : -1
 			touch(2, inPool(then, side * 0.19, 0.5), age - down, 0.14)
 		}
+	}
+
+	function show(place, pose, t, rings, routine) {
+		figure.root.position.set(place.x, 0, place.z)
+		figure.root.rotation.y = place.yaw
+		figure.draw(pose, t)
+		for (const touched of pool.uniforms.touched.value) touched.w = 0
+		drops.count = 0
+		if (routine !== null) splash(place, routine)
+		if (rings) rock(rings)
 		drops.visible = drops.count > 0
 		drops.instanceMatrix.needsUpdate = true
 	}
 
+	// His head follows you, a little behind.
+	function follow(place, onlooker, t) {
+		const wanted = towards(place, onlooker)
+		const dt = t - last
+		gaze = dt < 0 || dt > 0.2 ? wanted : lerp(gaze, wanted, 1 - exp(-7 * dt))
+		last = t
+	}
+
 	return {
 		root,
+		now: () => now,
 		// `onlooker` is you, in metres from where he settles, and whether you are `near` enough to blame.
-		draw(t, onlooker = null) {
+		// `rings` are round a ball in the water, and `pride` is what an errand has left him with.
+		draw(t, onlooker = null, rings = null, pride = 0) {
 			const before = visit
 			if (t < began) {
 				visit = began = 0
@@ -320,19 +318,39 @@ export function heronAtWater(pool) {
 				blamed = !!onlooker?.near
 				last = -1
 			}
-			if (blamed && onlooker) {
-				const to = atan2(onlooker.x - place.x, onlooker.z - place.z) - place.yaw
-				// As far round as a neck will go. Walk behind him and he swings round by the front.
-				const wanted = clamp(atan2(sin(to), cos(to)), -2.3, 2.3)
-				const dt = t - last
-				gaze = dt < 0 || dt > 0.2 ? wanted : lerp(gaze, wanted, 1 - Math.exp(-7 * dt))
-				last = t
+			if (blamed && onlooker) follow(place, onlooker, t)
+			let pose = poseAt(plan, age, blamed ? gaze : null)
+			if (pride > 0) pose = offended(pose, max(pride, pose.affront?.pride ?? 0))
+			const moved = age >= plan.leave
+			now = {
+				place,
+				pose,
+				stand: moved ? plan.to : plan.from,
+				free: atLeisure(plan, age),
+				next: moved ? visit + 1 : visit,
 			}
-			figure.root.position.set(place.x, 0, place.z)
-			figure.root.rotation.y = place.yaw
-			figure.draw(poseAt(plan, age, blamed ? gaze : null), t)
-			splash(place, age)
+			show(place, pose, t, rings, age)
 			return { mode: modeAt(plan, age), ...place }
+		},
+		// `errand` has a plan and an age of its own, and the routine waits.
+		run({ plan: errand, age }, t, onlooker, rings = null) {
+			const place = errandPlace(errand, age)
+			follow(place, onlooker, t)
+			const pose = errandPose(errand, age, gaze)
+			now = { ...now, place, pose, free: true } // only another errand can break into this one
+			show(place, pose, t, rings, null)
+			return { mode: errand.kind, ...place }
+		},
+		// Back to the water, on the spot where the errand found him.
+		resume(t) {
+			visit = now.next
+			began = t
+			plan = planVisit(visit)
+			blamed = null
+		},
+		rewind() {
+			visit = began = 0
+			plan = planVisit(0)
 		},
 		dispose() {
 			for (const touched of pool.uniforms.touched.value) touched.w = 0
@@ -361,7 +379,65 @@ export const studioVisits = (() => {
 	}
 })()
 
-export function vainHeron(scene, home, _, { pool }, signal) {
+// Studio's other clip: your ball comes down in the pool, and he gives it back.
+export const studioFling = (() => {
+	const landed = 2
+	const you = { x: 0.5, z: 6, near: true }
+	const chest = { ...you, y: T.eye - 0.15 }
+	const stand = spots[0]
+	const from = { x: 1.2, y: 0.2, z: 1.9, vx: 0, vz: 0 }
+	const ball = settleBall(from, stand, around)
+	const plan = planErrand({
+		kind: 'fetch',
+		stand,
+		yaw: stand.yaw,
+		pose: poseAt(planVisit(0), landed, null),
+		ball,
+		spot: you,
+		pool: around,
+	})
+	const throwing = 0.8
+	const yours = planLob(chest, from, throwing)
+	const bobbing = (age) => bobAt(from, ball, age)
+	const his = planLob(ballInBill(plan, plan.release, bobbing(plan.release)), chest, aloft)
+	const back = landed + plan.end
+	return {
+		end: back + 3,
+		markers: [
+			{ t: landed, kind: 'pin' },
+			{ t: landed + plan.pick, kind: 'catch' },
+			{ t: landed + plan.release, kind: 'spit' },
+			{ t: landed + plan.release + aloft, kind: 'arrive' },
+		],
+		// Draws him, and answers where the ball is, or null while it is in your hand.
+		draw(bird, t) {
+			const age = t - landed
+			const rings = age < 0 ? null : { ...ball, age, until: plan.pick }
+			if (age < 0) bird.draw(t, you)
+			else if (age < plan.end) bird.run({ plan, age }, t, you, rings)
+			else {
+				bird.draw(landed, you)
+				bird.resume(back)
+				bird.draw(t, you, rings, bristling * (1 - ease(t - back, 1, 6)))
+				bird.rewind()
+			}
+			if (age < -throwing || age > plan.release + aloft) return null
+			if (age < 0) return lobAt(yours, age + throwing)
+			if (age < plan.pick) return bobbing(age)
+			if (age < plan.release) return ballInBill(plan, age, bobbing(age))
+			return lobAt(his, age - plan.release)
+		},
+	}
+})()
+
+const bell = { x: bathsBell.x - heronSpot.x, y: target.y, z: bathsBell.z - heronSpot.z }
+const bellRoom = target.r + T.ballRadius
+const lip = {
+	west: bathsPool.lip.x - bathsPool.lip.halfX - heronSpot.x,
+	z: bathsPool.lip.z + bathsPool.lip.halfZ - heronSpot.z,
+}
+
+export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 	const bird = heronAtWater(pool)
 	const { root } = bird
 	root.position.copy(home)
@@ -369,21 +445,180 @@ export function vainHeron(scene, home, _, { pool }, signal) {
 	scene.add(root)
 	signal.addEventListener('abort', bird.dispose, { once: true })
 	let t = 0
+	let pace = 1
 	let state = { mode: 'away', x: 0, z: 0 }
 	const onlooker = { x: 0, z: 0, near: false }
+
+	// There is only ever the one ball, and the simulation keeps it. He moves it while it is still yours
+	// and in play, so that a call takes it out of the water, out of his bill or out of the air alike.
+	let wet = null // the ball in his pool, until he lets go of it
+	let slighted = false // it was taken from him, and he has yet to look at you for it
+	let snubbed = null // a ball he has seen lie too far off, until it is picked up or gone
+	let flung = null // his own throw, until it is caught or gone
+	let errand = null
+	let rings = null
+	let since = Infinity // seconds since the last errand
+
+	const relative = ({ x, y, z }) => ({ x: x - home.x, y: y - home.y, z: z - home.z })
+	const put = (ball, at, motion) =>
+		Object.assign(ball, {
+			x: home.x + at.x,
+			y: home.y + at.y,
+			z: home.z + at.z,
+			vx: 0,
+			vy: 0,
+			vz: 0,
+			rest: 0,
+			...motion,
+		})
+
+	// It has struck the floor and is still down by the water. A throw banked over to the bell is not.
+	function inWater(ball) {
+		const { x, y, z } = relative(ball)
+		return (
+			ball.bounced &&
+			y > 0 &&
+			y < T.ballRadius + 0.35 &&
+			x > around.west + 0.3 &&
+			x < around.east &&
+			z > around.north &&
+			z < around.south - 0.1
+		)
+	}
+
+	function notice(ball, player) {
+		const { stand } = bird.now()
+		const from = { ...relative(ball), vx: ball.vx, vz: ball.vz }
+		const { near, ...at } = settleBall(from, stand, around)
+		// The floor beneath you, if you were in the air at the time.
+		const y = footing(player.x, player.y + 0.01, player.z)
+		const spot = relative({ ...player, y: Number.isFinite(y) ? y : player.y })
+		wet = { ball, from, at: near ? at : { x: from.x, z: from.z }, near, spot, age: 0 }
+		rings = { ...wet.at, age: 0, until: near ? Infinity : 1 }
+		if (!near) snubbed = ball
+	}
+
+	// The stone in the way, and the bell for as long as the ball may still be falling.
+	function clears(flight, sim) {
+		const world = ({ x, y, z }) => ({ x: x + home.x, y: y + home.y, z: z + home.z })
+		const steps = 16
+		for (let i = 0; i < steps; i++) {
+			const a = world(lobAt(flight, (flight.time * i) / steps))
+			const b = world(lobAt(flight, (flight.time * (i + 1)) / steps))
+			if (sim.cameraReach(a, b) < 1) return false
+		}
+		for (let s = 0; s < flight.time + 0.4; s += 0.03) {
+			const at = lobAt(flight, s)
+			if (hypot(at.x - bell.x, at.y - bell.y, at.z - bell.z) < bellRoom + 0.5) return false
+		}
+		return true
+	}
+
+	function begin(kind, sim) {
+		const { place, stand, pose } = bird.now()
+		const found = { kind, stand, yaw: place.yaw, pose, ball: wet?.at, pool: around }
+		errand = { plan: null, age: 0 }
+		if (kind !== 'fetch') {
+			errand.plan = planErrand(found)
+			return
+		}
+		const attempt = (spot, height, time) => {
+			const plan = planErrand({ ...found, spot })
+			const from = ballInBill(plan, plan.release, wet.at)
+			errand.plan = plan
+			errand.flight = planLob(from, { ...spot, y: spot.y + height }, time)
+			return clears(errand.flight, sim)
+		}
+		const { spot } = wet
+		if (hypot(spot.x - stand.x, spot.z - stand.z) < 16 && attempt(spot, T.eye - 0.15, aloft)) return
+		// No way through, or too far to throw. If you were in the basin, he drops it between you.
+		const inside =
+			spot.z > around.north &&
+			spot.z < lip.z &&
+			spot.x > lip.west &&
+			spot.x < around.east &&
+			spot.y < 3
+		const between = { x: (spot.x + stand.x) / 2, y: 0, z: (spot.z + stand.z) / 2 }
+		if (inside && attempt(between, 0.3, 1.5)) return
+		attempt({ x: clamp(spot.x, -3.5, 0.6), y: 0, z: lip.z + 0.9 }, 0.3, 1.5)
+	}
+
+	// He must never ring the bell for you, nor shut the gate it opened, however his throw may bounce.
+	function shyOfBell(ball) {
+		const at = relative(ball)
+		const dx = at.x - bell.x
+		const dz = at.z - bell.z
+		const d = hypot(dx, dz)
+		if (hypot(d, at.y - bell.y) > bellRoom + 0.4 || dx * ball.vx + dz * ball.vz > 2.5 * d) return
+		ball.vx = d > 0.01 ? (2.5 * dx) / d : 0
+		ball.vz = d > 0.01 ? (2.5 * dz) / d : 2.5
+	}
+
+	function minded(sim) {
+		const ball = sim.balls.find((b) => b.owner === 'you' && !b.gone)
+		if (snubbed && (ball !== snubbed || !ball.bounced)) snubbed = null
+		if (flung && ball !== flung) flung = null
+		if (wet?.near && ball !== wet.ball) {
+			rings.until = min(rings.until, rings.age)
+			wet = errand = null
+			slighted = true
+		}
+		if (!wet && ball && ball !== snubbed && inWater(ball)) {
+			flung = null
+			notice(ball, sim.player)
+		}
+	}
+
+	function carry() {
+		const { ball, from, at, age } = wet
+		const bobbing = bobAt(from, at, age)
+		const { plan, flight } = errand ?? {}
+		if (!plan || errand.age < plan.pick) return put(ball, bobbing)
+		if (rings) rings.until = min(rings.until, rings.age)
+		if (errand.age < plan.release) return put(ball, ballInBill(plan, errand.age, bobbing))
+		const { vx, vy, vz } = flight
+		// Yours to catch on its way down, like Tinaja's.
+		put(ball, flight.from, { vx, vy, vz, gravity: T.ballGravity, toss: true, bounced: false })
+		flung = ball
+		wet = null
+	}
+
 	return {
 		arrive() {
 			root.visible = true
 			state = bird.draw(t)
 		},
 		// Not called while the World is paused, so he holds still with everything else.
-		step(dt, { player }) {
-			t += dt
+		step(dt, sim) {
+			const { player } = sim
+			minded(sim)
+			const eager = !errand && (wet || slighted)
+			// Called away in the middle of a step, he finishes it, but he hurries.
+			pace = lerp(pace, eager && !bird.now().free ? 2 : 1, 1 - exp(-6 * dt))
+			t += dt * pace
+			since += dt
 			onlooker.x = player.x - home.x
 			onlooker.z = player.z - home.z
 			onlooker.near =
 				hypot(onlooker.x - state.x, onlooker.z - state.z) < NEAR && Math.abs(player.y - home.y) < 3
-			state = bird.draw(t, onlooker)
+			if (rings && (rings.age += dt) > rings.until + 2) rings = null
+			if (wet) wet.age += dt
+			if (errand) errand.age += dt
+			else if (eager && bird.now().free) {
+				begin(slighted ? 'stare' : wet.near ? 'fetch' : 'snub', sim)
+				slighted = false
+				if (!wet?.near) wet = null
+			}
+			if (errand && errand.age >= errand.plan.end) {
+				errand = null
+				since = 0
+				bird.resume(t)
+			}
+			state = errand
+				? bird.run(errand, t, onlooker, rings)
+				: bird.draw(t, onlooker, rings, bristling * (1 - ease(since, 1, 6)))
+			if (wet?.near) carry()
+			if (flung) shyOfBell(flung)
 		},
 		state: () => ({ mode: state.mode, x: home.x + state.x, z: home.z + state.z }),
 	}
