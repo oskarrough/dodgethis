@@ -51,6 +51,7 @@ export const C = {
 	hop: 0.52, // seconds in the air
 	hopHeight: 0.5,
 	splat: 0.42,
+	hurry: 25, // times its kerb pace, or 5 m/s, back to your end while you can't see it
 }
 
 const mixPose = (from, to, k) => {
@@ -115,7 +116,8 @@ export function copycatMind() {
 		return abs(cross - bridge.z) < 1.65
 	}
 
-	function step(dt, p) {
+	// `unseen()` says whether its whole kerb is out of your sight.
+	function step(dt, p, unseen = () => false) {
 		if (!(dt > 0)) return
 		const footfalls = floor(stride)
 		dt = min(dt, 1 / 30) // as the walk itself does
@@ -183,7 +185,7 @@ export function copycatMind() {
 		switch (mode) {
 			case 'kerb': {
 				kerbFor += dt
-				// It keeps to the end you would come from, and only hurries when you are far off.
+				// It keeps to the end you would come from, and runs there while you can't see it.
 				const near = pu > L / 2 ? -1 : 1
 				const mid = near > 0 ? 2.6 : L - 2.6
 				const far = abs(u - mid) > 1.2
@@ -191,7 +193,8 @@ export function copycatMind() {
 				const goal = far ? sign(mid - u) : abs(u - mid) > 0.5 ? sign(mid - u) : facing
 				want = (-goal * PI) / 2
 				turn = 5
-				const pace = d > 22 && far ? 4 : 1
+				const pace = far && unseen() ? C.hurry : 1
+				if (pace > 1) yaw = want
 				if (abs(wrap(want - yaw)) < 0.5) {
 					steps += (dt * pace) / P.kerbStep
 					u += (goal * P.kerbStride * pace * dt) / P.kerbStep

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { playSample } from '../../../core/audio.js'
 import T from '../tune.js'
 import { copycatFigure } from './copycat-figure.js'
-import { copycatMind } from './copycat-mind.js'
+import { bridge, copycatMind } from './copycat-mind.js'
 import { still, throwOf } from './your-throw.js'
 
 // The Copycat on its bridge west of Level 3: copycat-mind.js decides, copycat-figure.js draws, and
@@ -84,6 +84,25 @@ export function copycatOn(scene, signal) {
 		}
 	}
 
+	// Whether the whole of its kerb is out of your sight: behind you, or behind stone. The cone is
+	// wider than any screen, and turns with you, so looking up or down makes no odds.
+	const eye = {}
+	const spot = { y: bridge.kerbTop + 0.7, z: bridge.kerb }
+	function unseen(sim) {
+		const p = sim.player
+		eye.x = p.x
+		eye.y = p.y + T.eye
+		eye.z = p.z
+		for (let u = 0; u <= bridge.length; u += bridge.length / 8) {
+			spot.x = bridge.x - u
+			const dx = spot.x - p.x,
+				dz = spot.z - p.z
+			const ahead = -dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw)
+			if (ahead > 0.25 * hypot(dx, dz) && sim.cameraReach(eye, spot) === 1) return false
+		}
+		return true
+	}
+
 	function draw() {
 		figure.root.position.set(mind.x, mind.y, mind.z)
 		figure.root.rotation.y = mind.yaw
@@ -93,7 +112,7 @@ export function copycatOn(scene, signal) {
 	function copycat(dt, sim, camera) {
 		if (!(dt > 0)) return
 		feel(min(dt, 1 / 30), sim)
-		mind.step(dt, sim.player)
+		mind.step(dt, sim.player, () => unseen(sim))
 		for (const kind of mind.cues.splice(0)) play(kind, camera)
 		draw()
 	}
