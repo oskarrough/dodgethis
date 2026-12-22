@@ -653,6 +653,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 					ball[8] ?? 0,
 					ball[9] ?? T.ballGravity,
 					ball[10],
+					next[11] <= t ? next[11] : ball[11],
 				])
 			} else if (!next && span > 1e-7) {
 				const tau = t - a.t
@@ -669,6 +670,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 					ball[8] ?? 0,
 					g,
 					ball[10],
+					ball[11],
 				])
 			} else {
 				balls.push(ball)

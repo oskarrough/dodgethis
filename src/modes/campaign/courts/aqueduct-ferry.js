@@ -372,8 +372,8 @@ export function createFerry(root, architecture, signal, progress, at) {
 			return !!voyage
 		},
 		quiet: () => rush(),
-		skim(balls, dt, p) {
-			if (level === 1) skips.touch(balls, dt, p)
+		skim(balls, dt, p, t) {
+			if (level === 1) skips.touch(balls, dt, p, t)
 		},
 		// True once, on the step Barquero whistles for the Aqueduct quay.
 		hailed() {

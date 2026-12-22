@@ -48,7 +48,7 @@ export function ferrySkips(root, own, { y, halfWidth, across }) {
 
 	return {
 		// Follows each simulation step, so the crossing of the surface falls inside `dt`.
-		touch(balls, dt, p) {
+		touch(balls, dt, p, t) {
 			for (const ball of balls) {
 				if (ball.owner !== 'you' || ball.gone || ball.vy >= 0) continue
 				const low = ball.y - T.ballRadius
@@ -62,6 +62,7 @@ export function ferrySkips(root, own, { y, halfWidth, across }) {
 				const lift = again ? flight.lift * skip.fade : skip.lift
 				flight = { ball, releasedAt: ball.releasedAt, lift }
 				ball.bounced = true
+				ball.turnedAt = t
 				ball.y = y + T.ballRadius
 				ball.vy = lift
 				ball.vx *= skip.keep

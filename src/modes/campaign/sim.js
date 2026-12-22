@@ -1432,6 +1432,8 @@ export function createSimulation(
 				speed,
 				fired: hit.pot.fired === true,
 			})
+		// Where the wake turns its corner. A ball chattering along the floor hasn't turned one.
+		if (normal.y !== 1 || Math.abs(ball.vy) > 1.2) ball.turnedAt = sim.t
 		if (normal.y === 1) {
 			if (Math.abs(ball.vy) > 1.2)
 				fact('bounce', { ball: ball.id, ...point, hard: !ball.bounced, speed, ...clay })
@@ -1475,6 +1477,7 @@ export function createSimulation(
 		ball.vz *= -0.25
 		ball.vy = 3
 		ball.bounced = true
+		ball.turnedAt = sim.t
 		if (foe) {
 			// A body blow only staggers a foe that can be hurt; the next one drops it.
 			const creature = herons?.includes(foe) ? 'heron' : 'snapper'
@@ -1748,6 +1751,7 @@ export function createSimulation(
 				b.bounced ? 1 : 0,
 				b.gravity ?? T.ballGravity,
 				b.releasedAt ?? -Infinity,
+				Math.max(b.releasedAt ?? -Infinity, b.turnedAt ?? -Infinity),
 			]),
 		jars: jars.map((j) => [
 			j.alive ? 1 : 0,

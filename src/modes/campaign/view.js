@@ -793,7 +793,8 @@ export function createLevelView(
 		// Balls and velocity wakes
 		for (const b of balls.values()) b.seen = 0
 		for (const entry of slice.balls) {
-			const [id, x, y, z, mine, vx, vy, vz, , , releasedAt = -Infinity] = entry
+			const [id, x, y, z, mine, vx, vy, vz, , , releasedAt = -Infinity, wakeFrom = releasedAt] =
+				entry
 			if (
 				id === slice.held ||
 				(cameraState.lockedPov && id === knock?.ball && knock.age < T.impact)
@@ -811,7 +812,7 @@ export function createLevelView(
 			const speed = Math.hypot(vx, vy, vz)
 			b.trail.visible = !culprit && speed > 3
 			if (b.trail.visible) {
-				const age = Number.isFinite(releasedAt) ? Math.max(0, slice.t - releasedAt) : Infinity
+				const age = Number.isFinite(wakeFrom) ? Math.max(0, slice.t - wakeFrom) : Infinity
 				const back = Math.min(2.4 / speed, 0.12, age)
 				b.trail.material = trailMaterials[mine]
 				link(
