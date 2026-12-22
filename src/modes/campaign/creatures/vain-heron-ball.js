@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import T from '../tune.js'
 import { heronPose } from './heron.js'
 import { admiring, aimed, bill, blend, offended, risen, standing } from './vain-heron-poses.js'
+import { wrap } from './motion.js'
 
 // What the vain Heron does about a ball in his pool. He looks at it, and at you, then takes it up by
 // the end of his bill, holds it well away from himself, and flings it back at the spot where you
@@ -73,8 +74,7 @@ export function billEnd({ head, tip, turn }, beyond = 0) {
 
 // How far round he must turn his head to see it. Behind him, he looks round by the front.
 export function towards(place, at) {
-	const to = atan2(at.x - place.x, at.z - place.z) - place.yaw
-	return clamp(atan2(sin(to), cos(to)), -2.3, 2.3)
+	return clamp(wrap(atan2(at.x - place.x, at.z - place.z) - place.yaw), -2.3, 2.3)
 }
 
 // Where a ball that came down at `from` comes to rest, and whether he can take it from there.

@@ -5,6 +5,8 @@ import T from '../tune.js'
 import { recoil } from './blow.js'
 import { createSnappers, pursuit, snapperHeight, snapperPose, snapperRadius } from './snapper.js'
 import { snapperFigure } from './snapper-figure.js'
+import { wrap } from './motion.js'
+import { yourBall } from './your-throw.js'
 
 // The second of Level 4's pair does not wait in the ring. Once you have beaten them he moves in under
 // Potter's Yard's west arcade and sleeps there. Throw a ball at him and he wakes and charges, just as he
@@ -35,7 +37,6 @@ const RUBBLE = '/sfx/kept/ball-hit--impact-glass-heavy-004.ogg'
 const BUMP = '/sfx/kept/loose.hit--impact-wood-medium-001.ogg'
 
 const { smoothstep: ease, clamp } = THREE.MathUtils
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 const still = { x: 0, z: 0, bend: 0, late: 0, askew: 0, wince: 0, daze: 0 }
 
 // What a traveller bumps into while he sleeps, parked far off until then. The walk puts it among the
@@ -182,7 +183,7 @@ export function doorSnapper(scene, home, rest, yard, signal) {
 
 	// Did a thrown ball's last stride touch him? Then it comes back off him.
 	function struckBy(balls, dt) {
-		const ball = balls.find((b) => b.owner === 'you' && !b.gone)
+		const ball = yourBall(balls)
 		if (!ball || Math.hypot(ball.vx, ball.vy, ball.vz) < 3) return false
 		const y = ground + 0.75
 		for (let i = 4; i >= 0; i--) {

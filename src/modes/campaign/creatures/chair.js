@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { playSample } from '../../../core/audio.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
+import { wrap } from './motion.js'
 
 // A small rush-seated chair that lives at the far end of the Drowned Stair (courts/chair-terrace.js),
 // sitting just in from the kerb with its face to the falls. It is old, a little out of true, and
@@ -40,8 +41,6 @@ const PATTER = [
 ]
 const TIPTOE = '/sfx/kept/tap--tick-004.ogg'
 const BUMP = '/sfx/kept/loose.hit--impact-wood-medium-001.ogg'
-
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 
 function buildChair(owned) {
 	const materials = {}

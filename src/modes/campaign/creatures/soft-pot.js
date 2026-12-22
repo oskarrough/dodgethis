@@ -3,6 +3,7 @@ import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
 import { firing } from './rosca.js'
 import { potSize } from '../courts/cracked-kiln.js'
 import T from '../tune.js'
+import { wrap } from './motion.js'
 
 const { belly, top } = potSize
 const centre = new THREE.Vector3(0, belly.y, 0)
@@ -244,7 +245,7 @@ export function softPot(scene, spot, signal, saved) {
 			// will find fresh clay next time, without inventing a second contact.
 			const side = first.x * point.z - first.z * point.x < 0 ? -1 : 1
 			const angle = root.rotation.y - spot.yaw + side * (0.21 / Math.hypot(first.x, first.z))
-			turn = Math.atan2(Math.sin(angle), Math.cos(angle))
+			turn = wrap(angle)
 		} else {
 			dents.push(point)
 			press(rest, point)
@@ -275,7 +276,7 @@ export function softPot(scene, spot, signal, saved) {
 		if (distance2 > 16 ** 2) return
 		if (!fired) {
 			const left = spot.yaw + turn - root.rotation.y
-			root.rotation.y += Math.atan2(Math.sin(left), Math.cos(left)) * (1 - Math.exp(-15 * dt))
+			root.rotation.y += wrap(left) * (1 - Math.exp(-15 * dt))
 		} else {
 			// It turns once on the sill, then only its eyes give it away.
 			if (!glance && eye.z < spot.z && eye.y > spot.y && distance2 < 2.4 ** 2) {

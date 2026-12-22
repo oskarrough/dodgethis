@@ -1,3 +1,5 @@
+import { clamp, easeOver as ease } from './motion.js'
+
 // How Tinaja feels about her last spit. `beat` is one exchange as the timeline remembers it
 // (`spitAt`, `next` warning, then `missAt`, `popAt`, `catchAt`, `throwAt`, `crackAt`, `hitAt`), so any
 // instant can be asked for in any order. `ball` and `hand` are where she would have to look:
@@ -6,11 +8,6 @@
 // The clay is round, so `spin` never moves it from where a throw lands. `lean` does. Keep it under
 // three degrees or so until she has won, when nothing can hit her any more.
 const { sin, exp, PI } = Math
-const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
-const ease = (t, from, time) => {
-	const k = clamp((t - from) / time)
-	return k * k * (3 - 2 * k)
-}
 // A blow at `age` 0, ringing down like fired clay: quick, dry and soon over.
 const rattle = (age, speed = 44, fade = 9) => (age > 0 ? exp(-age * fade) * sin(age * speed) : 0)
 const rest = {

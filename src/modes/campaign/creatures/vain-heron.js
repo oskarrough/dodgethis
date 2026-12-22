@@ -24,6 +24,7 @@ import {
 	towards,
 } from './vain-heron-ball.js'
 import { admiring, aimed, blend, offended, risen, standing } from './vain-heron-poses.js'
+import { still, throwOf, yourBall } from './your-throw.js'
 
 // The most frightening creature in the World, once you have beaten Heltborg, stands in the Baths'
 // basin and bends down to look at himself. The one on the causeway is another bird.
@@ -477,10 +478,6 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 	let rings = null
 	let since = Infinity // seconds since the last errand
 
-	// The glove throws the same ball again after a catch, so it takes the ball and the time it was let
-	// go, by you or by him, to tell one throw from the next.
-	const throwOf = (ball) => ({ ball, at: ball.releasedAt })
-	const still = (known, ball) => !!ball && known?.ball === ball && known.at === ball.releasedAt
 	const calm = () => {
 		if (rings) rings.until = min(rings.until, rings.age)
 	}
@@ -584,7 +581,7 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 	}
 
 	function minded(sim) {
-		const ball = sim.balls.find((b) => b.owner === 'you' && !b.gone)
+		const ball = yourBall(sim.balls)
 		if (!still(snubbed, ball)) snubbed = null
 		if (!still(flung, ball)) flung = null
 		if (wet?.near && !still(wet.thrown, ball)) {

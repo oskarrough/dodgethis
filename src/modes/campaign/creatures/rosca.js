@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { playSample } from '../../../core/audio.js'
 import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
+import { ease, wrap } from './motion.js'
 
 // Rosca, a small lidded pot that stands in the east bay of High Bastion (level 9) on the walk. A
 // rosca is a screw's thread, and to go past it is to be overwound. Its feet never move. Its lid is
@@ -34,12 +35,6 @@ const POP = '/sfx/kept/camp--popup-popup-002.ogg'
 const KNOCK = '/sfx/kept/loose.hit--impact-wood-medium-001.ogg'
 const CLACK = '/sfx/kept/loose.hit--impact-wood-light-001.ogg'
 const CLINK = '/sfx/kept/ball-hit--impact-glass-heavy-003.ogg'
-
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a))
-const ease = (u) => {
-	const k = THREE.MathUtils.clamp(u, 0, 1)
-	return k * k * (3 - 2 * k)
-}
 
 // Three firings: shade and sun for each, the paler colour where glaze runs thin over an edge, and
 // for the lid a painted line (its height, half-width and colour).

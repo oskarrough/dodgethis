@@ -1,3 +1,5 @@
+import { ease } from './motion.js'
+
 // The causeway flock. Only feet, stride and the instant of commitment need recording.
 // Local +Z points at the frog's last position; the head and bill never track mid-strike.
 export const heronHeadRadius = 0.32
@@ -15,10 +17,6 @@ const coilTime = 0.62,
 	pinned = 1.65,
 	recovery = 0.48
 const impact = coilTime + strikeTime
-const ease = (u) => {
-	const k = Math.max(0, Math.min(1, u))
-	return k * k * (3 - 2 * k)
-}
 
 export function createHeron(x, z, stride, lane = x, enterAt = 0) {
 	return {

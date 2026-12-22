@@ -4,6 +4,8 @@ import { createSlowSun, pinShadow } from '../courts/slow-sun.js'
 import T from '../tune.js'
 import { jarFigure } from './jar-figure.js'
 import { GULP, SPIT, jarVoice } from './jar-voice.js'
+import { bump, wrap } from './motion.js'
+import { still, throwOf, yourBall } from './your-throw.js'
 
 // Botijo has seen the pin in Altamesa's hollow, noticed that he is tall and thin himself, and drawn
 // his own conclusion. Beaten at Level 2, he takes up a post on the north rim above the dial and tells
@@ -29,10 +31,8 @@ const HOLD = 1 // seconds he keeps the ball
 const SPEED = 3.1 // m/s: a dribble, but an upright one
 const TURN = { pull: 8, damp: 0.6 } // he is a heavy pot, and swings a shade past the hour
 
-const { atan2, sin, cos, hypot, abs, min, max, PI } = Math
+const { atan2, sin, cos, hypot, abs, min, max } = Math
 const { smoothstep: ease, lerp } = THREE.MathUtils
-const wrap = (a) => atan2(sin(a), cos(a))
-const bump = (u) => (u > 0 && u < 1 ? sin(PI * u) : 0)
 
 // The spout leans out over his left shoulder, so he must stand a little askew for it to tell the hour.
 const spout = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(...T.spout.tilt))
@@ -138,13 +138,10 @@ export function sundialBotijo(scene, home, _, { slowSun, sundialStone: stone }, 
 	let spat = Infinity
 
 	// There is only ever the one ball, and the simulation keeps it, so a call takes it out of him as
-	// it would out of the air. The glove throws the same ball again after a catch: it takes the ball
-	// and the time it was let go, by you or by him, to tell one throw from the next.
+	// it would out of the air.
 	let meal = null
 	let thrown = null // the throw he has made himself, which he will not swallow again
 	let seen = null // your ball as it was a frame ago
-	const throwOf = (ball) => ({ ball, at: ball.releasedAt })
-	const still = (known, ball) => !!ball && known?.ball === ball && known.at === ball.releasedAt
 	const relative = ({ x, y, z }) => ({ x: x - home.x, y: y - home.y, z: z - home.z })
 	const put = (ball, { x, y, z, ...motion }) =>
 		Object.assign(ball, {
@@ -161,7 +158,7 @@ export function sundialBotijo(scene, home, _, { slowSun, sundialStone: stone }, 
 		})
 
 	function mind(dt, sim) {
-		const ball = sim.balls.find((b) => b.owner === 'you' && !b.gone)
+		const ball = yourBall(sim.balls)
 		if (!still(thrown, ball)) thrown = null
 		if (meal && !still(meal, ball)) {
 			// Called home, or gone with the simulation it belonged to. He gives no sign of having noticed.

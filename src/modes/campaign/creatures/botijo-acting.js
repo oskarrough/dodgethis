@@ -1,15 +1,12 @@
+import { clamp, easeOver as ease } from './motion.js'
+
 // How Botijo carries himself after a spit. It is beneath him to celebrate. His bail, which is loose in
 // its lugs, has never understood this. `beat` is the one described in tinaja-acting.js, and any instant
 // can be asked for in any order.
 //
 // Nothing moves until he has won, since until then he can still be hit. He never rolls round on his
 // foot: that is Tinaja's.
-const { sin, exp, abs, max, min, atan2, hypot, PI } = Math
-const clamp = (x) => max(0, min(1, x))
-const ease = (t, from, time) => {
-	const k = clamp((t - from) / time)
-	return k * k * (3 - 2 * k)
-}
+const { sin, exp, abs, atan2, hypot, PI } = Math
 const rest = {
 	bail: 0, // radians it has swung up and over, about the end that stays in its lug
 	loose: 0, // 1 once the other end is out, and held back far enough to pass behind his mouth

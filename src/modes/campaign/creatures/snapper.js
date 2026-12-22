@@ -1,10 +1,11 @@
+import { clamp } from './motion.js'
+
 export const snapperRadius = 0.69,
 	snapperHeight = 1.85,
 	toothRadius = 0.4
 const windup = 0.43,
 	rush = 0.35,
 	slide = 0.55
-const clamp = (x) => Math.min(1, Math.max(0, x))
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const ahead = (p, yaw, d) => ({ x: p.x + Math.sin(yaw) * d, z: p.z + Math.cos(yaw) * d })
 

@@ -4,6 +4,7 @@ import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
 import { mirrorPair } from '../courts/mirror-pair.js'
 import T from '../tune.js'
 import { GLAZES, faceted, firing } from './rosca.js'
+import { ease, wrap } from './motion.js'
 
 // Two small glazed figures on the empty posts of Mirrors, one on each terrace, both at the south end
 // so that a thrower on either bank sees the pair of them past the arches. They are the same figure fired twice. The one on your side watches you: its head
@@ -48,11 +49,6 @@ const COWER = 1.65 // seconds from the ball's passing until it is all the way up
 const TAP = '/sfx/kept/loose.hit--impact-wood-light-001.ogg'
 const CLINK = '/sfx/kept/ball-hit--impact-glass-heavy-003.ogg'
 
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a))
-const ease = (u) => {
-	const k = THREE.MathUtils.clamp(u, 0, 1)
-	return k * k * (3 - 2 * k)
-}
 const lerpAngle = (a, b, k) => a + wrap(b - a) * k
 const POSE = {
 	body: 0,

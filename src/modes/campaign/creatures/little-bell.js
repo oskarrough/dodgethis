@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { playSample } from '../../../core/audio.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
+import { ease, wrap } from './motion.js'
 
 // A little bell that strayed from Carillon's choir and now lives in the Sluice (level 6) on the
 // archipelago walk. It believes it hides well. It doesn't: every few seconds it pads out to look
@@ -75,10 +76,6 @@ const WAYPOINTS = [
 	[26.5, -21.5],
 ]
 
-const ease = (u) => {
-	const k = THREE.MathUtils.clamp(u, 0, 1)
-	return k * k * (3 - 2 * k)
-}
 // How close a walk from a to b comes to (px, pz).
 const passes = ([ax, az], [bx, bz], px, pz) => {
 	const dx = bx - ax,
@@ -90,7 +87,7 @@ const passes = ([ax, az], [bx, bz], px, pz) => {
 	)
 	return Math.hypot(ax + dx * k - px, az + dz * k - pz)
 }
-const turn = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k
+const turn = (from, to, k) => from + wrap(to - from) * k
 
 export function littleBell(
 	scene,
@@ -636,7 +633,7 @@ export function littleBell(
 		lean = THREE.MathUtils.damp(lean, leanTo, mode === 'clink' ? 30 : 12, dt)
 		tall = THREE.MathUtils.damp(tall, bearing?.tall ?? 1, 12, dt)
 		const looking = partner && !captive && mode === 'running' && gap > 1.7
-		const back = Math.atan2(Math.sin(toward - bell.yaw), Math.cos(toward - bell.yaw))
+		const back = wrap(toward - bell.yaw)
 		glance = THREE.MathUtils.damp(glance, looking ? back * 0.8 : 0, 6, dt)
 		const footfall = running ? Math.abs(Math.sin(stride * Math.PI * 0.5)) : 0
 		let hop = 0.035 * footfall
