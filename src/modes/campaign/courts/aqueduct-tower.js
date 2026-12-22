@@ -63,10 +63,10 @@ export const towerRoom = {
 	south: -9.025, // the back of the window wall, 0.9 m thick
 	// High enough for a standing eye to clear the Aqueduct's own gate and find Potter's Yard.
 	floor: 10.5,
-	spring: 11.45,
-	rise: 0.95,
+	spring: 11.75,
+	rise: 0.9,
 	// A niche in the inside of the window wall, with the sill for its floor. Behind the panes.
-	sill: { x: -2.275, half: 0.575, top: 10.9, front: -8.67, spring: 11.55, rise: 0.6 },
+	sill: { x: -2.275, half: 0.575, top: 10.9, front: -8.67, spring: 11.6, rise: 0.6 },
 	// In the north wall, against the east one: you come in with the window across the room.
 	door: { x: 0.28, half: 0.62, spring: 11.75, rise: 0.42, outside: -12.7 },
 }
@@ -220,10 +220,42 @@ export function buildRoomStair({ block, vault }) {
 	vault('biscuit', lane, -13.2, 2.3, deep, -20, 8.9, 0.62, 2.4, { side: true, rise: 1 })
 	const south = door.outside - 0.2
 	block('biscuit', lane, (south - 14.35) / 2, deep, south + 14.35, 8.85, under(-14.35), 0.06)
-	for (const [reach, bottom] of [
-		[-16.2, 5],
-		[-17.9, 5.55],
-		[turn, 6.1],
-	])
-		block('biscuit', lane, (-14.2 + reach) / 2, deep, -14.2 - reach, bottom, under(reach), 0.08)
+
+	// The spine is thin, and pierced by two arches that step down with the way home. From the
+	// first flight you look out through them, past Mirrors.
+	const slim = 0.5
+	const arches = [
+		// Foot, middle, length, half-width, spring and rise.
+		[4.4, -15.4, 2.5, 0.88, 7.25, 0.9],
+		[5.2, -17.35, 1.6, 0.52, 6.95, 0.45],
+	]
+	for (const [low, z, long, r, spring, rise] of arches) {
+		const top = under(z - long / 2)
+		vault('biscuit', lane, z, long, slim, low, top, r, spring, { side: true, rise, bevel: 0.05 })
+		// Fill the steps between the arch's level head and the treads.
+		for (let i = 0; i < home; i++) {
+			const [near, far] = [
+				Math.min(turn + (i + 1) / 2, z + long / 2),
+				Math.max(turn + i / 2, z - long / 2),
+			]
+			const head = at(out + 2 + i) - 0.65
+			if (near > far && head > top)
+				block('biscuit', lane, (near + far) / 2, slim, near - far, top - 0.1, head, 0.02)
+		}
+	}
+	const last = arches[1][1] - arches[1][2] / 2 + 0.1
+	block('biscuit', lane, (last + turn) / 2, slim, last - turn, 6, under(turn), 0.05)
+	// A ledge just below each tread of the first flight ties it to the spine.
+	const ledge = [inner - 0.03, lane + slim / 2 + 0.02]
+	for (let i = 0; i < out; i++)
+		block(
+			'biscuit',
+			(ledge[0] + ledge[1]) / 2,
+			start - 0.25 - i / 2,
+			ledge[1] - ledge[0],
+			0.5,
+			at(i + 1) - 0.7,
+			at(i + 1) - 0.1,
+			0.035,
+		)
 }
