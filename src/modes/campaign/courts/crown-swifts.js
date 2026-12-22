@@ -1,6 +1,5 @@
 import * as THREE from 'three'
-import { PALETTE } from '../../../core/style.js'
-import { FORWARD_LAYER } from '../../../core/stylepass.js'
+import { makeStyleMaterial } from '../../../core/stylepass.js'
 import { centre, crown } from './heltborg-crown.js'
 
 // Metres from the lamp. The diagonal passes through both hoops at once, one swift
@@ -38,7 +37,7 @@ const flights = [
 ].map((path) => new THREE.CatmullRomCurve3(path.map((p) => new THREE.Vector3(...p))))
 
 // One folded breast, a fork of the tail and a sickle wing. Mirror for the far side.
-const faces = [0, 1, 5, 1, 2, 5, 2, 3, 5, 2, 3, 4, 1, 6, 9, 6, 7, 9, 7, 8, 9, 1, 9, 2]
+const faces = [0, 1, 5, 1, 2, 5, 2, 3, 5, 3, 2, 4, 1, 6, 9, 6, 7, 9, 7, 8, 9, 1, 9, 2]
 const half = 10
 
 export function addCrownSwifts(group, own) {
@@ -51,18 +50,10 @@ export function addCrownSwifts(group, own) {
 	for (let i = 0; i < count; i += half) for (const v of faces) indices.push(i + v)
 	geometry.setIndex(indices)
 	geometry.setAttribute('position', points)
-	const ink = own(
-		new THREE.MeshBasicMaterial({
-			color: PALETTE.ink,
-			side: THREE.DoubleSide,
-			transparent: true,
-			forceSinglePass: true,
-			depthWrite: false,
-		}),
-	)
+	// Give the lens the same inked depth as the hoops, not the sky behind the wings.
+	const ink = own(makeStyleMaterial('ink', { flat: true, side: THREE.DoubleSide }))
 	const mesh = new THREE.Mesh(geometry, ink)
 	mesh.name = 'crown-swifts'
-	mesh.layers.set(FORWARD_LAYER)
 	mesh.position.set(crown.x, centre, crown.z)
 	mesh.visible = false
 	group.add(mesh)
@@ -74,9 +65,12 @@ export function addCrownSwifts(group, own) {
 		right = new THREE.Vector3(),
 		up = new THREE.Vector3()
 	const p = new THREE.Vector3()
-	let vertex
+	let vertex, scale
 	function mark(x, y, z) {
-		p.copy(at).addScaledVector(right, x).addScaledVector(up, y).addScaledVector(forward, z)
+		p.copy(at)
+			.addScaledVector(right, scale * x)
+			.addScaledVector(up, scale * y)
+			.addScaledVector(forward, scale * z)
 		points.setXYZ(vertex++, p.x, p.y, p.z)
 	}
 
@@ -84,7 +78,8 @@ export function addCrownSwifts(group, own) {
 		const age = t % 43
 		mesh.visible = age > 0 && age < 10
 		if (!mesh.visible) return
-		ink.opacity = THREE.MathUtils.smoothstep(Math.min(age, 10 - age), 0, 1.6)
+		// Dwindle into the distance without leaving an invisible silhouette in the depth pass.
+		scale = THREE.MathUtils.smoothstep(Math.min(age, 10 - age), 0, 1.6)
 		vertex = 0
 		const u = age / 10
 		for (let i = 0; i < flights.length; i++) {
@@ -121,6 +116,7 @@ export function addCrownSwifts(group, own) {
 			}
 		}
 		points.needsUpdate = true
+		geometry.computeVertexNormals()
 		geometry.computeBoundingSphere()
 	}
 	return { mesh, draw }
