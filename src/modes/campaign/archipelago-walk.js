@@ -23,6 +23,7 @@ import { challengeRound, rememberWorld, worldJourney, worldMemory } from './prog
 import { littleBell } from './creatures/little-bell.js'
 import { stoneFollower } from './creatures/stone-follower.js'
 import { roscaFigure } from './creatures/rosca.js'
+import { softPot } from './creatures/soft-pot.js'
 import { homecomings } from './creatures/homecoming.js'
 import { mirrorTwins } from './creatures/mirror-twins.js'
 import { chairFigure } from './creatures/chair.js'
@@ -402,6 +403,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	architecture.stonework.push(rosca.solid)
 	const chair = chairFigure(walk, chairSpots, run.signal)
 	architecture.stonework.push(chair.solid)
+	const { crackedKiln } = archipelago
+	if (crackedKiln) softPot(walk, crackedKiln.pot, run.signal)
 	const twins = mirrorTwins(walk, run.signal)
 	const mirrorEcho = createMirrorEcho(archipelago, view.root)
 	let mirrorPortalOpen = () => false

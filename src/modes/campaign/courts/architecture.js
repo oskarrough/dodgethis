@@ -440,11 +440,15 @@ function kerbSpan(emit, start, end, gaps = []) {
 }
 
 // The gate, the west arcade and the kiln are placed pieces; the yard and its kerbs are not.
-export function pottersYard(world, buildings, { northGaps = [] } = {}) {
+export function pottersYard(world, buildings, { northGaps = [], eastGaps = [] } = {}) {
 	const { block } = world
 	block(ochre, -6, 4, 14, 17, -10, 0, 0.18)
 	placePieces(world, buildings)
-	for (const x of [-12.48, 0.48]) block(ochre, x, 4, 0.42, 16, -0.4, 0.65, 0.08)
+	for (const [x, gaps] of [
+		[-12.48, []],
+		[0.48, eastGaps],
+	])
+		kerbSpan((z, d) => block(ochre, x, z, 0.42, d, -0.4, 0.65, 0.08), -4, 12, gaps)
 	kerbSpan((x, w) => block(red, x, -3.95, w, 0.46, -0.4, 0.48, 0.09), -12.3, 0.3, northGaps)
 	block(red, -6, 11.95, 12.6, 0.46, -0.4, 0.48, 0.09)
 }

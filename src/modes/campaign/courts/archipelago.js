@@ -27,6 +27,7 @@ import {
 	sluiceLookoutDevices,
 	upperCourts,
 } from './upper-courts.js'
+import { buildCrackedKiln, crackedKilnSpots, shaftMouth } from './cracked-kiln.js'
 import { clayColors, clayPalette } from './light.js'
 import { buildArchRoute } from './arch-route.js'
 import { buildRegions, regionGaps, regionNames, sunLouvres } from './regions.js'
@@ -554,6 +555,7 @@ export function nearestIsland(archipelago, at) {
 	let best = Infinity
 	let nearest = null
 	for (const island of archipelago.islands) {
+		if (island.door) continue
 		const { x: ox, y: oy, z: oz } = island.offset
 		for (const f of island.forms) {
 			if (!f.w) continue
@@ -573,6 +575,7 @@ export function nearestIsland(archipelago, at) {
 export function buildArchipelago() {
 	const collision = clayWorld()
 	const islands = []
+	let crackedKiln = null
 	const devices = [] // the world's own plates, bells and doors, in world coordinates
 
 	// 1. Heltborg stays at (0, 0, 0) so its sun plate, garden, inkcaps and Great Gate stay intact.
@@ -607,9 +610,45 @@ export function buildArchipelago() {
 		const offset = { x: 6, y: -3.6, z: 102 }
 		const local = clayWorld()
 		const parts = []
-		pottersYard(mirrorWorld(local, collision, offset), levels[0].buildings, {
+		const { buildings } = levels[0]
+		const kiln = buildings.find((b) => b.piece === 'kiln')
+		const gate = buildings.find((b) => b.piece === 'gate')
+		// Only a kiln that backs onto the east kerb has its shaft cross it.
+		const crosses = kiln && Math.abs(kiln.x + shaftMouth.x - 0.48) < 0.5 && !kiln.turn
+		const yard = mirrorWorld(local, collision, offset)
+		pottersYard(yard, buildings, {
 			northGaps: [[-6, 1.9]],
+			eastGaps: crosses ? [[kiln.z, shaftMouth.half]] : [],
 		})
+		if (kiln) {
+			const wall = clayWorld()
+			const built = collision.geometry.stonework
+			buildCrackedKiln(yard, mirrorWorld(wall, collision, offset), { kiln, gate })
+			crackedKiln = crackedKilnSpots({ kiln }, offset)
+			// The way up passes the kiln's dome, so here it is solid. In the fight it is out of reach.
+			const { x, y = 0, z } = kiln
+			collision.dome('biscuit', x + offset.x, z + offset.z, y + offset.y + 3.63, 1.3, {
+				walkable: true,
+			})
+			const { forms } = wall.geometry
+			// The wall's solids are the ones cut from the same forms.
+			crackedKiln.bricks = built.filter((o) =>
+				forms.some(
+					(f) => f.x + offset.x === o.x && f.z + offset.z === o.z && f.low + offset.y === o.bottom,
+				),
+			)
+			built.push(crackedKiln.pot.solid)
+			// A mesh of its own, so the wall can fall. It is no place to stand near, only a door.
+			islands.push({
+				name: 'kiln-bricks',
+				door: true,
+				joins: [1],
+				offset,
+				forms,
+				parts: [],
+				print: localPrint(forms),
+			})
+		}
 		local.backdrop()
 		local.block('biscuit', 2.2, 6.2, 2.6, 3.2, -10, 0.55, 0.14)
 		courtyardTree(parts, 2.2, 6.2, 0.55, 0.78)
@@ -1027,8 +1066,10 @@ export function buildArchipelago() {
 		editable,
 		devices,
 		portals,
+		crackedKiln,
 		architecture: {
 			approach: false,
+			pots: crackedKiln ? [crackedKiln.pot] : [],
 			floors: [-3.6, -1.8, 0, 0.9, 1.8, 3.6, 5.4, 7.2, 10.8, 14.4, 18, 21.6],
 			...collision.geometry,
 		},

@@ -554,6 +554,7 @@ export function createSimulation(
 			if (onFloor(center)) hit = { time, normal: up, point: { ...center, y: 0 } }
 		}
 		for (const o of obstacles) {
+			if (o.pot) continue // round clay, met below
 			if (
 				Math.abs(b.x - o.x) > (o.r ?? o.halfX) + radius + Math.abs(d.x) ||
 				Math.abs(b.z - o.z) > (o.r ?? o.halfZ) + radius + Math.abs(d.z)
@@ -580,6 +581,11 @@ export function createSimulation(
 			const touch = roundHit(a, b, radius, [grip, radius ? 0.15 : 0.26], [shaft, 0.2])
 			if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, lever: index }
 		})
+		for (const pot of encounter.pots ?? []) {
+			const { belly, neck } = pot
+			const touch = roundHit(a, b, radius, [belly, belly.r], [neck, neck.r, true])
+			if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, pot }
+		}
 		return hit
 	}
 
@@ -1372,6 +1378,16 @@ export function createSimulation(
 		Object.assign(ball, along(point, normal, T.ballRadius + 1e-5))
 		if (normal.y !== 1 && normal.y !== -1 && hit.target === undefined && speed > 2)
 			fact('wall', { ball: ball.id, ...point, speed })
+		// Soft clay, told apart from stone: which pot, where on it, and how hard.
+		if (hit.pot && speed > 2)
+			fact('pot', {
+				pot: hit.pot.id,
+				part: hit.precision ? 'neck' : 'belly',
+				ball: ball.id,
+				...point,
+				normal,
+				speed,
+			})
 		if (normal.y === 1) {
 			if (Math.abs(ball.vy) > 1.2)
 				fact('bounce', { ball: ball.id, ...point, hard: !ball.bounced, speed })

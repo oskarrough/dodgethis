@@ -56,7 +56,13 @@ function turnOnce({ x, z }) {
 	return { x: -z, z: x }
 }
 
-function place(world, { piece, x = 0, y = 0, z = 0, turn = 0 }, offset) {
+// Cut one drawing about its own origin into a world, standing where a placed piece stands.
+export function placeDrawing(
+	world,
+	draw,
+	{ x = 0, y = 0, z = 0, turn = 0 },
+	offset = { x: 0, y: 0, z: 0 },
+) {
 	const turns = ((Math.round(turn) % 4) + 4) % 4
 	const at = (lx, lz) => {
 		let p = { x: lx, z: lz }
@@ -64,9 +70,7 @@ function place(world, { piece, x = 0, y = 0, z = 0, turn = 0 }, offset) {
 		return [x + offset.x + p.x, z + offset.z + p.z]
 	}
 	const lift = y + offset.y
-	const before = world.geometry.forms.length
-	const solids = world.geometry.stonework.length
-	pieces[piece]({
+	draw({
 		block(clay, bx, bz, w, d, low, top, bevel) {
 			const odd = turns % 2
 			world.block(clay, ...at(bx, bz), odd ? d : w, odd ? w : d, low + lift, top + lift, bevel)
@@ -103,6 +107,14 @@ function place(world, { piece, x = 0, y = 0, z = 0, turn = 0 }, offset) {
 			}
 		},
 	})
+	return turns
+}
+
+function place(world, building, offset) {
+	const { piece } = building
+	const before = world.geometry.forms.length
+	const solids = world.geometry.stonework.length
+	const turns = placeDrawing(world, pieces[piece], building, offset)
 	for (const form of world.geometry.forms.slice(before)) {
 		form.piece = piece
 		form.turn = turns
