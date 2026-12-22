@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { playSample } from '../../../core/audio.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
+import T from '../tune.js'
 import { recoil } from './blow.js'
 import { createSnappers, pursuit, snapperHeight, snapperPose, snapperRadius } from './snapper.js'
 import { snapperFigure } from './snapper-figure.js'
@@ -12,7 +13,8 @@ import { snapperFigure } from './snapper-figure.js'
 // brick and a hole to look at, and slinks home. A miss, a bump or any other wall sends him back to bed.
 //
 // Hook: one entry in `ARRIVALS` (homecoming.js). `yard` is what the walk lends him: the cracked kiln, the
-// live `stonework` and `floor`, `navigation`, `cue(kind, at)` for his sounds, `opened()` and `open()`.
+// live `stonework` and `floor`, his `solid` (`sleeperSolid`, already in that stonework),
+// `navigation`, `cue(kind, at)` for his sounds, `opened()` and `open()`.
 
 const D = {
 	hit: 0.9, // metres from his middle: a ball this close has struck him
@@ -36,8 +38,20 @@ const { smoothstep: ease, clamp } = THREE.MathUtils
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 const still = { x: 0, z: 0, bend: 0, late: 0, askew: 0, wince: 0, daze: 0 }
 
+// What a traveller bumps into while he sleeps, parked far off until then. The walk puts it among the
+// stonework before it makes its first simulation, which copies that list.
+export const sleeperSolid = () => ({
+	ballsPass: true, // `struckBy` meets the ball
+	x: 1e6,
+	z: 0,
+	halfX: 0.42,
+	halfZ: 0.42,
+	bottom: 0,
+	height: 0,
+})
+
 export function doorSnapper(scene, home, rest, yard, signal) {
-	const { kiln, stonework, floor, navigation } = yard
+	const { kiln, stonework, floor, navigation, solid } = yard
 	const { door, out } = kiln
 	const ground = home.y
 	const figure = snapperFigure(1)
@@ -68,16 +82,7 @@ export function doorSnapper(scene, home, rest, yard, signal) {
 	let fallen = -1 // seconds since the bricks went, while they are still falling
 
 	const me = { x: home.x, z: home.z, yaw: rest, stride: 0 }
-	const solid = {
-		ballsPass: true, // `struck` meets the ball
-		x: 1e6,
-		z: home.z,
-		halfX: 0.42,
-		halfZ: 0.42,
-		bottom: ground,
-		height: ground + 1.3,
-	}
-	stonework.push(solid)
+	Object.assign(solid, { z: home.z, bottom: ground, height: ground + 1.3 })
 	let mode = 'doze' // doze, peek, wake, hunt, shake, shame, home
 	let age = 0 // seconds in it
 	let t = 0
@@ -204,6 +209,11 @@ export function doorSnapper(scene, home, rest, yard, signal) {
 		}
 		return false
 	}
+
+	const inBed = (p) =>
+		p.y < solid.height &&
+		Math.abs(p.x - home.x) < solid.halfX + T.radius + 0.05 &&
+		Math.abs(p.z - home.z) < solid.halfZ + T.radius + 0.05
 
 	function goHome(dt) {
 		route ??= pursuit(home, walls(), snapperRadius, navigation)
@@ -346,14 +356,15 @@ export function doorSnapper(scene, home, rest, yard, signal) {
 		if (struckBy(sim.balls, dt) && resting) become(yard.opened() ? 'peek' : 'wake')
 		// The rules he charges by want small, even steps.
 		for (let left = dt; left > 1e-6; left -= 1 / 120) live(Math.min(left, 1 / 120), player)
-		solid.x = mode === 'doze' || mode === 'peek' ? me.x : 1e6
+		// Anyone standing in his bed when he lies down may step out of it before he turns solid.
+		if (mode !== 'doze' && mode !== 'peek') solid.x = 1e6
+		else if (solid.x !== home.x && !inBed(player)) solid.x = home.x
 		draw()
 		tumble(dt)
 	}
 	return {
 		arrive() {
 			root.visible = true
-			solid.x = home.x
 			draw()
 		},
 		step,
