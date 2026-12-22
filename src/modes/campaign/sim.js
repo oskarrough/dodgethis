@@ -1389,7 +1389,7 @@ export function createSimulation(
 		const touching = (ball.bells ??= new Set())
 		if (touching.has(index)) return
 		touching.add(index)
-		devices.strike(index, fact)
+		devices.strike(index, sim.t, fact)
 	}
 	function clearBellContacts(ball) {
 		for (const index of ball.bells) {
@@ -1708,7 +1708,7 @@ export function createSimulation(
 	// Doors and posts, for a world that keeps its own collider.
 	sim.portalPairs = devices.portalPairs
 	sim.deviceSolids = devices.solids
-	sim.deviceState = devices.frame
+	sim.deviceState = devices.state
 	sim.restoreDevices = (state) => {
 		devices.restore(state)
 		// Rebuilding a different island mustn't give the walker a second ball.

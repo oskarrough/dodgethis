@@ -11,6 +11,17 @@ import { lever, plateHalf, socket, target } from './devices.js'
 const plateTop = 0.07
 const pressed = 0.02
 
+// A struck bell rocks on its post in world time and comes to rest upright. The two swings keep
+// different beats, so the shiver shows from whichever side you threw.
+const shiver = { time: 0.7, tilt: 0.34, x: 8, z: 6.5 } // seconds, radians, swings a second
+function rock(bell, age) {
+	bell.rotation.set(0, 0, 0)
+	if (!(age >= 0 && age < shiver.time)) return // at rest, or never struck
+	const tilt = shiver.tilt * (1 - age / shiver.time) ** 2
+	bell.rotation.x = tilt * Math.sin(age * shiver.x * Math.PI * 2)
+	bell.rotation.z = tilt * Math.sin(age * shiver.z * Math.PI * 2)
+}
+
 export function createDeviceView(parent, keep, shotMesh) {
 	const group = new THREE.Group()
 	group.name = 'devices'
@@ -81,18 +92,22 @@ export function createDeviceView(parent, keep, shotMesh) {
 			} else if (d.device === 'target') {
 				const root = new THREE.Group()
 				root.position.set(d.x, d.y ?? 0, d.z)
+				const bronze = new THREE.Group()
+				bronze.position.y = postHeight
+				const centre = target.y - postHeight
 				const head = new THREE.Mesh(bell, cream)
-				head.position.y = target.y
+				head.position.y = centre
 				const girdle = new THREE.Mesh(band, clay)
-				girdle.position.y = target.y
+				girdle.position.y = centre
 				girdle.rotation.x = Math.PI / 2
 				const lit = new THREE.Mesh(bell, halo)
-				lit.position.y = target.y
+				lit.position.y = centre
 				lit.scale.setScalar(1.35)
 				glows(lit, hex('ammo'))
-				root.add(new THREE.Mesh(post, clay), head, girdle, lit)
+				bronze.add(head, girdle, lit)
+				root.add(new THREE.Mesh(post, clay), bronze)
 				group.add(root)
-				bells.push({ head, lit, cream, gold })
+				bells.push({ bronze, head, lit, cream, gold })
 			} else if (d.device === 'lever') {
 				const pivot = stand(d, lever, lever.y)
 				const pin = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.13, 0.13, 0.43, 12)), teal)
@@ -141,7 +156,7 @@ export function createDeviceView(parent, keep, shotMesh) {
 		draw()
 	}
 
-	function draw(state) {
+	function draw(state, t = 0) {
 		plates.forEach((p, i) => {
 			const down = !!state?.plates[i]
 			p.root.position.y = p.base + (down ? pressed : plateTop)
@@ -152,6 +167,7 @@ export function createDeviceView(parent, keep, shotMesh) {
 			const on = !!state?.targets[i]
 			b.head.material = on ? b.gold : b.cream
 			b.lit.visible = on
+			rock(b.bronze, t - (state?.struckAt?.[i] ?? -Infinity))
 		})
 		levers.forEach(({ arm, grip, clay, gold }, i) => {
 			const on = !!state?.levers[i]

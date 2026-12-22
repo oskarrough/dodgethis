@@ -766,7 +766,7 @@ export function createLevelView(
 		if (architecture) architectureTime.value = slice.t
 		const knock = slice.knock
 		risingClay?.draw(slice, knock)
-		devices.draw(slice.devices)
+		devices.draw(slice.devices, slice.t)
 		shots?.setMarks(slice.marks ?? [])
 		// Inspection already posed the cast to resolve the orbit centre.
 		if (live || preview) poseCast(slice)

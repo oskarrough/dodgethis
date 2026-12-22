@@ -38,6 +38,7 @@ export function createDevices(list = []) {
 	}
 	const plates = groups.plates.map(({ x, y = 0, z, to = [] }) => ({ x, y, z, to, on: false }))
 	const targets = mounted(groups.targets, target, target.y - target.r * 0.6)
+	for (const t of targets) t.struckAt = -Infinity
 	const levers = mounted(groups.levers, lever, lever.y)
 	const sockets = mounted(groups.sockets, socket, socket.stem)
 	const switches = { plates, targets, levers, sockets }
@@ -80,6 +81,13 @@ export function createDevices(list = []) {
 		Math.abs(b.x - plate.x) <= plateHalf &&
 		Math.abs(b.z - plate.z) <= plateHalf
 
+	// What stands open or lit, fit to carry into another sim whose clock starts afresh.
+	function state() {
+		const now = { doors: doors.map((d) => d.lift) }
+		for (const kind in switches) now[kind] = switches[kind].map((t) => (t.on ? 1 : 0))
+		return now
+	}
+
 	return {
 		any: list.length > 0,
 		portalPairs: [...pairs.values()].filter((pair) => pair.b),
@@ -104,10 +112,11 @@ export function createDevices(list = []) {
 		release() {
 			for (const s of sockets) s.on = false
 		},
-		strike(index, emit) {
+		strike(index, now, emit) {
 			const t = targets[index]
 			if (!t) return
 			t.on = !t.on
+			t.struckAt = now
 			emit('strike', { target: index, on: t.on, x: t.x, y: t.y, z: t.z })
 		},
 		// `weights` press plates; `bodies` are discs that hold a door open while they stand in it.
@@ -131,16 +140,15 @@ export function createDevices(list = []) {
 				place(door)
 			})
 		},
-		frame() {
-			const frame = { doors: doors.map((d) => d.lift) }
-			for (const kind in switches) frame[kind] = switches[kind].map((t) => (t.on ? 1 : 0))
-			return frame
-		},
+		state,
+		// The view also needs to know when each bell was struck, by this sim's clock.
+		frame: () => ({ ...state(), struckAt: targets.map((t) => t.struckAt) }),
 		snapshot() {
 			return this.frame()
 		},
 		restore(s) {
 			for (const kind in switches) switches[kind].forEach((t, i) => (t.on = !!s[kind]?.[i]))
+			targets.forEach((t, i) => (t.struckAt = s.struckAt?.[i] ?? -Infinity))
 			doors.forEach((d, i) => {
 				d.lift = s.doors[i]
 				place(d)
