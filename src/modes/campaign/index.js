@@ -901,7 +901,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					return
 				}
 				tellFactsUpTo(sim.t)
-				if (!sim.over && !range) sounds.warn(sim)
 				return sim.over
 			}
 
@@ -1041,7 +1040,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						stairOffset,
 					}
 				}
-				return drawFrame(slice, true)
+				drawFrame(slice, true)
+				// Judge what is off screen by the frame just posed, not the one before it.
+				if (phase === 'play' && !range) sounds.warn(sim, app.camera.view)
+				return slice
 			}
 
 			run.system('present', ({ dt }) => {

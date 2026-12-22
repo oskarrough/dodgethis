@@ -1,3 +1,4 @@
+import * as THREE from 'three'
 import { blip, noise, onBus, playSample, sfx } from '../../core/audio.js'
 import { catchForce } from './catch-force.js'
 import T from './tune.js'
@@ -174,11 +175,14 @@ function creatureCue(kind, listener, source) {
 
 // A shot you cannot see, on course for you, gets one short air whistle from its side: a thin
 // band sweeping down as it passes. Straight-line closest approach on the flat plane, the arc
-// only for height. Once per ball, outside a ~55 degree half-view, 0.35 to 1 second of
-// movement-time out. Called each live step, so pause, slow motion and replay need nothing more.
+// only for height. Once per ball, while no part of it is in the live view (walls don't count),
+// 0.35 to 1 second of movement-time out. Called after each live frame is posed, so pause, slow
+// motion and replay need nothing more.
 const WHISTLE_FROM = 1
 const WHISTLE_TO = 0.35
-const SEEN = Math.cos((55 * Math.PI) / 180)
+const frustum = new THREE.Frustum()
+const viewProjection = new THREE.Matrix4()
+const sphere = new THREE.Sphere(undefined, T.ballRadius)
 function whistle(ball, player) {
 	const dx = ball.x - player.x
 	const dz = ball.z - player.z
@@ -191,9 +195,10 @@ function whistle(ball, player) {
 	if (Math.hypot(px, pz) > T.radius + T.ballRadius + 0.3) return false
 	const y = ball.y + ball.vy * t - 0.5 * ball.gravity * t * t
 	if (y < player.y - 0.1 || y > player.y + T.height + 0.1) return false
+	sphere.center.copy(ball)
+	if (frustum.intersectsSphere(sphere)) return false
 	const distance = Math.hypot(dx, dz) || 1
 	const forward = (-dx * Math.sin(player.yaw) - dz * Math.cos(player.yaw)) / distance
-	if (forward > SEEN) return false
 	const right = (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / distance
 	const pitch = forward < 0 ? 0.75 : 1
 	const spatial = { pan: Math.max(-0.9, Math.min(0.9, 1.15 * right)), gain: 1 }
@@ -244,13 +249,20 @@ export function createSounds() {
 	let warnedAt = -1
 	return {
 		// Live play only. One whistle per ball and at most one per half second.
-		warn(sim) {
+		warn(sim, camera) {
 			// Time running backwards means a retry or a checkpoint rewind: forget the old attempt.
 			if (sim.t < warnedAt) {
 				warnedAt = -1
 				warned = new WeakSet()
 			}
 			if (sim.over || sim.t - warnedAt < 0.5) return
+			// The frame just posed the lens; its matrices otherwise wait for the renderer.
+			camera.updateMatrixWorld()
+			frustum.setFromProjectionMatrix(
+				viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+				camera.coordinateSystem,
+				camera.reversedDepth,
+			)
 			for (const ball of sim.balls) {
 				if (ball.owner !== 'jar' || ball.bounced || ball.gone || warned.has(ball)) continue
 				if (!whistle(ball, sim.player)) continue
