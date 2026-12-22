@@ -152,6 +152,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 	return {
 		root,
 		drawDrain: drain.draw,
+		watchCrown: swifts.watchThrow,
 		basin,
 		// The round brings its own unbroken kerbs and uses the numbered level's coordinates.
 		// Draw back the spans it no longer walks on. The stream and sky stay in place.
