@@ -14,7 +14,15 @@ import { startArchipelago } from './archipelago-walk.js'
 
 // ?mode=jars opens the Playground; &level=1 starts the first puzzle.
 // Time moves when you do. Win or lose, the round replays at true speed
-// from behind her. One button: catch what is near, throw what is held. R starts over during play.
+// from behind her; a loss late in Heltborg opens on its last exchange.
+// One button: catch what is near, throw what is held. R starts over during play.
+
+// How much of a lost climb of Heltborg the replay shows, in world seconds.
+const lastExchange = {
+	wholeFight: 8, // a fight this short is replayed from its first step
+	beforeThrow: T.windup + 0.75, // time to find the jar before she draws breath
+	noThrow: 4, // a fall or a Heron
+}
 
 // Keep the opening sight line when possible. A draft can put a wall in it, or move
 // the start onto a balcony. Reserve the width of the gate and a stride beyond it.
@@ -934,14 +942,24 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				return sim.over
 			}
 
+			// A loss high in Heltborg opens on its last exchange. The scrubber still holds the climb.
+			function lossReplayStart() {
+				const { start } = timeline
+				if (level !== heltborgLevel || sim.endedAt - start <= lastExchange.wholeFight) return start
+				// A fall or a Heron's bill has no throw to go back to.
+				const spit = knock && sim.facts.findLast((f) => f.kind === 'spit' && f.ball === knock.ball)
+				const from = spit ? spit.t - lastExchange.beforeThrow : sim.endedAt - lastExchange.noThrow
+				return Math.max(start, from)
+			}
+
 			function startReplay() {
 				phase = 'replay'
 				// The loss inscription is actionable from the first replay frame.
 				if (sim.over === 'lost') releaseMouse()
 				// Play the extra bounce through the usual replay tail instead of extending it.
 				replayEnd = (knock ? sim.endedAt + T.beat * 0.35 : sim.t) + T.replayTail
+				replayTime = sim.over === 'lost' ? lossReplayStart() : timeline.start
 				knock = null
-				replayTime = timeline.start
 				if (sim.over === 'won')
 					timeline.recallCloseShaves(sim.endedAt, (from, to) => sim.cameraReach(from, to) === 1)
 				told = 0
