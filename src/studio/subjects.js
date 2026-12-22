@@ -15,7 +15,7 @@ import { snapperPose } from '../modes/campaign/creatures/snapper.js'
 import { snapperFigure } from '../modes/campaign/creatures/snapper-figure.js'
 import { createHeron, heronPose } from '../modes/campaign/creatures/heron.js'
 import { heronFigure } from '../modes/campaign/creatures/heron-figure.js'
-import { heronAtWater, heronSpot } from '../modes/campaign/creatures/vain-heron.js'
+import { heronAtWater, heronSpot, studioVisits } from '../modes/campaign/creatures/vain-heron.js'
 import { bathsPool, stillWater } from '../modes/campaign/courts/still-water.js'
 import { clayPalette } from '../modes/campaign/courts/light.js'
 import { makeStyleMaterial } from '../core/stylepass.js'
@@ -245,7 +245,7 @@ function heronBasin() {
 		root,
 		draw(t) {
 			time.value = t
-			bird.draw(t)
+			bird.draw(t, studioVisits.onlooker(t))
 		},
 		dispose() {
 			bird.dispose()
@@ -273,7 +273,7 @@ function heron() {
 		group: 'campaign',
 		// The basin is wider than any of his movements, and must not push the camera back from them.
 		frameActions: movements,
-		actions: [...movements, clip('admire', 'Admire', 6)],
+		actions: [...movements, clip('admire', 'Admire', studioVisits.end, studioVisits.markers)],
 		build(holder) {
 			const figure = heronFigure(0)
 			holder.add(figure.root)

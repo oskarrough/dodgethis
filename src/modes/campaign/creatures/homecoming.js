@@ -29,9 +29,7 @@ const ARRIVALS = [
 	{
 		level: 11,
 		on: 5,
-		// Side-on to both ways round the lip, with the bill reaching towards it.
-		home: heronSpot,
-		rest: 0,
+		home: heronSpot, // vain-heron.js has the way he faces
 		bulk: { radius: 3, up: 1 },
 		lodger: vainHeron,
 	},

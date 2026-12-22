@@ -10,7 +10,8 @@ import { clayPalette } from './light.js'
 //
 // `reflectIn` lays a creature's likeness on it without drawing the scene again. Each mesh gets a
 // twin that shares its geometry and place. The twin is turned upside down under the surface, then
-// drawn on the surface itself, at the very spot your eye would have met it. It follows any pose.
+// drawn on the surface itself, at the very spot your eye would have met it. It follows any pose,
+// and breaks up when `uniforms.touched` says something has struck the water.
 
 // The Baths' basin, in World metres. The water stands against the stone to the north and east and
 // along the lip. Short of the bell, and in the gap at the lip's end, it has only worn paving to
@@ -24,7 +25,28 @@ export const bathsPool = {
 }
 export const poolDepth = 0.045 // above the ground a creature stands on; the paving lies at 0.018
 
+// What has touched the water: where, how many seconds ago, and how hard. The slots belong to a strike
+// (1 breaks a likeness up altogether), the latest drop to fall, and the latest footfall.
+const disturbance = /* glsl */ `
+	uniform vec4 touched[3];
+
+	// How far the surface leans, from rings running outwards and dying away behind their front.
+	vec2 leanAt(vec2 at) {
+		vec2 lean = vec2(0.);
+		for (int i = 0; i < 3; i++) {
+			vec4 s = touched[i];
+			if (s.w <= 0. || s.z < 0.) continue;
+			vec2 away = at - s.xy;
+			float r = length(away), front = .1 + 1.3 * s.z;
+			float train = (1. - smoothstep(front - .2, front, r)) * smoothstep(front - 1.5, front - .3, r);
+			float height = s.w * exp(-1.5 * s.z) * train / (1. + .6 * r);
+			lean += away / max(r, .05) * height * sin(17. * (r - front));
+		}
+		return lean;
+	}`
+
 const water = /* glsl */ `
+	${disturbance}
 	${NOISE}
 	uniform float time, level;
 	uniform vec4 pool; // west, north, east, south
@@ -69,7 +91,9 @@ const water = /* glsl */ `
 		col = mix(col, foam, line * smoothstep(.45, .75, n2) * .16);
 
 		vec3 eye = normalize(cameraPosition - at);
-		vec3 ripple = normalize(vec3((n2 - .5) * .14, 1., (n1 - .5) * .16));
+		vec2 lean = leanAt(at.xz);
+		col = mix(col, foam, .45 * smoothstep(.1, .5, length(lean)));
+		vec3 ripple = normalize(vec3((n2 - .5) * .14 + .5 * lean.x, 1., (n1 - .5) * .16 + .5 * lean.y));
 		float glint = pow(max(0., dot(ripple, normalize(normalize(sun) + eye))), 40.) * direct;
 		col += vec3(1., .96, .86) * (.4 * glint + .1 * pow(1. - max(0., eye.y), 3.));
 
@@ -101,6 +125,7 @@ export function stillWater(light, time, { north, east, west, south, lip }, groun
 		pool: { value: new THREE.Vector4(west, north, east, south) },
 		lip: { value: new THREE.Vector4(lip.x, lip.z, lip.halfX, lip.halfZ) },
 		origin: { value: new THREE.Vector3().copy(origin) },
+		touched: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, -1, 0)) },
 		plate: light.plate,
 		frame: light.frame,
 		sun: light.sun,
@@ -157,6 +182,7 @@ function likeness(uniforms, source) {
 		depthWrite: true,
 		side: THREE.BackSide, // upside down, every face winds the other way
 		vertexShader: /* glsl */ `
+			${disturbance}
 			uniform float level, time, role, plain;
 			varying vec3 under, n;
 			varying vec2 style;
@@ -178,6 +204,10 @@ function likeness(uniforms, source) {
 				// Still water is never quite still. What stands highest wavers most.
 				under.x += .012 * height * sin(7. * height + 1.1 * time);
 				under.z += .009 * height * sin(5.3 * height - .9 * time);
+				// Rings carry each piece of him off by the lean of the water it lies on.
+				float rise = max(cameraPosition.y - level, 1e-3);
+				vec2 lies = mix(cameraPosition.xz, under.xz, rise / (rise + max(height, 0.)));
+				under.xz += leanAt(lies) * (.25 + .4 * max(height, 0.));
 				gl_Position = projectionMatrix * viewMatrix * vec4(under, 1.);
 				// Keep where it falls on the screen, but take the depth of the surface there, a
 				// hair nearer for whatever lies nearer. 1 / distance stays flat across a triangle.
@@ -210,6 +240,14 @@ function likeness(uniforms, source) {
 					col = mix(ink, col, smoothstep(.14, .3, turned));
 				}
 				float clear = mix(.8, .6, clamp((level - under.y) / 2.2, 0., 1.));
+				// A strike leaves scraps of him between the rings, and they join up as it dies away.
+				vec4 blow = touched[0];
+				if (blow.w > 0. && blow.z >= 0.) {
+					float r = distance(at.xz, blow.xy);
+					float broken = blow.w * exp(-.95 * blow.z) * smoothstep(0., .5, .3 + 2. * blow.z - r);
+					float scrap = isleNoise(vec2(9. * r - 7. * blow.z, 3.) + at.xz * 4.);
+					clear *= 1. - smoothstep(-.12, .12, broken * 1.25 - .2 - scrap);
+				}
 				col = mix(stillWater(at).rgb, col * vec3(.8, .93, .95), clear);
 				gl_FragColor = vec4(col, smoothstep(0., .22, shore));
 			}`,
