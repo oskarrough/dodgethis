@@ -337,6 +337,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const cleared = memory?.cleared ?? new Set()
 	let bellOpened = memory?.bell ?? false
 	let glassLatched = memory?.glass ?? false // the East Glass bell stands rung
+	let kilnOpen = memory?.kiln ?? false // Potter's Yard's bricked doorway is down
 	let waterOpen = memory?.water ?? false // the lever by the Water stair stands pulled
 	const toLevels = () => location.assign('/studio/levels/')
 	const back = () => (fromStudio ? toLevels() : app.modes.start('home'))
@@ -405,6 +406,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	architecture.stonework.push(chair.solid)
 	const { crackedKiln } = archipelago
 	if (crackedKiln) softPot(walk, crackedKiln.pot, run.signal)
+	const kilnBricks = view.root.getObjectByName('kiln-bricks')
+	if (kilnOpen && crackedKiln) {
+		for (const o of crackedKiln.bricks) o.x = 1e6
+		kilnBricks.visible = false
+	}
+	// Level 1's own kiln stands open. Whoever comes out of that fight, or an old save, from inside it
+	// is put down before the bricks, not behind them.
+	const outOfKiln = (at) =>
+		crackedKiln && !kilnOpen && crackedKiln.inside(at) ? { ...at, ...crackedKiln.before } : at
 	const twins = mirrorTwins(walk, run.signal)
 	const mirrorEcho = createMirrorEcho(archipelago, view.root)
 	let mirrorPortalOpen = () => false
@@ -699,6 +709,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// A door may now stand at the gate or where the player last stood. Check the actual
 	// footing again, even after a fall. A completely covered yard leaves only its rooftops.
 	function settle(at) {
+		at = outOfKiln(at)
 		let spot = sim.landing(at)
 		if (!spot || spot.y <= fallY + 2) {
 			at = spawn
@@ -710,7 +721,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 	function saveProgress() {
 		if (!memory || flying || closeEditor) return
-		rememberWorld({ ...lastSafe, yaw, pitch }, cleared, bellOpened, waterOpen, glassLatched)
+		rememberWorld(
+			{ ...lastSafe, yaw, pitch },
+			cleared,
+			bellOpened,
+			waterOpen,
+			glassLatched,
+			kilnOpen,
+		)
 	}
 
 	function restart() {
@@ -1626,7 +1644,19 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 	}
 
-	const homecoming = homecomings(walk, starts, cleared, run.signal)
+	const homecoming = homecomings(walk, starts, cleared, run.signal, {
+		kiln: crackedKiln,
+		stonework: architecture.stonework,
+		floor: architecture.floor,
+		navigation: mesa.navigation,
+		cue: (kind, at) => sounds.play({ kind, x: at.x, z: at.z }, sim.player, at),
+		opened: () => kilnOpen,
+		open() {
+			kilnOpen = true
+			kilnBricks.visible = false
+			saveProgress()
+		},
+	})
 	settle(memory?.at ?? spawn)
 	// Open on the score of the place you start in (the synth lobby only where no region has one).
 	if (!regionMusic.sync(nearestIsland(archipelago, sim.player))) app.audio.setMusicScene('lobby')

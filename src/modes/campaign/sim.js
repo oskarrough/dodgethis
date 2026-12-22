@@ -554,7 +554,7 @@ export function createSimulation(
 			if (onFloor(center)) hit = { time, normal: up, point: { ...center, y: 0 } }
 		}
 		for (const o of obstacles) {
-			if (o.pot) continue // round clay, met below
+			if (o.ballsPass) continue // whoever stands there meets the ball itself
 			if (
 				Math.abs(b.x - o.x) > (o.r ?? o.halfX) + radius + Math.abs(d.x) ||
 				Math.abs(b.z - o.z) > (o.r ?? o.halfZ) + radius + Math.abs(d.z)

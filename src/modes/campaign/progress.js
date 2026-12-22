@@ -51,11 +51,13 @@ export function worldMemory() {
 		water: world?.water === true,
 		// The East Glass bell, as the player last rang it. Socket and ball power are never kept.
 		glass: world?.glass === true,
+		// Potter's Yard's kiln, once its bricks are down.
+		kiln: world?.kiln === true,
 	}
 }
 
-export function rememberWorld(at, cleared, bell, water = false, glass = false) {
-	world = { at, cleared: [...cleared], bell, water, glass }
+export function rememberWorld(at, cleared, bell, water = false, glass = false, kiln = false) {
+	world = { at, cleared: [...cleared], bell, water, glass, kiln }
 	try {
 		localStorage.setItem(worldKey, JSON.stringify(world))
 	} catch {

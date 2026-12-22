@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { playSample } from '../../../core/audio.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
 import T from '../tune.js'
+import { doorSnapper } from './door-snapper.js'
 
 // A creature you have beaten does not stay in its ring. Once you are looking elsewhere it moves into
 // Potter's Yard, lays down a rug and takes up a habit. The first to arrive is the Yard's own jar,
@@ -9,21 +10,26 @@ import T from '../tune.js'
 // your hand. Catch it and it is so pleased that the next lob goes higher, and by the third it
 // pretends to spit before it does. Challenge it again and it hops back to its ring.
 //
-// Hook: `const homecoming = homecomings(scene, starts, cleared, signal)` once the walk's `starts`
+// Hook: `const homecoming = homecomings(scene, starts, cleared, signal, yard)` once the walk's `starts`
 // exist, then `homecoming(dt, sim, view, challenged, inviting)` each frame after they are posed.
 // `dt` is 0 while paused, `view` is the eye's THREE camera, `challenged` the start now being accepted
 // and `inviting` the one still leaning towards the next win, which stays put until that is seen or
 // you have left it far behind.
 //
 // A later arrival is one more entry here: the win that brings it (its level, whose figure it is),
-// where it settles (world x and z, and the way it faces alone), and what it does there.
-const ARRIVALS = [{ level: 1, home: { x: 3.2, z: 108.8 }, rest: -1.9, habit: gulp }]
+// where it settles (world x and z, and the way it faces alone), and what it does there. One with
+// `lodger` instead of `habit` is another of that level's cast: its ring keeps the figure you challenge,
+// and the lodger brings its own.
+const ARRIVALS = [
+	{ level: 1, home: { x: 2.4, z: 108.8 }, rest: -1.9, habit: gulp },
+	{ level: 4, home: { x: -5.25, z: 104.6 }, rest: Math.PI / 2, lodger: doorSnapper },
+]
 
 const UNSEEN = 7 // metres: never move nearer than this, seen or not
 const LEFT_BEHIND = 14 // this far from its ring, an invitation nobody took up has been offered enough
 const HOP_HOME = 1.1 // seconds between its ring and its rug
 
-export function homecomings(scene, starts, cleared, signal) {
+export function homecomings(scene, starts, cleared, signal, yard) {
 	const owned = []
 	const material = (role) => {
 		const m = makeStyleMaterial(role, { flat: true })
@@ -54,8 +60,14 @@ export function homecomings(scene, starts, cleared, signal) {
 		return rug
 	}
 
-	const guests = ARRIVALS.map(({ level, home, rest, habit }) => {
+	const ground = starts.find((s) => s.island.level === 1).ground
+	const guests = ARRIVALS.filter((a) => !a.lodger || yard.kiln).map((arrival) => {
+		const { level, home, rest, habit, lodger } = arrival
 		const start = starts.find((s) => s.island.level === level)
+		if (lodger) {
+			const bed = new THREE.Vector3(home.x, ground, home.z)
+			return { start, home: bed, moved: false, lodger: lodger(scene, bed, rest, yard, signal) }
+		}
 		const ring = start.at.clone()
 		const guest = {
 			start,
@@ -71,6 +83,11 @@ export function homecomings(scene, starts, cleared, signal) {
 	})
 
 	function move(guest) {
+		if (guest.lodger) {
+			guest.moved = true
+			guest.lodger.arrive()
+			return
+		}
 		const { start, home, rest, rug } = guest
 		const { x, z } = start.island.offset
 		guest.moved = true
@@ -97,7 +114,7 @@ export function homecomings(scene, starts, cleared, signal) {
 	signal.addEventListener(
 		'abort',
 		() => {
-			for (const { rug } of guests) rug.removeFromParent()
+			for (const { rug } of guests) rug?.removeFromParent()
 			for (const thing of owned) thing.dispose()
 		},
 		{ once: true },
@@ -110,7 +127,12 @@ export function homecomings(scene, starts, cleared, signal) {
 			matrix.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse),
 		)
 		for (const guest of guests) {
-			const { start, ring, home } = guest
+			const { start, ring, home, lodger } = guest
+			if (lodger) {
+				if (guest.moved) lodger.step(step, sim)
+				else if (cleared.has(start.island.name) && unseen(home, sim.player)) move(guest)
+				continue
+			}
 			if (!guest.moved) {
 				if (
 					cleared.has(start.island.name) &&
@@ -137,7 +159,11 @@ export function homecomings(scene, starts, cleared, signal) {
 		}
 	}
 	update.state = () =>
-		guests.map(({ moved, travel, habit }) => ({ moved, travel, ...habit.state() }))
+		guests.map(({ moved, travel, habit, lodger }) => ({
+			moved,
+			travel,
+			...(habit ?? lodger).state(),
+		}))
 	return update
 }
 

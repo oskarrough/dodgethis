@@ -119,9 +119,9 @@ export function crackedKilnSpots({ kiln }, offset) {
 			yaw: Math.atan2(out.x, out.z), // its front, towards the doorway
 			belly: { x: at.x, y: at.y + belly.y, z: at.z, r: belly.r },
 			neck: { x: at.x, y: at.y + neck.y, z: at.z, r: neck.r },
-			// What a traveller bumps into. Balls meet the round clay instead (`pot` marks it for them).
+			// What a traveller bumps into. Balls meet the round clay instead.
 			solid: {
-				pot: POT.id,
+				ballsPass: true,
 				x: at.x,
 				z: at.z,
 				halfX: 0.42,
