@@ -199,9 +199,9 @@ export function createHud(
 	return {
 		lens,
 		scrubber,
-		// A plain line (no keys) answers a challenge already made.
-		invite(label, keys = true) {
-			set('invitation', label && `${keys ? '' : 'plain:'}${label}`, () => {
+		// `keys` is what answers it: 'all' for the mouse or Enter, 'enter' for Enter alone, 'none' for a plain line.
+		invite(label, keys = 'none') {
+			set('invitation', label && `${keys}:${label}`, () => {
 				const text = label
 				if (!text) {
 					if (invitation) invitation.hidden = true
@@ -214,7 +214,7 @@ export function createHud(
 					el.append(invitation)
 				}
 				invitation.firstElementChild.textContent = text
-				invitation.classList.toggle('plain', !keys)
+				invitation.dataset.keys = keys
 				invitation.hidden = false
 			})
 		},

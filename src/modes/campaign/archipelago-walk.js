@@ -1021,10 +1021,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (!active && e.button === 0) return confirmCard(true)
 		if (rig.detached || flying) return
 		if (e.button === 2 && active) {
-			if (ferry.depart(sim.player)) return
-			// Look right away from a creature and the beckon is for the ball, unless it is already nodding.
-			const { start, behind } = nearbyChallenger()
-			if (start && (challenging || !behind)) return challenge(start)
+			// A creature already answering isn't hurried or put off.
+			if (challenging) return
+			// An empty hand only ever beckons the ball. With the ball in it, the beckon is for the ferryman
+			// or a creature, unless you look right away from the creature.
+			if (sim.player.held !== null) {
+				if (ferry.depart(sim.player)) return
+				const { start, behind } = nearbyChallenger()
+				if (start && !behind) return challenge(start)
+			}
 		}
 		if (e.button === 2 && active && locked()) {
 			rightHeld = true
@@ -1217,15 +1222,18 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const { start: nearby, behind, hint } = nearbyChallenger()
 		if (challenging && nearby !== challenging.start) challenging = null
 		const passage = active && !flying && ferry.invite(sim.player)
-		if (passage) hud.invite(passage)
-		else if (hint) hud.invite(hint, false)
-		else if (challenging?.nod != null) hud.invite('Challenge accepted', false)
+		// An empty hand's right-click calls the ball, so only Enter is offered then.
+		const keys = sim.player.held === null ? 'enter' : 'all'
+		if (passage) hud.invite(passage, keys)
+		else if (hint) hud.invite(hint)
+		else if (challenging?.nod != null) hud.invite('Challenge accepted')
 		else
 			hud.invite(
 				nearby &&
 					!behind &&
 					!challenging &&
 					(cleared.has(nearby.island.name) ? 'Challenge again' : 'Challenge'),
+				keys,
 			)
 		stepBeckon(dt, nearby)
 		// A resting creature is the invitation: in reach it turns to face you and rises a little.

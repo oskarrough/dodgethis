@@ -371,6 +371,7 @@
 .jars-inscription[data-action='Resume']:not([hidden]) + .jars-tally:not(:empty) {
 	display: block;
 }
-.jars-invitation.plain .key-cap {
+.jars-invitation[data-keys='none'] .key-cap,
+.jars-invitation[data-keys='enter'] .key-cap:not(:last-child) {
 	display: none;
 }
