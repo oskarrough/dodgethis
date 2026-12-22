@@ -82,6 +82,7 @@ const brace = [
 	[0.62, [0.155, -0.332, -0.655, -0.09, 1.1, 2.86, 0.04, 0.72, 0.12]],
 	[0.82, [0.193, -0.387, -0.65, -0.1, 1.17, 2.91, 0.12, 0.55, 0.19]],
 ]
+const claspTime = 0.14 // real seconds for a resting hand to fold round a ball that simply turns up
 const ballScale = 0.275
 const seat = new THREE.Vector3(0, 0.0276 + T.heldRadius * ballScale, -0.009)
 const elbow = new THREE.Vector3(0.54, -0.6, -0.38)
@@ -156,7 +157,11 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		beat = 0,
 		owed = 0, // beat a fresh press still owes, so a tap finishes one whole beckon
 		grip = 0 // eases the dare between the empty glove and the one holding an orb
-	const rest = ready.slice() // where this beckon rose from and sinks back to
+	// Where the hand rests: open and ready, or folded round a ball. Every action but a
+	// knock ends here, so a ball that turns up along the way is cradled without a jump.
+	const home = [...ready, 0, 0, 0]
+	let clasp = null // 0 open to 1 folded; null until the first drawing shows what the hand holds
+	const rest = ready.slice() // what this beckon rises from and sinks back to
 	// The last two channels are extra curl on the long fingers. Ordinary actions
 	// ease them out from the current drawing, just like the wrist.
 	const pose = [...ready, 0, 0, 0]
@@ -187,7 +192,6 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		const { clamp, lerp, smoothstep } = THREE.MathUtils
 		const going = down || owed > 0
 		if (lift === 0) {
-			for (let i = 0; i < rest.length; i++) rest[i] = pose[i]
 			grip = held ? 1 : 0
 		}
 		// Releasing freezes the beat and reverses the lift from wherever it got to.
@@ -255,7 +259,8 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		pose.fill(0)
 		age = 0
 		stillBall()
-		for (let i = 0; i < ready.length; i++) pose[i] = ready[i]
+		clasp = null
+		for (let i = 0; i < ready.length; i++) pose[i] = home[i] = ready[i]
 		for (let i = 0; i < pose.length; i++) drawn[i] = pose[i]
 		poseFingers()
 		ball.visible = rush.visible = impact.visible = false
@@ -272,7 +277,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			// Push with the heel of the glove. Keep the fingers curled round a carried ball.
 			keys = [
 				[0.09, [0.12, -0.13, -0.76, 0.63, 0.38, 0.97, 0.58, 0.1, 0.67]],
-				[0.3, ball.visible ? cradle : ready],
+				[0.3, ready],
 			]
 			return
 		}
@@ -376,15 +381,18 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		} = slice
 		// Leave authored gestures alone. Both the live hand and a scrubbed drawing
 		// carry the same wrist and finger channels, including a half-released beckon.
-		const rest = held ? cradle : ready
-		const busy = Math.hypot(p[0] - rest[0], p[1] - rest[1], p[2] - rest[2], (p[6] - rest[6]) * 0.15)
+		// A hand still folding round its ball is at rest too. The curl tells how far along it is.
+		const { clamp, lerp } = THREE.MathUtils
+		const folded = held ? clamp((p[6] - ready[6]) / (cradle[6] - ready[6]), 0, 1) : 0
+		const off = (i) => p[i] - lerp(ready[i], cradle[i], folded)
+		const busy = Math.hypot(off(0), off(1), off(2), off(6) * 0.15)
 		const free = 1 - smoothstep(busy, 0.006, 0.076)
 		if (!free) return 0
 		const air = jumping && !grounded
 		const crest = air ? 1 - smoothstep(Math.abs(vy), 0.35, 4.7) : 0
 		const lag = air ? smoothstep(vy, 2, 6.7) * (1 - smoothstep(vy, 6.7, T.jump)) : 0
 		const dip = grounded ? smoothstep(land, 0, 0.052) - smoothstep(land, 0.052, 0.23) : 0
-		const weight = free * (held ? 0.4 : 1)
+		const weight = free * lerp(1, 0.4, folded)
 		sway.position.y = weight * (0.017 * crest - 0.021 * lag - 0.018 * dip)
 		if (dash) {
 			const trail =
@@ -397,13 +405,26 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			sway.position.y -= trail * 0.008
 			sway.position.z = -trail * back * 0.04
 		}
-		return held ? 0 : free * crest * 0.08
+		return (1 - folded) * free * crest * 0.08
 	}
-	// Follow some of the pose channels along the keys.
+	// Open or fold the resting hand. True while it moves.
+	function stepClasp(dt, held) {
+		const was = clasp
+		const want = held ? 1 : 0
+		clasp =
+			was === null ? want : THREE.MathUtils.clamp(was + ((want * 2 - 1) * dt) / claspTime, 0, 1)
+		if (clasp === was) return false
+		const k = eases.smooth(clasp)
+		for (let i = 0; i < ready.length; i++) home[i] = THREE.MathUtils.lerp(ready[i], cradle[i], k)
+		return true
+	}
+	// Follow some of the pose channels along the keys. The last key is always the resting hand,
+	// wherever that now is, unless she has been knocked down.
 	function follow(at, first, end) {
 		let last = from,
 			time = 0
-		for (const [until, target, ease = 'smooth'] of keys) {
+		for (const [until, drawing, ease = 'smooth'] of keys) {
+			const target = until === keys.at(-1)[0] && action !== 'knock' ? home : drawing
 			const t = THREE.MathUtils.clamp((at - time) / (until - time), 0, 1)
 			const k = eases[ease](t)
 			for (let i = first; i < end; i++)
@@ -434,6 +455,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		age += dt
 		const beckons = action !== 'knock' && (beckoning || owed > 0 || lift > 0)
 		if (bonkAge !== null) stepBonk(dt, held || beckons || action === 'knock')
+		const folding = stepClasp(dt, held)
 		const playing = !!keys
 		const flinching = playing && action === 'flinch'
 		if (keys) {
@@ -449,10 +471,11 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		if (beckons && (!playing || flinching)) {
 			scrubbed = false
 			// A beckon never waits for a flinch. It rises out of it while the flinch plays out below.
-			if (flinching) for (let i = 0; i < rest.length; i++) rest[i] = pose[i]
+			for (let i = 0; i < rest.length; i++) rest[i] = flinching ? pose[i] : home[i]
 			stepBeckon(dt, beckoning, held, dropAge)
-		} else if (!playing && scrubbed) {
+		} else if (!playing && (scrubbed || folding)) {
 			scrubbed = false
+			if (action !== 'knock') for (let i = 0; i < pose.length; i++) pose[i] = home[i]
 			poseFingers()
 		}
 		const relax = bodySway(pose, held, slice)
@@ -566,7 +589,8 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			beat,
 			owed,
 			grip,
-			rest: rest.slice(),
+			clasp,
+			home: home.slice(),
 			pose: pose.slice(),
 			source: source.toArray(),
 			meeting: meeting.toArray(),
@@ -588,7 +612,8 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		beat = snap.beat
 		owed = snap.owed ?? 0
 		grip = snap.grip ?? 0
-		if (snap.rest) for (let i = 0; i < rest.length; i++) rest[i] = snap.rest[i]
+		clasp = snap.clasp
+		for (let i = 0; i < home.length; i++) home[i] = snap.home[i]
 		for (let i = 0; i < pose.length; i++) drawn[i] = pose[i] = snap.pose[i] ?? 0
 		source.fromArray(snap.source)
 		meeting.fromArray(snap.meeting)
