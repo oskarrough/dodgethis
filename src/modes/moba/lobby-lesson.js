@@ -21,7 +21,7 @@ const moves = (ability) => ability?.kind === 'dash' || ability?.id === 'slide'
 // How you walk, drawn in key glyphs: the right mouse button, WASD, the arrows or the left stick.
 function walkKeys(scheme) {
 	if (scheme === 'pad') return keyCapHtml('Stick')
-	if (PRESETS[scheme]?.mouse === 'orders') return keyCapHtml('Click')
+	if (PRESETS[scheme]?.mouse === 'orders') return keyCapHtml('Right click')
 	const [up, left, down, right] = PRESETS[scheme]?.arrows
 		? ['↑', '←', '↓', '→']
 		: ['W', 'A', 'S', 'D']

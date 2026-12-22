@@ -4,11 +4,12 @@ import { createCeramicLens } from './ceramic-lens.js'
 import { createScrubber } from './replay/scrubber.js'
 import './hud.css'
 
-const controls = (canFly) => [
+const controls = (canFly, onWalk) => [
 	['Enter', 'Play / resume'],
 	['Mouse', 'Aim'],
 	['Click', 'Catch / throw'],
 	['C', 'Catch / throw'],
+	['Right click', onWalk ? 'Call ball / beckon' : 'Beckon'],
 	['WASD', 'Move'],
 	['↑↓', 'Forward / back'],
 	['←→', 'Turn / scrub'],
@@ -44,7 +45,7 @@ export function createHud(
 	},
 ) {
 	const keys = [
-		...controls(onFly),
+		...controls(onFly, onPlace), // only the World walk can copy a place
 		...(onEdit ? [['E', editLabel]] : []),
 		...(onFly ? [['F', 'Fly / land during play']] : []),
 	]
@@ -210,7 +211,7 @@ export function createHud(
 				if (!invitation) {
 					invitation = document.createElement('div')
 					invitation.className = 'jars-invitation'
-					invitation.innerHTML = `<span></span>${keyCapHtml('Click')}${keyCapHtml('Enter')}`
+					invitation.innerHTML = `<span></span>${keyCapHtml('Right click')}${keyCapHtml('Enter')}`
 					el.append(invitation)
 				}
 				invitation.firstElementChild.textContent = text
