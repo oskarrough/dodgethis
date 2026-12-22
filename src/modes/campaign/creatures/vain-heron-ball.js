@@ -1,7 +1,16 @@
 import * as THREE from 'three'
 import T from '../tune.js'
 import { heronPose } from './heron.js'
-import { admiring, aimed, bill, blend, offended, risen, standing } from './vain-heron-poses.js'
+import {
+	admiring,
+	aimed,
+	bill,
+	blend,
+	offended,
+	risen,
+	standing,
+	tucked,
+} from './vain-heron-poses.js'
 import { wrap } from './motion.js'
 
 // What the vain Heron does about a ball in his pool. He looks at it, and at you, then takes it up by
@@ -22,9 +31,6 @@ const grip = 0.07 // how far the ball's middle lies beyond the end of his bill
 export const aloft = 2.2 // seconds, time enough for you to run back
 export const bristling = 0.8 // how far his feathers stand up over it
 
-// Drawn in, with the bill hanging. He can turn about like this without touching either wall.
-const drawnIn = { x: 0.06, y: 2.25, z: 0.36 }
-const poised = { ...standing, coil: 1, head: drawnIn, tip: aimed(drawnIn, 1.2) }
 // At arm's length, like something the cat brought in.
 const stretched = { x: 0.1, y: 2.5, z: 0.68 }
 const disgusted = {
@@ -196,9 +202,9 @@ export function errandPose(plan, age, gaze) {
 	then({ ...upright, turn: gaze, cock: 0.2 }, notice, notice + 0.45)
 	if (kind === 'fetch') {
 		const { poise, pick, lift, show, hold, wind, whip, calm } = plan
-		then(poised, away, away + 0.45)
+		then(tucked, away, away + 0.45)
 		then(plan.stab, poise, pick)
-		then(poised, lift, lift + 0.5)
+		then(tucked, lift, lift + 0.5)
 		// He would sooner not be touching it.
 		then({ ...disgusted, turn: 0.03 * sin(26 * age) }, show, hold)
 		then(wound, wind, whip)

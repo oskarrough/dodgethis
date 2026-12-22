@@ -21,6 +21,8 @@ import { heronSpot, vainHeron } from './vain-heron.js'
 // `lodger` instead of `habit` is another of that level's cast: its ring keeps the figure you challenge,
 // and the lodger brings its own. A lodger may settle outside the Yard: `on` is the level whose floor it
 // stands on, or `home` has a height `y` of its own, and `bulk` the sphere that must be out of sight before it appears.
+// One that is `early` is there before the win too, but may take itself off (`away`), and until the win it
+// comes back only when you are that many metres away.
 const ARRIVALS = [
 	{ level: 1, home: { x: 2.4, z: 108.8 }, rest: -1.9, habit: gulp },
 	{ level: 2, home: sundialSpot, lodger: sundialBotijo }, // the shadow has the way he faces
@@ -31,6 +33,7 @@ const ARRIVALS = [
 		home: heronSpot, // vain-heron.js has the way he faces
 		bulk: { radius: 3, up: 1 },
 		lodger: vainHeron,
+		early: 24, // well beyond the first clear sight of him, which is from 17 metres
 	},
 ]
 
@@ -75,7 +78,7 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 
 	const groundOf = (level) => starts.find((s) => s.island.level === level).ground
 	const guests = ARRIVALS.filter((a) => a.lodger !== doorSnapper || yard.kiln).map((arrival) => {
-		const { level, on = 1, home, rest, bulk, habit, lodger } = arrival
+		const { level, on = 1, home, rest, bulk, habit, lodger, early } = arrival
 		const start = starts.find((s) => s.island.level === level)
 		if (lodger) {
 			const bed = new THREE.Vector3(home.x, home.y ?? groundOf(on), home.z)
@@ -83,6 +86,7 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 				start,
 				home: bed,
 				bulk,
+				early,
 				moved: false,
 				lodger: lodger(scene, bed, rest, yard, signal),
 			}
@@ -121,7 +125,7 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 		start.figure.root.rotation.y = rest
 		rug.visible = true
 	}
-	for (const guest of guests) if (cleared.has(guest.start.island.name)) move(guest)
+	for (const guest of guests) if (guest.early || cleared.has(guest.start.island.name)) move(guest)
 
 	const frustum = new THREE.Frustum()
 	const matrix = new THREE.Matrix4()
@@ -132,6 +136,9 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 		sphere.center.set(point.x, point.y + up, point.z)
 		return !frustum.intersectsSphere(sphere)
 	}
+
+	const watched = (point) => frustum.containsPoint(sphere.center.copy(point))
+	const distant = ({ x, z }, player, metres) => Math.hypot(x - player.x, z - player.z) > metres
 
 	signal.addEventListener(
 		'abort',
@@ -157,10 +164,17 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 			matrix.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse),
 		)
 		for (const guest of guests) {
-			const { start, ring, home, bulk, lodger } = guest
+			const { start, ring, home, bulk, lodger, early } = guest
 			if (lodger) {
-				if (guest.moved) lodger.step(step, sim)
-				else if (cleared.has(start.island.name) && unseen(home, sim.player, bulk)) move(guest)
+				const settled = cleared.has(start.island.name)
+				if (guest.moved) {
+					lodger.step(step, sim, { settled, watched })
+					guest.moved = !lodger.away?.()
+				} else if (
+					(settled || (early && distant(home, sim.player, early))) &&
+					unseen(home, sim.player, bulk)
+				)
+					move(guest)
 				continue
 			}
 			if (!guest.moved) {

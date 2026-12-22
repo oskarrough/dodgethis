@@ -8,6 +8,7 @@ import { target } from '../devices.js'
 import T from '../tune.js'
 import { heronPose } from './heron.js'
 import { heronFigure } from './heron-figure.js'
+import { riftSeam } from './heron-view.js'
 import {
 	aloft,
 	ballInBill,
@@ -23,17 +24,20 @@ import {
 	settleBall,
 	towards,
 } from './vain-heron-ball.js'
-import { admiring, aimed, blend, offended, risen, standing } from './vain-heron-poses.js'
+import { exitPlace, exitPose, lastStep, planExit, seamOpen } from './vain-heron-exit.js'
+import { admiring, aloof, blend, offended, risen, standing } from './vain-heron-poses.js'
 import { still, throwOf, yourBall } from './your-throw.js'
 
-// The most frightening creature in the World, once you have beaten Heltborg, stands in the Baths'
-// basin and bends down to look at himself. The one on the causeway is another bird.
+// The most frightening creature in the World stands in the Baths' basin and bends down to look at
+// himself. The one on the causeway is another bird. Until you have beaten Heltborg he will not have you
+// there: he looks at you and leaves (vain-heron-exit.js), and comes back when you have gone.
 //
 // He admires himself, strikes at what he sees, and comes up with a beakful of water. Then he looks at
 // you as if you had done it, or, with nobody near, looks about in case somebody saw. He stalks off a
 // couple of steps, offended, and begins again. His bill hurts nobody here.
 //
-// Drop your ball in his pool and he breaks off to give it back to you (vain-heron-ball.js).
+// Beat Heltborg and he stays. Drop your ball in his pool then, and he breaks off to give it back to you
+// (vain-heron-ball.js).
 //
 // All of it is a function of the time and of who is looking on, so Studio can scrub it.
 // Hook: one entry in `ARRIVALS` (homecoming.js). `lent.pool` is the basin's `stillWater`.
@@ -60,15 +64,9 @@ const around = {
 	south: bathsPool.south - heronSpot.z,
 }
 
-const NEAR = 9 // metres: closer than this, it was your fault
+const NEAR = 9 // metres: closer than this, it was your fault, or he has had enough of you
 const coiling = 0.62 // seconds, as heron.js has them
 const impact = coiling + 0.22
-
-// Chin drawn in and nose in the air, which also keeps the bill out of the wall when he gets there.
-function aloof({ x, y, z }, nod) {
-	const head = { x, y, z: z - 0.25 + nod }
-	return { head, tip: aimed(head, 0.12) }
-}
 
 const chance = (visit, i) => {
 	const n = sin(visit * 12.9898 + i * 78.233) * 43758.5453
@@ -194,6 +192,12 @@ export function heronAtWater(pool) {
 	drops.frustumCulled = false
 	drops.visible = false
 	root.add(drops)
+	const owned = []
+	const seam = riftSeam((thing) => {
+		owned.push(thing)
+		return thing
+	})
+	root.add(seam.root)
 	const matrix = new THREE.Matrix4()
 
 	let visit = 0
@@ -280,6 +284,8 @@ export function heronAtWater(pool) {
 	}
 
 	function show(place, pose, t, rings, routine) {
+		figure.root.visible = true
+		seam.open(0)
 		figure.root.position.set(place.x, 0, place.z)
 		figure.root.rotation.y = place.yaw
 		figure.draw(pose, t)
@@ -346,6 +352,34 @@ export function heronAtWater(pool) {
 			show(place, pose, t, rings, null)
 			return { mode: errand.kind, ...place }
 		},
+		// He goes, and is `gone` behind the wall before the seam has shut.
+		leave({ plan: exit, age }, t, onlooker, rings = null) {
+			const place = exitPlace(exit, age)
+			if (age < exit.hold) follow(place, onlooker, t)
+			const pose = exitPose(exit, age, gaze)
+			now = { ...now, place, pose, free: false }
+			show(place, pose, t, age < exit.through ? rings : null, null)
+			figure.root.visible = age < exit.gone
+			seam.place(exit.seam.x, exit.seam.z)
+			seam.open(seamOpen(exit, age))
+			const { struck } = exit
+			const since = age - exit.through
+			if (since > 0) {
+				// The water does not know about the wall, so it has to lose sight of him by itself.
+				const held = exp(0.95 * min(since, exit.gone - exit.through))
+				touch(0, exit.seam, since, held * (1 - ease(age, exit.gone, exit.end)))
+			} else if (struck && !rings && age + struck.age < 6) {
+				const ringing = age + struck.age
+				touch(0, struck.at, ringing, 1 - ease(ringing, 3.5, 5))
+				leap(struck.at, ringing)
+				drops.visible = drops.count > 0
+				drops.instanceMatrix.needsUpdate = true
+			}
+			const step = lastStep(exit, age)
+			const foot = step && inPool(exitPlace(exit, step.at), step.side * 0.19, 0.5)
+			if (foot && foot.z > around.north) touch(2, foot, age - step.at, 0.14)
+			return { mode: 'leave', ...place }
+		},
 		// Back to the water, on the spot where the errand found him.
 		resume(t) {
 			visit = now.next
@@ -364,6 +398,7 @@ export function heronAtWater(pool) {
 			drops.dispose()
 			bead.dispose()
 			glass.dispose()
+			for (const thing of owned) thing.dispose()
 			root.removeFromParent()
 		},
 	}
@@ -435,6 +470,38 @@ export const studioFling = (() => {
 	}
 })()
 
+const exitFrom = ({ place, pose, strike }, t) =>
+	planExit({
+		place,
+		pose,
+		struck: t >= strike.t ? { age: t - strike.t, at: strike.at } : null,
+		pool: around,
+	})
+
+// Studio's third clip: he is bent over the water when he finds you looking, and he goes.
+export const studioExit = (() => {
+	const caught = 2
+	const you = { x: 0.5, z: 6, near: true }
+	const plan = planExit({
+		place: spots[0],
+		pose: poseAt(planVisit(0), caught, null),
+		struck: null,
+		pool: around,
+	})
+	return {
+		end: caught + plan.end + 0.4,
+		markers: [
+			{ t: caught, kind: 'arrive' },
+			{ t: caught + plan.turn, kind: 'pin' },
+			{ t: caught + plan.walk, kind: 'spit' },
+		],
+		draw(bird, t) {
+			if (t < caught) bird.draw(t, you)
+			else bird.leave({ plan, age: t - caught }, t, you)
+		},
+	}
+})()
+
 const bell = { x: bathsBell.x - heronSpot.x, y: target.y, z: bathsBell.z - heronSpot.z }
 const bellRoom = target.r + T.ballRadius
 const lip = {
@@ -477,6 +544,9 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 	let errand = null // `errand.wet` is the ball it is for, which need not be the one now in the pool
 	let rings = null
 	let since = Infinity // seconds since the last errand
+	let exit = null
+	let affair = null // the throw that has already driven him out once
+	let bothered = false // by a ball in his pool
 
 	const calm = () => {
 		if (rings) rings.until = min(rings.until, rings.age)
@@ -622,25 +692,69 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 		wet = null
 	}
 
+	// You are close, there is no stone between you, and you are looking at where his head will come up.
+	function caught({ player, cameraReach }, watched) {
+		if (!onlooker.near) return false
+		const at = fromBird(bird.now().place, risen.head)
+		const head = { x: home.x + at.x, y: home.y + at.y, z: home.z + at.z }
+		const eye = { x: player.x, y: player.y + T.eye, z: player.z }
+		return watched(head) && cameraReach(eye, head) === 1
+	}
+
+	// Before Heltborg is beaten. He leaves your ball where it lies, and it will not drive him out twice.
+	function shy(sim, watched) {
+		const ball = yourBall(sim.balls)
+		if (ball && !still(affair, ball) && inWater(ball)) {
+			affair = throwOf(ball)
+			bothered = !exit
+			const { x, z } = relative(ball)
+			rings = { x, z, age: 0, until: 1 }
+		}
+		if (exit) return
+		// A strike once begun is seen through.
+		if (state.mode === 'strike' || (!bothered && !caught(sim, watched))) return
+		exit = { plan: exitFrom(bird.now(), t), age: 0 }
+		bothered = false
+	}
+
+	function depart(dt) {
+		exit.age += dt
+		t += dt
+		if (rings && (rings.age += dt) > rings.until + 2) rings = null
+		state = bird.leave(exit, t, onlooker, rings)
+		if (exit.age < exit.plan.end) return
+		exit = errand = wet = rings = null
+		slighted = false
+		since = Infinity
+		pace = 1
+		root.visible = false
+		state = { ...state, mode: 'away' }
+	}
+
 	return {
 		arrive() {
 			root.visible = true
+			if (t) bird.resume(t)
 			state = bird.draw(t)
 		},
+		away: () => state.mode === 'away',
 		// Not called while the World is paused, so he holds still with everything else.
-		step(dt, sim) {
+		// `settled` once Heltborg is beaten; `watched` tells whether a point is in your view.
+		step(dt, sim, { settled, watched }) {
 			const { player } = sim
-			minded(sim)
+			onlooker.x = player.x - home.x
+			onlooker.z = player.z - home.z
+			onlooker.near =
+				hypot(onlooker.x - state.x, onlooker.z - state.z) < NEAR && Math.abs(player.y - home.y) < 3
+			if (!settled) shy(sim, watched)
+			if (exit) return depart(dt)
+			if (settled) minded(sim)
 			const eager = !errand && (wet || slighted)
 			// Called away in the middle of a step, he finishes it, but he hurries.
 			pace = lerp(pace, eager && !bird.now().free ? 2 : 1, 1 - exp(-6 * dt))
 			const before = t
 			t += dt * pace
 			since += dt
-			onlooker.x = player.x - home.x
-			onlooker.z = player.z - home.z
-			onlooker.near =
-				hypot(onlooker.x - state.x, onlooker.z - state.z) < NEAR && Math.abs(player.y - home.y) < 3
 			if (rings && (rings.age += dt) > rings.until + 2) rings = null
 			if (wet) wet.age += dt
 			if (errand) errand.age += dt

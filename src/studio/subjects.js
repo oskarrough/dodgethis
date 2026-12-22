@@ -19,6 +19,7 @@ import { heronFigure } from '../modes/campaign/creatures/heron-figure.js'
 import {
 	heronAtWater,
 	heronSpot,
+	studioExit,
 	studioFling,
 	studioVisits,
 } from '../modes/campaign/creatures/vain-heron.js'
@@ -318,6 +319,10 @@ function heronBasin() {
 	stone(east, east + 0.2, north, near, 0.22, clay)
 	const { lip: edge } = outline
 	stone(far, edge.x + edge.halfX, edge.z - edge.halfZ, edge.z + edge.halfZ, 0.22, clay)
+	// He leaves through the north wall, which must be there to hide him.
+	const wall = new THREE.Mesh(new THREE.BoxGeometry(east + 0.2 - far, 5.1, 0.5), clay)
+	wall.position.set((far + east + 0.2) / 2, 2.55, north - 0.25)
+	stones.push(wall)
 	const bird = heronAtWater(pool)
 	const skin = makeStyleMaterial('ammo')
 	materials.push(skin)
@@ -329,6 +334,8 @@ function heronBasin() {
 			time.value = t
 			const at = action === 'fling' ? studioFling.draw(bird, t) : null
 			if (action === 'admire') bird.draw(t, studioVisits.onlooker(t))
+			if (action === 'leave') studioExit.draw(bird, t)
+			wall.visible = action === 'leave'
 			ball.visible = !!at
 			if (at) ball.position.copy(at)
 		},
@@ -363,6 +370,7 @@ function heron() {
 			...movements,
 			clip('admire', 'Admire', studioVisits.end, studioVisits.markers),
 			clip('fling', 'Fling', studioFling.end, studioFling.markers),
+			clip('leave', 'Leave', studioExit.end, studioExit.markers),
 		],
 		build(holder) {
 			const figure = heronFigure(0)
@@ -371,7 +379,7 @@ function heron() {
 			let basin
 			return {
 				draw(t, action) {
-					const wading = action === 'admire' || action === 'fling'
+					const wading = action === 'admire' || action === 'fling' || action === 'leave'
 					figure.root.visible = !wading
 					if (wading) {
 						basin ??= heronBasin()

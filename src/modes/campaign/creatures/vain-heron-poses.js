@@ -36,6 +36,16 @@ export const admiring = {
 const high = { x: 0.1, y: 2.72, z: 0.5 }
 export const risen = { ...standing, head: high, tip: aimed(high, 0.2, 0.1) }
 
+// Drawn in, with the bill hanging. He can turn about like this without touching either wall.
+const drawnIn = { x: 0.06, y: 2.25, z: 0.36 }
+export const tucked = { ...standing, coil: 1, head: drawnIn, tip: aimed(drawnIn, 1.2) }
+
+// Chin drawn in and nose in the air, which also keeps the bill out of the wall when he gets there.
+export function aloof({ x, y, z }, nod) {
+	const head = { x, y, z: z - 0.25 + nod }
+	return { head, tip: aimed(head, 0.12) }
+}
+
 const between = (a, b, k) => ({
 	x: lerp(a.x, b.x, k),
 	y: lerp(a.y, b.y, k),
