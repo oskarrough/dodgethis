@@ -370,7 +370,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	walk.add(moonflowers.group)
 	const water = aqueductSounds(archipelago, run.signal)
 	const currents = createAqueductCurrent(archipelago, T.ballRadius)
-	const toll = bellCall(archipelago.islands.find((island) => island.level === 2).offset)
+	const aqueductOffset = archipelago.islands.find((island) => island.level === 2).offset
+	const toll = bellCall(aqueductOffset)
 	const bell = littleBell(walk, archipelago, run.signal)
 	// The smaller bell caged on the Sluice's lookout, and whether an ordinary walk has freed it.
 	const rescueKey = 'dodgethis.tempo.sluice-bells'
@@ -394,12 +395,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		leader: bell,
 		freed: reunited,
 	})
-	const statue = stoneFollower(
-		walk,
-		archipelago.islands.find((island) => island.level === 2).offset,
-		statueRoom,
-		architecture.stonework,
-	)
+	const statue = stoneFollower(walk, aqueductOffset, statueRoom, architecture.stonework)
 	architecture.stonework.push(statue.solid)
 	const rosca = roscaFigure(walk, archipelago, run.signal)
 	architecture.stonework.push(rosca.solid)
@@ -407,6 +403,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	architecture.stonework.push(chair.solid)
 	const { crackedKiln } = archipelago
 	const pot = crackedKiln && softPot(walk, crackedKiln.pot, run.signal, memory?.softClay)
+	if (kilnOpen && memory?.softClay?.fired === true) pot?.fire(aqueductOffset)
 	const sleeper = sleeperSolid()
 	architecture.stonework.push(sleeper)
 	const kilnBricks = view.root.getObjectByName('kiln-bricks')
@@ -1160,6 +1157,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				lastSafe.z = p.z
 				lastSafe.yaw = yaw
 				lastSafe.pitch = pitch
+				// By the Aqueduct's south bank the kiln is well out of sight.
+				if (p.z < aqueductOffset.z + 12 && kilnOpen && pot?.fire(aqueductOffset)) saveProgress()
 			}
 		}
 		if (p.y < fallY) settle(lastSafe)

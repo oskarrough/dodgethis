@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { makeStyleMaterial } from '../../../core/stylepass.js'
+import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
+import { firing } from './rosca.js'
 import { potSize } from '../courts/cracked-kiln.js'
 import T from '../tune.js'
 
@@ -8,6 +9,10 @@ const centre = new THREE.Vector3(0, belly.y, 0)
 const low = -1.02 // radians: where the belly meets its foot
 const high = 1.08 // and its neck
 const apart = 0.18 // room for two eyes, in metres
+
+// In the left recess of the Aqueduct's high window, measured from the island's deck.
+const sill = { x: -2.72, y: 10.9, z: -8.85, width: 0.24 }
+const celadon = { deep: [0.19, 0.41, 0.39], lit: [0.73, 0.9, 0.79], thin: [1, 0.97, 0.88] }
 
 // Keep the points on the unpressed clay, measured from the foot, not the paving.
 function thumbprints(saved) {
@@ -102,7 +107,41 @@ export function softPot(scene, spot, signal, saved) {
 		}
 	}
 	if (awake) wake()
+
 	let age = 1
+	let fired = false
+	function fire(aqueduct) {
+		if (fired || !awake || age < 0.65) return false
+		fired = true
+		const scale = sill.width / (2 * belly.r)
+		const { x, y, z } = root.position.copy(aqueduct).add(sill)
+		root.scale.setScalar(scale)
+		// The potter sets it down with the middle of those two prints facing into the room.
+		const [a, b] = dents
+		turn = -Math.atan2(a.x + b.x, a.z + b.z)
+		Object.assign(spot, { x, y, z, yaw: Math.PI - 0.55, fired: true })
+		root.rotation.y = spot.yaw + turn
+
+		// Both the walker and the ball keep references to these shapes. Move them with
+		// the pot, leaving neither a step nor a surface to bounce off back in the kiln.
+		const box = spot.solid
+		Object.assign(box, { x, z, bottom: y, height: y + top * scale })
+		box.halfX *= scale
+		box.halfZ *= scale
+		for (const part of ['belly', 'neck']) {
+			const size = potSize[part]
+			Object.assign(spot[part], { x, y: y + size.y * scale, z, r: size.r * scale })
+		}
+
+		const glaze = firing(celadon, body.material.uniforms.uLightDir)
+		Object.assign(glaze.defaultAttributeValues, { aLow: [0], aHigh: [top] })
+		owned.push(glaze)
+		const coat = new THREE.Mesh(body.geometry, glaze)
+		coat.layers.set(FORWARD_LAYER)
+		body.add(coat)
+		return true
+	}
+
 	let thrown
 	function tell(fact) {
 		// The walk has one ball. A new throw arms it, not every rebound in the shaft.
@@ -136,12 +175,27 @@ export function softPot(scene, spot, signal, saved) {
 	const target = new THREE.Vector3()
 	const look = new THREE.Vector3()
 	const { smoothstep } = THREE.MathUtils
+	let glance
 	function draw(dt, eye) {
-		if (!dents.length || !dt || root.position.distanceToSquared(eye) > 16 ** 2) return
-		const left = spot.yaw + turn - root.rotation.y
-		root.rotation.y += Math.atan2(Math.sin(left), Math.cos(left)) * (1 - Math.exp(-15 * dt))
+		if (!dents.length || !dt) return
+		if (awake) age += dt
+		const distance2 = root.position.distanceToSquared(eye)
+		if (distance2 > 16 ** 2) return
+		if (!fired) {
+			const left = spot.yaw + turn - root.rotation.y
+			root.rotation.y += Math.atan2(Math.sin(left), Math.cos(left)) * (1 - Math.exp(-15 * dt))
+		} else {
+			// It turns once on the sill, then only its eyes give it away.
+			if (!glance && eye.z < spot.z && eye.y > spot.y && distance2 < 2.4 ** 2) {
+				const facing = Math.atan2(eye.x - spot.x, eye.z - spot.z)
+				glance = { age: 0, by: Math.sin(facing - spot.yaw) < 0 ? -0.18 : 0.18 }
+			}
+			if (glance && glance.age < 0.42) {
+				glance.age += dt
+				root.rotation.y = spot.yaw + turn + glance.by * smoothstep(glance.age, 0, 0.42)
+			}
+		}
 		if (!awake) return
-		age += dt
 		// First a startled peek, then a blink and a long look up at the thrower.
 		const beat = age % 4.7
 		const blink = smoothstep(beat, 0.24, 0.34) - smoothstep(beat, 0.43, 0.65)
@@ -156,6 +210,6 @@ export function softPot(scene, spot, signal, saved) {
 		}
 	}
 	const memory = () =>
-		dents.length ? { dents: dents.map((p) => p.toArray()), turn, awake } : undefined
-	return { root, body, tell, draw, memory }
+		dents.length ? { dents: dents.map((p) => p.toArray()), turn, awake, fired } : undefined
+	return { root, body, tell, draw, memory, fire }
 }
