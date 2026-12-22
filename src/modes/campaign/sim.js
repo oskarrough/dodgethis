@@ -419,6 +419,31 @@ export function createSimulation(
 		return null
 	}
 
+	// With no shooter to show, follow the ball that hit you to its first bounce. Trace a copy
+	// through the real flight and give up if it strikes anything but the floor on the way.
+	// The fallen eye needs a clear view of the whole ball, not too close. A landing more than
+	// 45° off the shot's own bearing would point the player at the wrong culprit.
+	sim.firstBounce = ({ ball: id, source }, eye) => {
+		const ball = balls.find((b) => b.id === id)
+		if (!ball) return null
+		const next = { ...ball }
+		const dt = 1 / 120
+		for (let t = dt; t < T.rebound + 0.15; t += dt) {
+			flyBall(next, dt)
+			const hit = stoneHit(rewind(next, dt), next, T.ballRadius)
+			if (!hit) continue
+			if (hit.normal.y !== 1 || next.vy > -1.2) return null
+			const at = along(hit.point, hit.normal, T.ballRadius)
+			const dx = at.x - eye.x,
+				dz = at.z - eye.z
+			const away = Math.cos(Math.atan2(dx, dz) - source)
+			if (away < Math.SQRT1_2 || Math.hypot(dx, dz) < 0.5) return null
+			if (screened(eye, at) || firstHit(eye, at, T.ballRadius * 0.9)) return null
+			return { ...at, after: t }
+		}
+		return null
+	}
+
 	// Clip to the solid's height before sweeping its footprint. Sight has no radius;
 	// a throw has to clear the whole ball on the way from the player's body to the fingertips.
 	function crossing(a, b, o, radius, bottom = o.bottom ?? 0) {
@@ -1203,7 +1228,18 @@ export function createSimulation(
 		const x = player.x + Math.sin(angle) * distance,
 			z = player.z + Math.cos(angle) * distance
 		const ground = Math.max(0, architecture?.floor(player.x, player.y + 0.01, player.z) ?? 0)
-		fact('knock', { ball: ball.id, jar: ball.from, x: ball.x, y: ball.y, z: ball.z, angle, ground })
+		// The bearing back along the shot, before the rebound overwrites its course.
+		const source = Math.atan2(-ball.vx, -ball.vz)
+		fact('knock', {
+			ball: ball.id,
+			jar: ball.from,
+			x: ball.x,
+			y: ball.y,
+			z: ball.z,
+			angle,
+			source,
+			ground,
+		})
 		ball.vx = (x - ball.x) / T.rebound
 		ball.vz = (z - ball.z) / T.rebound
 		ball.vy = (ground + T.ballRadius - ball.y) / T.rebound + 0.5 * T.ballGravity * T.rebound

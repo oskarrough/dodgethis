@@ -741,25 +741,32 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				const floor = new THREE.Vector3(x, fact.ground + 0.25, z)
 				floor.lerp(start, 1 - sim.cameraReach(start, floor))
 				const shooter = fact.shooter ?? sim.shooter(fact.jar, floor)
-				let turn = 0,
-					tilt = 0
-				if (shooter) {
-					const dx = shooter.x - floor.x,
-						dz = shooter.z - floor.z
-					const delta = Math.atan2(-dx, -dz) - yaw
-					turn = Math.atan2(Math.sin(delta), Math.cos(delta))
-					if (Math.abs(turn) < 0.055) turn = 0
-					tilt = Math.atan2(shooter.y - floor.y, Math.hypot(dx, dz))
+				const lookAt = (point) => {
+					let turn = 0,
+						tilt = 0
+					if (point) {
+						const dx = point.x - floor.x,
+							dz = point.z - floor.z
+						const delta = Math.atan2(-dx, -dz) - yaw
+						turn = Math.atan2(Math.sin(delta), Math.cos(delta))
+						if (Math.abs(turn) < 0.055) turn = 0
+						tilt = Math.atan2(point.y - floor.y, Math.hypot(dx, dz))
+					}
+					return { turn, tilt, duration: 0.26 + (0.34 * Math.abs(turn)) / Math.PI }
 				}
-				const duration = 0.26 + (0.34 * Math.abs(turn)) / Math.PI
+				let gaze = lookAt(shooter)
+				if (!shooter) {
+					// Nobody to blame in sight: watch the ball land, if the eye is down and turned in time.
+					const landing = sim.firstBounce(fact, floor)
+					const follow = landing && lookAt(landing)
+					if (follow && Math.max(T.drop, follow.duration) <= landing.after) gaze = follow
+				}
 				return {
 					start,
 					floor,
 					yaw,
 					pitch,
-					turn,
-					tilt,
-					duration,
+					...gaze,
 					side,
 					ball: fact.ball,
 					age: 0,
