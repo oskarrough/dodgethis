@@ -8,6 +8,7 @@ import { clayWorld, seatKerbs } from './architecture.js'
 import { clayGeometry, pigment } from './architecture-view.js'
 import { aqueductFlow } from './aqueduct-water.js'
 import { courtyardTree } from './courtyard.js'
+import { ferrySkips } from './ferry-skips.js'
 import { clayPalette, glaze } from './light.js'
 
 // A double-ended boat. Both quays meet the planks end on, through the gap between the horns.
@@ -274,6 +275,12 @@ export function createFerry(root, architecture, signal, progress, at) {
 	})
 	current.rotation.y = Math.PI / 2
 	current.position.set(home - length / 2, 0, lane)
+	const skips = ferrySkips(root, own, {
+		y: quay - draught,
+		halfWidth: 2,
+		across: (x, z) =>
+			x < home - length / 2 && x > water - length / 2 ? z - lane - bend(x) : Infinity,
+	})
 	// The spill turns east, so its width runs south to north along -z.
 	const falls = flow.spill(
 		...[bendSpout, ...landingSpouts].map(({ x, z }) => ({
@@ -292,6 +299,7 @@ export function createFerry(root, architecture, signal, progress, at) {
 		'abort',
 		() => {
 			barquero.dispose()
+			skips.dispose()
 			root.remove(vessel, basin, inlet, current, falls)
 			for (const thing of owned) thing.dispose()
 		},
@@ -364,6 +372,9 @@ export function createFerry(root, architecture, signal, progress, at) {
 			return !!voyage
 		},
 		quiet: () => rush(),
+		skim(balls, dt, p) {
+			if (level === 1) skips.touch(balls, dt, p)
+		},
 		// True once, on the step Barquero whistles for the Aqueduct quay.
 		hailed() {
 			const was = homecoming
@@ -381,6 +392,7 @@ export function createFerry(root, architecture, signal, progress, at) {
 		},
 		step(dt, p) {
 			time.value += dt
+			skips.draw(dt)
 			barquero.update(dt, level, level === 1, !!voyage)
 			const distance = Math.hypot(p.x - home, p.z - lane)
 			const there = Math.hypot(p.x - water, p.z - lane)
