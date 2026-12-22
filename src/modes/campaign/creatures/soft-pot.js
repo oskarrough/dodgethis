@@ -33,8 +33,7 @@ function thumbprints(saved) {
 
 // A shallow bowl with a little clay squeezed up round its edge. Work on the actual
 // lathe so the hollow catches the same light as the rest of the pot, even in profile.
-function press(geometry, point) {
-	const position = geometry.attributes.position
+function press(position, point) {
 	const normal = point.clone().sub(centre).normalize()
 	const p = new THREE.Vector3()
 	for (let i = 0; i < position.count; i++) {
@@ -44,8 +43,6 @@ function press(geometry, point) {
 		p.addScaledVector(normal, (0.18 * q - 0.065) * (1 - q) ** 2)
 		position.setXYZ(i, p.x, p.y, p.z)
 	}
-	position.needsUpdate = true
-	geometry.computeVertexNormals()
 }
 
 export function softPot(scene, spot, signal, saved) {
@@ -57,8 +54,11 @@ export function softPot(scene, spot, signal, saved) {
 	root.name = spot.id
 	root.position.set(spot.x, spot.y, spot.z)
 	root.rotation.y = spot.yaw + turn
+	// Only the clay moves. The shadow and the frame we measure hits in stay on the ground.
+	const vessel = new THREE.Group()
+	root.add(vessel)
 	const owned = []
-	const part = (geometry, role, flat = false, parent = root) => {
+	const part = (geometry, role, flat = false, parent = vessel) => {
 		const material = makeStyleMaterial(role, { flat })
 		owned.push(geometry, material)
 		const mesh = new THREE.Mesh(geometry, material)
@@ -116,7 +116,8 @@ export function softPot(scene, spot, signal, saved) {
 	// The seam goes round the back.
 	const body = part(new THREE.LatheGeometry(profile, 128, Math.PI), 'sand')
 	body.name = 'soft-pot-body'
-	for (const point of dents) press(body.geometry, point)
+	const rest = body.geometry.attributes.position.clone()
+	for (const point of dents) press(rest, point)
 	part(
 		new THREE.CircleGeometry(0.225, 32).rotateX(-Math.PI / 2).translate(0, top - 0.01, 0),
 		'hole',
@@ -137,7 +138,7 @@ export function softPot(scene, spot, signal, saved) {
 	function wake() {
 		for (const point of dents) {
 			const socket = new THREE.Group()
-			root.add(socket)
+			vessel.add(socket)
 			socket.position.copy(point)
 			const n = point.clone().sub(centre).normalize()
 			socket.rotation.set(-Math.asin(n.y), Math.atan2(n.x, n.z), 0, 'YXZ')
@@ -150,6 +151,35 @@ export function softPot(scene, spot, signal, saved) {
 		}
 	}
 	if (awake) wake()
+
+	// The permanent dents live only in rest. Even a second throw mid-recoil starts
+	// from the player's marks, never from the momentary hollow around the blow.
+	const { smoothstep } = THREE.MathUtils
+	const vertex = new THREE.Vector3()
+	let blow
+	function give(k) {
+		const position = body.geometry.attributes.position
+		function bend(p) {
+			const near = 1 - p.distanceToSquared(blow.point) / belly.r ** 2
+			if (near <= 0) return
+			const soft = smoothstep(p.y, foot.y, 0.36) * (1 - smoothstep(p.y, 0.94, 1.12))
+			p.addScaledVector(blow.normal, -0.07 * k * near * near * soft)
+		}
+		vessel.scale.y = 1 - 0.04 * k
+		if (k) {
+			for (let i = 0; i < position.count; i++) {
+				bend(vertex.fromBufferAttribute(rest, i))
+				position.setXYZ(i, vertex.x, vertex.y, vertex.z)
+			}
+		} else position.copyArray(rest.array)
+		position.needsUpdate = true
+		body.geometry.computeVertexNormals()
+		for (const [i, eye] of eyes.entries()) {
+			eye.socket.position.copy(dents[i])
+			if (k) bend(eye.socket.position)
+		}
+	}
+	if (dents.length) give(0)
 
 	let age = 1
 	let fired = false
@@ -194,6 +224,11 @@ export function softPot(scene, spot, signal, saved) {
 		if (fact.kind === 'throw') thrown = fact.ball
 		if (fact.kind !== 'pot' || fact.pot !== spot.id || fact.ball !== thrown) return false
 		thrown = null
+		const point = root.worldToLocal(new THREE.Vector3().copy(fact))
+		const normal = new THREE.Vector3()
+			.copy(fact.normal)
+			.applyQuaternion(root.quaternion.clone().invert())
+		blow = { point, normal, age: 0, force: Math.min(1, fact.speed / T.throwSpeed) }
 		if (dents.length === 2) {
 			age = 0
 			if (awake) return false
@@ -203,7 +238,6 @@ export function softPot(scene, spot, signal, saved) {
 		}
 		// Only the belly's contact sphere is the surface of the clay.
 		if (fact.part !== 'belly') return false
-		const point = root.worldToLocal(new THREE.Vector3().copy(fact))
 		const first = dents[0]
 		if (first && first.distanceTo(point) < apart) {
 			// Strike the same hollow twice and the pot turns on its foot. The same aim
@@ -213,19 +247,31 @@ export function softPot(scene, spot, signal, saved) {
 			turn = Math.atan2(Math.sin(angle), Math.cos(angle))
 		} else {
 			dents.push(point)
-			press(body.geometry, point)
+			press(rest, point)
 		}
 		return true
 	}
 
 	const target = new THREE.Vector3()
 	const look = new THREE.Vector3()
-	const { smoothstep } = THREE.MathUtils
 	let glance
 	function draw(dt, eye) {
-		if (!dents.length || !dt) return
+		if (!dt || (!dents.length && !blow)) return
 		if (awake) age += dt
 		const distance2 = root.position.distanceToSquared(eye)
+		if (blow) {
+			blow.age += dt
+			const duration = fired ? 0.18 : 0.31
+			const t = distance2 > 16 ** 2 ? 1 : Math.min(1, blow.age / duration)
+			if (fired) {
+				// Rigid porcelain tips about the far edge of its foot, then settles.
+				const rock = 0.054 * blow.force * Math.sin(2 * Math.PI * t) * (1 - t) ** 2
+				const { x, z } = blow.normal
+				vessel.rotation.set(-z * rock, 0, x * rock)
+				vessel.position.y = foot.x * Math.abs(rock) * Math.hypot(x, z)
+			} else give(blow.force * smoothstep(t, 0, 0.18) * (1 - smoothstep(t, 0.18, 1)))
+			if (t === 1) blow = null
+		}
 		if (distance2 > 16 ** 2) return
 		if (!fired) {
 			const left = spot.yaw + turn - root.rotation.y
@@ -247,7 +293,7 @@ export function softPot(scene, spot, signal, saved) {
 		const blink = smoothstep(beat, 0.24, 0.34) - smoothstep(beat, 0.43, 0.65)
 		const open = smoothstep(age, 0.04, 0.19) * (1 - blink)
 		const notice = smoothstep(age, 0.5, 0.92)
-		root.worldToLocal(target.copy(eye))
+		vessel.worldToLocal(target.copy(eye))
 		for (const { socket, pupil, inverse } of eyes) {
 			socket.scale.y = 0.07 + 0.93 * open
 			look.subVectors(target, socket.position).normalize().applyQuaternion(inverse)
