@@ -449,6 +449,24 @@ export function pottersYard(world, buildings, { northGaps = [] } = {}) {
 	block(red, -6, 11.95, 12.6, 0.46, -0.4, 0.48, 0.09)
 }
 
+// The Aqueduct's ivory shaft, from the deck: a tall arch with three small windows above it.
+export const waterTower = {
+	x: -1.25,
+	z: -9.4,
+	w: 5.2,
+	d: 2.55,
+	low: -22,
+	top: 12.85,
+	radius: 1.06,
+	spring: 7.4,
+	options: {
+		rise: 1.75,
+		flare: 1.5,
+		bow: -0.65,
+		lights: [-1, 0, 1].map((x) => [x, 9.9, 0.29, 11.8, 0.32]),
+	},
+}
+
 export function aqueduct(
 	world,
 	z,
@@ -507,14 +525,22 @@ export function aqueduct(
 		}
 		block(celadon, -5, z - 11.8, 37.5, 2.7, y + 3.24, y + 3.7, 0.1)
 	}
-	// In the World the tower is reachable from the deck, so its stone takes feet.
+	// In the World the tower is reachable from the deck, so its stone takes feet, and
+	// aqueduct-tower.js raises the shaft itself around the room behind the lit window.
 	if (footedTower) backdrop(false)
-	vault(white, -1.25, z - 9.4, 5.2, 2.55, y - 22, y + 12.85, 1.06, y + 7.4, {
-		rise: 1.75,
-		flare: 1.5,
-		bow: -0.65,
-		lights: [-1, 0, 1].map((x) => [x, y + 9.9, 0.29, y + 11.8, 0.32]),
-	})
+	else {
+		const { x, z: tz, w, d, low, top, radius, spring, options } = waterTower
+		vault(white, x, z + tz, w, d, y + low, y + top, radius, y + spring, {
+			...options,
+			lights: options.lights.map(([cx, sill, r, shoulder, h]) => [
+				cx,
+				y + sill,
+				r,
+				y + shoulder,
+				h,
+			]),
+		})
+	}
 	block(white, -0.45, z - 9.4, 3.25, 2.18, y + 12.7, y + 13.95)
 	block(white, -1.75, z - 7.8, 3.2, 1.15, y + 4.4, y + 4.82, 0.08)
 }

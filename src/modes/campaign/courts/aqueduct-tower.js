@@ -1,4 +1,5 @@
 import { AQUEDUCT_TOWER } from './aqueduct-current.js'
+import { waterTower } from './architecture.js'
 
 // The narrow bank between the two falls. Local to the Aqueduct in the World.
 export const towerGap = [-3.57, 0.9]
@@ -51,4 +52,175 @@ export function buildTowerStair({ block, vault }) {
 	})
 	// Meet the existing spout rather than laying a second surface under the water.
 	block('porcelain', -1.45, -9.525, 2.4, 2.3, 4.4, lip, 0.055)
+}
+
+// The room behind the lit window, inside its walls. Local to the Aqueduct in the World.
+export const towerRoom = {
+	x0: -2.9,
+	x1: 0.9,
+	north: -12.4,
+	south: -9.025, // the back of the window wall, 0.9 m thick
+	// High enough for a standing eye to clear the Aqueduct's own gate and find Potter's Yard.
+	floor: 10.5,
+	spring: 11.45,
+	rise: 0.95,
+	// A niche in the inside of the window wall, with the sill for its floor. Behind the panes.
+	sill: { x: -2.275, half: 0.575, top: 10.9, front: -8.67, spring: 11.55, rise: 0.6 },
+	// In the north wall, against the east one: you come in with the window across the room.
+	door: { x: 0.28, half: 0.62, spring: 11.75, rise: 0.42, outside: -12.7 },
+}
+
+// The shaft is cut in three. The south length keeps the face Potter's Yard sees, the next
+// carries the sill, and the north one is hollowed out above the arch for the room, which
+// runs on behind it.
+export function buildTowerRoom({ block, vault }) {
+	const { x0, x1, north, south, floor, spring, rise, sill, door } = towerRoom
+	const { x, z, w, d, low, top, radius, spring: shoulder, options } = waterTower
+	const [front, back] = [z + d / 2, z - d / 2]
+	const middle = (x0 + x1) / 2
+	const half = (x1 - x0) / 2
+	const wall = 0.35
+	const shaft = (near, far, lights, bevel) =>
+		vault('porcelain', x, (near + far) / 2, w, near - far, low, top, radius, shoulder, {
+			...options,
+			lights,
+			bevel,
+		})
+	// Lap the lengths by more than their bevels, so no seam shows down the outside.
+	shaft(front, sill.front, options.lights)
+	const [, ...others] = options.lights
+	shaft(
+		sill.front + 0.13,
+		south,
+		[
+			[sill.x - x, sill.top, sill.half, sill.spring, sill.rise],
+			// The other two windows start below this floor as well, so their feet are filled in.
+			...others.map(([at, , ...head]) => [at, sill.top, ...head]),
+		],
+		0.03,
+	)
+	shaft(south + 0.2, back, [[middle - x, floor, half, spring, rise]])
+
+	const wide = 2 * (half + wall)
+	const roof = top - 0.05
+	vault(
+		'porcelain',
+		middle,
+		(back + 0.15 + north - 0.1) / 2,
+		wide,
+		back + 0.25 - north,
+		floor,
+		roof,
+		half,
+		spring,
+		{ rise },
+	)
+	// The floor runs out under the north wall to a threshold for the last step.
+	const threshold = door.outside - 0.2
+	block(
+		'porcelain',
+		middle,
+		(back + threshold) / 2,
+		wide,
+		back - threshold,
+		floor - 0.5,
+		floor,
+		0.05,
+	)
+	const jamb = x1 + wall - door.x
+	const thick = north - door.outside
+	vault(
+		'porcelain',
+		door.x,
+		north - thick / 2,
+		2 * jamb,
+		thick,
+		floor,
+		roof,
+		door.half,
+		door.spring,
+		{
+			rise: door.rise,
+			bevel: 0.06,
+		},
+	)
+	const blind = [x0 - wall, door.x - jamb]
+	block(
+		'porcelain',
+		(blind[0] + blind[1]) / 2,
+		north - thick / 2,
+		blind[1] - blind[0],
+		thick,
+		floor,
+		roof,
+		0.06,
+	)
+	// Corbels either side, clear of the arch below.
+	for (const [a, b] of [
+		[x0 - wall, -2.6],
+		[0.1, x1 + wall],
+	])
+		block('porcelain', (a + b) / 2, -11.55, b - a, 1.9, floor - 0.95, floor - 0.45, 0.08)
+}
+
+// From the landing above Mirrors, one flight goes on north past the turn for the spout and
+// a second comes back beside it, close behind the tower's east jamb. From the Yard the spout
+// hides the first and the jamb the second. Neither stands on East Glass; a stone spine under
+// the second carries both out from a pier by the landing.
+export function buildRoomStair({ block, vault }) {
+	const from = 0.9 * AQUEDUCT_TOWER.lipY
+	const { floor, door } = towerRoom
+	const [out, home] = [10, 13] // treads in each flight
+	const step = (floor - from) / (out + home + 2)
+	const at = (riser) => from + riser * step
+	const [west, inner, east] = [-1.7, -0.15, 1.25]
+	const start = -14.4
+	const turn = start - out / 2
+	const end = turn - 1.3
+	const tread = (x0, x1, z, riser) =>
+		block('sand', (x0 + x1) / 2, z, x1 - x0, 0.5, at(riser) - 0.7, at(riser), 0.035)
+	const landing = at(out + 1)
+	for (let i = 0; i < out; i++) tread(west, inner, start - 0.25 - i / 2, i + 1)
+	block(
+		'sand',
+		(west + east) / 2,
+		(turn + end) / 2,
+		east - west,
+		turn - end,
+		landing - 0.7,
+		landing,
+		0.065,
+	)
+
+	// Low cheeks close the turn and step up the outer edge of the way home.
+	block(
+		'biscuit',
+		(west + east) / 2,
+		end + 0.12,
+		east - west - 0.04,
+		0.24,
+		landing,
+		landing + 0.3,
+		0.045,
+	)
+	for (let i = 0; i < home; i++) {
+		const z = turn + 0.25 + i / 2
+		const riser = out + 2 + i
+		tread(inner, east, z, riser)
+		block('biscuit', east - 0.1, z, 0.18, 0.5, at(riser), at(riser) + 0.48, 0.035)
+	}
+
+	const lane = (inner + east) / 2
+	const deep = east - inner - 0.1
+	// Just below the lowest tread standing on a length of the spine that ends at `z`.
+	const under = (z) => at(out + 2 + Math.floor((z - turn) * 2 + 1e-6)) - 0.1
+	vault('biscuit', lane, -13.2, 2.3, deep, -20, 8.9, 0.62, 2.4, { side: true, rise: 1 })
+	const south = door.outside - 0.2
+	block('biscuit', lane, (south - 14.35) / 2, deep, south + 14.35, 8.85, under(-14.35), 0.06)
+	for (const [reach, bottom] of [
+		[-16.2, 5],
+		[-17.9, 5.55],
+		[turn, 6.1],
+	])
+		block('biscuit', lane, (-14.2 + reach) / 2, deep, -14.2 - reach, bottom, under(reach), 0.08)
 }
