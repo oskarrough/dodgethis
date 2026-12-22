@@ -1324,7 +1324,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (active) moonflowers.draw(camera.eye, sim.player, dt)
 		if (walking) pot?.draw(dt, camera.eye)
 		play.hand.rig.visible = active && !flying && camera.showHand
+		const bonked = mirrorEcho.takeBonk()
 		if (play.hand.rig.visible) {
+			if (bonked) play.hand.bonk()
 			// Only the drawing lets go. A loose ball returning during the nod stays out of sight.
 			if (challenging?.nod != null) {
 				slice.held = challenging.offered

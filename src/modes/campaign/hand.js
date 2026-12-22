@@ -43,6 +43,16 @@ const hurl = [
 	key(0.42, ready, 'settle'),
 ]
 const fingerDrag = 0.016 // seconds the thrown-open fingers trail the wrist
+// The ball has already landed its blow. Up goes the glove beside the face, holds there
+// guarding nothing, then wilts. It stays screen left of the sight throughout.
+const flinch = [
+	key(0.085, [0.44, -0.1, -0.62, 1.05, 0, 2.75, -0.02, 0.8, 0.05], 'snap'),
+	key(0.18, [0.445, -0.125, -0.58, 1.14, 0, 2.68, 0.1, 0.62, 0.15]),
+	key(0.32, [0.4, -0.27, -0.59, 0.6, 0.2, 1.6, 0.5, 0.1, 0.42]),
+	key(0.5, ready, 'settle'),
+]
+const flinchLate = 0.07, // real seconds after the bonk before the glove reacts
+	flinchLapse = 0.26 // too late even for this glove, unless a missed swipe has finished by now
 // Where a caught ball carries the hand before it rises into the cradle.
 const cupped = [0.3, -0.34, -0.61, 0.36, 0.42, 0.6, 0.48, 0.1, 0.58]
 const shoved = [0.275, -0.295, -0.5, 1.05, 0.5, 1.12, 0.72, 0.02, 0.78]
@@ -131,6 +141,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	}
 
 	let age, action, keys, from
+	let bonkAge = null // a flinch still on its way; anything else the hand does forgets it
 	let sourceScale = ballScale // Practice starts with a ball already in the palm.
 	let contact = 0.055
 	let lift = 0,
@@ -229,6 +240,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	function reset() {
 		sway.position.set(0, 0, 0)
 		relaxing = false
+		bonkAge = null
 		keys = null
 		action = null
 		lift = beat = owed = grip = 0
@@ -246,6 +258,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		from = drawn.slice()
 		lift = beat = owed = 0
 		age = 0
+		bonkAge = null
 		action = fact.kind
 		if (action === 'lever') {
 			// Push with the heel of the glove. Keep the fingers curled round a carried ball.
@@ -257,6 +270,10 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		}
 		if (action === 'call') {
 			keys = welcomed
+			return
+		}
+		if (action === 'flinch') {
+			keys = flinch
 			return
 		}
 		if (action !== 'catch') {
@@ -324,6 +341,16 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			key(0.42, cradle, 'settle'),
 		]
 		return force
+	}
+	function bonk() {
+		bonkAge = 0
+	}
+	// Only an idle, empty glove flinches. A missed swipe turns up its empty palm first.
+	function stepBonk(dt, busy) {
+		bonkAge += dt
+		if (busy || bonkAge > flinchLapse) bonkAge = null
+		else if (bonkAge >= flinchLate && (!keys || (action === 'grab' && age >= miss[3][0])))
+			start({ kind: 'flinch' })
 	}
 	// World velocity is the jump clock. The wrist gives as the feet push off,
 	// drifts weightless at the crest and takes the landing a beat after the feet.
@@ -397,6 +424,10 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		rig.quaternion.copy(facing)
 		const dropAge = held ? slice?.dropAge : null
 		age += dt
+		const beckons = action !== 'knock' && (beckoning || owed > 0 || lift > 0)
+		if (bonkAge !== null) stepBonk(dt, held || beckons || action === 'knock')
+		const playing = !!keys
+		const flinching = playing && action === 'flinch'
 		if (keys) {
 			scrubbed = false
 			// They let go at once, and only then trail.
@@ -406,10 +437,13 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			follow(age, 11, 12)
 			poseFingers()
 			if (age >= keys.at(-1)[0] + drag) keys = null
-		} else if (action !== 'knock' && (beckoning || owed > 0 || lift > 0)) {
+		}
+		if (beckons && (!playing || flinching)) {
 			scrubbed = false
+			// A beckon never waits for a flinch. It rises out of it while the flinch plays out below.
+			if (flinching) for (let i = 0; i < rest.length; i++) rest[i] = pose[i]
 			stepBeckon(dt, beckoning, held, dropAge)
-		} else if (scrubbed) {
+		} else if (!playing && scrubbed) {
 			scrubbed = false
 			poseFingers()
 		}
@@ -449,7 +483,8 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			}
 		}
 		const strokeTime = age / (action === 'catch' ? contact : 0.095)
-		rush.visible = !!action && action !== 'knock' && action !== 'call' && strokeTime < 1
+		rush.visible =
+			!!action && action !== 'knock' && action !== 'call' && action !== 'flinch' && strokeTime < 1
 		if (rush.visible) {
 			rush.position.copy(palm.position)
 			rush.scale.setScalar(Math.sin(Math.PI * strokeTime))
@@ -532,6 +567,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	}
 
 	function restore(snap) {
+		bonkAge = null
 		age = snap.age
 		action = snap.action
 		keys = snap.keys ? snap.keys.map(([end, target, ease]) => [end, target.slice(), ease]) : null
@@ -552,6 +588,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		poseFingers()
 	}
 
-	const animating = () => !!keys || lift > 0 || owed > 0
-	return { rig, start, beckon, draw, reset, capture, applyPose, snapshot, restore, animating }
+	// A challenge waits for the hand to finish, but never for a flinch.
+	const animating = () => (!!keys && action !== 'flinch') || lift > 0 || owed > 0
+	return { rig, start, beckon, bonk, draw, reset, capture, applyPose, snapshot, restore, animating }
 }

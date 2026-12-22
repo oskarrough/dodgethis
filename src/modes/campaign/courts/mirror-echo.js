@@ -16,6 +16,7 @@ const RECALL_WAVE = 0.24 // seconds for the glass to settle when a ball is calle
 const RETURN_SPEED = 10 // m/s across the terrace, giving time to sidestep or catch
 const PUSH_GROUND = 4.6 // m/s shove if an undodged, uncaught return hits you
 const PUSH_AIR = 2.6
+const FACING = 0.5 // cosine: a return from within 60 degrees of your gaze makes the glove flinch
 const AUDIO_REACH = 36 // metres; matches sounds.js BALL_REACH
 
 const GLASS_CATCH = '/sfx/kept/warden.espejo.arrival--glass-light-003.ogg'
@@ -101,6 +102,7 @@ export function createMirrorEcho(archipelago, viewRoot) {
 	const waves = new Map()
 	let held = null
 	let returning = null
+	let bonked = false // a return you were facing has just hit you, and the glove hasn't heard
 
 	function clearPanes() {
 		for (const arch of arches) arch.pane?.setEcho(0)
@@ -184,6 +186,7 @@ export function createMirrorEcho(archipelago, viewRoot) {
 		const flat = Math.hypot(ball.vx, ball.vz) || 1
 		const hx = ball.vx / flat
 		const hz = ball.vz / flat
+		bonked = hx * Math.sin(player.yaw) + hz * Math.cos(player.yaw) > FACING
 		const push = player.grounded ? PUSH_GROUND : PUSH_AIR
 		player.vx += hx * push
 		player.vz += hz * push
@@ -201,7 +204,15 @@ export function createMirrorEcho(archipelago, viewRoot) {
 			waves.clear()
 			held = null
 			returning = null
+			bonked = false
 			clearPanes()
+		},
+
+		// True once for each bonk you saw coming.
+		takeBonk() {
+			const was = bonked
+			bonked = false
+			return was
 		},
 
 		beforeSim(sim) {
