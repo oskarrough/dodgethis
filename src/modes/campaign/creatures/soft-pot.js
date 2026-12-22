@@ -68,6 +68,48 @@ export function softPot(scene, spot, signal, saved) {
 	const at = (r, y) => new THREE.Vector2(r, y)
 	const onBelly = (a) => at(belly.r * Math.cos(a), belly.y + belly.r * Math.sin(a))
 	const foot = onBelly(low)
+
+	// The shadow goes with the pot. Only where the wet foot pressed hardest does
+	// a little ochre stay on the paving, fading to nothing at both edges.
+	function footMark(print) {
+		const geometry = new THREE.RingGeometry(print ? 0.88 : 0.25, print ? 1.06 : 1.63, 80, 2)
+		const pos = geometry.attributes.position
+		const colors = []
+		for (let i = 0; i < pos.count; i++) {
+			const band = Math.floor(i / (pos.count / 3)) - 1 // inner edge, middle, outer edge
+			let alpha = band > 0 ? 0 : 0.68
+			if (print) {
+				const x = pos.getX(i),
+					y = pos.getY(i)
+				const a = Math.atan2(y, x)
+				const pressure = 0.16 + 0.19 * y + 0.14 * Math.cos(3 * a) - 0.09 * Math.sin(13 * a)
+				const waver = 0.024 * Math.sin(5 * a) + 0.012 * Math.cos(17 * a)
+				const scale = 1 + waver + band * 0.09 * pressure
+				pos.setXY(i, x * scale, y * scale)
+				alpha = band === 0 ? Math.max(0, pressure) : 0
+			}
+			colors.push(1, 1, 1, alpha)
+		}
+		geometry
+			.scale(foot.x, foot.x, 1)
+			.rotateX(-Math.PI / 2)
+			.translate(0, 0.003, 0)
+		geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4))
+		const material = new THREE.MeshBasicMaterial({
+			color: print ? '#da8f4e' : '#302145',
+			vertexColors: true,
+			transparent: true,
+			depthWrite: false,
+		})
+		owned.push(geometry, material)
+		const mark = new THREE.Mesh(geometry, material)
+		mark.layers.set(FORWARD_LAYER)
+		mark.renderOrder = -3 // over the stone's glaze
+		return mark
+	}
+	root.add(footMark(false))
+	let print
+
 	const profile = [at(0.01, 0), at(foot.x, 0), at(foot.x, foot.y)]
 	for (let i = 1; i <= 48; i++) profile.push(onBelly(low + ((high - low) * i) / 48))
 	profile.push(at(0.24, 1.12), at(0.25, 1.16), at(0.285, 1.18), at(0.285, top), at(0.22, top))
@@ -85,6 +127,7 @@ export function softPot(scene, spot, signal, saved) {
 		'abort',
 		() => {
 			root.removeFromParent()
+			print?.removeFromParent()
 			for (const thing of owned) thing.dispose()
 		},
 		{ once: true },
@@ -113,6 +156,9 @@ export function softPot(scene, spot, signal, saved) {
 	function fire(aqueduct) {
 		if (fired || !awake || age < 0.65) return false
 		fired = true
+		print = footMark(true)
+		print.position.copy(root.position)
+		scene.add(print)
 		const scale = sill.width / (2 * belly.r)
 		const { x, y, z } = root.position.copy(aqueduct).add(sill)
 		root.scale.setScalar(scale)
