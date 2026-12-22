@@ -247,7 +247,14 @@ export function copycatMind() {
 			case 'mark': {
 				dir = pu > L / 2 ? -1 : 1
 				const lineU = dir > 0 ? C.line : L - C.line
-				if (trot(lineU, lane(), 2.6)) {
+				// With you in the way, it goes round by whichever side of you has the room.
+				const way = sign(lineU - u)
+				const ahead = (pu - u) * way
+				const blocked = ahead > -0.9 && ahead < 2 && (lineU - pu) * way > -0.9
+				const round = clamp(p.z + (off > 0 ? -1.2 : 1.2), bridge.z - 1.3, bridge.z + 1.3)
+				const across = blocked && ahead > 0 && abs(round - z) > 0.2
+				if (blocked && abs(lineU - u) > 0.3) trot(across ? u : lineU, round, 2.6)
+				else if (trot(lineU, lane(), 2.6)) {
 					want = heading()
 					target = P.markPose(age, look)
 				}
