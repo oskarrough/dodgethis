@@ -3,7 +3,7 @@ import { playSample } from '../../../core/audio.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
 import T from '../tune.js'
 import { doorSnapper } from './door-snapper.js'
-import { vainHeron } from './vain-heron.js'
+import { heronSpot, vainHeron } from './vain-heron.js'
 
 // A creature you have beaten does not stay in its ring. Once you are looking elsewhere it moves into
 // Potter's Yard, lays down a rug and takes up a habit. The first to arrive is the Yard's own jar,
@@ -30,7 +30,7 @@ const ARRIVALS = [
 		level: 11,
 		on: 5,
 		// Side-on to both ways round the lip, with the bill reaching towards it.
-		home: { x: -45.6, z: 26.25 },
+		home: heronSpot,
 		rest: 0,
 		bulk: { radius: 3, up: 1 },
 		lodger: vainHeron,

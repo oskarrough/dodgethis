@@ -15,7 +15,7 @@ import { snapperPose } from '../modes/campaign/creatures/snapper.js'
 import { snapperFigure } from '../modes/campaign/creatures/snapper-figure.js'
 import { createHeron, heronPose } from '../modes/campaign/creatures/heron.js'
 import { heronFigure } from '../modes/campaign/creatures/heron-figure.js'
-import { heronAtWater } from '../modes/campaign/creatures/vain-heron.js'
+import { heronAtWater, heronSpot } from '../modes/campaign/creatures/vain-heron.js'
 import { bathsPool, stillWater } from '../modes/campaign/courts/still-water.js'
 import { clayPalette } from '../modes/campaign/courts/light.js'
 import { makeStyleMaterial } from '../core/stylepass.js'
@@ -197,7 +197,7 @@ function snapper() {
 	}
 }
 
-// The Baths' own water on a slab of paving, with the heron at the origin as he stands in it.
+// The Baths' own water on its paving, with the heron at the origin as he stands in it.
 function heronBasin() {
 	const root = new THREE.Group()
 	const time = { value: 0 }
@@ -214,16 +214,33 @@ function heronBasin() {
 		frame: { value: new THREE.Vector4(-50, -50, 100, 1) },
 		sun: { value: new THREE.Vector3(...clayPalette.light.dir) },
 	}
-	const { halfX, halfZ } = bathsPool
-	const z = 0.9 // he stands towards the back of it
-	const pool = stillWater(light, time, { x: 0, z, halfX, halfZ }, 0, root.position)
-	const paving = new THREE.Mesh(
-		new THREE.BoxGeometry(2 * halfX + 0.5, 0.1, 2 * halfZ + 0.5),
-		makeStyleMaterial('sand', { flat: true }),
-	)
-	paving.position.set(0, -0.032, z)
+	// The same water, moved so that the heron's place in it is the origin.
+	const { x, z } = heronSpot
+	const { lip } = bathsPool
+	const north = bathsPool.north - z,
+		east = bathsPool.east - x,
+		west = bathsPool.west - x,
+		south = bathsPool.south - z
+	const outline = { north, east, west, south, lip: { ...lip, x: lip.x - x, z: lip.z - z } }
+	const pool = stillWater(light, time, outline, 0, root.position)
+	const materials = ['sand', 'scenery'].map((role) => makeStyleMaterial(role, { flat: true }))
+	const stones = []
+	function stone(x0, x1, z0, z1, top, material) {
+		const mesh = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, top + 0.08, z1 - z0), material)
+		mesh.position.set((x0 + x1) / 2, (top - 0.08) / 2, (z0 + z1) / 2)
+		stones.push(mesh)
+	}
+	const [paving, clay] = materials
+	const far = west - 0.9
+	const near = south + 0.9
+	stone(far, east, north, near, 0.018, paving)
+	// Only the foot of each wall, so you can see over it.
+	stone(far, east + 0.2, north - 0.2, north, 0.22, clay)
+	stone(east, east + 0.2, north, near, 0.22, clay)
+	const { lip: edge } = outline
+	stone(far, edge.x + edge.halfX, edge.z - edge.halfZ, edge.z + edge.halfZ, 0.22, clay)
 	const bird = heronAtWater(pool)
-	root.add(paving, pool.mesh, bird.root)
+	root.add(...stones, pool.mesh, bird.root)
 	return {
 		root,
 		draw(t) {
@@ -234,8 +251,8 @@ function heronBasin() {
 			bird.dispose()
 			pool.dispose()
 			plate.dispose()
-			paving.geometry.dispose()
-			paving.material.dispose()
+			for (const { geometry } of stones) geometry.dispose()
+			for (const material of materials) material.dispose()
 			root.removeFromParent()
 		},
 	}

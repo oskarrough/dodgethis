@@ -12,40 +12,61 @@ import { clayPalette } from './light.js'
 // twin that shares its geometry and place. The twin is turned upside down under the surface, then
 // drawn on the surface itself, at the very spot your eye would have met it. It follows any pose.
 
-// The Baths' basin, in World metres: the clear paving between the bell and the east wall.
-export const bathsPool = { x: -45.6, z: 27.15, halfX: 3.4, halfZ: 1.95 }
+// The Baths' basin, in World metres. The water stands against the stone to the north and east and
+// along the lip. Short of the bell, and in the gap at the lip's end, it has only worn paving to
+// hold it and gives out where it likes, within half a metre either side of `west` and `south`.
+export const bathsPool = {
+	north: 25,
+	east: -42,
+	west: -48.7,
+	south: 29.45,
+	lip: { x: -50, z: 29.5, halfX: 6, halfZ: 0.25 },
+}
 export const poolDepth = 0.045 // above the ground a creature stands on; the paving lies at 0.018
 
 const water = /* glsl */ `
 	${NOISE}
 	uniform float time, level;
 	uniform vec4 pool; // west, north, east, south
+	uniform vec4 lip; // its middle, and half its length and thickness
 	uniform vec3 origin; // where the sun print's island lies in the World
 	uniform sampler2D plate;
 	uniform vec4 frame;
 	uniform vec3 sun;
 	${WATER_GLAZE}
 
-	float bankAt(vec2 at) {
-		vec2 rim = min(at - pool.xy, pool.zw - at);
-		return min(rim.x, rim.y);
+	float stoneAt(vec2 at) {
+		return min(min(pool.z - at.x, at.y - pool.y), length(max(abs(at - lip.xy) - lip.zw, 0.)));
+	}
+
+	// Metres in from where the water gives out on the open paving; below nothing is dry.
+	float shoreAt(vec2 at) {
+		vec2 p = at - pool.zw;
+		float behind = max(0., lip.x + lip.z - at.x) * (at.y < lip.y ? 1.5 : -1.5);
+		float shore = min(at.x - pool.x, pool.w - at.y + behind);
+		// Three sizes of wear in the paving, and a little water creeping on along the stone.
+		shore += .62 * (isleNoise(p * 1.1 + 40.) - .5) + .2 * (isleNoise(p * 3.7 + 9.) - .5);
+		shore += .05 * (isleNoise(p * 11.) - .5);
+		return shore + .2 * exp(-5. * max(0., stoneAt(at)));
 	}
 
 	vec4 stillWater(vec3 at) {
-		float bank = bankAt(at.xz);
+		float stone = stoneAt(at.xz), shore = shoreAt(at.xz);
 		float direct = sunExposure(at - origin + vec3(0., .04, 0.));
 		float n1 = isleNoise(at.xz * .9 + time * vec2(.05, .03));
 		float n2 = isleNoise(at.xz * 2.6 + time * vec2(-.07, .04));
-		float edgeDepth = 1. - smoothstep(.04, .6, bank);
+		float edgeDepth = 1. - smoothstep(.04, .5, stone);
 		vec3 col = mix(shallowSun, deepSun, edgeDepth * .6 + (1. - n1) * .28);
+		float shallows = 1. - smoothstep(0., .5, shore);
+		col = mix(col, shallowSun * 1.12, .55 * shallows);
 		col = mix(shadeCol, col, .26 + .74 * direct);
 
-		// A few slow, thin contours, where the Aqueduct has a current.
+		// One or two slow, faint contours, where the Aqueduct has a current.
 		vec3 foam = mix(vec3(.82, .89, .95), vec3(1., .98, .92), direct);
-		float contour = (n1 * .72 + n2 * .28) * 5.;
-		float width = max(.05, 1.5 * fwidth(contour));
-		float line = (1. - smoothstep(0., width, abs(fract(contour) - .5))) * .05 / width;
-		col = mix(col, foam, line * smoothstep(.38, .7, n2) * .34);
+		float contour = (n1 * .72 + n2 * .28) * 1.8;
+		float width = max(.02, 1.5 * fwidth(contour));
+		float line = (1. - smoothstep(0., width, abs(fract(contour) - .5))) * .02 / width;
+		col = mix(col, foam, line * smoothstep(.45, .75, n2) * .16);
 
 		vec3 eye = normalize(cameraPosition - at);
 		vec3 ripple = normalize(vec3((n2 - .5) * .14, 1., (n1 - .5) * .16));
@@ -53,25 +74,38 @@ const water = /* glsl */ `
 		col += vec3(1., .96, .86) * (.4 * glint + .1 * pow(1. - max(0., eye.y), 3.));
 
 		// The same thin ink where water meets stone, and the same haze with distance.
-		col = mix(col, ink, .72 * (1. - smoothstep(.02, .06, bank)));
+		col = mix(col, ink, .72 * (1. - smoothstep(.02, .06, stone)));
 		col = mix(col, vec3(.83, .59, .52), smoothstep(24., 72., distance(cameraPosition, at)) * .43);
-		return vec4(col, mix(.8, .9, edgeDepth) * smoothstep(0., .03, bank));
+
+		// It thins to nothing over the paving, with a fine bright brim and a damp margin beyond it.
+		col += .1 * direct * smoothstep(0., .02, shore) * (1. - smoothstep(.02, .06, shore));
+		float film = mix(.8, .9, edgeDepth) * smoothstep(-.01, .02, shore);
+		film *= mix(.42, 1., smoothstep(0., .45, shore));
+		float damp = .2 * smoothstep(-.12, -.02, shore);
+		float cover = max(film, damp);
+		return vec4(mix(vec3(.42, .37, .36), col, film / max(cover, 1e-3)), cover);
 	}`
 
 // `light` is the island's sun print, `ground` the height a creature stands at in the pool, and
 // `origin` the island's place in the World. Coordinates are the World's.
-export function stillWater(light, time, { x, z, halfX, halfZ }, ground, origin) {
+export function stillWater(light, time, { north, east, west, south, lip }, ground, origin) {
 	const level = ground + poolDepth
+	// The sheet runs a little under the stone, and out past the furthest the shore can wander.
+	const wide = east - west + 0.85
+	const deep = south - north + 0.75
+	const x = east + 0.05 - wide / 2
+	const z = north - 0.05 + deep / 2
 	const uniforms = {
 		time,
 		level: { value: level },
-		pool: { value: new THREE.Vector4(x - halfX, z - halfZ, x + halfX, z + halfZ) },
+		pool: { value: new THREE.Vector4(west, north, east, south) },
+		lip: { value: new THREE.Vector4(lip.x, lip.z, lip.halfX, lip.halfZ) },
 		origin: { value: new THREE.Vector3().copy(origin) },
 		plate: light.plate,
 		frame: light.frame,
 		sun: light.sun,
 	}
-	const geometry = new THREE.PlaneGeometry(2 * halfX, 2 * halfZ).rotateX(-Math.PI / 2)
+	const geometry = new THREE.PlaneGeometry(wide, deep).rotateX(-Math.PI / 2)
 	const material = new THREE.ShaderMaterial({
 		uniforms,
 		transparent: true,
@@ -95,7 +129,7 @@ export function stillWater(light, time, { x, z, halfX, halfZ }, ground, origin) 
 	return {
 		mesh,
 		uniforms,
-		bounds: new THREE.Sphere(new THREE.Vector3(x, level, z), Math.hypot(halfX, halfZ)),
+		bounds: new THREE.Sphere(new THREE.Vector3(x, level, z), Math.hypot(wide, deep) / 2),
 		dispose() {
 			mesh.removeFromParent()
 			geometry.dispose()
@@ -161,8 +195,8 @@ function likeness(uniforms, source) {
 				float over = cameraPosition.y - level;
 				if (over <= 0. || under.y > level) discard;
 				vec3 at = mix(cameraPosition, under, over / (cameraPosition.y - under.y));
-				float bank = bankAt(at.xz);
-				if (bank < 0.) discard;
+				float shore = shoreAt(at.xz);
+				if (shore < 0. || stoneAt(at.xz) < 0.) discard;
 
 				// The style pass's three flat bands, by the light on the creature itself.
 				vec3 col = pigments[int(style.x + .5)];
@@ -176,8 +210,8 @@ function likeness(uniforms, source) {
 					col = mix(ink, col, smoothstep(.14, .3, turned));
 				}
 				float clear = mix(.8, .6, clamp((level - under.y) / 2.2, 0., 1.));
-				clear *= smoothstep(.02, .14, bank);
-				gl_FragColor = vec4(mix(stillWater(at).rgb, col * vec3(.8, .93, .95), clear), 1.);
+				col = mix(stillWater(at).rgb, col * vec3(.8, .93, .95), clear);
+				gl_FragColor = vec4(col, smoothstep(0., .22, shore));
 			}`,
 	})
 }

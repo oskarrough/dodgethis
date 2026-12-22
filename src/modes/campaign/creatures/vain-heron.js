@@ -7,6 +7,9 @@ import { heronFigure } from './heron-figure.js'
 //
 // Hook: one entry in `ARRIVALS` (homecoming.js). `lent.pool` is the basin's `stillWater`.
 
+// Where he settles, in World metres.
+export const heronSpot = { x: -45.6, z: 26.25 }
+
 // Feet planted, neck arched over and the long bill a hand's breadth above the water.
 const standing = heronPose(createHeron(0, 0, 0), 0)
 const bill = 1.65
