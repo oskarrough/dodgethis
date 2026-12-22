@@ -218,12 +218,16 @@ function gulp(guest) {
 	let sulk = -9
 
 	function sound(url, player, gain, rate) {
-		const d = Math.hypot(start.at.x - player.x, start.at.z - player.z)
+		const dx = start.at.x - player.x
+		const dz = start.at.z - player.z
+		const d = Math.hypot(dx, dz)
+		const right = dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)
+		const pan = THREE.MathUtils.clamp((1.15 * right) / Math.max(d, 1), -0.9, 0.9)
 		if (d < 24)
 			playSample(url, {
 				rate,
 				rateJitter: 0.04,
-				spatial: { gain: gain / (1 + (d / 6) ** 2), pan: 0 },
+				spatial: { gain: gain / (1 + (d / 6) ** 2), pan },
 			})
 	}
 
