@@ -46,6 +46,15 @@ const fingerDrag = 0.016 // seconds the thrown-open fingers trail the wrist
 // Where a caught ball carries the hand before it rises into the cradle.
 const cupped = [0.3, -0.34, -0.61, 0.36, 0.42, 0.6, 0.48, 0.1, 0.58]
 const shoved = [0.275, -0.295, -0.5, 1.05, 0.5, 1.12, 0.72, 0.02, 0.78]
+// A called ball is simply there, dropping the last inch into the beckoning palm. The hooked
+// fingers open for it as the wrist gives, then fold round it and carry it to the cradle.
+const welcomed = [
+	key(0.06, [0.236, -0.222, -0.572, 0.46, 0.56, 0.16, 0.34, 0.16, 0.48], 'snap'),
+	key(0.17, [0.258, -0.216, -0.578, 0.58, 0.52, 0.3, 0.66, 0.06, 0.75]),
+	key(0.38, cradle, 'settle'),
+]
+const callDrop = 0.022, // how far above its seat a called ball appears, in eye space
+	callLand = 0.05 // seconds until it sits
 // The wrist gives, the palm turns down to brace, then skids out along the tiles.
 const brace = [
 	[0.09, [0.35, -0.36, -0.56, 0.63, 0.28, 1.02, 0.38, 0.15, 0.44]],
@@ -246,6 +255,10 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			]
 			return
 		}
+		if (action === 'call') {
+			keys = welcomed
+			return
+		}
 		if (action !== 'catch') {
 			keys = action === 'knock' ? brace : action === 'throw' ? hurl : miss
 			return
@@ -407,6 +420,8 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 				ball.position.z += roll.z
 				ball.position.y += 7 * (roll.x ** 2 + roll.z ** 2)
 				ball.position.applyQuaternion(palm.quaternion).add(palm.position)
+				if (action === 'call' && age < callLand)
+					ball.position.y += callDrop * (1 - (age / callLand) ** 2)
 			}
 			ball.scale.setScalar(ballScale + (sourceScale - ballScale) * remaining)
 			// Once over the edge of the palm, fall clear of the lowering wrist in eye space.
@@ -420,7 +435,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			}
 		}
 		const strokeTime = age / (action === 'catch' ? contact : 0.095)
-		rush.visible = !!action && action !== 'knock' && strokeTime < 1
+		rush.visible = !!action && action !== 'knock' && action !== 'call' && strokeTime < 1
 		if (rush.visible) {
 			rush.position.copy(palm.position)
 			rush.scale.setScalar(Math.sin(Math.PI * strokeTime))

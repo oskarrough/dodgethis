@@ -605,6 +605,7 @@ export function createLevelView(
 			fact.kind === 'lever' ||
 			fact.kind === 'grab' ||
 			fact.kind === 'catch' ||
+			fact.kind === 'call' ||
 			fact.kind === 'throw' ||
 			fact.kind === 'knock'
 		) {

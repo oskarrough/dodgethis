@@ -299,6 +299,10 @@ export function createSounds() {
 				const f = fact.relativeVelocity ? Math.min(1, catchForce(fact.relativeVelocity) / 0.65) : 1
 				sfx.thud(null, 3 + 4 * f, 0.5 + 0.9 * f)
 				playSample(CATCH, { gain: 0.35 + 0.55 * f, rate: 0.85 + 0.15 * f, rateJitter: 0.05 })
+			} else if (kind === 'call') {
+				// A called ball only pats the leather: the catch's own wood, low and far under it.
+				playSample(CATCH, { gain: 0.17, rate: 0.62, rateJitter: 0.03 })
+				noise({ from: 520, to: 210, dur: 0.06, gain: 0.05, q: 0.6 })
 			} else if (kind === 'throw') playSample(THROW, { gain: 0.8, rateJitter: 0.06 })
 			else if (kind === 'knock') sfx.hit()
 			else if (kind === 'bounce' || kind === 'wall') contact(kind, fact, last, listener)
