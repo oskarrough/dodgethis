@@ -10,6 +10,16 @@ _What would I do twice just to see it happen again?_
 
 Leave the player room to fool about, even while choosing a level or waiting for a friend. Give the world a good answer to something nobody asked the player to do.
 
+## The delight
+
+_What would a child drag somebody across the room to see?_
+
+It is seldom the largest thing in the World. A wheel still turning in an empty room tells you that somebody was there a moment ago. A Heron who finds you staring, holds your eye and leaves through a hole in the wall has treated you as a person, and a rude one. Delight begins when the World seems to have been getting on with its life and then takes notice of you in particular.
+
+So let the first answer come quickly and the second come later. Throw a ball at a jar and she swallows it at once; keep catching what she sends back and she grows proud of you. Leave a surprise unannounced, because a player who was told about it has only run an errand. Let it happen where somebody who cannot read would still understand it, and let it survive being tried forty times in a row by somebody who can't believe it either.
+
+Be generous with joy and careful with fright. A creature may sulk, boast, sneak or lose its nerve, but it should never be made miserable for our amusement, and the player should always be able to make it up to them.
+
 ## The discovery
 
 _What will the player notice, and what will they try because of it, before anyone has told them to?_
@@ -28,7 +38,7 @@ The Heron is our measure. It watches you, makes up its mind, strikes with its wh
 
 Give every creature the same four beats: it notices, it decides, it commits, and it finds out how that went. The last is the one we forget. A jar that spits and misses should mind. Let the feeling show in the whole outline before the face, and never let it lengthen a warning or move the place where a blow lands.
 
-Then look at it at rest. A creature waiting for you should have been busy with something before you came.
+Then look at it at rest. A creature waiting for you should have been busy with something before you came. When you come back after an absence it should have an opinion about that too, even if it would rather you did not know.
 
 ## The first encounter
 
