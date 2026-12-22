@@ -42,6 +42,14 @@ const hurl = [
 	key(0.265, [0.29, -0.365, -0.62, 0.12, 0.34, 1.15, 0.36, 0.18, 0.36], 'smooth'),
 	key(0.42, ready, 'settle'),
 ]
+// Straight up, the wrist hardly stirs. The palm stays open to the sky while the fingertips
+// flick the ball off, follow it for a moment and wait beneath the sight.
+const tossUp = [
+	key(0.045, [0.27, -0.23, -0.64, 0.34, 0.2, 0.36, -0.1, 0.4, 0.14], 'snap', 0.08),
+	key(0.12, [0.265, -0.205, -0.69, 0.1, 0.14, 0.26, -0.14, 0.45, 0.06], 'smooth', 0.03),
+	key(0.21, [0.275, -0.22, -0.66, 0.24, 0.2, 0.32, 0.04, 0.38, 0.13]),
+	key(0.42, ready, 'settle'),
+]
 const fingerDrag = 0.016 // seconds the thrown-open fingers trail the wrist
 // The ball has already landed its blow. Up goes the glove beside the face, holds there
 // guarding nothing, then wilts. It stays screen left of the sight throughout.
@@ -259,7 +267,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		lift = beat = owed = 0
 		age = 0
 		bonkAge = null
-		action = fact.kind
+		action = fact.toss ? 'toss' : fact.kind
 		if (action === 'lever') {
 			// Push with the heel of the glove. Keep the fingers curled round a carried ball.
 			keys = [
@@ -272,8 +280,8 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			keys = welcomed
 			return
 		}
-		if (action === 'flinch') {
-			keys = flinch
+		if (action === 'flinch' || action === 'toss') {
+			keys = action === 'toss' ? tossUp : flinch
 			return
 		}
 		if (action !== 'catch') {
@@ -483,8 +491,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			}
 		}
 		const strokeTime = age / (action === 'catch' ? contact : 0.095)
-		rush.visible =
-			!!action && action !== 'knock' && action !== 'call' && action !== 'flinch' && strokeTime < 1
+		rush.visible = strokeTime < 1 && ['lever', 'grab', 'catch', 'throw'].includes(action)
 		if (rush.visible) {
 			rush.position.copy(palm.position)
 			rush.scale.setScalar(Math.sin(Math.PI * strokeTime))

@@ -739,7 +739,7 @@ export function createSimulation(
 			ball.sight = { eye, f, at: sim.t }
 			refillHand()
 		} else if (supply && !one) refillHand()
-		fact('throw', { ball: ball.id, x: ball.x, y: ball.y, z: ball.z, assisted: !!hit })
+		fact('throw', { ball: ball.id, x: ball.x, y: ball.y, z: ball.z, assisted: !!hit, toss })
 		if (blocked) landShot(ball, blocked)
 		return 'throw'
 	}

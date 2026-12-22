@@ -326,7 +326,8 @@ export function createSounds() {
 				// A called ball only pats the leather: the catch's own wood, low and far under it.
 				playSample(CATCH, { gain: 0.17, rate: 0.62, rateJitter: 0.03 })
 				noise({ from: 520, to: 210, dur: 0.06, gain: 0.05, q: 0.6 })
-			} else if (kind === 'throw') playSample(THROW, { gain: 0.8, rateJitter: 0.06 })
+			} else if (kind === 'throw')
+				playSample(THROW, { gain: fact.toss ? 0.28 : 0.8, rateJitter: 0.06 })
 			else if (kind === 'knock') sfx.hit()
 			else if (kind === 'pot') onBus('world', () => clayPot(fact, listener))
 			else if (kind === 'bounce' || kind === 'wall') {

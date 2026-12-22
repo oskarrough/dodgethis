@@ -512,7 +512,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 			if (f.t > t) break
 			if (f.kind === 'catch') caught = { age: t - f.t, relativeVelocity: f.relativeVelocity }
 			if (f.kind === 'throw' || f.kind === 'catch' || f.kind === 'grab' || f.kind === 'dash')
-				latest = { kind: f.kind, age: t - f.t }
+				latest = { kind: f.kind, age: t - f.t, toss: f.toss }
 		}
 		return latest && { ...latest, caught }
 	}

@@ -38,16 +38,21 @@ export function createReplaySalvia() {
 		} = frame
 		const age = (kind) => (action?.kind === kind ? action.age : Infinity)
 		const reach = 1 - smoothstep(Math.min(age('catch'), age('grab')), 0.02, 0.19)
-		const release = 1 - smoothstep(age('throw'), 0.07, 0.32)
 		const thrown = age('throw')
-		const follow = (smoothstep(thrown, 0, 0.09) - smoothstep(thrown, 0.09, 0.4)) * (1 - fallen)
+		const letGo = 1 - smoothstep(thrown, 0.07, 0.32)
+		const swing = (smoothstep(thrown, 0, 0.09) - smoothstep(thrown, 0.09, 0.4)) * (1 - fallen)
+		// A toss into open sky is all fingers: the arm half reaches, and only the palm follows the ball.
+		const tossed = !!action?.toss
+		const release = tossed ? 0.45 * letGo : letGo
+		const follow = tossed ? 0 : swing
+		const waft = tossed ? swing : 0
 		const caught = action?.caught
 		const give = caught ? recoil(caught.age) * (1 - fallen) : 0
 		const force = catchForce(caught?.relativeVelocity)
 		const shove = give * force
 		const scoop = give * (1 - force)
 		// A throw takes the hand at once, while the shoulders finish the catch.
-		const free = 1 - release
+		const free = 1 - letGo
 		const dash = 1 - smoothstep(age('dash'), 0.12, 0.25)
 		const lift = frame.grounded ? 0 : 1 - fallen
 		const rise = lift * smoothstep(vy, 0, T.jump)
@@ -76,10 +81,10 @@ export function createReplaySalvia() {
 			release,
 			// A hard ball rocks her back over the catching shoulder. A soft one she
 			// stoops to and scoops. After a throw her weight follows the ball.
-			lean: 0.26 * shove - 0.16 * scoop - 0.2 * follow,
+			lean: 0.26 * shove - 0.16 * scoop - 0.2 * follow + 0.06 * waft,
 			roll: 0.17 * shove - 0.07 * follow,
 			pull: 0.2 * shove * free - 0.08 * follow,
-			lift: -0.16 * scoop * free - 0.08 * follow,
+			lift: -0.16 * scoop * free - 0.08 * follow + 0.06 * waft,
 			grip: held.visible ? 1 : 0,
 			hand: frame.hand ?? undefined,
 			trail: {
