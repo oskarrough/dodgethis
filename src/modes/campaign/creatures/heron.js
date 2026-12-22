@@ -156,7 +156,7 @@ export function stepHerons(
 	const first = birds[0]?.lane === null ? undefined : birds[0]
 	if (first && first.lastAttack > 0 && t - first.lastAttack >= impact + 0.6) first.spent = true
 	if (first && (first.downAt !== null || t - (first.heldSince ?? Infinity) > 3)) first.spent = true
-	let attacker, aim
+	let attacker
 	for (const bird of birds) {
 		if (bird.downAt !== null || t < bird.enterAt) continue
 		if (bird.attackAt !== null) {
@@ -202,12 +202,12 @@ export function stepHerons(
 		const target = world(bird, { x: 0, y: 0.03, z: reach })
 		if (!supported(target) || blocked({ ...bird, y: 0.15 }, target, 0.12)) continue
 		attacker = bird
-		aim = target
 		bird.reach = reach
 	}
 	if (attacker) {
 		attacker.attackAt = attacker.lastAttack = t
-		emit('coil', aim)
+		// Heard from the bird herself, not the paving she means to strike.
+		emit('coil', { x: attacker.x, y: attacker.y, z: attacker.z })
 	}
 }
 
