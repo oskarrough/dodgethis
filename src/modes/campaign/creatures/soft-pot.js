@@ -1,35 +1,75 @@
 import * as THREE from 'three'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
 import { potSize } from '../courts/cracked-kiln.js'
+import T from '../tune.js'
 
-// The unfired pot in the bricked-up kiln: plain, faceless and separate from the stonework. Its front
-// is local +z, turned to the doorway by `spot.yaw`. The belly is a true sphere of `potSize.belly`, the
-// one a ball meets in the simulation, so a `pot` fact's contact point lies on this surface.
-export function softPot(scene, spot, signal) {
+const { belly, top } = potSize
+const centre = new THREE.Vector3(0, belly.y, 0)
+const low = -1.02 // radians: where the belly meets its foot
+const high = 1.08 // and its neck
+const apart = 0.18 // room for two eyes, in metres
+
+// Keep the points on the unpressed clay, measured from the foot, not the paving.
+function thumbprints(saved) {
+	const marks = saved?.dents
+	if (!Array.isArray(marks) || !marks.length || marks.length > 2) return []
+	const dents = []
+	for (const mark of marks) {
+		if (!Array.isArray(mark) || mark.length !== 3 || !mark.every(Number.isFinite)) return []
+		const p = new THREE.Vector3().fromArray(mark)
+		if (Math.abs(p.distanceTo(centre) - belly.r) > 1e-6) return []
+		if (p.y < belly.y + belly.r * Math.sin(low) || p.y > belly.y + belly.r * Math.sin(high))
+			return []
+		if (dents.length && dents[0].distanceTo(p) < apart) return []
+		dents.push(p)
+	}
+	return dents
+}
+
+// A shallow bowl with a little clay squeezed up round its edge. Work on the actual
+// lathe so the hollow catches the same light as the rest of the pot, even in profile.
+function press(geometry, point) {
+	const position = geometry.attributes.position
+	const normal = point.clone().sub(centre).normalize()
+	const p = new THREE.Vector3()
+	for (let i = 0; i < position.count; i++) {
+		p.fromBufferAttribute(position, i)
+		const q = p.distanceToSquared(point) / T.ballRadius ** 2
+		if (q >= 1) continue
+		p.addScaledVector(normal, (0.18 * q - 0.065) * (1 - q) ** 2)
+		position.setXYZ(i, p.x, p.y, p.z)
+	}
+	position.needsUpdate = true
+	geometry.computeVertexNormals()
+}
+
+export function softPot(scene, spot, signal, saved) {
+	const dents = thumbprints(saved)
+	let turn =
+		dents.length && Number.isFinite(saved.turn) && Math.abs(saved.turn) <= Math.PI ? saved.turn : 0
+	let awake = dents.length === 2 && saved.awake === true
 	const root = new THREE.Group()
 	root.name = spot.id
 	root.position.set(spot.x, spot.y, spot.z)
-	root.rotation.y = spot.yaw
+	root.rotation.y = spot.yaw + turn
 	const owned = []
-	const part = (geometry, role, flat = false) => {
+	const part = (geometry, role, flat = false, parent = root) => {
 		const material = makeStyleMaterial(role, { flat })
 		owned.push(geometry, material)
 		const mesh = new THREE.Mesh(geometry, material)
-		root.add(mesh)
+		parent.add(mesh)
 		return mesh
 	}
-	const { belly, top } = potSize
 	const at = (r, y) => new THREE.Vector2(r, y)
 	const onBelly = (a) => at(belly.r * Math.cos(a), belly.y + belly.r * Math.sin(a))
-	const low = -1.02 // radians: where the belly meets its foot
-	const high = 1.08 // and its neck
 	const foot = onBelly(low)
 	const profile = [at(0.01, 0), at(foot.x, 0), at(foot.x, foot.y)]
-	for (let i = 1; i <= 24; i++) profile.push(onBelly(low + ((high - low) * i) / 24))
+	for (let i = 1; i <= 48; i++) profile.push(onBelly(low + ((high - low) * i) / 48))
 	profile.push(at(0.24, 1.12), at(0.25, 1.16), at(0.285, 1.18), at(0.285, top), at(0.22, top))
 	// The seam goes round the back.
-	const body = part(new THREE.LatheGeometry(profile, 48, Math.PI), 'sand')
+	const body = part(new THREE.LatheGeometry(profile, 128, Math.PI), 'sand')
 	body.name = 'soft-pot-body'
+	for (const point of dents) press(body.geometry, point)
 	part(
 		new THREE.CircleGeometry(0.225, 32).rotateX(-Math.PI / 2).translate(0, top - 0.01, 0),
 		'hole',
@@ -44,5 +84,78 @@ export function softPot(scene, spot, signal) {
 		},
 		{ once: true },
 	)
-	return { root, body }
+
+	const eyes = []
+	function wake() {
+		for (const point of dents) {
+			const socket = new THREE.Group()
+			root.add(socket)
+			socket.position.copy(point)
+			const n = point.clone().sub(centre).normalize()
+			socket.rotation.set(-Math.asin(n.y), Math.atan2(n.x, n.z), 0, 'YXZ')
+			const white = part(new THREE.SphereGeometry(1, 24, 16), 'cream', true, socket)
+			white.scale.set(0.077, 0.074, 0.03)
+			white.position.z = -0.025
+			const pupil = part(new THREE.SphereGeometry(1, 20, 12), 'ink', true, socket)
+			pupil.scale.set(0.039, 0.043, 0.014)
+			eyes.push({ socket, pupil, inverse: socket.quaternion.clone().invert() })
+		}
+	}
+	if (awake) wake()
+	let age = 1
+	let thrown
+	function tell(fact) {
+		// The walk has one ball. A new throw arms it, not every rebound in the shaft.
+		if (fact.kind === 'throw') thrown = fact.ball
+		if (fact.kind !== 'pot' || fact.pot !== spot.id || fact.ball !== thrown) return false
+		thrown = null
+		if (dents.length === 2) {
+			age = 0
+			if (awake) return false
+			awake = true
+			wake()
+			return true
+		}
+		// Only the belly's contact sphere is the surface of the clay.
+		if (fact.part !== 'belly') return false
+		const point = root.worldToLocal(new THREE.Vector3().copy(fact))
+		const first = dents[0]
+		if (first && first.distanceTo(point) < apart) {
+			// Strike the same hollow twice and the pot turns on its foot. The same aim
+			// will find fresh clay next time, without inventing a second contact.
+			const side = first.x * point.z - first.z * point.x < 0 ? -1 : 1
+			const angle = root.rotation.y - spot.yaw + side * (0.21 / Math.hypot(first.x, first.z))
+			turn = Math.atan2(Math.sin(angle), Math.cos(angle))
+		} else {
+			dents.push(point)
+			press(body.geometry, point)
+		}
+		return true
+	}
+
+	const target = new THREE.Vector3()
+	const look = new THREE.Vector3()
+	const { smoothstep } = THREE.MathUtils
+	function draw(dt, eye) {
+		if (!dents.length || !dt || root.position.distanceToSquared(eye) > 16 ** 2) return
+		const left = spot.yaw + turn - root.rotation.y
+		root.rotation.y += Math.atan2(Math.sin(left), Math.cos(left)) * (1 - Math.exp(-15 * dt))
+		if (!awake) return
+		age += dt
+		// First a startled peek, then a blink and a long look up at the thrower.
+		const beat = age % 4.7
+		const blink = smoothstep(beat, 0.24, 0.34) - smoothstep(beat, 0.43, 0.65)
+		const open = smoothstep(age, 0.04, 0.19) * (1 - blink)
+		const notice = smoothstep(age, 0.5, 0.92)
+		root.worldToLocal(target.copy(eye))
+		for (const { socket, pupil, inverse } of eyes) {
+			socket.scale.y = 0.07 + 0.93 * open
+			look.subVectors(target, socket.position).normalize().applyQuaternion(inverse)
+			pupil.position.x = 0.034 * look.x * notice
+			pupil.position.y = 0.032 * look.y * notice - 0.018 * (1 - notice)
+		}
+	}
+	const memory = () =>
+		dents.length ? { dents: dents.map((p) => p.toArray()), turn, awake } : undefined
+	return { root, body, tell, draw, memory }
 }

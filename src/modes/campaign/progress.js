@@ -34,13 +34,16 @@ export function rememberLevel(level) {
 
 const worldKey = 'dodgethis.tempo.world'
 let world
-try {
-	world = JSON.parse(localStorage.getItem(worldKey))
-} catch {
-	// A broken bookmark or unavailable storage starts a fresh walk.
-}
 
 export function worldMemory() {
+	// Wait for an ordinary walk. A preview never consults the World bookmark.
+	if (world === undefined) {
+		try {
+			world = JSON.parse(localStorage.getItem(worldKey))
+		} catch {
+			world = null
+		}
+	}
 	const { x, y, z, yaw, pitch } = world?.at ?? {}
 	const valid = [x, y, z, yaw, pitch].every(Number.isFinite) && Math.abs(pitch) <= Math.PI / 2
 	return {
@@ -53,11 +56,20 @@ export function worldMemory() {
 		glass: world?.glass === true,
 		// Potter's Yard's kiln, once its bricks are down.
 		kiln: world?.kiln === true,
+		softClay: world?.softClay, // the pot checks these points against its own profile
 	}
 }
 
-export function rememberWorld(at, cleared, bell, water = false, glass = false, kiln = false) {
-	world = { at, cleared: [...cleared], bell, water, glass, kiln }
+export function rememberWorld(
+	at,
+	cleared,
+	bell,
+	water = false,
+	glass = false,
+	kiln = false,
+	softClay,
+) {
+	world = { at, cleared: [...cleared], bell, water, glass, kiln, softClay }
 	try {
 		localStorage.setItem(worldKey, JSON.stringify(world))
 	} catch {

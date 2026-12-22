@@ -406,7 +406,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const chair = chairFigure(walk, chairSpots, run.signal)
 	architecture.stonework.push(chair.solid)
 	const { crackedKiln } = archipelago
-	if (crackedKiln) softPot(walk, crackedKiln.pot, run.signal)
+	const pot = crackedKiln && softPot(walk, crackedKiln.pot, run.signal, memory?.softClay)
 	const sleeper = sleeperSolid()
 	architecture.stonework.push(sleeper)
 	const kilnBricks = view.root.getObjectByName('kiln-bricks')
@@ -731,6 +731,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			waterOpen,
 			glassLatched,
 			kilnOpen,
+			pot?.memory(),
 		)
 	}
 
@@ -1083,6 +1084,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function tellFacts() {
 		for (const fact of sim.facts) {
 			if (fact.kind === 'land') lastLand = fact.t
+			if (pot?.tell(fact)) saveProgress()
 			if (fact.kind === 'strike' && fact.target === bellTarget && fact.on && !bellOpened) {
 				bellOpened = true
 				saveProgress()
@@ -1290,6 +1292,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 
 		if (active) moonflowers.draw(camera.eye, sim.player, dt)
+		if (walking) pot?.draw(dt, camera.eye)
 		play.hand.rig.visible = active && !flying && camera.showHand
 		if (play.hand.rig.visible) {
 			// Only the drawing lets go. A loose ball returning during the nod stays out of sight.
