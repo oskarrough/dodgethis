@@ -14,7 +14,7 @@ import {
 import { sandstone } from '../../core/sandstone.js'
 import { forwardOf, jarPose, pufferPose } from './sim.js'
 import { jarFigure } from './creatures/jar-figure.js'
-import { tinajaAct } from './creatures/tinaja-acting.js'
+import { jarActs } from './creatures/jar-acting.js'
 import { pufferFigure } from './creatures/puffer-figure.js'
 import { createFlock } from './creatures/heron-view.js'
 import { snapperPose } from './creatures/snapper.js'
@@ -645,7 +645,8 @@ export function createLevelView(
 		const off = Math.acos(Math.min(1, (dx * f.x + dy * f.y + dz * f.z) / away))
 		const size = Math.atan2(jar.spec.scale, away)
 		const aimed = 1 - THREE.MathUtils.smoothstep(off, size + 0.02, size + 0.14)
-		return tinajaAct({ t: Math.min(slice.t, brokeAt), windup, beat, ball, hand, aimed })
+		const t = Math.min(slice.t, brokeAt)
+		return jarActs[jar.spec.id]({ t, windup, beat, ball, hand, aimed })
 	}
 
 	// How a jar stood the instant before a ball met it. Kept with the blow, because the frames that
@@ -657,8 +658,8 @@ export function createLevelView(
 		const then = slice.at?.(blow.t - 1e-4)
 		if (!then?.jars[i]) return null
 		const [, windup, yaw, x, y, crouch, , , , beat] = then.jars[i]
-		const mood = jar.figure.act && moodOf(then, beat, jar, x, y, yaw, windup, Infinity)
-		was = { mood, spin: mood?.spin ?? 0, ...jarPose(windup, crouch) }
+		const mood = moodOf(then, beat, jar, x, y, yaw, windup, Infinity)
+		was = { mood, spin: mood.spin ?? 0, ...jarPose(windup, crouch) }
 		struck.set(blow, was)
 		return was
 	}
@@ -721,13 +722,12 @@ export function createLevelView(
 				const stance = { x, z: jar.spec.z, yaw: jarYaw, base: slender ? 0.46 : 0.74, slender }
 				jar.shadow.scale.setScalar(jar.spec.scale * (1 - (y - base) * 0.4))
 				const mood =
-					(!alive && was?.mood) ||
-					(jar.figure.act && moodOf(slice, beat, jar, x, y, jarYaw, windup, brokeAt))
-				if (mood && alive) jar.figure.act(mood)
+					(!alive && was?.mood) || moodOf(slice, beat, jar, x, y, jarYaw, windup, brokeAt)
 				if (alive) {
+					jar.figure.act(mood)
 					jar.figure.crack(0)
 					// Once she has won, she needn't hang there with her last hop unfinished.
-					const keep = 1 - (mood?.land ?? 0)
+					const keep = 1 - mood.land
 					const { tilt, width, height } = jarPose(windup, crouch * keep)
 					jar.figure.root.rotation.x = tilt * keep
 					jar.figure.root.scale.set(width, height, width)
@@ -742,7 +742,7 @@ export function createLevelView(
 					const gone = easeOut(broke)
 					const held = 1 - gone
 					const { tilt = 0, width = 1, height = 1 } = was ?? {}
-					if (mood) jar.figure.act({ ...mood, lean: mood.lean * held })
+					jar.figure.act({ ...mood, lean: mood.lean * held })
 					jar.figure.root.rotation.x = tilt * held
 					jar.figure.root.scale.set(
 						1 + (width - 1) * held,

@@ -9,7 +9,8 @@ import { wardenFigure } from '../modes/moba/mechanics/dungeon/dungeon-figures.js
 import T from '../modes/campaign/tune.js'
 import { jarPose, pufferPose } from '../modes/campaign/sim.js'
 import { jarFigure } from '../modes/campaign/creatures/jar-figure.js'
-import { tinajaAct } from '../modes/campaign/creatures/tinaja-acting.js'
+import { CLAP, POP, TOSS } from '../modes/campaign/creatures/botijo-acting.js'
+import { jarActs } from '../modes/campaign/creatures/jar-acting.js'
 import { pufferFigure } from '../modes/campaign/creatures/puffer-figure.js'
 import { snapperPose } from '../modes/campaign/creatures/snapper.js'
 import { snapperFigure } from '../modes/campaign/creatures/snapper-figure.js'
@@ -44,7 +45,8 @@ function windupAt(t, at) {
 	return age < 0.22 + 0.35 ? -Math.max(0.001, age) : 0
 }
 
-// Tinaja's three ways of finding out, against a player who stands off to the front of her.
+// A jar's ways of finding out, against a player who stands off to the front of it. Botijo takes no
+// notice unless he has hit you.
 const exchanges = (() => {
 	const spitAt = lead + T.windup
 	const told = spitAt + 0.55
@@ -76,9 +78,23 @@ const exchanges = (() => {
 		{
 			clip: clip('hit', 'Hit', told + 1.7, [spit, { t: told, kind: 'knock' }]),
 			scene: scene({ hitAt: told }, () => ({})),
+			pride: [
+				{ t: told + POP, kind: 'pop' },
+				{ t: told + CLAP, kind: 'catch' },
+				{ t: told + TOSS, kind: 'throw' },
+			],
 		},
 	]
 })()
+const exchangesOf = (id) =>
+	id === 'tinaja'
+		? exchanges
+		: exchanges
+				.filter((e) => e.pride)
+				.map((e) => ({
+					...e,
+					clip: { ...e.clip, markers: [...e.clip.markers, ...e.pride] },
+				}))
 
 // A plain dial like the one in Altamesa's hollow, with a shadow you can turn, and your ball.
 function smallDial({ at, half, top }) {
@@ -115,7 +131,8 @@ function smallDial({ at, half, top }) {
 
 function jar(id) {
 	const spec = T.shooters.find((j) => j.id === id)
-	const { lift, time, rest } = spec.step
+	const { lift, time, rest, afterSpit } = spec.step
+	const mine = exchangesOf(id)
 	const spitAt = lead + T.windup
 	const hop = rest + time
 	const movements = [
@@ -125,7 +142,7 @@ function jar(id) {
 			{ t: lead + hop * 2, kind: 'arrive' },
 		]),
 		clip('break', 'Break', lead + 0.9, [{ t: lead, kind: 'shatter' }]),
-		...(id === 'tinaja' ? exchanges.map((e) => e.clip) : []),
+		...mine.map((e) => e.clip),
 	]
 	const { end, markers } = studioSundial
 	return {
@@ -144,6 +161,7 @@ function jar(id) {
 			return {
 				draw(t, action) {
 					figure.fracture.visible = action === 'break' && t >= lead
+					figure.act(jarActs[id]({ t, windup: 0 }))
 					// The sundial's own pose has his scale and height in it.
 					body.scale.setScalar(action === 'sundial' ? 1 : spec.scale)
 					if (action === 'sundial') {
@@ -165,19 +183,23 @@ function jar(id) {
 						return
 					}
 					figure.crack(0)
-					figure.act?.(tinajaAct({ t, windup: 0 }))
 					let windup = 0,
 						crouch = 0,
 						y = 0
 					if (action === 'spit') {
 						const w = windupAt(t, spitAt)
 						windup = w > 0 ? w : 0
-					} else if (id === 'tinaja' && !['spit', 'hop'].includes(action)) {
-						const { scene } = exchanges.find((e) => e.clip.id === action)
-						const at = scene(t)
+					} else if (action !== 'hop') {
+						const at = mine.find((e) => e.clip.id === action).scene(t)
 						windup = at.windup
-						figure.act(tinajaAct({ t, ...at }))
-					} else if (action === 'hop' && t >= lead) {
+						figure.act(jarActs[id]({ t, ...at }))
+						if (afterSpit !== undefined && t >= spitAt) {
+							// He leaps clear after every spit, and is down again before he hears how it went.
+							const k = clamp01((t - spitAt - afterSpit) / time)
+							crouch = Math.max(0, 1 - Math.abs(t - spitAt - afterSpit) / 0.12)
+							y = lift * 4 * k * (1 - k)
+						}
+					} else if (t >= lead) {
 						const u = (t - lead) % hop
 						if (u < rest) crouch = Math.sin((u / rest) * Math.PI)
 						else y = lift * Math.sin(((u - rest) / time) * Math.PI)

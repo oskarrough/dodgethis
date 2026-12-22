@@ -174,6 +174,21 @@ function chipPrint(id) {
 	return print
 }
 
+// Tip a pot over the rim of its foot, not through the floor. `toward` is the way it goes over.
+const edge = new THREE.Vector3()
+const axis = new THREE.Vector3()
+const turn = new THREE.Quaternion()
+const up = new THREE.Vector3(0, 1, 0)
+function tipOver(pot, foot, lean, toward = 0, spin = 0) {
+	const rim = lean < 0 ? -foot : foot
+	edge.set(Math.sin(toward) * rim, 0, Math.cos(toward) * rim)
+	axis.set(Math.cos(toward), 0, -Math.sin(toward))
+	turn.setFromAxisAngle(axis, lean)
+	pot.position.copy(edge)
+	pot.position.sub(edge.applyQuaternion(turn))
+	pot.quaternion.setFromAxisAngle(up, spin).premultiply(turn)
+}
+
 // Tinaja's brow is one stroke until something worries her, and her eyes are two slits until they
 // need to see. At rest she is the same quiet pot she always was.
 function countenance({ pot, face, handles, belly, body, faceY, faceR, add, ink, eye }) {
@@ -203,19 +218,8 @@ function countenance({ pot, face, handles, belly, body, faceY, faceR, add, ink, 
 	}
 	const proud = faceR - radiusAt(faceY)
 	const foot = body[1].x
-	const edge = new THREE.Vector3()
-	const axis = new THREE.Vector3()
-	const turn = new THREE.Quaternion()
-	const up = new THREE.Vector3(0, 1, 0)
 	function act({ lean, toward, spin, bow, brow, bend, open, wink, pupil, x, y, hands }) {
-		// Tip over the rim of the foot, not through the floor.
-		const rim = lean < 0 ? -foot : foot
-		edge.set(Math.sin(toward) * rim, 0, Math.cos(toward) * rim)
-		axis.set(Math.cos(toward), 0, -Math.sin(toward))
-		turn.setFromAxisAngle(axis, lean)
-		pot.position.copy(edge)
-		pot.position.sub(edge.applyQuaternion(turn))
-		pot.quaternion.setFromAxisAngle(up, spin).premultiply(turn)
+		tipOver(pot, foot, lean, toward, spin)
 		face.position.set(0, faceY - bow, radiusAt(faceY - bow) + proud)
 		face.rotation.x = -0.12 + bow * 0.9
 		for (const b of brows) {
@@ -455,9 +459,22 @@ export function jarFigure(id) {
 			hole,
 			front,
 		)
-		// A bail pivots in two shoulder lugs, clear of the cream mouth and the spout.
+		// A bail sits in two shoulder lugs, clear of the cream mouth and the spout. It turns about the
+		// end on the far side from the spout, and the other end can spring out.
 		const loop = new THREE.TorusGeometry(0.74, 0.055, 6, 24, Math.PI + 1.1).rotateZ(-0.55)
-		add(loop, ink).position.set(0, 2.1, -0.1)
+		const socket = { x: 0.74 * Math.cos(0.55), y: 2.1 - 0.74 * Math.sin(0.55) }
+		const bail = add(loop.translate(socket.x, 2.1 - socket.y, 0), ink)
+		bail.position.set(-socket.x, socket.y, -0.1)
+		bail.rotation.order = 'YXZ'
+		act = (pose) => {
+			tipOver(pot, body[1].x, pose.lean, pose.toward)
+			pot.scale.set(1 - 0.4 * pose.stretch, 1 + pose.stretch, 1 - 0.4 * pose.stretch)
+			// Drawn back a little, the loose end passes behind the mouth. Then the end in the lug slides
+			// out along it, or the hoop would hang through his shoulder.
+			const over = THREE.MathUtils.smoothstep(pose.bail, 1.2, 2.2)
+			bail.rotation.set(0, 0.3 * pose.loose * (1 - over), pose.bail)
+			bail.position.x = -socket.x - 0.1 * over
+		}
 		for (const side of [-1, 1]) {
 			add(new THREE.CylinderGeometry(0.085, 0.12, 0.27, 7), clay).position.set(
 				0.61 * side,
@@ -534,7 +551,7 @@ export function jarFigure(id) {
 		fracture,
 		wound: fracture.wound,
 		mouth: top,
-		act, // only Tinaja's: takes a pose from `tinajaAct`
+		act, // takes a pose from this jar's own entry in `jarActs`
 		// `push` is the way the ball drove, in the pot's own turned space.
 		crack(k, push) {
 			for (const stave of staves) layDown(stave, body, k, push)
