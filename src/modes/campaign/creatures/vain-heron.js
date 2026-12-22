@@ -24,13 +24,15 @@ import {
 	settleBall,
 	towards,
 } from './vain-heron-ball.js'
+import { bridgeCue } from './vain-heron-cue.js'
 import { exitPlace, exitPose, lastStep, planExit, seamOpen } from './vain-heron-exit.js'
 import { admiring, aloof, blend, offended, risen, standing } from './vain-heron-poses.js'
 import { still, throwOf, yourBall } from './your-throw.js'
 
 // The most frightening creature in the World stands in the Baths' basin and bends down to look at
 // himself. The one on the causeway is another bird. Until you have beaten Heltborg he will not have you
-// there: he looks at you and leaves (vain-heron-exit.js), and comes back when you have gone.
+// there: he looks at you and leaves (vain-heron-exit.js), and comes back when you have gone. His slap on
+// the water is what brings you to him, so he times one for you (vain-heron-cue.js).
 //
 // He admires himself, strikes at what he sees, and comes up with a beakful of water. Then he looks at
 // you as if you had done it, or, with nobody near, looks about in case somebody saw. He stalks off a
@@ -176,6 +178,7 @@ const modeAt = ({ strike, up, look, leave, settle }, age) =>
 const atLeisure = ({ strike, up, leave, settle }, age) =>
 	age < strike || (age >= up && age < leave) || age >= settle
 
+const bowing = 1 // seconds to bend down again from upright
 const burst = 12
 const lap = 0.9 // seconds from one ring round a bobbing ball to the next
 
@@ -208,6 +211,7 @@ export function heronAtWater(pool) {
 	let gaze = 0
 	let last = 0
 	// As he was last drawn. `next` is the visit to begin when an errand has broken into this one.
+	let bowed = null // the pose he broke off to bend down again, and his last strike on the water
 	let now = { place: spots[0], stand: spots[0], pose: admiring, free: true, next: 0 }
 
 	const inPool = (place, x, z) => fromBird(place, { x, y: 0, z })
@@ -329,6 +333,8 @@ export function heronAtWater(pool) {
 			}
 			if (blamed && onlooker) follow(place, onlooker, t)
 			let pose = poseAt(plan, age, blamed ? gaze : null)
+			if (age >= plan.strike) bowed = null
+			if (bowed) pose = blend(bowed.pose, pose, ease(age, 0, bowing))
 			if (pride > 0) pose = offended(pose, max(pride, pose.affront?.pride ?? 0))
 			const moved = age >= plan.leave
 			now = {
@@ -341,7 +347,35 @@ export function heronAtWater(pool) {
 				strike: { t: began + plan.hit, at: inPool(plan.from, 0, plan.reach) },
 			}
 			show(place, pose, t, rings, age)
+			if (bowed) {
+				const since = t - bowed.strike.t
+				touch(0, bowed.strike.at, since, 1 - ease(since, 3.5, 5))
+			}
 			return { mode: modeAt(plan, age), ...place }
+		},
+		rising: () => plan.up + 0.8 - plan.strike,
+		// Brings him down to the water as fast as he can go without a jerk, by leaving out only stretches
+		// in which he does not move. Answers whether he is there, and then holds him, bent and waiting.
+		poise(t, dt) {
+			const age = t - began
+			const { strike, tilt, up, leave } = plan
+			if (age < tilt || (age >= strike - 0.2 && age < strike)) {
+				if (bowed && age < bowing) return false
+				began += dt
+				return true
+			}
+			if (age >= tilt + 0.9 && age < strike - 0.8) began = t - (strike - 0.8)
+			// The last drop has fallen from his bill. He need not stalk off first.
+			else if (age >= up + 2.95 && age < leave) {
+				bowed = { pose: now.pose, strike: now.strike }
+				began = t
+				blamed = null
+			}
+			return false
+		},
+		// Only from `poise`.
+		strike(t) {
+			began = t - plan.strike
 		},
 		// `errand` has a plan and an age of its own, and the routine waits.
 		run({ plan: errand, age }, t, onlooker, rings = null) {
@@ -382,12 +416,14 @@ export function heronAtWater(pool) {
 		},
 		// Back to the water, on the spot where the errand found him.
 		resume(t) {
+			bowed = null
 			visit = now.next
 			began = t
 			plan = planVisit(visit)
 			blamed = null
 		},
 		rewind() {
+			bowed = null
 			visit = began = 0
 			plan = planVisit(0)
 		},
@@ -547,6 +583,8 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 	let exit = null
 	let affair = null // the throw that has already driven him out once
 	let bothered = false // by a ball in his pool
+	const cue = bridgeCue()
+	let hurrying = false // to be ready for you on the bridge
 
 	const calm = () => {
 		if (rings) rings.until = min(rings.until, rings.age)
@@ -731,8 +769,19 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 		state = { ...state, mode: 'away' }
 	}
 
+	// Before Heltborg is beaten, a strike for you to hear as you come up from Level 4.
+	function heed(player, dt) {
+		const wanted = cue.step(player, dt, bird.rising())
+		const ready = wanted && bird.poise(t, dt * pace)
+		hurrying = !!wanted && !ready
+		if (!ready || wanted !== 'strike') return
+		bird.strike(t)
+		cue.done()
+	}
+
 	return {
 		arrive() {
+			cue.rearm()
 			root.visible = true
 			if (t) bird.resume(t)
 			state = bird.draw(t)
@@ -751,7 +800,10 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 			if (settled) minded(sim)
 			const eager = !errand && (wet || slighted)
 			// Called away in the middle of a step, he finishes it, but he hurries.
-			pace = lerp(pace, eager && !bird.now().free ? 2 : 1, 1 - exp(-6 * dt))
+			const rushed = hurrying || (eager && !bird.now().free)
+			pace = lerp(pace, rushed ? 2 : 1, 1 - exp(-6 * dt))
+			if (!settled) heed(player, dt)
+			else hurrying = false
 			const before = t
 			t += dt * pace
 			since += dt
