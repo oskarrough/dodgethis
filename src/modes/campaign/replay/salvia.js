@@ -2,9 +2,18 @@ import * as THREE from 'three'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
 import { createTraveller } from '../../../core/traveller/figure.js'
 import T from '../tune.js'
+import { catchForce } from '../catch-force.js'
 
 const { smoothstep } = THREE.MathUtils
 const size = 0.85
+const settleTime = 0.45 // seconds, the reach of the timeline's playerAction
+
+// Give with the ball, swing a little back past rest, then come still. It starts
+// and ends at nothing, so the ball meets the palm exactly where it always did.
+function recoil(age) {
+	const t = Math.min(1, age / settleTime)
+	return Math.sin(3 * Math.PI * t) * Math.exp(-4 * t)
+}
 
 export function createReplaySalvia() {
 	const owned = []
@@ -30,6 +39,15 @@ export function createReplaySalvia() {
 		const age = (kind) => (action?.kind === kind ? action.age : Infinity)
 		const reach = 1 - smoothstep(Math.min(age('catch'), age('grab')), 0.02, 0.19)
 		const release = 1 - smoothstep(age('throw'), 0.07, 0.32)
+		const thrown = age('throw')
+		const follow = (smoothstep(thrown, 0, 0.09) - smoothstep(thrown, 0.09, 0.4)) * (1 - fallen)
+		const caught = action?.caught
+		const give = caught ? recoil(caught.age) * (1 - fallen) : 0
+		const force = catchForce(caught?.relativeVelocity)
+		const shove = give * force
+		const scoop = give * (1 - force)
+		// A throw takes the hand at once, while the shoulders finish the catch.
+		const free = 1 - release
 		const dash = 1 - smoothstep(age('dash'), 0.12, 0.25)
 		const lift = frame.grounded ? 0 : 1 - fallen
 		const rise = lift * smoothstep(vy, 0, T.jump)
@@ -56,6 +74,12 @@ export function createReplaySalvia() {
 			pitch,
 			reach,
 			release,
+			// A hard ball rocks her back over the catching shoulder. A soft one she
+			// stoops to and scoops. After a throw her weight follows the ball.
+			lean: 0.26 * shove - 0.16 * scoop - 0.2 * follow,
+			roll: 0.17 * shove - 0.07 * follow,
+			pull: 0.2 * shove * free - 0.08 * follow,
+			lift: -0.16 * scoop * free - 0.08 * follow,
 			grip: held.visible ? 1 : 0,
 			hand: frame.hand ?? undefined,
 			trail: {

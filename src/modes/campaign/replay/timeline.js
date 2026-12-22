@@ -475,13 +475,16 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		const from = firstFactFrom(t - 0.45)
 		const total = facts.length
 		let latest = null
+		// A catch goes on settling through the body after a quick throw or dash.
+		let caught = null
 		for (let i = from; i < total; i++) {
 			const f = facts[i]
 			if (f.t > t) break
+			if (f.kind === 'catch') caught = { age: t - f.t, relativeVelocity: f.relativeVelocity }
 			if (f.kind === 'throw' || f.kind === 'catch' || f.kind === 'grab' || f.kind === 'dash')
 				latest = { kind: f.kind, age: t - f.t }
 		}
-		return latest
+		return latest && { ...latest, caught }
 	}
 
 	// Each jar's latest spit and what became of it, read back from the facts so far.
