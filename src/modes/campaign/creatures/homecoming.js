@@ -99,6 +99,8 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 			rug: furnish(home, start.ground, rest),
 			moved: false,
 			travel: 0, // 0 in its ring, 1 on its rug
+			tip: 0, // what its habit last added to the walk's own pose
+			lift: 0,
 		}
 		guest.habit = habit(guest)
 		return guest
@@ -144,7 +146,15 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 	)
 
 	const update = (dt, sim, view, challenged, inviting) => {
-		if (!dt) return
+		if (!dt) {
+			// The walk poses it afresh even while the World is paused, so put back what its habit had added.
+			for (const { start, moved, tip, lift } of guests) {
+				if (!moved || (!tip && !lift)) continue
+				start.figure.root.rotation.x += tip
+				start.figure.root.position.y += lift
+			}
+			return
+		}
 		const step = Math.min(dt, 1 / 20)
 		frustum.setFromProjectionMatrix(
 			matrix.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse),
@@ -175,10 +185,14 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 			)
 			const k = guest.travel
 			const { root } = start.figure
+			const { x: tipped } = root.rotation
+			const { y: stood } = root.position
 			root.position.x = THREE.MathUtils.lerp(ring.x, home.x, k)
 			root.position.z = THREE.MathUtils.lerp(ring.z, home.z, k)
 			root.position.y += Math.abs(Math.sin(k * Math.PI * 3)) * 0.55 * (k < 1 ? 1 : 0)
 			guest.habit(step, sim, answering || k < 1, inviting === start)
+			guest.tip = root.rotation.x - tipped
+			guest.lift = root.position.y - stood
 		}
 	}
 	update.state = () =>
@@ -200,6 +214,20 @@ const GLEE = '/sfx/kept/ball-hit--impact-glass-heavy-003.ogg'
 
 const bump = (u) => (u > 0 && u < 1 ? Math.sin(Math.PI * u) : 0)
 
+// Seconds for the jar to pass from one mood to another, either way.
+const LEAN = 0.2 // towards the ball in your hand
+const COMPOSE = 0.2 // out of its habit when challenged, and back into it
+const NOD_OFF = 0.7
+const CHEWING = 0.1
+
+// Goes from 0 to 1 and back at a steady pace, and answers with soft ends. It can turn round halfway.
+function easing(seconds, u = 0) {
+	return (on, dt) => {
+		u = THREE.MathUtils.clamp(u + (on ? dt : -dt) / seconds, 0, 1)
+		return THREE.MathUtils.smoothstep(u, 0, 1)
+	}
+}
+
 function gulp(guest) {
 	const { start } = guest
 	const { root } = start.figure
@@ -216,6 +244,11 @@ function gulp(guest) {
 	let hiccup = -9
 	let glad = -9
 	let sulk = -9
+	let breathed = 0
+	const leaning = easing(LEAN)
+	const drowsing = easing(NOD_OFF, 1)
+	const chewing = easing(CHEWING)
+	const composing = easing(COMPOSE)
 
 	const sound = (url, player, gain, rate) => jarVoice(url, start.at, player, gain, rate)
 
@@ -326,37 +359,45 @@ function gulp(guest) {
 				thrown = null
 			}
 		}
-		if (busy) return
 
 		// Alone it dozes, leaning back in the sun. Company wakes it, and a ball in your hand makes it
-		// tip its mouth your way and fidget.
-		if (near) start.rest = Math.atan2(p.x - start.at.x, p.z - start.at.z)
-		const eager = near && p.held !== null
-		const doze = near ? 0 : 1 - solo.awake()
-		const breath = Math.sin(t * (near ? 3.2 : 1.6))
-		const swallow = (t - swallowed) / 0.45
-		const chew = meal ? Math.sin(t * 15) : 0
-		const retch = bump((t - spat + 0.02) / 0.4) || bump((t - hiccup) / 0.3)
+		// tip its mouth your way and fidget. Challenged, it drops all that and stands up straight.
+		if (near && !busy) start.rest = Math.atan2(p.x - start.at.x, p.z - start.at.z)
+		const ease = 1 - composing(busy, dt)
+		const eager = leaning(near && p.held !== null, dt)
+		const doze = drowsing(!near, dt) * (1 - solo.awake())
+		const full = chewing(!!meal, dt)
+		breathed += dt * (near ? 3.2 : 1.6)
+		const breath = Math.sin(breathed) * (1 - solo.awake())
+		const swallow = bump((t - swallowed) / 0.45)
+		const hic = bump((t - hiccup) / 0.3)
 		const joy = (t - glad) / 0.9
 		const slump = bump((t - sulk) / 1.1)
+		// A challenge can be what makes it spit, so that it always sees through.
+		const retch = bump((t - spat + 0.02) / 0.4)
 		const squash =
-			0.015 * breath * (1 - solo.awake()) +
-			0.22 * bump(swallow) -
-			0.2 * retch +
-			0.05 * chew +
-			0.12 * slump
+			ease *
+				(0.015 * breath +
+					0.22 * swallow -
+					0.2 * hic +
+					0.05 * full * Math.sin(t * 15) +
+					0.12 * slump) -
+			0.2 * retch
 		root.scale.set(scale * (1 + squash * 0.7), scale * (1 - squash), scale * (1 + squash * 0.7))
 		root.rotation.x +=
-			-0.14 * doze +
-			(eager ? 0.2 + 0.03 * Math.sin(t * 9) : 0) -
-			0.3 * bump(swallow) +
-			0.35 * retch +
-			0.18 * slump
-		root.rotation.z = (meal ? 0.07 : 0.025 * doze) * Math.sin(t * (meal ? 9 : 0.9))
+			ease *
+				(eager * (0.2 + 0.03 * Math.sin(t * 9)) -
+					0.14 * doze -
+					0.3 * swallow +
+					0.35 * hic +
+					0.18 * slump) +
+			0.35 * retch
+		root.rotation.z =
+			ease * (0.07 * full * Math.sin(t * 9) + 0.025 * doze * (1 - full) * Math.sin(t * 0.9))
 		if (joy > 0 && joy < 1) {
 			const hops = Math.min(streak, 3)
-			root.position.y += Math.abs(Math.sin(joy * Math.PI * 2)) * 0.18 * hops
-			root.rotation.y += bump(joy) * 0.5 * Math.sin(joy * Math.PI * 6)
+			root.position.y += ease * Math.abs(Math.sin(joy * Math.PI * 2)) * 0.18 * hops
+			root.rotation.y += ease * bump(joy) * 0.5 * Math.sin(joy * Math.PI * 6)
 		}
 	}
 	habit.state = () => ({ full: !!meal, streak, solo: solo.state() })
