@@ -18,18 +18,43 @@ export const KEY_GLYPHS = {
 	Stick: glyph('<circle cx="12" cy="12" r="8.5"/><circle class="press" cx="12" cy="12" r="4"/>'),
 }
 
+// What a drawn key is called, for a screen reader and on hover. Text caps already say it.
+const KEY_NAMES = {
+	Space: 'Space',
+	Click: 'Left click',
+	'Right click': 'Right click',
+	Stick: 'Left stick',
+}
+// A bare span ignores aria-label, so a drawn key is an image.
+const naming = (label) => {
+	const name = KEY_NAMES[label]
+	return name ? { role: 'img', 'aria-label': name, title: name } : {}
+}
+
 // The cap's inside: the glyph for a key that has one, else its plain text.
 export const keyCapInner = (label) => KEY_GLYPHS[label] ?? String(label ?? '')
 
 // `<span class="key-cap">`; `extra` adds a class (a glyph key gets key-icon on its own).
-export const keyCapHtml = (label, extra = '') =>
-	`<span class="key-cap${KEY_GLYPHS[label] ? ' key-icon' : ''}${label === 'Space' ? ' key-wide' : ''}${extra ? ` ${extra}` : ''}">${keyCapInner(label)}</span>`
+export const keyCapHtml = (label, extra = '') => {
+	const attributes = Object.entries(naming(label))
+		.map(([key, value]) => ` ${key}="${value}"`)
+		.join('')
+	return `<span class="key-cap${KEY_GLYPHS[label] ? ' key-icon' : ''}${label === 'Space' ? ' key-wide' : ''}${extra ? ` ${extra}` : ''}"${attributes}>${keyCapInner(label)}</span>`
+}
+
+// The attributes setKeyCap itself put on each node, so a caller's own title or label is left alone.
+const named = new WeakMap()
 
 // Fill an existing cap node. Text goes in as text; only our own glyph strings go in as markup.
 export function setKeyCap(node, label) {
 	node.classList.add('key-cap')
 	node.classList.toggle('key-icon', label in KEY_GLYPHS)
 	node.classList.toggle('key-wide', label === 'Space')
+	for (const [key, value] of named.get(node) ?? [])
+		if (node.getAttribute(key) === value) node.removeAttribute(key)
+	const ours = Object.entries(naming(label)).filter(([key]) => !node.hasAttribute(key))
+	for (const [key, value] of ours) node.setAttribute(key, value)
+	named.set(node, ours)
 	if (label in KEY_GLYPHS) node.innerHTML = KEY_GLYPHS[label]
 	else node.textContent = label ?? ''
 }
