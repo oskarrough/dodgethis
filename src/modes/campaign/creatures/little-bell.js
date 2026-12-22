@@ -14,6 +14,8 @@ import { makeStyleMaterial } from '../../../core/stylepass.js'
 // cage, answers faintly. Stand on the lookout's plate and the cage opens: the small one goes still,
 // calls out, and both hurry to meet, too fast to stop cleanly, so they clink, lean together and
 // settle. From then on the small one follows the big one about, and the big one looks back for it.
+// Tag the big one and the small one tries to ring along. It takes three swings to learn the part:
+// late, closer, together. After that it keeps time for the rest of the walk.
 //
 // Hook: `const bell = littleBell(scene, archipelago, signal)`, then `bell(dt, player, camera)`
 // each frame, with `camera` null and `dt` 0 while the walk is paused. The captive is a second one,
@@ -43,6 +45,17 @@ const CLINK = 0.28
 const LEAN = 1.9
 const BEHIND = 0.75 // how far the small one keeps behind, once together
 const SMALL = 0.82 // of the big one's size
+const BEAT = 0.55 // seconds to a swing when tagged
+// The small one's part, by how many swings it has tried: how late the next one comes, and how it
+// carries itself meanwhile, leaning forward or back and standing short or tall.
+const PART = [
+	{ late: 0.26, lean: 0.16, tall: 1 }, // bent close, studying the big one
+	{ late: 0.13, lean: 0.22, tall: 0.94 }, // that was late: it ducks its head
+	{ late: 0, lean: 0.04, tall: 1 }, // nearly: it straightens and turns to face out as well
+	{ late: 0, lean: -0.14, tall: 1.05 }, // it has it, and stands as tall as it can
+]
+const CHIME = 0.42 // the small one's swing, done before its next is due
+const SAVOUR = 1.2 // and how long it holds its bearing after one
 // Just inside the lookout's door, where the big one waits if the small one is still outside.
 const THRESHOLD = [23.6, -8.95]
 
@@ -278,6 +291,11 @@ export function littleBell(
 	let gap = Infinity // to the partner
 	let toward = 0
 	let glance = 0
+	let learned = 0 // swings the small one has tried, up to knowing its part
+	let joined = 0 // the big one's swings it has answered or let pass, this tag
+	let joinAt = -10
+	let listening = false // the big one is ringing
+	let tall = 1
 	const heard = { gain: 0, pan: 0 }
 	const eye = new THREE.Vector3()
 	const right = new THREE.Vector3()
@@ -458,7 +476,7 @@ export function littleBell(
 		} else if (mode === 'ringing') {
 			// Three full swings from the crown, each a true note of the old bronze and a ring on the paving.
 			bell.yaw = turn(bell.yaw, facing, 1 - Math.exp(-8 * dt))
-			const swing = Math.floor(age / 0.55)
+			const swing = Math.floor(age / BEAT)
 			if (swing > rings && rings < 3) {
 				rings++
 				ringAt = t
@@ -558,11 +576,28 @@ export function littleBell(
 			else
 				bell.yaw = turn(
 					bell.yaw,
-					other.mode === 'hiding' ? toward : other.yaw,
+					other.mode === 'hiding' || (other.mode === 'ringing' && learned < 2) ? toward : other.yaw,
 					1 - Math.exp(-4 * dt),
 				)
+			ringAlong(other)
 		} else return false
 		return true
+	}
+	// The small one's try at each of the big one's swings. Those that pass while it is still running
+	// to catch up teach it nothing.
+	function ringAlong(other) {
+		listening = other.mode === 'ringing'
+		if (!listening) {
+			joined = 0
+			return
+		}
+		const swing = Math.min(3, Math.floor((other.age - PART[learned].late) / BEAT))
+		if (swing <= joined) return
+		joined = swing
+		if (path.length > 1) return
+		joinAt = t
+		learned = Math.min(learned + 1, PART.length - 1)
+		jingle(0.18, 1.25 + swing * 0.15)
 	}
 	// Out of the cage, past whoever stands on the plate, through the lookout's door and just inside.
 	function exitPath() {
@@ -581,6 +616,9 @@ export function littleBell(
 			mode === 'running' ||
 			((mode === 'peeking' || mode === 'hurrying' || mode === 'together') && path.length > 1)
 		const calling = t - callAt < 0.9 // a call lifts its face
+		const since = t - joinAt
+		const bearing =
+			mode === 'together' && !running && (listening || since < SAVOUR) ? PART[learned] : null
 		const leanTo =
 			mode === 'clink'
 				? -0.32
@@ -594,8 +632,9 @@ export function littleBell(
 								? -0.16
 								: mode === 'caged'
 									? 0.12 // head down
-									: 0
+									: (bearing?.lean ?? 0)
 		lean = THREE.MathUtils.damp(lean, leanTo, mode === 'clink' ? 30 : 12, dt)
+		tall = THREE.MathUtils.damp(tall, bearing?.tall ?? 1, 12, dt)
 		const looking = partner && !captive && mode === 'running' && gap > 1.7
 		const back = Math.atan2(Math.sin(toward - bell.yaw), Math.cos(toward - bell.yaw))
 		glance = THREE.MathUtils.damp(glance, looking ? back * 0.8 : 0, 6, dt)
@@ -614,7 +653,7 @@ export function littleBell(
 			swing = Math.sin(age * 4.5) * 0.1
 			squash = 1 - Math.max(0, Math.sin(age * 9)) * 0.04
 		} else if (mode === 'ringing') {
-			swing = Math.sin((age / 0.55) * Math.PI * 2) * 0.55 * Math.max(0, 1 - age / 2.1)
+			swing = Math.sin((age / BEAT) * Math.PI * 2) * 0.55 * Math.max(0, 1 - age / 2.1)
 			hop = Math.abs(swing) * 0.06
 		} else if (mode === 'pleased') {
 			swing = Math.sin(t * 3) * 0.08
@@ -640,7 +679,11 @@ export function littleBell(
 			// Pressed together, swaying as one.
 			swing = Math.sin(t * 2.2) * 0.04
 			squash = 1 + Math.sin(t * 2.2 + 1) * 0.015
+		} else if (bearing) {
+			if (since < CHIME) swing = Math.sin((since / BEAT) * Math.PI * 2) * 0.5 * (1 - since / CHIME)
+			hop = Math.abs(swing) * 0.06
 		}
+		squash *= tall
 		if (calling && mode !== 'caged')
 			swing += Math.sin((t - callAt) * 9) * 0.1 * (0.9 - (t - callAt))
 		root.position.set(bell.x + offset.x + shiver, floorY + hop, bell.z + offset.z)
@@ -724,6 +767,7 @@ export function littleBell(
 	update.weight = () => ({ x: bell.x + offset.x, y: floorY, z: bell.z + offset.z, r: radius })
 	update.state = () => ({
 		mode,
+		age,
 		calls,
 		outside,
 		yaw: bell.yaw,
