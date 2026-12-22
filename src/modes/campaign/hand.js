@@ -76,7 +76,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	root.add(rig)
 	const { palm, flex } = createGlove(own)
 	const arm = new THREE.Group()
-	// Keep the airborne offset above the recorded drawing, including the ball.
+	// Keep the body's jump and dash offset above the recorded drawing, including the ball.
 	// Applying it to the saved palm or orb coordinates would double it on replay.
 	const sway = new THREE.Group()
 	rig.add(sway)
@@ -227,7 +227,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		}
 	}
 	function reset() {
-		sway.position.y = 0
+		sway.position.set(0, 0, 0)
 		relaxing = false
 		keys = null
 		action = null
@@ -327,14 +327,16 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	}
 	// World velocity is the jump clock. The wrist gives as the feet push off,
 	// drifts weightless at the crest and takes the landing a beat after the feet.
-	function jumpSway(p, held, slice) {
-		sway.position.y = 0
+	// A dash leaves the wrist behind, and it catches up before slow time returns.
+	function bodySway(p, held, slice) {
+		sway.position.set(0, 0, 0)
 		if (!slice || slice.knock) return 0
 		const { smoothstep } = THREE.MathUtils
 		const {
 			grounded,
 			jumping,
 			landAge: land,
+			dash,
 			velocity: { vy },
 		} = slice
 		// Leave authored gestures alone. Both the live hand and a scrubbed drawing
@@ -347,7 +349,19 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		const crest = air ? 1 - smoothstep(Math.abs(vy), 0.35, 4.7) : 0
 		const lag = air ? smoothstep(vy, 2, 6.7) * (1 - smoothstep(vy, 6.7, T.jump)) : 0
 		const dip = grounded ? smoothstep(land, 0, 0.052) - smoothstep(land, 0.052, 0.23) : 0
-		sway.position.y = free * (held ? 0.4 : 1) * (0.017 * crest - 0.021 * lag - 0.018 * dip)
+		const weight = free * (held ? 0.4 : 1)
+		sway.position.y = weight * (0.017 * crest - 0.021 * lag - 0.018 * dip)
+		if (dash) {
+			const trail =
+				weight * (smoothstep(dash.age, 0, 0.05) - smoothstep(dash.age, 0.07, T.dash.time))
+			const yaw = slice.p[3]
+			const right = dash.x * Math.cos(yaw) - dash.z * Math.sin(yaw)
+			const back = dash.x * Math.sin(yaw) + dash.z * Math.cos(yaw)
+			// The rig is mirrored: +x is screen left. Lag less towards the sight than away from it.
+			sway.position.x = trail * right * (right > 0 ? 0.034 : 0.016)
+			sway.position.y -= trail * 0.008
+			sway.position.z = -trail * back * 0.04
+		}
 		return held ? 0 : free * crest * 0.08
 	}
 	// Follow some of the pose channels along the keys.
@@ -399,7 +413,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			scrubbed = false
 			poseFingers()
 		}
-		const relax = jumpSway(pose, held, slice)
+		const relax = bodySway(pose, held, slice)
 		if (relax || relaxing) poseFingers(pose, relax)
 		relaxing = relax > 0
 		rollBall(facing, dt, held && dropAge == null)
@@ -476,7 +490,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		if (roll) rig.rotateOnAxis(rollAxis, roll)
 		for (let i = 0; i < 11; i++) scrubPose[i] = channels[i]
 		scrubPose[11] = channels[18]
-		poseFingers(scrubPose, jumpSway(scrubPose, channels[11] > 1e-4, slice))
+		poseFingers(scrubPose, bodySway(scrubPose, channels[11] > 1e-4, slice))
 		const bob = channels[17]
 		placeGlove(scrubPose, bob)
 		ball.visible = channels[11] > 1e-4

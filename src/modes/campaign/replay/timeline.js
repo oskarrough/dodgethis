@@ -393,6 +393,15 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		return out
 	}
 
+	// A dash begins between two samples, so count its age from whichever sample saw it.
+	function dashAt(t, a, b) {
+		for (const frame of [b, a]) {
+			const age = frame.dash ? frame.dash.age + t - frame.t : -1
+			if (age >= 0) return { ...frame.dash, age }
+		}
+		return null
+	}
+
 	function zoneDueAt(zoneIndex, t, fallback) {
 		const list = zoneWindows[zoneIndex]
 		if (!list?.length) return fallback
@@ -666,6 +675,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 			landAge: t - a.lastLand,
 			grounded: a.grounded,
 			jumping: a.jumping,
+			dash: dashAt(t, a, b),
 			arc: a.arc,
 			catchable: a.catchable,
 			bob,

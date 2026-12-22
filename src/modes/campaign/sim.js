@@ -1691,6 +1691,8 @@ export function createSimulation(
 		p: [player.x, player.y, player.z, player.yaw, player.pitch],
 		...copyWalkers(),
 		held: player.held,
+		dash:
+			player.dash > 0 ? { age: T.dash.time - player.dash, x: player.dashX, z: player.dashZ } : null,
 		...(devices.any ? { devices: devices.frame() } : {}),
 		zones: zones.map((zone) => zone.next),
 		balls: balls
