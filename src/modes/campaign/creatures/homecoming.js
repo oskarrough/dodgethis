@@ -246,7 +246,7 @@ function gulp(guest) {
 	}
 
 	// Lob it from the mouth to just in front of your eyes, where a click will take it.
-	function spit(ball, player) {
+	function spit(ball, { player, t: releasedAt }) {
 		const dx = player.x - start.at.x
 		const dz = player.z - start.at.z
 		const distance = Math.hypot(dx, dz) || 1
@@ -267,6 +267,7 @@ function gulp(guest) {
 			vx: (to.x - from.x) / time,
 			vy: (to.y - from.y + 0.5 * T.ballGravity * time * time) / time,
 			vz: (to.z - from.z) / time,
+			releasedAt,
 			gravity: T.ballGravity,
 			toss: true, // your own ball is only catchable on the way down from a toss
 			bounced: false,
@@ -311,7 +312,7 @@ function gulp(guest) {
 				hiccup = t
 				sound(HIC, p, 0.8, 0.7)
 			}
-			if (chewed >= wait || busy) spit(meal, p)
+			if (chewed >= wait || busy) spit(meal, sim)
 			else
 				Object.assign(meal, {
 					x: start.at.x,

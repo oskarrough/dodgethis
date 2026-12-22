@@ -809,10 +809,7 @@ export function createLevelView(
 			const speed = Math.hypot(vx, vy, vz)
 			b.trail.visible = !culprit && speed > 3
 			if (b.trail.visible) {
-				const age =
-					cameraState.showHand && mine && Number.isFinite(releasedAt)
-						? Math.max(0, slice.t - releasedAt)
-						: Infinity
+				const age = Number.isFinite(releasedAt) ? Math.max(0, slice.t - releasedAt) : Infinity
 				const back = Math.min(2.4 / speed, 0.12, age)
 				b.trail.material = trailMaterials[mine]
 				link(

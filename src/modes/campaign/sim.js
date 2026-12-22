@@ -787,6 +787,7 @@ export function createSimulation(
 			id: nextId++,
 			owner: 'jar',
 			from: jar.index,
+			releasedAt: sim.t,
 			x,
 			y: mouthY,
 			z,
