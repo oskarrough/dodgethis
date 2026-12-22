@@ -19,6 +19,8 @@ import { addAqueductWater } from './aqueduct-water.js'
 import { addCrownLamp, heltborgCrown } from './heltborg-crown.js'
 import { addMirrorGlass } from './mirror-glass.js'
 import { addLitWindow } from './lit-window.js'
+import { towerRoom } from './aqueduct-tower.js'
+import { addPotterRoom } from './potter-room.js'
 
 // Small wild plants to find on the walk, by the island each grows on.
 const wildPlants = {
@@ -87,7 +89,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 	const curvedShade = own(makeStyleMaterial('courtShade'))
 	const flatShade = own(makeStyleMaterial('courtShade', { flat: true }))
 
-	let drain
+	let drain, room
 	const stone = new Map()
 	for (const island of archipelago.islands) {
 		const group = new THREE.Group()
@@ -130,7 +132,8 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 			clearers.push(addAqueductWater(group, coat.uniforms, time))
 			const lit = addLitWindow(group, time)
 			stone.get(island).push(lit.root)
-			clearers.push(lit.dispose)
+			room = addPotterRoom(group, towerRoom, time)
+			clearers.push(lit.dispose, room.dispose)
 		}
 	}
 
@@ -151,10 +154,12 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 				const hide = part === island || part.joins?.includes(island?.level)
 				for (const mesh of meshes) mesh.visible = !hide
 			}
+			room.root.visible = !island
 			return towerStone
 		},
 		setTime(t) {
 			time.value = t
+			if (room.root.visible) room.draw(t)
 		},
 		skyAt(position) {
 			sky.position.copy(position).sub(root.position)

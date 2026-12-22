@@ -2,17 +2,14 @@ import * as THREE from 'three'
 import { FORWARD_LAYER, glows } from '../../../core/stylepass.js'
 
 // Somebody is home. One of the three small windows high on the Aqueduct's ivory water tower
-// keeps a lamp burning, straight ahead of a new traveller in Potter's Yard. No way into the
-// room behind it has been cut yet. Local to the Aqueduct, on the tower's own opening.
+// keeps a lamp burning, straight ahead of a new traveller in Potter's Yard.
 const light = {
 	x: -2.25,
 	sill: 9.9,
 	half: 0.29,
 	spring: 11.8,
 	rise: 0.32,
-	// The tower is cut through; its faces stand here.
 	front: -8.125,
-	back: -10.675,
 }
 
 // Now and then something passes between the lamp and the window. One pass in every `every`
@@ -107,8 +104,10 @@ export function addLitWindow(group, time) {
 	})
 
 	const wood = own(new THREE.MeshBasicMaterial({ color: '#4a3550' }))
+	// Like the pane, the dark leading is printed on the outside only. From the sill
+	// the traveller can look down the whole length of the Yard.
 	const bar = (w, h, x, y) =>
-		add(new THREE.BoxGeometry(w, h, 0.05).translate(x, y, 0), wood, inset + 0.04)
+		add(new THREE.PlaneGeometry(w, h).translate(x, y, 0), wood, inset + 0.04)
 	bar(
 		0.045,
 		light.spring + light.rise - light.sill,
@@ -123,10 +122,6 @@ export function addLitWindow(group, time) {
 	const spill = add(new THREE.PlaneGeometry(1.9, 3.8), own(warmth()), light.front + 0.02)
 	spill.position.x = light.x
 	spill.position.y = (light.sill + light.spring + light.rise) / 2
-
-	// From behind, a closed shutter: the room is not to be peeped through.
-	const shutter = own(new THREE.MeshBasicMaterial({ color: '#8b7590', side: THREE.BackSide }))
-	add(arch(0.03), shutter, light.back + 0.12)
 
 	return {
 		root,

@@ -1,5 +1,6 @@
 import { AQUEDUCT_TOWER } from './aqueduct-current.js'
 import { waterTower } from './architecture.js'
+import { buildPotterRoom } from './potter-room.js'
 
 // The narrow bank between the two falls. Local to the Aqueduct in the World.
 export const towerGap = [-3.57, 0.9]
@@ -161,6 +162,8 @@ export function buildTowerRoom({ block, vault }) {
 		[0.1, x1 + wall],
 	])
 		block('porcelain', (a + b) / 2, -11.55, b - a, 1.9, floor - 0.95, floor - 0.45, 0.08)
+
+	buildPotterRoom(block, towerRoom)
 }
 
 // From the landing above Mirrors, one flight goes on north past the turn for the spout and
