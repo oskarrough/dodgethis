@@ -96,6 +96,12 @@ export function createDevices(list = []) {
 		bells: targets,
 		levers,
 		sockets,
+		// Which door this solid is and how far it had sunk, so a mark on it can ride along.
+		doorOf(solid) {
+			const index = doors.findIndex((d) => d.solid === solid)
+			if (index < 0) return undefined
+			return { index, lift: doors[index].lift, travel: doors[index].full + sink }
+		},
 		pull(index, emit) {
 			const l = levers[index]
 			l.on = !l.on

@@ -28,6 +28,7 @@ import { addCourtyard, hasCourtyard } from './courts/courtyard.js'
 import { wallGlaze } from './courts/light.js'
 import { createShotMarks } from './range-view.js'
 import { createRisingClay } from './rising-clay.js'
+import { createStoneMarks } from './stone-marks.js'
 import { createDeviceView } from './devices-view.js'
 
 // Pure time-addressed view of a level: given any `slice` from `replay/timeline.js` and any
@@ -396,6 +397,7 @@ export function createLevelView(
 	const snappers = []
 	let flock
 	const timeEffects = createTimeEffects(root, own)
+	const stoneMarks = createStoneMarks(root, own)
 
 	// Pottery shards: two instanced pools (terracotta and sand glaze) driven analytically from `slice.shards`.
 	const shardGeometry = own(new THREE.TetrahedronGeometry(0.16).scale(1.4, 0.45, 1))
@@ -860,6 +862,7 @@ export function createLevelView(
 
 		drawShards(slice.shards ?? [])
 		timeEffects.draw(slice.effects ?? [], specs, catchForces)
+		stoneMarks.draw(slice.effects ?? [], slice.devices)
 	}
 
 	function stepLiveHand(slice, camera, realDt, beckoning) {
@@ -884,6 +887,7 @@ export function createLevelView(
 		risingClay?.reset()
 		reload = shots ? 0.06 : 0
 		timeEffects.reset()
+		stoneMarks.draw([])
 		terraShards.count = sandShards.count = 0
 		terraShards.visible = sandShards.visible = false
 		for (const b of balls.values()) {

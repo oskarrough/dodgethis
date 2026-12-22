@@ -22,6 +22,16 @@ const SCRUB_EVENTS = new Set([
 	'arrive',
 ])
 
+// Stone shows where a ball struck it. One rattling in a corner marks only its first knock.
+const RATTLE = 0.25
+export function marksStone(facts, i) {
+	const f = facts[i]
+	if (f.kind !== 'wall' || !f.normal) return false
+	for (let j = i - 1; j >= 0 && facts[j].t > f.t - RATTLE; j--)
+		if (facts[j].kind === 'wall' && facts[j].ball === f.ball) return false
+	return true
+}
+
 function seeded(seed) {
 	let a = seed >>> 0
 	return () => {
@@ -475,7 +485,8 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 				(f.kind === 'bounce' && f.hard) ||
 				f.kind === 'land' ||
 				f.kind === 'pin' ||
-				f.kind === 'dash'
+				f.kind === 'dash' ||
+				marksStone(facts, i)
 			) {
 				active.push({ fact: f, age })
 			}

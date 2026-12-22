@@ -11,6 +11,12 @@ const ROLES = Object.keys(PALETTE)
 const LIGHT_DEFAULT = new THREE.Vector3(0.4, 0.85, 0.35).normalize()
 const LIGHT_WORLD = LIGHT_DEFAULT.clone()
 const shared = { uLightDir: { value: new THREE.Vector3(0, 1, 0) } }
+// The opaque depth of the view being drawn and the way back from it to world space, for a forward
+// material that paints on whatever surface is already there.
+export const sceneDepth = {
+	tSceneDepth: { value: null },
+	uFromClip: { value: new THREE.Matrix4() },
+}
 
 const dataVert = /* glsl */ `
 varying vec3 vNormalV;
@@ -528,6 +534,9 @@ export function createStylePass(canvas) {
 		post.uniforms.uInvView.value.copy(camera.matrixWorld)
 		renderer.setRenderTarget(composed)
 		renderer.render(postScene, postCam)
+
+		sceneDepth.tSceneDepth.value = depthTexture
+		sceneDepth.uFromClip.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
 
 		// 3. forward effects, depth-tested against the copied opaque depth; an impact frame is two tones and nothing else
 		if (post.uniforms.uImpact.value === 0) {

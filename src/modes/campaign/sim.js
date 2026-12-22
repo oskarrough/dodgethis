@@ -588,7 +588,7 @@ export function createSimulation(
 			const t = crossing(a, b, o, radius)
 			if (t === null || (hit && t >= hit.time)) continue
 			const touch = wallHit(a, d, o, t, thrown ? radius : 0)
-			if (touch && (!hit || touch.time < hit.time)) hit = touch
+			if (touch && (!hit || touch.time < hit.time)) hit = { ...touch, stone: o }
 		}
 		devices.bells.forEach((bell, index) => {
 			const touch = roundHit(a, b, radius, [bell, bellSize.r])
@@ -1417,8 +1417,10 @@ export function createSimulation(
 		Object.assign(ball, along(point, normal, T.ballRadius + 1e-5))
 		// Marks and replays still want these from a pot; the tag only tells the ear to leave the stone out.
 		const clay = hit.pot && { pot: hit.pot.id }
+		// Only stone takes a mark, so only stone tells which way it faces. A lever or a full socket doesn't.
+		const face = hit.stone && { normal, door: devices.doorOf(hit.stone) }
 		if (normal.y !== 1 && normal.y !== -1 && hit.target === undefined && speed > 2)
-			fact('wall', { ball: ball.id, ...point, speed, ...clay })
+			fact('wall', { ball: ball.id, ...point, speed, ...clay, ...face })
 		// Soft clay, told apart from stone: which pot, where on it, and how hard.
 		if (hit.pot && speed > 2)
 			fact('pot', {
