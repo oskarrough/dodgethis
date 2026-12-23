@@ -349,6 +349,24 @@ const worldTrials = new Map([
 	],
 ])
 
+// Fall off the World and you see all of it at once. A thing costs most the first time it is drawn, and
+// some machines put even its shader off until then, so draw everything once, unseen, as you arrive.
+function drawWhole(app) {
+	const culled = []
+	app.scene.traverse((o) => {
+		if (!o.frustumCulled) return
+		o.frustumCulled = false
+		culled.push(o)
+	})
+	const unseen = new THREE.WebGLRenderTarget(16, 16)
+	try {
+		app.renderStyled(unseen, app.camera.view)
+	} finally {
+		for (const o of culled) o.frustumCulled = true
+		unseen.dispose()
+	}
+}
+
 export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const params = new URLSearchParams(location.search)
 	const fromStudio = params.get('from') === 'studio'
@@ -1308,7 +1326,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		// While you fall and swoop, the player already stands where the wind will put you down.
 		const falling = swoop.active
 		if (falling) {
-			const look = swoop.step(dt, input)
+			// A gamepad has no jump out here, so its dash calls the wind.
+			const called = input.jump || (input.dash && app.input.activeDevice() === 'gamepad')
+			const look = swoop.step(dt, { ...input, jump: called })
 			if (look.down) settle(swoop.ground)
 			else ({ yaw, pitch } = look)
 			Object.assign(input, { move: { x: 0, z: 0 }, jump: false, dash: false, yaw, pitch })
@@ -2222,6 +2242,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 	// The Studio link opens the island's editor straight away, as the Playground's does.
 	if (params.has('editor')) openIslandEditor()
+
+	drawWhole(app)
 
 	return {
 		snapshot: () => round?.snapshot() ?? { screen: 'walk' },
