@@ -28,6 +28,7 @@ Oskar's inspiration folder is one command: `bun run refs [--new N]` writes capti
 ## Generate
 
 - **Codex:** ask a GPT model in a Codex thread to generate the image, passing the prompt and references.
+- **Any other agent on the office machine:** an empty image model list doesn't mean you can't paint. Run `codex exec --ephemeral --no-subagents -s read-only -i reference.png` with the prompt, ask it to use its native `image_gen` tool and to return the generated file's path, then copy that file out. It takes five reference images at most.
 - **OpenCode:** call `experimental_image_generate` with the prompt, ordered `images` references and output `path`. It runs in the background; wait for its completion notice, then inspect the saved image. Discover available image models with `models(type: "image")`; omit `model` to use the configured default. GPT Image 2 has worked here through the existing OpenAI subscription login.
 
   The tool only appears while a connected provider offers an image model, and the sign-in method decides that. Sign in with **OpenAI → Codex browser (legacy)**; OpenCode 2.2.5's newer "Sign in with ChatGPT" route lists chat models only, so the image tool stays hidden. Check with `opencode auth list` on the machine before blaming the version. A session started before the sign-in change keeps the old catalog; start a fresh one.
