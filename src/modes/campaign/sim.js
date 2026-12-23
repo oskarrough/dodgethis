@@ -1096,7 +1096,7 @@ export function createSimulation(
 		} else jar.x = x
 		jar.y = y
 		if (sim.t >= hop.at + jar.step.time) {
-			jar.stride *= -1
+			jar.stride = loan ? loan.stride(jar) : -jar.stride
 			if (jar.step.rest != null) planHop(jar, sim.t + jar.step.rest)
 			else jar.hop = null
 		}

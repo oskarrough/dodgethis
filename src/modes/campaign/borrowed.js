@@ -42,6 +42,8 @@ export function createBorrowedRules(state, { player, jars, devices, z, emit, win
 	}
 	return {
 		loft: (jar) => loft[postOf(jar)],
+		// Always for the other post, even if you stood in her way and she never left this one.
+		stride: (jar) => (postOf(jar) === 'flat' ? -1 : 1) * Math.abs(jar.stride),
 		gulp(jar, ball) {
 			ball.gone = true
 			emit('gulp', { jar: jar.index, ball: ball.id })
