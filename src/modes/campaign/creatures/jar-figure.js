@@ -301,6 +301,7 @@ export function jarFigure(id) {
 	owned.push(coat)
 	const ink = material('ink', true)
 	const eye = material('cream', true)
+	const gaze = material('eye', true)
 	const hole = material('hole', true)
 	const add = (geometry, mat, parent = pot) => {
 		owned.push(geometry)
@@ -365,7 +366,7 @@ export function jarFigure(id) {
 		front.add(face)
 		add(new THREE.BoxGeometry(belly * 0.85, 0.11, 0.06), ink, face).position.set(0, 0.12, 0)
 		for (const side of [-1, 1])
-			add(new THREE.BoxGeometry(0.16, 0.09, 0.05), eye, face).position.set(
+			add(new THREE.BoxGeometry(0.16, 0.09, 0.05), gaze, face).position.set(
 				side * belly * 0.24,
 				-0.02,
 				0.01,
@@ -488,7 +489,7 @@ export function jarFigure(id) {
 			size: 1,
 			add,
 			ink,
-			eye,
+			eye: gaze,
 		})
 		act = countenance({ pot, look, handles, foot: body[1].x })
 	}

@@ -413,6 +413,11 @@ export function createStylePass(canvas) {
 			tGlow: { value: glowA.texture },
 			uGlow: { value: 0 },
 			uEncode: { value: 1 },
+			uGrade: { value: 0 },
+			uGradeTint: { value: new THREE.Color(1, 1, 1) },
+			uGradeShade: { value: new THREE.Color() },
+			uGradeLight: { value: new THREE.Color() },
+			uGradeLamp: { value: 1 },
 		},
 		vertexShader: postVert,
 		fragmentShader: `
@@ -422,6 +427,20 @@ export function createStylePass(canvas) {
 			uniform sampler2D tGlow;
 			uniform float uGlow;
 			uniform float uEncode;
+			uniform float uGrade;
+			uniform vec3 uGradeTint;
+			uniform vec3 uGradeShade;
+			uniform vec3 uGradeLight;
+			uniform float uGradeLamp;
+			// Half the colour stays its own, tinted; half is reprinted in two inks by its brightness.
+			// Whatever is printed uGradeLamp times too bright is a lamp and comes through untouched.
+			vec3 grade(vec3 c) {
+				float y = dot(c, vec3(0.213, 0.715, 0.072));
+				vec3 printed = mix(uGradeShade, uGradeLight, 1.0 - exp(-1.5 * pow(y, 1.25)));
+				vec3 lit = mix(c * uGradeTint, printed, 0.45 * smoothstep(0.35, 1.0, uGrade));
+				float top = max(c.r, max(c.g, c.b)) / uGradeLamp;
+				return mix(lit, c / uGradeLamp, smoothstep(0.32, 0.5, top) * smoothstep(0.35, 0.7, uGrade));
+			}
 			#ifdef FILM_LENS
 				${lensShader}
 			#endif
@@ -430,6 +449,7 @@ export function createStylePass(canvas) {
 				#ifdef FILM_LENS
 					image.rgb = defocus(image.rgb);
 				#endif
+				if (uGrade > 0.0) image.rgb = grade(image.rgb);
 				vec3 c = image.rgb + texture2D(tGlow, vUv).rgb * uGlow;
 				// linear -> sRGB
 				vec3 lo = c * 12.92;
@@ -494,12 +514,17 @@ export function createStylePass(canvas) {
 		glow.radius = worldColors.glow?.radius ?? 1
 	}
 
+	let grade
 	let activePalette = {}
 	function setPalette(worldColors = {}) {
 		activePalette = worldColors
 		applyPalette(worldColors)
 		// The lens needs depth *after* forward scenery draws. Other palettes keep the renderbuffer.
 		lens = worldColors.lens
+		// `grade` is optional and live, like the lens: { amount, tint, shade, light, lamp, lamps }. It
+		// reprints the finished picture, so a far view drawn into a target waits for the frame it lands
+		// in. `lamps` are the palette roles that shine through it.
+		grade = worldColors.grade
 		if (!!lens !== !!composed.depthTexture) {
 			composed.dispose()
 			composed.depthTexture = lens ? new THREE.DepthTexture(composed.width, composed.height) : null
@@ -592,6 +617,9 @@ export function createStylePass(canvas) {
 		confine(scene, camera, target)
 		shared.uLightDir.value.copy(LIGHT_WORLD).transformDirection(camera.matrixWorldInverse)
 
+		for (const role of grade?.lamps ?? [])
+			colors[ROLES.indexOf(role)].set(PALETTE[role]).multiplyScalar(grade.lamp)
+
 		// 1. surface facts + depth
 		camera.layers.set(OPAQUE_LAYER)
 		renderer.setRenderTarget(data)
@@ -648,6 +676,13 @@ export function createStylePass(canvas) {
 		renderer.setRenderTarget(target)
 		renderer.clear(true, true, false)
 		blit.uniforms.uEncode.value = target ? 0 : 1
+		blit.uniforms.uGrade.value = target || !grade ? 0 : grade.amount
+		if (blit.uniforms.uGrade.value > 0) {
+			blit.uniforms.uGradeTint.value.copy(grade.tint)
+			blit.uniforms.uGradeShade.value.copy(grade.shade)
+			blit.uniforms.uGradeLight.value.copy(grade.light)
+			blit.uniforms.uGradeLamp.value = grade.lamp
+		}
 		blitQuad.material = blit
 		if (lens?.enabled && !target && !post.uniforms.uImpact.value && !post.uniforms.uAlpha.value) {
 			const { focus, blur, grain, scratches, warmth } = lens

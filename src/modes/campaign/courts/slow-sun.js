@@ -29,6 +29,10 @@ export function createSlowSun({ box, sun }, hollow) {
 	const inside = (p) => p.x > hollow.x0 && p.x < hollow.x1 && p.z > hollow.z0 && p.z < hollow.z1
 
 	return {
+		// Radians since the long mark; night.js tells the hour of the World by it.
+		get turned() {
+			return turned
+		},
 		// Where the shadow points on the floor: atan2(x, z), like a yaw.
 		get angle() {
 			return Math.atan2(-sun.x, -sun.z)

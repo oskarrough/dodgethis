@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass.js'
 import { clayGeometry } from './architecture-view.js'
 import { glaze } from './light.js'
-import { addSkyline } from './skyline.js'
+import { addNightSky, dark } from './night.js'
+import { addSkyline, nightHorizon } from './skyline.js'
 import { addGarden } from './garden.js'
 import { addInkCaps } from './inkcaps.js'
 import { addInkSoles } from './ink-soles.js'
@@ -67,7 +68,35 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 	const sky = new THREE.Mesh(
 		dome,
 		own(
-			new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false }),
+			new THREE.ShaderMaterial({
+				uniforms: {
+					dark,
+					horizon: { value: new THREE.Color(nightHorizon) },
+					mauve: { value: new THREE.Color('#7d5c93') },
+					aubergine: { value: new THREE.Color('#2b1f45') },
+				},
+				vertexColors: true,
+				side: THREE.BackSide,
+				depthWrite: false,
+				vertexShader: /* glsl */ `
+					varying vec3 day;
+					varying float high;
+					void main() {
+						day = color;
+						high = position.y / 180.;
+						gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+					}`,
+				fragmentShader: /* glsl */ `
+					uniform float dark;
+					uniform vec3 horizon, mauve, aubergine;
+					varying vec3 day;
+					varying float high;
+					void main() {
+						vec3 night = mix(horizon, mauve, smoothstep(0., .22, high));
+						night = mix(night, aubergine, smoothstep(.1, .75, high));
+						gl_FragColor = vec4(mix(day, night, dark), 1.);
+					}`,
+			}),
 		),
 	)
 	sky.layers.set(FORWARD_LAYER)
@@ -83,6 +112,8 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 	sunDisc.position.set(-0.78, 1, 0.29).normalize().multiplyScalar(155)
 	sunDisc.lookAt(0, 0, 0)
 	sky.add(sunDisc)
+	const nightSky = addNightSky(sky, sunDisc, own)
+	clearers.push(nightSky.dispose)
 	root.add(sky)
 
 	const clearSkyline = addSkyline(root, { omitSouth: true })
@@ -191,6 +222,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 		},
 		skyAt(position) {
 			sky.position.copy(position).sub(root.position)
+			nightSky.draw()
 			clearSkyline.follow?.(sky.position)
 		},
 		dispose() {

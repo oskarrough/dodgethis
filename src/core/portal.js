@@ -21,6 +21,7 @@ const DEFAULTS = {
 	popTime: 0.45,
 	sparks: 2000,
 	samples: 4,
+	shine: { value: 1 }, // a live uniform: how much brighter than its colours the rim is printed
 }
 
 const SLEEPERS = 26 // sparks left drifting where an `asleep` mouth will open
@@ -37,6 +38,7 @@ const SHAPE = /* glsl */ `
 	uniform float uFlare;
 	uniform float uPop;
 	uniform float uFill;
+	uniform float uShine;
 	uniform vec3 uColorA;
 	uniform vec3 uColorB;
 	uniform vec3 uColorC;
@@ -60,7 +62,7 @@ const SHAPE = /* glsl */ `
 	}
 	vec3 tearColor(float a) {
 		float b = band(a);
-		return mix(uColorC, b > 0.0 ? uColorA : uColorB, smoothstep(0.06, 0.28, abs(b)));
+		return mix(uColorC, b > 0.0 ? uColorA : uColorB, smoothstep(0.06, 0.28, abs(b))) * uShine;
 	}
 `
 
@@ -85,6 +87,7 @@ export function createPortal(renderer, options = {}) {
 		uPop: { value: 0 },
 		uFill: { value: 0 },
 		uSleep: { value: 0 },
+		uShine: o.shine,
 		uR: { value: R },
 		uRes: { value: new THREE.Vector2(1, 1) },
 		uPx: { value: 1 },
@@ -231,11 +234,11 @@ export function createPortal(renderer, options = {}) {
 						vAlpha = sin(life * 3.14159) * (0.5 + 0.9 * twinkle) * smoothstep(0.0, 0.02, uOpen)
 							* mix(1.0, step(0.93, aSeed.y) * 2.5, spark) * (1.0 + uFlare * 0.6);
 					}
-					vColor = aKind.x > 0.5 ? uColorC : tearColor(a);
+					vColor = aKind.x > 0.5 ? uColorC * uShine : tearColor(a);
 					float across = aKind.y;
 					if (uSleep > 0.0) {
 						// So few must read against a bright sky: no white, and none too small.
-						vColor = aSeed.z > 0.5 ? uColorA : uColorB;
+						vColor = (aSeed.z > 0.5 ? uColorA : uColorB) * uShine;
 						across = 0.08 + aKind.y * 0.6;
 					}
 					vec4 mv = modelViewMatrix * vec4(local, 1.0);
@@ -291,7 +294,7 @@ export function createPortal(renderer, options = {}) {
 						if (h < 0.004) discard;
 						// Pink pools on one side, cyan on the other, trading places slowly; never mixed to white.
 						vec3 c = mix(uColorA, uColorB, smoothstep(-0.25, 0.25, sin(uTime * 0.4) * sign(vP.y) + vP.x * 0.3));
-						gl_FragColor = vec4(c * h, h);
+						gl_FragColor = vec4(c * h * uShine, h);
 						#include <colorspace_fragment>
 					}`,
 				...premultiplied,
@@ -315,7 +318,7 @@ export function createPortal(renderer, options = {}) {
 				float d = length(vP) / edgeAt(a, uOpen);
 				float rim = exp(-abs(d - 1.0) * 32.0) * smoothstep(0.0, 0.2, uOpen);
 				if (rim < 0.004) discard;
-				gl_FragColor = vec4(tearColor(a) * 0.3, rim);
+				gl_FragColor = vec4(tearColor(a) * 0.3 / uShine, rim);
 				#include <colorspace_fragment>
 			}`,
 		side: THREE.DoubleSide,

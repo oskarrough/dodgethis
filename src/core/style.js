@@ -36,6 +36,7 @@ export const PALETTE = {
 	pufferHoney: 0xfabd2c,
 	pufferAmber: 0xe8a70f,
 	enamelViolet: 0x9b8ca8, // Lasso's worn enamel, muted beneath the team-coloured weight
+	eye: 0xfffdf4, // cream, but it shines in the dark (night.js)
 }
 
 // '#rrggbb' for canvas textures, CSS and anything that wants a string.

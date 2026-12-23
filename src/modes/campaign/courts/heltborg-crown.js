@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { FORWARD_LAYER, glows } from '../../../core/stylepass.js'
 import { pigment } from './architecture-view.js'
 import { clayColors } from './light.js'
+import { nightLamp } from './night.js'
 
 // Two glazed hoops stand crossed on a porcelain mast above the white tower, with a lamp hung
 // where they meet. The mast lifts them into the strip of sky that Potter's Yard sees between
@@ -47,6 +48,7 @@ export function addCrownLamp(stone) {
 	lamp.layers.set(FORWARD_LAYER)
 	lamp.position.set(crown.x, centre, crown.z)
 	glows(lamp, '#ffe9a8')
+	lamp.onBeforeRender = nightLamp(material)
 	stone.add(lamp)
 	return () => {
 		lamp.clear()

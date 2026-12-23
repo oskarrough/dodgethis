@@ -3,6 +3,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
 import { sandstone } from '../../../core/sandstone.js'
 import { NOISE } from '../../../core/noise.js'
+import { dark, lamp } from './night.js'
+
+export const nightHorizon = '#c08fb4' // where the cloud sea meets the sky, before the night's grade
 
 // The arch opens to the sky. Only the narrow slits have dark backs.
 function greatGate() {
@@ -68,7 +71,26 @@ function city(omitSouth = false) {
 		geometry.deleteAttribute('uv')
 		parts.push(geometry)
 	}
+	// Who lights them nobody has seen. Each has its own moment in the dusk, so they come on one by one.
+	const windows = []
+	let lit = 0
+	function lamplit(geometry) {
+		const flat = geometry.index ? geometry.toNonIndexed() : geometry
+		if (flat !== geometry) geometry.dispose()
+		const when = 0.42 + 0.5 * ((lit++ * 0.618) % 1)
+		const { count } = flat.attributes.position
+		flat.setAttribute('when', new THREE.Float32BufferAttribute(Array(count).fill(when), 1))
+		flat.deleteAttribute('uv')
+		flat.deleteAttribute('normal')
+		windows.push(flat)
+	}
 	const { vault, slits } = greatGate()
+	for (const [x, y, w, h] of [
+		[-22, 65, 1.4, 4],
+		[8, 77, 3, 10],
+		[25, 55, 1.1, 3],
+	])
+		lamplit(new THREE.PlaneGeometry(w, h).translate(x + w / 2 - 30, y + h / 2, -35.6))
 	paint(vault, '#252932', '#fff4d8', 0.18)
 	paint(slits, '#101722', '#101722', 0.024)
 	paint(sandstone(68, 0.8, 3).translate(-30, 64, -36), '#83796b', '#fff6db', 0.26)
@@ -101,11 +123,23 @@ function city(omitSouth = false) {
 			bevelEnabled: false,
 			curveSegments: 6,
 		})
+		const facing = Math.atan2(-x, -z) + 0.26
 		shape
 			.scale(width, 1, 1)
 			.translate(0, 0, -depth / 2)
-			.rotateY(Math.atan2(-x, -z) + 0.26)
+			.rotateY(facing)
 			.translate(x, 0, z)
+		for (const [across, up] of [
+			[-0.36, 0.42],
+			[0.2, 0.5],
+			[0.34, 0.28],
+		])
+			lamplit(
+				new THREE.PlaneGeometry(0.5, 1.3)
+					.translate(across * width, top * up, depth / 2 + 0.05)
+					.rotateY(facing)
+					.translate(x, 0, z),
+			)
 		paint(shape, '#665268', '#d69c79', 1)
 	}
 	tower(34, -83, 16, 29, false)
@@ -120,14 +154,16 @@ function city(omitSouth = false) {
 	}
 	tower(-85, 2, 16, 24, true)
 	const geometry = mergeGeometries(parts)
-	for (const part of parts) part.dispose()
-	return geometry
+	const lights = mergeGeometries(windows)
+	for (const part of [...parts, ...windows]) part.dispose()
+	return { city: geometry, lights }
 }
 
 export function addSkyline(root, { omitSouth = false } = {}) {
 	const mist = { value: new THREE.Color('#becdd8') }
+	const { city: towers, lights } = city(omitSouth)
 	const stone = new THREE.Mesh(
-		city(omitSouth),
+		towers,
 		new THREE.ShaderMaterial({
 			uniforms: { mist },
 			vertexShader: /* glsl */ `
@@ -156,7 +192,12 @@ export function addSkyline(root, { omitSouth = false } = {}) {
 	const sea = new THREE.Mesh(
 		new THREE.RingGeometry(0, 170, 64, 17).rotateX(-Math.PI / 2),
 		new THREE.ShaderMaterial({
-			uniforms: { mist, horizon: { value: new THREE.Color('#f7d2a6') } },
+			uniforms: {
+				mist,
+				dark,
+				horizon: { value: new THREE.Color('#f7d2a6') },
+				nightfall: { value: new THREE.Color(nightHorizon) },
+			},
 			vertexShader: /* glsl */ `
 				varying vec2 at;
 				void main() {
@@ -164,7 +205,8 @@ export function addSkyline(root, { omitSouth = false } = {}) {
 					gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
 				}`,
 			fragmentShader: /* glsl */ `${NOISE}
-				uniform vec3 mist, horizon;
+				uniform vec3 mist, horizon, nightfall;
+				uniform float dark;
 				varying vec2 at;
 				void main() {
 					vec2 p = at * vec2(.035, .066);
@@ -174,19 +216,38 @@ export function addSkyline(root, { omitSouth = false } = {}) {
 					cloud = mix(cloud, vec3(.98, .94, .87), smoothstep(.0, .15, light)*.55);
 					float d = distance(cameraPosition.xz, at);
 					cloud = mix(cloud, mist, smoothstep(26., 95., d));
-					gl_FragColor = vec4(mix(cloud, horizon, smoothstep(78., 128., d)), 1.);
+					gl_FragColor = vec4(mix(cloud, mix(horizon, nightfall, dark), smoothstep(78., 128., d)), 1.);
 				}`,
 		}),
 	)
+	const windows = new THREE.Mesh(
+		lights,
+		new THREE.ShaderMaterial({
+			uniforms: { dark, lamp },
+			vertexShader: /* glsl */ `
+				uniform float dark;
+				attribute float when;
+				void main() {
+					gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+					if (dark < when) gl_Position = vec4(2., 2., 2., 1.);
+				}`,
+			fragmentShader: /* glsl */ `
+				uniform float lamp;
+				void main() { gl_FragColor = vec4(vec3(1., .5, .13) * lamp, 1.); }`,
+			side: THREE.DoubleSide,
+		}),
+	)
+	windows.name = 'city-lights'
+	windows.visible = false
 	sea.position.y = -14
 	stone.name = 'ivory-gate-and-city'
 	sea.name = 'cloud-sea'
-	for (const mesh of [stone, sea]) {
+	for (const mesh of [stone, sea, windows]) {
 		mesh.layers.set(FORWARD_LAYER)
 		root.add(mesh)
 	}
 	const clear = () => {
-		for (const mesh of [stone, sea]) {
+		for (const mesh of [stone, sea, windows]) {
 			mesh.removeFromParent()
 			mesh.geometry.dispose()
 			mesh.material.dispose()
@@ -195,6 +256,7 @@ export function addSkyline(root, { omitSouth = false } = {}) {
 	clear.follow = (pos) => {
 		sea.position.x = pos.x
 		sea.position.z = pos.z
+		windows.visible = dark.value > 0
 	}
 	return clear
 }

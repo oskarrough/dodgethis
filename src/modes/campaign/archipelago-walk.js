@@ -41,6 +41,7 @@ import { statueRoom } from './courts/statue-room.js'
 import { sluiceCage } from './courts/upper-courts.js'
 import { createGnomonDial } from './courts/gnomon-hint.js'
 import { createMoonflowers } from './courts/moonflowers.js'
+import { createNight, lamp, moonlight } from './courts/night.js'
 import { createSlowSun } from './courts/slow-sun.js'
 import { places } from './courts/regions.js'
 import { clayPalette } from './courts/light.js'
@@ -125,6 +126,7 @@ function createArchipelagoPortals(app, scene, view, pairs, palette, earned) {
 			samples: 0,
 			layer: FORWARD_LAYER,
 			radius: PORTAL_RADIUS,
+			shine: lamp,
 			openTime: powered ? 0.25 : 0.6,
 			...(powered && { closeTime: 0.12 }),
 		})
@@ -353,6 +355,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// ?voyage puts you aboard at Water with the ferry ready to sail home, and ?voyage=2.55 holds the crossing
 	// at that second. &look=0,1.1 is the yaw and pitch you face with.
 	// &friends=5,6,10 are the levels you have won, in order, in any preview, and &inked dips the ball in your hand.
+	// &night has the sun go down as you arrive.
 	// Nothing of it is saved.
 	const aboard = params.has('voyage')
 	const held = Number(params.get('voyage')) || 0
@@ -399,6 +402,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const sounds = createSounds()
 	const altamesa = archipelago.islands.find((island) => island.name === 'altamesa')
 	const slowSun = createSlowSun(altamesa.print.pin, places.hollow)
+	const nightfall = createNight(slowSun)
 	const dial = createGnomonDial(places.gnomon, slowSun)
 	const dialStone = view.root
 		.getObjectByName(altamesa.name)
@@ -451,7 +455,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const mirrorEcho = createMirrorEcho(archipelago, view.root)
 	let mirrorPortalOpen = () => false
 
-	const palette = { ...clayPalette, glow: mesa.glow }
+	const palette = { ...clayPalette, glow: mesa.glow, grade: moonlight }
 	const regionMusic = createRegionMusic((scene) => app.audio.setMusicScene(scene))
 	let regionClock = 0
 
@@ -464,6 +468,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			play.dispose()
 			statue.dispose()
 			moonflowers.dispose()
+			nightfall.dispose()
 			for (const { figure } of starts) figure.dispose()
 			walk.removeFromParent()
 			portals.dispose()
@@ -1333,6 +1338,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (walking) stepWalk(dt)
 		view.setTime(elapsed, dt, walking ? sim.player : null)
 		if (active) slowSun.step(dt)
+		nightfall.step(active ? dt : 0)
 		hud.setEdit(Boolean(currentIsland()) && !flying && !closeEditor)
 		const { start: nearby, behind, hint } = nearbyChallenger()
 		if (challenging && !challenging.struck && nearby !== challenging.start) challenging = null
@@ -1899,6 +1905,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (friend) cleared.add(friend.island.name)
 		}
 	if (preview && params.has('inked')) view.inkBall?.soak()
+	if (preview && params.has('night')) for (let i = 0; i < 6; i++) slowSun.push()
 	const [ahead, above] = (params.get('look') ?? '-1.57,0.15').split(',').map(Number)
 	settle(aboard ? { ...waterBerth, yaw: ahead, pitch: above } : (memory?.at ?? spawn))
 	if (held && ferry.depart(sim.player)) ferry.step(held, sim.player)
@@ -2053,6 +2060,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		run.intents.cancel('local')
 		walk.visible = false
 		struck.length = 0
+		nightfall.challenge()
 		const towerStone = view.focus(island)
 		const eye = new THREE.Vector3()
 		const stopRound = run.use((scope) => {

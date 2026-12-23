@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { FORWARD_LAYER, glows } from '../../../core/stylepass.js'
+import { nightLamp } from './night.js'
 
 // Somebody is home. One of the three small windows high on the Aqueduct's ivory water tower
 // keeps a lamp burning, straight ahead of a new traveller in Potter's Yard.
@@ -45,7 +46,7 @@ function lamplight(time, high, low) {
 		shader.fragmentShader =
 			`uniform float time; uniform vec3 high; uniform vec3 low; varying vec2 vPane;\n${shader.fragmentShader}`.replace(
 				'#include <color_fragment>',
-				`diffuseColor.rgb = mix(low, high, smoothstep(0.1, 2.1, vPane.y));
+				`diffuseColor.rgb *= mix(low, high, smoothstep(0.1, 2.1, vPane.y));
 				float turn = floor(time / ${passing.every.toFixed(1)});
 				float when = fract(sin(turn * 91.7 + 4.2) * 437.5) * ${(passing.every - passing.lasts).toFixed(1)};
 				float walk = (time - turn * ${passing.every.toFixed(1)} - when) / ${passing.lasts.toFixed(1)};
@@ -99,6 +100,7 @@ export function addLitWindow(group, time) {
 	// The pane sits back in its reveal, so the stone still frames it from close by.
 	const inset = light.front - 0.4
 	const pane = add(arch(0.04), own(lamplight(time, '#ffa126', '#ffd45e')), inset)
+	pane.onBeforeRender = nightLamp(pane.material)
 	glows(pane, '#e8892a', {
 		material: own(lamplight(time, '#e27a18', '#ffb23c')),
 	})
