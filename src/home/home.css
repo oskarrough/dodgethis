@@ -397,8 +397,94 @@
 .front-start {
 	display: grid;
 	justify-items: start;
-	gap: 2vh;
+	align-items: center;
 	order: -1;
+	width: min(43vw, 590px);
+	grid-template-columns: minmax(0, 1fr);
+	--save-type: clamp(18px, min(2.2vw, 3.8vh), 34px);
+	font: 400 var(--save-type)/1.1 var(--body-font);
+}
+.save-page {
+	grid-area: 1 / 1;
+	display: grid;
+	justify-items: inherit;
+	align-content: center;
+	width: 100%;
+	gap: 0.55em;
+}
+.save-page h2 {
+	display: flex;
+	align-items: center;
+	gap: 0.23em;
+	font: 400 min(1.95em, 5vw)/1.05 var(--body-font);
+	letter-spacing: -0.035em;
+	margin: 0;
+}
+.save-page svg {
+	width: 1.06em;
+	height: 1.06em;
+	flex: none;
+}
+.save-page p {
+	margin: 0;
+	max-width: 22em;
+	font: 400 max(16px, 0.84em)/1.3 var(--body-font);
+	text-wrap: balance;
+}
+.save-name,
+.save-actions,
+.save-choices {
+	display: flex;
+	align-items: center;
+	gap: 0.36em;
+}
+.save-name {
+	font: 400 var(--save-type)/1.12 var(--body-font);
+	letter-spacing: normal;
+	color: var(--ui-paper);
+	margin-top: 0.5em;
+}
+.save-name small,
+.save-choices small {
+	color: #d3d5ce;
+	font: 400 0.78em/1.18 var(--body-font);
+}
+.save-actions {
+	gap: 1.25em;
+}
+.save-choices {
+	gap: 0.75em;
+	margin: 0.2em 0;
+}
+.front-home .save-page button:not(.front-play) {
+	font: inherit;
+}
+.front-home .save-page [data-save='pick'] {
+	display: grid;
+	justify-items: center;
+	gap: 0.16em;
+	width: min(4.1em, 12.5vw);
+	padding: 0.28em 0;
+	border-bottom: 0.08em solid transparent;
+}
+.front-home .save-page [data-save='pick'].selected {
+	border-color: currentColor;
+}
+.save-choices svg {
+	font-size: 1.7em;
+	margin-bottom: 0.06em;
+}
+.front-home .save-page [data-save='replace'] {
+	color: #ffab92;
+}
+.front-home .save-page [data-save='replace']:is(:hover, .selected) {
+	text-decoration: underline;
+	text-underline-offset: 0.15em;
+}
+@media (prefers-reduced-motion: reduce) {
+	.front-home .front-start .save-page button {
+		transition: none;
+	}
 }
 .front-home .front-chrome button {
 	pointer-events: auto;
@@ -470,6 +556,19 @@
 	}
 	.front-start {
 		justify-items: center;
+		align-items: end;
+		width: min(92vw, 440px);
+		text-align: center;
+		--save-type: clamp(18px, min(5.5vw, 3.2vh), 28px);
+	}
+	.save-page h2 {
+		font-size: min(1.85em, 10vw);
+	}
+	.front-home .save-page [data-save='pick'] {
+		width: 4.1em;
+	}
+	.save-name {
+		justify-content: center;
 	}
 	.front-home .front-chrome .front-play {
 		font-size: min(17vw, 9vh);
@@ -482,7 +581,19 @@
 		padding-bottom: 8vh;
 	}
 	.front-start {
-		gap: 0;
+		width: min(46vw, 440px);
+	}
+	.save-page h2 {
+		font-size: min(1.8em, 5.3vw);
+	}
+	.save-page {
+		gap: 0.3em;
+	}
+	.save-choices {
+		margin: 0;
+	}
+	.save-choices svg {
+		font-size: 1.3em;
 	}
 }
 /* The other games keep their map prints and lobby transition. */
@@ -504,7 +615,7 @@
 .front-group {
 	display: contents;
 }
-.moba-front[aria-busy='true'] [data-destination] {
+.moba-front[aria-busy='true'] :is([data-destination], [data-save]) {
 	cursor: progress;
 }
 /* A map card: the illustration in an ink frame, the name on a band that floods ink when

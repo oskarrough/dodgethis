@@ -6,13 +6,12 @@ import { tuneUnitResolver } from '../modes/moba/front/tune-units.js'
 import { playUse } from '../modes/moba/front/sounds.js'
 import { applyTiles } from './tiles.js'
 import { tileControls } from './controls.js'
+import { gameMenu } from './saved-games.js'
 import { SECTIONS, addStyle } from '../../studio/nav.js'
 import './home.css'
 
 function homeHtml() {
-	return `<div class="front-start front-modes">
-		<button class="front-play" data-destination="world">Play</button>
-	</div>
+	return `<div class="front-start front-modes" aria-live="polite"></div>
 	<div class="front-aside">
 		<button class="front-other" data-switch>Other games</button>
 		<div class="front-studio-wrap">
@@ -260,6 +259,12 @@ export function homeMenu(
 				music = nav.el.querySelector('.music-toggle')
 				el.append(music)
 			} else music = createMusicToggle(el)
+			const games = others
+				? null
+				: gameMenu(chrome.querySelector('.front-start'), () => {
+						buttons.splice(0, buttons.length, ...chrome.querySelectorAll('button:not([inert] *)'))
+						controls.reset()
+					})
 			const buttons = [...chrome.querySelectorAll('button')]
 			// Studio opens a paper list of its six sections. Each is a plain link, so the tools load
 			// as their own pages and Units opens as a fresh boot, with no game fetched to show it.
@@ -439,15 +444,23 @@ export function homeMenu(
 				}
 			}
 			async function activate(index) {
-				if (leaving) return
+				if (leaving) {
+					// Keep can still withdraw a replacement while the World loads.
+					if (buttons[index].dataset.save === 'back') games.back()
+					return
+				}
 				if (buttons[index].hasAttribute('data-switch')) return switchPage()
 				if (buttons[index] === studioButton) {
 					if (chooserOpen()) closeChooser(true)
 					else openChooser()
 					return
 				}
-				const { mode, destination, map: mapId } = buttons[index].dataset
-				count('home.pick', { mode: destination ?? mode })
+				const data = buttons[index].dataset
+				const beforeStart = data.save && games.pick(data)
+				if (data.save && !beforeStart) return
+				const { mode, map: mapId } = data
+				const destination = beforeStart ? 'world' : data.destination
+				count('home.pick', { mode: destination?.split('&')[0] ?? mode })
 				leaving = true
 				el.ariaBusy = 'true'
 				try {
@@ -457,7 +470,7 @@ export function homeMenu(
 						for (const [key, value] of new URLSearchParams(destination))
 							url.searchParams.set(key, value)
 						playUse(app.audio, 'splash.enter')
-						await openDestination(url, run.signal)
+						await openDestination(url, run.signal, beforeStart)
 					} else if (mode === 'moba') {
 						backdrop ??= catalog.createBackdrop()
 						activeBackdrop = backdrop
@@ -590,7 +603,11 @@ export function homeMenu(
 					}
 				},
 				activate,
-				back: others ? switchPage : deny,
+				back: others
+					? switchPage
+					: () => {
+							if (!games.back() && !leaving) deny()
+						},
 				device: setDevice,
 			})
 			// Start on Play, or on the chosen map when returning from the lobby.
@@ -610,6 +627,7 @@ export function homeMenu(
 							return
 						}
 					}
+					if (event.repeat && ['Enter', 'Space'].includes(event.code)) event.preventDefault()
 					if (!options.heldKeys?.includes(event.code)) controls.key(event)
 				},
 				{ signal: run.signal },

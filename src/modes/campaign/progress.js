@@ -1,5 +1,6 @@
 import { count, telemetryOn } from '../../core/telemetry.js'
 import levels from './levels.json'
+import { savedGames } from './saved-games.js'
 
 export const heltborgLevel = levels.length + 1
 
@@ -32,18 +33,12 @@ export function rememberLevel(level) {
 	}
 }
 
-const worldKey = 'dodgethis.tempo.world'
-let world
-
-export function worldMemory() {
-	// Wait for an ordinary walk. A preview never consults the World bookmark.
-	if (world === undefined) {
-		try {
-			world = JSON.parse(localStorage.getItem(worldKey))
-		} catch {
-			world = null
-		}
-	}
+// Open once per walk, never in a preview. Both the tally and the rescued bell
+// belong to this particular game, not to the browser or a previous walk.
+export function worldMemory(onFailure) {
+	let shelf = savedGames()
+	if (!shelf) onFailure('blocked')
+	const world = shelf?.games[shelf.current]
 	const { x, y, z, yaw, pitch } = world?.at ?? {}
 	const valid = [x, y, z, yaw, pitch].every(Number.isFinite) && Math.abs(pitch) <= Math.PI / 2
 	const cleared = new Set(Array.isArray(world?.cleared) ? world.cleared : [])
@@ -51,6 +46,16 @@ export function worldMemory() {
 	const played = valid || cleared.size > 0
 	const earned = (flag) => (typeof flag === 'boolean' ? flag : played)
 	return {
+		remember(changes) {
+			if (!shelf) return false
+			const failure = shelf.remember(changes)
+			if (!failure) return true
+			shelf = null
+			onFailure(failure)
+			return false
+		},
+		journey: world?.journey,
+		reunited: world?.reunited === true,
 		at: valid ? { x, y, z, yaw: yaw % (Math.PI * 2), pitch } : null,
 		cleared,
 		bell: world?.bell === true,
@@ -67,54 +72,10 @@ export function worldMemory() {
 	}
 }
 
-export function rememberWorld(
-	at,
-	cleared,
-	bell,
-	water = false,
-	glass = false,
-	kiln = false,
-	softClay,
-	{ roofPortal = false, porchPortal = false } = {},
-) {
-	world = {
-		at,
-		cleared: [...cleared],
-		bell,
-		water,
-		glass,
-		kiln,
-		softClay,
-		roofPortal,
-		porchPortal,
-	}
-	try {
-		localStorage.setItem(worldKey, JSON.stringify(world))
-	} catch {
-		// Home can still return to the walk in this tab.
-	}
-}
-
 // How far a World save has come, each step told to Sentry once: entering the walk, starting
 // a first Challenge, winning one, then starting a Challenge on a different island.
 // Saves that had walked or cleared anything before this record existed are `legacy` and stay silent.
-const journeyKey = 'dodgethis.tempo.journey'
 const cohortShape = /^\d{4}-W\d{2}$/
-let journey // read on the first step, so previews never look at it
-
-function readJourney() {
-	try {
-		const saved = localStorage.getItem(journeyKey)
-		if (saved === null) return null
-		const record = JSON.parse(saved)
-		if (record?.constructor !== Object) return { legacy: true }
-		if (!record.legacy && !cohortShape.test(record.cohort)) return { legacy: true }
-		return record
-	} catch {
-		// Without storage every visit would look new, so nothing is sent.
-		return { legacy: true }
-	}
-}
 
 // ISO week of the first entry, like 2026-W52.
 function isoWeek(date) {
@@ -124,30 +85,20 @@ function isoWeek(date) {
 	return `${day.getUTCFullYear()}-W${String(week).padStart(2, '0')}`
 }
 
-function keepJourney() {
-	try {
-		localStorage.setItem(journeyKey, JSON.stringify(journey))
-		return true
-	} catch {
-		return false
-	}
-}
-
 // The step is written down before it is sent, so a reload never counts it twice.
-function tellJourney(step) {
-	if (keepJourney()) count('world.progress', { step, cohort: journey.cohort })
-}
-
-// Called with the island's name for `started` and `won`. Previews never call this.
-export function worldJourney(step, island) {
+export function worldJourney(memory, step, island) {
 	if (!telemetryOn) return
-	if (journey === undefined) journey = readJourney()
-	if (!journey) {
-		const { at, cleared } = worldMemory()
-		journey = at || cleared.size > 0 ? { legacy: true } : { cohort: isoWeek(new Date()) }
-		keepJourney()
+	if (!memory.journey) {
+		memory.journey =
+			memory.at || memory.cleared.size ? { legacy: true } : { cohort: isoWeek(new Date()) }
+		if (memory.journey.legacy) memory.remember({ journey: memory.journey })
 	}
-	if (journey.legacy) return
+	const { journey } = memory
+	if (journey.legacy || !cohortShape.test(journey.cohort)) return
+	function tellJourney(event) {
+		if (memory.remember({ journey }))
+			count('world.progress', { step: event, cohort: journey.cohort })
+	}
 	if (step === 'entered' && !journey.entered) {
 		journey.entered = true
 		tellJourney('entered')

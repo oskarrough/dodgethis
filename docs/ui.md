@@ -15,7 +15,7 @@ Home and the campaign set the example for every screen in DodgeThis. See [Look](
 
 ## What a screen says
 
-Give the player one primary action. On [Home](../src/home/index.js), one Play starts the game in the World, and it has focus when you arrive. Levels are reached from inside the World, never from a row of numbers.
+Give the player one primary action. On [Home](../src/home/index.js), Play opens the World and has focus when you arrive. Once you have a saved game, Continue takes its place, with the sign and name of your game underneath. Levels are reached from inside the World, never from a row of numbers.
 
 Make the same choice easy by touch, pointer, keyboard and pad. Give each control a visible focus mark and a generous hit area that stops short of its neighbour.
 

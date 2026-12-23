@@ -18,7 +18,7 @@ import { pufferFigure } from './creatures/puffer-figure.js'
 import { snapperFigure } from './creatures/snapper-figure.js'
 import { snapperPose } from './creatures/snapper.js'
 import { levelEncounter } from './level.js'
-import { challengeRound, rememberWorld, worldJourney, worldMemory } from './progress.js'
+import { challengeRound, worldJourney, worldMemory } from './progress.js'
 import { littleBell } from './creatures/little-bell.js'
 import { stoneFollower } from './creatures/stone-follower.js'
 import { roscaFigure } from './creatures/rosca.js'
@@ -347,15 +347,25 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const fromStudio = params.get('from') === 'studio'
 	const trial = worldTrials.get(params.get('trial'))
 	const preview =
-		trial || fromStudio || ['editor', 'start', 'at', 'voyage'].some((key) => params.has(key))
+		trial ||
+		fromStudio ||
+		['editor', 'start', 'at', 'voyage', 'guest'].some((key) => params.has(key))
 	// ?voyage puts you aboard at Water with the ferry ready to sail home, and ?voyage=2.55 holds the crossing
 	// at that second. &look=0,1.1 is the yaw and pitch you face with.
 	// &friends=5,6,10 are the levels you have won, in order, in any preview, and &inked dips the ball in your hand.
 	// Nothing of it is saved.
 	const aboard = params.has('voyage')
 	const held = Number(params.get('voyage')) || 0
-	const memory = preview ? null : worldMemory()
-	if (memory) worldJourney('entered')
+	const memory = preview
+		? null
+		: worldMemory((failure) => {
+				showStartNote(
+					failure === 'changed'
+						? 'Another tab changed this game. This walk won’t be saved.'
+						: 'This browser can’t save this walk.',
+				)
+			})
+	if (memory) worldJourney(memory, 'entered')
 	const cleared = memory?.cleared ?? new Set()
 	let bellOpened = memory?.bell ?? false
 	let glassLatched = memory?.glass ?? false // the East Glass bell stands rung
@@ -401,15 +411,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const toll = bellCall(aqueductOffset)
 	const bell = littleBell(walk, archipelago, run.signal)
 	// The smaller bell caged on the Sluice's lookout, and whether an ordinary walk has freed it.
-	const rescueKey = 'dodgethis.tempo.sluice-bells'
-	const rescued = () => {
-		try {
-			return !preview && localStorage.getItem(rescueKey) === 'freed'
-		} catch {
-			return false
-		}
-	}
-	let reunited = rescued()
+	let reunited = memory?.reunited ?? false
 	const ferry = createFerry(
 		view.root,
 		architecture,
@@ -784,16 +786,17 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 	function saveProgress() {
 		if (!memory || flying || closeEditor) return
-		rememberWorld(
-			{ ...lastSafe, yaw, pitch },
-			cleared,
-			bellOpened,
-			waterOpen,
-			glassLatched,
-			kilnOpen,
-			pot?.memory(),
-			earned,
-		)
+		memory.remember({
+			at: { ...lastSafe, yaw, pitch },
+			cleared: [...cleared],
+			bell: bellOpened,
+			water: waterOpen,
+			glass: glassLatched,
+			kiln: kilnOpen,
+			softClay: pot?.memory(),
+			reunited,
+			...earned,
+		})
 	}
 
 	function restart() {
@@ -1506,12 +1509,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		captive(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		if (sim.deviceState().plates[cagePlate] && captive.release()) {
 			reunited = true
-			if (!preview)
-				try {
-					localStorage.setItem(rescueKey, 'freed')
-				} catch {
-					// It stays freed for this walk.
-				}
+			memory?.remember({ reunited })
 		}
 		statue.step(
 			active && !flying && !closeEditor ? dt : 0,
@@ -1905,23 +1903,50 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// Open on the score of the place you start in (the synth lobby only where no region has one).
 	if (!regionMusic.sync(nearestIsland(archipelago, sim.player))) app.audio.setMusicScene('lobby')
 
+	function showStartNote(text) {
+		const note = document.createElement('p')
+		note.className = 'start-note'
+		note.setAttribute('role', 'status')
+		note.textContent = text
+		note.style.cssText =
+			'position:fixed;top:54px;left:50%;transform:translateX(-50%);z-index:50;margin:0;padding:8px 14px;background:#16233a;color:#fbf0d9;border-radius:6px;font:16px var(--body-font);pointer-events:none'
+		document.body.append(note)
+		// Losing focus can itself trigger the first failed save. Give the player
+		// twelve seconds to read the warning, not twelve seconds away from the tab.
+		const watch = new AbortController()
+		const { signal } = watch
+		let left = 12000,
+			since,
+			timer
+		function dismiss() {
+			clearTimeout(timer)
+			watch.abort()
+			note.remove()
+		}
+		function sync() {
+			const now = performance.now()
+			if (timer !== undefined) {
+				left -= now - since
+				clearTimeout(timer)
+				timer = undefined
+			}
+			note.hidden = document.hidden || !document.hasFocus()
+			if (note.hidden) return
+			since = now
+			timer = setTimeout(dismiss, left)
+		}
+		run.signal.addEventListener('abort', dismiss, { once: true, signal })
+		window.addEventListener('focus', sync, { signal })
+		window.addEventListener('blur', sync, { signal })
+		document.addEventListener('visibilitychange', sync, { signal })
+		sync()
+	}
 	// ?start=4 stands at level 4's authored start, facing as its fight does, from where you walk to its creature.
 	// The same landing as the walk's decides the footing; a start that is not clear is said so.
 	const wanted = params.get('start')
 	if (wanted !== null) {
 		const level = /^\d+$/.test(wanted) ? Number(wanted) : 0
 		const found = starts.find((s) => s.island.level === level)
-		const showStartNote = (text) => {
-			const note = document.createElement('p')
-			note.className = 'start-note'
-			note.setAttribute('role', 'status')
-			note.textContent = text
-			note.style.cssText =
-				'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:50;margin:0;padding:8px 14px;background:#16233a;color:#fbf0d9;border-radius:6px;font:16px sans-serif;pointer-events:none'
-			document.body.append(note)
-			run.signal.addEventListener('abort', () => note.remove(), { once: true })
-			setTimeout(() => note.remove(), 12000)
-		}
 		if (!found) showStartNote(`No start "${wanted}" in the World; standing at the usual place.`)
 		else {
 			const { start } = found
@@ -2000,7 +2025,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function startIslandRound(start) {
 		// The last frame of the greeting opens every retry.
 		const { island, stone, encounter } = start
-		if (memory) worldJourney('started', island.name)
+		if (memory) worldJourney(memory, 'started', island.name)
 		// A round ends won or lost the moment it is decided; leaving before then abandons it.
 		let ended = false
 		const tally = (outcome) => {
@@ -2065,7 +2090,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 							if (next && !cleared.has(island.name) && !cleared.has(next.island.name))
 								beckon = { yard: start, start: next, age: 0, seen: null }
 							cleared.add(island.name)
-							if (memory) worldJourney('won', island.name)
+							if (memory) worldJourney(memory, 'won', island.name)
 							if (island.level === 6) bell.goHome() // it heard the fight, and runs for its nook
 							settle({ ...spot, yaw: p.yaw, pitch: p.pitch })
 						} else {

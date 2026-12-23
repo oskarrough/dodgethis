@@ -5,7 +5,7 @@ function createControls({ focus, activate, back, device, count, initialBackHeld 
 	let index = 0
 	let backHeld = initialBackHeld
 	const move = (delta) => {
-		index = (index + delta + count) % count
+		index = (index + delta + count()) % count()
 		focus(index)
 	}
 	return {
@@ -62,7 +62,7 @@ export function tileControls(
 ) {
 	let focused = -1
 	const controls = createControls({
-		count: buttons.length,
+		count: () => buttons.length,
 		initialBackHeld: !!app.input.pad()?.buttons[1],
 		focus(index) {
 			focus?.(index)
@@ -78,22 +78,34 @@ export function tileControls(
 	})
 	let pointerMoved = false
 	window.addEventListener('pointermove', () => (pointerMoved = true), { signal: run.signal })
-	buttons.forEach((button, index) => {
-		button.onpointerenter = () => {
-			if (!pointerMoved) return
-			device('mouse')
-			controls.point(index)
-		}
-		button.onpointermove = () => {
-			device('mouse')
-			controls.point(index)
-		}
-		button.onfocus = () => controls.point(index)
-		button.onclick = (event) => {
-			device(event.pointerType === 'touch' ? 'touch' : 'mouse')
-			controls.point(index)
-			activate(index)
-		}
-	})
-	return controls
+	function bind() {
+		pointerMoved = false
+		buttons.forEach((button, index) => {
+			button.onpointerenter = () => {
+				if (!pointerMoved || button.dataset.save === 'replace') return
+				device('mouse')
+				controls.point(index)
+			}
+			button.onpointermove = () => {
+				if (button.dataset.save === 'replace') return
+				device('mouse')
+				controls.point(index)
+			}
+			button.onfocus = () => controls.point(index)
+			button.onclick = (event) => {
+				if (button.dataset.save === 'replace' && event.detail > 1) return
+				device(event.pointerType === 'touch' ? 'touch' : 'mouse')
+				controls.point(index)
+				activate(index)
+			}
+		})
+	}
+	bind()
+	return {
+		...controls,
+		reset() {
+			bind()
+			controls.point(0)
+		},
+	}
 }

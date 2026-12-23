@@ -179,11 +179,13 @@ try {
 	function destination(url) {
 		return url.searchParams.has('studio') ? 'studio' : 'campaign'
 	}
-	async function openDestination(url, menuSignal) {
+	async function openDestination(url, menuSignal, beforeStart) {
 		const token = ++navToken
 		const mode = destination(url)
 		await ensureMode(mode)
-		if (token !== navToken || menuSignal?.aborted || app.modes.active === mode) return
+		const current = () => token === navToken && !menuSignal?.aborted && app.modes.active !== mode
+		if (beforeStart && !(await beforeStart(current))) return
+		if (!current()) return
 		// Each screen reads its options from the link at startup.
 		if (menuSignal) history.pushState({ fromSplash: true }, '', url)
 		app.modes.start(mode)
