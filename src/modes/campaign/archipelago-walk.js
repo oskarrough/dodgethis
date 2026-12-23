@@ -20,6 +20,7 @@ import { snapperPose } from './creatures/snapper.js'
 import { levelEncounter } from './level.js'
 import { challengeRound, worldJourney, worldMemory } from './progress.js'
 import { espiraAsleep } from './creatures/espira.js'
+import { scarfSnake } from './creatures/scarf-snake.js'
 import { littleBell } from './creatures/little-bell.js'
 import { stoneFollower } from './creatures/stone-follower.js'
 import { roscaFigure } from './creatures/rosca.js'
@@ -614,6 +615,25 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const waterLever = authored.levers.findIndex((d) => d.to?.includes(waterGate))
 	const waterDoor = authored.doors.findIndex((d) => d.id === waterGate)
 	const cagePlate = authored.plates.findIndex((d) => d.to?.includes(sluiceCage.id))
+	// The secrets a save remembers, for the scarf to scent. The porch lies behind the bell's door.
+	const cage = authored.doors.find((d) => d.id === sluiceCage.id)
+	const raised = ({ x, y = 0, z }, up) => ({ x, y: y + up, z })
+	const scarf = scarfSnake(
+		play.hand,
+		run.signal,
+		[
+			bellTarget >= 0 && { at: raised(authored.targets[bellTarget], 1), found: () => bellOpened },
+			crackedKiln && { at: raised(crackedKiln.door, 1.2), found: () => kilnOpen },
+			cage && { at: raised(cage, 0.6), found: () => reunited },
+			...archipelago.portals
+				.filter((pair) => pair.earned)
+				.map(({ earned: spot }) => ({
+					at: raised(spot, 1),
+					found: () => earned[spot.flag],
+					after: spot.flag === 'porchPortal' ? () => bellOpened : null,
+				})),
+		].filter(Boolean),
+	)
 	// The walk forgets its facts every frame. Keep the last few knocks on stone and catches, long enough
 	// to draw them fading. The creatures' own solids are left out: a chalk ring there would read as a hit.
 	const struck = []
@@ -1528,6 +1548,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				slice.dropAge = challenging.nod
 			}
 			play.stepLiveHand(slice, camera, dt, rightHeld)
+			scarf(
+				walking ? dt : 0,
+				sim,
+				camera,
+				app.camera.view.aspect,
+				!!challenging || rightHeld || ferry.sailing || swoop.active,
+			)
 		}
 		if (active) water(camera)
 		if (active && !flying && !closeEditor) toll(camera, dt, !!sim.deviceState().targets[bellTarget])
