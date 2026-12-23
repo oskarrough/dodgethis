@@ -376,8 +376,34 @@ const drune = {
 	},
 }
 
+// Agent checkouts outlive their threads, and so did their dev servers, until the machine ran out of memory.
+// One quits after two hours without a request or an open connection; `bun run dev:agent` starts it again.
+// The shared checkout, where .git is a folder and not a worktree's file, keeps its server.
+const idleQuit = {
+	name: 'idle-quit',
+	apply: 'serve',
+	configureServer(server) {
+		if (!process.env.DEV_AGENT || !statSync('.git', { throwIfNoEntry: false })?.isFile()) return
+		const limit = 2 * 60 * 60 * 1000
+		let last = Date.now()
+		server.middlewares.use((req, res, next) => {
+			last = Date.now()
+			next()
+		})
+		setInterval(() => {
+			server.httpServer?.getConnections((error, open) => {
+				if (error || open) last = Date.now()
+				else if (Date.now() - last > limit) {
+					console.log('idle-quit: two hours without a visitor, stopping')
+					process.exit(0)
+				}
+			})
+		}, 60 * 1000).unref()
+	},
+}
+
 export default defineConfig({
-	plugins: [wasm(), folderSlash, soundKeep, soundCandidates, pages, drune],
+	plugins: [idleQuit, wasm(), folderSlash, soundKeep, soundCandidates, pages, drune],
 	// The build's id, its time: online rooms only seat guests from the same build (online/net.js `BUILD`).
 	define: {
 		__BUILD__: String(Date.now()),
