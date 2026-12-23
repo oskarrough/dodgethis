@@ -311,6 +311,8 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 			if (p.y > lastSafe.y - 0.6 && p.y > fallY) return null
 			if (p.y > fallY && !nothingBelow(p, move, yaw)) return null
 			edge = { x: p.x, y: Math.max(p.y, lastSafe.y), z: p.z }
+			// The snake takes her stair with her at night, and a haven on it is no ground any more.
+			if (haven && !level(haven.x, haven.y, haven.z)) haven = null
 			const near = haven && Math.hypot(haven.x - lastSafe.x, haven.z - lastSafe.z) < 8
 			const at = (near && haven) || middleOf(lastSafe) || haven || lastSafe
 			return { ...at, yaw: inland(at), pitch: 0 }
