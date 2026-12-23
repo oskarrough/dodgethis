@@ -1258,7 +1258,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			mirrorEcho.afterSim(sim, sub, mirrorPortalOpen())
 			if (flung) feelThrow()
 			view.watchCrown(sim.balls, elapsed)
-			ferry.skim(sim.balls, sub, p, sim.t)
+			ferry.skim(sim, sub)
 			dial.hold(sim, Math.hypot(input.move.x, input.move.z) > 0.01 || input.jump || input.dash)
 			if (p.grounded) stairOffset = THREE.MathUtils.clamp(stairOffset + foot - p.y, -0.4, 0.4)
 			left -= sub

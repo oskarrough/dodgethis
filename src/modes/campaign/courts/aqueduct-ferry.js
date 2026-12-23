@@ -4,6 +4,8 @@ import { blip, noise, worldLoop } from '../../../core/audio.js'
 import { earshot } from './aqueduct-earshot.js'
 import T from '../tune.js'
 import { createBarquero } from '../creatures/barquero.js'
+import { lookingAt } from '../creatures/resting-puffer.js'
+import { still, throwOf, yourBall } from '../creatures/your-throw.js'
 import { clayWorld, seatKerbs } from './architecture.js'
 import { clayGeometry, pigment } from './architecture-view.js'
 import { aqueductFlow } from './aqueduct-water.js'
@@ -323,6 +325,10 @@ export function createFerry(root, architecture, signal, progress, at) {
 	let voyage = null
 	let berth = home
 	let homecoming = false
+	// The boat where you last saw it, which is where you aimed, and how fast it has gone since.
+	const seen = { x: 0, z: 0 }
+	const drift = { x: 0, z: 0 }
+	let thrown = null
 	function moor(x) {
 		const y = level === 1 ? quay : Math.max(bed + 0.61, pool.height + draught)
 		const z = lane + bend(x)
@@ -344,6 +350,7 @@ export function createFerry(root, architecture, signal, progress, at) {
 	function reset(point) {
 		voyage = null
 		homecoming = false
+		barquero.calm()
 		berth = level === 1 && point && Math.hypot(point.x - water, point.z - lane) < 14 ? water : home
 		fill()
 		moor(berth)
@@ -377,8 +384,29 @@ export function createFerry(root, architecture, signal, progress, at) {
 			return voyage?.to === home ? voyage.age : null
 		},
 		quiet: () => rush(),
-		skim(balls, dt, p, t) {
+		// Your ball on the current, and at the ferryman.
+		skim({ balls, facts, player: p, t }, dt) {
 			if (level === 1) skips.touch(balls, dt, p, t)
+			const ball = yourBall(balls)
+			if (!ball || ball.bounced) return
+			if (!still(thrown, ball)) thrown = { ...throwOf(ball), ...seen }
+			// A throw from the deck is judged by the boat you aimed from. It is too short for the eye to tell.
+			const own = voyage && t - ball.releasedAt < 0.12
+			const shift = own ? { x: deck.x - thrown.x, z: deck.z - thrown.z } : { x: 0, z: 0 }
+			const { x, y, z } = barquero.root.position
+			const at = { x: deck.x + x, y: deck.height + y, z: deck.z + z }
+			if (!barquero.touch(ball, dt, at, shift, drift, !!voyage)) return
+			ball.turnedAt = t
+			facts.push({
+				kind: 'bounce',
+				t,
+				ball: ball.id,
+				x: ball.x,
+				y: ball.y,
+				z: ball.z,
+				hard: true,
+				speed: 5,
+			})
 		},
 		// True once, on the step Barquero whistles for the Aqueduct quay.
 		hailed() {
@@ -398,7 +426,15 @@ export function createFerry(root, architecture, signal, progress, at) {
 		step(dt, p) {
 			time.value += dt
 			skips.draw(dt)
-			barquero.update(dt, level, level === 1, !!voyage)
+			seen.x = deck.x
+			seen.z = deck.z
+			drift.x = drift.z = 0
+			const you = {
+				x: p.x - deck.x - barquero.root.position.x,
+				z: p.z - deck.z - barquero.root.position.z,
+			}
+			const eyed = p.held !== null && lookingAt(p, -you.x, -you.z, { reach: 9, cone: 0.3 })
+			barquero.update(dt, level, level === 1, !!voyage, you, eyed)
 			const distance = Math.hypot(p.x - home, p.z - lane)
 			const there = Math.hypot(p.x - water, p.z - lane)
 			// Save the sight of the rising water until the walker is back at the quay.
@@ -440,6 +476,10 @@ export function createFerry(root, architecture, signal, progress, at) {
 			voyage.age += dt
 			const k = THREE.MathUtils.smoothstep(voyage.age, 0, T.ferry.voyage)
 			moor(THREE.MathUtils.lerp(berth, voyage.to, k))
+			if (dt > 0) {
+				drift.x = (deck.x - seen.x) / dt
+				drift.z = (deck.z - seen.z) / dt
+			}
 			const nearEnd = 1 - THREE.MathUtils.smoothstep(k, 0, 0.48)
 			p.x = deck.x + voyage.offset * nearEnd
 			p.z = deck.z + voyage.side * nearEnd

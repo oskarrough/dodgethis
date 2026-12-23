@@ -26,6 +26,7 @@ import {
 	studioPreen,
 	studioVisits,
 } from '../modes/campaign/creatures/vain-heron.js'
+import { createBarquero } from '../modes/campaign/creatures/barquero.js'
 import { copycatFigure, standing } from '../modes/campaign/creatures/copycat-figure.js'
 import { adorePose, kerbPose } from '../modes/campaign/creatures/copycat-poses.js'
 import { bridge } from '../modes/campaign/creatures/copycat-mind.js'
@@ -321,6 +322,46 @@ function restingPuffer() {
 					played[action] ??= playBreath(breathClips.find(({ id }) => id === action))
 					const pose = played[action](t)
 					drawBreath(figure, { ...pose, yaw: pose.yaw ?? 0 }, home)
+				},
+				dispose: () => figure.dispose(),
+			}
+		},
+	}
+}
+
+// The ferryman and his hat, as you see him from the middle of the boat. `throws` are when your ball
+// arrives, and `eyed` when you stand with it in your hand and look at him.
+const hatClips = {
+	caught: { throws: [lead], eyed: [Infinity, 0] },
+	ready: { throws: [lead, 4.6], eyed: [3.6, 4.6] },
+	blind: { throws: [lead], eyed: [Infinity, 0], sailing: true },
+}
+
+function ferryman() {
+	return {
+		id: 'ferryman',
+		name: 'Ferryman',
+		group: 'campaign',
+		facing: Math.PI,
+		actions: [
+			clip('caught', 'Loses his hat', 3.6, [{ t: lead, kind: 'knock' }]),
+			clip('ready', 'Holds on to it', 6.8, [{ t: 4.6, kind: 'knock' }]),
+			clip('blind', 'Poles on blind', 3.4, [{ t: lead, kind: 'knock' }]),
+		],
+		build(holder) {
+			const figure = createBarquero()
+			holder.add(figure.root)
+			const you = { x: -0.5, z: -0.96 }
+			return {
+				// He remembers, so every moment is played from the start.
+				draw(t, action) {
+					const { throws, eyed, sailing = false } = hatClips[action]
+					figure.rewind()
+					for (let i = 0; i <= Math.floor(t * 60 + 1e-6); i++) {
+						const now = i / 60
+						if (throws.some((at) => Math.round(at * 60) === i)) figure.knock(sailing)
+						figure.update(i ? 1 / 60 : 0, 1, true, sailing, you, now > eyed[0] && now < eyed[1])
+					}
 				},
 				dispose: () => figure.dispose(),
 			}
@@ -756,6 +797,7 @@ export const subjects = [
 	restingPuffer(),
 	snapper(),
 	heron(),
+	ferryman(),
 	copycat(),
 	copycatBridge(),
 	traveller(),

@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
+import { barqueroHat } from './barquero-hat.js'
+import { clamp, wrap } from './motion.js'
 
 const { smoothstep: ease, damp } = THREE.MathUtils
 const pulse = (t, start, peak, end) => ease(t, start, peak) - ease(t, peak, end)
@@ -59,6 +61,8 @@ export function createBarquero() {
 		face,
 	)
 	hat.position.y = 0.1
+	hat.rotation.order = 'XZY'
+	const wits = barqueroHat()
 	const pole = part(new THREE.BoxGeometry(0.06, 1.9, 0.06).translate(0, 0.95, 0), 'driftwood')
 	const up = new THREE.Vector3(0, 1, 0)
 	const reach = new THREE.Vector3()
@@ -82,14 +86,31 @@ export function createBarquero() {
 	let waiting = 0
 	let rowing = 0
 	let hailing = Infinity
-	function update(dt, fill, afloat, sailing) {
-		time += dt
-		waiting = afloat ? waiting + dt : 0
+	// `you` is where you stand from the middle of him, and `eyed` whether you have him and your ball in mind.
+	function update(dt, fill, afloat, sailing, you = null, eyed = false) {
+		wits.step(dt, sailing, eyed)
+		const {
+			busy,
+			lift: air,
+			pitch,
+			roll,
+			look,
+			wide,
+			smug,
+			chin,
+			dip: knees,
+			hand,
+			you: turn,
+		} = wits.pose
+		const idle = 1 - busy
+		time += dt * idle
+		waiting = afloat ? waiting + dt * idle : 0
 		rowing = damp(rowing, sailing ? 1 : 0, 7, dt)
 		hailing += dt
 		// Two knocks, then an ear to the pole as if he expected an answer.
 		const beat = time % 4.2
-		const dry = 1 - ease(fill, 0, 0.33)
+		const parched = 1 - ease(fill, 0, 0.33)
+		const dry = parched * idle
 		const knock = dry * (pulse(beat, 0, 0.38, 0.48) + 0.65 * pulse(beat, 0.54, 0.76, 0.85))
 		const listen = dry * pulse(beat, 0.87, 1.42, 3.2)
 		const stroke = Math.sin(time * 3.7) * rowing
@@ -99,24 +120,34 @@ export function createBarquero() {
 		const t = waiting % 6.4
 		// A hail lifts the same welcoming hand mid-stroke, once, as he whistles.
 		const hail = pulse(hailing, 0, 0.3, 1.5)
-		const welcome = Math.max((1 - rowing) * (ease(t, 0, 0.4) - ease(t, 1.8, 2.38)), hail)
+		const welcome = Math.max(idle * (1 - rowing) * (ease(t, 0, 0.4) - ease(t, 1.8, 2.38)), hail)
 		const beckon =
 			welcome * (pulse(t, 0.4, 0.66, 0.99) + pulse(t, 1, 1.27, 1.71)) +
 			hail * pulse(hailing, 0.35, 0.6, 0.95)
-		const peek = (1 - rowing) * pulse(t, 4.25, 4.56, 5.55)
-		coat.scale.y = 0.86 + 0.14 * lift + 0.04 * knock - 0.055 * listen + 0.013 * Math.sin(time * 2.6)
+		const peek = idle * (1 - rowing) * pulse(t, 4.25, 4.56, 5.55)
+		coat.scale.y =
+			0.86 + 0.14 * lift + 0.04 * knock - 0.055 * listen + 0.013 * Math.sin(time * 2.6) - knees
 		face.position.set(0.076 * listen, 0.74 * coat.scale.y + 0.075, -0.025)
+		const ahead = -0.88 - 0.45 * parched + 0.56 * welcome + 0.22 * stroke
+		const toYou = you ? clamp(wrap(Math.atan2(-you.x, -you.z) - ahead), -2.2, 2.2) : 0
 		face.rotation.set(
-			-0.19 + 0.39 * lift + 0.32 * listen - 0.14 * beckon,
-			-0.88 - 0.45 * dry + 0.56 * welcome + 0.22 * stroke,
+			-0.19 + 0.39 * lift + 0.32 * listen - 0.14 * beckon + chin,
+			ahead + turn * toYou,
 			-0.43 * listen + 0.28 * peek,
 		)
-		hat.rotation.x = 0.16 * knock - 0.28 * peek
-		eyes[0].scale.y = 1 - 0.9 * peek * pulse(t, 4.4, 4.55, 4.91)
+		hat.position.y = 0.1 + air
+		hat.rotation.set(0.16 * knock - 0.28 * peek + pitch, 0, roll)
+		for (const eye of eyes) {
+			eye.position.y = 0.005 + 0.062 * look
+			eye.scale.y = 1 + 0.25 * wide - 0.72 * smug
+		}
+		eyes[0].scale.y *= 1 - 0.9 * peek * pulse(t, 4.4, 4.55, 4.91)
+		// The free hand goes to the edge of the brim, on its own side.
+		const to = (from, brim) => from + (brim - from) * hand
 		wave(
-			-0.23 + 0.15 * welcome,
-			0.42 + 0.12 * lift + 0.21 * welcome + 0.2 * beckon,
-			-0.12 - 0.26 * welcome + 0.13 * beckon,
+			to(-0.23 + 0.15 * welcome, -0.33),
+			to(0.42 + 0.12 * lift + 0.21 * welcome + 0.2 * beckon, face.position.y + 0.125),
+			to(-0.12 - 0.26 * welcome + 0.13 * beckon, -0.1),
 		)
 
 		// Lift the foot clear of the gunwale before reaching over it. The wood
@@ -141,6 +172,15 @@ export function createBarquero() {
 	return {
 		root,
 		update,
+		touch: wits.touch,
+		knock: wits.knock,
+		calm: wits.calm,
+		// As he was made, for Studio to play him again from the start.
+		rewind() {
+			time = waiting = rowing = 0
+			hailing = Infinity
+			wits.calm()
+		},
 		hail() {
 			hailing = 0
 		},
