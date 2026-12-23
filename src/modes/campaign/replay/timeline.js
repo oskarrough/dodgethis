@@ -208,6 +208,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 	let facts = []
 	let factCursor = 0
 	const jarInfo = new Map()
+	let realised = null // she sees whom she has been helping, and that lasts
 	const zoneWindows = Array.from({ length: zonesCount }, () => [])
 	let knockRecord = null
 	let closeShaves = [] // found once, when a winning replay begins
@@ -220,6 +221,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 	const frameAtIndex = (i) => frames[frameHead + i]
 	function ingestFact(fact, specs) {
 		if (fact.kind === 'land') lastLand = fact.t
+		if (fact.kind === 'realise') realised = fact
 		if (fact.kind === 'mark') {
 			marks = [...marks.slice(-3), fact]
 		} else if (fact.kind === 'crack') {
@@ -291,6 +293,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		edge.pinned = true
 		const prefix = frames.slice(frameHead)
 		const events = facts.slice()
+		const known = realised
 		const damage = Array.from(jarInfo, ([i, info]) => [i, { ...info }])
 		const windows = structuredClone(zoneWindows)
 		return function rewind() {
@@ -300,6 +303,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 			// the landing belongs to the discarded attempt.
 			facts.splice(0, facts.length, ...events)
 			factCursor = facts.length
+			realised = known
 			jarInfo.clear()
 			for (const [i, info] of damage) jarInfo.set(i, { ...info })
 			zoneWindows.splice(0, zoneWindows.length, ...structuredClone(windows))
@@ -543,6 +547,14 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		return beats
 	}
 
+	// The last ball each jar swallowed, for as long as it takes to go down.
+	function gulpsAt(t) {
+		const gulps = new Map()
+		for (let i = firstFactFrom(t - 0.6); i < facts.length && facts[i].t <= t; i++)
+			if (facts[i].kind === 'gulp') gulps.set(facts[i].jar, facts[i].t)
+		return gulps
+	}
+
 	function shardsAt(t) {
 		const bursts = []
 		for (const info of jarInfo.values()) {
@@ -618,6 +630,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 			bank: mix(from.bank, to.bank),
 		})
 		const beats = beatsAt(t)
+		const gulps = gulpsAt(t)
 		const jars = a.jars.map((ja, idx) => {
 			const jb = b.jars[idx] ?? ja
 			const info = jarInfo.get(idx)
@@ -637,6 +650,8 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 				brokeAt,
 				beats.get(idx),
 				alive ? (cracked ? info.crack : undefined) : info.break,
+				realised?.jar === idx && realised.t <= t ? realised : undefined,
+				gulps.get(idx),
 			]
 		})
 

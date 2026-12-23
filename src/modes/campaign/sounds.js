@@ -417,6 +417,10 @@ export function createSounds() {
 				const spatial = { pan: heard(fact, listener)?.pan ?? 0, gain: 1 }
 				return onBus('world', () => playSound(`gaban.${fact.act}`, { spatial }))
 			}
+			if (kind === 'gulp') {
+				const spatial = { pan: heard(source ?? fact, listener)?.pan ?? 0, gain: 1 }
+				return onBus('world', () => playSound('tinaja.gulp', { spatial }))
+			}
 			if (kind === 'coil') return creatureCue('windup', listener, source)
 			if (kind === 'pin') return sfx.thud(null, 8, 0.8)
 			if (kind === 'shatter' && fact.precision && source?.creature !== 'puffer') {

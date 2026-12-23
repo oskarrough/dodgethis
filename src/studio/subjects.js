@@ -112,14 +112,31 @@ const exchanges = (() => {
 				{ t: told + TOSS, kind: 'throw' },
 			],
 		},
+		{
+			// The last bell, off to one side, and the gate behind her.
+			only: 'tinaja',
+			clip: clip('realise', 'Realises', told + 5, [spit, { t: told, kind: 'bell' }]),
+			scene: (t) => ({
+				windup: Math.max(0, windupAt(t, spitAt)),
+				beat: t < spitAt ? undefined : { spitAt, next: Infinity },
+				news: t >= told ? { at: told, bell: [-0.5, -0.05], gate: [2.4, 0] } : undefined,
+			}),
+		},
+		{
+			only: 'tinaja',
+			clip: clip('gulp', 'Swallows', lead + 1.2, [{ t: lead, kind: 'pop' }]),
+			scene: (t) => ({ windup: 0, gulpAt: t >= lead ? lead : undefined }),
+		},
 	]
 })()
 const exchangesOf = (id) =>
 	id === 'tinaja'
 		? exchanges
-		: exchanges.map((e) =>
-				e.pride ? { ...e, clip: { ...e.clip, markers: [...e.clip.markers, ...e.pride] } } : e,
-			)
+		: exchanges
+				.filter((e) => !e.only)
+				.map((e) =>
+					e.pride ? { ...e, clip: { ...e.clip, markers: [...e.clip.markers, ...e.pride] } } : e,
+				)
 
 // A plain dial like the one in Altamesa's hollow, with a shadow you can turn, and your ball.
 function smallDial({ at, half, top }) {
@@ -239,7 +256,7 @@ function jar(id) {
 						const at = mine.find((e) => e.clip.id === action).scene(t)
 						windup = at.windup
 						figure.act(jarActs[id]({ t, ...at }))
-						if (afterSpit !== undefined && t >= spitAt) {
+						if (afterSpit !== undefined && t >= spitAt && at.beat) {
 							// He leaps clear after every spit, and is down again before he hears how it went.
 							const k = clamp01((t - spitAt - afterSpit) / time)
 							crouch = Math.max(0, 1 - Math.abs(t - spitAt - afterSpit) / 0.12)

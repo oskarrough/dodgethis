@@ -285,6 +285,9 @@ export const sounds = {
 	'rosca.clink': sound('Rosca', 'The glaze rings after the lid shuts', (a, point, gain, how) =>
 		a.blip({ ...how, freq: 1700, dur: 0.12, gain: 0.12 * gain }),
 	),
+	'tinaja.gulp': sound('Tinaja', 'She swallows a ball', (a, point, gain, how) =>
+		a.playSample(WOOD, { ...how, gain: 0.9 * gain, rate: 0.65 }),
+	),
 	'king.snatch': sound('The king', 'He snatches your ball for his crown', (a, point, gain, how) =>
 		a.playSample(POPUP, { ...how, gain: 0.9 * gain, rate: 0.8 }),
 	),

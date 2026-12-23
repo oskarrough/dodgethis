@@ -49,7 +49,8 @@ const aiming = { open: 2.3, lid: 0.12, cheek: 0.2, bend: -0.42, brow: 0.04, pupi
 // This one is going to hit you. She is sure of it.
 const hopeful = { open: 2.7, cheek: 0.2, brow: 0.16, pupil: 1.1, droop: -0.15 }
 
-function feel({ t, windup, beat, ball = [0, 0], hand = [0, 0], aimed = 0, fallen }) {
+function feel(scene) {
+	const { t, windup, beat, ball = [0, 0], hand = [0, 0], aimed = 0, fallen, news, gulpAt } = scene
 	const pose = { ...rest }
 	const mix = (target, k) => {
 		if (k) for (const key in target) pose[key] += (target[key] - pose[key]) * k
@@ -66,6 +67,8 @@ function feel({ t, windup, beat, ball = [0, 0], hand = [0, 0], aimed = 0, fallen
 		const cut = later.length ? ease(t, Math.min(...later), 0.1) : 0
 		bereft(mix, t - fallen.at, fallen.look, (1 - cut) * (1 - ease(t, next - HOME, 0.32)))
 	}
+	if (news) realise(mix, pose, t - news.at, { ...news, hand })
+	if (gulpAt !== undefined) swallow(mix, pose, t - gulpAt)
 	return pose
 }
 
@@ -167,6 +170,19 @@ function bereft(mix, age, [bearing, rise], k) {
 const HOPS = [0.3, 0.58, 0.86]
 const HOP = 0.28
 const SMUG = 1.14
+// Chin up, one brow up, and looking down at you past her own cheeks.
+const proud = {
+	open: 3,
+	lid: 0.4,
+	cheek: 0.24,
+	bow: 0.1,
+	brow: 0.08,
+	bend: -0.04,
+	cock: 0.75,
+	pupil: 1,
+	y: -0.2,
+	droop: 0.42,
+}
 function gloat(mix, pose, age) {
 	mix({ ...rest, land: 1, open: 3.4, bow: 0.12, brow: 0.2, pupil: 0.8 }, ease(age, 0, 0.1))
 	const joy = ease(age, 0.2, 0.12)
@@ -183,27 +199,49 @@ function gloat(mix, pose, age) {
 	pose.squash += 0.12 * bump((age - HOPS.at(-1) - HOP + 0.03) / 0.2)
 	pose.toward = PI / 2
 	if (!smug) return
-	// Chin up, one brow up, and looking down at you past her own cheeks.
-	mix(
-		{
-			open: 3,
-			lid: 0.4,
-			cheek: 0.24,
-			bow: 0.1,
-			brow: 0.08,
-			bend: -0.04,
-			cock: 0.75,
-			pupil: 1,
-			y: -0.2,
-			droop: 0.42,
-		},
-		smug,
-	)
+	mix(proud, smug)
 	// Rocking a little on her foot, from one side to the other, thoroughly pleased.
 	pose.toward = PI + 0.75 * sin((age - SMUG) * 3.4)
 	pose.lean = 0.13 * smug
 	pose.spin = 0.08 * sin((age - SMUG) * 3.4) * smug
 	pose.x = 0
+}
+
+// The last bell has rung, and she rang it. She looks at the bell. She turns right round to look at the
+// gate. She comes back to you, appalled. Then her eyes slide off to see whether anybody else noticed, and
+// by the time you reach her this is precisely what she had in mind. She keeps that face as you go by.
+// `bell`, `gate` and `hand` are where those are from her face.
+const GATE = 0.7
+const YOU = 1.45
+const ASIDE = 2.35
+const MEANT = 2.85
+function realise(mix, pose, age, { bell, gate, hand }) {
+	const to = ([bearing, rise], most) => {
+		const spin = clamp(bearing, -most, most)
+		return { spin, x: clamp((bearing - spin) / 0.35, -1, 1), y: clamp(rise / 0.3, -1, 1) }
+	}
+	const shock = { ...rest, open: 3, pupil: 0.8, brow: 0.2, droop: -0.2 }
+	mix({ ...shock, ...to(bell, 0.9) }, ease(age, 0, 0.12))
+	mix({ ...to(gate, 2.5), droop: 0.3 }, ease(age, GATE, 0.2))
+	const you = ease(age, YOU, 0.16)
+	mix(
+		{ ...to(hand, 0), y: 0, open: 3.5, pupil: 0.55, brow: 0.22, bend: 0.55, bow: 0.1, droop: 0.75 },
+		you,
+	)
+	const aside = ease(age, ASIDE, 0.1)
+	mix({ x: gate[0] < 0 ? 1 : -1, open: 2.6, pupil: 0.8, bend: 0.3 }, aside)
+	const meant = ease(age, MEANT, 0.18)
+	mix({ ...proud, x: 0 }, meant)
+	pose.toward = PI
+	pose.lean = 0.1 * meant
+}
+
+// Down it goes, eyes shut.
+const GULP = 0.45
+function swallow(mix, pose, age) {
+	const k = bump(age / GULP)
+	mix({ lid: 0.9, cheek: 0.5, pupil: 0, bow: 0.1, droop: -0.35 }, k)
+	pose.squash += 0.2 * k
 }
 
 export function tinajaAct(scene) {
@@ -215,6 +253,14 @@ export function tinajaAct(scene) {
 	const settled = quiet ? 0 : beat.hitAt === undefined ? 1 - ease(t, beat.next - HOME, 0.32) : 1
 	const hands = [late(0.05), late(0.085)].map(({ droop, lean, spin, jump }, i) => {
 		const hand = { lift: 0, droop }
+		if (scene.news) {
+			const age = t - scene.news.at - 0.012 * i
+			for (const at of [0, YOU]) {
+				hand.lift += 0.2 * abs(rattle(age - at, 30, 7))
+				hand.droop += 0.22 * rattle(age - at, 47, 7)
+			}
+			return hand
+		}
 		if (!settled) return hand
 		hand.droop += 0.3 * (i ? 1 : -1) * (pose.spin - spin) + 1.4 * abs(pose.lean - lean)
 		hand.droop += 2.2 * (jump - pose.jump)

@@ -630,7 +630,7 @@ export function createLevelView(
 	}
 
 	// Where the ball and your glove lie from her face. She breaks in the attitude she was struck in.
-	function moodOf(slice, beat, jar, x, y, yaw, windup, brokeAt) {
+	function moodOf(slice, beat, jar, x, y, yaw, windup, brokeAt, realised, gulpAt) {
 		const eye = y + 1.1 * jar.spec.scale
 		const toward = (px, py, pz) => {
 			const dx = px - x,
@@ -672,7 +672,9 @@ export function createLevelView(
 		})
 		for (const actors of [slice.snappers, slice.herons])
 			for (const { downAt, x, z } of actors ?? []) if (downAt !== null) fell(downAt, x, 0.8, z)
-		return jarActs[jar.spec.id]({ t, windup, beat, ball, hand, aimed, fallen })
+		const at = (p) => toward(p.x, p.y, p.z)
+		const news = realised && { at: realised.t, bell: at(realised), gate: at(realised.gate) }
+		return jarActs[jar.spec.id]({ t, windup, beat, ball, hand, aimed, fallen, news, gulpAt })
 	}
 
 	// How a jar stood the instant before a ball met it. Kept with the blow, because the frames that
@@ -721,7 +723,20 @@ export function createLevelView(
 		}
 		slice.jars.forEach(
 			(
-				[alive, windup, jarYaw, x, y, crouch, cracked, ground, brokeAt = Infinity, beat, blow],
+				[
+					alive,
+					windup,
+					jarYaw,
+					x,
+					y,
+					crouch,
+					cracked,
+					ground,
+					brokeAt = Infinity,
+					beat,
+					blow,
+					...told
+				],
 				i,
 			) => {
 				if (!specs[i]) return
@@ -758,7 +773,7 @@ export function createLevelView(
 				const stance = { x, z: jar.spec.z, yaw: jarYaw, base: slender ? 0.46 : 0.74, slender }
 				jar.shadow.scale.setScalar(jar.spec.scale * (1 - (y - base) * 0.4))
 				const mood =
-					(!alive && was?.mood) || moodOf(slice, beat, jar, x, y, jarYaw, windup, brokeAt)
+					(!alive && was?.mood) || moodOf(slice, beat, jar, x, y, jarYaw, windup, brokeAt, ...told)
 				if (alive) {
 					jar.figure.act(mood)
 					jar.figure.crack(0)
