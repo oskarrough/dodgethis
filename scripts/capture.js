@@ -46,7 +46,8 @@ export function runLocked(command, env = {}) {
 	for (let told = false; ; Bun.sleepSync(1000)) {
 		for (const slot of SLOTS) {
 			const child = Bun.spawnSync(
-				['flock', '-n', '-E', '200', `${slot}.lock`, 'sh', '-c', note, 'sh', ...command],
+				// -o: a browser left open by the command must not keep the slot after it ends.
+				['flock', '-n', '-o', '-E', '200', `${slot}.lock`, 'sh', '-c', note, 'sh', ...command],
 				{
 					stdio: ['inherit', 'inherit', 'inherit'],
 					env: {
