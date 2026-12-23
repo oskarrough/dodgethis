@@ -172,7 +172,7 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 			if (lodger) {
 				const settled = cleared.has(start.island.name)
 				if (guest.moved) {
-					lodger.step(step, sim, { settled, watched })
+					lodger.step(step, sim, { settled, watched, inView, challenged: !!challenged })
 					guest.moved = !lodger.away?.()
 				} else if (
 					(settled || (early && distant(home, sim.player, early))) &&

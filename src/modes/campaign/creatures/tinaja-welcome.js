@@ -1,3 +1,4 @@
+import { absence } from './absence.js'
 import { bump, clamp, easeOver as ease } from './motion.js'
 
 // Tinaja misses you. Come back after a real absence and she spots you, tries to keep the lid on it, boils
@@ -141,8 +142,7 @@ function wear(figure, poseAt, age, weight) {
 
 export function warmWelcome({ start }, { hopped, landed }) {
 	const { figure } = start
-	let away = null // seconds you have been gone, or null before the first look round
-	let due = false // you have been missed, and not yet greeted
+	const missed = absence({ far: FAR, gone: GONE, near: GREET })
 	let mood = null // 'welcome' or 'missing'
 	let age = 0
 	let looked = -1
@@ -162,13 +162,11 @@ export function warmWelcome({ start }, { hopped, landed }) {
 	// clears the last of the solo catch away, and `caught` is when you last caught a lob of hers.
 	function step(dt, { player, distance, level, taken, seen, ready, caught, now }) {
 		game ??= caught
-		if (away === null) due = distance > FAR // you have come from a fight, or another day
-		away = distance > FAR ? (away ?? 0) + dt : distance < GREET ? 0 : (away ?? 0)
-		if (away > GONE) due = true
-		if (taken && distance < GREET) due = false
+		missed.step(dt, distance)
+		if (taken && distance < GREET) missed.greeted()
 		if (!mood && !taken) {
-			if (due && distance < GREET && level && seen() && ready()) {
-				due = false
+			if (missed.due && distance < GREET && level && seen() && ready()) {
+				missed.greeted()
 				begin('welcome')
 			} else if (caught > game && now - caught < FRESH && distance > LEAVING && ready()) {
 				game = caught
@@ -205,8 +203,8 @@ export function warmWelcome({ start }, { hopped, landed }) {
 		return ease(age, 0, 0.15) * ease(weight, 0, 1) * (1 - over)
 	}
 	// Nothing else amuses her while this is going on, or about to.
-	const busy = (distance) => mood !== null || (due && distance < EXPECT)
-	return { step, presence, busy, state: () => ({ mood, due, age, looked }) }
+	const busy = (distance) => mood !== null || (missed.due && distance < EXPECT)
+	return { step, presence, busy, state: () => ({ mood, due: missed.due, age, looked }) }
 }
 
 // Studio's clips. In the second you look back a second and a half after you walked off.

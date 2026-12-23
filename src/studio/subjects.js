@@ -27,7 +27,7 @@ import { copycatFigure, standing } from '../modes/campaign/creatures/copycat-fig
 import { adorePose, kerbPose } from '../modes/campaign/creatures/copycat-poses.js'
 import { bridge } from '../modes/campaign/creatures/copycat-mind.js'
 import { copycatScenes, playScene } from '../modes/campaign/creatures/copycat-scenes.js'
-import { studioSundial } from '../modes/campaign/creatures/sundial-botijo.js'
+import { studioSlip, studioSundial } from '../modes/campaign/creatures/sundial-botijo.js'
 import { studioWelcome } from '../modes/campaign/creatures/tinaja-welcome.js'
 import { bathsPool, stillWater } from '../modes/campaign/courts/still-water.js'
 import { clayPalette } from '../modes/campaign/courts/light.js'
@@ -155,7 +155,10 @@ function jar(id) {
 	// What each does in the World, once beaten.
 	const worldly =
 		id === 'botijo'
-			? [clip('sundial', 'Sundial', studioSundial.end, studioSundial.markers)]
+			? [
+					clip('sundial', 'Sundial', studioSundial.end, studioSundial.markers),
+					clip('slip', 'Slip', studioSlip.end, studioSlip.markers),
+				]
 			: [
 					clip('welcome', 'Welcome', studioWelcome.welcome.end, studioWelcome.welcome.markers),
 					clip('missing', 'Missing you', studioWelcome.missing.end, studioWelcome.missing.markers),
@@ -178,13 +181,14 @@ function jar(id) {
 					figure.fracture.visible = action === 'break' && t >= lead
 					figure.act(jarActs[id]({ t, windup: 0 }))
 					// The sundial's own pose has his scale and height in it.
-					body.scale.setScalar(action === 'sundial' ? 1 : spec.scale)
-					if (action === 'sundial') {
+					const told = { sundial: studioSundial, slip: studioSlip }[action]
+					body.scale.setScalar(told ? 1 : spec.scale)
+					if (told) {
 						dial ??= smallDial(studioSundial)
 						holder.add(dial.root)
 						figure.crack(0)
 						body.position.y = 0
-						return dial.show(studioSundial.draw(figure.root, t))
+						return dial.show(told.draw(figure, t))
 					}
 					dial?.root.removeFromParent()
 					figure.root.rotation.y = 0

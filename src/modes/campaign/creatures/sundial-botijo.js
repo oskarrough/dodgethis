@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { places } from '../courts/regions.js'
 import { createSlowSun, pinShadow } from '../courts/slow-sun.js'
 import T from '../tune.js'
+import { botijoSlip, composed, slipClip } from './botijo-slip.js'
 import { jarFigure } from './jar-figure.js'
 import { GULP, SPIT, jarVoice } from './jar-voice.js'
 import { bump, wrap } from './motion.js'
@@ -11,9 +12,9 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // his own conclusion. Beaten at Level 2, he takes up a post on the north rim above the dial and tells
 // the time. His spout points wherever the pin's shadow points: walk in the hollow and he turns with
 // it, stand still and he stands still, strike the pin and he goes on to the next hour with great
-// dignity. He takes no notice of you at all, unless your ball goes in at his top. Then he holds it a
-// moment and spits it out along the hour, whichever way that lies. When it is a little before or
-// after due south, that way lies the pin.
+// dignity. He takes no notice of you at all, or so he would tell you (botijo-slip.js), unless your ball
+// goes in at his top. Then he holds it a moment and spits it out along the hour, whichever way that
+// lies. When it is a little before or after due south, that way lies the pin.
 //
 // Tinaja keeps the ring at Level 2, so there is only ever one of him.
 //
@@ -72,20 +73,26 @@ function turning(angle) {
 }
 
 // `fed` and `spat` are the seconds since each. Left alone he draws himself up now and then, or glances
-// at the sun to see that it is keeping up.
-function pose(root, hour, t, fed, spat) {
+// at the sun to see that it is keeping up. `slip` is what the sight of you has done to him.
+function pose(figure, hour, t, fed, spat, slip = composed) {
+	const { root } = figure
 	const full = fed < HOLD
-	const idle = full || spat < 2 ? 0 : 1
+	const idle = full || spat < 2 ? 0 : 1 - slip.presence
 	const wind = bump((fed - HOLD + 0.35) / 0.35)
 	const squash =
 		0.07 * bump(fed / 0.4) +
 		(full ? 0.05 * wind - 0.02 * ease(fed, 0.35, 0.6) * (1 - ease(fed, HOLD - 0.35, HOLD)) : 0) -
 		0.06 * bump(spat / 0.3) +
 		0.02 * bump((spat - 0.3) / 0.35) -
-		0.012 * idle * bump((t % 19) / 1.8)
+		0.012 * idle * bump((t % 19) / 1.8) +
+		slip.squash
 	const tip =
-		(full ? -0.05 * wind : 0) + 0.07 * bump(spat / 0.45) - 0.03 * idle * bump(((t + 8) % 19) / 2.4)
-	root.rotation.set(tip, hour - askew, 0, 'YXZ')
+		(full ? -0.05 * wind : 0) +
+		0.07 * bump(spat / 0.45) -
+		0.03 * idle * bump(((t + 8) % 19) / 2.4) +
+		slip.tip
+	figure.act({ lean: 0, toward: 0, stretch: 0, loose: 0, bail: slip.bail })
+	root.rotation.set(tip, hour + slip.turn - askew, 0, 'YXZ')
 	root.scale.set(scale * (1 + 0.6 * squash), scale * (1 - squash), scale * (1 + 0.6 * squash))
 	root.position.y = abs(tip) * T.profiles.botijo[1][0] * scale // he rocks on the edge of his foot
 }
@@ -133,6 +140,11 @@ export function sundialBotijo(scene, home, _, { slowSun, sundialStone: stone }, 
 		{ once: true },
 	)
 	const dial = turning(slowSun.angle)
+	const slip = botijoSlip()
+	// All of him that shows over the parapet from the floor.
+	const outline = [T.spout.y, T.spout.y + 0.3].map(
+		(y) => new THREE.Vector3(home.x, home.y + scale * y, home.z),
+	)
 	let t = 0
 	let fed = Infinity
 	let spat = Infinity
@@ -195,7 +207,7 @@ export function sundialBotijo(scene, home, _, { slowSun, sundialStone: stone }, 
 	return {
 		arrive() {
 			dial.face(slowSun.angle)
-			pose(figure.root, dial.hour, t, fed, spat)
+			pose(figure, dial.hour, t, fed, spat)
 			body.visible = true
 			Object.assign(stone, {
 				x: home.x,
@@ -205,14 +217,22 @@ export function sundialBotijo(scene, home, _, { slowSun, sundialStone: stone }, 
 			})
 		},
 		// Not called while the World is paused.
-		step(dt, sim) {
+		step(dt, sim, { inView, challenged }) {
 			t += dt
 			spat += dt
 			dial.step(dt, slowSun.angle)
 			mind(dt, sim)
-			pose(figure.root, dial.hour, t, fed, spat)
+			const dx = sim.player.x - home.x
+			const dz = sim.player.z - home.z
+			const slipping = slip.step(dt, {
+				distance: hypot(dx, dz),
+				aside: wrap(atan2(dx, dz) - dial.hour),
+				taken: challenged || !!yourBall(sim.balls),
+				seen: () => outline.every(inView),
+			})
+			pose(figure, dial.hour, t, fed, spat, slipping)
 		},
-		state: () => ({ full: !!meal, hour: dial.hour }),
+		state: () => ({ full: !!meal, hour: dial.hour, slip: slip.state() }),
 	}
 }
 
@@ -269,7 +289,7 @@ export const studioSundial = (() => {
 		],
 		// The real sun and the real turning, run from the start each time so that any moment can be sought.
 		// Poses him, and answers which way the shadow lies and where the ball is.
-		draw(root, t) {
+		draw(figure, t) {
 			const sun = createSlowSun(pinShadow(at.x, at.z, half, top), everywhere)
 			const dial = turning(sun.angle)
 			let hour = dial.hour
@@ -282,8 +302,20 @@ export const studioSundial = (() => {
 				dial.step(step, sun.angle)
 				if (now <= out) ({ hour } = dial)
 			}
-			pose(root, dial.hour, t, t < feed ? Infinity : t - feed, t < out ? Infinity : t - out)
+			pose(figure, dial.hour, t, t < feed ? Infinity : t - feed, t < out ? Infinity : t - out)
 			return { shadow: sun.angle, ball: ball(t, hour) }
 		},
 	}
 })()
+
+// Studio's other clip: you come back, and stand where the camera does. The shadow keeps still, so that
+// you can see how far he strays from it.
+export const studioSlip = {
+	end: slipClip.end,
+	markers: slipClip.markers,
+	draw(figure, t) {
+		const { angle } = createSlowSun(pinShadow(0, 0, 1, 1), {})
+		pose(figure, angle, 0, Infinity, Infinity, slipClip.at(t, 0.25 - angle))
+		return { shadow: angle, ball: null }
+	},
+}
