@@ -556,6 +556,18 @@ export function createCamera(canvas, signal, pickScene, floorY = 0) {
 			recRoll = -(0.16 + 0.34 * Math.abs(right)) * (right < 0 ? -1 : 1) * tip
 			recFov = 74 + 10 * tip
 		}
+		if (slice.king && !slice.knock) {
+			// On his back you sit: low enough to see his face when he turns to complain. Lean with him,
+			// and the faster he goes the wider it gets.
+			const { mode, since, bank, speed } = slice.king
+			const k = THREE.MathUtils.smoothstep(slice.t - since, 0, mode === 'climb' ? 1 : 0.5)
+			const seated = { climb: k, ride: 1, land: 1, off: 1 - k }[mode] ?? 0
+			recEye.y -= 0.8 * seated
+			if (mode === 'ride') {
+				recRoll += bank * 0.5
+				recFov += 14 * THREE.MathUtils.smoothstep(speed, 9, 20)
+			}
+		}
 		if (slice.swoop) {
 			// Off the World: the lens falls and flies while the player waits on the ground above.
 			const { eye: at, yaw, pitch, roll, fov: wide } = slice.swoop

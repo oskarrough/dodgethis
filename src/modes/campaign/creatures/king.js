@@ -1,11 +1,12 @@
 import T from '../tune.js'
-import { clamp, wrap } from './motion.js'
+import { clamp, ease, wrap } from './motion.js'
 
 // The king: a fat caterpillar in a crown, who flies by rippling his fringe. To him every ball is a crown
 // jewel and you are a throne. He snatches what you throw, sets it on his crown and gloats with his eyes
 // shut, then hovers above you, wiggles his bottom and sits down. Nothing touches him in the air. But the
 // ball is still yours: call it home and it drags the crown after it, and the king after the crown, down
 // onto his back at your feet. Three balls while he lies there and the crown is gone.
+// Then he sulks, flat on the floor, and it is your turn to sit on him.
 //
 // He is one plain flat object, `sim.king`, so a snapshot and a replay can copy him. `y` is his middle.
 
@@ -34,7 +35,27 @@ export const K = {
 	drag: 6,
 	down: 6, // seconds on his back
 	rise: 1.1,
-	slink: 2.6, // seconds of creeping off bareheaded before the level is won
+	slink: 2.6, // seconds of creeping off bareheaded before he lies down to sulk
+	sulk: 12, // seconds he lies there for you to climb on, before the level is won
+	patience: 30, // and at most, while you stand near and wonder
+	aboard: 1.15, // walk this near and you are on his back
+	seatUp: 0.42, // your feet above his middle
+	// The ride: a dive gathers speed and a climb spends it, as in the long fall.
+	ride: {
+		longest: 45, // seconds before he has had enough
+		cruise: 9,
+		slowest: 5,
+		fastest: 22,
+		weight: 14, // speed a dive wins and a climb costs, each second
+		low: 1.5, // his middle above the ground or whatever stands on it
+		high: 24,
+		halfX: 58, // past these he turns for home
+		halfZ: 42,
+		bank: 2.1, // how fast the sideways keys turn you, in radians a second
+		tuck: 1.5, // and the forward and back keys tip you
+		home: 15, // m/s when he brings you down
+		grumble: 5, // seconds between complaints
+	},
 }
 export const POINTS = 3
 
@@ -43,7 +64,7 @@ export const createKing = ({ x, z }) => ({
 	y: K.drift,
 	z,
 	yaw: 0,
-	mode: 'hover', // fetch, lift, gloat, come, wiggle, drop, dazed, tug, fall, down, rise, bare, throne
+	mode: 'hover', // fetch, lift, gloat, come, wiggle, drop, dazed, tug, fall, down, rise, bare, throne; sulk, climb, ride, land, off
 	since: 0,
 	ball: null, // the id of the ball on his crown
 	hits: 0,
@@ -53,17 +74,38 @@ export const createKing = ({ x, z }) => ({
 	fromZ: z,
 	toX: x,
 	toZ: z,
+	homeX: x, // where you climbed on: ground, whatever else is
+	homeZ: z,
+	offX: x, // where he sets you down
+	offZ: z,
 	missed: false, // you have stepped out from under him since he fixed his place
+	speed: 0,
+	pitch: 0, // of the ride: over 0 he climbs
+	bank: 0,
+	mounts: false, // you have stood clear of him, so walking up to him is climbing on
+	over: true, // there is ground beneath him
 })
 
 // While your call has hold of him, time runs whole even if you stand still.
 export const swept = (king) =>
-	king.mode === 'tug' || king.mode === 'fall' || king.mode === 'bare' || king.mode === 'rise'
+	king.mode === 'tug' ||
+	king.mode === 'fall' ||
+	king.mode === 'bare' ||
+	king.mode === 'rise' ||
+	king.mode === 'sulk' ||
+	carried(king)
+
+// He has you on his back, and your legs have nothing to do.
+export const carried = (king) =>
+	king.mode === 'climb' || king.mode === 'ride' || king.mode === 'land' || king.mode === 'off'
 
 const airborne = ['hover', 'fetch', 'come', 'wiggle', 'dazed']
 const falling = (ball) => ball.owner === 'you' && !ball.gone
 
-export function createKingRules(king, { player, balls, clear, touches, emit, win }) {
+export function createKingRules(
+	king,
+	{ player, balls, clear, touches, emit, win, land, floor, stone },
+) {
 	let now = 0
 	const go = (mode, tell = mode) => {
 		king.mode = mode
@@ -103,6 +145,74 @@ export function createKingRules(king, { player, balls, clear, touches, emit, win
 		king.toX = player.x - Math.sin(player.yaw) * K.gloatOff
 		king.toZ = player.z - Math.cos(player.yaw) * K.gloatOff
 		go('lift', 'snatch')
+	}
+
+	const near = () => Math.hypot(player.x - king.x, player.z - king.z)
+	// Ground with room to stand, as near as can be to where he is; the way back to where you climbed on
+	// always ends on some.
+	function ground(at) {
+		for (let k = 0; k <= 1; k += 0.1) {
+			const spot = land({
+				x: at.x + (king.homeX - at.x) * k,
+				y: 0,
+				z: at.z + (king.homeZ - at.z) * k,
+			})
+			if (spot) return spot
+		}
+		return { x: king.homeX, y: 0, z: king.homeZ }
+	}
+	function carry() {
+		const back = 0.9
+		player.x = king.x - Math.sin(king.yaw) * back
+		player.z = king.z - Math.cos(king.yaw) * back
+		player.y = king.y + K.seatUp
+		player.vx = player.vy = player.vz = player.dash = 0
+		player.grounded = player.jumping = false
+	}
+	function lie() {
+		const { x, z } = ground(king)
+		king.toX = x
+		king.toZ = z
+		king.mounts = false
+		king.pitch = king.bank = king.speed = 0
+		go('sulk')
+	}
+	function bringDown() {
+		const { x, z } = ground(king)
+		king.toX = x
+		king.toZ = z
+		go('land', null)
+	}
+	function ride(dt, input, age) {
+		const R = K.ride
+		// He goes where you look, and turns for home when he has gone far enough.
+		let want = player.yaw + Math.PI
+		const out = Math.max(Math.abs(king.x) / R.halfX, Math.abs(king.z) / R.halfZ)
+		if (out > 1) {
+			const home = Math.atan2(-king.x, -king.z)
+			want += wrap(home - want) * clamp((out - 1) * 5)
+		}
+		const turned = wrap(want - king.yaw) * (1 - Math.exp(-3.2 * dt))
+		king.yaw = wrap(king.yaw + turned)
+		king.bank += (clamp(turned / dt / 2.4, -1, 1) * 0.45 - king.bank) * (1 - Math.exp(-6 * dt))
+		king.pitch += (clamp(player.pitch, -1, 0.9) - king.pitch) * (1 - Math.exp(-4 * dt))
+		const was = king.y
+		const flat = Math.cos(king.pitch) * king.speed * dt
+		king.x += Math.sin(king.yaw) * flat
+		king.z += Math.cos(king.yaw) * flat
+		// He swims over whatever stands in the way, and no higher than he likes.
+		const low = R.low + stone(king, 1.6)
+		let y = king.y + Math.sin(king.pitch) * king.speed * dt
+		if (y < low) y = Math.max(y, king.y + (low - king.y) * (1 - Math.exp(-7 * dt)))
+		if (y > R.high) y = Math.min(y, king.y + (R.high - king.y) * (1 - Math.exp(-3 * dt)))
+		king.y = y
+		king.speed -= ((king.y - was) / Math.max(king.speed, 1)) * R.weight
+		const pull = king.speed > R.cruise ? 0.25 : 1.2
+		king.speed += (R.cruise - king.speed) * (1 - Math.exp(-pull * dt))
+		king.speed = clamp(king.speed, R.slowest, R.fastest)
+		if (Math.floor(age / R.grumble) > Math.floor((age - dt) / R.grumble))
+			emit('king', { act: 'grumble', x: king.x, y: king.y, z: king.z })
+		if ((input?.jump && age > 0.3) || age > R.longest) bringDown()
 	}
 
 	const spot = () => ({ x: king.fromX, z: king.fromZ })
@@ -191,7 +301,7 @@ export function createKingRules(king, { player, balls, clear, touches, emit, win
 			if (king.hits < POINTS) go('rise', 'snap')
 			else go('bare')
 		},
-		step(t, dt) {
+		step(t, dt, input) {
 			now = t
 			const age = t - king.since
 			const { mode } = king
@@ -302,13 +412,101 @@ export function createKingRules(king, { player, balls, clear, touches, emit, win
 					if (age > 0.7) {
 						const away = Math.atan2(king.x - player.x, king.z - player.z)
 						king.yaw = wrap(king.yaw + wrap(away - king.yaw) * (1 - Math.exp(-5 * dt)))
-						king.x += Math.sin(king.yaw) * 1.7 * dt
-						king.z += Math.cos(king.yaw) * 1.7 * dt
+						const x = king.x + Math.sin(king.yaw) * 1.7 * dt
+						const z = king.z + Math.cos(king.yaw) * 1.7 * dt
+						if (floor({ x, z })) Object.assign(king, { x, z })
 						clear(king)
 					}
-					if (age > K.slink) win()
+					if (age > K.slink) {
+						king.homeX = player.x
+						king.homeZ = player.z
+						lie()
+					}
+					break
+				}
+				case 'sulk': {
+					// Flat out on the floor, with room on his back. Walk up and climb on, or leave him be.
+					const k = 1 - Math.exp(-3 * dt)
+					king.x += (king.toX - king.x) * k
+					king.z += (king.toZ - king.z) * k
+					king.y += (K.lies - king.y) * k
+					king.mounts ||= near() > K.aboard + 0.5
+					if (king.mounts && near() < K.aboard && player.y < 1.6) {
+						king.homeX = player.x
+						king.homeZ = player.z
+						go('climb', 'grumble')
+					} else if (age > (near() < 4 ? K.patience : K.sulk)) win()
+					break
+				}
+				case 'climb': {
+					const k = ease(age / 0.45)
+					const from = { x: king.homeX, z: king.homeZ }
+					king.y = king.fromY + 1.6 * ease((age - 0.3) / 0.7)
+					const want = player.yaw + Math.PI
+					king.yaw = wrap(king.yaw + wrap(want - king.yaw) * (1 - Math.exp(-5 * dt)))
+					carry()
+					player.x = from.x + (player.x - from.x) * k
+					player.z = from.z + (player.z - from.z) * k
+					player.y *= k
+					king.speed = K.ride.slowest
+					if (age > 1) go('ride', null)
+					return null
+				}
+				case 'ride':
+					ride(dt, input, age)
+					carry()
+					break
+				case 'land': {
+					// Over whatever stands between, and down. However far, it cannot last.
+					const dx = king.toX - king.x
+					const dz = king.toZ - king.z
+					const d = Math.hypot(dx, dz)
+					const move = Math.min(d, Math.min(K.ride.home, 1 + d * 2.5) * dt)
+					if (d > 0.01) {
+						king.x += (dx / d) * move
+						king.z += (dz / d) * move
+						if (d > 1) {
+							const want = Math.atan2(dx, dz)
+							king.yaw = wrap(king.yaw + wrap(want - king.yaw) * (1 - Math.exp(-3 * dt)))
+						}
+					}
+					const y = d > 2.5 ? Math.max(3, K.ride.low + stone(king, 1.6)) : K.lies
+					king.y += clamp((y - king.y) * 3, -K.ride.home, 6) * dt
+					king.pitch *= Math.exp(-4 * dt)
+					king.bank *= Math.exp(-4 * dt)
+					if ((d < 0.1 && king.y < K.lies + 0.1) || age > 8) {
+						king.x = king.toX
+						king.z = king.toZ
+						const side = land({
+							x: king.x + Math.cos(king.yaw) * 1.5,
+							y: 0,
+							z: king.z - Math.sin(king.yaw) * 1.5,
+						})
+						king.homeX = side?.x ?? king.x
+						king.homeZ = side?.z ?? king.z
+						king.offX = king.homeX
+						king.offZ = king.homeZ
+						go('off', null)
+					}
+					carry()
+					break
+				}
+				case 'off': {
+					// He tips you gently off his back.
+					const k = ease(age / 0.5)
+					king.y = K.lies
+					king.bank = 0.5 * Math.sin(Math.PI * clamp(age / 0.5))
+					carry()
+					player.x += (king.offX - player.x) * k
+					player.z += (king.offZ - player.z) * k
+					player.y = player.y * (1 - k * k)
+					if (age > 0.5) {
+						Object.assign(player, { x: king.offX, y: 0, z: king.offZ, grounded: true })
+						lie()
+					}
 				}
 			}
+			king.over = floor(king)
 			if (king.ball !== null) wear()
 			return null
 		},

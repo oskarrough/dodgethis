@@ -118,6 +118,48 @@ function kingPose(king, t) {
 				splay: 0.25,
 				kick: age < 0.6 ? 1 : 0,
 			}
+		case 'sulk':
+			// Flat out, with a sigh now and then. Once you have stood back, the tail pats his own back.
+			return {
+				...base,
+				bare: true,
+				frown: true,
+				lids: 0.6,
+				nod: 0.35,
+				turn: 0.5 * Math.sin(age * 0.9) * settle,
+				squash: 0.35 * settle + 0.18 * Math.max(0, Math.sin(age * 1.7)),
+				splay: 1.25,
+				beckon: king.mounts ? 1 : 0,
+			}
+		case 'climb':
+			return {
+				...base,
+				bare: true,
+				gape: age < 0.5,
+				frown: true,
+				lids: age < 0.5 ? 0 : 0.5,
+				squash: 0.8 * bump(age / 0.45),
+				roll: 0.12 * Math.sin(age * 16) * (1 - clamp(age)),
+			}
+		case 'ride':
+		case 'land':
+		case 'off': {
+			// Every few seconds he looks round at you and has something to say about it.
+			const word = (age % K.ride.grumble) / 1.3
+			return {
+				...base,
+				bare: true,
+				frown: true,
+				lids: 0.55,
+				pitch: -0.8 * king.pitch,
+				roll: -king.bank,
+				turn: -2.7 * bump(word),
+				crane: bump(word),
+				nod: 0.12 * Math.sin(age * 14) * bump(word),
+				sway: 0.35 * Math.sin(t * 5),
+				splay: 1.1,
+			}
+		}
 		case 'throne':
 			return {
 				...base,
@@ -157,10 +199,13 @@ export function createKingView(root, own, jewel) {
 	return {
 		draw({ king, t }) {
 			const shown = !!king
-			figure.root.visible = shade.visible = rim.visible = shown
+			figure.root.visible = rim.visible = shown
+			shade.visible = shown && king.over !== false
 			if (!shown) return
 			const age = t - king.since
-			const flying = !['down', 'dazed', 'throne', 'bare'].includes(king.mode)
+			const flying = !['down', 'dazed', 'throne', 'bare', 'sulk', 'climb', 'off'].includes(
+				king.mode,
+			)
 			// The round is over when he takes his throne, so the last of the way down is only drawn.
 			const y = king.mode === 'throne' ? king.y + (SEATED - king.y) * ease(age / 0.18) : king.y
 			figure.root.position.set(king.x, y + (flying ? 0.08 * Math.sin(t * 3.1) : 0), king.z)

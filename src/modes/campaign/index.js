@@ -184,6 +184,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let sim, timeline, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
 			let turn, turnSpeed, knock, rimHold, stairOffset
 			const closeCall = createCloseCall()
+			let deafKeys = false // the keys that walked you onto the king, still held
 			let tumble = null // the live fall over an edge, while the court slows for the beat
 			let framing = null // how the replay keeps the fatal throw in view
 			let inspecting = false
@@ -940,6 +941,22 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					turnAge += dt
 				}
 				const pressed = (action) => intent.pressed.some((p) => p.action === action)
+				if (['climb', 'land'].includes(sim.king?.mode) && !flying && !portal) {
+					// You climbed on looking at him. He lifts your eyes to the sky, and levels them to land.
+					const level = sim.king.mode === 'climb' ? 0.06 : -0.12
+					pitch += (level - pitch) * (1 - Math.exp(-4 * dt))
+				}
+				if (sim.king?.mode === 'climb') deafKeys = true
+				if (sim.king?.mode === 'ride' && !flying && !portal) {
+					// The keys and the stick steer him too, as they do in the long fall, once you have let go
+					// of the ones that walked you up to him.
+					const { x, z } = touch.move ?? intent.move
+					if (Math.hypot(x, z) < 0.01) deafKeys = false
+					if (!deafKeys) {
+						yaw -= x * K.ride.bank * dt
+						pitch = THREE.MathUtils.clamp(pitch + z * K.ride.tuck * dt, -1.1, 1)
+					}
+				}
 				const input = {
 					move: flying ? { x: 0, z: 0 } : (touch.move ?? intent.move),
 					jump: !flying && pressed('jump'),
@@ -1217,7 +1234,9 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					(phase === 'done' && frame.t >= replayEnd) ||
 					(phase === 'replay' && sim.over === 'lost')
 				) {
-					const time = `${(sim.endedAt ?? sim.t).toFixed(1)} s`
+					// The king is beaten when his crown goes, however long you ride him afterwards.
+					const beaten = sim.over === 'won' && sim.king ? sim.king.hitAt : sim.endedAt
+					const time = `${(beaten ?? sim.t).toFixed(1)} s`
 					title = sim.over === 'won' ? `Cleared · ${time}` : time
 					// Another go at a failed attempt is a Retry; a cleared level is played again.
 					action = sim.over === 'won' ? 'Play again' : 'Retry'

@@ -326,6 +326,14 @@ export const sounds = {
 	'king.bare': sound('The king', 'You have knocked the crown off him', (a, point, gain, how) =>
 		a.playSample(OWL, { ...how, gain: 0.8 * gain, rate: 0.6 }),
 	),
+	'king.sulk': sound(
+		'The king',
+		'He lies down to sulk, with room on his back',
+		(a, point, gain, how) => a.playSample(OWL, { ...how, gain: 0.6 * gain, rate: 0.5 }),
+	),
+	'king.grumble': sound('The king', 'He grumbles at having to carry you', (a, point, gain, how) =>
+		a.playSample(OWL, { ...how, gain: 0.5 * gain, rate: 0.72 }),
+	),
 	'guacharo.click': sound(
 		'Guácharo',
 		'It clicks its way through the dark, in twos and threes',

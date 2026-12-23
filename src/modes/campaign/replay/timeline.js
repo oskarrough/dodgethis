@@ -614,6 +614,8 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 			y: mix(from.y, to.y),
 			z: mix(from.z, to.z),
 			yaw: lerpAngle(from.yaw, to.yaw, k),
+			pitch: mix(from.pitch, to.pitch),
+			bank: mix(from.bank, to.bank),
 		})
 		const beats = beatsAt(t)
 		const jars = a.jars.map((ja, idx) => {

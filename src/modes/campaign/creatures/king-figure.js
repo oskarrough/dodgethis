@@ -171,6 +171,7 @@ export function kingFigure(jewel) {
 		}),
 	)
 
+	const neck = head.position.clone()
 	return {
 		root,
 		// Every number at rest is a calm, sly king hovering in place.
@@ -182,6 +183,7 @@ export function kingFigure(jewel) {
 			squash = 0,
 			nod = 0,
 			turn = 0, // of the head
+			crane = 0, // the head lifted off to one side, to look back over his shoulder
 			lids = 0.35, // 0 wide open, 1 shut
 			gape = false,
 			beckon = 0,
@@ -192,6 +194,7 @@ export function kingFigure(jewel) {
 			left = POINTS,
 			snapped = Infinity, // seconds since the last point broke off
 			bare = false,
+			frown = false,
 			jewelled = false,
 		}) {
 			body.rotation.set(pitch, 0, roll)
@@ -201,6 +204,7 @@ export function kingFigure(jewel) {
 				lump.position.set(sway * 0.32 * rear * rear, y + 0.05 * Math.sin(t * 5 - i * 1.1), z)
 			})
 			head.rotation.set(nod, turn, 0)
+			head.position.set(neck.x - 0.75 * crane, neck.y + 0.5 * crane, neck.z)
 			for (const [i, link] of tail.entries()) {
 				link.rotation.x = i ? 0.42 : -0.75
 				link.rotation.x += beckon * (0.12 + 0.13 * i) * (1 + Math.sin(t * 6 - i * 0.5))
@@ -218,6 +222,7 @@ export function kingFigure(jewel) {
 				pupil.scale.setScalar(gape ? 0.6 : 1)
 			}
 			grin.visible = !gape
+			grin.rotation.z = frown ? Math.PI - 0.1 : 0.2
 			gasp.visible = gape
 			crown.visible = !bare
 			crown.position.set(...crowned)

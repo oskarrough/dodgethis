@@ -10,8 +10,8 @@ import {
 	teeth,
 	toothRadius,
 } from './creatures/snapper.js'
-import { K, createKing, createKingRules } from './creatures/king.js'
 import { createCoat, createGabanRules, hurried, politely } from './creatures/gaban.js'
+import { K, carried, createKing, createKingRules } from './creatures/king.js'
 import { createDevices, lever, socket, target as bellSize } from './devices.js'
 
 // Campaign rules, free of three and the DOM: the player, the jars and the balls between them.
@@ -329,6 +329,14 @@ export function createSimulation(
 			balls,
 			emit: fact,
 			win: () => endRound('won'),
+			land: (at) => sim.landing(at),
+			floor: (at) => onFloor({ x: at.x, y: 0, z: at.z }),
+			// The height of what stands within r of him.
+			stone: (at, r) =>
+				obstacles.reduce((top, o) => {
+					const n = o.height > top && sideContact(at, o, r)
+					return n && n.gap < r ? o.height : top
+				}, 0),
 			touches: (at, r) => Math.hypot(at.x - player.x, at.z - player.z) < r,
 			clear(at) {
 				for (const o of obstacles) {
@@ -1713,11 +1721,16 @@ export function createSimulation(
 
 	sim.step = (dt, input) => {
 		sim.t += dt
-		sim.walk(dt, input, fact)
+		if (!king || sim.over || !carried(king)) sim.walk(dt, input, fact)
 		// Only a foot on the far stone ends a Challenge. A leap over it is still in play.
 		if (!sim.over && player.grounded && encounter.leftIsland?.(player)) return endRound('retreated')
 		if (encounter.fallY == null && !sim.over && player.y <= 0 && !onFloor(player)) {
-			if (range)
+			// He is beaten: a step off the edge costs nothing now.
+			if (king && (king.mode === 'bare' || king.mode === 'sulk')) {
+				const back = sim.landing({ x: player.x * 0.9, y: 0, z: player.z * 0.9 })
+				Object.assign(player, back ?? { x: king.homeX, y: 0, z: king.homeZ })
+				Object.assign(player, { vx: 0, vy: 0, vz: 0, dash: 0, grounded: true, jumping: false })
+			} else if (range)
 				Object.assign(player, {
 					x: encounter.spawn.x,
 					y: encounter.spawn.y ?? 0,
@@ -1737,7 +1750,7 @@ export function createSimulation(
 			const strike =
 				(herons && stepHerons(herons, sim.t, dt, player, causeway)) ??
 				pack?.step(sim.t, dt) ??
-				court?.step(sim.t, dt)
+				court?.step(sim.t, dt, input)
 			if (strike) {
 				if (previewWaves) sim.firstHit ??= sim.t
 				else {
