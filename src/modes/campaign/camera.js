@@ -544,6 +544,15 @@ export function createCamera(canvas, signal, pickScene, floorY = 0) {
 			recRoll = -(0.16 + 0.34 * Math.abs(right)) * (right < 0 ? -1 : 1) * tip
 			recFov = 74 + 10 * tip
 		}
+		if (slice.swoop) {
+			// Off the World: the lens falls and flies while the player waits on the ground above.
+			const { eye: at, yaw, pitch, roll, fov: wide } = slice.swoop
+			const f = forwardOf(yaw, pitch)
+			recEye.copy(at)
+			recFwd.set(f.x, f.y, f.z)
+			recRoll = roll
+			recFov = wide
+		}
 		if (slice.impulse) {
 			recFov += slice.impulse.fovKick
 			recEye.x += slice.impulse.shakeX

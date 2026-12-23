@@ -450,5 +450,13 @@
 	"rosca.delighted": {
 		"kept": "rosca.delighted--owl-001.ogg",
 		"gain": 1
+	},
+	"you.caught": {
+		"kept": "you.caught--sail-002.ogg",
+		"gain": 0.7
+	},
+	"you.gust": {
+		"kept": "you.gust--upwards-003.ogg",
+		"gain": 0.6
 	}
 }

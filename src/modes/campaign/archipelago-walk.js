@@ -53,6 +53,7 @@ import { createHud } from './hud.js'
 import { createDevices, deviceGroups, triggers } from './devices.js'
 import { createTouchControls } from './touch-controls.js'
 import { createSimulation, fitsArchitecture, footprint, pufferPose, walkers } from './sim.js'
+import { cloudSwoop } from './cloud-swoop.js'
 import { createRegionMusic } from './region-music.js'
 import { marksStone } from './replay/timeline.js'
 import { createSounds } from './sounds.js'
@@ -399,6 +400,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const view = createArchipelagoView(app.scene, archipelago, app.renderer)
 	const walk = new THREE.Group()
 	app.scene.add(walk)
+	const swoop = cloudSwoop(walk, architecture, fallY, run.signal)
 	const play = createLevelView(walk, null, false, { world: architecture, inkBall: view.inkBall })
 	const touch = createTouchControls(canvas, run)
 	let hud, rig
@@ -779,6 +781,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		lastLand = -Infinity
 		stairOffset = 0
 		portals.reset(p, 0)
+		swoop.cancel()
 	}
 
 	// A door may now stand at the gate or where the player last stood. Check the actual
@@ -901,7 +904,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// Fly only during play. Landing puts the player on the nearest safe ground below the
 	// lens, facing where it looked; with none near they stay where flight began.
 	function toggleFly(relock = true) {
-		if (!active || ferry.sailing) return
+		if (!active || ferry.sailing || swoop.active) return
 		if (!flying) {
 			saveProgress()
 			flying = true
@@ -939,7 +942,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let closeEditor = null
 	function currentIsland() {
 		const p = sim.player
-		if (!p.grounded) return null
+		if (!p.grounded || swoop.active) return null
 		return (
 			editableIslands.find(
 				(island) =>
@@ -1112,7 +1115,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	}
 
 	function throwBall() {
-		if (!active || flying || rig.detached || closeEditor || challenging) return
+		if (!active || flying || swoop.active || rig.detached || closeEditor || challenging) return
 		rightHeld = false
 		calling = null
 		sim.player.yaw = yaw
@@ -1131,7 +1134,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// the ferryman or a creature.
 	function beckonPress(canCall) {
 		// A creature already answering isn't hurried or put off.
-		if (challenging) return
+		if (challenging || swoop.active) return
 		// An empty hand only ever beckons the ball. With the ball in it, the beckon is for the ferryman
 		// or a creature, unless you look right away from the creature.
 		if (sim.player.held !== null) {
@@ -1146,6 +1149,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	}
 
 	function answerInvitation() {
+		if (swoop.active) return
 		if (ferry.depart(sim.player)) return
 		const { start } = nearbyChallenger()
 		if (start) challenge(start)
@@ -1276,6 +1280,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			yaw,
 			pitch,
 		}
+		// While you fall and swoop, the player already stands where the wind will put you down.
+		const falling = swoop.active
+		if (falling) {
+			const look = swoop.step(dt, input)
+			if (look.down) settle(swoop.ground)
+			else ({ yaw, pitch } = look)
+			Object.assign(input, { move: { x: 0, z: 0 }, jump: false, dash: false, yaw, pitch })
+		}
 		const p = sim.player
 		ferry.step(held ? 0 : dt, p)
 		// Barquero whistles for the quay and the beaten Aqueduct jar answers with a hop, once it's in sight.
@@ -1308,7 +1320,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		tellFacts()
 		if (p.grounded) {
 			walked += Math.hypot(p.x - beforeX, p.z - beforeZ)
-			if (!ferry.sailing && p.y > fallY + 2) {
+			if (!falling && !ferry.sailing && p.y > fallY + 2) {
+				swoop.stand(p)
 				lastSafe.x = p.x
 				lastSafe.y = p.y
 				lastSafe.z = p.z
@@ -1323,7 +1336,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				earned[pair.earned.flag] = true
 				saveProgress()
 			}
-		if (p.y < fallY) settle(lastSafe)
+		const ground = swoop.falls(p, input.move, yaw, lastSafe)
+		if (ground) {
+			const over = { ...p }
+			const look = { yaw, pitch }
+			cancelBeckon()
+			settle(ground)
+			swoop.begin(over, { ...lastSafe })
+			;({ yaw, pitch } = look)
+		}
 		if (sailing && !ferry.sailing) saveProgress()
 	}
 
@@ -1337,6 +1358,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			jumping: p.jumping,
 			landAge: sim.t - lastLand,
 			effects: struckEffects(),
+			...(swoop.active ? { swoop: swoop.view(yaw, pitch) } : {}),
 		})
 	}
 
@@ -1344,6 +1366,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (active) elapsed += dt
 		const walking = active && !flying && !closeEditor
 		if (walking) stepWalk(dt)
+		else swoop.hush()
 		view.setTime(elapsed, dt, walking ? sim.player : null)
 		if (active) slowSun.step(dt)
 		nightfall.step(active ? dt : 0)
@@ -1352,7 +1375,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (challenging && !challenging.struck && nearby !== challenging.start) challenging = null
 		if (eager && walking) eager.age += dt
 		if (eager && (nearby === eager.start || eager.age > 2 * EAGER)) eager = null
-		const passage = active && !flying && ferry.invite(sim.player)
+		const passage = active && !flying && !swoop.active && ferry.invite(sim.player)
 		// An empty hand's right-click calls the ball, so only Enter is offered then.
 		const keys = sim.player.held === null ? 'enter' : 'all'
 		if (passage) hud.invite(passage, keys)
@@ -1442,7 +1465,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			fetching(active && !flying ? dt : 0, sim, calling && calling.left, challenging?.start)
 		if (!closeEditor)
 			pipe(active && !flying ? dt : 0, sim, challenging?.start, ferry.homeward !== null)
-		flyer(active && !flying && !closeEditor ? dt : 0, sim, challenging !== null || ferry.sailing)
+		flyer(
+			active && !flying && !closeEditor ? dt : 0,
+			sim,
+			challenging !== null || ferry.sailing || swoop.active,
+		)
 		rail(ferry.homeward, sim.player)
 		let slice = currentSlice()
 		camera = rig.evaluate(slice, {
@@ -1454,7 +1481,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		view.skyAt(camera.eye)
 
 		// Both eyes see the current balls and doors. Only the near eye sees the glove.
-		const catchable = active && !flying && !closeEditor ? sim.catchable(bob()) : null
+		const catchable =
+			active && !flying && !swoop.active && !closeEditor ? sim.catchable(bob()) : null
 		play.draw(slice, {
 			cameraState: camera,
 			preview: true,
@@ -1509,7 +1537,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			active && !flying && !closeEditor ? dt : 0,
 			sim.player,
 			active ? camera : null,
-			!!challenging,
+			!!challenging || swoop.active,
 		)
 		twins(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null, sim.balls)
 		copycat(
@@ -1566,7 +1594,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			replay: false,
 			canPause: active && !locked(),
 			waiting: !active,
-			hideCross: !camera.lockedPov,
+			hideCross: !camera.lockedPov || swoop.active,
 		})
 		touch.frame(
 			sim.leverInReach(bob()) !== undefined || catchable
@@ -1884,7 +1912,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		start.clearOpening(localFeet(start.island)) && !crowded(start) && !behindBack(start)
 	function nearbyChallenger() {
 		const p = sim.player
-		if (!active || flying || closeEditor || !p.grounded) return {}
+		if (!active || flying || swoop.active || closeEditor || !p.grounded) return {}
 		const start = starts.find(inReach)
 		if (!start) return {}
 		const blocked = crowded(start)

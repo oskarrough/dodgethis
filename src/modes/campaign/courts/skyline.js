@@ -5,6 +5,9 @@ import { sandstone } from '../../../core/sandstone.js'
 import { NOISE } from '../../../core/noise.js'
 import { dark, lamp } from './night.js'
 
+// How high the cloud sea lies for an eye this high.
+export const seaBelow = (y) => -14 + Math.min(0, y + 9) * 1.35
+
 export const nightHorizon = '#c08fb4' // where the cloud sea meets the sky, before the night's grade
 
 // The arch opens to the sky. Only the narrow slits have dark backs.
@@ -256,6 +259,8 @@ export function addSkyline(root, { omitSouth = false } = {}) {
 	clear.follow = (pos) => {
 		sea.position.x = pos.x
 		sea.position.z = pos.z
+		// Fall off the World and the clouds sink before you, so there is always a sea to swoop over.
+		sea.position.y = seaBelow(pos.y)
 		windows.visible = dark.value > 0
 	}
 	return clear

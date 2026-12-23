@@ -173,6 +173,12 @@ export const sounds = {
 	'you.fall': sound('You', 'You go over the edge of a court', (a, point, gain, how) =>
 		a.blip({ ...how, freq: 180, slideTo: 35, dur: 0.5, gain: 0.3 * gain }),
 	),
+	'you.caught': sound('You', 'The wind under the World catches you', (a, point, gain, how) =>
+		a.noise({ ...how, from: 300, to: 900, attack: 0.05, dur: 0.5, gain: 0.4 * gain, q: 0.6 }),
+	),
+	'you.gust': sound('You', 'A gust carries you back up to the edge', (a, point, gain, how) =>
+		a.noise({ ...how, from: 400, to: 1600, attack: 0.2, dur: 1.1, gain: 0.35 * gain, q: 0.6 }),
+	),
 	'snapper.hit': sound('Snapper', 'A ball smacks a Snapper', (a, point, gain, how) => {
 		a.blip({ ...how, freq: 190, slideTo: 60, dur: 0.09, gain: 0.45 * gain })
 		a.noise({ ...how, from: 1700, to: 420, dur: 0.08, gain: 0.2 * gain, q: 0.5 })
