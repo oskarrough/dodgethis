@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { FORWARD_LAYER } from '../stylepass.js'
 import { PALETTE } from '../style.js'
 
@@ -17,7 +18,7 @@ function ripple(age, u) {
 
 // Vermilion belongs to this cloth, not the team-red palette. Print a dark
 // selvedge on both faces and a lighter fold where the fabric turns into sun.
-function dye(light, ribbon, banded = false) {
+export function dye(light, ribbon, banded = false) {
 	return new THREE.ShaderMaterial({
 		side: THREE.DoubleSide,
 		uniforms: {
@@ -60,17 +61,86 @@ function dye(light, ribbon, banded = false) {
 	})
 }
 
+function sew(parent, geometry, material) {
+	const mesh = new THREE.Mesh(geometry, material)
+	mesh.layers.set(FORWARD_LAYER)
+	parent.add(mesh)
+	return mesh
+}
+
+// A blunt, sleepy snake's head of the same wool: round snout, two big eyes and a little forked
+// tongue. It looks along +Z, crown up. Only campaign/creatures/scarf-snake.js wears it.
+export function snakeHead(own, wool) {
+	const head = new THREE.Group()
+	const paint = (color) => own(new THREE.MeshBasicMaterial({ color }))
+	const bead = (parent, geometry, material, x, y, z) => {
+		const mesh = sew(parent, own(geometry), material)
+		mesh.position.set(x, y, z)
+		return mesh
+	}
+	const round = (geometry) => {
+		geometry.deleteAttribute('normal')
+		geometry.deleteAttribute('uv')
+		const whole = mergeVertices(geometry)
+		geometry.dispose()
+		whole.computeVertexNormals()
+		return whole
+	}
+	const detail = 6
+	const skull = new THREE.IcosahedronGeometry(1, detail)
+	const { position } = skull.attributes
+	for (let i = 0; i < position.count; i++) {
+		const z = position.getZ(i)
+		position.setX(i, position.getX(i) * (z > 0 ? 1 - 0.28 * z * z : 1))
+	}
+	bead(head, round(skull.scale(0.15, 0.09, 0.19)), wool, 0, 0.02, 0.12)
+	const white = paint(wheat),
+		ink = paint(PALETTE.ink)
+	const eyes = [-1, 1].map((s) => {
+		const rim = bead(head, new THREE.IcosahedronGeometry(0.056, detail), ink, s * 0.09, 0.09, 0.148)
+		const eye = bead(head, new THREE.IcosahedronGeometry(0.05, detail), white, s * 0.093, 0.1, 0.15)
+		const pupil = bead(
+			eye,
+			new THREE.IcosahedronGeometry(0.031, detail),
+			ink,
+			s * 0.007,
+			0.026,
+			0.02,
+		)
+		// A heavy lid from behind keeps the look mild.
+		const lid = bead(
+			head,
+			round(new THREE.IcosahedronGeometry(0.061, detail)),
+			wool,
+			s * 0.088,
+			0.093,
+			0.122,
+		)
+		return { rim, eye, pupil, lid }
+	})
+	const fork = new THREE.Shape()
+	fork.moveTo(-0.012, 0)
+	for (const [x, y] of [
+		[-0.012, 0.07],
+		[-0.045, 0.125],
+		[0, 0.092],
+		[0.045, 0.125],
+		[0.012, 0.07],
+		[0.012, 0],
+	])
+		fork.lineTo(x, y)
+	const lick = paint('#96233a')
+	lick.side = THREE.DoubleSide
+	const tongue = bead(head, new THREE.ShapeGeometry(fork).rotateX(Math.PI / 2), lick, 0, 0.005, 0.3)
+	return { head, eyes, tongue, ink }
+}
+
 // `part` draws the resting tails aside, so they frame the back instead of covering it, and `trim`
 // shortens them. Behind a run they stream as they always did.
 export function createScarf(root, coat, own, light, { part = 0, trim = 1, banded = false } = {}) {
 	const wool = own(dye(light, false))
 	const silk = own(dye(light, true, banded))
-	function cloth(parent, geometry, material) {
-		const mesh = new THREE.Mesh(own(geometry), material)
-		mesh.layers.set(FORWARD_LAYER)
-		parent.add(mesh)
-		return mesh
-	}
+	const cloth = (parent, geometry, material) => sew(parent, own(geometry), material)
 	const wrap = cloth(coat, new THREE.TorusGeometry(0.302, 0.077, 7, 18).rotateX(Math.PI / 2), wool)
 	wrap.position.y = 0.205
 	wrap.rotation.z = -0.084
