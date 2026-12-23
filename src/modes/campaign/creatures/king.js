@@ -76,6 +76,7 @@ export const createKing = ({ x, z }) => ({
 	toZ: z,
 	homeX: x, // where you climbed on: ground, whatever else is
 	homeZ: z,
+	foot: 0, // the height of the ground he lies on, or lay on last
 	offX: x, // where he sets you down
 	offZ: z,
 	missed: false, // you have stepped out from under him since he fixed his place
@@ -99,12 +100,42 @@ export const swept = (king) =>
 export const carried = (king) =>
 	king.mode === 'climb' || king.mode === 'ride' || king.mode === 'land' || king.mode === 'off'
 
+// How far a ride goes: the numbered levels' mesa, unless he is out in the World (king-home.js).
+const MESA = {
+	x: 0,
+	z: 0,
+	halfX: K.ride.halfX,
+	halfZ: K.ride.halfZ,
+	high: K.ride.high,
+	longestLanding: 8,
+}
+
+// Your keys steer him as well as your eyes, once you have let go of the ones that walked you up to him.
+export function createReins() {
+	let deaf = false
+	return (king, look, move, dt) => {
+		if (king.mode === 'climb' || king.mode === 'land') {
+			// You climbed on looking at him. He lifts your eyes to the sky, and levels them to land.
+			const level = king.mode === 'climb' ? 0.06 : -0.12
+			look.pitch += (level - look.pitch) * (1 - Math.exp(-4 * dt))
+		}
+		if (king.mode === 'climb') deaf = true
+		if (king.mode !== 'ride') return look
+		if (Math.hypot(move.x, move.z) < 0.01) deaf = false
+		if (!deaf) {
+			look.yaw -= move.x * K.ride.bank * dt
+			look.pitch = clamp(look.pitch + move.z * K.ride.tuck * dt, -1.1, 1)
+		}
+		return look
+	}
+}
+
 const airborne = ['hover', 'fetch', 'come', 'wiggle', 'dazed']
 const falling = (ball) => ball.owner === 'you' && !ball.gone
 
 export function createKingRules(
 	king,
-	{ player, balls, clear, touches, emit, win, land, floor, stone },
+	{ player, balls, clear, touches, emit, win, land, floor, stone, world, place = MESA },
 ) {
 	let now = 0
 	const go = (mode, tell = mode) => {
@@ -154,12 +185,12 @@ export function createKingRules(
 		for (let k = 0; k <= 1; k += 0.1) {
 			const spot = land({
 				x: at.x + (king.homeX - at.x) * k,
-				y: 0,
+				y: king.y,
 				z: at.z + (king.homeZ - at.z) * k,
 			})
 			if (spot) return spot
 		}
-		return { x: king.homeX, y: 0, z: king.homeZ }
+		return { x: king.homeX, y: king.homeY ?? 0, z: king.homeZ }
 	}
 	function carry() {
 		const back = 0.9
@@ -170,7 +201,8 @@ export function createKingRules(
 		player.grounded = player.jumping = false
 	}
 	function lie() {
-		const { x, z } = ground(king)
+		const { x, y, z } = ground(king)
+		king.foot = y
 		king.toX = x
 		king.toZ = z
 		king.mounts = false
@@ -178,7 +210,8 @@ export function createKingRules(
 		go('sulk')
 	}
 	function bringDown() {
-		const { x, z } = ground(king)
+		const { x, y, z } = ground(king)
+		king.foot = y
 		king.toX = x
 		king.toZ = z
 		go('land', null)
@@ -187,9 +220,12 @@ export function createKingRules(
 		const R = K.ride
 		// He goes where you look, and turns for home when he has gone far enough.
 		let want = player.yaw + Math.PI
-		const out = Math.max(Math.abs(king.x) / R.halfX, Math.abs(king.z) / R.halfZ)
+		const out = Math.max(
+			Math.abs(king.x - place.x) / place.halfX,
+			Math.abs(king.z - place.z) / place.halfZ,
+		)
 		if (out > 1) {
-			const home = Math.atan2(-king.x, -king.z)
+			const home = Math.atan2(place.x - king.x, place.z - king.z)
 			want += wrap(home - want) * clamp((out - 1) * 5)
 		}
 		const turned = wrap(want - king.yaw) * (1 - Math.exp(-3.2 * dt))
@@ -204,7 +240,7 @@ export function createKingRules(
 		const low = R.low + stone(king, 1.6)
 		let y = king.y + Math.sin(king.pitch) * king.speed * dt
 		if (y < low) y = Math.max(y, king.y + (low - king.y) * (1 - Math.exp(-7 * dt)))
-		if (y > R.high) y = Math.min(y, king.y + (R.high - king.y) * (1 - Math.exp(-3 * dt)))
+		if (y > place.high) y = Math.min(y, king.y + (place.high - king.y) * (1 - Math.exp(-3 * dt)))
 		king.y = y
 		king.speed -= ((king.y - was) / Math.max(king.speed, 1)) * R.weight
 		const pull = king.speed > R.cruise ? 0.25 : 1.2
@@ -420,7 +456,9 @@ export function createKingRules(
 					if (age > K.slink) {
 						king.homeX = player.x
 						king.homeZ = player.z
-						lie()
+						// In the World the fight ends here, and he lies down to sulk outside it.
+						if (world) win()
+						else lie()
 					}
 					break
 				}
@@ -429,11 +467,12 @@ export function createKingRules(
 					const k = 1 - Math.exp(-3 * dt)
 					king.x += (king.toX - king.x) * k
 					king.z += (king.toZ - king.z) * k
-					king.y += (K.lies - king.y) * k
+					king.y += (king.foot + K.lies - king.y) * k
 					king.mounts ||= near() > K.aboard + 0.5
-					if (king.mounts && near() < K.aboard && player.y < 1.6) {
+					if (king.mounts && near() < K.aboard && Math.abs(player.y - king.foot) < 1.6) {
 						king.homeX = player.x
 						king.homeZ = player.z
+						king.homeY = player.grounded ? player.y : king.foot
 						go('climb', 'grumble')
 					} else if (age > (near() < 4 ? K.patience : K.sulk)) win()
 					break
@@ -447,7 +486,7 @@ export function createKingRules(
 					carry()
 					player.x = from.x + (player.x - from.x) * k
 					player.z = from.z + (player.z - from.z) * k
-					player.y *= k
+					player.y = king.foot + (player.y - king.foot) * k
 					king.speed = K.ride.slowest
 					if (age > 1) go('ride', null)
 					return null
@@ -470,20 +509,22 @@ export function createKingRules(
 							king.yaw = wrap(king.yaw + wrap(want - king.yaw) * (1 - Math.exp(-3 * dt)))
 						}
 					}
-					const y = d > 2.5 ? Math.max(3, K.ride.low + stone(king, 1.6)) : K.lies
+					const y =
+						d > 2.5 ? Math.max(king.foot + 3, K.ride.low + stone(king, 1.6)) : king.foot + K.lies
 					king.y += clamp((y - king.y) * 3, -K.ride.home, 6) * dt
 					king.pitch *= Math.exp(-4 * dt)
 					king.bank *= Math.exp(-4 * dt)
-					if ((d < 0.1 && king.y < K.lies + 0.1) || age > 8) {
+					if ((d < 0.1 && king.y < king.foot + K.lies + 0.1) || age > place.longestLanding) {
 						king.x = king.toX
 						king.z = king.toZ
 						const side = land({
 							x: king.x + Math.cos(king.yaw) * 1.5,
-							y: 0,
+							y: king.foot + 0.1,
 							z: king.z - Math.sin(king.yaw) * 1.5,
 						})
 						king.homeX = side?.x ?? king.x
 						king.homeZ = side?.z ?? king.z
+						king.homeY = side?.y ?? king.foot
 						king.offX = king.homeX
 						king.offZ = king.homeZ
 						go('off', null)
@@ -494,14 +535,14 @@ export function createKingRules(
 				case 'off': {
 					// He tips you gently off his back.
 					const k = ease(age / 0.5)
-					king.y = K.lies
+					king.y = king.foot + K.lies
 					king.bank = 0.5 * Math.sin(Math.PI * clamp(age / 0.5))
 					carry()
 					player.x += (king.offX - player.x) * k
 					player.z += (king.offZ - player.z) * k
-					player.y = player.y * (1 - k * k)
+					player.y = king.homeY + (player.y - king.homeY) * (1 - k * k)
 					if (age > 0.5) {
-						Object.assign(player, { x: king.offX, y: 0, z: king.offZ, grounded: true })
+						Object.assign(player, { x: king.offX, y: king.homeY, z: king.offZ, grounded: true })
 						lie()
 					}
 				}

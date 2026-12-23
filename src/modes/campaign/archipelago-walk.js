@@ -29,6 +29,9 @@ import { sleeperSolid } from './creatures/door-snapper.js'
 import { sundialStone } from './creatures/sundial-botijo.js'
 import { homecomings } from './creatures/homecoming.js'
 import { fetchingSnapper } from './creatures/fetching-snapper.js'
+import { kingAtHome } from './creatures/king-home.js'
+import { carried, createReins } from './creatures/king.js'
+import kingTrial from './playground-king.json'
 import { nightFlyer } from './creatures/guacharo.js'
 import { jarPipe } from './creatures/jar-pipe.js'
 import { railWelcome } from './creatures/rail-welcome.js'
@@ -395,6 +398,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			})
 	if (memory) worldJourney(memory, 'entered')
 	const cleared = memory?.cleared ?? new Set()
+	let kingBeaten = memory?.king ?? (preview && params.has('king'))
+	const reins = createReins()
+	const riding = () => carried(sim.king)
 	let bellOpened = memory?.bell ?? false
 	let glassLatched = memory?.glass ?? false // the East Glass bell stands rung
 	let kilnOpen = memory?.kiln ?? false // Potter's Yard's bricked doorway is down
@@ -408,6 +414,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const back = () => (fromStudio ? toLevels() : app.modes.start('home'))
 	const canvas = document.querySelector('.app')
 	const archipelago = buildArchipelago()
+	const kingDecks = archipelago.editable
+		.filter(({ key }) => key.startsWith('island-level-'))
+		.map((d) => ({ ...d, level: Number(d.key.slice('island-level-'.length)) }))
 	const { architecture, fallY } = archipelago
 	const deck = trial && archipelago.editable.find((i) => i.key === trial.key)
 	const spawn = deck
@@ -734,6 +743,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				zones: [],
 				herons: false,
 				oneBall: true,
+				king: kingAtHome(kingDecks, kingBeaten),
 			},
 			// The lens and shots can descend below zero here, so the zero-height slabs also stop them.
 			[...architecture.stonework, ...architecture.base],
@@ -829,6 +839,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let returnedAt = -Infinity
 
 	function placePlayer({ x, y, z, yaw: ny = yaw, pitch: np = pitch }) {
+		if (riding()) sim.court.after(false, sim.t)
 		const p = sim.player
 		p.x = x
 		p.y = y
@@ -1462,6 +1473,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			yaw,
 			pitch,
 		}
+		if (riding()) {
+			;({ yaw, pitch } = reins(sim.king, { yaw, pitch }, input.move, dt))
+			Object.assign(input, { yaw, pitch })
+			sim.player.yaw = yaw
+			sim.player.pitch = pitch
+		}
 		// While you fall and swoop, the player already stands where the wind will put you down.
 		const falling = swoop.active
 		if (falling) {
@@ -1495,7 +1512,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			sim.step(sub, first ? input : { ...input, jump: false, dash: false })
 			mirrorEcho.afterSim(sim, sub, mirrorPortalOpen())
 			if (flung) feelThrow()
-			view.watchCrown(sim.balls, elapsed)
+			if (view.watchCrown(sim.balls, elapsed)) sim.court.offer(yourBall(sim.balls), sim.t)
 			washing.watch(sim.balls)
 			keeper.ball(sim)
 			ferry.skim(sim, sub)
@@ -1505,7 +1522,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			first = false
 		}
 		stairOffset *= Math.exp(-16 * dt)
-		slowSun.walk(beforeX, beforeZ, p)
+		if (!riding()) slowSun.walk(beforeX, beforeZ, p)
 		tellFacts()
 		if (p.grounded) {
 			walked += Math.hypot(p.x - beforeX, p.z - beforeZ)
@@ -1521,11 +1538,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			}
 		}
 		for (const pair of archipelago.portals)
-			if (pair.earned && !earned[pair.earned.flag] && earns(pair, p)) {
+			if (!riding() && pair.earned && !earned[pair.earned.flag] && earns(pair, p)) {
 				earned[pair.earned.flag] = true
 				saveProgress()
 			}
-		const ground = swoop.falls(p, input.move, yaw, lastSafe)
+		const ground = !riding() && swoop.falls(p, input.move, yaw, lastSafe)
 		if (ground) {
 			const over = { ...p }
 			const look = { yaw, pitch }
@@ -1703,7 +1720,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		mirrorEcho.draw(active && !flying && !closeEditor ? dt : 0)
 		view.drawDrain(slice.devices)
 		const arrival = portals.update(dt, app.camera.view, sim.player, bob())
-		if (arrival && active && !flying) {
+		if (riding()) portals.syncAll(sim.player, bob())
+		else if (arrival && active && !flying) {
 			const p = sim.player
 			const floorY = architecture.floor(arrival.foot.x, arrival.foot.y + 0.5, arrival.foot.z)
 			p.x = arrival.foot.x
@@ -1849,6 +1867,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				else startIslandRound(c.start)
 			}
 		}
+		const free = active && !flying && !closeEditor && !round && !challenging
+		const met = free && !swoop.active && !ferry.sailing && sim.court.fight()
+		if (met) startKingRound(met)
+		if (round) return
 		if (calling && (calling.left -= dt) <= 0) {
 			calling = null
 			if (sim.callHome()) {
@@ -2365,23 +2387,38 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		return { devices, openingDevices }
 	}
 
+	// He gloats over your ball in this court. Its own creature steps out while he has it.
+	function startKingRound({ level, x, z }) {
+		const { island } = starts.find((s) => s.island.level === level)
+		const king = { x: x - island.offset.x, z: z - island.offset.z, wears: true, world: true }
+		const { boxes, spawn } = levelEncounter(level)
+		// The World's doorways close for the fight. Wait until nothing would close on you.
+		const p = localFeet(island)
+		const walls = [...flat.obstacles, ...boxes]
+		if (!flat.onFloor(p) || mesa.navigation.sweepObstacles(p, p, T.radius, walls) !== null) return
+		startIslandRound({ island, king: true, encounter: { ...kingTrial, boxes, spawn, king } })
+	}
+
 	function startIslandRound(start, given) {
 		// The last frame of the greeting opens every retry.
 		const { island, stone, encounter } = start
-		if (memory) worldJourney(memory, 'started', island.name)
+		if (memory && !start.king) worldJourney(memory, 'started', island.name)
 		// A round ends won or lost the moment it is decided; leaving before then abandons it.
 		let ended = false
 		const tally = (outcome) => {
 			if (outcome === 'won' || outcome === 'lost') ended = true
 			else if (outcome === 'retried' || outcome === 'started') ended = false
 			else if (ended) return
-			if (memory) challengeRound(island.name, outcome)
+			if (memory) challengeRound(start.king ? 'king' : island.name, outcome)
 			// Written down before the replay, so closing the page during it can't lose the win.
-			if (outcome === 'won') memory?.remember({ cleared: [...new Set([...cleared, island.name])] })
+			if (outcome === 'won')
+				memory?.remember(
+					start.king ? { king: true } : { cleared: [...new Set([...cleared, island.name])] },
+				)
 		}
 		tally('started')
 		const opening = given ?? { ...localFeet(island), yaw, pitch }
-		const layout = challengeDevices(start)
+		const layout = start.king ? null : challengeDevices(start)
 		// At arm's length even the quickest jar owes us its whole windup.
 		// From its own flagstone the level keeps the times it was written with.
 		const jars = encounter.jars.map((jar) => ({
@@ -2435,13 +2472,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 						const p = won ?? retreat
 						const spot = new THREE.Vector3().copy(p).add(island.offset)
 						if (won) {
-							const onward = { 1: 2, 2: 3 }[island.level]
+							const onward = !start.king && { 1: 2, 2: 3 }[island.level]
 							const next = onward && starts.find((s) => s.island.level === onward)
 							if (next && !cleared.has(island.name) && !cleared.has(next.island.name))
 								beckon = { yard: start, start: next, age: 0, seen: null }
-							cleared.add(island.name)
-							if (memory) worldJourney(memory, 'won', island.name)
-							if (island.level === 6) bell.goHome() // it heard the fight, and runs for its nook
+							if (!start.king) cleared.add(island.name)
+							if (memory && !start.king) worldJourney(memory, 'won', island.name)
+							if (island.level === 6 && !start.king) bell.goHome() // it heard the fight, and runs for its nook
 							settle({ ...spot, yaw: p.yaw, pitch: p.pitch })
 						} else {
 							// Already standing on the walk. Keep the stride and dash, not the fight's ball.
@@ -2457,6 +2494,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 						}
 						saveProgress()
 					} else settle(sim.player)
+					if (start.king) {
+						sim.court.after(!!won, sim.t)
+						if (won) kingBeaten = true
+					}
 					// Back from a challenge, whatever played there gives way to the region's score at once.
 					regionMusic.sync(nearestIsland(archipelago, sim.player))
 					stopWalk = run.use(controlWalk)

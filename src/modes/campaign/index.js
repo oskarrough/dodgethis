@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { K, swept } from './creatures/king.js'
+import { K, createReins, swept } from './creatures/king.js'
 import { createSimulation, forwardOf, previewEncounter } from './sim.js'
 import { buildLevel, levelEncounter } from './level.js'
 import { createLevelPortal } from './portal.js'
@@ -184,7 +184,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let sim, timeline, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
 			let turn, turnSpeed, knock, rimHold, stairOffset
 			const closeCall = createCloseCall()
-			let deafKeys = false // the keys that walked you onto the king, still held
+			const reins = createReins()
 			let tumble = null // the live fall over an edge, while the court slows for the beat
 			let framing = null // how the replay keeps the fatal throw in view
 			let inspecting = false
@@ -941,22 +941,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					turnAge += dt
 				}
 				const pressed = (action) => intent.pressed.some((p) => p.action === action)
-				if (['climb', 'land'].includes(sim.king?.mode) && !flying && !portal) {
-					// You climbed on looking at him. He lifts your eyes to the sky, and levels them to land.
-					const level = sim.king.mode === 'climb' ? 0.06 : -0.12
-					pitch += (level - pitch) * (1 - Math.exp(-4 * dt))
-				}
-				if (sim.king?.mode === 'climb') deafKeys = true
-				if (sim.king?.mode === 'ride' && !flying && !portal) {
-					// The keys and the stick steer him too, as they do in the long fall, once you have let go
-					// of the ones that walked you up to him.
-					const { x, z } = touch.move ?? intent.move
-					if (Math.hypot(x, z) < 0.01) deafKeys = false
-					if (!deafKeys) {
-						yaw -= x * K.ride.bank * dt
-						pitch = THREE.MathUtils.clamp(pitch + z * K.ride.tuck * dt, -1.1, 1)
-					}
-				}
+				if (sim.king && !flying && !portal)
+					({ yaw, pitch } = reins(sim.king, { yaw, pitch }, touch.move ?? intent.move, dt))
 				const input = {
 					move: flying ? { x: 0, z: 0 } : (touch.move ?? intent.move),
 					jump: !flying && pressed('jump'),
@@ -1247,7 +1233,11 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					!range &&
 					sim.over === 'won' &&
 					(phase === 'beat' || phase === 'replay')
-				const victory = island?.heltborg ? 'Heltborg cleared' : `Level ${level}`
+				const victory = sim.king
+					? 'The king'
+					: island?.heltborg
+						? 'Heltborg cleared'
+						: `Level ${level}`
 				const aim =
 					phase === 'play' && !inspecting && sim.leverInReach(bob()) !== undefined
 						? 'catch'

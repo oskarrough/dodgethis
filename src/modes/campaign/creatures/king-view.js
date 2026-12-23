@@ -173,9 +173,18 @@ function kingPose(king, t) {
 				beckon: 0.6,
 				tilt: 0.08 * Math.sin(age * 8),
 			}
+		case 'visit':
+			return { ...base, bare: true, frown: true, lids: 0.5, pitch: 0.15 * settle, splay: 1.1 }
+		case 'bring':
+			return { ...base, lids: 0.35, pitch: 0.2 * settle, roll: 0.1 * Math.sin(age * 9) }
 		default:
 			// Hovering: he looks you over and beckons for the ball.
-			return { ...base, beckon: 0.5 + 0.5 * Math.sin(t * 1.4), roll: 0.06 * Math.sin(t * 2) }
+			return {
+				...base,
+				bare: !!king.beaten,
+				beckon: 0.5 + 0.5 * Math.sin(t * 1.4),
+				roll: 0.06 * Math.sin(t * 2),
+			}
 	}
 }
 

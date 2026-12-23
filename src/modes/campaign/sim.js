@@ -12,6 +12,7 @@ import {
 } from './creatures/snapper.js'
 import { createCoat, createGabanRules, hurried, politely } from './creatures/gaban.js'
 import { K, carried, createKing, createKingRules } from './creatures/king.js'
+import { createKingHome } from './creatures/king-home.js'
 import { createWheel } from './wheel.js'
 import { createFloors } from './floors.js'
 import { createDevices, lever, socket } from './devices.js'
@@ -332,9 +333,13 @@ export function createSimulation(
 	const sim = { t: 0, player, jars, ...cast, balls, facts, over: null }
 	// One level has a king in it (creatures/king.js).
 	const king = encounter.king ? createKing(encounter.king) : null
+	const kingCourt = (env) =>
+		encounter.king.decks
+			? createKingHome(king, encounter.king, env)
+			: createKingRules(king, { ...env, world: encounter.king.world })
 	const court =
 		king &&
-		createKingRules(king, {
+		kingCourt({
 			player,
 			balls,
 			emit: fact,
@@ -342,11 +347,11 @@ export function createSimulation(
 			land: (at) => sim.landing(at),
 			floor: (at) => onFloor({ x: at.x, y: 0, z: at.z }),
 			// The height of what stands within r of him.
-			stone: (at, r) =>
+			stone: (at, r, bed = 0) =>
 				obstacles.reduce((top, o) => {
 					const n = o.height > top && sideContact(at, o, r)
 					return n && n.gap < r ? o.height : top
-				}, 0),
+				}, bed),
 			touches: (at, r) => Math.hypot(at.x - player.x, at.z - player.z) < r,
 			clear(at) {
 				for (const o of obstacles) {
@@ -361,6 +366,7 @@ export function createSimulation(
 		sim.king = king
 		// The press comes before the ball: his crown must jerk under your finger.
 		sim.tug = () => !sim.over && player.held === null && court.tug(sim.t)
+		sim.court = court
 	}
 	const gaban = createGabanRules({
 		player,
@@ -439,6 +445,13 @@ export function createSimulation(
 	if (range || supply) refillHand()
 	// The World trial carries one ball: it comes back when spent, lost or called home.
 	const one = supply && !!encounter.oneBall
+	if (encounter.king?.wears) {
+		// He came here with your ball on his crown already.
+		const ball = balls.find((b) => b.id === player.held)
+		Object.assign(ball, { owner: 'you', releasedAt: 0, bounced: true, rest: 0, gone: false })
+		player.held = null
+		Object.assign(king, { ball: ball.id, mode: 'gloat', y: K.gloatAt })
+	}
 
 	// A call takes the loose or seated ball straight to the palm. It never flies the way back, so it
 	// can't ring a bell or strike a target on the road home.

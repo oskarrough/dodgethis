@@ -94,15 +94,17 @@ export function addCrownSwifts(group, own) {
 		)
 	}
 
+	// True when a throw goes through.
 	function watchThrow(balls, t) {
 		const ball = balls.find((b) => b.owner === 'you' && !b.gone)
-		if (!ball) return
+		if (!ball) return false
+		let through = false
 		if (ball !== watched || ball.releasedAt !== releasedAt) {
 			watched = ball
 			releasedAt = ball.releasedAt
 			answered = false
 		} else if (!answered && (throughHoop(ball, 'x') || throughHoop(ball, 'z'))) {
-			answered = true
+			answered = through = true
 			if (chases.length === maxChases) chases.shift()
 			chases.push({
 				start: t,
@@ -110,6 +112,7 @@ export function addCrownSwifts(group, own) {
 			})
 		}
 		previous.copy(ball)
+		return through
 	}
 
 	function flock(age, direction) {
