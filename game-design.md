@@ -32,6 +32,8 @@ When something small stirs in the distance, and stirs again, give the player a w
 
 A thrown ball is the first thing a new player says to anybody. Whoever it reaches should answer, and answer in character: the first jar takes it for a Challenge, the resting Puffer is offended, the vain Heron throws it back. If a ball passes through a creature as though nobody were there, the player learns that nobody is.
 
+Let an oddity travel. Step in the ink under the mushrooms and it comes away on your shoes, so sooner or later somebody dips the ball in it, and then looks about for somebody to throw it at. When one thing in the world can be carried to another, the player starts asking questions we never wrote down. Answer the likeliest of them, and the rest will be asked in good faith.
+
 Let one discovery point to the next without a word or a marker: a lamp in a far window, a jar leaning towards the stairs, water a little higher than it was this morning. Some things should lead nowhere at all and be worth the walk.
 
 ## The character
