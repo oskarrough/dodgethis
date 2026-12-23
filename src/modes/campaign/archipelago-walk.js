@@ -1000,6 +1000,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		})
 	}
 	function behindYardJar(a, b) {
+		if (!beckon.yard) return false // Barquero's whistle has nobody leaning in the way
 		const { island, bodies } = beckon.yard
 		const { offset } = island
 		const dx = b.x - a.x
