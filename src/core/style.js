@@ -37,6 +37,10 @@ export const PALETTE = {
 	pufferAmber: 0xe8a70f,
 	enamelViolet: 0x9b8ca8, // Lasso's worn enamel, muted beneath the team-coloured weight
 	enamelDusk: 0x655883, // the guácharo's hide, a shade lighter than its night
+	tinajaHide: 0x3d8a86, // Tinaja's shaggy coat
+	tinajaBelly: 0xf6e6ce, // the bare parts of her: front and muzzle,
+	tinajaPaw: 0xa3c2a4, // her hands
+	tinajaBand: 0xcb5647, // and the bands on the wrists of the two that ask for the ball
 	eye: 0xfffdf4, // cream, but it shines in the dark (night.js)
 }
 
