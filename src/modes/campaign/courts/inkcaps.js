@@ -3,7 +3,7 @@ import { FORWARD_LAYER } from '../../../core/stylepass.js'
 
 // A tuft grows out of one wet seam. The stalks share a narrow foot, then curl
 // apart under their bells. Alternate high and low ribs make the paper-thin pleats.
-export function addInkCaps(root, forms, { sun, plate }) {
+export function addInkCaps(root, forms, { sun, plate }, wetSeam) {
 	const positions = [],
 		colors = [],
 		indices = []
@@ -95,7 +95,9 @@ export function addInkCaps(root, forms, { sun, plate }) {
 		if (openings && x === 0 && clay === 'oxide') {
 			const left = x - openings[0][2],
 				floor = feet[0][1]
-			tuft(left + 0.08, floor, front + 0.39, 31, 1.07)
+			const seam = [left + 0.08, floor, front + 0.39]
+			tuft(...seam, 31, 1.07)
+			wetSeam?.(...seam)
 			tuft(left + 0.43, floor, front + 0.23, 12, 0.73)
 			tuft(left - 0.32, floor, front + 0.68, 8, 0.67)
 			tuft(left + 0.25, floor, front + 0.83, 4, 0.45)

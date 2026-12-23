@@ -5,6 +5,7 @@ import { glaze } from './light.js'
 import { addSkyline } from './skyline.js'
 import { addGarden } from './garden.js'
 import { addInkCaps } from './inkcaps.js'
+import { addInkSoles } from './ink-soles.js'
 import { addMaidenhair } from './maidenhair.js'
 import { addCaper } from './caper.js'
 import { addHonesty } from './honesty.js'
@@ -91,7 +92,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 	const curvedShade = own(makeStyleMaterial('courtShade'))
 	const flatShade = own(makeStyleMaterial('courtShade', { flat: true }))
 
-	let drain, room, basin, swifts
+	let drain, room, basin, swifts, soles
 	const stone = new Map()
 	for (const island of archipelago.islands) {
 		const group = new THREE.Group()
@@ -117,7 +118,12 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 			clearers.push(addCrownLamp(wash))
 			swifts = addCrownSwifts(group, own)
 			clearers.push(addGarden(group, biome, island.forms, coat.uniforms, time))
-			if (biome !== 'dry') clearers.push(addInkCaps(group, island.forms, coat.uniforms))
+			if (biome !== 'dry') {
+				const wetSeam = (x, y, z) => {
+					soles = addInkSoles(group, own, island.forms, x, y, z)
+				}
+				clearers.push(addInkCaps(group, island.forms, coat.uniforms, wetSeam))
+			}
 		}
 		if (island.name === 'drain') {
 			drain = addDrainWater(group, coat.uniforms, time, drainDoorIndex(archipelago.devices))
@@ -167,6 +173,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 				for (const mesh of meshes) mesh.visible = !hide
 			}
 			room.root.visible = !island
+			if (soles) soles.root.visible = !island
 			if (island) swifts.mesh.visible = false
 			return towerStone
 		},
@@ -174,6 +181,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 			time.value = t
 			if (room.root.visible) {
 				room.draw(t, dt, visitor)
+				soles?.draw(t, visitor)
 				swifts.draw(t)
 			}
 		},
