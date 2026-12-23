@@ -37,7 +37,7 @@ export default {
 	// `stride` m/s, turning at `turn` rad/s. It passes no nearer than `berth` m to your skin.
 	// A wall no higher than `vault` m is gone over, with `clearance` m to spare.
 	post: {
-		levels: [4, 5],
+		levels: [4, 5, 6],
 		pace: 4.2,
 		stride: 2.6,
 		turn: 2.2,
