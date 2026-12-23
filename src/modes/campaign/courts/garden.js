@@ -16,7 +16,7 @@ function daylight({ plate, sun }, p) {
 function ledges(forms, random, plant) {
 	for (const form of forms) {
 		const { feet, w, d, x, z, bevel } = form
-		if (form.radius || form.clay === 'slate' || isKerb(form)) continue
+		if (form.outline || form.radius || form.clay === 'slate' || isKerb(form)) continue
 		const alongZ = feet ? form.side : d > w
 		const span = feet ? feet.at(-1)[0] * 2 : Math.max(w, d)
 		const depth = feet ? d : Math.min(w, d)

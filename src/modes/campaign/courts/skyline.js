@@ -17,10 +17,25 @@ export const nightHorizon = '#c08fb4' // where the cloud sea meets the sky, befo
 function greatGate() {
 	const wall = new THREE.Shape()
 	wall.moveTo(-36, -18)
-	wall.lineTo(-32, 93)
-	wall.lineTo(-10, 93)
-	wall.lineTo(-10, 105)
-	wall.lineTo(32, 105)
+	// Its crown is a row of upright slabs, each of its own height, with sky in the slots between.
+	for (const [x, end, top, slot] of [
+		[-32, -26, 88, 76],
+		[-24.6, -18.6, 101, 74],
+		[-17.4, -13, 94, 79],
+		[-11.4, -4.4, 112, 80],
+		[-3, 3.6, 119, 76],
+		[5.4, 12, 108, 84],
+		[13.4, 19, 114, 72],
+		[20.6, 26, 99, 70],
+		[27.4, 32, 90, 70],
+	]) {
+		const round = Math.min(3, (end - x) / 2)
+		wall.lineTo(x, top - (x % 2 ? round : 0))
+		if (x % 2) wall.absarc(x + round, top - round, round, Math.PI, Math.PI / 2, true)
+		wall.lineTo(end, top)
+		wall.lineTo(end, slot)
+		if (end < 32) wall.lineTo(end + 1.4, slot)
+	}
 	wall.lineTo(34, -18)
 	wall.lineTo(24, -18)
 	wall.lineTo(24, 18)
@@ -33,7 +48,7 @@ function greatGate() {
 		[-22, 65, 1.4, 4],
 		[-19, 65, 1.4, 4],
 		[-12, 72, 1, 2],
-		[-5, 87, 2, 6],
+		[-9, 87, 2, 6],
 		[8, 77, 3, 10],
 		[19, 46, 2.8, 11],
 		[25, 55, 1.1, 3],

@@ -41,8 +41,25 @@ function vault({ feet, openings, bend, side, bevel, d }) {
 	return g
 }
 
+// A slab stood on edge, cut from one outline.
+function slab({ outline, holes, d, bevel, turn }) {
+	const path = (points) => points.map(([x, y]) => new THREE.Vector2(x, y))
+	const shape = new THREE.Shape(path(outline))
+	shape.holes = holes.map((hole) => new THREE.Path(path(hole)))
+	return new THREE.ExtrudeGeometry(shape, {
+		depth: d - 2 * bevel,
+		bevelThickness: bevel,
+		bevelSize: bevel,
+		bevelOffset: -bevel,
+		bevelSegments: 1,
+	})
+		.translate(0, 0, bevel - d / 2)
+		.rotateY(turn)
+}
+
 function shape(form) {
 	const { w, d, low, top, radius, bevel } = form
+	if (form.outline) return slab(form)
 	if (form.feet) return vault(form)
 	if (radius)
 		return new THREE.SphereGeometry(radius, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2)

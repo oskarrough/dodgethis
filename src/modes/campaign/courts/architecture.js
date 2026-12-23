@@ -1,3 +1,4 @@
+import { heltborgTowers } from './heltborg-towers.js'
 import { placePieces } from './pieces.js'
 import T from '../tune.js'
 import { supported } from '../zone.js'
@@ -310,17 +311,21 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 	block(red, -2.05, 11.63, 2.04, 2.04, west - 0.77, west - 0.34)
 	block(pale, -2.05, 12.05, 2.66, 3.08, west - 0.42, west, 0.08)
 
-	// Beyond the plinth the outer vaults stand across a deep slot of sky.
+	// Beyond the plinth the outer vaults stand across a deep slot of sky, each the dark heart of
+	// a bundle of tall slabs. Their tops can be reached from the roof with two dashes.
 	vault(red, -14.6, 6.4, 11.2, 1.6, -6, 9.1, 4.7, 2.9, { flare: 0.8 })
-	vault(ochre, -21, 6.8, 5.45, 5.7, -12, 18, 1.33, 12, { flare: 2, bevel: 0.22 })
-	vault(red, -18.4, 0.35, 6.3, 5, -12, 22, 1.65, 14.6, { flare: 2.2 })
-	vault(ochre, -13.6, -11.2, 7.4, 6, -12, 21, 2.25, 15.2, { flare: 1.3 })
+	vault(dark, -21, 6.8, 5.45, 5.7, -12, 18, 1.33, 12, { flare: 2, bevel: 0.22 })
+	vault(dark, -18.4, 0.35, 6.3, 5, -12, 22, 1.65, 14.6, { flare: 2.2 })
+	vault(dark, -13.6, -11.2, 7.4, 6, -12, 21, 2.25, 15.2, { flare: 1.3 })
 	vault(dark, 3.3, -18, 10.8, 6.2, -15, 23.6, 1.3, 16.8, { flare: 2.1 })
-	vault(red, 15, -12, 6.7, 5.3, -12, 20.5, 1.68, 11.7, { flare: 1.6 })
-	vault(ochre, 18, -5.7, 5.2, 4.5, -12, 13.5, 0.68, 10, { flare: 1.5 })
-	vault(red, 23, 3, 9, 7, -12, 15.3, 2.55, 8, { flare: 2 })
+	vault(dark, 15, -12, 6.7, 5.3, -12, 20.5, 1.68, 11.7, { flare: 1.6 })
+	vault(dark, 18, -5.7, 5.2, 4.5, -12, 13.5, 0.68, 10, { flare: 1.5 })
+	vault(dark, 23, 3, 9, 7, -12, 15.3, 2.55, 8, { flare: 2 })
 	block(ochre, 22.5, 2.5, 6, 5, 15, 17.5, 0.33)
 	dome(pale, 22.5, 2.5, 17.44, 2.25, { walkable: true })
+	world.backdrop()
+	geometry.forms.push(...heltborgTowers(block))
+	world.backdrop(false)
 
 	return {
 		seed: 319,
