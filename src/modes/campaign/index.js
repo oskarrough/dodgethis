@@ -601,8 +601,18 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				if (retry) retryRound()
 				else resume()
 			}
+			// After a World loss the scene is there to be turned and the timeline to be read, but a plain
+			// click on the scene still means another go. The press must begin here: the one that skipped
+			// the replay came before the lens was free.
+			let retryPress = null
 			const onDown = (e) => {
-				if (closeEditor || inspecting || touch?.answered()) return
+				retryPress = null
+				if (closeEditor || touch?.answered()) return
+				if (inspecting) {
+					if (island && sim.over === 'lost' && e.button === 0)
+						retryPress = { x: e.clientX, y: e.clientY }
+					return
+				}
 				// The first click after a pause resumes play, even in flight. Never throw with it.
 				if (!active && e.button === 0) return confirmCard(true)
 				if (flying) return
@@ -633,6 +643,9 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				turn += Math.hypot(across, pitch - before)
 			}
 			const onMove = (e) => {
+				// As far as the camera lets a press wander before it turns the view.
+				if (retryPress && Math.hypot(e.clientX - retryPress.x, e.clientY - retryPress.y) >= 5)
+					retryPress = null
 				if (!active || !locked() || !inControl()) return
 				look(e.movementX * T.look, e.movementY * T.look)
 			}
@@ -745,6 +758,12 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				'mouseup',
 				(e) => {
 					if (e.button === 2) release()
+					if (e.button !== 0 || !retryPress) return
+					retryPress = null
+					if (!inspecting || closeEditor || e.target !== canvas) return
+					if (!touch?.using) canvas.requestPointerLock?.()?.catch?.(() => {})
+					active = true
+					retryRound()
 				},
 				{ signal: run.signal },
 			)

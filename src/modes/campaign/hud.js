@@ -4,7 +4,7 @@ import { createCeramicLens } from './ceramic-lens.js'
 import { createScrubber } from './replay/scrubber.js'
 import './hud.css'
 
-const controls = (canFly) => [
+const controls = (canFly, inWorld) => [
 	['Enter', 'Play / resume'],
 	['Mouse', 'Aim'],
 	['Click', 'Catch / throw'],
@@ -21,7 +21,7 @@ const controls = (canFly) => [
 	['V', 'Orbit / eyes'],
 	['Drag', 'Left: orbit · right: look'],
 	['Wheel', 'Zoom · middle drag: pan'],
-	['2× click', 'Set orbit centre'],
+	...(inWorld ? [] : [['2× click', 'Set orbit centre']]), // there a click on the scene retries
 	['G', 'Centre on Salvia'],
 	['WASD', 'Fly · Shift for speed'],
 	['Space', 'Skip replay'],
@@ -71,7 +71,7 @@ export function createHud(
 	},
 ) {
 	const keys = [
-		...(onPlace ? walkControls(onFly) : controls(onFly)), // only the World walk can copy a place
+		...(onPlace ? walkControls(onFly) : controls(onFly, inWorld)), // only the World walk can copy a place
 		...(onEdit ? [['E', editLabel]] : []),
 		...(onFly ? [['F', 'Fly / land during play']] : []),
 	]
