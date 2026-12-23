@@ -33,6 +33,7 @@ import {
 	studioVisits,
 } from '../modes/campaign/creatures/vain-heron.js'
 import { createBarquero } from '../modes/campaign/creatures/barquero.js'
+import { guacharoFigure } from '../modes/campaign/creatures/guacharo-figure.js'
 import { copycatFigure, standing } from '../modes/campaign/creatures/copycat-figure.js'
 import { adorePose, kerbPose } from '../modes/campaign/creatures/copycat-poses.js'
 import { bridge } from '../modes/campaign/creatures/copycat-mind.js'
@@ -996,6 +997,39 @@ function copycat() {
 	}
 }
 
+// The night flyer, on the spot.
+const wingbeat = (t, rate) => 0.5 - 0.5 * Math.cos(t * rate)
+function guacharo() {
+	const poses = {
+		drawn: () => ({}),
+		fly: (t) => ({ beat: 0.8 * wingbeat(t, 9), gaze: [Math.sin(t * 1.5), 0], drift: [0.25, 0] }),
+		full: (t) => ({ beat: 0.8 * wingbeat(t, 11), full: 1 }),
+		gape: (t) => ({ beat: 0.8 * wingbeat(t, 9), gape: wingbeat(t, 3) }),
+		shrug: (t) => ({ beat: 0.1, shrug: wingbeat(t, 3), open: 0.5 }),
+	}
+	return {
+		id: 'guacharo',
+		name: 'Guácharo',
+		group: 'campaign',
+		actions: [
+			clip('drawn', 'As drawn', 1),
+			clip('fly', 'Fly', 4),
+			clip('full', 'Your ball in its cheeks', 4),
+			clip('gape', 'Hoping for the ball', 2.1),
+			clip('shrug', 'Shrug', 2.1),
+		],
+		build(holder) {
+			const figure = guacharoFigure()
+			figure.root.position.y = 1.4
+			holder.add(figure.root)
+			return {
+				draw: (t, action) => figure.draw({ t, ...poses[action](t) }),
+				dispose: () => figure.dispose(),
+			}
+		},
+	}
+}
+
 const names = {
 	tinaja: 'Tinaja',
 	botijo: 'Botijo',
@@ -1026,6 +1060,7 @@ export const subjects = [
 	heron(),
 	ferryman(),
 	copycat(),
+	guacharo(),
 	copycatBridge(),
 	traveller(),
 	...heroes.filter((h) => h.id !== 'salvia').map(hero),

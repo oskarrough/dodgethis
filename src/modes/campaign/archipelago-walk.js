@@ -28,6 +28,7 @@ import { sleeperSolid } from './creatures/door-snapper.js'
 import { sundialStone } from './creatures/sundial-botijo.js'
 import { homecomings } from './creatures/homecoming.js'
 import { fetchingSnapper } from './creatures/fetching-snapper.js'
+import { nightFlyer } from './creatures/guacharo.js'
 import { jarPipe } from './creatures/jar-pipe.js'
 import { railWelcome } from './creatures/rail-welcome.js'
 import { mirrorTwins } from './creatures/mirror-twins.js'
@@ -824,6 +825,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		puffers.reset()
 		for (const { heron } of starts) heron?.reset()
 		fetching.reset()
+		flyer.reset()
 		pipe.reset()
 		ferry.reset(spawn)
 		sim = makeSim()
@@ -1440,6 +1442,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			fetching(active && !flying ? dt : 0, sim, calling && calling.left, challenging?.start)
 		if (!closeEditor)
 			pipe(active && !flying ? dt : 0, sim, challenging?.start, ferry.homeward !== null)
+		flyer(active && !flying && !closeEditor ? dt : 0, sim, challenging !== null || ferry.sailing)
 		rail(ferry.homeward, sim.player)
 		let slice = currentSlice()
 		camera = rig.evaluate(slice, {
@@ -1721,6 +1724,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				pause,
 				slowSun,
 				espira: espira.state,
+				flyer,
 			},
 		})
 	}
@@ -1910,6 +1914,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const fetching = fetchingSnapper(starts, cleared, (kind, at) =>
 		sounds.play({ kind, x: at.x, z: at.z }, sim.player, at),
 	)
+	const flyer = nightFlyer(walk, run.signal, {
+		met: memory?.guacharo ?? false,
+		meet: () => memory?.remember({ guacharo: true }),
+		clear: lineClear,
+	})
 	const pipe = jarPipe(starts)
 	const rail = railWelcome(starts, cleared)
 	const friends = params.get('friends') ?? (aboard ? '5,6,10' : null)
@@ -2067,6 +2076,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}))
 		stopWalk()
 		ferry.quiet()
+		flyer.away(sim)
 		if (!locked() && !touch.using) canvas.requestPointerLock?.()?.catch?.(() => {})
 		arrows.clear()
 		turnAge = 0

@@ -9,6 +9,9 @@ const GLASS_LIGHT = kept('warden.espejo.arrival--glass-light-003')
 const ARRIVE = kept('warden.tinaja-botijo.arrival--glass-heavy-002')
 const BREAK = kept('warden.tinaja-botijo.fall--glass-heavy-004')
 const SHARDS = [kept('ball-hit--impact-glass-heavy-003'), kept('ball-hit--impact-glass-heavy-004')]
+const TICK = kept('tap--tick-004')
+const POPUP = kept('camp--popup-popup-002')
+const OWL = kept('rosca.offended--owl-004')
 let shards = 0
 
 /**
@@ -206,6 +209,23 @@ export const sounds = {
 	),
 	'rosca.clink': sound('Rosca', 'The glaze rings after the lid shuts', (a, point, gain, how) =>
 		a.blip({ ...how, freq: 1700, dur: 0.12, gain: 0.12 * gain }),
+	),
+	'guacharo.click': sound(
+		'Guácharo',
+		'It clicks its way through the dark, in twos and threes',
+		(a, point, gain, how) => a.playSample(TICK, { ...how, gain: 0.8 * gain }),
+	),
+	'guacharo.gulp': sound('Guácharo', 'It snaps up your ball', (a, point, gain, how) =>
+		a.playSample(WOOD, { ...how, gain: 0.9 * gain, rate: 0.7 }),
+	),
+	'guacharo.spit': sound('Guácharo', 'It spits your ball back', (a, point, gain, how) =>
+		a.playSample(POPUP, { ...how, gain: 0.9 * gain }),
+	),
+	'guacharo.glad': sound('Guácharo', 'You caught it, and it is delighted', (a, point, gain, how) =>
+		a.playSample(OWL, { ...how, gain: 0.7 * gain, rate: 1.5 * (how?.rate ?? 1) }),
+	),
+	'guacharo.shrug': sound('Guácharo', 'You missed, and it does not mind', (a, point, gain, how) =>
+		a.playSample(OWL, { ...how, gain: 0.5 * gain, rate: 0.75 }),
 	),
 }
 
