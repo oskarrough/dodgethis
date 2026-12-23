@@ -371,6 +371,7 @@ export function pufferBreath(seed = 1) {
 		// Your ball has bounced off him.
 		bop(you) {
 			cue('boing', air)
+			if (called) return // he has a fight to go to
 			if (mode === 'gulp' || mode === 'snatch' || mode === 'hold') {
 				from = 0.1
 				strain = 1
