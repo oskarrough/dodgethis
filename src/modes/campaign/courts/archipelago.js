@@ -5,6 +5,7 @@ import { bellStairDevices, buildBellStair, kerbGap } from './aqueduct-bell.js'
 import { buildStatueRoom, statuePortal, statueRoomDevices } from './statue-room.js'
 import { buildDrainPool, drainDevices } from './aqueduct-drain.js'
 import { buildChairTerrace, chairDevices } from './chair-terrace.js'
+import { buildDoorkeeperLodge, doorkeeperDevices } from './doorkeeper-lodge.js'
 import { buildBasin, buildWaterLanding, ferryGap } from './aqueduct-ferry.js'
 import { channelOutletGap } from './aqueduct-current.js'
 import {
@@ -544,6 +545,7 @@ const BETWEEN = {
 	workshop: 'The potter’s workshop',
 	'aqueduct-spans': 'Aqueduct bridges',
 	'bridges-west': 'West bridges',
+	doorkeeper: 'The doorkeeper’s lodge',
 	'bridges-east': 'East bridges',
 }
 
@@ -940,7 +942,7 @@ export function buildArchipelago() {
 					d: 4.4,
 					clay: 'sand',
 					kerb: 'biscuit',
-					open: ['east', 'north'],
+					open: ['east', 'north', 'west'],
 				})
 				addBridge(local, collision, {
 					from: [-53, 0.9, 74.3],
@@ -967,6 +969,12 @@ export function buildArchipelago() {
 					to: [-6, 0, 39.2],
 					retreat,
 				})
+			},
+		},
+		{
+			name: 'doorkeeper',
+			build(local) {
+				buildDoorkeeperLodge(mirrorWorld(local, collision, { x: 0, y: 0, z: 0 }))
 			},
 		},
 		{
@@ -1041,6 +1049,7 @@ export function buildArchipelago() {
 	islands.push(...regions.islands)
 	devices.push(...regions.devices)
 	devices.push(...chairDevices())
+	devices.push(...doorkeeperDevices())
 
 	// Two-way same-scene portal pairs:
 	// 1) Heltborg's summit roof arch ↔ L2 Aqueduct north overlook (closes the grand loop)

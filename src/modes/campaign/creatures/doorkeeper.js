@@ -1,0 +1,527 @@
+import * as THREE from 'three'
+import { playSample } from '../../../core/audio.js'
+import { makeStyleMaterial } from '../../../core/stylepass.js'
+import { onSlab } from '../courts/doorkeeper-lodge.js'
+import T from '../tune.js'
+import { jarFace } from './jar-face.js'
+import { bump, clamp, ease, easeOver, wrap } from './motion.js'
+
+// A small open-mouthed pot who keeps the door of the lodge past the west bridge
+// (courts/doorkeeper-lodge.js). He stands on the slab that opens it, chest out, and he is far too
+// light. He heaves, he comes down with all his weight, the door sinks a hand's width, trembles and
+// slams back up, and he is crushed. Then he hopes again.
+//
+// Stand beside him and the door goes down, and he is quite sure that was him; step off and it isn't.
+// A ball in the belly rocks him, and the door jumps with the blow, which gives him an idea: from then
+// on he tips his open mouth at whoever has the ball. (He works it out for himself after two bad
+// tries.) Throw it in and he swallows it, sits down hard, and the door goes down and stays. He gives
+// the ball back, and holds the door for you ever after, beaming. He will never know.
+//
+// Hook: `const keeper = doorkeeper(scene, lodgeSpots, signal, { solved, onSolved })`; push
+// `keeper.solid` into the walk's collider; give `keeper.weights(player)` to the sim; `keeper.ball(sim)`
+// after each step of it; `keeper.tell(fact)`; `keeper.shake(devices, door)` on the frame's devices
+// before they are drawn; then `keeper(dt, sim, camera)` each frame, with `camera` null and `dt` 0
+// while paused; `keeper.reset()` on a restart.
+
+const TALL = 0.82
+const HALF = 0.22 // half his footprint, for the collider
+const NEAR = 15 // metres: he only performs for company
+const TRY = { rest: 1.7, heave: 0.75, strain: 1.15, crushed: 2.9 } // seconds of each act
+const DIP = 0.13 // how far down the door goes for him, of the whole way
+const GULP = 0.42 // from his lips to the bottom
+const KEEP = 1.7 // and how long he holds on to it before it comes back up
+const SKIN = { body: 'terracotta', band: 'cream' }
+
+const HOP = '/sfx/kept/jar.arrive--a-big-hollow-clay-jar-hops-down-and-sets-001.ogg'
+const STRAIN = '/sfx/kept/rosca.strain--clay-003.ogg'
+const GRIND = '/sfx/kept/warden.gnomon.arrival--slide-rock.ogg'
+const SLAM = '/sfx/kept/loose.hit--impact-wood-medium-001.ogg'
+const SIGH = '/sfx/kept/creature.windup--loud-quick-hoarse-breath-sucked-in-throu-002.ogg'
+const KNOCK = '/sfx/kept/rosca.pop--ceramic-lid-003.ogg'
+const CORK = '/sfx/kept/creature.shot--punchy-hollow-bottle-cork-pop-with-a-sho-001.ogg'
+const CHEER = '/sfx/kept/rosca.delighted--owl-001.ogg'
+
+// Everything a mood does to him. `mouth` runs from a sulk (-1) to a beam (1).
+const moods = {
+	proud: {
+		bow: 0,
+		brow: 0.02,
+		bend: 0.1,
+		open: 1,
+		cheek: 0.2,
+		mouth: 0.5,
+		arms: 0.1,
+		lean: -0.1,
+		tall: 1.03,
+	},
+	strain: {
+		brow: -0.03,
+		bend: -0.35,
+		open: 0.6,
+		cheek: 0,
+		mouth: -0.35,
+		arms: -0.35,
+		lean: 0.06,
+		tall: 0.93,
+	},
+	crushed: {
+		brow: 0.03,
+		bend: 0.65,
+		open: 1.7,
+		cheek: 0,
+		mouth: -1,
+		arms: -0.75,
+		lean: 0.24,
+		tall: 0.88,
+	},
+	asking: {
+		brow: 0.07,
+		bend: 0.4,
+		open: 1.9,
+		cheek: 0,
+		mouth: 0.25,
+		arms: 0.75,
+		lean: 0.4,
+		tall: 1,
+	},
+	startled: { brow: 0.1, bend: 0, open: 2, cheek: 0, mouth: -0.2, arms: 0.9, lean: 0, tall: 1.05 },
+	beaming: {
+		brow: 0.06,
+		bend: 0,
+		open: 1.2,
+		cheek: 0.72,
+		mouth: 1,
+		arms: 1,
+		lean: -0.12,
+		tall: 1.06,
+	},
+}
+
+function buildPot(owned) {
+	const materials = {}
+	const material = (role, flat = false) =>
+		(materials[role + flat] ??= (() => {
+			const m = makeStyleMaterial(role, { flat })
+			owned.push(m)
+			return m
+		})())
+	const add = (geometry, m, parent) => {
+		owned.push(geometry)
+		const mesh = new THREE.Mesh(geometry, m)
+		parent.add(mesh)
+		return mesh
+	}
+	const root = new THREE.Group()
+	const body = new THREE.Group() // leans and squashes about his foot
+	root.add(body)
+	const p = (r, y) => new THREE.Vector2(r, y)
+	const profile = [
+		p(0.15, 0),
+		p(0.17, 0.05),
+		p(0.255, 0.18),
+		p(0.29, 0.32),
+		p(0.28, 0.45),
+		p(0.225, 0.58),
+		p(0.185, 0.66),
+		p(0.2, 0.73),
+		p(0.25, 0.8),
+		p(0.25, TALL),
+		p(0.215, TALL),
+		p(0.165, 0.72),
+	]
+	const sides = 14
+	const facet = (2 * Math.PI) / sides
+	add(new THREE.LatheGeometry(profile, sides, -facet / 2), material(SKIN.body), body)
+	// Two painted bands: one at the foot, one round the lip that shows the way in.
+	const band = (r, y, thick) =>
+		add(
+			new THREE.TorusGeometry(r, thick, 6, 28).rotateX(Math.PI / 2).translate(0, y, 0),
+			material(SKIN.band),
+			body,
+		)
+	band(0.236, TALL - 0.012, 0.03)
+	band(0.215, 0.115, 0.018)
+	const dark = add(
+		new THREE.CircleGeometry(0.18, 24).rotateX(-Math.PI / 2),
+		material('hole', true),
+		body,
+	)
+	dark.position.y = 0.73
+
+	// His handles are his arms: a loop hinged at each shoulder.
+	const arms = [-1, 1].map((side) => {
+		const hinge = new THREE.Group()
+		hinge.position.set(side * 0.235, 0.5, 0)
+		body.add(hinge)
+		const arm = add(
+			new THREE.TorusGeometry(0.095, 0.032, 8, 18, Math.PI * 1.25),
+			material(SKIN.body),
+			hinge,
+		)
+		arm.position.x = side * 0.085
+		arm.rotation.z = side > 0 ? -Math.PI * 0.625 : Math.PI * 0.375
+		return { side, hinge }
+	})
+
+	const look = jarFace(body, {
+		body: profile.slice(0, 7),
+		first: -facet / 2,
+		facet,
+		y: 0.45,
+		size: 0.4,
+		add,
+		ink: material('ink', true),
+		eye: material('eye', true),
+	})
+	// One stroke under the eyes, bent up or down as he feels.
+	const stroke = new THREE.PlaneGeometry(1, 1, 12, 1)
+	const mouth = add(stroke, material('ink', true), body)
+	mouth.frustumCulled = false
+	function smile(k) {
+		const { position, normal } = stroke.attributes
+		for (let i = 0; i <= 12; i++) {
+			const u = (2 * i) / 12 - 1
+			const wide = 0.085 + 0.03 * Math.abs(k)
+			const at = 0.31 + 0.062 * k * (u * u - 0.5)
+			const thick = 0.012 + 0.02 * Math.max(0, k) * (1 - u * u)
+			const a = (u * wide) / 0.29
+			for (let j = 0; j < 2; j++) {
+				const n = j * 13 + i
+				position.setXYZ(
+					n,
+					Math.sin(a) * 0.312,
+					at + (j ? -thick : thick * 0.6),
+					Math.cos(a) * 0.312,
+				)
+				normal.setXYZ(n, Math.sin(a), 0, Math.cos(a))
+			}
+		}
+		position.needsUpdate = normal.needsUpdate = true
+	}
+	return { root, body, arms, look, smile, pose: { ...moods.proud, turn: 0, x: 0, y: 0 } }
+}
+
+// Ease every part of a figure towards a mood and set it.
+function wear(pot, mood, k, { x = 0, y = 0, blink = 0 } = {}) {
+	const { pose } = pot
+	for (const part in moods.proud) pose[part] += ((mood[part] ?? 0) - pose[part]) * k
+	pose.x += (x - pose.x) * k
+	pose.y += (y - pose.y) * k
+	pot.look({
+		bow: 0,
+		brow: pose.brow,
+		bend: pose.bend,
+		open: pose.open * (1 - 0.9 * blink),
+		cheek: pose.cheek,
+		pupil: 1,
+		x: pose.x,
+		y: pose.y,
+	})
+	pot.smile(pose.mouth)
+	for (const { side, hinge } of pot.arms) hinge.rotation.z = side * 0.85 * pose.arms
+	pot.body.rotation.set(pose.lean, 0, 0)
+	const wide = 1 / Math.sqrt(pose.tall)
+	pot.body.scale.set(wide, pose.tall, wide)
+}
+
+export function doorkeeper(
+	scene,
+	spots,
+	signal,
+	{ solved: open = false, onSolved = () => {} } = {},
+) {
+	const { keeper: at, gate, slab } = spots
+	const owned = []
+	const pot = buildPot(owned)
+	pot.root.name = 'doorkeeper'
+	scene.add(pot.root)
+	const little = spots.little.map((spot, i) => {
+		const one = buildPot(owned)
+		one.root.scale.setScalar([0.56, 0.66, 0.5][i])
+		one.root.position.set(spot.x, spot.y, spot.z)
+		one.root.rotation.y = Math.PI / 2
+		scene.add(one.root)
+		return { ...one, up: false, age: 9, i }
+	})
+
+	const solid = { x: at.x, z: at.z, halfX: HALF, halfZ: HALF, bottom: at.y, height: at.y + TALL }
+	const outward = Math.PI / 2 // facing the bridge
+	const toGate = Math.atan2(gate.x - at.x, gate.z - at.z)
+	let solved = open
+	let act, t, age, fails, asking, blow, swallowed, spat, helped, cheer, yaw, stood, dip
+	function reset() {
+		solved ||= open
+		act = 'rest'
+		t = age = fails = dip = 0
+		asking = helped = stood = false
+		blow = cheer = 9
+		swallowed = null // the ball in him, and for how long
+		spat = null
+		solid.ballsPass = false
+		yaw = outward
+	}
+	reset()
+
+	const ear = { gain: 0, pan: 0 }
+	const eye = new THREE.Vector3()
+	const right = new THREE.Vector3()
+	function listen(camera) {
+		if (!camera) return (ear.gain = 0)
+		eye.copy(camera.eye)
+		right.set(1, 0, 0).applyQuaternion(camera.quaternion)
+		const dx = at.x - eye.x,
+			dz = at.z - eye.z
+		const d = Math.hypot(dx, dz, at.y + 0.5 - eye.y)
+		ear.gain = d > 24 ? 0 : 1 / (1 + (d / 4) ** 2)
+		ear.pan = (0.8 * (dx * right.x + dz * right.z)) / Math.max(d, 1)
+	}
+	function sound(url, gain, rate) {
+		if (ear.gain)
+			playSample(url, { rate, rateJitter: 0.05, spatial: { gain: gain * ear.gain, pan: ear.pan } })
+	}
+	const play = (next) => {
+		act = next
+		t = 0
+	}
+
+	function solve() {
+		if (solved) return
+		solved = true
+		cheer = 0
+		onSolved()
+	}
+
+	// After each step of the sim. A ball at his lips goes in; once he has had the idea he leans out
+	// for any ball thrown his way.
+	function ball(sim) {
+		if (swallowed) {
+			const b = sim.balls.find((o) => o.id === swallowed.id && o.owner === 'you')
+			if (!b) swallowed = null // called home out of his belly
+			else if (swallowed.age < KEEP) {
+				const down = easeOver(swallowed.age, 0, GULP)
+				Object.assign(b, { x: at.x, y: at.y + 0.86 - 0.5 * down, z: at.z })
+				Object.assign(b, { vx: 0, vy: 0, vz: 0, gravity: 0, rest: 0 })
+			} else {
+				// Up and over to you, slow enough to catch.
+				const { x, y, z } = sim.player
+				const time = 0.85
+				const from = at.y + TALL + 0.15
+				Object.assign(b, {
+					x: at.x,
+					y: from,
+					z: at.z,
+					gravity: T.ballGravity,
+					rest: 0,
+					bounced: true,
+				})
+				b.vx = clamp((x - at.x) / time, -7, 7)
+				b.vz = clamp((z - at.z) / time, -7, 7)
+				b.vy = clamp((y + 0.9 - from) / time + (T.ballGravity * time) / 2, 2, 7)
+				spat = b.id
+				swallowed = null
+				cheer = 0
+				sound(CORK, 0.7, 1.25)
+			}
+		}
+		if (spat !== null) {
+			const b = sim.balls.find((o) => o.id === spat && o.owner === 'you')
+			if (!b || Math.hypot(b.x - at.x, b.z - at.z) > 0.6 || b.y > at.y + TALL + 0.5) spat = null
+		}
+		if (!solved && !swallowed)
+			for (const b of sim.balls) {
+				if (b.owner !== 'you') continue
+				const far = Math.hypot(b.x - at.x, b.z - at.z)
+				const up = b.y - at.y
+				const lips = far < 0.34 && up > TALL - 0.08 && up < TALL + 0.4
+				// He leans out for a clean throw, never for one that has just bounced off him.
+				const lean = asking && !b.bounced && far < 0.8 && up > 0 && up < TALL + 0.5
+				if (!lips && !lean) continue
+				swallowed = { id: b.id, age: 0 }
+				sound(KNOCK, 0.6, 0.8)
+				solve()
+				break
+			}
+		solid.ballsPass = swallowed !== null || spat !== null
+	}
+
+	function tell(fact) {
+		if (fact.kind !== 'wall' && fact.kind !== 'bounce') return
+		const reach = HALF + 0.02
+		if (Math.abs(fact.x - at.x) > reach || Math.abs(fact.z - at.z) > reach) return
+		if (fact.y < at.y + 0.02 || fact.y > at.y + TALL + 0.02) return
+		blow = 0
+		asking = true
+		sound(KNOCK, 0.6, 1.3)
+	}
+
+	// Whoever stands on his head is on the slab as well.
+	function weights(player) {
+		const list = []
+		const heavy = solved && (!swallowed || swallowed.age > GULP)
+		const ridden = onSlab(player) && player.grounded && Math.abs(player.y - at.y - TALL) < 0.1
+		if (heavy || ridden) list.push({ ...slab, r: 0.1 })
+		return list
+	}
+
+	function step(dt, sim) {
+		const { player } = sim
+		t += dt
+		age += dt
+		blow += dt
+		cheer += dt
+		if (swallowed) swallowed.age += dt
+		const away = Math.hypot(player.x - at.x, player.z - at.z)
+		if (spots.within(player)) solve()
+		if (solved) return
+		const beside = onSlab(player) && player.y < at.y + TALL + 0.2 && player.y > at.y - 0.1
+		if (beside !== helped) {
+			helped = beside
+			if (helped) {
+				cheer = 0
+				sound(CHEER, 0.4, 1.35)
+			} else {
+				play('crushed')
+				sound(SIGH, 0.3, 1.4)
+			}
+		}
+		if (helped) return
+		if (act === 'rest') {
+			if (away > NEAR) t = 0
+			else if (t > TRY.rest + (asking ? 3.5 : 0)) {
+				play('heave')
+				stood = false
+				sound(STRAIN, 0.4, 1.3)
+			}
+		} else if (act === 'heave' && t > TRY.heave) {
+			play('strain')
+			sound(HOP, 0.5, 1.5)
+			sound(GRIND, 0.35, 1.8)
+		} else if (act === 'strain' && t > TRY.strain) {
+			play('crushed')
+			fails++
+			if (fails >= 2) asking = true
+			sound(SLAM, 0.6, 0.7)
+		} else if (act === 'crushed') {
+			if (!stood && t > 0.5) {
+				stood = true
+				sound(SIGH, 0.3, 1.4)
+			}
+			if (t > TRY.crushed) play('rest')
+		}
+	}
+
+	function draw(dt, sim) {
+		const { player } = sim
+		const k = 1 - Math.exp(-dt * 11)
+		const holding = player.held !== null
+		const dx = player.x - at.x,
+			dz = player.z - at.z
+		const toYou = Math.atan2(dx, dz)
+		const close = Math.hypot(dx, dz) < 9
+		// He minds the door over his shoulder, so you never lose his face.
+		const askance = toYou + clamp(wrap(toGate - toYou), -0.95, 0.95)
+		let mood = moods.proud
+		let want = close ? toYou : outward
+		let hop = 0
+		let shiver = 0
+		let y = 0
+		dip = 0
+		if (swallowed) {
+			mood = swallowed.age < GULP + 0.12 ? moods.startled : moods.beaming
+			hop = 0.12 * bump(swallowed.age / GULP)
+		} else if (solved || helped) {
+			mood = moods.beaming
+			hop = cheer < 1.5 ? 0.17 * Math.abs(Math.sin((cheer / 0.5) * Math.PI)) : 0
+		} else if (act === 'heave') {
+			want = askance
+			mood = t < 0.3 ? moods.strain : moods.startled
+			hop = 0.34 * bump((t - 0.3) / (TRY.heave - 0.3))
+		} else if (act === 'strain') {
+			want = askance
+			mood = moods.strain
+			shiver = 0.012
+			dip = DIP * ease(t / 0.18) * (1 + 0.14 * Math.sin(t * 47))
+			if (t > TRY.strain - 0.1) dip *= clamp((TRY.strain - t) / 0.1)
+		} else if (act === 'crushed') {
+			mood = moods.crushed
+			want = t < 1 ? askance : toYou
+			y = t < 1.9 ? -0.8 : 0.5 // his feet first, then you
+		} else if (asking && close && holding) {
+			mood = moods.asking
+			hop = 0.05 * Math.abs(Math.sin(t * 7))
+			y = 0.7
+		}
+		// A blow rocks him, and the slab under him: the door jumps with it.
+		let rock = 0
+		if (blow < 0.8) {
+			const left = 1 - blow / 0.8
+			rock = 0.3 * left * left * Math.sin(blow * 21)
+			if (blow < 0.5) mood = moods.startled
+			if (!solved) dip = Math.max(dip, 0.42 * bump(blow / 0.6))
+		}
+		const beat = age % 4.3
+		wear(pot, mood, k, { y, blink: bump((beat - 4) / 0.22) })
+		yaw += wrap(want - yaw) * (1 - Math.exp(-dt * 7))
+		pot.root.rotation.set(0, yaw, rock)
+		pot.root.position.set(
+			at.x + shiver * Math.sin(age * 71),
+			at.y + (solved || helped ? 0.02 : 0.07) + hop,
+			at.z,
+		)
+		// Once the door is his he holds it: the arm on that side stays out towards it.
+		if (solved && !swallowed && cheer > 1.5) {
+			const side = Math.sin(toGate - yaw) > 0 ? 1 : -1
+			for (const arm of pot.arms)
+				arm.hinge.rotation.z = arm.side * (arm.side === side ? 1.05 : -0.25)
+		}
+
+		const state = sim.deviceState()
+		for (const one of little) {
+			const up = !!state.targets[spots.bells + one.i]
+			if (up !== one.up) {
+				one.up = up
+				one.age = 0
+				if (up) {
+					cheer = 0
+					sound(CHEER, 0.3, 1.7 + 0.15 * one.i)
+				}
+			}
+			one.age += dt
+			const asleep = { ...moods.crushed, open: 0.05, mouth: 0.2, brow: 0, bend: 0 }
+			const since = one.age - 0.3
+			wear(one, up ? (since < 0.5 ? moods.startled : moods.beaming) : asleep, k, {})
+			const jump = up && since > 0.5 ? 0.07 * Math.abs(Math.sin((since + one.i * 0.13) * 6)) : 0
+			one.root.position.y = spots.little[one.i].y + jump * (since < 3 ? 1 : 0.25)
+		}
+	}
+
+	signal.addEventListener(
+		'abort',
+		() => {
+			for (const { root } of [pot, ...little]) root.removeFromParent()
+			for (const o of owned) o.dispose()
+		},
+		{ once: true },
+	)
+
+	const update = (dt, sim, camera = null) => {
+		if (!dt) return
+		listen(camera)
+		const small = Math.min(dt, 1 / 20)
+		step(small, sim)
+		draw(small, sim)
+	}
+	return Object.assign(update, {
+		solid,
+		ball,
+		tell,
+		weights,
+		reset,
+		solved: () => solved,
+		// The door gives a little under him. Only the drawing: its stone stays shut.
+		shake(devices, door) {
+			if (devices && dip > devices.doors[door]) devices.doors[door] = dip
+		},
+		state: () => ({ solved, act, fails, asking, helped, swallowed: !!swallowed }),
+	})
+}

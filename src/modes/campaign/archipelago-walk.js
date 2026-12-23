@@ -34,12 +34,14 @@ import { jarPipe } from './creatures/jar-pipe.js'
 import { railWelcome } from './creatures/rail-welcome.js'
 import { mirrorTwins } from './creatures/mirror-twins.js'
 import { chairFigure } from './creatures/chair.js'
+import { doorkeeper } from './creatures/doorkeeper.js'
 import { copycatOn } from './creatures/copycat.js'
 import { repertoire } from './creatures/copycat-impressions.js'
 import { still, throwOf, yourBall } from './creatures/your-throw.js'
 import { restingHeron } from './creatures/resting-heron.js'
 import { restingPuffers } from './creatures/resting-puffer.js'
 import { chairSpots } from './courts/chair-terrace.js'
+import { LODGE_GATE, lodgeSpots } from './courts/doorkeeper-lodge.js'
 import { statueRoom } from './courts/statue-room.js'
 import { sluiceCage } from './courts/upper-courts.js'
 import { createGnomonDial } from './courts/gnomon-hint.js'
@@ -465,6 +467,18 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	architecture.stonework.push(rosca.solid)
 	const chair = chairFigure(walk, chairSpots, run.signal)
 	architecture.stonework.push(chair.solid)
+	const keeper = doorkeeper(
+		walk,
+		{
+			...lodgeSpots,
+			// His little ones' bells, the last the world has of its own.
+			bells:
+				archipelago.devices.filter((d) => d.device === 'target').length - lodgeSpots.little.length,
+		},
+		run.signal,
+		{ solved: memory?.doorkeeper, onSolved: () => memory?.remember({ doorkeeper: true }) },
+	)
+	architecture.stonework.push(keeper.solid)
 	const copycat = copycatOn(walk, run.signal, () => repertoire(starts, cleared))
 	const { crackedKiln } = archipelago
 	const pot = crackedKiln && softPot(walk, crackedKiln.pot, run.signal, memory?.softClay)
@@ -633,6 +647,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const waterGate = 'water:gate'
 	const waterLever = authored.levers.findIndex((d) => d.to?.includes(waterGate))
 	const waterDoor = authored.doors.findIndex((d) => d.id === waterGate)
+	const lodgeDoor = authored.doors.findIndex((d) => d.id === LODGE_GATE)
+	const lodgePlate = authored.plates.findIndex((d) => d.to?.includes(LODGE_GATE))
 	const cagePlate = authored.plates.findIndex((d) => d.to?.includes(sluiceCage.id))
 	// The secrets a save remembers, for the scarf to scent. The porch lies behind the bell's door.
 	const cage = authored.doors.find((d) => d.id === sluiceCage.id)
@@ -657,7 +673,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// to draw them fading. The creatures' own solids are left out: a chalk ring there would read as a hit.
 	const struck = []
 	const onCreature = ({ x, y, z }) =>
-		[statue.solid, rosca.solid, chair.solid, sleeper, sundial, ...chairSolids()].some(
+		[statue.solid, rosca.solid, chair.solid, keeper.solid, sleeper, sundial, ...chairSolids()].some(
 			(o) =>
 				Math.abs(x - o.x) < (o.r ?? o.halfX) + 0.01 &&
 				Math.abs(z - o.z) < (o.r ?? o.halfZ) + 0.01 &&
@@ -707,6 +723,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					bell.weight(),
 					captive.weight(),
 					chair.weight(),
+					...(sim ? keeper.weights(sim.player) : []),
 					...[...placedChairs.values()].flat().map((c) => c.weight()),
 					// While the small bell crosses, its plate stays down whoever steps off it.
 					...(captive.crossing() ? [{ ...authored.plates[cagePlate], r: 0.1 }] : []),
@@ -741,13 +758,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				})
 			}
 			next.restoreDevices(state)
-		} else if (bellOpened || waterOpen || glassLatched) {
+		} else if (bellOpened || waterOpen || glassLatched || keeper.solved()) {
 			// Lower the open doors before checking the walker's footing. Other devices start afresh.
 			const state = next.deviceState()
 			if (bellOpened) state.targets[bellTarget] = state.doors[bellDoor] = 1
 			if (glassLatched && glassBell >= 0) state.targets[glassBell] = 1
 			if (waterOpen && waterLever >= 0 && waterDoor >= 0)
 				state.levers[waterLever] = state.doors[waterDoor] = 1
+			if (keeper.solved()) state.plates[lodgePlate] = state.doors[lodgeDoor] = 1
 			next.restoreDevices(state)
 		}
 		editableIslands.forEach((island, i) => {
@@ -759,7 +777,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		mirrorEcho.reset()
 		return next
 	}
-	let sim = makeSim()
+	let sim
+	sim = makeSim()
 
 	let active = true
 	let flying = false // Debug: the lens leaves the player's eyes; the player waits where it began.
@@ -853,6 +872,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			softClay: pot?.memory(),
 			outfit: washing.order,
 			reunited,
+			doorkeeper: keeper.solved(),
 			...earned,
 		})
 	}
@@ -868,6 +888,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		statue.reset()
 		rosca.reset()
 		chair.reset()
+		keeper.reset()
 		copycat.reset()
 		puffers.reset()
 		for (const { heron } of starts) heron?.reset()
@@ -1396,6 +1417,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		for (const fact of sim.facts) {
 			if (fact.kind === 'land') lastLand = fact.t
 			if (pot?.tell(fact)) saveProgress()
+			keeper.tell(fact)
 			if (fact.kind === 'strike' && fact.target === bellTarget && fact.on && !bellOpened) {
 				bellOpened = true
 				saveProgress()
@@ -1475,6 +1497,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (flung) feelThrow()
 			view.watchCrown(sim.balls, elapsed)
 			washing.watch(sim.balls)
+			keeper.ball(sim)
 			ferry.skim(sim, sub)
 			dial.hold(sim, Math.hypot(input.move.x, input.move.z) > 0.01 || input.jump || input.dash)
 			if (p.grounded) stairOffset = THREE.MathUtils.clamp(stairOffset + foot - p.y, -0.4, 0.4)
@@ -1660,6 +1683,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		)
 		rail(ferry.homeward, sim.player)
 		let slice = currentSlice()
+		keeper.shake(slice.devices, lodgeDoor)
 		camera = rig.evaluate(slice, {
 			sim,
 			realDt: active ? dt : 0,
@@ -1750,6 +1774,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			slice.balls,
 			active ? camera : null,
 		)
+		keeper(active && !flying && !closeEditor ? dt : 0, sim, active ? camera : null)
 		eachChair((c) =>
 			c(
 				active && !flying && !closeEditor ? dt : 0,
@@ -1954,6 +1979,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				click: throwBall,
 				restart,
 				pause,
+				keeper,
 				slowSun,
 				espira: espira.state,
 				fall: () => swoop.flight,

@@ -65,6 +65,8 @@ export function worldMemory(onFailure) {
 		glass: world?.glass === true,
 		// Potter's Yard's kiln, once its bricks are down.
 		kiln: world?.kiln === true,
+		// The small pot past the west bridge has his door open.
+		doorkeeper: world?.doorkeeper === true,
 		// The guácharo has shown itself. Until then it comes on the first night you bring.
 		guacharo: world?.guacharo === true,
 		// The two portals that sleep until you have walked there.
