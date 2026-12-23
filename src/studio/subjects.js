@@ -68,7 +68,7 @@ function windupAt(t, at) {
 const exchanges = (() => {
 	const spitAt = lead + T.windup
 	const told = spitAt + 0.55
-	const next = spitAt + T.every[0]
+	const next = spitAt + 3.2
 	const winding = (t) =>
 		t < spitAt ? windupAt(t, spitAt) : t < next ? 0 : windupAt(t, next + T.windup)
 	const smooth = THREE.MathUtils.smoothstep
@@ -92,6 +92,13 @@ const exchanges = (() => {
 		{
 			clip: clip('dodged', 'Dodged', next + 0.2, [spit, { t: told, kind: 'dash' }]),
 			scene: scene({ missAt: told }, (t) => ({ ball: [0.45 * smooth(t, spitAt, told + 0.2), 0] })),
+		},
+		{
+			clip: clip('beside', 'Neighbour falls', told + 2.2, [spit, { t: told, kind: 'shatter' }]),
+			scene: scene({}, (t) => ({
+				ball: [0.45 * smooth(t, spitAt, told), 0],
+				fallen: t >= told ? { at: told, look: [1.2, -0.05] } : undefined,
+			})),
 		},
 		{
 			clip: clip('hit', 'Hit', told + 1.7, [spit, { t: told, kind: 'knock' }]),

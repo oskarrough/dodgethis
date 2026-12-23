@@ -1,45 +1,75 @@
-import { clamp, easeOver as ease } from './motion.js'
+import T from '../tune.js'
+import { bump, clamp, easeOver as ease } from './motion.js'
 
-// How Tinaja feels about her last spit. `beat` is one exchange as the timeline remembers it
-// (`spitAt`, `next` warning, then `missAt`, `popAt`, `catchAt`, `throwAt`, `crackAt`, `hitAt`), so any
-// instant can be asked for in any order. `ball` and `hand` are where she would have to look:
-// [bearing, elevation] in radians from her face. `aimed` is 1 while you are looking straight at her.
+// How Tinaja feels about her last spit. She feels everything, and one thing at a time: each feeling is
+// struck at once and held, so that you can read it from where you stand. `beat` is one exchange as the
+// timeline remembers it (`spitAt`, `next` warning, then `missAt`, `popAt`, `catchAt`, `throwAt`,
+// `crackAt`, `hitAt`), so any instant can be asked for in any order. `ball` and `hand` are where she
+// would have to look: [bearing, elevation] in radians from her face. `aimed` is 1 while you are looking
+// straight at her, and `fallen` is the last neighbour to go down: `at` a time, with the `look` to it.
 //
-// The clay is round, so `spin` never moves it from where a throw lands. `lean` does. Keep it under
-// three degrees or so until she has won, when nothing can hit her any more.
-const { sin, exp, PI } = Math
+// The clay is round, so `spin` never moves it from where a throw lands. `lean`, `squash` and `jump` do.
+// Keep the first under three degrees or so and the others at nothing until she has won, when nothing
+// can hit her any more.
+const { sin, exp, abs, PI } = Math
 // A blow at `age` 0, ringing down like fired clay: quick, dry and soon over.
 const rattle = (age, speed = 44, fade = 9) => (age > 0 ? exp(-age * fade) * sin(age * speed) : 0)
 const rest = {
 	lean: 0, // radians over the edge of the foot
 	toward: 0, // which edge: 0 is the one facing you
 	spin: 0,
+	squash: 0, // how much lower and wider she sits
+	jump: 0, // metres
 	bow: 0, // metres the face sinks down the belly
 	brow: 0, // metres it lifts
 	bend: 0, // radians: positive worries, negative glowers
+	cock: 0, // 1 lifts the end of one brow and not the other
 	open: 1, // height of the eyes
+	lid: 0, // how much of them the upper lid covers
+	cheek: 0, // and how far a smile pushes up from below
 	wink: 0, // 1 shuts one of them
 	pupil: 0,
 	x: 0, // gaze, -1 to 1
 	y: 0,
-	droop: 0, // radians they sag outwards
+	droop: 0, // radians the handles sag outwards, or fly up when it is negative
 	land: 0, // 1 once she has dropped out of an unfinished hop
 }
 
-const HOLD = 0.5 // she keeps her back to you while the blow rocks her
+const HOLD = 0.5 // she stays turned away while the blow rocks her
 const HOME = 0.4 // seconds before her next warning that she starts to compose herself
-const minds = ({ missAt, next }) => missAt !== undefined && next - missAt > 1.45
-// Struck once she had turned far enough that the crack is somewhere she can't see.
-const behind = (beat) =>
-	minds(beat) && beat.throwAt === undefined && beat.crackAt - beat.missAt > 0.8
+const TURN = 1.05 // seconds after a miss that she turns her shoulder
+const minds = ({ missAt, next }) => missAt !== undefined && next - missAt > TURN + 0.75
+// Struck once she had turned away from you.
+const slighted = (beat) =>
+	minds(beat) && beat.throwAt === undefined && beat.crackAt - beat.missAt > TURN + 0.2
 
-function feel({ t, windup, beat, ball = [0, 0], hand = [0, 0], aimed = 0 }) {
+// Taking aim. It is on her face before the coil has fairly begun and stays put until the ball is gone,
+// so the coil alone still tells you when.
+const aiming = { open: 2.3, lid: 0.12, cheek: 0.2, bend: -0.42, brow: 0.04, pupil: 1 }
+// This one is going to hit you. She is sure of it.
+const hopeful = { open: 2.7, cheek: 0.2, brow: 0.16, pupil: 1.1, droop: -0.15 }
+
+function feel({ t, windup, beat, ball = [0, 0], hand = [0, 0], aimed = 0, fallen }) {
 	const pose = { ...rest }
-	// The warning is the jar you have always known, unless the round is already hers.
-	if (!beat || (windup > 0 && beat.hitAt === undefined)) return pose
 	const mix = (target, k) => {
 		if (k) for (const key in target) pose[key] += (target[key] - pose[key]) * k
 	}
+	const won = beat?.hitAt !== undefined
+	if (windup > 0 && !won) {
+		mix(aiming, ease(T.windup - windup, 0, 0.12))
+		return pose
+	}
+	if (beat) exchange(mix, pose, { t, beat, ball, hand, aimed })
+	if (fallen && !won) {
+		const { spitAt = -Infinity, catchAt = -Infinity, next = Infinity } = beat ?? {}
+		const later = [spitAt, catchAt].filter((at) => at > fallen.at)
+		const cut = later.length ? ease(t, Math.min(...later), 0.1) : 0
+		bereft(mix, t - fallen.at, fallen.look, (1 - cut) * (1 - ease(t, next - HOME, 0.32)))
+	}
+	return pose
+}
+
+function exchange(mix, pose, { t, beat, ball, hand, aimed }) {
 	const { spitAt, next, missAt, side, popAt, catchAt, throwAt, crackAt, hitAt } = beat
 	const over = (at, time = 0.14) => (at === undefined ? 0 : ease(t, at, time))
 	const watch = {
@@ -47,18 +77,17 @@ function feel({ t, windup, beat, ball = [0, 0], hand = [0, 0], aimed = 0 }) {
 		y: clamp(ball[1] / 0.3, -1, 1),
 		spin: clamp(ball[0], -0.6, 0.6) * 0.7,
 	}
-	mix({ ...watch, open: 1.75, pupil: 1, brow: 0.07 }, over(spitAt, 0.12))
-	if (hitAt !== undefined) {
-		gloat(mix, pose, t - hitAt)
-		return pose
-	}
+	mix(aiming, 1)
+	mix({ ...rest, ...hopeful, ...watch }, over(spitAt, 0.12))
+	if (hitAt !== undefined) return gloat(mix, pose, t - hitAt)
 	// In a crowd there may be no time to mind. Then she doesn't.
-	if (catchAt !== undefined && next - catchAt > 1) dread(mix, pose, t - catchAt, hand, aimed)
-	else if (minds(beat)) sulk(mix, (behind(beat) ? Math.min(t, crackAt) : t) - missAt, side)
+	if (catchAt !== undefined && next - catchAt > 0.8) dread(mix, t - catchAt, hand, aimed)
+	else if (missAt !== undefined && next - missAt > 0.8)
+		sulk(mix, (slighted(beat) ? Math.min(t, crackAt) : t) - missAt, side, minds(beat))
 	else mix(rest, Math.max(over(catchAt), over(missAt), over(popAt)))
 	// Your throw and her own next warning both cut her short. She is never late for either.
 	let cracked = over(crackAt)
-	if (behind(beat)) {
+	if (slighted(beat)) {
 		const spare = next - HOME - crackAt - HOLD
 		if (spare >= 0.4) {
 			cracked = 0
@@ -66,66 +95,115 @@ function feel({ t, windup, beat, ball = [0, 0], hand = [0, 0], aimed = 0 }) {
 		} else cracked = ease(t, crackAt + HOLD, 0.14)
 	}
 	mix(rest, Math.max(over(throwAt), cracked, ease(t, next - HOME, 0.32)))
-	return pose
 }
 
-// It is in your glove. She follows it down there and only then, still bowed over it, looks up at
-// you. From there it is between the two of you: aim, and she shuts her eyes and waits for it;
-// look elsewhere, and one eye opens to see what is keeping you.
-function dread(mix, pose, age, glove, aimed) {
-	const x = clamp(glove[0] / 0.35, -1, 1)
+// Oh no. It is in your glove. Her eyes go to it and then straight up to you, as wide as they will open.
+// From there it is between the two of you: aim, and she screws them shut and waits for it; look
+// elsewhere, and one opens to see what is keeping you.
+function dread(mix, age, glove, aimed) {
+	const shock = {
+		spin: 0,
+		lean: -0.045,
+		open: 3.4,
+		lid: 0,
+		cheek: 0,
+		pupil: 0.62,
+		brow: 0.2,
+		bow: 0.1,
+	}
 	mix(
-		{ spin: 0, lean: 0.05, bow: 0.2, brow: 0.1, open: 2.8, pupil: 1, x, y: -1 },
-		ease(age, 0, 0.1),
+		{ ...shock, bend: 0.2, x: clamp(glove[0] / 0.35, -1, 1), y: -1, droop: -0.12 },
+		ease(age, 0, 0.07),
 	)
-	mix({ brow: 0.2, bend: 0.45, open: 3.3, x: 0, y: 1, droop: 0.75 }, ease(age, 0.16, 0.28))
-	const dare = ease(age, 0.46, 0.1)
-	mix({ wink: 1, brow: 0.12, bend: 0.32, open: 3.1, y: 0.4, droop: 0.15 }, dare)
-	mix(
-		{ lean: -0.05, bow: 0.3, brow: 0, bend: 0.24, open: 0.3, pupil: 0, droop: -0.65 },
-		dare * aimed,
-	)
+	mix({ x: 0, y: 0, brow: 0.2, bend: 0.52, droop: 0.7 }, ease(age, 0.22, 0.12))
+	const dare = ease(age, 0.62, 0.12)
+	mix({ bow: 0.14, brow: 0.16, open: 3, pupil: 0.8, droop: 0.2 }, dare)
+	const flinch = { lean: -0.05, bow: 0.16, brow: 0.02, bend: 0.4, open: 2, droop: -0.15 }
+	mix({ ...flinch, lid: 0.8, cheek: 0.5, pupil: 0 }, dare * aimed)
 }
 
-// It went past you. She is a moment late looking back, finds you still there, and turns her
-// shoulder on you. She always faces you underneath, so walking round her doesn't help.
-function sulk(mix, age, side) {
-	mix({ x: 0, y: 0, spin: 0, open: 2, brow: 0.12 }, ease(age, 0.28, 0.1))
-	mix({ open: 0.7, brow: -0.02, bend: -0.22, pupil: 0 }, ease(age, 0.5, 0.12))
+// It went past you. The smile stays on a moment after the reason for it has gone. Then she looks at you,
+// still standing there, and glares; and if there is time she turns her shoulder and glares over that.
+function sulk(mix, age, side, turns) {
+	mix(
+		{ x: 0, y: 0, spin: 0, open: 3.2, cheek: 0, brow: 0.22, pupil: 0.7, droop: 0 },
+		ease(age, 0.12, 0.1),
+	)
+	const cross = { open: 2.5, lid: 0.16, cheek: 0.16, brow: -0.01, bend: -0.55, pupil: 1 }
+	mix({ ...cross, bow: 0.05, droop: 0.5 }, ease(age, 0.42, 0.1))
+	if (!turns) return
 	let turned = 0
-	for (let i = 0; i < 3; i++) turned += ease(age, 0.6 + i * 0.14, 0.11) / 3
-	mix({ spin: -side * 2.4, droop: 0.35 }, turned)
+	for (let i = 0; i < 3; i++) turned += ease(age, TURN + i * 0.13, 0.1) / 3
+	mix({ spin: -side * 0.6, x: side, lid: 0.3, bend: -0.4 }, turned)
 }
 
-// In the back! She stops dead until the clay is quiet, then grinds round to see who would do such
-// a thing. Her eyes are on you before the rest of her is, and narrow once she has you in front.
+// And when she wasn't looking! She stops dead until the clay is quiet, then grinds round to see who would
+// do such a thing. Her eyes are on you before the rest of her is, and narrow once she has you in front.
 function affront(mix, pose, age, time) {
-	mix({ open: 2.6, pupil: 1, brow: 0.16, bend: 0, y: 0 }, ease(age, 0, 0.08))
+	mix({ open: 3.1, lid: 0, cheek: 0, pupil: 0.8, brow: 0.22, bend: 0, y: 0 }, ease(age, 0, 0.08))
 	mix({ spin: 0 }, ease(age, HOLD, time))
 	mix({ x: clamp(-pose.spin / 0.35, -1, 1) }, ease(age, 0, 0.08))
-	mix({ open: 1.9, brow: 0.02, bend: -0.32, droop: 0.5 }, ease(age, HOLD + time * 0.55, time * 0.4))
+	mix(
+		{ open: 2.5, lid: 0.16, cheek: 0.16, brow: 0, bend: -0.55, pupil: 1, droop: 0.5 },
+		ease(age, HOLD + time * 0.55, time * 0.4),
+	)
 }
 
-// It hit you. She drops out of her hop, rocks back, very nearly goes over, clatters home, and
-// looks to either side in case somebody saw.
+// One of the others has gone to pieces. She looks at what is left of it, and then she looks at you.
+function bereft(mix, age, [bearing, rise], k) {
+	if (age > 1.9) return
+	const there = clamp(bearing, -0.9, 0.9)
+	const horror = { open: 3.2, lid: 0, cheek: 0, pupil: 0.8, brow: 0.22, bend: 0.3, droop: 0.5 }
+	const gone = 1 - ease(age, 1.6, 0.3)
+	const x = clamp((bearing - there) / 0.35 + Math.sign(bearing) * 0.8, -1, 1)
+	mix({ ...horror, spin: there, x, y: clamp(rise / 0.3, -1, 0) }, k * gone * ease(age, 0.06, 0.14))
+	mix({ spin: 0, x: 0, y: 0, open: 3.4, pupil: 0.6, bend: 0.55 }, k * gone * ease(age, 0.72, 0.14))
+}
+
+// It hit you! She can hardly believe it, and then there is no holding her: up and down she goes with her
+// handles going like wings. The camera has turned to her by 0.6 s, in time for that. By the end she has decided
+// that it was only to be expected, and that is the face she keeps, for as long as you care to look. The
+// replay stops on it.
+const HOPS = [0.3, 0.58, 0.86]
+const HOP = 0.28
+const SMUG = 1.14
 function gloat(mix, pose, age) {
-	mix({ x: 0, y: 0, spin: 0, land: 1, open: 2.4, brow: 0.17, pupil: 1 }, ease(age, 0, 0.13))
-	mix({ open: 0.3, pupil: 0, brow: 0.12, bend: 0.3 }, ease(age, 0.2, 0.12))
-	const fright = ease(age, 0.52, 0.07)
-	mix({ open: 2.9, pupil: 1, brow: 0.2, y: -1 }, fright)
-	pose.toward = PI
-	if (age < 0.9) {
-		pose.lean = 0.46 * ease(age, 0.18, 0.34) * (1 - clamp((age - 0.74) / 0.16) ** 2)
-		pose.lean += 0.02 * sin(age * 40) * fright * (1 - ease(age, 0.74, 0.1))
-	} else {
-		// Round and round on the foot, faster as it falls, the way a dropped lid settles.
-		const roll = age - 0.9
-		pose.lean = 0.13 * ease(roll, 0, 0.05) * exp(-roll * 6) * (1 - ease(roll, 0.32, 0.12))
-		pose.toward = roll * (11 + 26 * roll)
+	mix({ ...rest, land: 1, open: 3.4, bow: 0.12, brow: 0.2, pupil: 0.8 }, ease(age, 0, 0.1))
+	const joy = ease(age, 0.2, 0.12)
+	mix({ open: 2.9, cheek: 0.74, bow: 0.12, brow: 0.17, bend: 0.05, pupil: 0, droop: 0.35 }, joy)
+	const smug = ease(age, SMUG, 0.16)
+	// She has no arms to wave, so she waves these.
+	pose.droop += 0.5 * joy * (1 - smug) * sin(age * 34)
+	for (const [i, at] of HOPS.entries()) {
+		const u = (age - at) / HOP
+		pose.jump += (0.3 - 0.05 * i) * bump(u)
+		pose.squash += 0.15 * bump((age - at + 0.09) / 0.15) - 0.07 * bump(u)
+		pose.lean += (i % 2 ? -0.1 : 0.1) * bump(u)
 	}
-	mix({ open: 1.7, brow: 0.05, y: 0, x: -1, spin: -0.55 }, ease(age, 1.08, 0.08))
-	mix({ x: 1, spin: 0.55 }, ease(age, 1.26, 0.09))
-	mix({ open: 0.55, pupil: 0, brow: 0.12, bend: 0.12, x: 0, spin: 0 }, ease(age, 1.45, 0.1))
+	pose.squash += 0.12 * bump((age - HOPS.at(-1) - HOP + 0.03) / 0.2)
+	pose.toward = PI / 2
+	if (!smug) return
+	// Chin up, one brow up, and looking down at you past her own cheeks.
+	mix(
+		{
+			open: 3,
+			lid: 0.4,
+			cheek: 0.24,
+			bow: 0.1,
+			brow: 0.08,
+			bend: -0.04,
+			cock: 0.75,
+			pupil: 1,
+			y: -0.2,
+			droop: 0.42,
+		},
+		smug,
+	)
+	// Rocking a little on her foot, from one side to the other, thoroughly pleased.
+	pose.toward = PI + 0.75 * sin((age - SMUG) * 3.4)
+	pose.lean = 0.13 * smug
+	pose.spin = 0.08 * sin((age - SMUG) * 3.4) * smug
+	pose.x = 0
 }
 
 export function tinajaAct(scene) {
@@ -135,26 +213,25 @@ export function tinajaAct(scene) {
 	const late = (delay) => feel({ ...scene, t: t - delay })
 	const quiet = !beat || (scene.windup > 0 && beat.hitAt === undefined)
 	const settled = quiet ? 0 : beat.hitAt === undefined ? 1 - ease(t, beat.next - HOME, 0.32) : 1
-	const hands = [late(0.05), late(0.085)].map(({ droop, lean, spin }, i) => {
+	const hands = [late(0.05), late(0.085)].map(({ droop, lean, spin, jump }, i) => {
 		const hand = { lift: 0, droop }
 		if (!settled) return hand
-		hand.droop += 0.3 * (i ? 1 : -1) * (pose.spin - spin) + 1.4 * Math.abs(pose.lean - lean)
+		hand.droop += 0.3 * (i ? 1 : -1) * (pose.spin - spin) + 1.4 * abs(pose.lean - lean)
+		hand.droop += 2.2 * (jump - pose.jump)
 		const jolt = (at, size) => {
 			if (at === undefined) return
 			const age = t - at - 0.012 * i
-			hand.lift += settled * size * Math.abs(rattle(age, 30, 7))
+			hand.lift += settled * size * abs(rattle(age, 30, 7))
 			hand.droop += settled * size * 1.1 * rattle(age, 47, 7)
 		}
 		jolt(beat.spitAt, 0.13)
-		if (beat.hitAt !== undefined) {
-			jolt(beat.hitAt + 0.1, 0.16)
-			jolt(beat.hitAt + 0.9, 0.28)
-		} else if (beat.next - beat.catchAt > 1) {
+		if (beat.hitAt !== undefined) for (const at of HOPS) jolt(beat.hitAt + at + HOP, 0.12)
+		else if (beat.next - beat.catchAt > 0.8) {
 			jolt(beat.catchAt, 0.26)
 			// A pot can't tremble, but its handles can.
-			if (pose.open < 0.6) hand.droop += 0.035 * settled * sin(t * 62 + i * 2)
+			hand.droop += 0.045 * settled * ease(t, beat.catchAt + 0.4, 0.2) * sin(t * 62 + i * 2)
 		}
-		if (behind(beat)) jolt(beat.crackAt, 0.24)
+		if (slighted(beat)) jolt(beat.crackAt, 0.24)
 		return hand
 	})
 	return { ...pose, hands }

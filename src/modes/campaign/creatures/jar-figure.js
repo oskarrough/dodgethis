@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
 import { precisionZones } from '../sim.js'
 import T from '../tune.js'
+import { jarFace } from './jar-face.js'
 
 // A jar you can read from the floor: a faceted clay belly in three staves, a rolled lip, a dark mouth,
 // and two small eyes under an ink brow on the side that faces you (+z). Tinaja is fat and low;
@@ -189,56 +190,14 @@ function tipOver(pot, foot, lean, toward = 0, spin = 0) {
 	pot.quaternion.setFromAxisAngle(up, spin).premultiply(turn)
 }
 
-// Tinaja's brow is one stroke until something worries her, and her eyes are two slits until they
-// need to see. At rest she is the same quiet pot she always was.
-function countenance({ pot, face, handles, belly, body, faceY, faceR, add, ink, eye }) {
-	const half = belly * 0.425
-	const brows = [-1, 1].map((side) => {
-		const brow = new THREE.Group()
-		face.add(brow)
-		// Overlap in the middle, so a bent brow stays one stroke.
-		const stroke = new THREE.BoxGeometry(half + 0.03, 0.11, 0.06)
-		add(stroke, ink, brow).position.x = side * (half / 2 - 0.015)
-		return { side, brow }
-	})
-	const eyes = [-1, 1].map((side) => {
-		const white = add(new THREE.BoxGeometry(0.16, 0.09, 0.05), eye, face)
-		const pupil = add(new THREE.BoxGeometry(0.08, 0.1, 0.05), ink, face)
-		return { side, white, pupil }
-	})
-	// Follow the belly down, so a bowed face never sinks into the clay or leaves it.
-	function radiusAt(y) {
-		const i = Math.max(
-			1,
-			body.findIndex((p) => p.y >= y),
-		)
-		const a = body[i - 1],
-			b = body[i]
-		return THREE.MathUtils.mapLinear(y, a.y, b.y, a.x, b.x)
-	}
-	const proud = faceR - radiusAt(faceY)
-	const foot = body[1].x
-	function act({ lean, toward, spin, bow, brow, bend, open, wink, pupil, x, y, hands }) {
+// Everything Tinaja can do with herself. At rest she is the same quiet pot she always was.
+function countenance({ pot, look, handles, foot }) {
+	function act(pose) {
+		const { lean, toward, spin, squash = 0, jump = 0, hands } = pose
 		tipOver(pot, foot, lean, toward, spin)
-		face.position.set(0, faceY - bow, radiusAt(faceY - bow) + proud)
-		face.rotation.x = -0.12 + bow * 0.9
-		for (const b of brows) {
-			b.brow.position.set(0, 0.12 + brow + 0.16 * bend, 0)
-			b.brow.rotation.z = -b.side * bend
-		}
-		for (const { side, white, pupil: dot } of eyes) {
-			const tall = side < 0 ? THREE.MathUtils.lerp(open, 0.14, wink) : open
-			const wide = Math.max(0, tall - 1)
-			white.position.set(side * belly * 0.24 + 0.04 * x, -0.02 + 0.025 * y, 0.01)
-			white.scale.set(1 + 0.3 * wide, tall, 1)
-			dot.visible = pupil > 0.02 && wide > 0
-			dot.scale.setScalar(Math.max(0.01, pupil * Math.min(1, wide * 1.4)))
-			dot.position.set(
-				white.position.x + x * 0.045 * (1 + 0.3 * wide),
-				white.position.y + y * Math.max(0, 0.045 * tall - 0.045),
-				0.022,
-			)
-		}
+		pot.position.y += jump
+		pot.scale.set(1 + 0.7 * squash, 1 - squash, 1 + 0.7 * squash)
+		look(pose)
 		handles.forEach(({ side, handle, socket }, i) => {
 			const { lift, droop } = hands[i]
 			handle.position.copy(socket)
@@ -250,20 +209,7 @@ function countenance({ pot, face, handles, belly, body, faceY, faceR, add, ink, 
 	return act
 }
 const still = { lift: 0, droop: 0 }
-const rested = {
-	lean: 0,
-	toward: 0,
-	spin: 0,
-	bow: 0,
-	brow: 0,
-	bend: 0,
-	open: 1,
-	wink: 0,
-	pupil: 0,
-	x: 0,
-	y: 0,
-	hands: [still, still],
-}
+const rested = { lean: 0, toward: 0, spin: 0, hands: [still, still] }
 
 // The split runs out from wherever the ball landed. Each stave wears its own copy of the
 // print, unrolled round the pot from that spot, so a split can cross from one to the next.
@@ -411,13 +357,12 @@ export function jarFigure(id) {
 	// The face and its fracture ride on the front stave as it falls.
 	const front = staves[0]
 	const faceY = botijo ? 1.45 : 1.12
-	const faceR = botijo ? 0.74 : 1.17
-	const face = new THREE.Group()
-	face.position.set(0, faceY, faceR)
-	face.rotation.x = -0.12
-	front.add(face)
 	let act
 	if (botijo) {
+		const face = new THREE.Group()
+		face.position.set(0, faceY, 0.74)
+		face.rotation.x = -0.12
+		front.add(face)
 		add(new THREE.BoxGeometry(belly * 0.85, 0.11, 0.06), ink, face).position.set(0, 0.12, 0)
 		for (const side of [-1, 1])
 			add(new THREE.BoxGeometry(0.16, 0.09, 0.05), eye, face).position.set(
@@ -535,7 +480,17 @@ export function jarFigure(id) {
 			add(walls.translate(0, 0, -0.05), ivory, house)
 			return { side, handle, socket }
 		})
-		act = countenance({ pot, face, handles, belly, body, faceY, faceR, add, ink, eye })
+		const look = jarFace(front, {
+			body,
+			first: front.userData.angle - Math.PI / STAVES,
+			facet: (Math.PI * 2) / STAVES / segments,
+			y: faceY - 0.02,
+			size: 1,
+			add,
+			ink,
+			eye,
+		})
+		act = countenance({ pot, look, handles, foot: body[1].x })
 	}
 	const print = chipPrint(id)
 	print.users++

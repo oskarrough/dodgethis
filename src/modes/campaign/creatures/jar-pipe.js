@@ -142,7 +142,8 @@ function restingJar(start, id) {
 			droop: droop + 0.3 * side * rattle,
 		}))
 		const own = id === 'botijo' ? { bail: 0.35 * abs(rattle), loose: 0, stretch: 0 } : { hands }
-		figure.act({ ...now, spin: wrap(now.yaw - home), lean, toward, ...own })
+		// Her squash goes on the root below, with her swell.
+		figure.act({ ...now, squash: 0, spin: wrap(now.yaw - home), lean, toward, ...own })
 		const wide = scale * (1 + swell + 0.6 * squash)
 		root.scale.set(wide, scale * (1 + 0.4 * swell - squash), wide)
 		root.position.y += now.hop

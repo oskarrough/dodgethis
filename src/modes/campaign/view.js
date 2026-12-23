@@ -648,7 +648,19 @@ export function createLevelView(
 		const size = Math.atan2(jar.spec.scale, away)
 		const aimed = 1 - THREE.MathUtils.smoothstep(off, size + 0.02, size + 0.14)
 		const t = Math.min(slice.t, brokeAt)
-		return jarActs[jar.spec.id]({ t, windup, beat, ball, hand, aimed })
+		// The last of her neighbours to go down, and where she must look to see it.
+		let fallen
+		const fell = (at, fx, fy, fz) => {
+			if (!(at <= t) || at <= (fallen?.at ?? -Infinity)) return
+			if (Math.hypot(fx - x, fz - jar.spec.z) < 14) fallen = { at, look: toward(fx, fy, fz) }
+		}
+		slice.jars.forEach((row, i) => {
+			const other = specs[i]
+			if (other && other !== jar.spec) fell(row[8], row[3], row[4] + 0.8 * other.scale, other.z)
+		})
+		for (const actors of [slice.snappers, slice.herons])
+			for (const { downAt, x, z } of actors ?? []) if (downAt !== null) fell(downAt, x, 0.8, z)
+		return jarActs[jar.spec.id]({ t, windup, beat, ball, hand, aimed, fallen })
 	}
 
 	// How a jar stood the instant before a ball met it. Kept with the blow, because the frames that
