@@ -10,27 +10,12 @@ Read [Game design](../game-design.md) before laying out a level and [World](worl
 
 Oskar’s idea for the menu has taken hold. The World is free to walk now, with eleven Challenges in it, and you pick the next one by walking towards something that caught your eye. The numbered campaign stays intact.
 
-Standing in the World:
+The [feature map](feature-map.md) lists everything that stands there. These rules hold across all of it:
 
-- Beckon a resting creature with your hand and it wakes to challenge you. After your first win, the beaten jar in Potter’s Yard leans towards the Aqueduct and the jar up there hops once when you look, so the way onward is shown rather than told. The pause menu keeps a quiet tally of Challenges won.
-- World memory remembers what you have done, and the Map editor edits each island’s main deck in place.
-- Levers, ball sockets, plates, targets and doors are wired together, and portals carry both the player and the ball.
-- On the walk you carry one ball, and it comes back to your hand when it is spent or lost. Catch it on the rebound or beckon it back with an empty hand. In a Challenge you begin empty-handed, and a throw does not hand you another ball. Catch what a jar spits. If a Heron misses you, a chip of stone lands in your empty hand. A Snapper’s miss does the same once the last jar is gone.
-- Four regions are joined by ferry, bridges and walkable rooftops, each with its own music. The Aqueduct is home. Its basin rises with every deed until the ferryman’s boat can carry you to the Water landing, where the Drowned Stair lowers the water. Mirrors lies below the Aqueduct’s north edge, and Altamesa, a hollow table of red rock, east of the Sluice. Heltborg stands in the north under its crown, and the Glass Steps are the bold way straight to its forecourt.
-- West and East Glass: seat your ball on the west socket to wake the reflection and cross. A direct throw into a dormant arch is swallowed and comes back a moment later, slowly enough to sidestep or catch, which is Espejo’s trick asked of the player.
-- Altamesa’s floor holds a dial of twelve marks and Gnomon’s pillar, with no fight yet. The sun down there moves only when you do: Gnomon’s shadow creeps round the dial as you walk, a ball against the pin knocks it on a mark, and moonflowers open where it falls. Carry it halfway round the dial and night falls over the whole World.
-- The jar you beat in Potter’s Yard waits until you are looking elsewhere, then moves onto a rug of its own. Hit it and it swallows your ball and lobs it back to you.
-- Other discoveries are things you come across and try for yourself, such as a lamp burning high in the water tower or a hawk moth that visits the moonflowers if you stand still. None of them goes into a catalogue.
-- The Stone follower keeps the Aqueduct’s statue room, creeping after you only while none of it is on screen and pressing plates like anyone. The Sluice has a captive bell you can free and reunite with the stray. Rosca waits in High Bastion’s east bay.
-- Heltborg’s forecourt leaves room to dodge. Climbing either side bridge or jumping onto the Glass Steps ends the Challenge unfinished. Other islands simply close their doors.
-
-In the Challenges:
-
-- A Snapper has a weak spot. The first body blow plucks a leaf and bruises it, and a throw into its mouth drops it at once.
-- The first Heron strikes alone, and the flock holds its bill until that strike has landed or three seconds have passed.
-- Level 8 trades its waves for two jars behind a low parapet.
-
-Errors in the deployed game are reported to Sentry, with no addresses, names or breadcrumbs. It also counts four milestones of a new World save, each once: entering the walk, starting a first Challenge, winning one and starting one on another island. Saves that had already walked before this record existed stay silent.
+- On the walk you carry one ball, and it comes back to your hand when it is spent or lost. In a Challenge you begin empty-handed, and a throw does not hand you another ball.
+- The way onward is shown rather than told, and discoveries never go into a catalogue.
+- Climbing either side bridge or jumping onto the Glass Steps leaves Heltborg's Challenge unfinished. Other islands close their doors.
+- Sentry gets errors from the deployed game, with no addresses, names or breadcrumbs, and four milestones of a new World save, each once.
 
 ## Where the walk goes
 
