@@ -111,8 +111,12 @@ function land(args) {
 			if (log(`heads(${set})`)[0] !== tip)
 				throw new Error('Your changes were edited while testing; nothing landed. Run it again.')
 			const push = ['git', 'push', '--no-verify', 'origin', `${tip}:refs/heads/main`]
-			if (!sh(push, { ok: true })) {
-				if (remoteHead() === head) throw new Error('The push was refused; nothing landed.')
+			const pushed = Bun.spawnSync(push, { cwd: tree, timeout: 60_000 })
+			if (pushed.exitCode !== 0) {
+				if (remoteHead() === head)
+					throw new Error(
+						`The push was refused; nothing landed.\n${pushed.stderr.toString().trim()}`,
+					)
 				console.log('main moved while testing; going again on the new head')
 				continue
 			}
