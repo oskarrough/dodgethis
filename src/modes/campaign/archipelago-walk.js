@@ -705,10 +705,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let calling = null
 	// After the first win in Potter's Yard, the beaten jar finishes its bow and leans towards the
 	// Aqueduct. The jar up there turns and hops once only when you can see it, then watches you a while.
+	// The jar up there, beaten in its turn, does the same for the near Puffer across the west bridge.
 	let beckon = null
 	const BECKON_POINT = 1.2 // seconds after the win before the Yard jar turns away from you
 	const BECKON_HOP = 0.8 // seconds after the far jar comes into view until its hop lands
 	const BECKON_HOLD = 24
+	const BECKON_MET = 11 // metres: any nearer and a Puffer is about to hold his breath at you instead
 	const BECKON_SIGHT = Math.cos((32 * Math.PI) / 180)
 	let yaw = spawn.yaw
 	let pitch = spawn.pitch
@@ -973,16 +975,23 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function stepBeckon(dt, nearby) {
 		if (!beckon || !active || flying || closeEditor) return
 		beckon.age += dt
+		const { at, encounter } = beckon.start
+		const puffer = encounter.jars[0]?.preset === 'small'
 		if (beckon.seen === null) {
+			if (puffer && Math.hypot(sim.player.x - at.x, sim.player.z - at.z) < BECKON_MET) {
+				beckon = null
+				return
+			}
 			if (beckon.age > BECKON_POINT + 0.6 && inSight(beckon.start)) beckon.seen = 0
 			else if (beckon.age > (beckon.until ?? Infinity)) beckon = null
 			return
 		}
 		const was = beckon.seen
 		beckon.seen += dt
-		const { at } = beckon.start
-		if (was < BECKON_HOP && beckon.seen >= BECKON_HOP)
-			sounds.play({ kind: 'arrive' }, sim.player, { x: at.x, z: at.z })
+		if (was < BECKON_HOP && beckon.seen >= BECKON_HOP) {
+			const creature = puffer ? 'puffer' : undefined
+			sounds.play({ kind: 'arrive' }, sim.player, { x: at.x, z: at.z, creature })
+		}
 		if (nearby === beckon.start || beckon.seen > BECKON_HOP + BECKON_HOLD) beckon = null
 	}
 
@@ -1005,7 +1014,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const { offset } = island
 		const dx = b.x - a.x
 		const dz = b.z - a.z
-		return bodies.some((body) => {
+		// Only the first of the cast rests here between fights.
+		return bodies.slice(0, 1).some((body) => {
 			const cx = body.x + offset.x - a.x
 			const cz = body.z + offset.z - a.z
 			const t = Math.max(0, Math.min(1, (cx * dx + cz * dz) / (dx * dx + dz * dz || 1)))
@@ -1999,14 +2009,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 						const p = won ?? retreat
 						const spot = new THREE.Vector3().copy(p).add(island.offset)
 						if (won) {
-							const aqueduct = starts.find((s) => s.island.level === 2)
-							if (
-								aqueduct &&
-								island.level === 1 &&
-								!cleared.has(island.name) &&
-								!cleared.has(aqueduct.island.name)
-							)
-								beckon = { yard: start, start: aqueduct, age: 0, seen: null }
+							const onward = { 1: 2, 2: 3 }[island.level]
+							const next = onward && starts.find((s) => s.island.level === onward)
+							if (next && !cleared.has(island.name) && !cleared.has(next.island.name))
+								beckon = { yard: start, start: next, age: 0, seen: null }
 							cleared.add(island.name)
 							if (memory) worldJourney('won', island.name)
 							if (island.level === 6) bell.goHome() // it heard the fight, and runs for its nook
