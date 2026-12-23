@@ -284,7 +284,7 @@ function preload() {
 // A moving camera can supply its own listener-relative stereo mix instead of an overview point.
 export async function playSample(
 	url,
-	{ gain = 1, rate = 1, rateJitter = 0, point = null, spatial } = {},
+	{ gain = 1, rate = 1, rateJitter = 0, point = null, spatial, delay = 0, onMissing } = {},
 ) {
 	if (!tune.output.sound) return
 	const generation = soundGeneration
@@ -294,6 +294,7 @@ export async function playSample(
 	try {
 		buf = await load(url)
 	} catch {
+		onMissing?.()
 		return // decode/network failure — stay silent rather than throw into the game loop
 	}
 	if (!tune.output.sound || generation !== soundGeneration) return
@@ -314,7 +315,7 @@ export async function playSample(
 			panner.disconnect()
 			resolve()
 		}
-		src.start()
+		src.start(delay ? c.currentTime + delay : 0)
 	})
 }
 
@@ -572,23 +573,55 @@ export async function render(play, { seconds = 2, rate = 44100, warm = [] } = {}
 	return offline.startRendering()
 }
 
-// A use the sound board swapped or kept (./sound-swap.js) plays that instead; returns whether it did.
-// A shuffle plays one of its sounds at random, never the same one twice in a row.
+// The sound the board swapped in or kept for a use (./sound-swap.js), if any.
+// A shuffle picks one of its sounds at random, never the same one twice in a row.
 const shuffled = new Map() // use id → last pick
-export function playSwappedSound(id, point = null, gain = 1, ...extra) {
+function pickSwap(id) {
 	let swap = swapOf(id)
-	if (!swap) return false
-	if (swap.shuffle?.length) {
+	if (swap?.shuffle?.length) {
 		const count = swap.shuffle.length
 		let pick = Math.floor(Math.random() * count)
 		if (count > 1 && pick === shuffled.get(id)) pick = (pick + 1) % count
 		shuffled.set(id, pick)
 		swap = swap.shuffle[pick]
 	}
+	return swap
+}
+
+// Play that instead of the use's own sound; returns whether there was one.
+export function playSwappedSound(id, point = null, gain = 1, ...extra) {
+	const swap = pickSwap(id)
+	if (!swap) return false
 	const url = swapUrl(swap)
 	if (url) playSample(url, { gain: (swap.gain ?? 0.5) * gain, point })
 	else voiceNamed(swap.voice)?.(point, gain, ...extra)
 	return true
+}
+
+// The same for a mode that places and pitches its own sounds: `options` are playSample's. `builtIn` plays the
+// use's own sound, when nothing is picked and when the picked file won't load.
+export function playUseOr(id, options, builtIn) {
+	const swap = pickSwap(id)
+	const { gain = 1, spatial } = options
+	const url = swapUrl(swap)
+	const voice = swap?.voice && voiceNamed(swap.voice)
+	if (url) {
+		const on = bus // the file fails after this call has left its bus
+		playSample(url, {
+			...options,
+			gain: (swap.gain ?? 0.5) * gain,
+			onMissing() {
+				const was = bus
+				bus = on
+				try {
+					builtIn()
+				} finally {
+					bus = was
+				}
+			},
+		})
+	} else if (voice) voice(null, gain * (spatial?.gain ?? 1))
+	else builtIn()
 }
 
 // Menu sounds are uses too (`ui.<name>` in the sound table), so the board can swap them.

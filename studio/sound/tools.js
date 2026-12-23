@@ -1,6 +1,6 @@
 // The board's tools (rule check, mix, changes, silent facts) and the crowded fight.
-import { createSounds, playOwn, playUse } from '/src/modes/moba/sounds.js'
-import { silentByChoice } from '/src/modes/moba/sound-table.js'
+import { createSounds } from '/src/modes/moba/sounds.js'
+import { playOwn, playUse, silentByChoice } from './uses.js'
 import { tune } from '/src/core/tune.js'
 import {
 	audio,
@@ -243,7 +243,7 @@ const FIGHT = [
 export function fight(id) {
 	if (id)
 		for (const tick of [10, 45, 80])
-			setTimeout(() => sounds.playOwn(id, { x: 0, y: 1, z: 0 }, 1, 1), (tick * 1000) / 60)
+			setTimeout(() => playOwn(audio, id, { x: 0, y: 1, z: 0 }, 1, 1), (tick * 1000) / 60)
 	let seed = 7
 	const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
 	audio.setAudioListener({ x: 0, z: 0 })
