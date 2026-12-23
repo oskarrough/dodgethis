@@ -3,7 +3,7 @@ import { FORWARD_LAYER } from '../stylepass.js'
 import { PALETTE } from '../style.js'
 
 const steps = 28
-const wheat = '#fff0c9' // the snake's saddles and the whites of its eyes
+const wheat = '#fff0c9' // the diamonds
 const { smoothstep, clamp } = THREE.MathUtils
 const rippleTime = 0.75 // seconds for a tug to run down a tail and die away
 
@@ -46,7 +46,7 @@ function dye(light, ribbon, banded = false) {
 				vec3 color = d > .38 ? sun : d < -.26 ? shade : red;
 				${
 					banded
-						? `// Broad cream saddles along the back, each with an ink outline.
+						? `// Broad cream diamonds down the middle, each with an ink outline.
 				float saddle = abs(fract(cloth.y * 7.) - .5) + abs(cloth.x - .5) * .34;
 				float soft = fwidth(saddle);
 				color = mix(color, ink, 1. - smoothstep(.27, .27 + soft, saddle));
@@ -62,9 +62,9 @@ function dye(light, ribbon, banded = false) {
 
 // `part` draws the resting tails aside, so they frame the back instead of covering it, and `trim`
 // shortens them. Behind a run they stream as they always did.
-export function createScarf(root, coat, own, light, { part = 0, trim = 1, snake = false } = {}) {
+export function createScarf(root, coat, own, light, { part = 0, trim = 1, banded = false } = {}) {
 	const wool = own(dye(light, false))
-	const silk = own(dye(light, true, snake))
+	const silk = own(dye(light, true, banded))
 	function cloth(parent, geometry, material) {
 		const mesh = new THREE.Mesh(own(geometry), material)
 		mesh.layers.set(FORWARD_LAYER)
@@ -86,52 +86,7 @@ export function createScarf(root, coat, own, light, { part = 0, trim = 1, snake 
 		edge = new THREE.Vector3()
 	const up = new THREE.Vector3(0, 1, 0)
 
-	// A blunt, sleepy head for the end of one tail: round snout, two big eyes and a little forked
-	// tongue. It is sewn on: it goes wherever the cloth goes.
-	function snakeHead() {
-		const head = new THREE.Group()
-		const paint = (color) => own(new THREE.MeshBasicMaterial({ color }))
-		const bead = (geometry, material, x, y, z) => {
-			const mesh = cloth(head, geometry, material)
-			mesh.position.set(x, y, z)
-			return mesh
-		}
-		const skull = new THREE.IcosahedronGeometry(1, 2)
-		const { position } = skull.attributes
-		for (let i = 0; i < position.count; i++) {
-			const z = position.getZ(i)
-			position.setX(i, position.getX(i) * (z > 0 ? 1 - 0.28 * z * z : 1))
-		}
-		bead(skull.scale(0.15, 0.09, 0.19), wool, 0, 0.02, 0.12)
-		const white = paint(wheat),
-			ink = paint(PALETTE.ink)
-		for (const s of [-1, 1]) {
-			bead(new THREE.IcosahedronGeometry(0.056, 2), ink, s * 0.09, 0.09, 0.148)
-			bead(new THREE.IcosahedronGeometry(0.05, 2), white, s * 0.093, 0.1, 0.15)
-			bead(new THREE.IcosahedronGeometry(0.031, 2), ink, s * 0.1, 0.126, 0.17)
-			// A heavy lid from behind keeps the look mild.
-			bead(new THREE.IcosahedronGeometry(0.061, 2), wool, s * 0.088, 0.093, 0.122)
-		}
-		const tongue = new THREE.Shape()
-		tongue.moveTo(-0.012, 0)
-		for (const [x, y] of [
-			[-0.012, 0.07],
-			[-0.045, 0.125],
-			[0, 0.092],
-			[0.045, 0.125],
-			[0.012, 0.07],
-			[0.012, 0],
-		])
-			tongue.lineTo(x, y)
-		const lick = paint('#96233a')
-		lick.side = THREE.DoubleSide
-		bead(new THREE.ShapeGeometry(tongue).rotateX(Math.PI / 2), lick, 0, 0.005, 0.3)
-		root.add(head)
-		return head
-	}
-	const basis = new THREE.Matrix4()
-
-	function tail(side, length, width, head) {
+	function tail(side, length, width) {
 		const geometry = new THREE.BufferGeometry()
 		const pos = new THREE.BufferAttribute(new Float32Array(9 * (steps + 1)), 3).setUsage(
 			THREE.DynamicDrawUsage,
@@ -217,9 +172,7 @@ export function createScarf(root, coat, own, light, { part = 0, trim = 1, snake 
 				across.crossVectors(up, tangent).normalize()
 				across.applyAxisAngle(tangent, side * 0.33 + Math.sin(wave * 0.66) * 0.59)
 				normal.crossVectors(tangent, across)
-				const half =
-					width *
-					(0.55 + 0.45 * smoothstep(u, 0, 0.13) - (head ? 0.5 : 0.25) * smoothstep(u, 0.82, 1))
+				const half = width * (0.55 + 0.45 * smoothstep(u, 0, 0.13) - 0.25 * smoothstep(u, 0.82, 1))
 				for (let j = -1; j <= 1; j++) {
 					edge.copy(point).addScaledVector(across, j * half)
 					if (!j) edge.addScaledVector(normal, 0.016)
@@ -227,19 +180,11 @@ export function createScarf(root, coat, own, light, { part = 0, trim = 1, snake 
 					pos.setXYZ(3 * i + j + 1, edge.x, Math.max(floor + 0.014, edge.y), edge.z)
 				}
 			}
-			if (head) {
-				// Lie on the end of the cloth, crown up.
-				across.crossVectors(up, tangent).normalize()
-				normal.crossVectors(tangent, across)
-				head.quaternion.setFromRotationMatrix(basis.makeBasis(across, normal, tangent))
-				head.position.copy(point)
-				head.position.y = Math.max(head.position.y, floor + 0.08)
-			}
 			pos.needsUpdate = true
 			geometry.computeVertexNormals()
 		}
 	}
-	const long = tail(-1, 2.52 * trim, 0.094, snake && snakeHead()),
+	const long = tail(-1, 2.52 * trim, 0.094),
 		short = tail(1, 1.96 * trim, 0.082)
 	const nearby = []
 	// Each tug pulls one tail (`side` -1 or 1) from time `at`, along a world-space x, y, z.
