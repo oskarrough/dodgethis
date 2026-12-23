@@ -147,7 +147,6 @@ export function snapperFetch(seed, home, floorplan) {
 	const cues = []
 	let mode = 'rest'
 	let age = 0
-	let t = 0
 	let plan = null // how he will go about this throw
 	let since = 0 // seconds since he set off after it
 	let idleFor = Infinity // seconds since he last played
@@ -274,7 +273,6 @@ export function snapperFetch(seed, home, floorplan) {
 	// let go of it, and `ball.kick(vx, vz)` knocks it on. `you.call` is the seconds until a call
 	// has the ball back in your hand, or null.
 	function live(dt, you, ball) {
-		t += dt
 		age += dt
 		since += dt
 		idleFor = mode === 'rest' ? idleFor + dt : 0
