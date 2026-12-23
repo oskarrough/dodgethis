@@ -42,13 +42,20 @@ export function createWheel(wheel) {
 		}
 	}
 
-	// Where the floor will have taken someone who stands at `at` for `seconds`.
-	function ahead(at, seconds) {
+	// Where the floor will have taken someone who stands at `at` for `seconds`. Walking against the
+	// turn (`walk`, metres a second) takes that much off the ride; walking with it adds nothing.
+	function ahead(at, seconds, walk) {
 		const dx = at.x - x,
 			dz = at.z - z
-		if (Math.hypot(dx, dz) > r) return at
-		const s = Math.sin(wheel.rate * seconds),
-			c = Math.cos(wheel.rate * seconds)
+		const out = Math.hypot(dx, dz)
+		if (out > r) return at
+		let ride = 1
+		if (walk && out > 0.01) {
+			const along = (walk.vx * dz - walk.vz * dx) / out
+			ride = Math.min(1, Math.max(0, 1 + along / (wheel.rate * out)))
+		}
+		const s = Math.sin(wheel.rate * seconds * ride),
+			c = Math.cos(wheel.rate * seconds * ride)
 		return { x: x + dx * c + dz * s, z: z + dz * c - dx * s }
 	}
 

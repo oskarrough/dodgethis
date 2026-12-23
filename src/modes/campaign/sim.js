@@ -867,7 +867,8 @@ export function createSimulation(
 			Math.hypot(track.x - x, track.z - z) > 1
 		const aimed = cover ? track : player
 		// On the potter's wheel she throws at where the floor will have carried you.
-		const target = wheel?.ahead(aimed, Math.hypot(aimed.x - x, aimed.z - z) / T.ballSpeed) ?? aimed
+		const target =
+			wheel?.ahead(aimed, Math.hypot(aimed.x - x, aimed.z - z) / T.ballSpeed, track) ?? aimed
 		const dx = target.x - x,
 			dz = target.z - z
 		// A timed balcony lob leads the walk for its full hang time, once.
@@ -1104,6 +1105,18 @@ export function createSimulation(
 				player.z > (opening?.z ?? Infinity) ||
 				distanceTo(mouth, eye) > (opening?.range ?? 17) ||
 				(herons && jars.some((other) => other.alive && other.windup > 0)) ||
+				obstacles.some((o) => crossing(mouth, eye, o, 0) !== null)
+			) {
+				jar.next = sim.t + 0.1
+				return
+			}
+		}
+		// Round the potter's wheel she waits for a window to show you to her, and they take turns.
+		if (wheel) {
+			const mouth = { x: jar.x, y: jar.y + jar.mouth, z: jar.z }
+			const eye = { x: player.x, y: player.y + T.eye, z: player.z }
+			if (
+				jars.some((other) => other.alive && other.windup > 0) ||
 				obstacles.some((o) => crossing(mouth, eye, o, 0) !== null)
 			) {
 				jar.next = sim.t + 0.1

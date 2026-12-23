@@ -12,7 +12,7 @@
 		"ring": 4.3,
 		"thick": 0.6,
 		"height": 2.7,
-		"sill": 0.8,
+		"sill": 0.6,
 		"lintel": 1.92,
 		"windows": [
 			{ "at": 105, "wide": 42 },
