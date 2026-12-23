@@ -8,15 +8,33 @@ export const sill = { x: -26, y: 2.7, z: -19.9 }
 export const room = {
 	x0: -3.4,
 	x1: 3.4,
-	north: -7.7, // the inside of the window wall
+	north: -6.9, // the inside of the window wall
 	south: -0.35, // the inside of the door wall
-	ceiling: 2.35,
+	ceiling: 3.5,
 	wall: 0.35,
-	door: { x: -0.3, half: 0.6, top: 1.8 },
-	window: { x0: 0.1, x1: 2.75, low: 0.42, top: 2.12 },
-	side: { z0: -4.9, z1: -3.5, low: 0.8, top: 1.8 }, // in the wall on your left
+	door: { x: -0.3, half: 0.6, top: 2.05 },
+	window: { x0: -1.2, x1: 2.95, low: 0.3, top: 3.25 },
+	side: { z0: -4.9, z1: -3.5, low: 0.8, top: 2.2 }, // in the wall on your left
 	garden: { north: -17.4, half: 3.7, y: -0.18 },
 }
+
+export const kiln = {
+	x0: 1,
+	x1: 2.75,
+	front: -1.9,
+	top: 2.85,
+	hearth: { x0: 1.35, x1: 2.4, front: -2.2, top: 0.2 },
+}
+export const logs = { x0: kiln.x1, x1: room.x1, front: -2.25, top: 0.6 }
+
+// Furniture you bump into. What you can stand on leaves room for your head, the rest reaches the
+// ceiling, and every gap narrower than you are is filled.
+const furniture = [
+	// x0, x1, z0, z1, top
+	[kiln.x0, kiln.x1, kiln.front, room.south, room.ceiling],
+	[kiln.hearth.x0, kiln.hearth.x1, kiln.hearth.front, kiln.front, kiln.hearth.top],
+	[logs.x0, logs.x1, logs.front, room.south, logs.top],
+]
 
 // Quarter turn: walking in, you face east.
 export const toWorld = ({ x, y = 0, z }) => ({ x: sill.x - z, y: sill.y + y, z: sill.z + x })
@@ -74,9 +92,9 @@ export function buildWorkshop(collision) {
 
 		draw('oxide', west - 0.2, east + 0.2, back - 0.25, 0.25, ceiling, ceiling + 0.3, 0.06)
 		solid(west - 0.2, east + 0.2, back - 0.25, 0.25, ceiling, ceiling + 0.3)
-		draw('oxide', 1.5, 2.3, -1.5, -0.7, ceiling + 0.28, 3.6, 0.04)
-		draw('umber', 1.42, 2.38, -1.58, -0.62, 3.55, 3.72, 0.04)
-		solid(1.42, 2.38, -1.58, -0.62, ceiling + 0.28, 3.72)
+		draw('oxide', 1.5, 2.3, -1.5, -0.7, ceiling + 0.28, ceiling + 1.25, 0.04)
+		draw('umber', 1.42, 2.38, -1.58, -0.62, ceiling + 1.2, ceiling + 1.37, 0.04)
+		solid(1.42, 2.38, -1.58, -0.62, ceiling + 0.28, ceiling + 1.37)
 
 		// The floor, the garden's ledge and the arches that carry them.
 		draw('biscuit', west, east, back, 0, -0.5, 0)
@@ -84,6 +102,7 @@ export function buildWorkshop(collision) {
 		const turf = garden.y - 0.03
 		draw('biscuit', -garden.half, garden.half, garden.north, back, -0.7, turf, 0.08)
 		solid(-garden.half, garden.half, garden.north, back, -0.7, garden.y)
+		for (const [a, b, c, d, top] of furniture) solid(a, b, c, d, 0, top)
 		const deep = -14
 		for (const [near, far] of [
 			[0, back],

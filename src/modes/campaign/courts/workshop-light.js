@@ -3,7 +3,7 @@ import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
 import { PALETTE } from '../../../core/style.js'
 import { dark, lamp } from './night.js'
 import { clayPalette } from './light.js'
-import { room, sill, toRoom } from './workshop.js'
+import { kiln, logs, room, sill, toRoom } from './workshop.js'
 
 // Daylight for one room. The clay's sun print would leave it in the shade of its own roof, so the
 // workshop has its own coat: flat paint, lit by the big window, with the sun coming in through the
@@ -26,8 +26,8 @@ export const KIND = {
 
 // The shades hang from a looped cable. The first is over the wheel.
 export const lamps = [
-	[1.5, 1.6, -6.05],
-	[-1.25, 1.8, -3.35],
+	[1.5, 2.1, -5.3],
+	[-1.25, 2.3, -3.35],
 ]
 
 // What stops the sun and darkens the floor: centre and half extents.
@@ -35,7 +35,10 @@ const box = (x0, x1, y0, y1, z0, z1) => [
 	new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2),
 	new THREE.Vector3((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2),
 ]
-const shades = [box(room.x0, room.x1, -0.5, -0.4, room.north, room.south)]
+const shades = [
+	box(kiln.x0, kiln.x1, 0, kiln.top, kiln.front + 0.1, room.south),
+	box(logs.x0, logs.x1, 0, logs.top, logs.front + 0.1, room.south),
+]
 
 const sunOut = (() => {
 	const [x, y, z] = clayPalette.light.dir
@@ -170,7 +173,7 @@ export function roomLight(time) {
 						clay = bricks(q, vec2(.21, .078), clay, .42);
 						if (N.z < -.5) {
 							// Smoke has been getting out over the arch for years.
-							float soot = smoothstep(.62, .1, length((p.xy - vec2(1.87, 1.72)) * vec2(.85, 1.9)) + .3 * soft(q * 7.));
+							float soot = smoothstep(.62, .1, length((p.xy - vec2(1.87, 2.5)) * vec2(.85, 1.9)) + .3 * soft(q * 7.));
 							soot = max(soot, smoothstep(.5, .15, length((p.xy - vec2(1.87, .53)) * vec2(.8, 3.4)) + .25 * soft(q * 9.)));
 							clay = mix(clay, vec3(.035, .022, .035), .82 * soot);
 						}
@@ -189,7 +192,7 @@ export function roomLight(time) {
 						float lit = dot(N, L);
 						// The house shades the first of its garden.
 						float t = (p.z - ${(room.north - room.wall).toFixed(2)}) / -L.z;
-						bool shaded = p.y + L.y * t < 2.65 && abs(p.x + L.x * t) < 3.95;
+						bool shaded = p.y + L.y * t < ${(room.ceiling + 0.3).toFixed(2)} && abs(p.x + L.x * t) < 3.95;
 						float sun = shaded ? 0. : 1.;
 						if (is(10.)) {
 							float clump = soft(p.xy * 5.5 + p.z * 3.) * .6 + soft(p.zy * 13. + p.x * 5.) * .4;
