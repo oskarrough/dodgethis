@@ -1172,7 +1172,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const room = Math.min(girth + T.radius + P.berth, Math.hypot(p.x - at.x, p.z - at.z))
 		const local = ({ x, z }) => ({ x: x - island.offset.x, y: 0, z: z - island.offset.z })
 		let widest = -1
-		for (const bulge of [0, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4]) {
+		for (const bulge of [0, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, 3, -3]) {
 			const path = { ...q, bulge: bulge * away }
 			let gap = Infinity
 			let clear = true
@@ -1557,7 +1557,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (posting) {
 				figure.root.position.x = stands.x
 				figure.root.position.z = stands.z
-				s.gait?.(2.4 * posting.trip * stands.u)
+				s.gait?.(2.4 * posting.trip * stands.u, stands.u < 1)
 				s.astray = true
 			} else if (s.astray) {
 				figure.root.position.x = at.x
@@ -2012,7 +2012,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					figure.root.rotation.x += 0.22 * depth
 				}
 				bow(0)
-				gait = (stride) => figure.draw(snapperPose({ stride, attackAt: null, downAt: null }, 0), 0)
+				// Going by, he keeps his mouth shut and his eye on what you carry.
+				gait = (stride, passing) =>
+					figure.draw(
+						{
+							...snapperPose({ stride, attackAt: null, downAt: null }, 0),
+							whip: passing ? { x: 0, z: 0, bend: 0, askew: 0, gape: 0, dip: 0.12 } : null,
+						},
+						0,
+					)
 			} else if (shooter.id === 'puffer') {
 				figure = pufferFigure(0, null, pufferShade(first))
 				figure.draw(0, 0, pufferPose(0), false, 0)
