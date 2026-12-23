@@ -178,7 +178,7 @@ export function gulp(guest) {
 				})
 		}
 		if (thrown) {
-			if (p.held === thrown.id) {
+			if (p.held === thrown.id && sim.balls.includes(thrown)) {
 				streak++
 				glad = t
 				thrown = null
