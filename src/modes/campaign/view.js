@@ -15,7 +15,7 @@ import { sandstone } from '../../core/sandstone.js'
 import { forwardOf, jarPose, pufferPose } from './sim.js'
 import { jarFigure } from './creatures/jar-figure.js'
 import { jarActs } from './creatures/jar-acting.js'
-import { pufferFigure } from './creatures/puffer-figure.js'
+import { pufferFigure, pufferShade } from './creatures/puffer-figure.js'
 import { createFlock } from './creatures/heron-view.js'
 import { snapperPose } from './creatures/snapper.js'
 import { BREAK_HOLD, parted, recoil, rockPot, turned } from './creatures/blow.js'
@@ -466,7 +466,9 @@ export function createLevelView(
 		if (jar) return jar
 		const j = specs[index]
 		const fish = j.id === 'puffer'
-		const figure = fish ? pufferFigure(index, range ? null : shotMesh()) : jarFigure(j.id)
+		const figure = fish
+			? pufferFigure(index, range ? null : shotMesh(), pufferShade(j))
+			: jarFigure(j.id)
 		const holder = new THREE.Group()
 		if (!fish) holder.scale.setScalar(j.scale)
 		// A blow rocks the pot here, outside whatever attitude it has struck for itself.
@@ -912,7 +914,11 @@ export function createLevelView(
 		balls.clear()
 		for (const [index, jar] of jars) {
 			const next = specs[index]
-			if (!next || next.id !== jar.spec.id || next.scale !== jar.spec.scale) {
+			const same =
+				next?.id === jar.spec.id &&
+				next.scale === jar.spec.scale &&
+				(next.id !== 'puffer' || pufferShade(next) === pufferShade(jar.spec))
+			if (!same) {
 				root.remove(jar.holder, jar.shadow)
 				jar.figure.dispose()
 				jars.delete(index)

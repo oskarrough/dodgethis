@@ -7,6 +7,14 @@ const turn = Math.PI * 2
 const sides = [-1, 1]
 const { max } = Math
 
+// Puffers come in four yellows, straw to amber. Each keeps the one that goes with his place on his level,
+// so he is the same fish at rest, in the fight and in the replay, and never the shade of his neighbour.
+export const SHADES = ['pufferStraw', 'ammo', 'pufferHoney', 'pufferAmber']
+export function pufferShade({ x, z }) {
+	const place = Math.floor(x) + 3 * Math.floor(z) // no two that stand together on a level come out alike
+	return SHADES[((place % SHADES.length) + SHADES.length) % SHADES.length]
+}
+
 // A polka-dot cap. Keep the centre clear below the forehead; a few fat
 // freckles and a crown of blunt prickles are all you see over a low wall.
 function cap() {
@@ -181,7 +189,7 @@ function paddle() {
 	return { blade, rays: mergeGeometries(folds) }
 }
 
-export function pufferFigure(index, shot) {
+export function pufferFigure(index, shot, shade = 'ammo') {
 	const root = new THREE.Group()
 	const body = new THREE.Group()
 	root.add(body)
@@ -193,7 +201,7 @@ export function pufferFigure(index, shot) {
 		parent.add(mesh)
 		return mesh
 	}
-	const gold = makeStyleMaterial('ammo')
+	const gold = makeStyleMaterial(shade)
 	const cream = makeStyleMaterial('cream')
 	const { back, dots } = cap()
 	add(back, gold)

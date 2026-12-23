@@ -14,7 +14,7 @@ import { createMirrorEcho } from './courts/mirror-echo.js'
 import { glassId } from './courts/mirror-pair.js'
 import { createHerons } from './creatures/heron.js'
 import { jarFigure } from './creatures/jar-figure.js'
-import { pufferFigure } from './creatures/puffer-figure.js'
+import { pufferFigure, pufferShade } from './creatures/puffer-figure.js'
 import { snapperFigure } from './creatures/snapper-figure.js'
 import { snapperPose } from './creatures/snapper.js'
 import { levelEncounter } from './level.js'
@@ -1759,7 +1759,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				}
 				bow(0)
 			} else if (shooter.id === 'puffer') {
-				figure = pufferFigure(0)
+				figure = pufferFigure(0, null, pufferShade(first))
 				figure.draw(0, 0, pufferPose(0), false, 0)
 				bow = (depth) => {
 					figure.root.rotation.x += 0.55 * depth

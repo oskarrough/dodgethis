@@ -12,7 +12,7 @@ import { jarFigure } from '../modes/campaign/creatures/jar-figure.js'
 import { CLAP, POP, TOSS } from '../modes/campaign/creatures/botijo-acting.js'
 import { jarActs } from '../modes/campaign/creatures/jar-acting.js'
 import { pufferBreath } from '../modes/campaign/creatures/puffer-breath.js'
-import { pufferFigure } from '../modes/campaign/creatures/puffer-figure.js'
+import { pufferFigure, SHADES } from '../modes/campaign/creatures/puffer-figure.js'
 import { drawBreath } from '../modes/campaign/creatures/resting-puffer.js'
 import { roscaFigure } from '../modes/campaign/creatures/rosca.js'
 import { snapperPose } from '../modes/campaign/creatures/snapper.js'
@@ -286,6 +286,34 @@ function puffer() {
 					figure.draw(t, windup, pufferPose(windup), false, 0)
 				},
 				dispose: () => figure.dispose(),
+			}
+		},
+	}
+}
+
+// The four yellows a Puffer comes in, side by side from palest to deepest, resting and then spitting together.
+function pufferShades() {
+	const spitAt = lead + T.windup
+	return {
+		id: 'puffer-shades',
+		name: 'Puffer shades',
+		group: 'campaign',
+		actions: [clip('spit', 'Spit', spitAt + 1.2, [{ t: spitAt, kind: 'spit' }])],
+		build(holder) {
+			const figures = SHADES.map((shade, i) => {
+				const figure = pufferFigure(i, null, shade)
+				const stand = new THREE.Group()
+				stand.position.x = (i - 1.5) * 2.2
+				stand.add(figure.root)
+				holder.add(stand)
+				return figure
+			})
+			return {
+				draw(t) {
+					const windup = windupAt(t, spitAt)
+					for (const figure of figures) figure.draw(t, windup, pufferPose(windup), false, 0)
+				},
+				dispose: () => figures.forEach((figure) => figure.dispose()),
 			}
 		},
 	}
@@ -989,6 +1017,7 @@ export const subjects = [
 	jar('tinaja'),
 	jar('botijo'),
 	puffer(),
+	pufferShades(),
 	restingPuffer(),
 	rosca(),
 	snapper(),
