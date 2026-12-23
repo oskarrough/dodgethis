@@ -7,7 +7,7 @@ import { buildArchipelago, nearestIsland, placeName } from './courts/archipelago
 import { buildApproachCourt } from './courts/architecture.js'
 import { createArchipelagoView } from './courts/archipelago-view.js'
 import { createAqueductCurrent } from './courts/aqueduct-current.js'
-import { createFerry } from './courts/aqueduct-ferry.js'
+import { createFerry, waterBerth } from './courts/aqueduct-ferry.js'
 import { aqueductSounds } from './courts/aqueduct-water.js'
 import { bellCall, bellDoorId } from './courts/aqueduct-bell.js'
 import { createMirrorEcho } from './courts/mirror-echo.js'
@@ -27,6 +27,7 @@ import { softPot } from './creatures/soft-pot.js'
 import { sleeperSolid } from './creatures/door-snapper.js'
 import { sundialStone } from './creatures/sundial-botijo.js'
 import { homecomings } from './creatures/homecoming.js'
+import { railWelcome } from './creatures/rail-welcome.js'
 import { mirrorTwins } from './creatures/mirror-twins.js'
 import { chairFigure } from './creatures/chair.js'
 import { copycatOn } from './creatures/copycat.js'
@@ -337,7 +338,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const fromStudio = params.get('from') === 'studio'
 	const trial = worldTrials.get(params.get('trial'))
 	const preview =
-		trial || fromStudio || params.has('editor') || params.has('start') || params.has('at')
+		trial || fromStudio || ['editor', 'start', 'at', 'voyage'].some((key) => params.has(key))
+	// ?voyage puts you aboard at Water with the ferry ready to sail home, and ?voyage=2.55 holds the crossing
+	// at that second. &friends=5,6,10 are the levels you have won, in order,
+	// and &look=0,1.1 is the yaw and pitch you face with.
+	const aboard = params.has('voyage')
+	const held = Number(params.get('voyage')) || 0
 	const memory = preview ? null : worldMemory()
 	if (memory) worldJourney('entered')
 	const cleared = memory?.cleared ?? new Set()
@@ -393,8 +399,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		view.root,
 		architecture,
 		run.signal,
-		() => cleared.size + Number(bellOpened) + Number(reunited),
-		memory?.at,
+		() => cleared.size + Number(bellOpened) + Number(reunited) + (aboard ? T.ferry.acts : 0),
+		aboard ? waterBerth : memory?.at,
 	)
 	const captive = littleBell(walk, archipelago, run.signal, {
 		cage: sluiceCage,
@@ -1172,7 +1178,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			pitch,
 		}
 		const p = sim.player
-		ferry.step(dt, p)
+		ferry.step(held ? 0 : dt, p)
 		// Barquero whistles for the quay and the beaten Aqueduct jar answers with a hop, once it's in sight.
 		if (ferry.hailed() && !beckon) {
 			const aqueduct = starts.find((s) => s.island.level === 2)
@@ -1306,6 +1312,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			challenging?.start,
 			beckon?.seen === null ? beckon.yard : null,
 		)
+		rail(ferry.homeward, sim.player)
 		let slice = currentSlice()
 		camera = rig.evaluate(slice, {
 			sim,
@@ -1755,7 +1762,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			saveProgress()
 		},
 	})
-	settle(memory?.at ?? spawn)
+	const rail = railWelcome(starts, cleared)
+	if (aboard)
+		for (const level of (params.get('friends') ?? '5,6,10').split(',').map(Number)) {
+			const friend = starts.find(({ island }) => island.level === level)
+			if (friend) cleared.add(friend.island.name)
+		}
+	const [ahead, above] = (params.get('look') ?? '-1.57,0.15').split(',').map(Number)
+	settle(aboard ? { ...waterBerth, yaw: ahead, pitch: above } : (memory?.at ?? spawn))
+	if (held && ferry.depart(sim.player)) ferry.step(held, sim.player)
 	// Open on the score of the place you start in (the synth lobby only where no region has one).
 	if (!regionMusic.sync(nearestIsland(archipelago, sim.player))) app.audio.setMusicScene('lobby')
 

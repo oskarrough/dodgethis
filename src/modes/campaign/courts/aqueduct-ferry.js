@@ -20,6 +20,7 @@ const lane = 85.25
 const home = -11.25 - length / 2
 const landingX = -78
 const water = landingX + 5 + length / 2
+export const waterBerth = { x: water, y: quay, z: lane }
 export const ferryGap = [lane - 73.5, 1.25]
 
 // The basin's own call: water slapping into the stone, then the little boat bell, one note
@@ -370,6 +371,10 @@ export function createFerry(root, architecture, signal, progress, at) {
 		reset,
 		get sailing() {
 			return !!voyage
+		},
+		// Seconds into the crossing back from Water, or null.
+		get homeward() {
+			return voyage?.to === home ? voyage.age : null
 		},
 		quiet: () => rush(),
 		skim(balls, dt, p, t) {
