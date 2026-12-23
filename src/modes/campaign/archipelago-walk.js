@@ -31,6 +31,7 @@ import { railWelcome } from './creatures/rail-welcome.js'
 import { mirrorTwins } from './creatures/mirror-twins.js'
 import { chairFigure } from './creatures/chair.js'
 import { copycatOn } from './creatures/copycat.js'
+import { still, throwOf, yourBall } from './creatures/your-throw.js'
 import { restingPuffers } from './creatures/resting-puffer.js'
 import { chairSpots } from './courts/chair-terrace.js'
 import { statueRoom } from './courts/statue-room.js'
@@ -693,6 +694,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// A challenge beckons first; the challenger nods as the glove comes down, and the fight
 	// wakes once the hand has finished.
 	let challenging = null
+	// Until you have beaten her, the first jar in Potter's Yard takes a ball in the belly for a Challenge,
+	// from wherever you threw it. Where no fight could open she hops on the spot until you come over.
+	let flung = null // your last throw, for as long as it might still reach her
+	let eager = null
+	const TAKEN = 0.9 // seconds from the ball to the fight: she starts, faces you and nods
+	const EAGER_HOP = 0.42
+	const EAGER = 6 * EAGER_HOP
 	// An empty hand's beckon calls the ball home at the same curl.
 	let calling = null
 	// After the first win in Potter's Yard, the beaten jar finishes its bow and leans towards the
@@ -776,7 +784,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 		rig.resetToPov()
 		rightHeld = false
-		challenging = calling = beckon = null
+		challenging = calling = beckon = eager = flung = null
 		statue.reset()
 		chair.reset()
 		copycat.reset()
@@ -1015,7 +1023,45 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		calling = null
 		play.hand.beckon()
 		challenging = { start, age: 0, nod: null }
-		beckon = null
+		beckon = eager = null
+	}
+
+	// Only a clean throw is meant for her. One that rolls up or comes off a wall is an accident.
+	function feelThrow() {
+		const ball = flung && yourBall(sim.balls)
+		if (!still(flung, ball) || ball.bounced) return (flung = null)
+		const start = starts.find((s) => s.island.level === 1)
+		if (cleared.has(start.island.name) || challenging) return
+		const { at, ground, bodies } = start
+		const dx = ball.x - at.x
+		const dz = ball.z - at.z
+		const reach = bodies[0].r + T.ballRadius
+		const distance = Math.hypot(dx, dz)
+		const height = ball.y - ground
+		if (distance > reach || height < 0 || height > bodies[0].top + T.ballRadius) return
+		flung = null
+		// She is only a figure here, so the ball is turned back by hand, off the side it came from.
+		const speed = Math.hypot(ball.vx, ball.vz) || 1
+		Object.assign(ball, {
+			x: at.x - (ball.vx / speed) * reach,
+			z: at.z - (ball.vz / speed) * reach,
+			vx: ball.vx * -0.15,
+			vy: 2.5,
+			vz: ball.vz * -0.15,
+			gravity: T.ballGravity,
+			bounced: true,
+			turnedAt: sim.t,
+		})
+		challenging = { start, age: 0, nod: 0, offered: null, struck: true }
+		calling = eager = null
+	}
+
+	// A foot in the air decides nothing yet.
+	function answerThrow({ start }) {
+		if (!sim.player.grounded) return
+		if (opensFrom(start)) return startIslandRound(start)
+		challenging = null
+		eager = { start, age: 0 }
 	}
 
 	function throwBall() {
@@ -1025,7 +1071,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		sim.player.yaw = yaw
 		sim.player.pitch = pitch
 		mirrorEcho.beforeSim(sim)
-		sim.click(bob())
+		if (sim.click(bob()) === 'throw') flung = throwOf(yourBall(sim.balls))
 		mirrorEcho.afterSim(sim, 0, mirrorPortalOpen())
 		tellFacts()
 	}
@@ -1197,6 +1243,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			mirrorEcho.beforeSim(sim)
 			sim.step(sub, first ? input : { ...input, jump: false, dash: false })
 			mirrorEcho.afterSim(sim, sub, mirrorPortalOpen())
+			if (flung) feelThrow()
 			view.watchCrown(sim.balls, elapsed)
 			ferry.skim(sim.balls, sub, p, sim.t)
 			dial.hold(sim, Math.hypot(input.move.x, input.move.z) > 0.01 || input.jump || input.dash)
@@ -1244,7 +1291,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (active) slowSun.step(dt)
 		hud.setEdit(Boolean(currentIsland()) && !flying && !closeEditor)
 		const { start: nearby, behind, hint } = nearbyChallenger()
-		if (challenging && nearby !== challenging.start) challenging = null
+		if (challenging && !challenging.struck && nearby !== challenging.start) challenging = null
+		if (eager && walking) eager.age += dt
+		if (eager && (nearby === eager.start || eager.age > 2 * EAGER)) eager = null
 		const passage = active && !flying && ferry.invite(sim.player)
 		// An empty hand's right-click calls the ball, so only Enter is offered then.
 		const keys = sim.player.held === null ? 'enter' : 'all'
@@ -1277,7 +1326,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				beckon.age > BECKON_POINT &&
 				s !== nearby &&
 				(s.bowAge === null || s.bowAge >= 1)
-			const heed = s.bowAge !== null || s === nearby || called || inReach(s)
+			const waiting = eager?.start === s
+			const answering = challenging?.start === s
+			const heed = s.bowAge !== null || s === nearby || called || waiting || answering || inReach(s)
 			const k = 1 - Math.exp(-dt * 5)
 			s.heed += ((heed ? 1 : 0) - s.heed) * k
 			s.point = (s.point ?? 0) + ((pointing ? 1 : 0) - (s.point ?? 0)) * k
@@ -1290,13 +1341,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			let turn = want - figure.root.rotation.y
 			turn = Math.atan2(Math.sin(turn), Math.cos(turn))
 			figure.root.rotation.y += turn * k
-			const answering = challenging?.start === s
 			const nodAge = answering ? challenging.nod : null
 			const nod = nodAge === null ? 0 : Math.sin(Math.PI * Math.min(nodAge / 0.36, 1))
 			figure.root.rotation.x = 0.2 * nod + 0.24 * s.point
 			// The hop lands as its belly rings.
 			const hopAge = called ? beckon.seen - BECKON_HOP + 0.42 : -1
-			const hop = hopAge > 0 && hopAge < 0.42 ? Math.sin((Math.PI * hopAge) / 0.42) : 0
+			let hop = hopAge > 0 && hopAge < 0.42 ? Math.sin((Math.PI * hopAge) / 0.42) : 0
+			if (waiting && eager.age < EAGER)
+				hop = 0.6 * Math.abs(Math.sin((Math.PI * eager.age) / EAGER_HOP))
 			figure.root.position.y = at.y + scale * (0.06 * s.heed - 0.04 * nod + 0.55 * hop)
 			if (s.bowAge !== null && s.bowAge < 1) {
 				// Meet the player's eye, bow, hold, then rise. A beckon cuts the courtesy short.
@@ -1441,12 +1493,20 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const hand = play.hand
 			const shown = hand.rig.visible
 			c.age += dt
-			if (c.nod !== null) c.nod += dt
+			if (c.struck) {
+				c.nod += dt
+				if (c.age >= TAKEN) answerThrow(c)
+			} else if (c.nod !== null) c.nod += dt
 			else if (shown ? hand.snapshot().owed < 0.12 : c.age >= T.beckonBeat) {
 				c.nod = 0
 				c.offered = sim.player.held
 			}
-			if (shown ? !hand.animating() : c.age >= 2 * T.beckonBeat) startIslandRound(c.start)
+			if (!c.struck && (shown ? !hand.animating() : c.age >= 2 * T.beckonBeat)) {
+				// A portal can move the player after the prompt was drawn. Never search for
+				// a different place to stand.
+				if (nearbyChallenger().start === c.start) startIslandRound(c.start)
+				else cancelBeckon()
+			}
 		}
 		if (calling && (calling.left -= dt) <= 0) {
 			calling = null
@@ -1728,15 +1788,22 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const ahead = -(at.x - p.x) * Math.sin(yaw) - (at.z - p.z) * Math.cos(yaw)
 		return ahead < -Math.max(scale, bodies[0].r)
 	}
+	// The one of its opening cast you would be standing in.
+	function crowded({ island, bodies }) {
+		const { x, y, z } = localFeet(island)
+		return bodies.find(
+			(b) => y < b.top && y + T.height > b.y && Math.hypot(x - b.x, z - b.z) < T.radius + b.r,
+		)
+	}
+	// Any footing on its own floor will do, once it knows you mean it.
+	const opensFrom = (start) =>
+		start.clearOpening(localFeet(start.island)) && !crowded(start) && !behindBack(start)
 	function nearbyChallenger() {
 		const p = sim.player
 		if (!active || flying || closeEditor || !p.grounded) return {}
 		const start = starts.find(inReach)
 		if (!start) return {}
-		const { x, y, z } = localFeet(start.island)
-		const blocked = start.bodies.find(
-			(b) => y < b.top && y + T.height > b.y && Math.hypot(x - b.x, z - b.z) < T.radius + b.r,
-		)
+		const blocked = crowded(start)
 		const behind = behindBack(start)
 		if (!blocked) return { start, behind }
 		if (behind) return {}
@@ -1869,9 +1936,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	}
 
 	function startIslandRound(start) {
-		// A portal can move the player after the prompt was drawn. Never search for
-		// a different place to stand: the last frame of the greeting opens every retry.
-		if (nearbyChallenger().start !== start) return cancelBeckon()
+		// The last frame of the greeting opens every retry.
 		const { island, stone, encounter } = start
 		if (memory) worldJourney('started', island.name)
 		// A round ends won or lost the moment it is decided; leaving before then abandons it.
