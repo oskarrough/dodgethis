@@ -133,6 +133,17 @@ function restingJar(start, id) {
 		)
 	}
 
+	// Botijo feels all that she does, and lets you see about half of it.
+	const guarded = (rattle) => ({
+		bail: 0.35 * abs(rattle),
+		loose: 0,
+		stretch: 0,
+		open: 1 + 0.6 * (now.open - 1),
+		brow: 0.35 * now.brow,
+		bend: 0.6 * now.bend,
+		bow: 0.6 * now.bow,
+	})
+
 	function draw(home) {
 		const { squash, swell, rattle, droop } = now
 		const lean = hypot(tilt.x, tilt.z)
@@ -141,7 +152,7 @@ function restingJar(start, id) {
 			lift: 0.09 * abs(rattle),
 			droop: droop + 0.3 * side * rattle,
 		}))
-		const own = id === 'botijo' ? { bail: 0.35 * abs(rattle), loose: 0, stretch: 0 } : { hands }
+		const own = id === 'botijo' ? guarded(rattle) : { hands }
 		// Her squash goes on the root below, with her swell.
 		figure.act({ ...now, squash: 0, spin: wrap(now.yaw - home), lean, toward, ...own })
 		const wide = scale * (1 + swell + 0.6 * squash)

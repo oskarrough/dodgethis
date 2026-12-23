@@ -72,7 +72,7 @@ export function jarFace(parent, { body, first, facet, y: home, size, add, ink, e
 		y = 0,
 	}) {
 		for (const { side, white, pupil: dot } of eyes) {
-			const tall = side < 0 ? lerp(open, 0.14, wink) : open
+			const tall = lerp(open, 0.14, max(0, -side * wink))
 			const wide = clamp(tall - 1, 0, 2.4)
 			const w = size * (0.08 + 0.085 * min(1, wide) + 0.012 * wide)
 			const h = size * (0.045 * min(1, tall) + 0.066 * max(0, tall - 1))
@@ -109,8 +109,9 @@ export function jarFace(parent, { body, first, facet, y: home, size, add, ink, e
 			}).visible = r > 0.004
 		}
 		for (const { side, stroke } of brows) {
-			// `cock` lifts the far end of one side and leaves the other where it was.
-			const lift = side > 0 ? cock : 0
+			// `cock` lifts the far end of one side and leaves the other where it was. Below nothing it is
+			// the other side's turn, and so it is with `wink`.
+			const lift = max(0, side * cock)
 			const length = size * 0.52
 			stroke((u) => {
 				const k = (u + 1) / 2

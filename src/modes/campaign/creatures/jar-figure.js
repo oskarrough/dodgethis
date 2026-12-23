@@ -359,19 +359,16 @@ export function jarFigure(id) {
 	const front = staves[0]
 	const faceY = botijo ? 1.45 : 1.12
 	let act
-	if (botijo) {
-		const face = new THREE.Group()
-		face.position.set(0, faceY, 0.74)
-		face.rotation.x = -0.12
-		front.add(face)
-		add(new THREE.BoxGeometry(belly * 0.85, 0.11, 0.06), ink, face).position.set(0, 0.12, 0)
-		for (const side of [-1, 1])
-			add(new THREE.BoxGeometry(0.16, 0.09, 0.05), gaze, face).position.set(
-				side * belly * 0.24,
-				-0.02,
-				0.01,
-			)
-	}
+	const look = jarFace(front, {
+		body,
+		first: -Math.PI / STAVES,
+		facet: front.geometry.parameters.phiLength / segments,
+		y: faceY - 0.02,
+		size: botijo ? 0.78 : 1,
+		add,
+		ink,
+		eye: gaze,
+	})
 	if (botijo) {
 		// Roll the pale lip back into a hollow throat at the original aim point.
 		const { x, y, z, radius: r, tilt } = T.spout
@@ -414,6 +411,7 @@ export function jarFigure(id) {
 		bail.rotation.order = 'YXZ'
 		act = (pose) => {
 			tipOver(pot, body[1].x, pose.lean, pose.toward)
+			look(pose)
 			pot.scale.set(1 - 0.4 * pose.stretch, 1 + pose.stretch, 1 - 0.4 * pose.stretch)
 			// Drawn back a little, the loose end passes behind the mouth. Then the end in the lug slides
 			// out along it, or the hoop would hang through his shoulder.
@@ -480,16 +478,6 @@ export function jarFigure(id) {
 			const walls = new THREE.ExtrudeGeometry(facade, { depth: 0.1, bevelEnabled: false })
 			add(walls.translate(0, 0, -0.05), ivory, house)
 			return { side, handle, socket }
-		})
-		const look = jarFace(front, {
-			body,
-			first: front.userData.angle - Math.PI / STAVES,
-			facet: (Math.PI * 2) / STAVES / segments,
-			y: faceY - 0.02,
-			size: 1,
-			add,
-			ink,
-			eye: gaze,
 		})
 		act = countenance({ pot, look, handles, foot: body[1].x })
 	}

@@ -64,8 +64,7 @@ function windupAt(t, at) {
 	return age < 0.22 + 0.35 ? -Math.max(0.001, age) : 0
 }
 
-// A jar's ways of finding out, against a player who stands off to the front of it. Botijo takes no
-// notice unless he has hit you.
+// A jar's ways of finding out, against a player who stands off to the front of it.
 const exchanges = (() => {
 	const spitAt = lead + T.windup
 	const told = spitAt + 0.55
@@ -115,12 +114,9 @@ const exchanges = (() => {
 const exchangesOf = (id) =>
 	id === 'tinaja'
 		? exchanges
-		: exchanges
-				.filter((e) => e.pride)
-				.map((e) => ({
-					...e,
-					clip: { ...e.clip, markers: [...e.clip.markers, ...e.pride] },
-				}))
+		: exchanges.map((e) =>
+				e.pride ? { ...e, clip: { ...e.clip, markers: [...e.clip.markers, ...e.pride] } } : e,
+			)
 
 // A plain dial like the one in Altamesa's hollow, with a shadow you can turn, and your ball.
 function smallDial({ at, half, top }) {
@@ -234,6 +230,8 @@ function jar(id) {
 					if (action === 'spit') {
 						const w = windupAt(t, spitAt)
 						windup = w > 0 ? w : 0
+						const beat = t < spitAt ? undefined : { spitAt, next: Infinity }
+						figure.act(jarActs[id]({ t, windup, beat }))
 					} else if (action !== 'hop') {
 						const at = mine.find((e) => e.clip.id === action).scene(t)
 						windup = at.windup
