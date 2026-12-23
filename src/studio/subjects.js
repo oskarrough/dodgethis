@@ -19,6 +19,7 @@ import { rooms } from '../modes/campaign/creatures/fetching-snapper.js'
 import { snapperFigure } from '../modes/campaign/creatures/snapper-figure.js'
 import { createHeron, heronPose } from '../modes/campaign/creatures/heron.js'
 import { fetchScenes, playFetch } from '../modes/campaign/creatures/snapper-scenes.js'
+import { pipeScenes, playPipe } from '../modes/campaign/creatures/jar-pipe-scenes.js'
 import { heronFigure } from '../modes/campaign/creatures/heron-figure.js'
 import {
 	heronAtWater,
@@ -468,6 +469,53 @@ function snapperFetching() {
 	}
 }
 
+// The jars of Levels 7 and 8, brought together. You threw into the one on the left.
+function joinedJars() {
+	return {
+		id: 'jar-pipe',
+		name: 'Jars joined underneath',
+		group: 'campaign',
+		actions: pipeScenes.map(({ id, name, end }) => clip(id, name, end)),
+		follow: new THREE.Vector3(0, 2.4, 7.6),
+		build(holder) {
+			const figures = [0, 1].map(() => jarFigure('tinaja'))
+			const resting = jarActs.tinaja({ t: 0, windup: 0 })
+			const floor = new THREE.Mesh(new THREE.BoxGeometry(9, 0.1, 5), makeStyleMaterial('sand'))
+			floor.position.y = -0.05
+			const ball = new THREE.Mesh(
+				new THREE.SphereGeometry(T.ballRadius, 20, 14),
+				makeStyleMaterial('ink'),
+			)
+			holder.add(floor, ball, ...figures.map(({ root }) => root))
+			const played = {}
+			const seen = { center: new THREE.Vector3(0, 1.3, 0), yaw: 0, pitch: 0.12 }
+			return {
+				follow: () => seen,
+				draw(t, action) {
+					const scene = pipeScenes.find(({ id }) => id === action)
+					const now = (played[action] ??= playPipe(scene, figures))(t)
+					now.jars.forEach(({ x, y, scale, pose }, i) => {
+						const { root, act } = figures[i]
+						root.position.set(x, y, -1)
+						root.rotation.set(0, 0, 0)
+						root.scale.copy(scale)
+						act(pose ?? resting)
+					})
+					ball.visible = !!now.ball
+					if (now.ball) ball.position.copy(now.ball)
+				},
+				dispose() {
+					for (const figure of figures) figure.dispose()
+					for (const { geometry, material } of [floor, ball]) {
+						geometry.dispose()
+						material.dispose()
+					}
+				},
+			}
+		},
+	}
+}
+
 // The Baths' own water on its paving, with the heron at the origin as he stands in it.
 function heronBasin() {
 	const root = new THREE.Group()
@@ -867,6 +915,7 @@ export const subjects = [
 	restingPuffer(),
 	snapper(),
 	snapperFetching(),
+	joinedJars(),
 	heron(),
 	ferryman(),
 	copycat(),

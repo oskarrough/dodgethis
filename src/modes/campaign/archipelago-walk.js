@@ -27,6 +27,7 @@ import { sleeperSolid } from './creatures/door-snapper.js'
 import { sundialStone } from './creatures/sundial-botijo.js'
 import { homecomings } from './creatures/homecoming.js'
 import { fetchingSnapper } from './creatures/fetching-snapper.js'
+import { jarPipe } from './creatures/jar-pipe.js'
 import { railWelcome } from './creatures/rail-welcome.js'
 import { mirrorTwins } from './creatures/mirror-twins.js'
 import { chairFigure } from './creatures/chair.js'
@@ -796,6 +797,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		puffers.reset()
 		for (const { heron } of starts) heron?.reset()
 		fetching.reset()
+		pipe.reset()
 		ferry.reset(spawn)
 		sim = makeSim()
 		settle(spawn)
@@ -1398,6 +1400,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		)
 		if (!closeEditor)
 			fetching(active && !flying ? dt : 0, sim, calling && calling.left, challenging?.start)
+		if (!closeEditor)
+			pipe(active && !flying ? dt : 0, sim, challenging?.start, ferry.homeward !== null)
 		rail(ferry.homeward, sim.player)
 		let slice = currentSlice()
 		camera = rig.evaluate(slice, {
@@ -1858,6 +1862,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const fetching = fetchingSnapper(starts, cleared, (kind, at) =>
 		sounds.play({ kind, x: at.x, z: at.z }, sim.player, at),
 	)
+	const pipe = jarPipe(starts)
 	const rail = railWelcome(starts, cleared)
 	const friends = params.get('friends') ?? (aboard ? '5,6,10' : null)
 	if (preview && friends)
