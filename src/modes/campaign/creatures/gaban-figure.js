@@ -1,0 +1,584 @@
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { makeStyleMaterial } from '../../../core/stylepass.js'
+import { jarPose } from '../sim.js'
+import T from '../tune.js'
+import { G } from './gaban.js'
+import { jarFace } from './jar-face.js'
+import { bump, clamp, ease, easeOver } from './motion.js'
+
+// Gabán, upright on two solid feet: a heavy belly, real shoulders, and three pairs of thick furry arms
+// down his sides, like three people in one coat. Each pair moves as a pair, and with some weight. The
+// lowest, with the red wristbands, is the one that wants the ball. He faces +z. `T.profiles.gaban` is his
+// body and head, and a ball meets just that; his arms and hair stand outside it.
+// Everything he does follows from `jar.coat` and the clock, so a replay can show him at any moment.
+
+const { sin, cos, PI, max, abs, sqrt } = Math
+const { lerp, mapLinear } = THREE.MathUtils
+const SIDES = 15
+const FACET = (2 * PI) / SIDES
+const sides = [1, -1]
+const v = (x, y, z) => new THREE.Vector3(x, y, z)
+
+const LEGS = 0.2 // the coat ends here; under it are his legs
+const outline = [[0.01, LEGS], ...T.profiles.gaban.filter(([, y]) => y > LEGS)].map(
+	([r, y]) => new THREE.Vector2(r, y),
+)
+function radiusAt(y) {
+	const i = max(
+		1,
+		outline.findIndex((p) => p.y >= y),
+	)
+	return mapLinear(y, outline[i - 1].y, outline[i].y, outline[i - 1].x, outline[i].x)
+}
+
+// A tier of his coat: a skirt of hair round his back and sides, from `y` down to a ragged hem that
+// stands `out` from the hide. `from` is the angle at which it stops short of his front.
+function tier(y, drop, out, from, teeth, shift = 0) {
+	const points = []
+	const STEP = (2 * PI - 2 * from) / teeth
+	const at = (a, h, r) => [sin(a) * r, h, cos(a) * r]
+	const top = (a) => at(a, y, radiusAt(y) + 0.02)
+	const hem = (a, long) => {
+		const h = y - drop * long
+		// It thins out towards the front, and there it lies flat.
+		const side = THREE.MathUtils.smoothstep(PI - abs(a - PI), from - 0.1, from + 0.6)
+		return at(a, h, radiusAt(max(0.14, h)) + 0.04 + out * long * side)
+	}
+	for (let i = 0; i < teeth; i++) {
+		const a = from + i * STEP
+		const b = a + STEP
+		const tip = a + STEP * (0.5 + shift)
+		const long = 1 + 0.18 * sin(i * 2.7 + y * 9)
+		const [ta, tm, tb] = [top(a), top((a + b) / 2), top(b)]
+		const [ha, ht, hb] = [hem(a, 0.55), hem(tip, long), hem(b, 0.55)]
+		for (const corner of [ta, ha, tm, tm, ha, ht, tm, ht, hb, tm, hb, tb]) points.push(...corner)
+	}
+	const geometry = new THREE.BufferGeometry()
+	geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
+	geometry.setAttribute(
+		'uv',
+		new THREE.BufferAttribute(new Float32Array((points.length / 3) * 2), 2),
+	)
+	geometry.computeVertexNormals()
+	return geometry
+}
+const merged = (parts) => {
+	const whole = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))
+	for (const g of parts) g.dispose()
+	return whole
+}
+
+// A bare patch on his front. `edge(u)` gives [angle, bottom, top] for u from -1 to 1, and it swells by
+// `proud` in the middle.
+function patch(edge, proud) {
+	const COLUMNS = 20
+	const ROWS = 9
+	const geometry = new THREE.PlaneGeometry(1, 1, COLUMNS, ROWS)
+	const { position } = geometry.attributes
+	for (let i = 0; i <= COLUMNS; i++) {
+		const u = (2 * i) / COLUMNS - 1
+		const [angle, bottom, top] = edge(u)
+		for (let j = 0; j <= ROWS; j++) {
+			const w = 1 - (2 * j) / ROWS
+			const y = lerp(bottom, top, (w + 1) / 2)
+			const swell = proud * sqrt(max(0, (1 - u * u) * (1 - w * w)))
+			const r = radiusAt(y) + 0.015 + swell
+			position.setXYZ(j * (COLUMNS + 1) + i, sin(angle) * r, y, cos(angle) * r)
+		}
+	}
+	geometry.computeVertexNormals()
+	return geometry
+}
+
+// Half an arm, from 0 to 1 along +y, as thick at the wrist as at the shoulder. It is stretched to length.
+const THICK = 0.235
+const limb = (r) =>
+	new THREE.LatheGeometry(
+		[
+			[0.01, -0.12],
+			[r * 0.8, -0.08],
+			[r, 0.08],
+			[r * 1.06, 0.5],
+			[r, 0.94],
+			[r * 0.8, 1.06],
+			[0.01, 1.1],
+		].map(([x, y]) => new THREE.Vector2(x, y)),
+		10,
+	)
+// Hair hanging off the underside of it. `limb` is turned so that this is +z.
+const tufts = (r) =>
+	merged(
+		[0.24, 0.52, 0.8].map((y, i) =>
+			new THREE.ConeGeometry(0.17, 0.26, 4, 1)
+				.toNonIndexed()
+				.scale(1.1, 1, 0.55)
+				.rotateX(PI / 2 + 0.5)
+				.translate(0.05 * (i - 1), y, r),
+		),
+	)
+
+// Where each pair hangs from, topmost first, and how long the halves of an arm are.
+const pairs = [
+	{ shoulder: [0.8, 1.5, 0.16], upper: 0.76, fore: 1.02 },
+	{ shoulder: [0.92, 1.16, 0.08], upper: 0.72, fore: 0.92 },
+	{ shoulder: [0.92, 0.82, 0.02], upper: 0.56, fore: 0.6 },
+]
+
+// An arm: where the wrist is, which way the elbow points, and which way the fingers and the palm face.
+// All for his left; the right is the mirror image.
+const arm = (wrist, elbow, fingers, palm) => ({ wrist, elbow, fingers, palm })
+const twice = (a) => [a, a]
+const mixed = (a, b, k) => {
+	const out = {}
+	for (const key in a) out[key] = a[key].map((n, i) => lerp(n, b[key][i], k))
+	return out
+}
+
+// Folded on his chest, one over the other, and the pair below holding his belly.
+const folded = [
+	[
+		arm([-0.3, 1.27, 1.36], [0.9, -0.5, 0.8], [-1, 0.05, -0.35], [0, 0, -1]),
+		arm([-0.3, 1.4, 1.2], [0.9, -0.5, 0.8], [-1, 0.05, -0.4], [0, 0, -1]),
+	],
+	[
+		arm([0.2, 0.78, 1.34], [1, -0.5, 0.6], [-1, 0, 0], [0, 0, -1]),
+		arm([0.1, 0.9, 1.26], [1, -0.5, 0.6], [-1, 0, 0], [0, 0, -1]),
+	],
+	twice(arm([1.2, 0.5, 0.5], [0.6, 0, -1], [0.1, -0.6, 0.8], [-0.2, 0.8, 0.6])),
+]
+const tight = [
+	[
+		arm([-0.42, 1.36, 1.24], [0.9, -0.2, 0.8], [-1, 0.2, -0.45], [0, 0, -1]),
+		arm([-0.42, 1.48, 1.08], [0.9, -0.2, 0.8], [-1, 0.2, -0.5], [0, 0, -1]),
+	],
+	[
+		arm([-0.05, 0.9, 1.3], [1, -0.2, 0.6], [-1, 0.1, 0], [0, 0, -1]),
+		arm([-0.1, 1.04, 1.2], [1, -0.2, 0.6], [-1, 0.1, 0], [0, 0, -1]),
+	],
+	twice(arm([0.5, 0.62, 1.16], [1, 0, -0.2], [-0.8, 0.4, 0.2], [0, 0, -1])),
+]
+// All of them over his head, one pair of hands under the next, as you would lift a boulder.
+const aloft = [
+	twice(arm([0.3, 2.5, 0.2], [1, 0, 0.2], [0.1, 1, 0], [-1, 0.1, 0])),
+	twice(arm([0.56, 2.34, 0.24], [1, 0, 0.2], [-0.3, 1, 0], [-1, 0.2, 0])),
+	twice(arm([0.8, 2.04, 0.3], [1, 0, 0.2], [-0.4, 1, 0], [-1, 0.2, 0])),
+]
+// Then down they come, and hang there, the three on a side together.
+const spent = [
+	twice(arm([1.5, 0.98, 0.62], [0.8, 0.2, -0.6], [0.05, -1, 0.25], [-0.6, 0, -0.6])),
+	twice(arm([1.5, 0.72, 0.24], [0.8, 0.2, -0.6], [0.05, -1, 0.1], [-0.8, 0, -0.4])),
+	twice(arm([1.3, 0.48, -0.06], [0.8, 0.2, -0.6], [0.05, -1, 0], [-1, 0, 0])),
+]
+const swung = [
+	twice(arm([0.72, 1.3, 1.5], [1, 0, 0], [0.1, -0.2, 1], [0, -1, 0])),
+	twice(arm([0.98, 0.95, 1.28], [1, 0, 0], [0.1, -0.3, 1], [0, -1, 0])),
+	twice(arm([1.1, 0.6, 0.9], [1, 0, 0], [0.1, -0.4, 1], [0, -1, 0])),
+]
+// Hands out, palms up, three on each side of the belly, as children ask for a sweet.
+const asking = [
+	twice(arm([0.88, 1.42, 1.42], [0.5, -1, 0], [-0.12, 0.3, 1], [-0.25, 1, -0.2])),
+	twice(arm([0.96, 1.0, 1.46], [0.5, -1, 0], [-0.12, 0.25, 1], [-0.25, 1, -0.2])),
+	twice(arm([0.92, 0.58, 1.3], [0.5, -1, 0], [-0.12, 0.2, 1], [-0.25, 1, -0.2])),
+]
+const clutch = [
+	twice(arm([0.36, 1.12, 1.3], [1, 0, 0.3], [-1, -0.3, 0], [0, 0, -1])),
+	twice(arm([0.36, 0.82, 1.34], [1, -0.3, 0.3], [-1, 0, 0], [0, 0, -1])),
+	twice(arm([0.44, 0.52, 1.2], [1, -0.2, 0], [-1, 0.2, 0], [0, 0, -1])),
+]
+const turning = arm([0.3, 1.5, 1.42], [1, -0.6, 0.2], [-0.2, 0.9, 0.3], [-1, 0, 0])
+const lobbing = arm([0.42, 1.95, 1.5], [1, -0.4, 0], [0, 0.8, 0.7], [-0.4, 0.6, 0.5])
+// In his lap.
+const lap = [
+	twice(arm([0.42, 0.42, 1.5], [1, 0.1, -0.3], [-0.6, -0.4, 0.6], [0, -1, -0.3])),
+	twice(arm([0.78, 0.36, 1.36], [1, 0.1, -0.3], [-0.3, -0.5, 0.8], [0, -1, -0.2])),
+	twice(arm([1.02, 0.24, 1.0], [1, 0.2, 0], [0, -0.2, 1], [0, 1, 0.2])),
+]
+
+const calm = { lean: 0, squash: 0, lift: 0, nod: 0, open: 1, lid: 0, bend: 0, pupil: 0, x: 0, y: 0 }
+const blendArms = (a, b, k) => a.map((pair, p) => pair.map((one, i) => mixed(one, b[p][i], k)))
+const withPair = (arms, p, pair, k) =>
+	arms.map((old, i) => (i === p ? old.map((one, j) => mixed(one, pair[j], k)) : old))
+
+// How he stands `age` seconds into a mode. `ball` says where a ball is that he has in his hands.
+const acts = {
+	guard(age, { t, was }) {
+		const breath = sin(t * 1.7)
+		const pose = { ...calm, squash: 0.008 * breath, open: 1.05, lid: 0.3 }
+		// The lowest pair cannot help itself.
+		const wish = 0.35 + 0.35 * ease(sin(t * 0.9) * 2)
+		let arms = withPair(folded, 2, asking[2], wish)
+		if (was === 'inspect' && age < 0.6)
+			arms = withPair(arms, 0, twice(lobbing), 1 - easeOver(age, 0.25, 0.35))
+		return { ...pose, arms }
+	},
+	heave(age) {
+		const up = easeOver(age, 0, 0.42)
+		const strain = easeOver(age, 0.45, 0.3)
+		return {
+			...calm,
+			lean: -0.1 * up,
+			squash: 0.05 * bump(age / 0.4) - 0.04 * up,
+			open: 1.15,
+			bend: 0.4,
+			lid: 0.15,
+			arms: aloft,
+			ball: age > 0.18 ? [0, lerp(1.7, 2.74, up), lerp(-0.7, 0.24 - 0.12 * strain, up)] : null,
+		}
+	},
+	open(age) {
+		const down = easeOver(age, 0.16, 0.3)
+		const puff = sin(age * 9) * down
+		const back = easeOver(age, G.open - 0.3, 0.3)
+		return {
+			...calm,
+			lean: (0.2 - 0.12 * down) * (1 - back),
+			squash: 0.03 * down + 0.03 * puff,
+			nod: 0.12 * down,
+			open: 1.1,
+			lid: 0.35 * down,
+			bend: 0.3 * down,
+			arms: blendArms(blendArms(swung, spent, down), folded, 0.35 * back),
+		}
+	},
+	startle(age) {
+		return {
+			...calm,
+			lift: 0.16 * bump(age / 0.28),
+			squash: -0.05 * bump(age / 0.4),
+			open: 2.3,
+			pupil: 0.6,
+			arms: tight,
+		}
+	},
+	beg(age) {
+		// Up on his toes and down again, all of him at once.
+		const hop = abs(sin(age * 6.5))
+		const lifted = asking.map((pair) =>
+			pair.map((one) => {
+				const [x, y, z] = one.wrist
+				return { ...one, wrist: [x, y + 0.07 * hop, z] }
+			}),
+		)
+		return {
+			...calm,
+			lean: 0.1,
+			lift: 0.07 * hop,
+			squash: 0.035 * (1 - hop),
+			open: 2.2,
+			bend: 0.15,
+			pupil: 1,
+			y: 0.1,
+			arms: lifted,
+		}
+	},
+	inspect(age) {
+		const turn = sin(age * 7)
+		const pair = sides.map((side) => {
+			const [x, y, z] = turning.wrist
+			return { ...turning, wrist: [x, y + 0.08 * turn * side, z] }
+		})
+		return {
+			...calm,
+			nod: 0.14,
+			open: 1.5,
+			lid: 0.12,
+			pupil: 0.8,
+			y: -0.7,
+			arms: withPair(folded, 0, pair, 1),
+			ball: [0, 1.74, 1.46],
+		}
+	},
+	hurt(age) {
+		const shake = sin(age * 38) * (1 - clamp(age / 0.45))
+		return {
+			...calm,
+			lean: 0.16 * (1 - easeOver(age, 0.7, 0.5)) + 0.03 * shake,
+			squash: 0.12 * bump(age / 0.3),
+			nod: 0.16,
+			open: age < 0.75 ? 0.4 : 1.2,
+			bend: 0.4,
+			arms: clutch,
+		}
+	},
+}
+const TAKES = {
+	guard: 0.3,
+	heave: 0.34,
+	open: 0.12,
+	startle: 0.08,
+	beg: 0.26,
+	inspect: 0.1,
+	hurt: 0.07,
+}
+const blend = (a, b, k) => {
+	const out = { arms: blendArms(a.arms, b.arms, k), ball: b.ball }
+	for (const key in calm) out[key] = lerp(a[key], b[key], k)
+	return out
+}
+
+function sat(age) {
+	const landed = easeOver(age, 0.3, 0.1)
+	const quiet = easeOver(age, 1.3, 0.6)
+	return {
+		...calm,
+		lean: -0.12 * landed,
+		squash: 0.1 * landed + 0.1 * bump((age - 0.3) / 0.28),
+		nod: 0.2 * landed,
+		open: age < 0.7 ? 2 : lerp(1.5, 0.9, quiet),
+		lid: 0.35 * quiet,
+		bend: 0.4,
+		pupil: 0.8 * (1 - quiet),
+		arms: lap,
+	}
+}
+
+export function gabanFigure() {
+	const root = new THREE.Group()
+	const body = new THREE.Group()
+	root.add(body)
+	const owned = []
+	const own = (thing) => (owned.push(thing), thing)
+	const materials = {}
+	const material = (role, flat = false) =>
+		(materials[role + flat] ??= own(makeStyleMaterial(role, { flat })))
+	const add = (geometry, mat, parent = body) => {
+		const mesh = new THREE.Mesh(own(geometry), mat)
+		parent.add(mesh)
+		return mesh
+	}
+	const hide = material('gabanHide')
+	const deep = material('gabanDeep')
+	const bare = material('gabanBelly')
+	const paw = material('gabanPaw')
+	const ink = material('ink', true)
+
+	const first = -FACET / 2
+	add(new THREE.LatheGeometry(outline, SIDES, first), hide)
+	// Each tier of the coat has a longer one in shadow under it, which shows between its points.
+	const coat = [
+		[1.82, 0.5, 0.2, 0.95, 9],
+		[1.42, 0.55, 0.26, 1.05, 11],
+		[0.92, 0.6, 0.24, 1.0, 12],
+	]
+	const hair = own(makeStyleMaterial('gabanHide', { side: THREE.DoubleSide }))
+	const shaded = own(makeStyleMaterial('gabanDeep', { side: THREE.DoubleSide }))
+	add(merged(coat.map((t) => tier(...t))), hair)
+	add(
+		merged(coat.map(([y, drop, out, from, n]) => tier(y - 0.03, drop * 1.25, out, from, n, 0.45))),
+		shaded,
+	)
+
+	// The bare belly you are after: the largest pale thing on him.
+	add(
+		patch((u) => {
+			const round = sqrt(max(0, 1 - u ** 4))
+			return [0.78 * u, 0.84 - 0.5 * round, 0.84 + 0.52 * round]
+		}, 0.07),
+		bare,
+	)
+	// A blunt bear's muzzle, and a nose.
+	add(
+		patch((u) => {
+			const round = sqrt(max(0, 1 - abs(u) ** 4))
+			return [0.62 * u, 1.72 - 0.1 * round, 1.76 + 0.13 * round]
+		}, 0.13),
+		bare,
+	)
+	const nose = add(new THREE.SphereGeometry(0.085, 8, 6).scale(1.35, 0.8, 0.7), ink)
+	nose.position.set(0, 1.86, 0.71)
+	// Ears, low on the sides of his head.
+	for (const side of sides) {
+		const ear = add(new THREE.SphereGeometry(0.17, 9, 7).scale(1, 1.05, 0.6), hide)
+		ear.position.set(side * 0.58, 2.16, -0.02)
+		add(new THREE.SphereGeometry(0.1, 8, 6).scale(1, 1.05, 0.5), paw, ear).position.z = 0.07
+	}
+	// A ragged fringe that stops short of his eyes.
+	const fringe = add(
+		merged(
+			[-0.85, -0.5, -0.16, 0.18, 0.52, 0.86].map((a, i) =>
+				new THREE.ConeGeometry(0.15, 0.26 + 0.06 * (i % 2), 4, 1)
+					.toNonIndexed()
+					.scale(1, 1, 0.45)
+					.rotateX(PI - 0.55)
+					.rotateZ(0.2 - 0.08 * i)
+					.translate(0, 2.27, 0.47)
+					.rotateY(a),
+			),
+		),
+		deep,
+	)
+	const look = jarFace(body, {
+		body: outline,
+		first,
+		facet: FACET,
+		y: 2.03,
+		size: 0.92,
+		add,
+		ink,
+		eye: material('eye', true),
+		browed: false,
+	})
+
+	// Legs like bolsters. They stay on the floor whatever the rest of him does.
+	const legs = sides.map((side) => {
+		const leg = new THREE.Group()
+		leg.position.set(side * 0.46, 0.2, 0.12)
+		root.add(leg)
+		add(new THREE.CylinderGeometry(0.36, 0.34, 0.34, 10).translate(0, 0, 0), hide, leg)
+		add(new THREE.SphereGeometry(0.3, 10, 7).scale(1, 0.55, 1.4), paw, leg).position.set(
+			0,
+			-0.06,
+			0.3,
+		)
+		return leg
+	})
+
+	const arms = pairs.flatMap((pair, p) =>
+		sides.map((side) => {
+			const shoulder = add(new THREE.IcosahedronGeometry(THICK * 1.35, 1), hide)
+			shoulder.position.set(pair.shoulder[0] * side, pair.shoulder[1], pair.shoulder[2])
+			const upper = add(limb(THICK), hide)
+			add(tufts(THICK), deep, upper)
+			const elbow = add(new THREE.IcosahedronGeometry(THICK * 1.05, 1), hide)
+			const fore = add(limb(THICK), hide)
+			add(tufts(THICK), deep, fore)
+			// A mitten: one soft lump and a thumb.
+			const hand = new THREE.Group()
+			body.add(hand)
+			add(new THREE.SphereGeometry(0.25, 11, 9).scale(1, 1.1, 0.62), paw, hand).position.y = 0.2
+			const thumb = add(new THREE.SphereGeometry(0.1, 8, 6).scale(1, 1.6, 0.9), paw, hand)
+			thumb.position.set(-0.23 * side, 0.16, 0.07)
+			thumb.rotation.z = 0.6 * side
+			if (p === 2)
+				add(
+					new THREE.CylinderGeometry(0.265, 0.265, 0.15, 12),
+					material('gabanBand'),
+					hand,
+				).position.y = -0.08
+			return { pair, side, upper, elbow, fore, hand }
+		}),
+	)
+
+	const from = v(),
+		wrist = v(),
+		bend = v(),
+		joint = v(),
+		along = v(),
+		x = v(),
+		y = v(),
+		z = v()
+	const basis = new THREE.Matrix4()
+	const stretch = (mesh, a, b) => {
+		along.copy(b).sub(a)
+		mesh.position.copy(a)
+		mesh.scale.y = along.length()
+		// Turned about its own length so that the hair hangs down.
+		y.copy(along).normalize()
+		z.set(0, -1, 0).addScaledVector(y, y.y)
+		if (z.lengthSq() < 0.01) z.set(0, 0, -1).addScaledVector(y, y.z)
+		x.crossVectors(y, z.normalize())
+		mesh.quaternion.setFromRotationMatrix(basis.makeBasis(x, y, z))
+	}
+	function reach({ pair, side, upper, elbow, fore, hand }, pose) {
+		const set = (to, [a, b, c]) => to.set(a * side, b, c)
+		set(from, pair.shoulder)
+		set(wrist, pose.wrist)
+		along.copy(wrist).sub(from)
+		const far = along.length()
+		along.divideScalar(far)
+		// The elbow lies where the two halves meet, on the side it is asked to point.
+		const k = max(1, (far * 1.02) / (pair.upper + pair.fore))
+		const a = pair.upper * k,
+			b = pair.fore * k
+		const down = (a * a - b * b + far * far) / (2 * far)
+		set(bend, pose.elbow)
+		bend.addScaledVector(along, -bend.dot(along)).normalize()
+		joint
+			.copy(from)
+			.addScaledVector(along, down)
+			.addScaledVector(bend, sqrt(max(0, a * a - down * down)))
+		stretch(upper, from, joint)
+		stretch(fore, joint, wrist)
+		elbow.position.copy(joint)
+		set(y, pose.fingers).normalize()
+		set(z, pose.palm)
+		z.addScaledVector(y, -z.dot(y)).normalize()
+		x.crossVectors(y, z)
+		hand.position.copy(wrist)
+		hand.quaternion.setFromRotationMatrix(basis.makeBasis(x, y, z))
+	}
+
+	const { scale } = T.shooters.find((j) => j.id === 'gaban')
+	const ball = add(new THREE.IcosahedronGeometry(T.ballRadius / scale, 2), material('ammo'))
+	// Struck once, he wears a plaster on the place, and keeps a hand by it.
+	const plaster = new THREE.Group()
+	body.add(plaster)
+	const strip = new THREE.BoxGeometry(0.46, 0.16, 0.05)
+	for (const a of [-0.75, 0.75])
+		add(strip.clone().rotateZ(a), material('gabanBand'), plaster).position.z = a > 0 ? 0.02 : 0
+	strip.dispose()
+	const sore = [0.2, 0.9] // where, as an angle and a height
+	const nurse = (out) => {
+		const r = radiusAt(sore[1]) + out
+		return [sin(sore[0]) * r, sore[1] - 0.24, cos(sore[0]) * r]
+	}
+
+	function draw({ t, windup = 0, coat, cracked = false, blow, beaten = -1 }) {
+		const { mode = 'guard', was = 'guard', since = -9 } = coat ?? {}
+		const now = beaten >= 0 ? t - beaten : t
+		const age = max(0, now - since)
+		const told = { t: now, was }
+		let pose = blend(acts[was](9, { t: now, was }), acts[mode](age, told), ease(age / TAKES[mode]))
+		if (blow) {
+			sore[0] = clamp(blow.turn ?? 0.2, -0.5, 0.5)
+			sore[1] = clamp(blow.rise ?? 0.9, 0.62, 1.12)
+		}
+		if (beaten >= 0) pose = blend(pose, sat(beaten), easeOver(beaten, 0.05, 0.3))
+		const sit = beaten >= 0 ? easeOver(beaten, 0.12, 0.2) ** 2 : 0
+
+		// One hand stays by the plaster, unless all of them are wanted elsewhere.
+		const holds =
+			beaten >= 0 ? easeOver(beaten, 0.4, 0.3) : cracked && mode === 'guard' ? ease(age / 0.3) : 0
+		if (holds) {
+			const [px, py, pz] = nurse(0.2)
+			const side = sore[0] > 0 ? 0 : 1
+			const mirror = sides[side]
+			const at = arm([px * mirror + 0.12, py, pz], [1, -0.4, 0.3], [-0.7, 0.7, 0], [0, 0, -1])
+			pose.arms = pose.arms.map((pair, p) =>
+				p === 1 ? pair.map((one, i) => (i === side ? mixed(one, at, holds) : one)) : pair,
+			)
+		}
+		const { tilt, width, height } = jarPose(windup, 0)
+		root.rotation.x = tilt
+		root.scale.set(width, height, width)
+		const { squash, lean, lift, nod } = pose
+		body.position.set(0, lift - LEGS * sit, 0)
+		body.rotation.x = lean
+		body.scale.set(1 + 0.6 * squash, 1 - squash, 1 + 0.6 * squash)
+		fringe.position.y = -0.03 * pose.lid + 0.04 * clamp(pose.open - 1)
+		look({ ...pose, bow: 0.4 * nod, open: 1.55 + 0.5 * (pose.open - 1) })
+		pose.arms.flat().forEach((one, i) => reach(arms[i], one))
+		// Sitting, his feet come out from under him and show you their soles.
+		for (const [i, leg] of legs.entries()) {
+			leg.position.set(sides[i] * (0.46 + 0.14 * sit), 0.2 + 0.1 * sit, 0.12 + 0.75 * sit)
+			leg.rotation.set(-1.1 * sit, sides[i] * 0.3 * sit, 0)
+		}
+		const held = beaten < 0 && pose.ball
+		ball.visible = !!held
+		if (held) ball.position.set(...held)
+		plaster.visible = cracked || beaten >= 0
+		const r = radiusAt(sore[1]) + 0.1
+		plaster.position.set(sin(sore[0]) * r, sore[1], cos(sore[0]) * r)
+		plaster.rotation.y = sore[0]
+	}
+	draw({ t: 0 })
+	return {
+		root,
+		draw,
+		dispose() {
+			root.removeFromParent()
+			for (const thing of owned) thing.dispose()
+		},
+	}
+}

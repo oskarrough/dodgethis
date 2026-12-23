@@ -22,6 +22,7 @@ const kinds = {
 	big: { name: 'Tinaja', list: 'jars', tool: 'both', fresh: shooter('big') },
 	tall: { name: 'Botijo', list: 'jars', tool: 'both', fresh: shooter('tall') },
 	small: { name: 'Puffer', list: 'jars', tool: 'both', fresh: shooter('small') },
+	gaban: { name: 'Gabán', list: 'jars', tool: 'both', fresh: shooter('gaban') },
 	...walkers,
 	snapper: {
 		...walkers.snapper,
@@ -415,7 +416,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 		jars: jars.map(({ preset, fireAt, ...p }) => {
 			if (!presets.includes(preset) || !Number.isFinite(fireAt) || fireAt < 0)
 				throw Error(
-					'Use big for Tinaja, tall for Botijo and small for Puffer. First shot must be 0 s or later.',
+					'Use big for Tinaja, tall for Botijo, small for Puffer and gaban for Gabán. First shot must be 0 s or later.',
 				)
 			const jar = { preset, ...point(p), fireAt }
 			if (architecture && p.opening !== undefined) {

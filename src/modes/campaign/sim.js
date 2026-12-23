@@ -11,6 +11,7 @@ import {
 	toothRadius,
 } from './creatures/snapper.js'
 import { K, createKing, createKingRules } from './creatures/king.js'
+import { createCoat, createGabanRules, hurried, politely } from './creatures/gaban.js'
 import { createDevices, lever, socket, target as bellSize } from './devices.js'
 
 // Campaign rules, free of three and the DOM: the player, the jars and the balls between them.
@@ -266,6 +267,7 @@ export function createSimulation(
 			next: range ? Infinity : fireAt - T.windup,
 			windup: 0,
 			yaw: Math.atan2(player.x - x, player.z - z),
+			...(j.id === 'gaban' && { coat: createCoat() }),
 		}
 	}
 	const jars = encounter.jars.map(makeShooter)
@@ -342,6 +344,26 @@ export function createSimulation(
 		// The press comes before the ball: his crown must jerk under your finger.
 		sim.tug = () => !sim.over && player.held === null && court.tug(sim.t)
 	}
+	const gaban = createGabanRules({
+		player,
+		emit: fact,
+		toss(jar, t) {
+			const ball = {
+				id: nextId++,
+				owner: 'you',
+				from: jar.index,
+				toss: true, // catchable on its way down, and harmless
+				...politely(jar, player),
+				gravity: T.ballGravity,
+				releasedAt: t,
+				bounced: false,
+				rest: 0,
+				gone: false,
+			}
+			balls.push(ball)
+		},
+	})
+	sim.hurried = () => !sim.over && hurried(jars, balls, sim.t)
 	const copyWalkers = () => walkerLists((list) => copy(cast[list]))
 	const foes = Object.values(walkers)
 		.map((walker) => [walker, cast[walker.list]])
@@ -528,6 +550,12 @@ export function createSimulation(
 			x: ball.vx - player.vx,
 			y: ball.vy - player.vy,
 			z: ball.vz - player.vz,
+		}
+		const thrower = jars[ball.from]
+		if (thrower?.coat) {
+			gaban.caught(thrower, ball, sim.t)
+			ball.toss = false
+			ball.from = undefined
 		}
 		ball.owner = 'held'
 		ball.gravity = T.ballGravity
@@ -1112,6 +1140,7 @@ export function createSimulation(
 		for (const jar of jars) {
 			if (!jar.alive) continue
 			stepHop(jar)
+			if (jar.coat && !sim.over) gaban.step(jar, sim.t)
 			jar.yaw = Math.atan2(player.x - jar.x, player.z - jar.z)
 			if (jar.windup > 0) {
 				jar.windup -= dt
@@ -1525,7 +1554,8 @@ export function createSimulation(
 		// Where on the pot it landed: round from its face, and up from its foot in its own size.
 		blow.turn = Math.atan2(contact.x - jar.x, contact.z - jar.z) - jar.yaw
 		blow.rise = (contact.y - jar.y) / jar.scale
-		if (!precision && !jar.cracked) {
+		if (jar.coat && !gaban.struck(jar, ball, sim.t)) return
+		if ((!precision || jar.coat) && !jar.cracked) {
 			jar.cracked = true
 			fact('crack', { jar: jar.index, ball: ball.id, ...contact, ...blow })
 			return
@@ -1538,7 +1568,7 @@ export function createSimulation(
 			y: jar.y,
 			z: jar.z,
 			ball: ball.id,
-			precision,
+			precision: precision && !jar.coat,
 			...(jar.id === 'puffer' ? { puff: pufferPose(jar.windup).puff } : {}),
 			contact,
 			...blow,
@@ -1795,6 +1825,7 @@ export function createSimulation(
 			j.cracked,
 			j.base,
 		]),
+		...(jars.some((j) => j.coat) && { coats: jars.map((j) => j.coat && { ...j.coat }) }),
 	})
 
 	// Keep the authoritative fact log bounded in long playground or practice sessions.
@@ -1830,6 +1861,7 @@ export function createSimulation(
 		const s = {}
 		for (const key of shooterKeys) s[key] = j[key]
 		s.hop = j.hop ? { ...j.hop } : null
+		if (j.coat) s.coat = { ...j.coat }
 		return s
 	}
 	const copyBall = (b) => ({

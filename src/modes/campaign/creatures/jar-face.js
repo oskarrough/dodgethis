@@ -11,7 +11,10 @@ const { lerp, mapLinear } = THREE.MathUtils
 const COLUMNS = 14
 const ROWS = 3
 
-export function jarFace(parent, { body, first, facet, y: home, size, add, ink, eye }) {
+export function jarFace(
+	parent,
+	{ body, first, facet, y: home, size, add, ink, eye, browed = true },
+) {
 	function radiusAt(y) {
 		// A lifted brow can pass the top of a low head.
 		const above = body.findIndex((p) => p.y >= y)
@@ -55,7 +58,7 @@ export function jarFace(parent, { body, first, facet, y: home, size, add, ink, e
 		white: paint(eye, 0.03),
 		pupil: paint(ink, 0.042),
 	}))
-	const brows = [-1, 1].map((side) => ({ side, stroke: paint(ink, 0.06) }))
+	const brows = (browed ? [-1, 1] : []).map((side) => ({ side, stroke: paint(ink, 0.06) }))
 
 	return function look({
 		bow = 0,

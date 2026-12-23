@@ -413,6 +413,10 @@ export function createSounds() {
 				const spatial = { pan: heard(fact, listener)?.pan ?? 0, gain: 1 }
 				return onBus('world', () => playSound(`king.${fact.act}`, { spatial, rateJitter: 0.04 }))
 			}
+			if (kind === 'gaban') {
+				const spatial = { pan: heard(fact, listener)?.pan ?? 0, gain: 1 }
+				return onBus('world', () => playSound(`gaban.${fact.act}`, { spatial }))
+			}
 			if (kind === 'coil') return creatureCue('windup', listener, source)
 			if (kind === 'pin') return sfx.thud(null, 8, 0.8)
 			if (kind === 'shatter' && fact.precision && source?.creature !== 'puffer') {
@@ -424,6 +428,8 @@ export function createSounds() {
 			const fishHit = source?.creature === 'puffer' && (kind === 'crack' || kind === 'shatter')
 			if (fishHit || kind === 'arrive' || kind === 'windup' || kind === 'spit') {
 				onBus('world', () => creatureCue(kind, listener, source, fact.precision))
+			} else if (source?.creature === 'gaban' && (kind === 'crack' || kind === 'shatter')) {
+				playSound(kind === 'crack' ? 'gaban.hit' : 'gaban.beaten')
 			} else if (kind === 'crack') {
 				const { square = 1 } = fact
 				playSound('jar.crack', {

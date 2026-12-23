@@ -1,0 +1,129 @@
+import T from '../tune.js'
+
+// Gabán: a great shaggy creature with six arms, like three people in one coat. Four of the arms are
+// folded over his belly, and whatever you throw at them he catches, looks over and politely lobs back.
+// But his own throw takes every arm he has, and leaves the belly bare until they are folded again. And
+// if you catch a ball of his he forgets his dignity: he starts, and then all six hands come out for it.
+// Two balls in the belly and he sits down.
+//
+// What he is about is one plain flat object, `jar.coat`, so a snapshot and a replay can copy it. `was` is
+// the mode he came from, for the drawing.
+
+export const G = {
+	heave: 0.65, // seconds that the ball goes up before the ordinary windup
+	open: 1.5, // after the throw, until the arms are folded again
+	every: 4.4, // from one throw to the next
+	startle: 0.55, // arms clapped shut when you catch his throw, before the hands come out
+	soft: 0.12, // the same after a polite lob, which he half hoped you would catch
+	beg: 4, // how long the hands stay out
+	missed: 0.9, // and how long after you have thrown the ball somewhere else
+	look: 0.95, // he turns your ball over before he gives it back
+	hurt: 1.2,
+	calm: 1.5, // the least time between folding his arms and the next throw
+}
+
+export const createCoat = () => ({ mode: 'guard', was: 'guard', since: -9, shots: 0, soft: false })
+
+export const bare = ({ mode }) => mode === 'heave' || mode === 'open' || mode === 'beg'
+
+// Standing still slows the world, but never while his hands are on their way.
+export const hurried = (jars, balls, t) =>
+	!balls.some((b) => b.owner === 'jar' && !b.bounced && !b.gone) &&
+	jars.some(({ alive, coat }) => {
+		if (!alive || !coat) return false
+		const { mode, since } = coat
+		return mode === 'startle' || mode === 'inspect' || (mode === 'beg' && t - since < 0.35)
+	})
+
+export function createGabanRules({ player, emit, toss }) {
+	const go = (jar, mode, t, tell = mode) => {
+		const { coat } = jar
+		coat.was = coat.mode
+		coat.mode = mode
+		coat.since = t
+		if (tell) emit('gaban', { act: tell, jar: jar.index, x: jar.x, y: jar.y, z: jar.z })
+	}
+	const wait = (jar, until) => (jar.next = Math.max(jar.next, until))
+
+	return {
+		step(jar, t) {
+			const { coat } = jar
+			const age = t - coat.since
+			switch (coat.mode) {
+				case 'guard':
+					if (jar.windup > 0 || jar.next - t < G.heave) go(jar, 'heave', t)
+					break
+				case 'heave':
+					if (jar.shots === coat.shots) break
+					coat.shots = jar.shots
+					jar.next = t + G.every
+					go(jar, 'open', t, null)
+					break
+				case 'open':
+					if (age > G.open) go(jar, 'guard', t)
+					break
+				case 'startle':
+					wait(jar, t + G.calm)
+					if (age > (coat.soft ? G.soft : G.startle)) go(jar, 'beg', t)
+					break
+				case 'beg':
+					wait(jar, t + G.calm)
+					if (player.held !== null) coat.lostAt = null
+					else coat.lostAt ??= t
+					if (age > G.beg || (coat.lostAt !== null && t - coat.lostAt > G.missed))
+						go(jar, 'guard', t)
+					break
+				case 'inspect':
+					wait(jar, t + G.look + G.calm + 1.2)
+					if (age < G.look) break
+					toss(jar, t)
+					go(jar, 'guard', t, 'lob')
+					break
+				case 'hurt':
+					wait(jar, t + G.calm)
+					if (age > G.hurt) go(jar, 'guard', t)
+			}
+		},
+		// You caught a ball of his. `toss` marks the polite one.
+		caught(jar, ball, t) {
+			const { mode } = jar.coat
+			if (!jar.alive || jar.windup > 0 || mode === 'inspect' || mode === 'hurt') return
+			jar.coat.soft = !!ball.toss
+			jar.coat.lostAt = null
+			wait(jar, t + G.calm)
+			go(jar, 'startle', t)
+		},
+		// A ball of yours reached him. False if it did him no harm.
+		struck(jar, ball, t) {
+			if (bare(jar.coat)) {
+				// The ball over his head is forgotten.
+				jar.windup = 0
+				if (!jar.cracked) go(jar, 'hurt', t, null)
+				return true
+			}
+			if (jar.coat.mode === 'guard' || jar.coat.mode === 'startle') {
+				ball.gone = true
+				go(jar, 'inspect', t)
+			}
+			return false
+		},
+	}
+}
+
+// The polite lob: from his hands to just in front of your eyes, where a click will take it. It is your
+// own ball, so it does no harm if you miss it.
+export function politely(jar, player) {
+	const dx = player.x - jar.x
+	const dz = player.z - jar.z
+	const distance = Math.hypot(dx, dz) || 1
+	const at = (reach) => ({ x: jar.x + (dx / distance) * reach, z: jar.z + (dz / distance) * reach })
+	const from = { ...at(1.35 * jar.scale), y: jar.y + 2.15 * jar.scale }
+	const to = { ...at(Math.max(1.6, distance - 0.8)), y: player.y + T.eye }
+	const time = 1.15 + 0.045 * distance
+	return {
+		...from,
+		vx: (to.x - from.x) / time,
+		vy: (to.y - from.y + 0.5 * T.ballGravity * time * time) / time,
+		vz: (to.z - from.z) / time,
+	}
+}

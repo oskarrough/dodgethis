@@ -142,16 +142,60 @@ export const sounds = {
 		a.playSample(BREAK, { gain: 1.1 * gain, rateJitter: 0.08 })
 		a.playSample(SHARDS[shards++ % 2], { gain: 0.8 * gain, rate: 0.8, rateJitter: 0.1 })
 	}),
-	'six-arms.hit': sound('Six arms', 'A ball thumps into her fur', (a, point, gain) => {
+	'gaban.hit': sound('Gabán', 'A ball thumps into his bare belly', (a, point, gain) => {
 		a.sfx.thud(null, 5, 0.9 * gain)
 		a.blip({ freq: 210, slideTo: 120, type: 'triangle', dur: 0.16, gain: 0.2 * gain })
 	}),
-	'six-arms.beaten': sound('Six arms', 'She goes over on her back', (a, point, gain) => {
+	'gaban.beaten': sound('Gabán', 'He sits down with a thump', (a, point, gain) => {
 		a.sfx.thud(null, 6, gain)
-		a.blip({ freq: 330, slideTo: 95, type: 'triangle', dur: 0.4, gain: 0.24 * gain })
-		a.noise({ from: 420, to: 90, dur: 0.24, gain: 0.5 * gain, q: 0.5, delay: 0.42 })
-		a.blip({ freq: 92, slideTo: 44, dur: 0.24, gain: 0.5 * gain, delay: 0.42 })
+		a.blip({ freq: 250, slideTo: 95, type: 'triangle', dur: 0.4, gain: 0.24 * gain })
+		a.noise({ from: 420, to: 90, dur: 0.24, gain: 0.5 * gain, q: 0.5, delay: 0.3 })
+		a.blip({ freq: 92, slideTo: 44, dur: 0.24, gain: 0.5 * gain, delay: 0.3 })
 	}),
+	'gaban.heave': sound(
+		'Gabán',
+		'He heaves a ball up with every arm he has',
+		(a, point, gain, how) =>
+			a.blip({ ...how, type: 'triangle', freq: 95, slideTo: 230, dur: 0.6, gain: 0.34 * gain }),
+	),
+	'gaban.guard': sound('Gabán', 'He folds his arms again', (a, point, gain, how) =>
+		a.noise({ ...how, from: 500, to: 200, dur: 0.14, gain: 0.35 * gain }),
+	),
+	'gaban.inspect': sound(
+		'Gabán',
+		'He catches your ball and looks it over',
+		(a, point, gain, how) => {
+			a.noise({ ...how, from: 600, to: 220, dur: 0.1, gain: 0.7 * gain })
+			a.blip({
+				...how,
+				type: 'triangle',
+				freq: 165,
+				slideTo: 205,
+				dur: 0.3,
+				gain: 0.26 * gain,
+				delay: 0.3,
+			})
+		},
+	),
+	'gaban.lob': sound('Gabán', 'He hands your ball back', (a, point, gain, how) =>
+		a.blip({ ...how, type: 'triangle', freq: 180, slideTo: 270, dur: 0.24, gain: 0.26 * gain }),
+	),
+	'gaban.startle': sound('Gabán', 'You have caught his ball', (a, point, gain, how) =>
+		a.blip({ ...how, type: 'triangle', freq: 230, slideTo: 410, dur: 0.12, gain: 0.3 * gain }),
+	),
+	'gaban.beg': sound('Gabán', 'He asks for it with all six hands', (a, point, gain, how) =>
+		[0, 0.2, 0.4].forEach((delay, i) =>
+			a.blip({
+				...how,
+				type: 'triangle',
+				freq: 290 + 45 * i,
+				slideTo: 400 + 45 * i,
+				dur: 0.16,
+				gain: 0.3 * gain,
+				delay,
+			}),
+		),
+	),
 	'level.won': sound('Levels', 'You clear a level', (a) => a.sfx.win()),
 	'level.lost': sound('Levels', 'You are knocked out', (a) => a.sfx.fall()),
 	'heron.hit': sound('Heron', 'A ball thumps into a Heron', (a, point, gain, how) => {

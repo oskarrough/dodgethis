@@ -11,8 +11,8 @@ import { jarPose, pufferPose } from '../modes/campaign/sim.js'
 import { jarFigure } from '../modes/campaign/creatures/jar-figure.js'
 import { CLAP, POP, TOSS } from '../modes/campaign/creatures/botijo-acting.js'
 import { jarActs } from '../modes/campaign/creatures/jar-acting.js'
-import { sixArmsAct } from '../modes/campaign/creatures/six-arms-acting.js'
-import { sixArmsFigure } from '../modes/campaign/creatures/six-arms-figure.js'
+import { gabanFigure } from '../modes/campaign/creatures/gaban-figure.js'
+import { G } from '../modes/campaign/creatures/gaban.js'
 import { pufferBreath } from '../modes/campaign/creatures/puffer-breath.js'
 import { pufferFigure, SHADES } from '../modes/campaign/creatures/puffer-figure.js'
 import { drawBreath } from '../modes/campaign/creatures/resting-puffer.js'
@@ -154,9 +154,7 @@ function smallDial({ at, half, top }) {
 	}
 }
 
-// `other` gives the jar's movements to another figure, which has no life in the World.
-function jar(id, other) {
-	const actOf = other?.act ?? jarActs[id]
+function jar(id) {
 	const spec = T.shooters.find((j) => j.id === id)
 	const { lift, time, rest, afterSpit } = spec.step
 	const mine = exchangesOf(id)
@@ -172,9 +170,8 @@ function jar(id, other) {
 		...mine.map((e) => e.clip),
 	]
 	// What each does in the World, once beaten.
-	const worldly = other
-		? []
-		: id === 'botijo'
+	const worldly =
+		id === 'botijo'
 			? [
 					clip('sundial', 'Sundial', studioSundial.end, studioSundial.markers),
 					clip('slip', 'Slip', studioSlip.end, studioSlip.markers),
@@ -184,13 +181,13 @@ function jar(id, other) {
 					clip('missing', 'Missing you', studioWelcome.missing.end, studioWelcome.missing.markers),
 				]
 	return {
-		id: other?.id ?? id,
+		id,
 		group: 'campaign',
 		// The dial must not push the camera back from his other movements.
 		frameActions: id === 'botijo' ? movements : [...movements, ...worldly],
 		actions: [...movements, ...worldly],
 		build(holder) {
-			const figure = other ? other.figure() : jarFigure(id)
+			const figure = jarFigure(id)
 			let dial
 			const body = new THREE.Group()
 			body.scale.setScalar(spec.scale)
@@ -199,7 +196,7 @@ function jar(id, other) {
 			return {
 				draw(t, action) {
 					figure.fracture.visible = action === 'break' && t >= lead
-					figure.act(actOf({ t, windup: 0 }))
+					figure.act(jarActs[id]({ t, windup: 0 }))
 					// The sundial's own pose has his scale and height in it.
 					const told = { sundial: studioSundial, slip: studioSlip }[action]
 					body.scale.setScalar(told ? 1 : spec.scale)
@@ -225,7 +222,7 @@ function jar(id, other) {
 						const broke = clamp01((t - lead) * 5)
 						figure.root.rotation.x = 0
 						figure.root.scale.set(1, 1, 1)
-						figure.crack(t < lead ? 0 : 1 - (1 - broke) ** 3, undefined, t - lead)
+						figure.crack(t < lead ? 0 : 1 - (1 - broke) ** 3)
 						body.position.y = 0
 						return
 					}
@@ -237,11 +234,11 @@ function jar(id, other) {
 						const w = windupAt(t, spitAt)
 						windup = w > 0 ? w : 0
 						const beat = t < spitAt ? undefined : { spitAt, next: Infinity }
-						figure.act(actOf({ t, windup, beat }))
+						figure.act(jarActs[id]({ t, windup, beat }))
 					} else if (action !== 'hop') {
 						const at = mine.find((e) => e.clip.id === action).scene(t)
 						windup = at.windup
-						figure.act(actOf({ t, ...at }))
+						figure.act(jarActs[id]({ t, ...at }))
 						if (afterSpit !== undefined && t >= spitAt) {
 							// He leaps clear after every spit, and is down again before he hears how it went.
 							const k = clamp01((t - spitAt - afterSpit) / time)
@@ -263,6 +260,73 @@ function jar(id, other) {
 					figure.dispose()
 					body.removeFromParent()
 				},
+			}
+		},
+	}
+}
+
+// Gabán from one mode into the next, on the clock of his own rules. Each clip is a list of modes and when
+// they begin.
+function gaban() {
+	const thrownAt = lead + G.heave
+	const clips = {
+		guard: { name: 'Guard', end: 3, modes: [] },
+		throw: {
+			name: 'Throw',
+			end: thrownAt + G.open + 0.9,
+			modes: [
+				[lead, 'heave'],
+				[thrownAt, 'open'],
+				[thrownAt + G.open, 'guard'],
+			],
+		},
+		ask: {
+			name: 'Ask',
+			end: lead + G.startle + 3,
+			modes: [
+				[lead, 'startle'],
+				[lead + G.startle, 'beg'],
+				[lead + G.startle + 2.2, 'guard'],
+			],
+		},
+		hand: {
+			name: 'Hand it back',
+			end: lead + G.look + 1.2,
+			modes: [
+				[lead, 'inspect'],
+				[lead + G.look, 'guard'],
+			],
+		},
+		hit: {
+			name: 'Hit',
+			end: lead + G.hurt + 1.4,
+			modes: [
+				[0, 'beg'],
+				[lead, 'hurt'],
+				[lead + G.hurt, 'guard'],
+			],
+		},
+		break: { name: 'Beaten', end: lead + 2.6, modes: [[0, 'beg']] },
+	}
+	return {
+		id: 'gaban',
+		group: 'campaign',
+		actions: Object.entries(clips).map(([id, { name, end }]) => clip(id, name, end)),
+		build(holder) {
+			const figure = gabanFigure()
+			holder.scale.setScalar(T.shooters.find((j) => j.id === 'gaban').scale)
+			holder.add(figure.root)
+			return {
+				draw(t, action) {
+					const { modes } = clips[action]
+					const i = modes.findLastIndex(([at]) => at <= t)
+					const [since, mode] = modes[i] ?? [-9, 'guard']
+					const coat = { mode, since, was: modes[i - 1]?.[1] ?? 'guard' }
+					const windup = action === 'throw' ? Math.max(0, windupAt(t, thrownAt)) : 0
+					const cracked = action === 'break' || (action === 'hit' && t >= lead)
+					figure.draw({ t, windup, coat, cracked, beaten: action === 'break' ? t - lead : -1 })
+				},
+				dispose: () => figure.dispose(),
 			}
 		},
 	}
@@ -1046,7 +1110,7 @@ function guacharo() {
 const names = {
 	tinaja: 'Tinaja',
 	botijo: 'Botijo',
-	'six-arms': 'Six arms',
+	gaban: 'Gabán',
 	puffer: 'Puffer',
 	snapper: 'Snapper',
 	heron: 'Heron',
@@ -1064,7 +1128,7 @@ export const groups = [
 export const subjects = [
 	jar('tinaja'),
 	jar('botijo'),
-	jar('tinaja', { id: 'six-arms', figure: sixArmsFigure, act: sixArmsAct }),
+	gaban(),
 	puffer(),
 	pufferShades(),
 	restingPuffer(),

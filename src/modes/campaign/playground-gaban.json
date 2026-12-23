@@ -1,0 +1,10 @@
+{
+	"title": "Gabán",
+	"seed": 646,
+	"spawn": { "x": -6, "z": 8 },
+	"jars": [{ "preset": "gaban", "x": -6, "z": -4.5, "fireAt": 3 }],
+	"boxes": [
+		{ "x": -10.5, "z": 3, "halfX": 0.5, "halfZ": 0.5, "height": 1.2 },
+		{ "x": -1.5, "z": 3, "halfX": 0.5, "halfZ": 0.5, "height": 1.2 }
+	]
+}

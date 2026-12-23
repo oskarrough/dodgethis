@@ -1,6 +1,7 @@
 // Campaign and Playground (`?mode=jars`): numbers in metres, seconds of world time and m/s unless noted.
 const tinajaScale = 0.765
 const botijoScale = 0.846
+const gabanScale = 0.88
 const ballRadius = 0.1377
 
 export default {
@@ -102,6 +103,24 @@ export default {
 			[0.36, 2.38],
 			[0.3, 2.46],
 		],
+		// His whole body and head. The arms stand outside it.
+		gaban: [
+			[0.01, 0.02],
+			[0.62, 0.02],
+			[0.84, 0.24],
+			[1.02, 0.5],
+			[1.08, 0.8],
+			[1.04, 1.1],
+			[0.97, 1.36],
+			[0.86, 1.56],
+			[0.68, 1.7],
+			[0.59, 1.8],
+			[0.6, 1.98],
+			[0.56, 2.16],
+			[0.42, 2.3],
+			[0.2, 2.37],
+			[0.01, 2.38],
+		],
 	},
 	// Tinaja wanders between throws. Botijo leaps clear of the return once per spit.
 	// The signed stride runs from home to the first end, then hops cross the whole path.
@@ -129,6 +148,13 @@ export default {
 			scale: 0.8,
 			mouth: 2.02,
 			loft: [0.38, 1, 0.2, 0.7],
+		},
+		{
+			preset: 'gaban',
+			id: 'gaban',
+			scale: gabanScale,
+			mouth: 2.62 * gabanScale, // over his head, where he throws from
+			loft: [1, 0.7],
 		},
 	],
 	every: [2.6, 3.6], // the pause between throws, drawn between these

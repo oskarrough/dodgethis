@@ -14,6 +14,7 @@ import {
 import { sandstone } from '../../core/sandstone.js'
 import { forwardOf, jarPose, pufferPose } from './sim.js'
 import { jarFigure } from './creatures/jar-figure.js'
+import { gabanFigure } from './creatures/gaban-figure.js'
 import { jarActs } from './creatures/jar-acting.js'
 import { pufferFigure, pufferShade } from './creatures/puffer-figure.js'
 import { createKingView } from './creatures/king-view.js'
@@ -470,7 +471,9 @@ export function createLevelView(
 		const fish = j.id === 'puffer'
 		const figure = fish
 			? pufferFigure(index, range ? null : shotMesh(), pufferShade(j))
-			: jarFigure(j.id)
+			: j.id === 'gaban'
+				? gabanFigure()
+				: jarFigure(j.id)
 		const holder = new THREE.Group()
 		if (!fish) holder.scale.setScalar(j.scale)
 		// A blow rocks the pot here, outside whatever attitude it has struck for itself.
@@ -586,7 +589,7 @@ export function createLevelView(
 		terraShards.count = 0
 		sandShards.count = 0
 		for (const { burst, age } of shardBursts) {
-			if (age < 0) continue
+			if (age < 0 || specs?.[burst.jar]?.id === 'gaban') continue // no clay in him
 			for (const shard of burst.shards) {
 				if (!shardPoseAt(shard, age, shardState)) continue
 				const target = shardState.material === 1 ? sandShards : terraShards
@@ -731,6 +734,14 @@ export function createLevelView(
 					const flight = alive ? 0 : Math.max(0, slice.t - brokeAt)
 					jar.figure.draw(slice.t, windup, pose, cracked, flight)
 					return
+				}
+				if (jar.spec.id === 'gaban') {
+					jar.shadow.visible = true
+					jar.shadow.scale.setScalar(1.15 * jar.spec.scale)
+					jar.holder.position.set(x, y, jar.spec.z)
+					const { t } = slice
+					const pose = { t, windup, coat: slice.coats?.[i], cracked, blow, beat }
+					return jar.figure.draw({ ...pose, beaten: alive ? -1 : t - brokeAt })
 				}
 				jar.figure.fracture.visible = !!cracked || !alive
 				const was = blow && struckAs(slice, blow, i, jar)

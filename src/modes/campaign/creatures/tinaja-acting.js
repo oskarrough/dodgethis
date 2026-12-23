@@ -166,7 +166,7 @@ function bereft(mix, age, [bearing, rise], k) {
 // replay stops on it.
 const HOPS = [0.3, 0.58, 0.86]
 const HOP = 0.28
-export const SMUG = 1.14
+const SMUG = 1.14
 function gloat(mix, pose, age) {
 	mix({ ...rest, land: 1, open: 3.4, bow: 0.12, brow: 0.2, pupil: 0.8 }, ease(age, 0, 0.1))
 	const joy = ease(age, 0.2, 0.12)
