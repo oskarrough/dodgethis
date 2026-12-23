@@ -116,7 +116,7 @@ export function createOutfit(own) {
 		tunic: own(cloth({ across: 5, along: 2.2, belly: 0.13 })),
 		sleeve: own(cloth({ across: 3, along: 2 })),
 		hem: 0.1,
-		scarf: { part: 2.6, trim: 0.75 },
+		scarf: { part: 2.6, trim: 0.75, snake: true },
 		boot: boots(own),
 	}
 }
