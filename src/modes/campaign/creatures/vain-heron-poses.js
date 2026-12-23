@@ -15,7 +15,13 @@ export const aimed = (head, pitch, yaw = 0) => ({
 	z: head.z + bill * cos(pitch) * cos(yaw),
 })
 
-export const standing = { ...heronPose(createHeron(0, 0, 0), 0), arch: 0, turn: 0, cock: 0 }
+export const standing = {
+	...heronPose(createHeron(0, 0, 0), 0),
+	arch: 0,
+	turn: 0,
+	cock: 0,
+	glance: 0,
+}
 
 // Feet planted, neck arched over and the long bill a hand's breadth above the water.
 const low = { x: 0, y: 0.92, z: 1.12 }
@@ -67,8 +73,10 @@ export function blend(a, b, k) {
 		head,
 		tip: { x: head.x + d.x * stretch, y: head.y + d.y * stretch, z: head.z + d.z * stretch },
 	}
-	for (const key of ['coil', 'lunge', 'stuck', 'arch', 'turn', 'cock'])
+	for (const key of ['coil', 'lunge', 'stuck', 'arch', 'turn', 'cock', 'glance'])
 		pose[key] = lerp(a[key], b[key], k)
+	const out = lerp(a.spread?.out ?? 0, b.spread?.out ?? 0, k)
+	if (out) pose.spread = { ...(b.spread ?? a.spread), out }
 	return pose
 }
 

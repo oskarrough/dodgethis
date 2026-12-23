@@ -341,6 +341,8 @@ export function heronFigure(index = 0) {
 		return { plume, lid, pupil }
 	})
 	const phase = index * 2.39
+	const opened = new THREE.Quaternion()
+	const aim = new THREE.Euler(0, 0, 0, 'YXZ')
 	const down = quill(
 		[
 			[-0.19, 0.05, 0, 0],
@@ -406,7 +408,7 @@ export function heronFigure(index = 0) {
 			skull.rotation.x += 0.55 * whipped - 0.16 * pride
 			skull.rotation.z += (affront?.back.x ?? 0) * 0.5 * whipped + 0.2 * pride
 			// Turn the whole head on the end of the neck, bill and all, and cock it over.
-			const { turn = 0, cock = 0 } = pose
+			const { turn = 0, cock = 0, glance = 0, spread } = pose
 			if (cock) skull.rotation.z += cock
 			if (turn) {
 				skull.quaternion.premultiply(swivel.setFromAxisAngle(upright, turn))
@@ -430,7 +432,8 @@ export function heronFigure(index = 0) {
 				lid.rotation.z = s * (0.11 + 0.28 * tense - 0.13 * wide)
 				lid.scale.y = (1 - 0.95 * blink) * (0.82 - (0.4 + 0.12 * s) * tense + 0.29 * wide)
 				pupil.scale.setScalar(0.063 - 0.025 * wide)
-				pupil.position.x = -s * (0.025 + 0.058 * stare)
+				// `glance` slides both eyes the same way, to his left or right.
+				pupil.position.x = -s * (0.025 + 0.058 * stare) * (1 - Math.abs(glance)) + 0.075 * glance
 				pupil.position.y = -0.003 - 0.032 * stare
 				const wing = wings[i]
 				const flap = flee * (0.95 + 0.66 * sin(age * 33))
@@ -441,6 +444,11 @@ export function heronFigure(index = 0) {
 				)
 				wing.rotation.y -= s * (0.85 * shove + 0.3 * pride)
 				wing.rotation.z += s * (0.6 * shove + 0.22 * pride)
+				// One wing held out, its tip towards `heading` and raised.
+				if (spread?.side === s) {
+					aim.set(spread.raise, spread.heading - PI - torso.rotation.y, 0)
+					wing.quaternion.slerp(opened.setFromEuler(aim), spread.out)
+				}
 			}
 		},
 		dispose() {
