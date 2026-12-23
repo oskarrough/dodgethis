@@ -19,6 +19,7 @@ import { snapperFigure } from './creatures/snapper-figure.js'
 import { snapperPose } from './creatures/snapper.js'
 import { levelEncounter } from './level.js'
 import { challengeRound, worldJourney, worldMemory } from './progress.js'
+import { espiraAsleep } from './creatures/espira.js'
 import { littleBell } from './creatures/little-bell.js'
 import { stoneFollower } from './creatures/stone-follower.js'
 import { roscaFigure } from './creatures/rosca.js'
@@ -415,6 +416,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const aqueductOffset = archipelago.islands.find((island) => island.level === 2).offset
 	const toll = bellCall(aqueductOffset)
 	const bell = littleBell(walk, archipelago, run.signal)
+	const espira = espiraAsleep(view.root, new THREE.Vector3(...clayPalette.light.dir), run.signal)
 	// The smaller bell caged on the Sluice's lookout, and whether an ordinary walk has freed it.
 	let reunited = memory?.reunited ?? false
 	const ferry = createFerry(
@@ -1494,6 +1496,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (active) water(camera)
 		if (active && !flying && !closeEditor) toll(camera, dt, !!sim.deviceState().targets[bellTarget])
 		bell(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
+		espira(
+			active && !flying && !closeEditor ? dt : 0,
+			sim.player,
+			active ? camera : null,
+			sim.balls,
+		)
 		rosca(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		twins(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null, sim.balls)
 		copycat(
@@ -1712,6 +1720,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				restart,
 				pause,
 				slowSun,
+				espira: espira.state,
 			},
 		})
 	}

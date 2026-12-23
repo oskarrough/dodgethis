@@ -31,6 +31,7 @@ import { bathsBell } from './still-water.js'
 import { buildCrackedKiln, crackedKilnSpots, shaftMouth } from './cracked-kiln.js'
 import { clayColors, clayPalette } from './light.js'
 import { buildArchRoute } from './arch-route.js'
+import { buildEspiraTower, espiraGap } from './espira-tower.js'
 import { buildRegions, regionGaps, regionNames, sunLouvres } from './regions.js'
 
 const sun = new THREE.Vector3(...clayPalette.light.dir).divideScalar(clayPalette.light.dir[1])
@@ -538,6 +539,7 @@ const BETWEEN = {
 	basin: 'Aqueduct quay',
 	water: 'Water',
 	drain: 'Drowned Stair',
+	espira: 'The snake’s tower',
 	'aqueduct-spans': 'Aqueduct bridges',
 	'bridges-west': 'West bridges',
 	'bridges-east': 'East bridges',
@@ -706,7 +708,7 @@ export function buildArchipelago() {
 		aqueduct(mirrorWorld(local, collision, offset), 0, 0, levels[1].buildings, {
 			southGaps: [[-5, 1.9]],
 			westGaps: [[3, 1.9], ferryGap],
-			eastGaps: [[3, 1.9]],
+			eastGaps: [[3, 1.9], espiraGap],
 			northGaps: [channelOutletGap, towerGap, kerbGap, ...regionGaps.aqueductNorth],
 			skipChannel: true,
 			footedTower: true,
@@ -1028,7 +1030,7 @@ export function buildArchipelago() {
 			print: localPrint(local.geometry.forms, 512),
 		})
 	}
-	islands.push(...buildArchRoute(collision))
+	islands.push(...buildArchRoute(collision), ...buildEspiraTower(collision))
 	const regions = buildRegions(collision, retreat)
 	islands.push(...regions.islands)
 	devices.push(...regions.devices)
