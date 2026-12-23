@@ -1,10 +1,12 @@
 import * as THREE from 'three'
-import { room, sill, toRoom } from './workshop.js'
+import { teaBowl } from '../creatures/tea-bowl.js'
+import { ledge, room, sill, toRoom } from './workshop.js'
 import { roomLight } from './workshop-light.js'
 import { workbench } from './workshop-parts.js'
 import { buildKiln } from './workshop-kiln.js'
 import { birdShape, hangWoods, perches, plantClimber, plantTree } from './workshop-garden.js'
 import { lineRoom } from './workshop-shell.js'
+import { furnish } from './workshop-furniture.js'
 import { rollingChair } from './workshop-chair.js'
 import { buildBench, turningWheel } from './workshop-wheel.js'
 
@@ -21,6 +23,7 @@ export function addWorkshop(parent, time, chairSolids) {
 	lineRoom(still)
 	buildKiln(still)
 	buildBench(still)
+	furnish(still)
 	plantTree(still)
 	plantClimber(still)
 	const inside = light.add(root, still.finish())
@@ -29,6 +32,11 @@ export function addWorkshop(parent, time, chairSolids) {
 	const chair = rollingChair(root, light, chairSolids)
 	const moving = [...wheel.pieces, ...chair.pieces]
 	const ear = { gain: 0, pan: 0 }
+
+	const good = teaBowl() // the pale one, kept where the light is
+	good.root.scale.setScalar(0.62)
+	good.root.position.set(0.85, ledge.top + 0.07, -6.78)
+	root.add(good.root)
 
 	const woods = hangWoods(root, light.shared)
 	const shape = birdShape()
@@ -58,7 +66,7 @@ export function addWorkshop(parent, time, chairSolids) {
 			chair.step(dt, visitor, { x, z, vx: visitor.vz, vz: -visitor.vx })
 			// Through the door or the windows is the only way to see in.
 			inside.visible = Math.hypot(x, z - room.north / 2) < 45
-			woods.cloth.visible = inside.visible
+			woods.cloth.visible = good.root.visible = inside.visible
 			for (const piece of moving) piece.visible = inside.visible
 			if (inside.visible) wheel.draw(dt)
 			for (const [i, bird] of birds.entries()) {
@@ -75,6 +83,7 @@ export function addWorkshop(parent, time, chairSolids) {
 		dispose() {
 			root.removeFromParent()
 			light.dispose()
+			for (const thing of good.owned) thing.dispose()
 			woods.dispose()
 		},
 	}

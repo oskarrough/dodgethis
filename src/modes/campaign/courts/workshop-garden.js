@@ -149,7 +149,7 @@ export function plantClimber({ put, bent }) {
 	)
 	for (let i = 0; i < 9; i++) {
 		const z = z0 - 0.1 + i * 0.2
-		const long = i % 3 === 1 ? roll(0.9, 1.15) : roll(0.35, 0.75)
+		const long = i % 3 === 1 ? roll(1.25, 1.5) : roll(0.8, 1.35)
 		bent(
 			[
 				[x, top + 0.2, z],

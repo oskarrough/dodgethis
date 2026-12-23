@@ -30,6 +30,18 @@ export const logs = { x0: kiln.x1, x1: room.x1, front: -2.25, top: 0.6 }
 export const bench = { x0: -0.1, x1: room.x1, front: -4.75, top: 0.5 }
 export const wheel = { x: 1.72, z: -5.5, top: 0.6, radius: 0.4 }
 export const pot = { radius: 0.17, height: 0.27 }
+export const table = { x0: room.x0, x1: -2.5, z0: -4.95, z1: -2.9, top: 0.62 }
+export const farBench = { x0: room.x0, x1: -2, z0: room.north, z1: -6.25, top: 0.54 }
+export const corner = { x0: room.x0 + 0.02, x1: -2.45, z1: -6.58, levels: [1.25, 1.62, 1.98, 2.34] }
+export const radiator = { x0: -2, x1: -1.25, z1: -6.7, top: 0.62 }
+export const ledge = { x0: -1.25, x1: 2.95, z1: -6.66, top: 0.78 } // across the big window
+export const drying = {
+	x0: 3,
+	z0: bench.front,
+	z1: logs.front,
+	levels: [0.12, 0.6, 1.08, 1.56, 2.04],
+}
+export const nook = { x0: room.x0, x1: -1.9, z0: -0.95, z1: room.south, top: 0.54 }
 // The rolling chair. `floor` is as far as its middle goes: well short of the door, and with room
 // for you to pass on one side or the other wherever it stops.
 export const chair = {
@@ -39,17 +51,25 @@ export const chair = {
 	radius: 0.34,
 	high: 0.84,
 	reach: 0.22, // from its middle to its back
-	floor: { x: [-2, 1.6], z: [-4, -2.8] },
+	floor: { x: [-1.2, 1.6], z: [-4, -2.8] },
 }
 
 // Furniture you bump into. What you can stand on leaves room for your head, the rest reaches the
 // ceiling, and every gap narrower than you are is filled.
-const furniture = [
+export const furniture = [
 	// x0, x1, z0, z1, top
 	[kiln.x0, kiln.x1, kiln.front, room.south, room.ceiling],
 	[kiln.hearth.x0, kiln.hearth.x1, kiln.hearth.front, kiln.front, kiln.hearth.top],
 	[logs.x0, logs.x1, logs.front, room.south, logs.top],
 	[bench.x0, bench.x1, room.north, bench.front, bench.top],
+	[table.x0, table.x1, table.z0, table.z1, table.top],
+	[farBench.x0, farBench.x1, farBench.z0, farBench.z1, farBench.top],
+	[corner.x0, corner.x1, room.north, corner.z1, room.ceiling],
+	[radiator.x0, radiator.x1, room.north, radiator.z1, radiator.top],
+	[ledge.x0, ledge.x1, room.north, ledge.z1, ledge.top],
+	[drying.x0, room.x1, drying.z0, drying.z1, room.ceiling],
+	[nook.x0, nook.x1, nook.z0, nook.z1, nook.top],
+	[nook.x0, nook.x1, room.south - 0.27, room.south, room.ceiling],
 ]
 
 // Quarter turn: walking in, you face east.

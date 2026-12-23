@@ -164,11 +164,11 @@ export function turningWheel(root, light) {
 				return false
 			const k = Math.min(1, hard / 12)
 			speed = Math.min(17, speed + 5 + 7 * k)
-			if (d < pot.radius + 0.06) {
-				sag.vx -= (dx / (d || 1)) * (2 + 3 * k)
-				sag.vz -= (dz / (d || 1)) * (2 + 3 * k)
-				sag.v += 3 + 4 * k
-			}
+			// Most balls catch the rim of the head first. That jolts the clay nearly as hard.
+			const jolt = (d < pot.radius + 0.06 ? 1 : 0.75) * (2 + 3 * k)
+			sag.vx -= (dx / (d || 1)) * jolt
+			sag.vz -= (dz / (d || 1)) * jolt
+			sag.v += jolt * 1.4
 			playSample(slapUrl, { gain: 0.3 + 0.3 * k, rate: 1.25, rateJitter: 0.08, spatial })
 			return true
 		},

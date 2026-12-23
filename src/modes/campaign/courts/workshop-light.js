@@ -3,7 +3,19 @@ import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
 import { PALETTE } from '../../../core/style.js'
 import { dark, lamp } from './night.js'
 import { clayPalette } from './light.js'
-import { bench, chair, kiln, logs, room, sill, toRoom } from './workshop.js'
+import {
+	bench,
+	chair,
+	drying,
+	farBench,
+	kiln,
+	logs,
+	nook,
+	room,
+	sill,
+	table,
+	toRoom,
+} from './workshop.js'
 
 // Daylight for one room. The clay's sun print would leave it in the shade of its own roof, so the
 // workshop has its own coat: flat paint, lit by the big window, with the sun coming in through the
@@ -22,6 +34,7 @@ export const KIND = {
 	grass: 9,
 	leaves: 10,
 	ember: 11,
+	bulb: 12,
 }
 
 // The shades hang from a looped cable. The first is over the wheel.
@@ -39,6 +52,10 @@ const shades = [
 	box(kiln.x0, kiln.x1, 0, kiln.top, kiln.front + 0.1, room.south),
 	box(logs.x0, logs.x1, 0, logs.top, logs.front + 0.1, room.south),
 	box(bench.x0 + 0.05, bench.x1, 0, bench.top - 0.04, room.north, bench.front - 0.05),
+	box(table.x0, table.x1, 0, table.top - 0.04, table.z0 + 0.05, table.z1 - 0.05),
+	box(farBench.x0, farBench.x1, 0, farBench.top - 0.04, farBench.z0, farBench.z1 - 0.05),
+	box(drying.x0 + 0.05, room.x1, 0, 2.3, drying.z0, drying.z1),
+	box(nook.x0, nook.x1, 0, nook.top - 0.04, nook.z0 + 0.05, nook.z1),
 	box(chair.x - 0.18, chair.x + 0.18, 0.12, 0.38, chair.z - 0.18, chair.z + 0.18), // moves with it
 ]
 
@@ -96,6 +113,14 @@ export function roomLight(time) {
 					vec2 i = floor(q), f = fract(q);
 					f = f * f * (3. - 2. * f);
 					return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y);
+				}
+				// The night's grade (night.js, stylepass.js) reprints all but the brightest lamps in moonlight.
+				// Lift what the lamps reach over that mark, so the room stays warm. Ink and iron stay dark.
+				// It cannot print dimmer than that mark, so away from a lamp the colour deepens instead.
+				vec3 lamplit(vec3 c, float pool) {
+					float m = max(c.r, max(c.g, c.b));
+					vec3 hue = pow(c / max(m, .001), vec3(.8 + .45 * (1. - pool)));
+					return mix(c, hue * (.42 + .16 * smoothstep(.03, .3, m) + .4 * pool * smoothstep(.05, .6, m)), smoothstep(.02, .07, m)) * lamp;
 				}
 				bool is(float k) { return abs(vKind - k) < .5; }
 				// Through the leaves outside: ragged patches, stirring a little.
@@ -208,6 +233,9 @@ export function roomLight(time) {
 						}
 						float tone = sun * smoothstep(.0, .14, lit);
 						col = clay * mix(vec3(.52, .56, .68), vec3(1.2, 1.12, .84), tone);
+						// The leaves and the meadow go dark with the woods behind them.
+						vec3 late = col * vec3(.3, .34, .5);
+						col = mix(col, late, dark);
 					} else {
 						vec3 to = vec3(1.4, 1.5, ${room.north.toFixed(2)}) - p;
 						float facing = dot(N, normalize(to));
@@ -230,8 +258,9 @@ export function roomLight(time) {
 						}
 						pool = floor(min(pool, 1.) * 9. + .5 * grain + .3) / 9.;
 						vec3 fire = vec3(1.87, .34, -2.) - p;
-						vec3 night = clay * vec3(1.08, .74, .42) * (.10 + 1.05 * pool) * lamp;
+						vec3 night = lamplit(clay * vec3(1.08, .78, .5) * (.10 + 1.05 * pool), pool);
 						col = mix(day, night, dark);
+						if (is(12.)) col = mix(day, vec3(1.25, 1.05, .7) * lamp, dark);
 						if (is(11.)) col = mix(col, vec3(1.5, .5, .1) * lamp, embers);
 						col += clay * vec3(1.6, .42, .08) * embers * lamp * smoothstep(-.1, .5, dot(N, normalize(fire))) / (1. + 3. * dot(fire, fire));
 					}
