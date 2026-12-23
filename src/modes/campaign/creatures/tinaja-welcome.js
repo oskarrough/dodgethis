@@ -38,6 +38,7 @@ const SINK = 0.35
 const SUNK = 1.25
 const RISE = 3
 const OVER = 4
+const HUNG = 2.4 // radians: her handles hang down her sides, as low as the rug allows
 
 const rest = {
 	lean: 0,
@@ -110,7 +111,7 @@ function missing(t, looked) {
 	pose.squash += 0.1 * bump((t - 0.58) / 0.16)
 	mix({ lean: 0.15, squash: -0.1, droop: -0.2 }, ease(t, 0.62, 0.4))
 	const sag = { lean: 0.03, squash: 0.2, bow: 0.24, brow: 0, bend: 0.42, open: 0.6, pupil: 0 }
-	mix({ ...sag, y: -1, droop: 1 }, ease(looked, SINK, SUNK - SINK))
+	mix({ ...sag, y: -1, droop: HUNG }, ease(looked, SINK, SUNK - SINK))
 	mix(rest, ease(looked, RISE, OVER - RISE))
 	return pose
 }
