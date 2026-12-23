@@ -6,9 +6,9 @@ import { jarFace } from './jar-face.js'
 import { bump, clamp, easeOver as ease } from './motion.js'
 import { tipOver } from './tip-over.js'
 
-// Tinaja: a broad, shaggy thing with a bare cream front and six arms. Four of them insist that she
+// A creature without a name or a place in the game yet; see it in Studio. A broad, shaggy thing with a bare cream front and six arms. Four of them insist that she
 // isn't interested. The lowest two, with the red wristbands, ask for the ball. She faces +z. A ball
-// still meets the outline she had as a jar, `T.profiles.tinaja`: her belly fills it, but her arms and
+// would meet Tinaja's outline, `T.profiles.tinaja`: her belly fills it, but her arms and
 // hair stand outside it. Whoever holds her poses `root`; her own acting happens inside it.
 
 const { sin, cos, PI, max, abs, sqrt } = Math
@@ -263,7 +263,7 @@ function armsIn({
 	)
 }
 
-export function tinajaFigure() {
+export function sixArmsFigure() {
 	const root = new THREE.Group()
 	const body = new THREE.Group()
 	root.add(body)
@@ -277,10 +277,10 @@ export function tinajaFigure() {
 		parent.add(mesh)
 		return mesh
 	}
-	const hide = material('tinajaHide')
-	const deep = material('tinajaDeep')
-	const bare = material('tinajaBelly')
-	const paw = material('tinajaPaw')
+	const hide = material('sixArmsHide')
+	const deep = material('sixArmsDeep')
+	const bare = material('sixArmsBelly')
+	const paw = material('sixArmsPaw')
 	const ink = material('ink', true)
 
 	const first = -FACET / 2
@@ -291,8 +291,8 @@ export function tinajaFigure() {
 		[1.48, 0.66, 0.4, 1.18, 11],
 		[1, 0.58, 0.28, 1.1, 11],
 	]
-	const hair = own(makeStyleMaterial('tinajaHide', { side: THREE.DoubleSide }))
-	const shaded = own(makeStyleMaterial('tinajaDeep', { side: THREE.DoubleSide }))
+	const hair = own(makeStyleMaterial('sixArmsHide', { side: THREE.DoubleSide }))
+	const shaded = own(makeStyleMaterial('sixArmsDeep', { side: THREE.DoubleSide }))
 	add(merged(coat.map((t) => tier(...t))), hair)
 	add(
 		merged(coat.map(([y, drop, out, from, n]) => tier(y - 0.03, drop * 1.3, out, from, n, 0.45))),
@@ -302,7 +302,7 @@ export function tinajaFigure() {
 	// The hide round her eyes, and a ragged fringe that stops just short of her brow.
 	add(
 		patch((u) => [1.02 * u, 1.3, 1.9 - 0.12 * u * u], 0),
-		material('tinajaFace'),
+		material('sixArmsFace'),
 	)
 	add(
 		merged(
@@ -415,7 +415,7 @@ export function tinajaFigure() {
 					[0.19, 0.02],
 					[0.155, 0.04],
 				].map(([r, y]) => new THREE.Vector2(r / size, y / size))
-				add(new THREE.LatheGeometry(band, 12), material('tinajaBand'), hand)
+				add(new THREE.LatheGeometry(band, 12), material('sixArmsBand'), hand)
 			}
 			return { pair, side, upper, elbow, fore, hand, fingers, thumb }
 		}),
@@ -481,7 +481,7 @@ export function tinajaFigure() {
 	body.add(plaster)
 	const strip = new THREE.BoxGeometry(0.44, 0.15, 0.05)
 	for (const a of [-0.75, 0.75])
-		add(strip.clone().rotateZ(a), material('tinajaBand'), plaster).position.z = a > 0 ? 0.02 : 0
+		add(strip.clone().rotateZ(a), material('sixArmsBand'), plaster).position.z = a > 0 ? 0.02 : 0
 	strip.dispose()
 	plaster.visible = false
 

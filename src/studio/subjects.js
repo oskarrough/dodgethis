@@ -11,6 +11,8 @@ import { jarPose, pufferPose } from '../modes/campaign/sim.js'
 import { jarFigure } from '../modes/campaign/creatures/jar-figure.js'
 import { CLAP, POP, TOSS } from '../modes/campaign/creatures/botijo-acting.js'
 import { jarActs } from '../modes/campaign/creatures/jar-acting.js'
+import { sixArmsAct } from '../modes/campaign/creatures/six-arms-acting.js'
+import { sixArmsFigure } from '../modes/campaign/creatures/six-arms-figure.js'
 import { pufferBreath } from '../modes/campaign/creatures/puffer-breath.js'
 import { pufferFigure, SHADES } from '../modes/campaign/creatures/puffer-figure.js'
 import { drawBreath } from '../modes/campaign/creatures/resting-puffer.js'
@@ -152,7 +154,9 @@ function smallDial({ at, half, top }) {
 	}
 }
 
-function jar(id) {
+// `other` gives the jar's movements to another figure, which has no life in the World.
+function jar(id, other) {
+	const actOf = other?.act ?? jarActs[id]
 	const spec = T.shooters.find((j) => j.id === id)
 	const { lift, time, rest, afterSpit } = spec.step
 	const mine = exchangesOf(id)
@@ -168,8 +172,9 @@ function jar(id) {
 		...mine.map((e) => e.clip),
 	]
 	// What each does in the World, once beaten.
-	const worldly =
-		id === 'botijo'
+	const worldly = other
+		? []
+		: id === 'botijo'
 			? [
 					clip('sundial', 'Sundial', studioSundial.end, studioSundial.markers),
 					clip('slip', 'Slip', studioSlip.end, studioSlip.markers),
@@ -179,13 +184,13 @@ function jar(id) {
 					clip('missing', 'Missing you', studioWelcome.missing.end, studioWelcome.missing.markers),
 				]
 	return {
-		id,
+		id: other?.id ?? id,
 		group: 'campaign',
 		// The dial must not push the camera back from his other movements.
 		frameActions: id === 'botijo' ? movements : [...movements, ...worldly],
 		actions: [...movements, ...worldly],
 		build(holder) {
-			const figure = jarFigure(id)
+			const figure = other ? other.figure() : jarFigure(id)
 			let dial
 			const body = new THREE.Group()
 			body.scale.setScalar(spec.scale)
@@ -194,7 +199,7 @@ function jar(id) {
 			return {
 				draw(t, action) {
 					figure.fracture.visible = action === 'break' && t >= lead
-					figure.act(jarActs[id]({ t, windup: 0 }))
+					figure.act(actOf({ t, windup: 0 }))
 					// The sundial's own pose has his scale and height in it.
 					const told = { sundial: studioSundial, slip: studioSlip }[action]
 					body.scale.setScalar(told ? 1 : spec.scale)
@@ -232,11 +237,11 @@ function jar(id) {
 						const w = windupAt(t, spitAt)
 						windup = w > 0 ? w : 0
 						const beat = t < spitAt ? undefined : { spitAt, next: Infinity }
-						figure.act(jarActs[id]({ t, windup, beat }))
+						figure.act(actOf({ t, windup, beat }))
 					} else if (action !== 'hop') {
 						const at = mine.find((e) => e.clip.id === action).scene(t)
 						windup = at.windup
-						figure.act(jarActs[id]({ t, ...at }))
+						figure.act(actOf({ t, ...at }))
 						if (afterSpit !== undefined && t >= spitAt) {
 							// He leaps clear after every spit, and is down again before he hears how it went.
 							const k = clamp01((t - spitAt - afterSpit) / time)
@@ -1041,6 +1046,7 @@ function guacharo() {
 const names = {
 	tinaja: 'Tinaja',
 	botijo: 'Botijo',
+	'six-arms': 'Six arms',
 	puffer: 'Puffer',
 	snapper: 'Snapper',
 	heron: 'Heron',
@@ -1058,6 +1064,7 @@ export const groups = [
 export const subjects = [
 	jar('tinaja'),
 	jar('botijo'),
+	jar('tinaja', { id: 'six-arms', figure: sixArmsFigure, act: sixArmsAct }),
 	puffer(),
 	pufferShades(),
 	restingPuffer(),

@@ -142,11 +142,11 @@ export const sounds = {
 		a.playSample(BREAK, { gain: 1.1 * gain, rateJitter: 0.08 })
 		a.playSample(SHARDS[shards++ % 2], { gain: 0.8 * gain, rate: 0.8, rateJitter: 0.1 })
 	}),
-	'tinaja.hit': sound('Tinaja', 'A ball thumps into her fur', (a, point, gain) => {
+	'six-arms.hit': sound('Six arms', 'A ball thumps into her fur', (a, point, gain) => {
 		a.sfx.thud(null, 5, 0.9 * gain)
 		a.blip({ freq: 210, slideTo: 120, type: 'triangle', dur: 0.16, gain: 0.2 * gain })
 	}),
-	'tinaja.beaten': sound('Tinaja', 'She goes over on her back', (a, point, gain) => {
+	'six-arms.beaten': sound('Six arms', 'She goes over on her back', (a, point, gain) => {
 		a.sfx.thud(null, 6, gain)
 		a.blip({ freq: 330, slideTo: 95, type: 'triangle', dur: 0.4, gain: 0.24 * gain })
 		a.noise({ from: 420, to: 90, dur: 0.24, gain: 0.5 * gain, q: 0.5, delay: 0.42 })

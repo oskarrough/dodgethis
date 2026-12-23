@@ -166,7 +166,7 @@ function bereft(mix, age, [bearing, rise], k) {
 // replay stops on it.
 const HOPS = [0.3, 0.58, 0.86]
 const HOP = 0.28
-const SMUG = 1.14
+export const SMUG = 1.14
 function gloat(mix, pose, age) {
 	mix({ ...rest, land: 1, open: 3.4, bow: 0.12, brow: 0.2, pupil: 0.8 }, ease(age, 0, 0.1))
 	const joy = ease(age, 0.2, 0.12)
@@ -234,21 +234,5 @@ export function tinajaAct(scene) {
 		if (slighted(beat)) jolt(beat.crackAt, 0.24)
 		return hand
 	})
-	return { ...pose, hands, ...gestures(scene, beat) }
-}
-
-// What her top arms are about: the throw, which nobody may miss, and the blow, which she denies.
-function gestures({ t, windup }, beat) {
-	if (beat?.hitAt !== undefined) {
-		const age = t - beat.hitAt
-		return { joy: ease(age, 0.18, 0.12) * (1 - ease(age, SMUG, 0.16)), wave: age }
-	}
-	if (windup > 0) return { windup: 1 - windup / T.windup }
-	const since = (at) => (at === undefined ? Infinity : t - at)
-	const thrown = since(beat?.spitAt)
-	const hurt = since(beat?.crackAt)
-	return {
-		thrown: thrown < 0 || thrown > 1 ? 0 : 1 - ease(thrown, 0.2, 0.3),
-		hurt: hurt < 0 || hurt > 1 ? 0 : ease(hurt, 0, 0.07) * (1 - ease(hurt, 0.42, 0.2)),
-	}
+	return { ...pose, hands }
 }

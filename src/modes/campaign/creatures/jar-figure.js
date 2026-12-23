@@ -3,7 +3,6 @@ import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
 import { precisionZones } from '../sim.js'
 import T from '../tune.js'
 import { jarFace } from './jar-face.js'
-import { tinajaFigure } from './tinaja-figure.js'
 import { tipOver } from './tip-over.js'
 
 // A jar you can read from the floor: a faceted clay belly in three staves, a rolled lip, a dark mouth,
@@ -272,7 +271,6 @@ function layDown(stave, body, k, push) {
 }
 
 export function jarFigure(id) {
-	if (id === 'tinaja') return tinajaFigure()
 	const root = new THREE.Group()
 	// Whoever holds the figure poses `root`. Her own acting happens inside it.
 	const pot = new THREE.Group()

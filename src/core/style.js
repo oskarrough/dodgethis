@@ -1,13 +1,13 @@
 // The game's palette by role — one definition per color; DOM-free, and applyCssVariables() mirrors the same numbers into CSS at boot so HTML chrome and WebGL world can't drift.
-// Tinaja's fur, the fur in shadow, the hide round her eyes, her bare front, and her hands.
-const coat = (tinajaHide, tinajaDeep, tinajaFace, tinajaBelly, tinajaPaw) => ({
-	tinajaHide,
-	tinajaDeep,
-	tinajaFace,
-	tinajaBelly,
-	tinajaPaw,
+// The six-armed creature's fur, the fur in shadow, the hide round her eyes, her bare front, and her hands.
+const coat = (sixArmsHide, sixArmsDeep, sixArmsFace, sixArmsBelly, sixArmsPaw) => ({
+	sixArmsHide,
+	sixArmsDeep,
+	sixArmsFace,
+	sixArmsBelly,
+	sixArmsPaw,
 })
-const tinajaCoats = {
+const sixArmsCoats = {
 	aubergine: coat(0x661a5c, 0x34103f, 0x661a5c, 0xf6e6ce, 0xe6c3b4),
 	ivory: coat(0xf0dfc0, 0xb08f74, 0x4a2b3c, 0xfff6e2, 0x8a5a58),
 	raspberry: coat(0xb02a5b, 0x6b1640, 0xb02a5b, 0xf6e6ce, 0xf0c4b8),
@@ -51,8 +51,8 @@ export const PALETTE = {
 	pufferAmber: 0xe8a70f,
 	enamelViolet: 0x9b8ca8, // Lasso's worn enamel, muted beneath the team-coloured weight
 	enamelDusk: 0x655883, // the guácharo's hide, a shade lighter than its night
-	...tinajaCoats.aubergine, // Tinaja's colours: name another of her coats to change them
-	tinajaBand: 0xd8433a, // the bands on the wrists of the two that ask for the ball
+	...sixArmsCoats.aubergine, // The six-armed creature's colours: name another of her coats to change them
+	sixArmsBand: 0xd8433a, // the bands on the wrists of the two that ask for the ball
 	eye: 0xfffdf4, // cream, but it shines in the dark (night.js)
 }
 

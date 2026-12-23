@@ -586,7 +586,7 @@ export function createLevelView(
 		terraShards.count = 0
 		sandShards.count = 0
 		for (const { burst, age } of shardBursts) {
-			if (age < 0 || specs?.[burst.jar]?.id === 'tinaja') continue // there is no clay in her
+			if (age < 0) continue
 			for (const shard of burst.shards) {
 				if (!shardPoseAt(shard, age, shardState)) continue
 				const target = shardState.material === 1 ? sandShards : terraShards
@@ -769,7 +769,7 @@ export function createLevelView(
 						1 + (height - 1) * held,
 						1 + (width - 1) * held,
 					)
-					jar.figure.crack(gone, blow?.push && turned(blow.push, jarYaw + spin), slice.t - brokeAt)
+					jar.figure.crack(gone, blow?.push && turned(blow.push, jarYaw + spin))
 					jar.holder.position.set(x, base + (y - base) * (1 - broke), jar.spec.z)
 					rockPot(
 						jar.rocker,
