@@ -320,7 +320,7 @@ export function createHud(
 			streak.style.setProperty('--closeness', 0.55 + 0.45 * closeness)
 			streak.classList.add('passing')
 		},
-		// You walked out of a fight: the mist you were nearing closes over and clears on the open World.
+		// You walked out of a fight: the circle shuts to black and opens on the World.
 		walkedOut() {
 			leaving.classList.add('walked-out')
 			leaving.addEventListener('animationend', () => leaving.classList.remove('walked-out'), {
@@ -344,7 +344,7 @@ export function createHud(
 			hideCross = false,
 			wayOut = 0,
 		}) {
-			set('wayOut', Math.round(wayOut * 50) / 50, (v) => (leaving.style.opacity = v))
+			set('wayOut', Math.round(wayOut * 50) / 50, (v) => leaving.style.setProperty('--way-out', v))
 			set('completed', completed, (text) => {
 				completion.textContent = text ?? ''
 				completion.hidden = !text

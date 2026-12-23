@@ -37,34 +37,34 @@
 		transform: translateX(calc(var(--side) * 48vw)) scaleX(var(--side));
 	}
 }
-/* The way out of a fight: mist gathers at the edges of the screen as you near it. */
+/* The way out of a fight: the picture closes to a circle, as an old film ends its scene. */
 .jars-leaving {
+	--open: calc(2 * hypot(50vw, 50vh)); /* the circle that just clears the corners */
 	position: absolute;
-	inset: 0;
-	opacity: 0;
-	transition: opacity 0.12s linear;
-	background: radial-gradient(
-		ellipse 72% 72% at 50% 50%,
-		#fff7e600 38%,
-		#fff7e6b3 74%,
-		#fff7e6 100%
-	);
+	top: 50%;
+	left: 50%;
+	width: calc(var(--open) * (1 - 0.62 * var(--way-out, 0)));
+	aspect-ratio: 1;
+	border-radius: 50%;
+	transform: translate(-50%, -50%);
+	box-shadow: 0 0 0 100vmax #15101a;
+	transition: width 0.12s linear;
 }
 .jars-leaving.walked-out {
-	animation: jars-walked-out 1.3s both;
+	animation: jars-walked-out 1.1s both;
 }
 @keyframes jars-walked-out {
 	0% {
-		opacity: 1;
-		box-shadow: inset 0 0 0 100vmax #fff7e600;
+		width: calc(var(--open) * 0.38);
+		animation-timing-function: ease-in;
 	}
-	16% {
-		opacity: 1;
-		box-shadow: inset 0 0 0 100vmax #fff7e699;
+	24%,
+	38% {
+		width: 0;
+		animation-timing-function: ease-in-out;
 	}
 	100% {
-		opacity: 0;
-		box-shadow: inset 0 0 0 100vmax #fff7e600;
+		width: var(--open);
 	}
 }
 .jars-impact,
