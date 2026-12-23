@@ -174,9 +174,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const trial = !level && id && (kept(trialSlot) ?? trials.get(id))
 			const slot = trial ? trialSlot : 'playground'
 			loadLevel(options.draft ?? (level ? undefined : trial || kept(slot)))
-			// The World's fingers come along to the fight. The king's trial brings its own.
-			const touch =
-				island?.touch ?? (activeLevel.encounter.king ? createTouchControls(canvas, run) : undefined)
+			// The World's fingers come along to the fight. A level opened by its own link brings its own.
+			const touch = island?.touch ?? createTouchControls(canvas, run)
 			let encounter, camera
 			let closeEditor = null
 			let portal = null
@@ -602,7 +601,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				if (closeEditor || (active && !retry)) return
 				if (
 					mouse &&
-					!touch?.using &&
+					!touch.using &&
 					!flying &&
 					!locked() &&
 					(retry || phase !== 'replay' || sim.over !== 'lost')
@@ -621,7 +620,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			}
 			const onDown = (e) => {
 				retryPress = null
-				if (closeEditor || touch?.answered()) return
+				if (closeEditor || touch.answered()) return
 				if (inspecting) {
 					if (island && sim.over === 'lost' && e.button === 0)
 						retryPress = { x: e.clientX, y: e.clientY }
@@ -663,8 +662,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				if (!active || !locked() || !inControl()) return
 				look(e.movementX * T.look, e.movementY * T.look)
 			}
-			touch?.own(run.signal, {
-				live: () => active && phase === 'play' && !flying && !closeEditor,
+			touch.own(run.signal, {
+				live: () => active && inControl() && !flying && !closeEditor,
 				look,
 				act: clickAction,
 				beckon: beckonPress,
@@ -781,7 +780,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					if (e.button !== 0 || !retryPress) return
 					retryPress = null
 					if (!inspecting || closeEditor || e.target !== canvas) return
-					if (!touch?.using) canvas.requestPointerLock?.()?.catch?.(() => {})
+					if (!touch.using) canvas.requestPointerLock?.()?.catch?.(() => {})
 					retryFromScene()
 				},
 				{ signal: run.signal },
@@ -942,7 +941,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				}
 				const pressed = (action) => intent.pressed.some((p) => p.action === action)
 				const input = {
-					move: flying ? { x: 0, z: 0 } : (touch?.move ?? intent.move),
+					move: flying ? { x: 0, z: 0 } : (touch.move ?? intent.move),
 					jump: !flying && pressed('jump'),
 					dash: !flying && pressed('dash'),
 					yaw,
@@ -964,7 +963,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				let target = moving || burst > 0 || (sim.king && swept(sim.king)) ? 1 : look
 				// Only the press that launched this jump can slow its crest.
 				const p = body.player
-				const jumpHeld = app.input.keyHeld('Space') || !!touch?.held('jump')
+				const jumpHeld = app.input.keyHeld('Space') || !!touch.held('jump')
 				holdingJump = jumpHeld && (input.jump ? p.grounded : holdingJump)
 				const dash = p.dash > 0 || (input.dash && p.dashCooldown <= 0)
 				const hanging = holdingJump && p.jumping && !dash && burst === 0
@@ -1237,7 +1236,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 							: frame.catchable != null
 								? 'catch'
 								: 'idle'
-				touch?.frame(aim)
+				touch.frame(aim)
 				hud.update({
 					completed: winning ? `${victory} · ${sim.endedAt.toFixed(1)} s` : null,
 					cameraDragging: rig.dragging,
