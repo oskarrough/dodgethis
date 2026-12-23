@@ -605,6 +605,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			// click on the scene still means another go. The press must begin here: the one that skipped
 			// the replay came before the lens was free.
 			let retryPress = null
+			function retryFromScene() {
+				active = true
+				retryRound()
+			}
 			const onDown = (e) => {
 				retryPress = null
 				if (closeEditor || touch?.answered()) return
@@ -656,6 +660,11 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				beckon: beckonPress,
 				release,
 				retry: retryRound,
+				tap() {
+					if (closeEditor) return null
+					if (inspecting || phase === 'done') return sim.over === 'lost' ? retryFromScene : null
+					return active && phase === 'replay' ? skipReplay : null
+				},
 				pause,
 			})
 			function turnBy(angle) {
@@ -762,8 +771,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					retryPress = null
 					if (!inspecting || closeEditor || e.target !== canvas) return
 					if (!touch?.using) canvas.requestPointerLock?.()?.catch?.(() => {})
-					active = true
-					retryRound()
+					retryFromScene()
 				},
 				{ signal: run.signal },
 			)

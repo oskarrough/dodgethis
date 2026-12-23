@@ -17,6 +17,10 @@ const buttons = {
 	retry: ['Retry', icon('M24 11A10 10 0 1 0 26 18M25 5V12H18')],
 }
 
+// A tap on the scene is over within this many milliseconds and wanders less than this many pixels,
+// which is where the replay camera starts to turn.
+const TAP = { time: 500, wander: 5 }
+
 export function createTouchControls(canvas, run) {
 	const { signal } = run
 	const layer = document.createElement('div')
@@ -41,9 +45,13 @@ export function createTouchControls(canvas, run) {
 	let owner = null
 	let using = false // the last hand on the game was a finger
 	let shown = false
-	let played = false // the newest touch belongs to play, not to a card or the replay
+	let played = false // the newest touch is ours to answer, not a card's or the replay's
 	let move = null
 	const pointers = new Map() // id → { role, x, y, steering } and the stick's floating centre
+
+	// Every finger that came down while a tap could skip or retry: id → { x, y, at, still, action }.
+	// One still down from play is not among them, so it neither taps nor spoils another's tap.
+	const taps = new Map()
 
 	const live = () => !!owner?.live()
 	const held = (role) => [...pointers.values()].some((p) => p.role === role)
@@ -65,12 +73,14 @@ export function createTouchControls(canvas, run) {
 	function cancel() {
 		if (held('beckon')) owner?.release()
 		pointers.clear()
+		taps.clear()
 		restStick()
 		for (const node of Object.values(nodes)) delete node.dataset.held
 	}
 
 	function putAway() {
 		using = false
+		taps.clear()
 		if (!shown) return
 		cancel()
 		show(false)
@@ -142,6 +152,45 @@ export function createTouchControls(canvas, run) {
 		if (x > box.left && x < box.right && y > box.top && y < box.bottom) owner.retry?.()
 	}
 
+	const spoilTaps = () => {
+		for (const tap of taps.values()) tap.action = null
+	}
+
+	// The browser's own click misses a second finger and can follow a short drag, so read the finger.
+	function startTap(e) {
+		if (e.isPrimary) taps.clear() // no other finger is down
+		const action = owner?.tap?.()
+		if (!action) return
+		const scene = e.target === canvas
+		if (scene) played = true
+		else spoilTaps() // a hand on the timeline or a button is not asking for another go
+		// A finger resting on the scene leaves room for a tap; one that has dragged does not.
+		const free = scene && [...taps.values()].every((tap) => tap.still)
+		const { pointerId: id, clientX: x, clientY: y, timeStamp: at } = e
+		taps.set(id, { x, y, at, still: scene, action: free ? action : null })
+	}
+
+	// One finger on the move makes a drag or a pinch of all that are down.
+	function wander(e) {
+		const tap = taps.get(e.pointerId)
+		if (!tap || Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < TAP.wander) return
+		tap.still = false
+		spoilTaps()
+	}
+
+	function endTap(e) {
+		const tap = taps.get(e.pointerId)
+		if (!tap) return
+		wander(e)
+		taps.delete(e.pointerId)
+		if (e.type !== 'pointerup') return spoilTaps()
+		const { action, at } = tap
+		// A tap meant to skip a replay that has since ended must not retry instead.
+		if (!action || e.timeStamp - at > TAP.time || owner?.tap?.() !== action) return
+		spoilTaps()
+		action()
+	}
+
 	const early = { capture: true, signal }
 	window.addEventListener(
 		'pointerdown',
@@ -150,6 +199,7 @@ export function createTouchControls(canvas, run) {
 			if (e.pointerType !== 'touch') return
 			using = true
 			played = false
+			startTap(e)
 		},
 		early,
 	)
@@ -158,12 +208,22 @@ export function createTouchControls(canvas, run) {
 		(e) => {
 			// A layout change can report a mouse that never moved.
 			if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) putAway()
-			else drag(e)
+			else {
+				wander(e)
+				drag(e)
+			}
 		},
 		early,
 	)
-	window.addEventListener('pointerup', lift, early)
-	window.addEventListener('pointercancel', lift, early)
+	for (const type of ['pointerup', 'pointercancel'])
+		window.addEventListener(
+			type,
+			(e) => {
+				endTap(e)
+				lift(e)
+			},
+			early,
+		)
 	window.addEventListener('keydown', putAway, early)
 	window.addEventListener('blur', cancel, { signal })
 	// Some phones put the page away without a blur.
@@ -194,7 +254,7 @@ export function createTouchControls(canvas, run) {
 		},
 		{ signal },
 	)
-	// No mouse events, magnifier or long-press menu may follow a touch that was play.
+	// No mouse events, magnifier or long-press menu may follow a touch we answer.
 	const plain = (e) => {
 		if (played && e.cancelable) e.preventDefault()
 	}
@@ -215,7 +275,8 @@ export function createTouchControls(canvas, run) {
 	)
 
 	return {
-		// `next`: live(), look(dx, dy) in radians, act(), beckon(), release(), pause() and, in a fight, retry().
+		// `next`: live(), look(dx, dy) in radians, act(), beckon(), release(), pause() and, in a fight, retry()
+		// and tap(), which returns what a tap on the scene would do now, if anything.
 		own(scope, next) {
 			owner = next
 			nodes.retry.hidden = !next.retry
@@ -230,7 +291,7 @@ export function createTouchControls(canvas, run) {
 			return move
 		},
 		held,
-		// Phones follow a tap with mouse events of their own. Play has already answered those.
+		// Phones follow a tap with mouse events of their own. We have already answered those.
 		answered: () => using && (played || live()),
 		// Once a frame: a pause, a blow or the end of a round takes the controls away.
 		frame(aim) {
