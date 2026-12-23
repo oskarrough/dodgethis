@@ -30,6 +30,8 @@ The statue under the Aqueduct moves only while you are not looking. The first ti
 
 When something small stirs in the distance, and stirs again, give the player a way to make it happen now. A child who has seen a wonder once will stand and wait for it a second time, but not a third. Put a ball in the right place, or a step on the right stone, and the wonder becomes theirs to show to somebody else.
 
+A thrown ball is the first thing a new player says to anybody. Whoever it reaches should answer, and answer in character: the first jar takes it for a Challenge, the resting Puffer is offended, the vain Heron throws it back. If a ball passes through a creature as though nobody were there, the player learns that nobody is.
+
 Let one discovery point to the next without a word or a marker: a lamp in a far window, a jar leaning towards the stairs, water a little higher than it was this morning. Some things should lead nowhere at all and be worth the walk.
 
 ## The character
