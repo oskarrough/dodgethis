@@ -25,6 +25,7 @@ import {
 } from '../modes/campaign/creatures/vain-heron.js'
 import { copycatFigure, standing } from '../modes/campaign/creatures/copycat-figure.js'
 import { adorePose, kerbPose } from '../modes/campaign/creatures/copycat-poses.js'
+import { bridge } from '../modes/campaign/creatures/copycat-mind.js'
 import { copycatScenes, playScene } from '../modes/campaign/creatures/copycat-scenes.js'
 import { studioSundial } from '../modes/campaign/creatures/sundial-botijo.js'
 import { studioWelcome } from '../modes/campaign/creatures/tinaja-welcome.js'
@@ -37,6 +38,8 @@ import { createReplaySalvia } from '../modes/campaign/replay/salvia.js'
 // an absolute time, so the scrubber can seek anywhere and the figure answers exactly.
 // `build(holder)` → { draw(t, action), dispose() }; every action is a short clip from 0 to `end`.
 // `facing` is the yaw a sitter looks along, when it is not +z.
+// `follow` is the room to frame about a sitter that runs, whose own `follow(t, action)` says where
+// it is and the way back to your eye.
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x))
 const lead = 0.3 // a beat of stillness before anything happens
@@ -580,41 +583,58 @@ function warden(id, name) {
 	}
 }
 
-// The Copycat's moments on a length of its own bridge. The pale post is you.
+// The Copycat's moments on its own bridge, seen close to from where your eyes would be.
 function copycatBridge() {
 	return {
 		id: 'copycat-bridge',
 		name: 'Copycat on its bridge',
 		group: 'campaign',
 		actions: copycatScenes.map(({ id, name, end }) => clip(id, name, end)),
-		frameActions: [clip('overshoot', '', 2.2)],
+		follow: new THREE.Vector3(1.5, 1.5, 1.5),
 		build(holder) {
 			const figure = copycatFigure()
 			const owned = []
-			const block = (w, h, d, role, y, z) => {
+			const block = (w, h, d, role, x, y, z) => {
 				const geometry = new THREE.BoxGeometry(w, h, d)
 				const material = makeStyleMaterial(role)
 				owned.push(geometry, material)
 				const mesh = new THREE.Mesh(geometry, material)
-				mesh.position.set(0, y, z)
+				mesh.position.set(x, y, z)
 				holder.add(mesh)
-				return mesh
 			}
-			block(9, 0.1, 3.2, 'sand', -0.05, 0)
-			for (const side of [-1, 1]) block(9, 0.44, 0.26, 'sand', 0.12, side * 1.73)
-			const you = block(0.24, 1.15, 0.24, 'yours', 0, 0)
+			// The bridge runs west, to -x, with a landing at either end. The joints show how fast it goes.
+			const { length } = bridge
+			block(length + 10, 0.1, 3.2, 'sand', -length / 2, -0.05, 0)
+			for (const side of [-1, 1]) block(length, 0.44, 0.26, 'sand', -length / 2, 0.12, side * 1.73)
+			for (let x = 0; x >= -length; x -= length / 10) block(0.05, 0.012, 3.2, 'hole', x, 0, 0)
 			holder.add(figure.root)
 			const played = {}
+			const sceneOf = (id) => (played[id] ??= playScene(copycatScenes.find((s) => s.id === id)))
+			const seen = { center: new THREE.Vector3(), yaw: 0, pitch: 0 }
 			return {
+				// Your eye, brought near. Half a second's worth of both of you, so that a start and a stop
+				// still show, and the view doesn't whip round as you pass each other.
+				follow(t, action) {
+					const scene = sceneOf(action)
+					seen.center.set(0, 0.5, 0)
+					let dx = 0,
+						dz = 0
+					for (let i = -4; i <= 4; i++) {
+						const { x, z, you } = scene.at(Math.max(0, t + i / 16))
+						seen.center.x += (x - bridge.x) / 9
+						seen.center.z += (z - bridge.z) / 9
+						dx += (you.x - x) / 9
+						dz += (you.z - z) / 9
+					}
+					seen.yaw = Math.atan2(dx, dz)
+					seen.pitch = Math.min(0.3, Math.atan2(0.55, Math.hypot(dx, dz)))
+					return seen
+				},
 				draw(t, action) {
-					const scene = (played[action] ??= playScene(copycatScenes.find((s) => s.id === action)))
-					const { x, y, z, yaw, pose, you: at } = scene.at(t)
-					const { middle } = scene
-					figure.root.position.set(x - middle.x, y - 0.9, z - middle.z)
+					const { x, y, z, yaw, pose } = sceneOf(action).at(t)
+					figure.root.position.set(x - bridge.x, y - bridge.y, z - bridge.z)
 					figure.root.rotation.y = yaw
 					figure.draw(pose)
-					you.position.set(at.x - middle.x, at.y - 0.9 + 0.575, at.z - middle.z)
-					you.visible = Math.abs(you.position.x) < 4.5
 				},
 				dispose() {
 					figure.dispose()

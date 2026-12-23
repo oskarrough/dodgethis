@@ -129,9 +129,7 @@ export function playScene({ from, before, end, go }) {
 		if (opens !== null && frames.length > opens + end / FRAME) break
 	}
 	const first = Math.max(0, (opens ?? 0) - floor(before / FRAME))
-	const middle = frames[opens ?? 0]
 	return {
-		middle: { x: middle.x, z: bridge.z },
 		at: (t) => frames[min(frames.length - 1, first + floor(t / FRAME + 1e-6))],
 	}
 }

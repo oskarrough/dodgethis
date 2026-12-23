@@ -267,15 +267,19 @@ function startStudio(app, run, back, params) {
 		view.zoom = clamp(view.zoom * k, 0.25, 3)
 	}
 	run.camera.frame(() => {
-		const c = Math.cos(view.pitch)
+		// A sitter that runs about is followed, from wherever its clip has you standing.
+		const seen = subject?.follow && sitter?.follow(now, action.id)
+		const yaw = view.yaw + (seen?.yaw ?? 0)
+		const pitch = clamp(view.pitch + (seen?.pitch ?? 0), -0.15, 1.4)
+		const c = Math.cos(pitch)
 		const distance = home.distance * view.zoom
-		eye.set(Math.sin(view.yaw) * c, Math.sin(view.pitch), Math.cos(view.yaw) * c)
+		eye.set(Math.sin(yaw) * c, Math.sin(pitch), Math.cos(yaw) * c)
 		// Slide the look point so the sitter lands in the middle of the free area.
-		right.set(Math.cos(view.yaw), 0, -Math.sin(view.yaw))
+		right.set(Math.cos(yaw), 0, -Math.sin(yaw))
 		up.crossVectors(eye, right)
 		const perHeight = 2 * distance * tanHalf
 		target
-			.copy(fit.center)
+			.copy(seen?.center ?? fit.center)
 			.addScaledVector(right, -shift.x * perHeight)
 			.addScaledVector(up, shift.y * perHeight)
 		eye.multiplyScalar(distance).add(target)
@@ -297,12 +301,19 @@ function startStudio(app, run, back, params) {
 		shadow.scale.setScalar(footprint * 0.75)
 		home.yaw = (subject.facing ?? 0) + 0.55
 		home.pitch = 0.22
+		plinth.visible = shadow.visible = !subject.follow
+		if (subject.follow) home.yaw = home.pitch = 0
 	}
 	// Fit the sitter once, so the caption and marks hold still while you scrub
 	// or switch movements.
 	function fitSubject() {
 		const pose = new THREE.Box3()
 		fit.box.makeEmpty()
+		if (subject.follow) {
+			// Room for the sitter alone. The camera brings its own middle.
+			fit.box.setFromCenterAndSize(fit.center.set(0, 0, 0), subject.follow)
+			return layout()
+		}
 		for (const clip of subject.frameActions ?? subject.actions) {
 			for (let t = 0; t <= clip.end + 1e-6; t += 0.1) {
 				sitter.draw(t, clip.id)
