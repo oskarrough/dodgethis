@@ -1,3 +1,7 @@
+// Whatever lies beyond this depth is drawn on paper, not seen through a lens, and stays sharp. At 2
+// nothing is.
+export const paperDepth = { value: 2 }
+
 // Optional functions for the final blit: defocus in linear light, print on the display curve.
 export const lensShader = /* glsl */ `
 uniform highp sampler2D tOpaqueDepth;
@@ -5,6 +9,7 @@ uniform highp sampler2D tSceneDepth;
 uniform float uNear;
 uniform float uFar;
 uniform float uFocus;
+uniform float uPaper;
 uniform vec4 uFilm; // blur, grain, scratches, warmth
 
 float grainAt(vec2 p) {
@@ -15,6 +20,7 @@ float grainAt(vec2 p) {
 
 float disc(ivec2 p) {
 	float z = texelFetch(tSceneDepth, p, 0).r;
+	if (z > uPaper) return 0.0;
 	float opaque = texelFetch(tOpaqueDepth, p, 0).r;
 	// Keep the inked cast sharp at any range. Only the sky and forward-painted scenery
 	// in front of the copied opaque depth are candidates for defocus.

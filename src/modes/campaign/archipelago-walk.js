@@ -378,7 +378,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// ?voyage puts you aboard at Water with the ferry ready to sail home, and ?voyage=2.55 holds the crossing
 	// at that second. &look=0,1.1 is the yaw and pitch you face with.
 	// &friends=5,6,10 are the levels you have won, in order, in any preview, and &inked dips the ball in your hand.
-	// &night has the sun go down as you arrive.
+	// &night has the sun go down as you arrive; &night=4 stops it at the fourth mark, at dusk.
 	// Nothing of it is saved.
 	const aboard = params.has('voyage')
 	const held = Number(params.get('voyage')) || 0
@@ -899,7 +899,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			}
 		}
 		const url = new URL(location.pathname, location.origin)
-		for (const key of ['mode', 'world', 'trial', 'lens', 'biome'])
+		for (const key of ['mode', 'world', 'trial', 'lens', 'biome', 'sky'])
 			if (params.has(key)) url.searchParams.set(key, params.get(key))
 		url.searchParams.set(
 			'at',
@@ -2175,7 +2175,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (friend) cleared.add(friend.island.name)
 		}
 	if (preview && params.has('inked')) view.inkBall?.soak()
-	if (preview && params.has('night')) for (let i = 0; i < 6; i++) slowSun.push()
+	const marks = params.has('night') ? Number(params.get('night')) || 6 : 0
+	if (preview) for (let i = 0; i < marks; i++) slowSun.push()
 	const [ahead, above] = (params.get('look') ?? '-1.57,0.15').split(',').map(Number)
 	settle(aboard ? { ...waterBerth, yaw: ahead, pitch: above } : (memory?.at ?? spawn))
 	if (held && ferry.depart(sim.player)) ferry.step(held, sim.player)

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { PALETTE } from './style.js'
-import { lensShader } from './lens.js'
+import { lensShader, paperDepth } from './lens.js'
 import { createStylePresets } from './style-presets.js'
 
 // Opaque shade/role/normal/depth → ink, highlights and halftone → layer-1 effects against copied depth; creators own materials.
@@ -474,6 +474,7 @@ export function createStylePass(canvas) {
 			uNear: post.uniforms.uNear,
 			uFar: post.uniforms.uFar,
 			uFocus: { value: 0 },
+			uPaper: paperDepth,
 			uFilm: { value: new THREE.Vector4() },
 		},
 		vertexShader: postVert,
