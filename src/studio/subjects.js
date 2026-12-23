@@ -21,6 +21,7 @@ import {
 	heronSpot,
 	studioExit,
 	studioFling,
+	studioPreen,
 	studioVisits,
 } from '../modes/campaign/creatures/vain-heron.js'
 import { copycatFigure, standing } from '../modes/campaign/creatures/copycat-figure.js'
@@ -361,6 +362,7 @@ function heronBasin() {
 			const at = action === 'fling' ? studioFling.draw(bird, t) : null
 			if (action === 'admire') bird.draw(t, studioVisits.onlooker(t))
 			if (action === 'leave') studioExit.draw(bird, t)
+			if (action === 'preen') studioPreen.draw(bird, t)
 			wall.visible = action === 'leave'
 			ball.visible = !!at
 			if (at) ball.position.copy(at)
@@ -397,6 +399,7 @@ function heron() {
 			clip('admire', 'Admire', studioVisits.end, studioVisits.markers),
 			clip('fling', 'Fling', studioFling.end, studioFling.markers),
 			clip('leave', 'Leave', studioExit.end, studioExit.markers),
+			clip('preen', 'Preen', studioPreen.end, studioPreen.markers),
 		],
 		build(holder) {
 			const figure = heronFigure(0)
@@ -405,7 +408,7 @@ function heron() {
 			let basin
 			return {
 				draw(t, action) {
-					const wading = action === 'admire' || action === 'fling' || action === 'leave'
+					const wading = ['admire', 'fling', 'leave', 'preen'].includes(action)
 					figure.root.visible = !wading
 					if (wading) {
 						basin ??= heronBasin()
