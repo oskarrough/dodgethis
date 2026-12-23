@@ -3,11 +3,22 @@
 // git worktree (other edits in the checkout cannot colour the result), and pushes without force: the
 // server refuses anything but a step forward. It stops if other work sits under or on your changes.
 // With no change named it lands @-, if that is the only one waiting.
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { spawn } from 'node:child_process'
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-const root = join(import.meta.dir, '..')
+const root = process.env.LAND_ROOT ?? join(import.meta.dir, '..')
+// On disk: a landing installs a whole node_modules, and /tmp is memory with a small quota.
+const scratches = join(homedir(), '.cache/dodgethis-land')
 
 function sh(command, { cwd = root, quiet = true, ok = false, timeout = 100_000 } = {}) {
 	const p = Bun.spawnSync(command, {
@@ -26,6 +37,15 @@ const log = (revset, template = 'commit_id ++ "\\n"') =>
 	sh(['jj', 'log', '-r', revset, '--reversed', '--no-graph', '-T', template])
 		.split('\n')
 		.filter(Boolean)
+// All checkouts share one repo, and two fetches at the same moment can't both write its refs.
+function fetch() {
+	for (let attempt = 1; attempt < 5; attempt++) {
+		if (sh(['jj', 'git', 'fetch'], { ok: true })) return
+		Bun.sleepSync(attempt * 500 + Math.random() * 1000)
+	}
+	sh(['jj', 'git', 'fetch'])
+}
+
 const title = 'change_id.short(8) ++ " " ++ description.first_line() ++ "\\n"'
 const union = (ids) => ids.join('|')
 
@@ -87,58 +107,112 @@ const remoteHead = () => sh(['git', 'ls-remote', 'origin', 'refs/heads/main']).s
 
 function land(args) {
 	const dry = args.includes('--dry-run')
-	sh(['jj', 'git', 'fetch'])
+	fetch()
 	const ids = chosen(args.filter((a) => a !== '--dry-run'))
 	const set = union(ids)
-	const scratch = mkdtempSync(join(tmpdir(), 'dodgethis-land-'))
-	const tree = join(scratch, 'tree')
-	try {
-		sh(['git', 'worktree', 'add', '--quiet', '--detach', tree, 'origin/main'])
-		for (let attempt = 1; attempt <= 3; attempt++) {
-			sh(['jj', 'git', 'fetch'])
-			alone(ids)
-			const [head] = log('main@origin')
-			const under = rebase(ids)
-			const [tip] = log(`heads(${set})`)
-			sh(['git', 'checkout', '--quiet', '--detach', tip], { cwd: tree })
-			sh(['bun', 'install', '--frozen-lockfile', '--silent'], { cwd: tree })
-			for (const step of ['check', 'test']) sh(['bun', 'run', step], { cwd: tree, quiet: false })
-			const list = log(set, title).join('\n')
-			if (dry) {
-				sh(['jj', 'rebase', '-s', `roots(${set})`, '-d', under])
-				console.log(`Would land on ${head.slice(0, 8)}:\n${list}`)
-				return
-			}
-			if (log(`heads(${set})`)[0] !== tip)
-				throw new Error('Your changes were edited while testing; nothing landed. Run it again.')
-			const push = ['git', 'push', '--no-verify', 'origin', `${tip}:refs/heads/main`]
-			const pushed = Bun.spawnSync(push, { cwd: tree, timeout: 60_000 })
-			if (pushed.exitCode !== 0) {
-				if (remoteHead() === head)
-					throw new Error(
-						`The push was refused; nothing landed.\n${pushed.stderr.toString().trim()}`,
-					)
-				console.log('main moved while testing; going again on the new head')
-				continue
-			}
-			sh(['jj', 'git', 'fetch'])
-			if (!log(`${tip} & ::main@origin`).length)
-				throw new Error(`Pushed ${tip.slice(0, 8)} but main@origin does not contain it!`)
-			// An empty @ elsewhere moves up to the landed result.
-			if (!log(`${tip}::@`).length && log('@ & empty() & description(exact:"")').length)
-				sh(['jj', 'new', 'main@origin'])
-			console.log(`Landed ${tip.slice(0, 8)} on main:\n${list}`)
+	const tree = join(process.env.LAND_SCRATCH, `tree-${process.pid}`)
+	sh(['git', 'worktree', 'add', '--quiet', '--detach', tree, 'origin/main'])
+	for (let attempt = 1; attempt <= 3; attempt++) {
+		fetch()
+		alone(ids)
+		const [head] = log('main@origin')
+		const under = rebase(ids)
+		const [tip] = log(`heads(${set})`)
+		sh(['git', 'checkout', '--quiet', '--detach', tip], { cwd: tree })
+		sh(['bun', 'install', '--frozen-lockfile', '--silent'], { cwd: tree })
+		for (const step of ['check', 'test']) sh(['bun', 'run', step], { cwd: tree, quiet: false })
+		const list = log(set, title).join('\n')
+		if (dry) {
+			sh(['jj', 'rebase', '-s', `roots(${set})`, '-d', under])
+			console.log(`Would land on ${head.slice(0, 8)}:\n${list}`)
 			return
 		}
-		throw new Error('main moved three times while testing; nothing landed. Run it again.')
+		if (log(`heads(${set})`)[0] !== tip)
+			throw new Error('Your changes were edited while testing; nothing landed. Run it again.')
+		const push = ['git', 'push', '--no-verify', 'origin', `${tip}:refs/heads/main`]
+		const pushed = Bun.spawnSync(push, { cwd: tree, timeout: 60_000 })
+		if (pushed.exitCode !== 0) {
+			// Somebody else's push can be in flight before main has moved: that is a race too.
+			const why = pushed.stderr.toString().trim()
+			if (remoteHead() === head && !/non-fast-forward|fetch first|cannot lock ref/.test(why))
+				throw new Error(`The push was refused; nothing landed.\n${why}`)
+			console.log('main moved while testing; going again on the new head')
+			continue
+		}
+		fetch()
+		if (!log(`${tip} & ::main@origin`).length)
+			throw new Error(`Pushed ${tip.slice(0, 8)} but main@origin does not contain it!`)
+		// An empty @ elsewhere moves up to the landed result.
+		if (!log(`${tip}::@`).length && log('@ & empty() & description(exact:"")').length)
+			sh(['jj', 'new', 'main@origin'])
+		console.log(`Landed ${tip.slice(0, 8)} on main:\n${list}`)
+		return
+	}
+	throw new Error('main moved three times while testing; nothing landed. Run it again.')
+}
+
+const alive = (pid) => {
+	try {
+		process.kill(pid, 0)
+		return true
+	} catch {
+		return false
+	}
+}
+
+function discard(scratch) {
+	for (const name of readdirSync(scratch))
+		if (name.startsWith('tree-'))
+			sh(['git', 'worktree', 'remove', '--force', join(scratch, name)], { ok: true })
+	rmSync(scratch, { recursive: true, force: true })
+}
+
+// A checkout that is behind has an old copy of this script, with old bugs, so main's copy does the
+// work, unless the changes here are to the script itself. The copy is told it is the worker
+// (LAND_SCRATCH) and so cannot hand over again.
+function script(scratch) {
+	fetch()
+	const latest = sh(['jj', 'file', 'show', '-r', 'main@origin', 'root:scripts/land.js'])
+	if (!latest.includes('LAND_SCRATCH') || latest === readFileSync(import.meta.path, 'utf8').trim())
+		return import.meta.path
+	if (log('(main@origin..@) & files("root:scripts/land.js")').length) return import.meta.path
+	console.log('This checkout has an old land; running the one on main.')
+	const copy = join(scratch, 'land.js')
+	writeFileSync(copy, `${latest}\n`)
+	return copy
+}
+
+// The work happens in a child, so this process stays free to stop it and clear up after it.
+async function supervise(args) {
+	mkdirSync(scratches, { recursive: true })
+	for (const name of readdirSync(scratches)) {
+		// Left by a landing that was killed outright.
+		const pid = Number(name.split('-')[0])
+		if (pid && !alive(pid) && existsSync(join(scratches, name))) discard(join(scratches, name))
+	}
+	const scratch = mkdtempSync(join(scratches, `${process.pid}-`))
+	try {
+		const child = spawn(process.execPath, [script(scratch), ...args], {
+			env: { ...process.env, LAND_ROOT: root, LAND_SCRATCH: scratch },
+			stdio: 'inherit',
+			detached: true,
+		})
+		for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
+			process.on(signal, () => {
+				try {
+					process.kill(-child.pid, 'SIGTERM')
+				} catch {}
+			})
+		return await new Promise((done) => child.on('exit', (code) => done(code ?? 1)))
 	} finally {
-		sh(['git', 'worktree', 'remove', '--force', tree], { ok: true })
-		rmSync(scratch, { recursive: true, force: true })
+		discard(scratch)
 	}
 }
 
 try {
-	land(Bun.argv.slice(2))
+	const args = Bun.argv.slice(2)
+	if (process.env.LAND_SCRATCH) land(args)
+	else process.exit(await supervise(args))
 } catch (error) {
 	console.error(`land: ${error.message}`)
 	process.exit(1)
