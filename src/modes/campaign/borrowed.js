@@ -3,8 +3,8 @@
 // too. She can't be broken here: a ball thrown at her is a ball swallowed.
 //
 // Which throw is coming you can read from where she stands. She has two posts: out in the open she throws
-// flat, and behind her own low wall she has to lob. One bell can only be seen from the first, and another
-// lies behind a wall that only a lob clears, so each has its moment.
+// flat, and behind her own low wall she lobs. The side bell can only be rung from the first. The one behind
+// the wall is far easier with a lob, though a flat throw will do it if you stand close to the bell.
 //
 // With the last bell she sees what she has been doing. She throws no more, nothing already in the air can
 // hurt you, and you walk out past her. `encounter.borrowed.z` is the line beyond the gates that wins it.
