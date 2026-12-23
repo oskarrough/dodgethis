@@ -573,6 +573,13 @@ export function nearestIsland(archipelago, at) {
 	return nearest
 }
 
+// Whether the player is standing where a sleeping portal is earned.
+export const earns = ({ earned }, p) =>
+	p.grounded &&
+	Math.abs(p.y - earned.y) < 0.1 &&
+	Math.abs(p.x - earned.x) <= earned.halfX &&
+	Math.abs(p.z - earned.z) <= earned.halfZ
+
 export function buildArchipelago() {
 	const collision = clayWorld()
 	const islands = []
@@ -1003,9 +1010,12 @@ export function buildArchipelago() {
 	// 1) Heltborg's summit roof arch ↔ L2 Aqueduct north overlook (closes the grand loop)
 	// 2) L7 Orchard east garden ↔ L9 High Bastion north gallery (cross-bay elevation leap)
 	// 3) The statue room's porch, behind its door ↔ the forecourt at Heltborg's foot
+	// One with `earned` sleeps until you first stand in its box, then stays open for good. The roof's box
+	// starts where you turn off the stair's landing, with the arch ahead of you.
 	const portals = [
 		{
 			name: 'summit-loop',
+			earned: { flag: 'roofPortal', x: -7.875, y: 21.6, z: 2.5, halfX: 3.625, halfZ: 3 },
 			a: { at: { x: -7.625, y: 21.6, z: -0.6 }, yaw: 0, label: 'Aqueduct' },
 			b: { at: { x: -6.8, y: 0.9, z: 71.4 }, yaw: 0, label: 'Heltborg Roof' },
 		},

@@ -46,9 +46,13 @@ export function worldMemory() {
 	}
 	const { x, y, z, yaw, pitch } = world?.at ?? {}
 	const valid = [x, y, z, yaw, pitch].every(Number.isFinite) && Math.abs(pitch) <= Math.PI / 2
+	const cleared = new Set(Array.isArray(world?.cleared) ? world.cleared : [])
+	// Saves from before portals were earned have used them freely, so they keep both.
+	const played = valid || cleared.size > 0
+	const earned = (flag) => (typeof flag === 'boolean' ? flag : played)
 	return {
 		at: valid ? { x, y, z, yaw: yaw % (Math.PI * 2), pitch } : null,
-		cleared: new Set(Array.isArray(world?.cleared) ? world.cleared : []),
+		cleared,
 		bell: world?.bell === true,
 		// The Water shortcut's lever, as the player last left it.
 		water: world?.water === true,
@@ -56,6 +60,9 @@ export function worldMemory() {
 		glass: world?.glass === true,
 		// Potter's Yard's kiln, once its bricks are down.
 		kiln: world?.kiln === true,
+		// The two portals that sleep until you have walked there.
+		roofPortal: earned(world?.roofPortal),
+		porchPortal: earned(world?.porchPortal),
 		softClay: world?.softClay, // the pot checks these points against its own profile
 	}
 }
@@ -68,8 +75,19 @@ export function rememberWorld(
 	glass = false,
 	kiln = false,
 	softClay,
+	{ roofPortal = false, porchPortal = false } = {},
 ) {
-	world = { at, cleared: [...cleared], bell, water, glass, kiln, softClay }
+	world = {
+		at,
+		cleared: [...cleared],
+		bell,
+		water,
+		glass,
+		kiln,
+		softClay,
+		roofPortal,
+		porchPortal,
+	}
 	try {
 		localStorage.setItem(worldKey, JSON.stringify(world))
 	} catch {

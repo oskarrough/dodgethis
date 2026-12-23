@@ -3,7 +3,7 @@ import { fontFamily, watchFont } from '../../core/fonts.js'
 import { createPortal } from '../../core/portal.js'
 import { FORWARD_LAYER } from '../../core/stylepass.js'
 import { createCamera } from './camera.js'
-import { buildArchipelago, nearestIsland, placeName } from './courts/archipelago.js'
+import { buildArchipelago, earns, nearestIsland, placeName } from './courts/archipelago.js'
 import { buildApproachCourt } from './courts/architecture.js'
 import { createArchipelagoView } from './courts/archipelago-view.js'
 import { createAqueductCurrent } from './courts/aqueduct-current.js'
@@ -94,7 +94,7 @@ function portalLabel(text) {
 	return label
 }
 
-function createArchipelagoPortals(app, scene, view, pairs, palette) {
+function createArchipelagoPortals(app, scene, view, pairs, palette, earned) {
 	const mouths = []
 	const eye = new THREE.Vector3()
 	const farForward = new THREE.Vector3()
@@ -115,7 +115,7 @@ function createArchipelagoPortals(app, scene, view, pairs, palette) {
 		}
 	}
 
-	function addMouth(near, far, powered) {
+	function addMouth(near, far, powered, awake) {
 		const centre = new THREE.Vector3(near.at.x, near.at.y + PORTAL_RADIUS, near.at.z)
 		const normal = new THREE.Vector3(Math.sin(near.yaw), 0, Math.cos(near.yaw))
 		const exitCentre = new THREE.Vector3(far.at.x, far.at.y + PORTAL_RADIUS, far.at.z)
@@ -134,10 +134,12 @@ function createArchipelagoPortals(app, scene, view, pairs, palette) {
 		const label = near.label && portalLabel(near.label)
 		if (label) portal.object.add(label)
 		scene.add(portal.object)
-		if (!powered || powered()) portal.open()
+		portal.asleep = !!awake
+		if ((powered ?? awake)?.() ?? true) portal.open()
 		mouths.push({
 			portal,
 			powered,
+			awake,
 			label,
 			centre,
 			normal,
@@ -150,8 +152,9 @@ function createArchipelagoPortals(app, scene, view, pairs, palette) {
 	}
 
 	for (const pair of pairs) {
-		addMouth(pair.a, pair.b)
-		addMouth(pair.b, pair.a)
+		const awake = pair.earned && (() => earned[pair.earned.flag])
+		addMouth(pair.a, pair.b, null, awake)
+		addMouth(pair.b, pair.a, null, awake)
 	}
 	const fixed = mouths.length
 
@@ -248,7 +251,7 @@ function createArchipelagoPortals(app, scene, view, pairs, palette) {
 				if (m.powered) {
 					if (m.powered()) m.portal.open()
 					else m.portal.collapse()
-				}
+				} else if (m.awake?.()) m.portal.open()
 				const dist = m.centre.distanceTo(eye)
 				const planeDist = m.plane.distanceToPoint(eye)
 				if (
@@ -268,9 +271,11 @@ function createArchipelagoPortals(app, scene, view, pairs, palette) {
 					faceExit(m, approaching)
 				}
 				m.portal.update(dt, camera, { far: dist < 70 })
-				if (m.label)
+				if (m.label) {
+					m.label.visible = m.portal.openness > 0
 					m.label.material.opacity =
 						m.portal.openness * THREE.MathUtils.clamp(1 - (dist - 16) / 26, 0, 1)
+				}
 				if (m.portal.covers(camera, camera.near * 2)) {
 					m.portal.object.position.addScaledVector(m.normal, m.front ? -camera.near : camera.near)
 				}
@@ -356,6 +361,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let glassLatched = memory?.glass ?? false // the East Glass bell stands rung
 	let kilnOpen = memory?.kiln ?? false // Potter's Yard's bricked doorway is down
 	let waterOpen = memory?.water ?? false // the lever by the Water stair stands pulled
+	// The two portals you earn by walking there. A preview starts with both asleep and forgets them after.
+	const earned = {
+		roofPortal: memory?.roofPortal ?? false,
+		porchPortal: memory?.porchPortal ?? false,
+	}
 	const toLevels = () => location.assign('/studio/levels/')
 	const back = () => (fromStudio ? toLevels() : app.modes.start('home'))
 	const canvas = document.querySelector('.app')
@@ -443,7 +453,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const regionMusic = createRegionMusic((scene) => app.audio.setMusicScene(scene))
 	let regionClock = 0
 
-	const portals = createArchipelagoPortals(app, walk, view, archipelago.portals, palette)
+	const portals = createArchipelagoPortals(app, walk, view, archipelago.portals, palette, earned)
 	run.signal.addEventListener(
 		'abort',
 		() => {
@@ -782,6 +792,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			glassLatched,
 			kilnOpen,
 			pot?.memory(),
+			earned,
 		)
 	}
 
@@ -1290,6 +1301,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				if (p.z < aqueductOffset.z + 12 && kilnOpen && pot?.fire(aqueductOffset)) saveProgress()
 			}
 		}
+		for (const pair of archipelago.portals)
+			if (pair.earned && !earned[pair.earned.flag] && earns(pair, p)) {
+				earned[pair.earned.flag] = true
+				saveProgress()
+			}
 		if (p.y < fallY) settle(lastSafe)
 		if (sailing && !ferry.sailing) saveProgress()
 	}

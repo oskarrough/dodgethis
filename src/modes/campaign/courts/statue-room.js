@@ -4,8 +4,13 @@
 // you down to the forecourt at Heltborg's foot. Coming back through the portal, a plate on the porch
 // lets you in.
 //
+// The portal sleeps until you first step on the porch's plate. It must wake there and at once: the
+// statue can come to rest in the doorway behind you, and then the portal is the easy way out.
+//
 // Local coordinates on island-level-2, as in aqueduct-bell.js (deck top y = 0, north is -z). The
 // bell stair's house ends at x = 5.5; the ivory tower stands north of its west half (x < 2.85).
+
+import { plateHalf } from '../devices.js'
 
 const wallTop = 2.9
 const doorTop = 2
@@ -49,6 +54,14 @@ export function statueRoomDevices({ x, y, z }) {
 export function statuePortal({ x, y, z }) {
 	return {
 		name: 'statue-door',
+		earned: {
+			flag: 'porchPortal',
+			x: porchPlate.x + x,
+			y,
+			z: porchPlate.z + z,
+			halfX: plateHalf,
+			halfZ: plateHalf,
+		},
 		a: { at: { x: portal.x + x, y, z: portal.z + z }, yaw: 0, label: 'Forecourt' },
 		b: { at: { x: 4, y: 0, z: 43 }, yaw: Math.PI, label: 'Bell Stair' }, // kerb face at 43.72
 	}

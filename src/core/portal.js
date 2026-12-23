@@ -6,7 +6,8 @@ import { glows } from './stylepass.js'
 // drawing buffer, scissored to the tear's rect on screen, its near plane bent onto the exit
 // (Lengyel's oblique clip) so nothing in front of the exit shows through. The hole samples it in
 // screen space. The rim is glitter in alternating pink and cyan bands with thin white seams.
-// Closed, it draws and renders nothing. See reviews/2026-10-20-portal-test/ for a consumer.
+// Closed, it draws and renders nothing, or a few faint sparks while `asleep`.
+// See reviews/2026-10-20-portal-test/ for a consumer.
 
 const DEFAULTS = {
 	scene: null, // the far scene; may be the near scene itself
@@ -21,6 +22,8 @@ const DEFAULTS = {
 	sparks: 2000,
 	samples: 4,
 }
+
+const SLEEPERS = 26 // sparks left drifting where an `asleep` mouth will open
 
 // Walking through needs a hole this open; the test page's camera swap needs it too.
 const PASSABLE = 0.35
@@ -81,6 +84,7 @@ export function createPortal(renderer, options = {}) {
 		uFlare: { value: 0 },
 		uPop: { value: 0 },
 		uFill: { value: 0 },
+		uSleep: { value: 0 },
 		uR: { value: R },
 		uRes: { value: new THREE.Vector2(1, 1) },
 		uPx: { value: 1 },
@@ -194,6 +198,7 @@ export function createPortal(renderer, options = {}) {
 				${SHAPE}
 				uniform float uR;
 				uniform float uPx;
+				uniform float uSleep;
 				attribute vec4 aSeed; // angle, spread, phase, speed
 				attribute vec2 aKind; // seam, size
 				varying vec3 vColor;
@@ -203,7 +208,16 @@ export function createPortal(renderer, options = {}) {
 					float a = aSeed.x + life * 0.5 * (aSeed.y - 0.5);
 					float twinkle = pow(0.5 + 0.5 * sin(uTime * (6.0 + aSeed.w * 30.0) + aSeed.z * 40.0), 8.0);
 					vec3 local;
-					if (uPop > 0.0) {
+					if (uSleep > 0.0) {
+						// Not torn yet: a few sparks wander slowly up through the air where the mouth will be.
+						life = fract(uTime * aSeed.w * 0.35 + aSeed.z);
+						float reach = sqrt(aSeed.y);
+						local = vec3(
+							cos(aSeed.x) * reach * 0.5 + sin(uTime * 0.6 + aSeed.z * 40.0) * 0.05,
+							sin(aSeed.x) * reach * 0.75 + (life - 0.5) * 0.35,
+							(aSeed.z - 0.5) * 0.2) * uR;
+						vAlpha = sin(life * 3.14159) * (0.6 + 0.6 * twinkle);
+					} else if (uPop > 0.0) {
 						// The pop: everything left flies off the point where the tear shut.
 						float fly = uPop * (0.4 + 1.6 * aSeed.y) * (0.6 + aSeed.w);
 						local = vec3(vec2(cos(aSeed.x), sin(aSeed.x)) * fly, (aSeed.z - 0.5) * fly) * uR;
@@ -218,9 +232,15 @@ export function createPortal(renderer, options = {}) {
 							* mix(1.0, step(0.93, aSeed.y) * 2.5, spark) * (1.0 + uFlare * 0.6);
 					}
 					vColor = aKind.x > 0.5 ? uColorC : tearColor(a);
+					float across = aKind.y;
+					if (uSleep > 0.0) {
+						// So few must read against a bright sky: no white, and none too small.
+						vColor = aSeed.z > 0.5 ? uColorA : uColorB;
+						across = 0.08 + aKind.y * 0.6;
+					}
 					vec4 mv = modelViewMatrix * vec4(local, 1.0);
 					gl_Position = projectionMatrix * mv;
-					gl_PointSize = clamp(aKind.y * (0.6 + twinkle) * uPx / -mv.z, 1.0, 48.0);
+					gl_PointSize = clamp(across * (0.6 + twinkle) * uPx / -mv.z, 1.0, 48.0);
 				}`,
 			fragmentShader: /* glsl */ `
 				varying vec3 vColor;
@@ -313,6 +333,7 @@ export function createPortal(renderer, options = {}) {
 	let popStart = -1
 	let flare = 0
 	let charge = 0 // 0-1 set by the owner: a held build-up, brighter and shivering as it fills
+	let asleep = false // set by the owner: while closed, a few sparks mark where the mouth will be
 	let fill = 0 // 0-1 set by the owner: light rising inside the mouth to the brim
 
 	function open() {
@@ -560,13 +581,18 @@ export function createPortal(renderer, options = {}) {
 	}
 
 	function update(dt, camera, { far = true } = {}) {
-		if (phase === 'closed' && !tween) {
+		const resting = phase === 'closed' && !tween
+		if (resting && !asleep) {
 			object.visible = false
 			return
 		}
-		animate(dt)
-		object.visible = phase !== 'closed'
-		hole.visible = far || openness <= 0
+		if (resting) uniforms.uTime.value = time += dt
+		else animate(dt)
+		uniforms.uSleep.value = resting ? 1 : 0
+		sparkGeometry.setDrawRange(0, resting ? SLEEPERS : Infinity)
+		object.visible = resting || phase !== 'closed'
+		hole.visible = !resting && (far || openness <= 0)
+		if (spill) spill.visible = !resting
 		const px = renderer.getDrawingBufferSize(size).y
 		uniforms.uPx.value = camera.isPerspectiveCamera
 			? px / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))
@@ -602,6 +628,12 @@ export function createPortal(renderer, options = {}) {
 		},
 		set charge(value) {
 			charge = Math.min(1, Math.max(0, value))
+		},
+		get asleep() {
+			return asleep
+		},
+		set asleep(value) {
+			asleep = value
 		},
 		get fill() {
 			return fill
