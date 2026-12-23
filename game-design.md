@@ -28,6 +28,8 @@ Rosca's head follows you wherever you go. Most people walk round it, simply beca
 
 The statue under the Aqueduct moves only while you are not looking. The first time, that is a fright. Then you find that it presses a plate as well as you do, and the fright becomes a colleague. A good secret has that second half: once you know the trick, there is something to do with it. A door that opens on an empty room is a promise broken, so put something behind it or leave it as a wall.
 
+When something small stirs in the distance, and stirs again, give the player a way to make it happen now. A child who has seen a wonder once will stand and wait for it a second time, but not a third. Put a ball in the right place, or a step on the right stone, and the wonder becomes theirs to show to somebody else.
+
 Let one discovery point to the next without a word or a marker: a lamp in a far window, a jar leaning towards the stairs, water a little higher than it was this morning. Some things should lead nowhere at all and be worth the walk.
 
 ## The character
@@ -39,6 +41,8 @@ The Heron is our measure. It watches you, makes up its mind, strikes with its wh
 Give every creature the same four beats: it notices, it decides, it commits, and it finds out how that went. The last is the one we forget. A jar that spits and misses should mind. Let the feeling show in the whole outline before the face, and never let it lengthen a warning or move the place where a blow lands.
 
 Then look at it at rest. A creature waiting for you should have been busy with something before you came. When you come back after an absence it should have an opinion about that too, even if it would rather you did not know.
+
+Let no two of them have the same opinion. Tinaja tries to hide that she is glad and makes a poor job of it. The Botijo points straight at you, remembers his position and blames the sun. The Heron is not glad to see you at all, but he is very glad to be seen. If you could swap two welcomes and nobody would notice, one of them is not finished.
 
 ## The first encounter
 
