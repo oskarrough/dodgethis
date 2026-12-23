@@ -701,7 +701,7 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 		}
 		const attempt = (spot, height, time) => {
 			const plan = planErrand({ ...found, spot })
-			const from = ballInBill(plan, plan.release, wet.at)
+			const from = ballInBill(plan, plan.release, { ...wet.at, y: 0 })
 			errand.plan = plan
 			errand.flight = planLob(from, { ...spot, y: spot.y + height }, time)
 			return clears(errand.flight, sim)
