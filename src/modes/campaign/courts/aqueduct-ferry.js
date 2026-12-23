@@ -20,6 +20,7 @@ const draught = 0.32
 const length = 5
 const lane = 85.25
 const home = -11.25 - length / 2
+const quayEdge = home + length / 2 + 0.12
 const landingX = -78
 const water = landingX + 5 + length / 2
 export const waterBerth = { x: water, y: quay, z: lane }
@@ -241,6 +242,11 @@ export function createFerry(root, architecture, signal, progress, at) {
 		own(makeStyleMaterial('sand')),
 	)
 	vessel.add(line)
+	// Until she floats, the same line closes the quay.
+	const mooring = line.clone()
+	mooring.scale.z = 1.3
+	mooring.position.set(quayEdge, quay, lane)
+	root.add(mooring)
 	const barquero = createBarquero()
 	barquero.root.position.set(0.5, 0, 0.96)
 	vessel.add(barquero.root)
@@ -303,7 +309,7 @@ export function createFerry(root, architecture, signal, progress, at) {
 		() => {
 			barquero.dispose()
 			skips.dispose()
-			root.remove(vessel, basin, inlet, current, falls)
+			root.remove(vessel, mooring, basin, inlet, current, falls)
 			for (const thing of owned) thing.dispose()
 		},
 		{ once: true },
@@ -315,7 +321,33 @@ export function createFerry(root, architecture, signal, progress, at) {
 	const deck = { x: home, z: lane, halfX: length / 2, halfZ: 1.26 }
 	const rails = [-1, 1].map((side) => ({ side, halfX: 2.4, halfZ: 0.12 }))
 	const stop = { halfX: 0.045, halfZ: 1 }
-	architecture.stonework.push(pool, deck, stop, ...rails)
+	const barrier = { x: quayEdge, z: lane, halfX: 0.045, halfZ: 1.22, bottom: quay, height: quay }
+	architecture.stonework.push(pool, deck, stop, barrier, ...rails)
+	let stuck = 0 // seconds spent pushing at the side of the dry basin
+	const was = { x: 0, z: 0 }
+	// Anyone down in the basin before she floats can walk at its side and hop out, but not out to sea.
+	function clamber(p, push, dt) {
+		const inside =
+			Math.abs(p.x - home) < pool.halfX + 0.1 &&
+			Math.abs(p.z - lane) < pool.halfZ + 0.1 &&
+			p.y < quay - 0.1
+		// The line is there to stop a walker on the quay, never one on the way out.
+		barrier.height = level < 1 && p.x > quayEdge ? quay + 0.6 : quay
+		const moved = Math.hypot(p.x - was.x, p.z - was.z)
+		was.x = p.x
+		was.z = p.z
+		const pushing = push && Math.hypot(push.x, push.z) > 0.3 && push.x > -0.5
+		if (!inside || level === 1 || !p.grounded || !pushing || moved > dt) {
+			stuck = 0
+			return
+		}
+		stuck += dt
+		if (stuck < 0.15) return
+		stuck = 0
+		p.vy = T.jump
+		p.jumping = true
+		p.grounded = false
+	}
 	const earned = () => Math.min(1, progress() / T.ferry.acts)
 	let level = earned()
 	const marks = () => Math.round(earned() * T.ferry.acts)
@@ -344,6 +376,9 @@ export function createFerry(root, architecture, signal, progress, at) {
 		basin.position.y = pool.height + 0.016
 		basin.visible = level > 0
 		current.visible = level === 1
+		// The line is let go as she comes level.
+		mooring.visible = level < 1
+		mooring.position.y = quay - 0.6 * THREE.MathUtils.smoothstep(level, 0.92, 1)
 		// The spout runs as soon as water is owed, so the cause is there before the rise.
 		inlet.visible = earned() > 0
 	}
@@ -423,9 +458,11 @@ export function createFerry(root, architecture, signal, progress, at) {
 			voyage = { age: 0, to: berth === home ? water : home, offset: p.x - berth, side: p.z - lane }
 			return true
 		},
-		step(dt, p) {
+		// push is the way the walker leans, in the World's own axes.
+		step(dt, p, push = null) {
 			time.value += dt
 			skips.draw(dt)
+			clamber(p, push, dt)
 			seen.x = deck.x
 			seen.z = deck.z
 			drift.x = drift.z = 0

@@ -1334,7 +1334,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			Object.assign(input, { move: { x: 0, z: 0 }, jump: false, dash: false, yaw, pitch })
 		}
 		const p = sim.player
-		ferry.step(held ? 0 : dt, p)
+		const { x: side, z: ahead } = input.move
+		ferry.step(held ? 0 : dt, p, {
+			x: side * Math.cos(yaw) + ahead * Math.sin(yaw),
+			z: ahead * Math.cos(yaw) - side * Math.sin(yaw),
+		})
 		// Barquero whistles for the quay and the beaten Aqueduct jar answers with a hop, once it's in sight.
 		if (ferry.hailed() && !beckon) {
 			const aqueduct = starts.find((s) => s.island.level === 2)
