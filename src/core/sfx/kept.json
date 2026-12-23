@@ -250,5 +250,181 @@
 	"rosca.clink": {
 		"kept": "ball-hit--impact-glass-heavy-003.ogg",
 		"gain": 1
+	},
+	"ball.bounce": {
+		"shuffle": [
+			{
+				"kept": "ball.bounce--a-solid-leather-ball-the-size-of-a-fist-004.ogg",
+				"gain": 0.95
+			},
+			{
+				"kept": "ball.bounce--hard-leather-ball-smacks-stone-paving-on-002.ogg",
+				"gain": 0.98
+			},
+			{
+				"kept": "ball.bounce--hard-leather-ball-smacks-stone-paving-on-004.ogg",
+				"gain": 0.95
+			}
+		]
+	},
+	"ball.wall": {
+		"shuffle": [
+			{
+				"kept": "ball.wall--punchy-hollow-thud-of-a-leather-ball-on-002.ogg",
+				"gain": 1.26
+			},
+			{
+				"kept": "ball.wall--punchy-hollow-thud-of-a-leather-ball-on-003.ogg",
+				"gain": 1.78
+			},
+			{
+				"kept": "ball.wall--hard-leather-ball-thrown-hard-against-a-004.ogg",
+				"gain": 1.38
+			}
+		]
+	},
+	"ball.throw": {
+		"shuffle": [
+			{
+				"kept": "ball.throw--loud-fast-swish-of-an-arm-throwing-a-bal-004.ogg",
+				"gain": 0.17
+			},
+			{
+				"kept": "ball.throw--a-strong-overarm-throw-of-a-heavy-leathe-002.ogg",
+				"gain": 0.21
+			},
+			{
+				"kept": "ball.throw--a-strong-overarm-throw-of-a-heavy-leathe-003.ogg",
+				"gain": 0.18
+			}
+		]
+	},
+	"glove.catch": {
+		"shuffle": [
+			{
+				"kept": "glove.catch--a-heavy-leather-ball-is-caught-hard-in-a-001.ogg",
+				"gain": 0.79
+			},
+			{
+				"kept": "glove.catch--loud-baseball-caught-hard-in-a-leather-c-002.ogg",
+				"gain": 0.87
+			},
+			{
+				"kept": "glove.catch--loud-baseball-caught-hard-in-a-leather-c-004.ogg",
+				"gain": 0.87
+			}
+		]
+	},
+	"glove.call": {
+		"shuffle": [
+			{
+				"kept": "glove.call--a-leather-ball-drops-softly-into-an-open-004.ogg",
+				"gain": 0.16
+			},
+			{
+				"kept": "glove.call--loud-soft-leather-pat-a-ball-dropping-in-004.ogg",
+				"gain": 0.16
+			},
+			{
+				"kept": "glove.call--loud-soft-leather-pat-a-ball-dropping-in-002.ogg",
+				"gain": 0.19
+			}
+		]
+	},
+	"you.land": {
+		"shuffle": [
+			{
+				"kept": "you.land--soft-leather-boots-land-on-dry-stone-aft-001.ogg",
+				"gain": 0.39
+			},
+			{
+				"kept": "you.land--soft-leather-boots-land-on-dry-stone-aft-002.ogg",
+				"gain": 0.33
+			},
+			{
+				"kept": "you.land--soft-leather-boots-land-on-dry-stone-aft-003.ogg",
+				"gain": 0.45
+			}
+		]
+	},
+	"creature.windup": {
+		"shuffle": [
+			{
+				"kept": "creature.windup--loud-quick-hoarse-breath-sucked-in-throu-001.ogg",
+				"gain": 0.1
+			},
+			{
+				"kept": "creature.windup--loud-quick-hoarse-breath-sucked-in-throu-002.ogg",
+				"gain": 0.1
+			},
+			{
+				"kept": "creature.windup--loud-quick-hoarse-breath-sucked-in-throu-003.ogg",
+				"gain": 0.08
+			}
+		]
+	},
+	"creature.shot": {
+		"shuffle": [
+			{
+				"kept": "creature.shot--punchy-hollow-bottle-cork-pop-with-a-sho-002.ogg",
+				"gain": 1.41
+			},
+			{
+				"kept": "creature.shot--punchy-hollow-bottle-cork-pop-with-a-sho-001.ogg",
+				"gain": 1.66
+			},
+			{
+				"kept": "creature.shot--punchy-hollow-bottle-cork-pop-with-a-sho-003.ogg",
+				"gain": 1.23
+			}
+		]
+	},
+	"jar.arrive": {
+		"shuffle": [
+			{
+				"kept": "jar.arrive--a-big-hollow-clay-jar-hops-down-and-sets-001.ogg",
+				"gain": 0.28
+			},
+			{
+				"kept": "jar.arrive--a-big-hollow-clay-jar-hops-down-and-sets-003.ogg",
+				"gain": 0.5
+			},
+			{
+				"kept": "jar.arrive--loud-heavy-hollow-clay-jar-set-down-hard-002.ogg",
+				"gain": 0.35
+			}
+		]
+	},
+	"jar.crack": {
+		"shuffle": [
+			{
+				"kept": "jar.crack--punchy-crack-of-a-big-clay-pot-hit-by-a-002.ogg",
+				"gain": 1.29
+			},
+			{
+				"kept": "jar.crack--a-ball-strikes-a-big-hollow-terracotta-j-004.ogg",
+				"gain": 1.7
+			},
+			{
+				"kept": "jar.crack--a-ball-strikes-a-big-hollow-terracotta-j-001.ogg",
+				"gain": 2.21
+			}
+		]
+	},
+	"jar.shatter": {
+		"shuffle": [
+			{
+				"kept": "jar.shatter--huge-earthenware-amphora-explodes-into-c-004.ogg",
+				"gain": 0.74
+			},
+			{
+				"kept": "jar.shatter--punchy-smash-of-a-big-clay-pot-video-gam-002.ogg",
+				"gain": 0.65
+			},
+			{
+				"kept": "jar.shatter--punchy-smash-of-a-big-clay-pot-video-gam-003.ogg",
+				"gain": 0.64
+			}
+		]
 	}
 }

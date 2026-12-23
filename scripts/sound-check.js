@@ -30,7 +30,12 @@ if (args.includes('--files')) {
 let result
 try {
 	browser('open', `${base}/studio/sound/?check`)
-	result = JSON.parse(JSON.parse(browser('eval', 'soundNumbers().then(JSON.stringify)')))
+	// The page counts as open before the board has read its library, so wait for the board itself.
+	const ready = `(async () => {
+		for (let i = 0; i < 200 && !globalThis.soundNumbers; i++) await new Promise((r) => setTimeout(r, 100))
+		return JSON.stringify(await soundNumbers())
+	})()`
+	result = JSON.parse(JSON.parse(browser('eval', ready)))
 } finally {
 	browser('close')
 }

@@ -5694,5 +5694,549 @@
 			"gain": 0.05,
 			"why": "numbers only"
 		}
+	],
+	"you.land": [
+		{
+			"file": "generated/you.land/two-soft-leather-soles-land-together-on-004.ogg",
+			"score": 10,
+			"gain": 0.3,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/you.land/two-soft-leather-soles-land-together-on-002.ogg",
+			"score": 10,
+			"gain": 0.2,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/you.land/soft-leather-boots-land-on-dry-stone-aft-004.ogg",
+			"score": 10,
+			"gain": 0.15,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/you.land/two-soft-leather-soles-land-together-on-003.ogg",
+			"score": 8.879999999999999,
+			"gain": 0.35,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/you.land/two-soft-leather-soles-land-together-on-001.ogg",
+			"score": 6.84,
+			"gain": 0.2,
+			"why": "made for it"
+		}
+	],
+	"creature.windup": [
+		{
+			"file": "generated/creature.windup/a-big-hollow-clay-jar-sucks-in-a-quick-b-004.ogg",
+			"score": 6.48,
+			"gain": 0.1,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/creature.windup/a-big-hollow-clay-jar-sucks-in-a-quick-b-001.ogg",
+			"score": 6.279999999999999,
+			"gain": 0.1,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/creature.windup/a-big-hollow-clay-jar-sucks-in-a-quick-b-002.ogg",
+			"score": 6,
+			"gain": 0.05,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/creature.windup/a-big-hollow-clay-jar-sucks-in-a-quick-b-003.ogg",
+			"score": 6,
+			"gain": 0.05,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/creature.windup/loud-quick-hoarse-breath-sucked-in-throu-004.ogg",
+			"score": 6,
+			"gain": 0.05,
+			"why": "made for it"
+		}
+	],
+	"creature.shot": [
+		{
+			"file": "generated/creature.shot/loud-blowgun-shot-through-a-wide-clay-tu-004.ogg",
+			"score": 10,
+			"gain": 1.05,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/creature.shot/a-clay-jar-spits-a-ball-out-of-its-narro-103.ogg",
+			"score": 10,
+			"gain": 1.05,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/creature.shot/mouth-of-a-big-empty-jug-popped-by-the-p-004.ogg",
+			"score": 10,
+			"gain": 1.1,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/creature.shot/loud-air-cannon-thoomp-fired-from-a-big-001.ogg",
+			"score": 10,
+			"gain": 1.1,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/creature.shot/loud-air-cannon-thoomp-fired-from-a-big-004.ogg",
+			"score": 10,
+			"gain": 0.4,
+			"why": "made for it"
+		}
+	],
+	"glove.catch": [
+		{
+			"file": "generated/glove.catch/loud-baseball-caught-hard-in-a-leather-c-003.ogg",
+			"score": 10,
+			"gain": 1.5,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/glove.catch/a-heavy-leather-ball-is-caught-hard-in-a-002.ogg",
+			"score": 10,
+			"gain": 0.65,
+			"why": "made for it"
+		},
+		{
+			"file": "confirm/confirm-017.ogg",
+			"score": 0,
+			"gain": 0.65,
+			"why": "numbers only"
+		},
+		{
+			"file": "error/error-015.ogg",
+			"score": 0,
+			"gain": 0.5,
+			"why": "numbers only"
+		},
+		{
+			"file": "error/glitch-003.ogg",
+			"score": 0,
+			"gain": 0.35,
+			"why": "numbers only"
+		}
+	],
+	"glove.call": [
+		{
+			"file": "generated/glove.call/a-leather-ball-drops-softly-into-an-open-003.ogg",
+			"score": 10,
+			"gain": 0.15,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/glove.call/a-leather-ball-drops-softly-into-an-open-002.ogg",
+			"score": 10,
+			"gain": 0.1,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/glove.call/loud-soft-leather-pat-a-ball-dropping-in-001.ogg",
+			"score": 10,
+			"gain": 0.1,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/glove.call/loud-soft-leather-pat-a-ball-dropping-in-003.ogg",
+			"score": 10,
+			"gain": 0.1,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/glove.call/a-leather-ball-drops-softly-into-an-open-001.ogg",
+			"score": 6,
+			"gain": 0.15,
+			"why": "made for it"
+		}
+	],
+	"heron.hit": [
+		{
+			"file": "generated/heron.hit/a-football-thumps-hard-into-a-big-down-p-004.mp3",
+			"score": 13,
+			"gain": 1.15,
+			"why": "made for it, hit"
+		},
+		{
+			"file": "generated/heron.hit/a-heavy-leather-ball-thumps-into-the-che-001.mp3",
+			"score": 11.64,
+			"gain": 0.75,
+			"why": "made for it, hit"
+		},
+		{
+			"file": "generated/heron.hit/a-football-thumps-hard-into-a-big-down-p-001.mp3",
+			"score": 11,
+			"gain": 1.5,
+			"why": "made for it, hit"
+		},
+		{
+			"file": "generated/heron.hit/a-heavy-leather-ball-thumps-into-the-che-002.mp3",
+			"score": 11,
+			"gain": 1.5,
+			"why": "made for it, hit"
+		},
+		{
+			"file": "impact/glass-light-003.ogg",
+			"score": 3,
+			"gain": 0.7,
+			"why": "hit"
+		}
+	],
+	"heron.feathers": [
+		{
+			"file": "generated/heron.feathers/loud-soft-punch-into-a-thick-feather-pil-003.mp3",
+			"score": 10,
+			"gain": 1.5,
+			"why": "made for it"
+		},
+		{
+			"file": "confirm/confirm-017.ogg",
+			"score": 0,
+			"gain": 0.3,
+			"why": "numbers only"
+		},
+		{
+			"file": "error/error-015.ogg",
+			"score": 0,
+			"gain": 0.25,
+			"why": "numbers only"
+		},
+		{
+			"file": "error/glitch-003.ogg",
+			"score": 0,
+			"gain": 0.15,
+			"why": "numbers only"
+		},
+		{
+			"file": "impact/glass-light-003.ogg",
+			"score": 0,
+			"gain": 0.35,
+			"why": "numbers only"
+		}
+	],
+	"heron.squawk": [
+		{
+			"file": "generated/heron.squawk/a-grey-heron-barks-one-short-hoarse-indi-003.mp3",
+			"score": 6,
+			"gain": 0.15,
+			"why": "made for it"
+		},
+		{
+			"file": "error/error-015.ogg",
+			"score": 0,
+			"gain": 0.2,
+			"why": "numbers only"
+		},
+		{
+			"file": "error/glitch-003.ogg",
+			"score": 0,
+			"gain": 0.15,
+			"why": "numbers only"
+		},
+		{
+			"file": "impact/glass-light-003.ogg",
+			"score": 0,
+			"gain": 0.35,
+			"why": "numbers only"
+		},
+		{
+			"file": "impact/glass-light-002.ogg",
+			"score": 0,
+			"gain": 0.4,
+			"why": "numbers only"
+		}
+	],
+	"jar.arrive": [
+		{
+			"file": "generated/jar.arrive/loud-heavy-hollow-clay-jar-set-down-hard-003.ogg",
+			"score": 10,
+			"gain": 0.3,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/jar.arrive/a-big-hollow-clay-jar-hops-down-and-sets-002.ogg",
+			"score": 10,
+			"gain": 0.15,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/jar.arrive/a-big-hollow-clay-jar-hops-down-and-sets-004.ogg",
+			"score": 8.08,
+			"gain": 0.3,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/jar.arrive/loud-heavy-hollow-clay-jar-set-down-hard-001.ogg",
+			"score": 7.08,
+			"gain": 0.2,
+			"why": "made for it"
+		},
+		{
+			"file": "confirm/confirm-017.ogg",
+			"score": 0,
+			"gain": 0.15,
+			"why": "numbers only"
+		}
+	],
+	"jar.crack": [
+		{
+			"file": "generated/jar.crack/a-ball-strikes-a-big-hollow-terracotta-j-003.ogg",
+			"score": 8.08,
+			"gain": 1.4,
+			"why": "made for it"
+		},
+		{
+			"file": "confirm/confirm-017.ogg",
+			"score": 0,
+			"gain": 0.35,
+			"why": "numbers only"
+		},
+		{
+			"file": "error/error-015.ogg",
+			"score": 0,
+			"gain": 0.25,
+			"why": "numbers only"
+		},
+		{
+			"file": "error/glitch-003.ogg",
+			"score": 0,
+			"gain": 0.15,
+			"why": "numbers only"
+		},
+		{
+			"file": "impact/glass-light-003.ogg",
+			"score": 0,
+			"gain": 0.4,
+			"why": "numbers only"
+		}
+	],
+	"jar.shatter": [
+		{
+			"file": "generated/jar.shatter/a-big-hollow-terracotta-jar-bursts-apart-003.ogg",
+			"score": 10,
+			"gain": 0.95,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/jar.shatter/a-big-hollow-terracotta-jar-bursts-apart-002.ogg",
+			"score": 10,
+			"gain": 0.95,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/jar.shatter/punchy-smash-of-a-big-clay-pot-video-gam-004.ogg",
+			"score": 10,
+			"gain": 0.65,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/jar.shatter/huge-earthenware-amphora-explodes-into-c-003.ogg",
+			"score": 10,
+			"gain": 0.3,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/jar.shatter/punchy-smash-of-a-big-clay-pot-video-gam-001.ogg",
+			"score": 8,
+			"gain": 0.4,
+			"why": "made for it"
+		}
+	],
+	"level.won": [
+		{
+			"file": "generated/level.won/short-triumphant-video-game-victory-stin-001.ogg",
+			"score": 6,
+			"gain": 0.2,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/level.won/short-triumphant-video-game-victory-stin-002.ogg",
+			"score": 6,
+			"gain": 0.15,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/level.won/rising-four-note-electric-piano-arpeggio-003.ogg",
+			"score": 6,
+			"gain": 0.2,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/level.won/rising-four-note-electric-piano-arpeggio-004.ogg",
+			"score": 4.52,
+			"gain": 0.15,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/level.won/short-triumphant-video-game-victory-stin-003.ogg",
+			"score": 3.8,
+			"gain": 0.25,
+			"why": "made for it"
+		}
+	],
+	"level.lost": [
+		{
+			"file": "generated/level.lost/short-video-game-defeat-sting-on-a-warm-002.ogg",
+			"score": 6,
+			"gain": 0.15,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/level.lost/short-video-game-defeat-sting-on-a-warm-003.ogg",
+			"score": 4.800000000000001,
+			"gain": 0.2,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/level.lost/short-video-game-defeat-sting-on-a-warm-001.ogg",
+			"score": 4.76,
+			"gain": 0.15,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/level.lost/short-video-game-defeat-sting-on-a-warm-004.ogg",
+			"score": 3.4399999999999995,
+			"gain": 0.15,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/level.lost/descending-three-note-electric-piano-phr-002.ogg",
+			"score": 2,
+			"gain": 0.15,
+			"why": "made for it"
+		}
+	],
+	"snapper.hit": [
+		{
+			"file": "generated/snapper.hit/loud-heavy-punch-into-a-ripe-watermelon-003.mp3",
+			"score": 13,
+			"gain": 1.1,
+			"why": "made for it, hit"
+		},
+		{
+			"file": "generated/snapper.hit/loud-heavy-punch-into-a-ripe-watermelon-002.mp3",
+			"score": 13,
+			"gain": 0.3,
+			"why": "made for it, hit"
+		},
+		{
+			"file": "generated/snapper.hit/a-football-kicked-hard-into-a-big-rubber-003.mp3",
+			"score": 13,
+			"gain": 1.5,
+			"why": "made for it, hit"
+		},
+		{
+			"file": "generated/snapper.hit/a-football-kicked-hard-into-a-big-rubber-004.mp3",
+			"score": 13,
+			"gain": 0.45,
+			"why": "made for it, hit"
+		},
+		{
+			"file": "generated/snapper.hit/a-leather-ball-smacks-a-fat-fleshy-plant-002.mp3",
+			"score": 13,
+			"gain": 1.35,
+			"why": "made for it, hit"
+		}
+	],
+	"ball.bounce": [
+		{
+			"file": "generated/ball.bounce/punchy-leather-ball-bounce-on-stone-vide-003.ogg",
+			"score": 10,
+			"gain": 0.4,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/ball.bounce/hard-leather-ball-smacks-stone-paving-on-001.ogg",
+			"score": 10,
+			"gain": 0.85,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/ball.bounce/a-solid-leather-ball-the-size-of-a-fist-002.ogg",
+			"score": 10,
+			"gain": 0.65,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/ball.bounce/a-solid-leather-ball-the-size-of-a-fist-001.ogg",
+			"score": 10,
+			"gain": 0.6,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/ball.bounce/a-solid-leather-ball-the-size-of-a-fist-003.ogg",
+			"score": 10,
+			"gain": 0.65,
+			"why": "made for it"
+		}
+	],
+	"ball.wall": [
+		{
+			"file": "generated/ball.wall/a-solid-leather-ball-strikes-a-thick-old-004.ogg",
+			"score": 10,
+			"gain": 0.85,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/ball.wall/punchy-hollow-thud-of-a-leather-ball-on-001.ogg",
+			"score": 10,
+			"gain": 0.75,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/ball.wall/loud-heavy-leather-medicine-ball-slams-i-003.ogg",
+			"score": 10,
+			"gain": 0.55,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/ball.wall/loud-heavy-leather-medicine-ball-slams-i-002.ogg",
+			"score": 10,
+			"gain": 0.55,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/ball.wall/loud-heavy-leather-medicine-ball-slams-i-001.ogg",
+			"score": 10,
+			"gain": 0.6,
+			"why": "made for it"
+		}
+	],
+	"ball.throw": [
+		{
+			"file": "generated/ball.throw/loud-fast-swish-of-an-arm-throwing-a-bal-001.ogg",
+			"score": 10,
+			"gain": 0.05,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/ball.throw/loud-fast-swish-of-an-arm-throwing-a-bal-002.ogg",
+			"score": 8.56,
+			"gain": 0.05,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/ball.throw/a-strong-overarm-throw-of-a-heavy-leathe-001.ogg",
+			"score": 8.44,
+			"gain": 0.05,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/ball.throw/loud-fast-swish-of-an-arm-throwing-a-bal-003.ogg",
+			"score": 8.4,
+			"gain": 0.05,
+			"why": "made for it"
+		},
+		{
+			"file": "generated/ball.throw/a-strong-overarm-throw-of-a-heavy-leathe-004.ogg",
+			"score": 8.2,
+			"gain": 0.05,
+			"why": "made for it"
+		}
 	]
 }

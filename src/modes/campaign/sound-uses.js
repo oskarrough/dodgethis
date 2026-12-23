@@ -86,6 +86,7 @@ export const sounds = {
 		a.playSample(WOOD, { gain: 0.17 * gain, rate: 0.62, rateJitter: 0.03 })
 		a.noise({ from: 520, to: 210, dur: 0.06, gain: 0.05 * gain, q: 0.6 })
 	}),
+	'you.land': sound('Movement', 'You land from a jump, softly', () => {}),
 	'creature.windup': sound(
 		'Creatures',
 		'The breath a jar, Heron or Snapper draws before it shoots at you',

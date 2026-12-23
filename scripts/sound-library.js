@@ -4,6 +4,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import kept from '../src/core/sfx/kept.json'
 import { measure } from '../studio/sound/numbers.js'
 import { syncCandidates } from './sound-candidates.js'
 
@@ -166,11 +167,21 @@ export async function writeShortlists(rows) {
 	for (const { id, source, numbers: built } of rows) {
 		const hint = USE[id] ?? PART[partOf(id)]
 		const fight = !CALM.includes(source)
+		// The takes generated for this sound lead its list, less the ones it already plays: what's left are the runners-up.
+		const own = `generated/${id}/`
+		const plays = (kept[id]?.shuffle ?? [kept[id]]).map((swap) => swap?.kept)
+		const played = (file) =>
+			file.startsWith(own) &&
+			plays.includes(`${id}--${file.slice(own.length).replace(/\.\w+$/, '')}.ogg`)
 		const scored = Object.entries(library)
-			.filter(([file, numbers]) => numbers && !SKIP.test(file))
+			.filter(([file, numbers]) => numbers && !SKIP.test(file) && !played(file))
 			.map(([file, numbers]) => {
 				const why = []
 				let score = 0
+				if (file.startsWith(own)) {
+					score += 10
+					why.push('made for it')
+				}
 				if (hint?.test(file)) {
 					score += USE[id] ? 4 : 3
 					why.push(USE[id] ? 'name fits' : partOf(id))
@@ -198,6 +209,7 @@ export async function writeShortlists(rows) {
 		const stems = new Map()
 		lists[id] = scored
 			.filter(({ file }) => {
+				if (file.startsWith(own)) return true
 				const stem = file.replace(/-?\d+\.\w+$/, '')
 				stems.set(stem, (stems.get(stem) ?? 0) + 1)
 				return stems.get(stem) <= 2
