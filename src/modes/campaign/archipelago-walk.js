@@ -1119,6 +1119,112 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		beckon = eager = null
 	}
 
+	// On a posted level the creature gives you its flagstone and goes to its post, passing your
+	// shoulder if you stand in its way. Your eye is led after it and comes to rest where the level
+	// opens; your feet are drawn into its place. None of it is fight time.
+	const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a))
+	const smoother = (k) => {
+		const t = Math.min(1, Math.max(0, k))
+		return t * t * t * (t * (t * 6 - 15) + 10)
+	}
+	function postFigure({ start, dur, bulge }, k) {
+		const { at, post } = start
+		const u = smoother(k / (1 - T.post.settle / dur))
+		const dx = post.x - at.x
+		const dz = post.z - at.z
+		const d = Math.hypot(dx, dz) || 1
+		const side = bulge * Math.sin(Math.PI * u)
+		return { x: at.x + dx * u - (dz / d) * side, z: at.z + dz * u + (dx / d) * side, u }
+	}
+	function postFeet({ from, start }, k) {
+		const v = smoother((k - 0.15) / 0.7)
+		return { x: from.x + (start.start.x - from.x) * v, z: from.z + (start.start.z - from.z) * v }
+	}
+	function takePost(start) {
+		const P = T.post
+		const p = sim.player
+		const { spawn } = start.encounter
+		const { at, post, island } = start
+		const toYaw = spawn.yaw ?? 0
+		const trip = Math.hypot(post.x - at.x, post.z - at.z)
+		const walk = Math.hypot(start.start.x - p.x, start.start.z - p.z)
+		const q = {
+			start,
+			from: { x: p.x, z: p.z },
+			dur: Math.max(
+				P.least,
+				trip / P.pace + P.settle,
+				walk / P.stride + 0.3,
+				Math.abs(angle(toYaw - yaw)) / P.turn + 0.3,
+			),
+			trip,
+			age: 0,
+			bulge: 0,
+			eye: yaw,
+			pitch,
+			toYaw,
+			toPitch: spawn.pitch ?? 0.05,
+			arrived: false,
+		}
+		// Give the player a berth, on the side they are not standing, where the stone allows.
+		const girth = start.bodies[0].r
+		const away = (p.x - at.x) * -(post.z - at.z) + (p.z - at.z) * (post.x - at.x) > 0 ? -1 : 1
+		const room = Math.min(girth + T.radius + P.berth, Math.hypot(p.x - at.x, p.z - at.z))
+		const local = ({ x, z }) => ({ x: x - island.offset.x, y: 0, z: z - island.offset.z })
+		let widest = -1
+		for (const bulge of [0, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4]) {
+			const path = { ...q, bulge: bulge * away }
+			let gap = Infinity
+			let clear = true
+			let last = null
+			for (let i = 0; i <= 32 && clear; i++) {
+				const f = postFigure(path, i / 32)
+				const g = postFeet(path, i / 32)
+				gap = Math.min(gap, Math.hypot(f.x - g.x, f.z - g.z))
+				if (last && !start.clearWay(local(last), local(f), girth * 0.5)) clear = false
+				last = f
+			}
+			if (!clear || gap <= widest) continue
+			widest = gap
+			q.bulge = path.bulge
+			if (gap >= room) break
+		}
+		q.figure = postFigure(q, 0)
+		return q
+	}
+	function stepPost(c, dt) {
+		const q = c.posting
+		const { start } = q
+		q.age += dt
+		c.nod += dt
+		const k = Math.min(1, q.age / q.dur)
+		const f = (q.figure = postFigure(q, k))
+		const g = postFeet(q, k)
+		const p = sim.player
+		walked += Math.hypot(g.x - p.x, g.z - p.z)
+		Object.assign(p, { x: g.x, z: g.z, vx: 0, vz: 0 })
+		if (Math.hypot(f.x - g.x, f.z - g.z) > 0.6)
+			q.eye += angle(Math.atan2(g.x - f.x, g.z - f.z) - q.eye) * (1 - Math.exp(-7 * dt))
+		yaw = q.eye + angle(q.toYaw - q.eye) * smoother((k - 0.45) / 0.55)
+		pitch = q.pitch + (q.toPitch - q.pitch) * smoother(k)
+		if (f.u >= 1 && !q.arrived) {
+			q.arrived = true
+			sounds.play({ kind: 'arrive' }, p, { x: f.x, z: f.z })
+		}
+		if (k < 1) return
+		const { spawn } = start.encounter
+		Object.assign(p, { x: start.start.x, z: start.start.z })
+		yaw = q.toYaw
+		pitch = q.toPitch
+		startIslandRound(start, {
+			x: spawn.x,
+			y: spawn.y ?? 0,
+			z: spawn.z,
+			yaw: q.toYaw,
+			pitch: q.toPitch,
+		})
+	}
+
 	// Only a clean throw is meant for her. One that rolls up or comes off a wall is an accident.
 	function feelThrow() {
 		const ball = flung && yourBall(sim.balls)
@@ -1211,6 +1317,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		throwBall()
 	}
 	function look(across, down) {
+		if (challenging?.posting) return
 		yaw -= across
 		pitch = THREE.MathUtils.clamp(pitch - down, -1.35, Math.PI / 2 - 0.001)
 	}
@@ -1308,14 +1415,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 	function stepWalk(dt) {
 		const intent = app.intents.drain('local')
-		if (arrows.size === 1) {
+		const posting = !!challenging?.posting
+		if (arrows.size === 1 && !posting) {
 			const dir = arrows.has('ArrowLeft') ? 1 : -1
 			const speed = T.arrow.speed * THREE.MathUtils.smoothstep(turnAge + dt / 2, 0, T.arrow.ramp)
 			yaw += dir * speed * dt
 			turnAge += dt
 		}
 		const pressed = (action) => intent.pressed.some((p) => p.action === action)
-		const sailing = ferry.sailing
+		const sailing = ferry.sailing || posting
 		const input = {
 			move: sailing ? { x: 0, z: 0 } : (touch.move ?? intent.move),
 			jump: !sailing && pressed('jump'),
@@ -1421,7 +1529,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		nightfall.step(active ? dt : 0)
 		hud.setEdit(Boolean(currentIsland()) && !flying && !closeEditor)
 		const { start: nearby, behind, hint } = nearbyChallenger()
-		if (challenging && !challenging.struck && nearby !== challenging.start) challenging = null
+		if (challenging && !challenging.struck && !challenging.posting && nearby !== challenging.start)
+			challenging = null
 		if (eager && walking) eager.age += dt
 		if (eager && (nearby === eager.start || eager.age > 2 * EAGER)) eager = null
 		const passage = active && !flying && !swoop.active && ferry.invite(sim.player)
@@ -1443,7 +1552,20 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		for (const s of starts) {
 			const { figure, at, scale, rest } = s
 			const p = sim.player
-			const distance = Math.hypot(p.x - at.x, p.z - at.z)
+			const posting = challenging?.start === s ? challenging.posting : null
+			const stands = posting?.figure ?? at
+			if (posting) {
+				figure.root.position.x = stands.x
+				figure.root.position.z = stands.z
+				s.gait?.(2.4 * posting.trip * stands.u)
+				s.astray = true
+			} else if (s.astray) {
+				figure.root.position.x = at.x
+				figure.root.position.z = at.z
+				s.gait?.(0)
+				s.astray = false
+			}
+			const distance = Math.hypot(p.x - stands.x, p.z - stands.z)
 			figure.root.visible = !closeEditor && distance > scale * 0.6
 			// A hop or a step across the challenge line isn't a second visit.
 			if (s === nearby && cleared.has(s.island.name)) s.bowAge ??= 0
@@ -1473,7 +1595,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const want = far
 				? Math.atan2(far.x - at.x, far.z - at.z)
 				: heed
-					? Math.atan2(p.x - at.x, p.z - at.z)
+					? Math.atan2(p.x - stands.x, p.z - stands.z)
 					: rest
 			let turn = want - figure.root.rotation.y
 			turn = Math.atan2(Math.sin(turn), Math.cos(turn))
@@ -1486,6 +1608,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			let hop = hopAge > 0 && hopAge < 0.42 ? Math.sin((Math.PI * hopAge) / 0.42) : 0
 			if (waiting && eager.age < EAGER)
 				hop = 0.6 * Math.abs(Math.sin((Math.PI * eager.age) / EAGER_HOP))
+			// A Snapper has feet of its own. The rest go by hops, a stride and a half apiece.
+			if (posting && !s.gait)
+				hop = 0.5 * Math.abs(Math.sin(Math.PI * Math.round(posting.trip / 1.5) * stands.u))
 			figure.root.position.y = at.y + scale * (0.06 * s.heed - 0.04 * nod + 0.55 * hop)
 			if (s.bowAge !== null && s.bowAge < 1) {
 				// Meet the player's eye, bow, hold, then rise. A beckon cuts the courtesy short.
@@ -1666,7 +1791,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const hand = play.hand
 			const shown = hand.rig.visible
 			c.age += dt
-			if (c.struck) {
+			if (c.posting) {
+				if (active && !flying) stepPost(c, dt)
+			} else if (c.struck) {
 				c.nod += dt
 				if (c.age >= TAKEN) answerThrow(c)
 			} else if (c.nod !== null) c.nod += dt
@@ -1674,11 +1801,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				c.nod = 0
 				c.offered = sim.player.held
 			}
-			if (!c.struck && (shown ? !hand.animating() : c.age >= 2 * T.beckonBeat)) {
+			if (!c.posting && !c.struck && (shown ? !hand.animating() : c.age >= 2 * T.beckonBeat)) {
 				// A portal can move the player after the prompt was drawn. Never search for
 				// a different place to stand.
-				if (nearbyChallenger().start === c.start) startIslandRound(c.start)
-				else cancelBeckon()
+				if (nearbyChallenger().start !== c.start) cancelBeckon()
+				else if (c.start.post) c.posting = takePost(c.start)
+				else startIslandRound(c.start)
 			}
 		}
 		if (calling && (calling.left -= dt) <= 0) {
@@ -1855,11 +1983,24 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					sweepObstacles(p, first, 0, walls) === null
 				)
 			}
+			// Somebody of this girth may go from a to b on the fight's own paving. Only the flat
+			// decks can say so yet.
+			function clearWay(a, b, r) {
+				if (stone || (a.y ?? 0) !== 0) return false
+				const d = Math.hypot(b.x - a.x, b.z - a.z)
+				for (let i = 0, n = Math.ceil(d / 0.25); i <= n; i++) {
+					const k = n ? i / n : 0
+					const x = a.x + (b.x - a.x) * k
+					const z = a.z + (b.z - a.z) * k
+					if (!flat.onFloor({ x, y: 0, z })) return false
+				}
+				return mesa.navigation.sweepObstacles(a, b, r, walls) === null
+			}
 			const shooter = T.shooters.find((spec) => spec.preset === first.preset)
 			const scale = island.heltborg
 				? walkers.heron.height / 2
 				: (shooter?.scale ?? walkers.snapper.r)
-			let figure, bow, heron
+			let figure, bow, heron, gait
 			if (island.heltborg) {
 				heron = restingHeron(first, (first.y ?? 0) + island.offset.y, run.signal)
 				;({ figure, bow } = heron)
@@ -1871,6 +2012,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					figure.root.rotation.x += 0.22 * depth
 				}
 				bow(0)
+				gait = (stride) => figure.draw(snapperPose({ stride, attackAt: null, downAt: null }, 0), 0)
 			} else if (shooter.id === 'puffer') {
 				figure = pufferFigure(0, null, pufferShade(first))
 				figure.draw(0, 0, pufferPose(0), false, 0)
@@ -1886,8 +2028,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					figure.root.position.y += 0.12 * scale * depth
 				}
 			}
-			const at = new THREE.Vector3(first.x, first.y ?? 0, first.z).add(island.offset)
-			at.y += figure.root.position.y
+			// Its post is where the fight has it stand. On a posted level it rests where you will.
+			const home = new THREE.Vector3(first.x, first.y ?? 0, first.z).add(island.offset)
+			home.y += figure.root.position.y
+			const mark = new THREE.Vector3(spawn.x, spawn.y ?? 0, spawn.z).add(island.offset)
+			mark.y += figure.root.position.y
+			const posted =
+				T.post.levels.includes(island.level) && clearWay(spawn, first, bodies[0].r * 0.5)
+			const at = posted ? mark : home
 			figure.root.position.copy(at)
 			const rest = Math.atan2(spawn.x - first.x, spawn.z - first.z)
 			figure.root.rotation.order = 'YXZ' // a nod tips it towards whoever it faces
@@ -1899,9 +2047,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				encounter,
 				bodies,
 				clearOpening,
+				clearWay,
 				figure,
 				at,
-				ground: (first.y ?? 0) + island.offset.y,
+				post: posted ? home : null,
+				gait,
+				ground: ((posted ? spawn.y : first.y) ?? 0) + island.offset.y,
 				rest,
 				heed: 0,
 				bow,
@@ -1919,11 +2070,18 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 	// The resting creature itself is the challenge, cleared or not: walk up to it on its floor,
 	// a few strides away, with no stone between your eye and its body.
-	function inReach({ island, at, ground, scale, clearOpening }) {
+	function inReach({ island, at, ground, scale, clearOpening, post, start }) {
 		const p = sim.player
 		if (!p.grounded || Math.abs(p.y - ground) > 0.75) return false
 		if (Math.hypot(p.x - at.x, p.z - at.z) > scale + T.challengeReach) return false
-		if (!clearOpening(localFeet(island))) return false
+		// A posted creature gives up its own flagstone, so the way there must be yours to walk,
+		// through a World doorway if need be.
+		if (post) {
+			const raised = architecture.stonework.filter(
+				(o) => o.height > p.y + 0.3 && (o.bottom ?? -Infinity) < p.y + T.height,
+			)
+			if (mesa.navigation.sweepObstacles(p, start, T.radius - 1e-3, raised) !== null) return false
+		} else if (!clearOpening(localFeet(island))) return false
 		return lineClear({ x: p.x, y: p.y + T.eye, z: p.z }, { x: at.x, y: ground + scale, z: at.z })
 	}
 	function lineClear(a, b) {
@@ -1971,7 +2129,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (!active || flying || swoop.active || closeEditor || !p.grounded) return {}
 		const start = starts.find(inReach)
 		if (!start) return {}
-		const blocked = crowded(start)
+		const blocked = !start.post && crowded(start)
 		const behind = behindBack(start)
 		if (!blocked) return { start, behind }
 		if (behind) return {}
@@ -2143,7 +2301,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		return { devices, openingDevices }
 	}
 
-	function startIslandRound(start) {
+	function startIslandRound(start, given) {
 		// The last frame of the greeting opens every retry.
 		const { island, stone, encounter } = start
 		if (memory) worldJourney(memory, 'started', island.name)
@@ -2158,12 +2316,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (outcome === 'won') memory?.remember({ cleared: [...new Set([...cleared, island.name])] })
 		}
 		tally('started')
-		const opening = { ...localFeet(island), yaw, pitch }
+		const opening = given ?? { ...localFeet(island), yaw, pitch }
 		const layout = challengeDevices(start)
 		// At arm's length even the quickest jar owes us its whole windup.
+		// From its own flagstone the level keeps the times it was written with.
 		const jars = encounter.jars.map((jar) => ({
 			...jar,
-			fireAt: Math.max(T.windup, jar.fireAt),
+			fireAt: start.post ? jar.fireAt : Math.max(T.windup, jar.fireAt),
 		}))
 		stopWalk()
 		ferry.quiet()

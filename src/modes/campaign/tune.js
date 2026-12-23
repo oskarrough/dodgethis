@@ -32,6 +32,10 @@ export default {
 	leverReach: 2, // metres from the eye to the handle
 	beckonBeat: 0.6, // real seconds until the fingers curl and the ball or challenger answers
 	challengeReach: 3, // metres beyond a resting creature's own size that it hears a challenge
+	// On these levels the creature rests on the flagstone where its fight opens. Challenged, it goes to
+	// its post at `pace` m/s and takes `settle` s to turn round, while you are drawn into its place at
+	// `stride` m/s, turning at `turn` rad/s. It passes no nearer than `berth` m to your skin.
+	post: { levels: [4], pace: 4.2, stride: 2.6, turn: 2.2, least: 1.1, settle: 0.35, berth: 0.8 },
 	resetGuard: 0.35, // real seconds before R resets the walk after a winning replay
 	eye: 1.05,
 	look: 0.0022, // radians per pixel of mouse
