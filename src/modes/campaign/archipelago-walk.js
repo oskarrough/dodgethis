@@ -2154,6 +2154,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			else if (outcome === 'retried' || outcome === 'started') ended = false
 			else if (ended) return
 			if (memory) challengeRound(island.name, outcome)
+			// Written down before the replay, so closing the page during it can't lose the win.
+			if (outcome === 'won') memory?.remember({ cleared: [...new Set([...cleared, island.name])] })
 		}
 		tally('started')
 		const opening = { ...localFeet(island), yaw, pitch }
