@@ -16,7 +16,7 @@ History belongs in version control and compatibility code, not in the vocabulary
 
 - Use shared `main` for reading, screenshots, clips and quick solo edits. Give parallel writers Arbe `checkout: "own"` (a jj workspace). Stay in your assigned directory; never nest a worktree.
 - Before editing, `jj git fetch`, then `jj log -r 'main::@'`. If behind and empty, `jj new main`. Touch only your files. No `jj restore` or PRs. See [checkout notes](docs/build-rules.md#shared-checkout).
-- Use the URL `bun run dev:agent` prints. Never stop the shared server or use `pkill`.
+- Start a level with `bun run new:trial <name>` and try it with `bun run play <link>`. Use the URL `bun run dev:agent` prints for a server you keep. Never stop the shared server or use `pkill`.
 - Run `jj st` immediately before `jj commit -m "<user-facing change>" -- <paths>`. Always name paths.
 - Push with `bun run land` (or `bun run land <change>…` when others' commits wait beside yours), never with `jj git push`. It rebases your changes onto the current `main`, runs `check` and `test` on them, stops on a conflict or on anyone else's work under or over them, and can only move `main` forward. `--dry-run` does everything but push. Every push to `main` deploys; never `wrangler deploy`. Never wait for GitHub checks or CI after a push.
 - When something trips you up, fix it at the source: a safer default, a script or a line in `bun run check`. Write a rule here or in a skill only when code can't catch it, and delete the rule once code does. Skip one-offs.
