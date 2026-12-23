@@ -1,12 +1,12 @@
-// Shared browser-capture plumbing for shot.js and cast.js: one lock, one agent-browser session, one match boot.
-// The box is shared and often loaded past 30, so every capture takes /tmp/dodgethis-capture.lock first and queues
-// behind the others (flock, so a crashed holder frees it by dying). Wrap other browser work the same way:
+// Shared browser-capture plumbing for shot.js and cast.js: a few slots, one agent-browser session, one match boot.
+// Every capture takes one of SLOTS locks (flock, so a crashed holder frees it by dying), waits a minute at most
+// and then says so, rather than leaving an agent stuck in a queue. Wrap other browser work the same way:
 //   bun run capture -- <command…>     bun run capture --status
+// A wrapped command draws on the GPU, gets a session of its own if it names none, and is stopped after three minutes.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export const CAPTURE_LOCK = '/tmp/dodgethis-capture.lock'
-const HOLDER = '/tmp/dodgethis-capture.holder'
+const SLOTS = [1, 2, 3].map((n) => `/tmp/dodgethis-capture-${n}`)
 const root = join(import.meta.dir, '..')
 
 const alive = (pid) => {
@@ -17,52 +17,57 @@ const alive = (pid) => {
 		return false
 	}
 }
-function holder() {
+function holder(slot) {
 	try {
-		const info = JSON.parse(readFileSync(HOLDER, 'utf8'))
+		const info = JSON.parse(readFileSync(`${slot}.holder`, 'utf8'))
 		return alive(info.pid) ? info : null
 	} catch {
 		return null
 	}
 }
 const describe = (info) =>
-	info
-		? `${info.command} (thread ${info.thread || '?'}, since ${info.since}, pid ${info.pid})`
-		: 'nobody'
+	info ? `${info.command} (since ${info.since}, pid ${info.pid})` : 'nobody'
 
 // Re-runs the calling script under the lock unless it already holds it, then exits with its status.
-// Call first in a script. DT_CAPTURE_WAIT is the longest wait in seconds (default 900).
+// Call first in a script. DT_CAPTURE_WAIT is the longest wait in seconds (default 60).
 export function holdCaptureLock(script = process.argv[1]) {
 	if (process.env.DT_CAPTURE_LOCKED !== '1')
-		runLocked([process.execPath, script, ...Bun.argv.slice(2)])
+		process.exit(runLocked([process.execPath, script, ...Bun.argv.slice(2)]))
 }
 
-// Runs a command with the lock held, leaving a note of who holds it, and exits with its status.
-export function runLocked(command) {
-	const wait = Number(process.env.DT_CAPTURE_WAIT ?? 900)
-	if (Bun.spawnSync(['flock', '-n', CAPTURE_LOCK, 'true']).exitCode !== 0)
-		console.error(`capture lock busy: ${describe(holder())}; waiting up to ${wait}s`)
+// Runs a command in a free slot, leaving a note of who holds it, and exits with its status.
+export function runLocked(command, env = {}) {
+	const wait = Number(process.env.DT_CAPTURE_WAIT ?? 60)
 	const note =
-		'printf \'{"pid":%s,"thread":"%s","command":"%s","since":"%s"}\' "$$" "$BB_THREAD_ID" "$DT_CAPTURE_NOTE" "$(date -u +%H:%M:%S)Z" > ' +
-		HOLDER +
-		'; "$@"; code=$?; rm -f ' +
-		HOLDER +
-		'; exit $code'
+		'printf \'{"pid":%s,"command":"%s","since":"%s"}\' "$$" "$DT_CAPTURE_NOTE" "$(date -u +%H:%M:%S)Z" > "$DT_CAPTURE_HOLDER"; ' +
+		'"$@"; code=$?; rm -f "$DT_CAPTURE_HOLDER"; exit $code'
 	const label = command.map((part) => part.split('/').pop()).join(' ')
-	const child = Bun.spawnSync(
-		['flock', '-w', String(wait), '-E', '200', CAPTURE_LOCK, 'sh', '-c', note, 'sh', ...command],
-		{
-			stdio: ['inherit', 'inherit', 'inherit'],
-			env: {
-				...process.env,
-				DT_CAPTURE_LOCKED: '1',
-				DT_CAPTURE_NOTE: label.replace(/["\\]/g, "'").slice(0, 120),
-			},
-		},
-	)
-	if (child.exitCode === 200)
-		console.error(`could not get the capture lock within ${wait}s; try again later`)
-	process.exit(child.exitCode ?? 1)
+	const giveUp = Date.now() + wait * 1000
+	for (let told = false; ; Bun.sleepSync(1000)) {
+		for (const slot of SLOTS) {
+			const child = Bun.spawnSync(
+				['flock', '-n', '-E', '200', `${slot}.lock`, 'sh', '-c', note, 'sh', ...command],
+				{
+					stdio: ['inherit', 'inherit', 'inherit'],
+					env: {
+						...process.env,
+						...env,
+						DT_CAPTURE_LOCKED: '1',
+						DT_CAPTURE_HOLDER: `${slot}.holder`,
+						DT_CAPTURE_NOTE: label.replace(/["\\]/g, "'").slice(0, 120),
+					},
+				},
+			)
+			if (child.exitCode !== 200) return child.exitCode ?? 1
+		}
+		if (!told) console.error(`all capture slots busy; waiting up to ${wait}s`)
+		told = true
+		if (Date.now() > giveUp) {
+			for (const slot of SLOTS) console.error(describe(holder(slot)))
+			console.error(`no capture slot within ${wait}s; carry on with other work and try again later`)
+			return 200
+		}
+	}
 }
 
 export function run(cmd, args, { quiet = false } = {}) {
@@ -145,10 +150,18 @@ export function bootMatch({ browser }, page, { width = 1600, height = 900 } = {}
 if (import.meta.main) {
 	const args = Bun.argv.slice(2).filter((argument) => argument !== '--')
 	if (args[0] === '--status') {
-		const info = holder()
-		console.log(info ? `held by ${describe(info)}` : 'free')
+		for (const slot of SLOTS) console.log(describe(holder(slot)))
 	} else if (!args.length) {
 		console.error('usage: bun run capture -- <command…> | bun run capture --status')
 		process.exit(1)
-	} else runLocked(args)
+	} else {
+		const session = process.env.AGENT_BROWSER_SESSION ?? `capture-${process.pid}`
+		const code = runLocked(['timeout', '-k', '5', '180', ...args], {
+			AGENT_BROWSER_SESSION: session,
+			AGENT_BROWSER_ARGS: process.env.AGENT_BROWSER_ARGS ?? GPU_ARGS,
+		})
+		if (code === 124) console.error('capture stopped after 180s; split it into shorter runs')
+		if (code !== 200) run('agent-browser', ['--session', session, 'close'], { quiet: true })
+		process.exit(code)
+	}
 }

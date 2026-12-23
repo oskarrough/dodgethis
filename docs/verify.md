@@ -23,7 +23,7 @@ Go straight to the state you changed. Start from `/` when the route itself matte
 
 `bun run cast <hero> --clip` uses real pointer and key input and writes asserted facts, frame sheets and authored-speed video without the HUD. See [ability feel](../.agents/skills/ability-feel/SKILL.md) for staged casts and limits.
 
-`shot` and `cast` take the shared browser lock. Wrap other browser work in `bun run capture -- <command>`; `bun run capture --status` shows the owner. Use a distinct session and close only yours. For example, set `URL` to the printed server origin, then:
+`shot` and `cast` take one of three browser slots. Wrap other browser work in `bun run capture -- <command>`, which draws on the GPU, waits a minute at most for a slot and stops the command after three; `bun run capture --status` shows the owners. If no slot comes free, carry on with other work and try again. Never raise the limits to sit in the queue: split a long run instead. Use a distinct session and close only yours. For example, set `URL` to the printed server origin, then:
 
 ```sh
 export AGENT_BROWSER_SESSION="${BB_THREAD_ID:-preview-$$}"
