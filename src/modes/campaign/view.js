@@ -16,6 +16,7 @@ import { forwardOf, jarPose, pufferPose } from './sim.js'
 import { jarFigure } from './creatures/jar-figure.js'
 import { jarActs } from './creatures/jar-acting.js'
 import { pufferFigure, pufferShade } from './creatures/puffer-figure.js'
+import { createKingView } from './creatures/king-view.js'
 import { createFlock } from './creatures/heron-view.js'
 import { snapperPose } from './creatures/snapper.js'
 import { BREAK_HOLD, parted, recoil, rockPot, turned } from './creatures/blow.js'
@@ -395,6 +396,7 @@ export function createLevelView(
 	const clearArchitecture = stone && addArchitecture(root, stone, architectureTime, island)
 	const shots = range ? createShotMarks(root, own) : null
 	const snappers = []
+	let king
 	let flock
 	const timeEffects = createTimeEffects(root, own)
 	const stoneMarks = createStoneMarks(root, own)
@@ -688,6 +690,8 @@ export function createLevelView(
 		}
 		if (slice.herons?.length) flock ??= createFlock(root, own, shots)
 		flock?.draw(slice)
+		if (slice.king) king ??= createKingView(root, own, shotMesh())
+		king?.draw(slice)
 		const count = slice.snappers?.length ?? 0
 		while (snappers.length < count) {
 			const figure = snapperFigure(snappers.length)
@@ -812,6 +816,7 @@ export function createLevelView(
 				entry
 			if (
 				id === slice.held ||
+				id === slice.king?.ball || // he wears it
 				(cameraState.lockedPov && id === knock?.ball && knock.age < T.impact)
 			)
 				continue
@@ -946,6 +951,7 @@ export function createLevelView(
 			clearLayout()
 			timeEffects.clearSprites()
 			flock?.dispose()
+			king?.dispose()
 			for (const figure of snappers) figure.dispose()
 			clearArchitecture?.()
 			sunDisc.clear()

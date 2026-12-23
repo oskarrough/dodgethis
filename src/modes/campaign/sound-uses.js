@@ -224,6 +224,54 @@ export const sounds = {
 	'rosca.clink': sound('Rosca', 'The glaze rings after the lid shuts', (a, point, gain, how) =>
 		a.blip({ ...how, freq: 1700, dur: 0.12, gain: 0.12 * gain }),
 	),
+	'king.snatch': sound('The king', 'He snatches your ball for his crown', (a, point, gain, how) =>
+		a.playSample(POPUP, { ...how, gain: 0.9 * gain, rate: 0.8 }),
+	),
+	'king.gloat': sound('The king', 'He gloats over his jewel', (a, point, gain, how) =>
+		a.playSample(OWL, { ...how, gain: 0.7 * gain, rate: 1.25 }),
+	),
+	'king.beckon': sound('The king', 'He beckons for another ball', (a, point, gain, how) =>
+		a.playSample(OWL, { ...how, gain: 0.4 * gain, rate: 1.6 }),
+	),
+	'king.come': sound('The king', 'He sets off to sit on you', (a, point, gain, how) =>
+		a.blip({ ...how, type: 'triangle', freq: 140, slideTo: 210, dur: 0.5, gain: 0.3 * gain }),
+	),
+	'king.wiggle': sound(
+		'The king',
+		'He is right above you and wiggles his bottom: walk away, or call the ball',
+		(a, point, gain, how) =>
+			[0, 0.24, 0.48, 0.72, 0.96].forEach((delay, i) =>
+				a.blip({
+					...how,
+					delay,
+					freq: i % 2 ? 420 : 310,
+					slideTo: i % 2 ? 310 : 420,
+					dur: 0.16,
+					gain: 0.35 * gain,
+				}),
+			),
+	),
+	'king.drop': sound('The king', 'He drops', (a, point, gain, how) =>
+		a.blip({ ...how, freq: 900, slideTo: 180, dur: 0.38, gain: 0.35 * gain }),
+	),
+	'king.bump': sound('The king', 'He misses you and bumps the floor', (a, point, gain) =>
+		a.sfx.thud(point, 11, 1.4 * gain),
+	),
+	'king.tug': sound('The king', 'Your call jerks his crown', (a, point, gain, how) =>
+		a.blip({ ...how, type: 'square', freq: 240, slideTo: 620, dur: 0.12, gain: 0.2 * gain }),
+	),
+	'king.yank': sound('The king', 'The crown drags him out of the sky', (a, point, gain, how) =>
+		a.blip({ ...how, type: 'sawtooth', freq: 760, slideTo: 150, dur: 0.75, gain: 0.16 * gain }),
+	),
+	'king.flop': sound('The king', 'He lands on his back', (a, point, gain) =>
+		a.sfx.thud(point, 11, 1.4 * gain),
+	),
+	'king.snap': sound('The king', 'A point breaks off his crown', (a, point, gain, how) =>
+		a.playSample(GLASS_LIGHT, { ...how, gain: 0.9 * gain, rate: 1.2 }),
+	),
+	'king.bare': sound('The king', 'You have knocked the crown off him', (a, point, gain, how) =>
+		a.playSample(OWL, { ...how, gain: 0.8 * gain, rate: 0.6 }),
+	),
 	'guacharo.click': sound(
 		'Guácharo',
 		'It clicks its way through the dark, in twos and threes',

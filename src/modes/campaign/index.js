@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { K, swept } from './creatures/king.js'
 import { createSimulation, forwardOf, previewEncounter } from './sim.js'
 import { buildLevel, levelEncounter } from './level.js'
 import { createLevelPortal } from './portal.js'
@@ -589,7 +590,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			function beckonPress() {
 				beckoning = true
 				view.hand.beckon()
-				if (encounter.oneBall && sim.player.held === null) callAt ??= clock + T.beckonBeat
+				if (encounter.oneBall && sim.player.held === null)
+					callAt ??= clock + (sim.tug?.() ? K.beat : T.beckonBeat)
 			}
 			// Enter needs no pointer lock. A click on the paper works like a click on the canvas.
 			function confirmCard(mouse) {
@@ -954,7 +956,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				turn = 0
 				const look =
 					T.idle + (T.sweep - T.idle) * THREE.MathUtils.smoothstep(turnSpeed, 0, T.sweepSpeed)
-				let target = moving || burst > 0 ? 1 : look
+				let target = moving || burst > 0 || (sim.king && swept(sim.king)) ? 1 : look
 				// Only the press that launched this jump can slow its crest.
 				const p = body.player
 				const jumpHeld = app.input.keyHeld('Space') || !!touch?.held('jump')
@@ -1280,6 +1282,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						pitch = Math.atan2(dy, Math.hypot(dx, dz))
 					},
 					click: clickAction,
+					beckon: beckonPress,
 					restart: beginRound,
 					skip: skipReplay,
 					pause,

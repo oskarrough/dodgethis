@@ -608,6 +608,13 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 				}
 			})
 		}
+		const kingBetween = (from, to) => ({
+			...from,
+			x: mix(from.x, to.x),
+			y: mix(from.y, to.y),
+			z: mix(from.z, to.z),
+			yaw: lerpAngle(from.yaw, to.yaw, k),
+		})
 		const beats = beatsAt(t)
 		const jars = a.jars.map((ja, idx) => {
 			const jb = b.jars[idx] ?? ja
@@ -704,6 +711,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 			zones,
 			jars,
 			...walkerLists((list) => actors(a[list], b[list])),
+			...(a.king ? { king: kingBetween(a.king, b.king) } : {}),
 			balls,
 			hand: interpolateHand(a.hand, b.hand, k),
 			knock: knockAt(t, liveKnock),

@@ -409,6 +409,10 @@ export function createSounds() {
 			const { kind } = fact
 			if (kind === 'tick' || kind === 'ratchet' || kind === 'clack')
 				return onBus('world', () => creatureCue(kind, listener, source))
+			if (kind === 'king') {
+				const spatial = { pan: heard(fact, listener)?.pan ?? 0, gain: 1 }
+				return onBus('world', () => playSound(`king.${fact.act}`, { spatial, rateJitter: 0.04 }))
+			}
 			if (kind === 'coil') return creatureCue('windup', listener, source)
 			if (kind === 'pin') return sfx.thud(null, 8, 0.8)
 			if (kind === 'shatter' && fact.precision && source?.creature !== 'puffer') {

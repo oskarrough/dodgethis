@@ -1,0 +1,13 @@
+{
+	"title": "The king",
+	"seed": 1224,
+	"oneBall": true,
+	"spawn": { "x": -6, "z": 6 },
+	"king": { "x": -6, "z": -2 },
+	"jars": [],
+	"boxes": [
+		{ "x": -10.5, "z": 0, "halfX": 0.5, "halfZ": 0.5, "height": 1.2 },
+		{ "x": -1.5, "z": 0, "halfX": 0.5, "halfZ": 0.5, "height": 1.2 },
+		{ "x": -6, "z": -7, "halfX": 1.5, "halfZ": 0.4, "height": 1.2 }
+	]
+}

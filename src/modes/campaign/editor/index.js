@@ -153,6 +153,7 @@ const json = (draft) =>
 			'title',
 			'seed',
 			'oneBall',
+			'king',
 			'spawn',
 			'snappers',
 			'jars',
@@ -364,6 +365,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 		title,
 		seed,
 		oneBall,
+		king,
 		spawn,
 		jars = [],
 		boxes,
@@ -380,7 +382,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 		!Array.isArray(zones) ||
 		!Array.isArray(snappers) ||
 		!Array.isArray(devices) ||
-		(!jars.length && !zones.length && !snappers.length && !devices.length && !island) ||
+		(!jars.length && !zones.length && !snappers.length && !devices.length && !king && !island) ||
 		!Array.isArray(boxes)
 	)
 		throw Error('Include a title, seed, spawn, boxes and at least one enemy, zone or device.')
@@ -408,6 +410,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 		title,
 		seed,
 		...(oneBall === true && { oneBall }),
+		...(king && { king: point(king) }),
 		spawn: point(spawn),
 		jars: jars.map(({ preset, fireAt, ...p }) => {
 			if (!presets.includes(preset) || !Number.isFinite(fireAt) || fireAt < 0)

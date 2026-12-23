@@ -10,6 +10,7 @@ import {
 	teeth,
 	toothRadius,
 } from './creatures/snapper.js'
+import { K, createKing, createKingRules } from './creatures/king.js'
 import { createDevices, lever, socket, target as bellSize } from './devices.js'
 
 // Campaign rules, free of three and the DOM: the player, the jars and the balls between them.
@@ -317,6 +318,30 @@ export function createSimulation(
 	}
 	const cast = walkerLists((list, preset) => groups[preset]?.[list])
 	const sim = { t: 0, player, jars, ...cast, balls, facts, over: null }
+	// One level has a king in it (creatures/king.js).
+	const king = encounter.king ? createKing(encounter.king) : null
+	const court =
+		king &&
+		createKingRules(king, {
+			player,
+			balls,
+			emit: fact,
+			win: () => endRound('won'),
+			touches: (at, r) => Math.hypot(at.x - player.x, at.z - player.z) < r,
+			clear(at) {
+				for (const o of obstacles) {
+					const n = sideContact(at, o, 0.75)
+					if (!n) continue
+					at.x += n.x * (0.75 - n.gap)
+					at.z += n.z * (0.75 - n.gap)
+				}
+			},
+		})
+	if (king) {
+		sim.king = king
+		// The press comes before the ball: his crown must jerk under your finger.
+		sim.tug = () => !sim.over && player.held === null && court.tug(sim.t)
+	}
 	const copyWalkers = () => walkerLists((list) => copy(cast[list]))
 	const foes = Object.values(walkers)
 		.map((walker) => [walker, cast[walker.list]])
@@ -365,6 +390,7 @@ export function createSimulation(
 	// can't ring a bell or strike a target on the road home.
 	sim.callHome = () => {
 		if (!one || player.held !== null || sim.over) return false
+		court?.called(sim.t)
 		devices.release()
 		for (const ball of balls) if (ball.owner === 'you') ball.gone = true
 		refillHand()
@@ -665,6 +691,10 @@ export function createSimulation(
 				const touch = heronHit(bird, sim.t, a, b, radius)
 				if (touch && touch.time < (hit?.time ?? Infinity)) hit = touch
 			}
+		if (king?.mode === 'down') {
+			const touch = roundHit(a, b, radius, [{ x: king.x, y: K.lies, z: king.z }, 0.95])
+			if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, foe: king }
+		}
 		for (const jar of jars) {
 			if (!jar.alive) continue
 			// An aimed lead may set the depth. The actual sweep only sees clay where it is now.
@@ -903,6 +933,7 @@ export function createSimulation(
 	function slideJars(p) {
 		if (herons && p.y < 1.9)
 			for (const bird of herons) if (present(bird)) slide(p, { x: bird.x, z: bird.z, r: 0.55 })
+		if (king?.mode === 'down' && p.y < 1) slide(p, { x: king.x, z: king.z, r: 0.6 })
 		for (const jar of jars) {
 			if (!jar.alive) continue
 			if (jar.id === 'puffer') {
@@ -1478,6 +1509,11 @@ export function createSimulation(
 		ball.vy = 3
 		ball.bounced = true
 		ball.turnedAt = sim.t
+		if (foe && foe === king) {
+			fact('pop', { ball: ball.id, precision: false, ...contact, ...blow, creature: 'king' })
+			court.hit(sim.t)
+			return
+		}
 		if (foe) {
 			// A body blow only staggers a foe that can be hurt; the next one drops it.
 			const creature = herons?.includes(foe) ? 'heron' : 'snapper'
@@ -1675,7 +1711,9 @@ export function createSimulation(
 			stepJars(dt)
 			spawnArrivals()
 			const strike =
-				(herons && stepHerons(herons, sim.t, dt, player, causeway)) ?? pack?.step(sim.t, dt)
+				(herons && stepHerons(herons, sim.t, dt, player, causeway)) ??
+				pack?.step(sim.t, dt) ??
+				court?.step(sim.t, dt)
 			if (strike) {
 				if (previewWaves) sim.firstHit ??= sim.t
 				else {
@@ -1732,6 +1770,7 @@ export function createSimulation(
 		t: sim.t,
 		p: [player.x, player.y, player.z, player.yaw, player.pitch],
 		...copyWalkers(),
+		...(king ? { king: { ...king } } : {}),
 		held: player.held,
 		dash:
 			player.dash > 0 ? { age: T.dash.time - player.dash, x: player.dashX, z: player.dashZ } : null,
@@ -1818,6 +1857,7 @@ export function createSimulation(
 		track: { ...track },
 		player: { ...player },
 		...copyWalkers(),
+		...(king ? { king: { ...king } } : {}),
 		zones: zones.map((zone) => ({
 			next: zone.next,
 			remaining: zone.remaining,
@@ -1837,6 +1877,7 @@ export function createSimulation(
 		random.restore(snap.rng)
 		Object.assign(track, snap.track)
 		Object.assign(player, snap.player)
+		if (king) Object.assign(king, snap.king)
 		for (const [{ list }, actors] of foes) actors.splice(0, actors.length, ...copy(snap[list]))
 		for (let i = 0; i < zones.length; i++) {
 			zones[i].next = snap.zones[i].next
