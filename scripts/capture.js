@@ -61,11 +61,15 @@ export function runLocked(command, env = {}) {
 			)
 			if (child.exitCode !== 200) return child.exitCode ?? 1
 		}
-		if (!told) console.error(`all capture slots busy; waiting up to ${wait}s`)
+		if (!told && wait > 0) console.error(`all capture slots busy; waiting up to ${wait}s`)
 		told = true
-		if (Date.now() > giveUp) {
+		if (Date.now() >= giveUp) {
 			for (const slot of SLOTS) console.error(describe(holder(slot)))
-			console.error(`no capture slot within ${wait}s; carry on with other work and try again later`)
+			console.error(
+				wait > 0
+					? `no capture slot within ${wait}s; carry on with other work and try again later`
+					: 'no capture slot free right now; carry on with other work and try again later',
+			)
 			return 200
 		}
 	}

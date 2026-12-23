@@ -1,0 +1,141 @@
+// bun run play <link> [step…] — play a link in a real browser with real keys and mouse.
+import { existsSync } from 'node:fs'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { parseArgs } from 'node:util'
+import { GPU_ARGS, runLocked } from './capture.js'
+import { lanHost } from './dev-agent-lan.js'
+
+const HELP = `bun run play [options] <link> [step…]
+  link   "?mode=jars&level=1", a path, or a full URL (a localhost one is served from this checkout)
+  steps  wait:2            seconds
+         until:<js>        wait until true, e.g. until:dt.screen()==='match'
+         key:KeyW[:1.5]    press, or hold for seconds; KeyW+ShiftLeft together
+         move:640,360  click:640,360  right:640,360  down:right  up:right
+         shot[:name]       a JPEG in runs/screenshots/play/ (the default step)
+         eval:<js>         print the result
+  --wsl            draw on home-wsl: 60 fps, needs no slot
+  --time 90        whole-run limit in seconds, at most 110
+  --size 1280x720  viewport, under 2000 px a side
+  --settle 2       seconds to wait after the page loads
+Prints pictures, script errors and frame times. Exit 200: no slot free here; use --wsl or come back.`
+
+const root = join(import.meta.dir, '..')
+const { values, positionals } = parseArgs({
+	allowPositionals: true,
+	options: {
+		help: { type: 'boolean' },
+		wsl: { type: 'boolean' },
+		time: { type: 'string', default: '90' },
+		size: { type: 'string', default: '1280x720' },
+		settle: { type: 'string', default: '2' },
+	},
+})
+const [link, ...steps] = positionals
+if (values.help || !link) {
+	console.log(HELP)
+	process.exit(values.help ? 0 : 1)
+}
+const seconds = Math.min(Number(values.time) || 90, 110)
+const size = values.size
+	.split('x')
+	.map((n) => Math.min(Math.max(Math.round(Number(n)) || 720, 200), 1999))
+
+if (!values.wsl && process.env.DT_CAPTURE_LOCKED !== '1') {
+	process.env.DT_CAPTURE_WAIT = '0'
+	const code = runLocked([process.execPath, import.meta.path, ...Bun.argv.slice(2)])
+	process.exit(code)
+}
+
+if (!existsSync(join(root, 'node_modules')))
+	Bun.spawnSync(['bun', 'install', '--silent'], {
+		cwd: root,
+		stdio: ['ignore', 'inherit', 'inherit'],
+	})
+
+const given = /^https?:/.test(link)
+	? new URL(link)
+	: new URL(link.startsWith('?') ? `/${link}` : link, 'http://127.0.0.1')
+let url = given.href
+let server
+if (['127.0.0.1', 'localhost'].includes(given.hostname)) {
+	// A server of our own, inside this process: it cannot outlive the run or be anyone else's.
+	Bun.spawnSync(['bun', 'run', 'collect-mods'], {
+		cwd: root,
+		stdio: ['ignore', 'ignore', 'inherit'],
+	})
+	process.env.DEV_AGENT = '1'
+	const { createServer } = await import('vite')
+	server = await createServer({
+		root,
+		cacheDir: join(root, 'node_modules/.vite-play'),
+		logLevel: 'error',
+		server: {
+			host: values.wsl ? '0.0.0.0' : '127.0.0.1',
+			port: 5900 + (process.pid % 90),
+		},
+	})
+	await server.listen()
+	const host = values.wsl ? lanHost() : '127.0.0.1'
+	url = `http://${host}:${server.httpServer.address().port}${given.pathname}${given.search}`
+}
+
+const job = {
+	url,
+	seconds,
+	size,
+	settle: Number(values.settle),
+	steps: steps.length ? steps : ['shot'],
+	args: values.wsl
+		? '--enable-gpu,--use-angle=gl,--ignore-gpu-blocklist,--disable-gpu-sandbox,--disable-gpu-watchdog,--disable-gpu-compositing'
+		: GPU_ARGS,
+}
+const encoded = Buffer.from(JSON.stringify(job)).toString('base64')
+const driver = join(import.meta.dir, 'play-browser.js')
+const command = values.wsl
+	? [
+			'ssh',
+			'-o',
+			'BatchMode=yes',
+			'-o',
+			'ConnectTimeout=5',
+			'home-wsl',
+			// SSH has no desktop session, and without WSLg's display Chrome draws in software.
+			`sh -c 'PATH="$HOME/.bun/bin:$PATH" DISPLAY=:0 WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/$(id -u) exec bun - ${encoded}'`,
+		]
+	: [process.execPath, driver, encoded]
+const child = Bun.spawn(command, {
+	stdin: values.wsl ? Bun.file(driver) : 'ignore',
+	stdout: 'pipe',
+	stderr: 'inherit',
+	// The driver keeps its own time; this only catches a hung link.
+	timeout: (seconds + 30) * 1000,
+})
+const out = (await new Response(child.stdout).text()).trim()
+await child.exited
+await server?.close()
+
+let report
+try {
+	report = JSON.parse(out.split('\n').at(-1))
+} catch {
+	console.error(`play: the browser side died or timed out\n${out}`)
+	process.exit(1)
+}
+const shots = join(root, 'runs/screenshots/play')
+await mkdir(shots, { recursive: true })
+const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '')
+for (const { name, data } of report.shots) {
+	const file = join(shots, `${stamp}-${name.replace(/[^\w-]/g, '-')}.jpg`)
+	await writeFile(file, Buffer.from(data, 'base64'))
+	console.log(file)
+}
+for (const [js, result] of report.evals) console.log(`${js} → ${JSON.stringify(result)}`)
+console.log(
+	report.errors.length ? `script errors:\n${report.errors.join('\n')}` : 'no script errors',
+)
+const f = report.frames
+if (f) console.log(`frames ${f.count}: median ${f.median} ms, p95 ${f.p95} ms, worst ${f.max} ms`)
+if (/swiftshader/i.test(report.renderer)) console.log('drawn in software: frame times mean nothing')
+if (report.failed) console.error(`play: ${report.failed}`)
+process.exit(report.failed ? 1 : 0)

@@ -23,6 +23,7 @@
 		"cast": "bun scripts/cast.js",
 		"capture": "bun scripts/capture.js",
 		"land": "bun scripts/land.js",
+		"play": "bun scripts/play-link.js",
 		"decal-sheet": "bun scripts/decal-sheet.js",
 		"sound:check": "bun scripts/sound-check.js",
 		"sound:sync": "bun scripts/sound-library.js",

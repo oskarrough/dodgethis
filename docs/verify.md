@@ -23,21 +23,14 @@ Go straight to the state you changed. Start from `/` when the route itself matte
 
 `bun run cast <hero> --clip` uses real pointer and key input and writes asserted facts, frame sheets and authored-speed video without the HUD. See [ability feel](../.agents/skills/ability-feel/SKILL.md) for staged casts and limits.
 
-`shot` and `cast` take one of three browser slots. Wrap other browser work in `bun run capture -- <command>`, which draws on the GPU, waits a minute at most for a slot and stops the command after three; `bun run capture --status` shows the owners. If no slot comes free, carry on with other work and try again. Never raise the limits to sit in the queue: split a long run instead. Use a distinct session and close only yours. For example, set `URL` to the printed server origin, then:
+To try a change with real input, use `bun run play`. It starts a server of its own, plays your steps, saves JPEGs under `runs/screenshots/play/`, prints script errors and frame times and closes everything within `--time` seconds (90, or up to 110):
 
 ```sh
-export AGENT_BROWSER_SESSION="${BB_THREAD_ID:-preview-$$}"
-bun run capture -- sh -ec '
-  trap "agent-browser close" EXIT
-  agent-browser set viewport 1600 900
-  agent-browser open "$1/?mode=jars&level=1&pause=3"
-  agent-browser wait ".jars-scrubber:not([hidden])"
-  mkdir -p "$PWD/runs/screenshots"
-  agent-browser screenshot "$PWD/runs/screenshots/$AGENT_BROWSER_SESSION.png"
-' preview "$URL"
+bun run play "?mode=jars&level=1" wait:1 key:KeyW:1 shot:walked right:640,200 shot:threw
+bun run play "?mode=jars&world" --wsl "until:dt.screen()==='jars'" key:KeyW:2 shot
 ```
 
-The office machine is often busy. The `home-wsl` runner draws the World at 60 fps with no window, several at once, and needs no slot. Start your dev server with `scripts/dev-agent.sh --lan`, then run `agent-browser` there (`runner: "home-wsl"`) against `http://office-linux.heron-mermaid.ts.net:<port>/`, with a session of your own and `--args "--enable-gpu,--use-angle=gl,--ignore-gpu-blocklist,--disable-gpu-sandbox,--disable-gpu-watchdog,--disable-gpu-compositing"` on the first `open`. Its files stay on that machine: serve a folder holding only your pictures on its Tailscale address for a minute (`timeout 60 python3 -I -m http.server <port> --bind "$(tailscale ip -4)"`) and `curl` them from here. Leave its own checkout alone.
+`bun run play --help` lists the steps. `shot`, `cast` and a local `play` each take one of three browser slots; `play` gives up at once when none is free, and `--wsl` draws on the `home-wsl` machine, which needs no slot. Wrap other browser work in `bun run capture -- <command>`, which draws on the GPU, waits a minute at most for a slot and stops the command after three; `bun run capture --status` shows the owners. If no slot comes free, use `--wsl` or carry on with other work. Never raise the limits to sit in the queue: split a long run instead.
 
 Show the result by attaching it in your reply as `![](<absolute path under runs/screenshots/>)`, never as a bare path.
 
