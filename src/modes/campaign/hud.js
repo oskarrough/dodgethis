@@ -80,6 +80,9 @@ export function createHud(
 	el.className = 'jars-hud'
 	el.innerHTML = `
 		<div class="jars-leaving"></div>
+		<svg aria-hidden="true" class="jars-close-call" viewBox="0 0 100 100" preserveAspectRatio="none" fill="#fff7e6" stroke="#26445f" stroke-width="1.2" stroke-linejoin="round">
+			<path vector-effect="non-scaling-stroke" d="M104 33 52 38.5 104 35.5ZM104 44 20 49 104 47.5ZM104 53 40 53.6 104 55.5ZM104 63 62 60.5 104 65Z"/>
+		</svg>
 		<div class="jars-cross"><i></i></div>
 		<svg aria-hidden="true" class="jars-impact" viewBox="-200 -180 400 360" fill="#26445f">
 			<defs><pattern id="jars-dots" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle r="1.7" cx="3" cy="3"/></pattern></defs>
@@ -139,6 +142,8 @@ export function createHud(
 	)
 	const cross = el.querySelector('.jars-cross')
 	const leaving = el.querySelector('.jars-leaving')
+	const streak = el.querySelector('.jars-close-call')
+	streak.addEventListener('animationend', () => streak.classList.remove('passing'))
 	const card = el.querySelector('section.jars-inscription')
 	const completion = el.querySelector('.jars-inscription')
 	const tools = el.querySelector('.jars-tools')
@@ -306,6 +311,14 @@ export function createHud(
 		setTally(won, total) {
 			if (!onPlace) return
 			tally.textContent = `${won} of ${total} ${total === 1 ? 'challenge' : 'challenges'} won`
+		},
+		// A shot went by with hardly any air to spare: streaks at the edge it passed.
+		closeCall({ side, closeness }) {
+			streak.classList.remove('passing')
+			void streak.getBoundingClientRect() // so a second ball starts the streaks over
+			streak.style.setProperty('--side', side)
+			streak.style.setProperty('--closeness', 0.55 + 0.45 * closeness)
+			streak.classList.add('passing')
 		},
 		// You walked out of a fight: the mist you were nearing closes over and clears on the open World.
 		walkedOut() {

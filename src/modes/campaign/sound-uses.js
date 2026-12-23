@@ -164,6 +164,9 @@ export const sounds = {
 				gain: 0.2 * gain,
 			}),
 	),
+	'ball.near-miss': sound('Thrown ball', 'A shot just misses you', (a, point, gain, { spatial }) =>
+		a.noise({ spatial, from: 1900, to: 420, dur: 0.24, gain: 0.45 * gain, q: 0.9 }),
+	),
 	'you.fall': sound('You', 'You go over the edge of a court', (a, point, gain, how) =>
 		a.blip({ ...how, freq: 180, slideTo: 35, dur: 0.5, gain: 0.3 * gain }),
 	),

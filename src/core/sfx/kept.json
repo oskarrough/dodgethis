@@ -430,5 +430,21 @@
 	"you.fall": {
 		"kept": "you.fall--a-person-tips-off-a-stone-ledge-and-drop-004.ogg",
 		"gain": 0.6
+	},
+	"ball.near-miss": {
+		"shuffle": [
+			{
+				"kept": "ball.near-miss--a-heavy-ball-whips-past-your-ear-very-cl-001.ogg",
+				"gain": 0.6
+			},
+			{
+				"kept": "ball.near-miss--a-heavy-ball-whips-past-your-ear-very-cl-002.ogg",
+				"gain": 0.6
+			},
+			{
+				"kept": "ball.near-miss--a-heavy-leather-ball-flies-past-your-ear-002.ogg",
+				"gain": 0.6
+			}
+		]
 	}
 }

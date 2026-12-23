@@ -6,6 +6,37 @@
 	color: var(--ink, #26445f);
 	z-index: 5;
 }
+/* A close call: ink streaks sweep back along the edge the ball went by. */
+.jars-close-call {
+	display: none;
+	position: absolute;
+	top: 0;
+	left: 50%;
+	width: 24vw;
+	height: 100%;
+	margin-left: -12vw;
+	transform: translateX(calc(var(--side) * 38vw)) scaleX(var(--side));
+	transform-origin: center;
+}
+.jars-close-call.passing {
+	display: block;
+	animation: jars-close-call 0.42s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes jars-close-call {
+	0% {
+		opacity: 0;
+		transform: translateX(calc(var(--side) * 26vw)) scaleX(calc(var(--side) * 0.4));
+	}
+	18%,
+	45% {
+		opacity: var(--closeness);
+		transform: translateX(calc(var(--side) * 38vw)) scaleX(var(--side));
+	}
+	100% {
+		opacity: 0;
+		transform: translateX(calc(var(--side) * 48vw)) scaleX(var(--side));
+	}
+}
 /* The way out of a fight: mist gathers at the edges of the screen as you near it. */
 .jars-leaving {
 	position: absolute;

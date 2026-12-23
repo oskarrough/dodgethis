@@ -375,6 +375,17 @@ export function createSounds() {
 				blip({ freq: 108, slideTo: 53, dur: 0.23, gain: 0.26 })
 			})
 		},
+		// A shot went by your ear. In slowed time it goes by lower and longer.
+		closeCall({ side, closeness }, scale) {
+			onBus('mine', () =>
+				playSound('ball.near-miss', {
+					spatial: { pan: 0.85 * side, gain: 1 },
+					gain: 0.6 + 0.4 * closeness,
+					rate: 0.72 + 0.28 * Math.min(1, scale),
+					rateJitter: 0.05,
+				}),
+			)
+		},
 		// You walked out of a fight: a breath let go, and the Heron has the last word behind you.
 		walkedOut({ x, y, z }, listener) {
 			const { pan } = heard({ x, y, z }, listener) ?? { pan: 0 }

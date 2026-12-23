@@ -7,6 +7,7 @@ import { createCamera } from './camera.js'
 import { createHud } from './hud.js'
 import { createSounds } from './sounds.js'
 import T from './tune.js'
+import { createCloseCall } from './close-call.js'
 import { campaignLevel, rememberLevel, heltborgLevel } from './progress.js'
 import { keptDraft, openEditor } from './editor/index.js'
 import { trials } from './playground-trials.js'
@@ -179,6 +180,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let waitForRelease = false
 			let sim, timeline, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
 			let turn, turnSpeed, knock, rimHold, stairOffset
+			const closeCall = createCloseCall()
 			let tumble = null // the live fall over an edge, while the court slows for the beat
 			let framing = null // how the replay keeps the fatal throw in view
 			let inspecting = false
@@ -1156,7 +1158,14 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				}
 				drawFrame(slice, true)
 				// Judge what is off screen by the frame just posed, not the one before it.
-				if (phase === 'play' && !range) sounds.warn(sim, app.camera.view)
+				if (phase === 'play' && !range) {
+					sounds.warn(sim, app.camera.view)
+					const call = flying || sim.over ? null : closeCall.step(sim, slice.catchable)
+					if (call) {
+						hud.closeCall(call)
+						sounds.closeCall(call, scale)
+					}
+				}
 				return slice
 			}
 
