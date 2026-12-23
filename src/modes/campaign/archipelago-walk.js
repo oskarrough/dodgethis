@@ -899,7 +899,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			}
 		}
 		const url = new URL(location.pathname, location.origin)
-		for (const key of ['mode', 'world', 'trial', 'lens', 'biome', 'sky'])
+		for (const key of ['mode', 'world', 'trial', 'lens', 'biome', 'sky', 'surface'])
 			if (params.has(key)) url.searchParams.set(key, params.get(key))
 		url.searchParams.set(
 			'at',
@@ -2357,6 +2357,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				stairOffset,
 				towerStone,
 				print: island.print,
+				surface: view.surfaceFor(island),
 				touch,
 				tally,
 				present(camera, dt, playing) {

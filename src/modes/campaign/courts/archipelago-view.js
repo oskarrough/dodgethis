@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass.js'
 import { clayGeometry } from './architecture-view.js'
 import { glaze } from './light.js'
+import { drawnBaths } from './drawn-baths.js'
 import { addNightSky, dark } from './night.js'
 import { addCrayonSky, crayonStone } from './crayon-sky.js'
 import { addFarCities } from './far-cities.js'
@@ -51,7 +52,11 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 	const own = (thing) => (owned.push(thing), thing)
 	const clearers = []
 	const time = { value: 0 }
-	const biome = new URLSearchParams(location.search).get('biome')
+	const params = new URLSearchParams(location.search)
+	const biome = params.get('biome')
+	// The Challenge borrows the same transfers as the walk, even as the walls close.
+	const baths = params.get('surface') === 'drawn' ? drawnBaths(own) : undefined
+	const surfaceFor = (island) => (island.level === 5 ? baths : undefined)
 
 	// Shared sky dome and sun disc, matching view.js's ceramic-world light.
 	const dome = own(new THREE.SphereGeometry(180, 32, 16))
@@ -140,7 +145,9 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 		const geometry = own(
 			clayGeometry(island.forms, island.heltborg ? heltborgCrown() : island.parts),
 		)
-		const coat = own(island.heltborg ? glaze(geometry) : glaze(geometry, island.print))
+		const coat = own(
+			island.heltborg ? glaze(geometry) : glaze(geometry, island.print, surfaceFor(island)),
+		)
 		const wash = new THREE.Mesh(geometry, coat)
 		wash.layers.set(FORWARD_LAYER)
 		wash.renderOrder = -5
@@ -198,6 +205,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 
 	return {
 		root,
+		surfaceFor,
 		drawDrain: drain.draw,
 		watchCrown: swifts.watchThrow,
 		inkBall: soles?.inkBall,

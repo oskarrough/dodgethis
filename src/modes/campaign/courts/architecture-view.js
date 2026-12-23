@@ -184,7 +184,7 @@ export function addArchitecture(root, { forms, parts, range, approach }, time, i
 	const geometry = clayGeometry(forms, parts)
 	// Let the ordinary ink pass supply depth, pen lines and its printed half-tone.
 	const biscuit = makeStyleMaterial('courtShade', { flat: !!parts })
-	const coat = glaze(geometry, island?.print)
+	const coat = glaze(geometry, island?.print, island?.surface)
 	const wash = new THREE.Mesh(geometry, coat)
 	wash.layers.set(FORWARD_LAYER)
 	wash.renderOrder = -5

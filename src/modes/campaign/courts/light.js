@@ -117,7 +117,7 @@ export function wallGlaze(uLightDir) {
 	return material
 }
 
-export function glaze(geometry, print = towerPrint) {
+export function glaze(geometry, print = towerPrint, surface) {
 	const { x, z, width, n, sun, pin } = print
 	const plate = sunPlate(geometry, print)
 	const field = weatherField()
@@ -140,6 +140,7 @@ export function glaze(geometry, print = towerPrint) {
 	const material = new THREE.ShaderMaterial({
 		defines,
 		uniforms: {
+			...surface?.uniforms,
 			plate: { value: plate },
 			sunlitPaving: { value: sunlitPaving },
 			frame: { value: new THREE.Vector4(x, z, width, n) },
@@ -167,7 +168,7 @@ export function glaze(geometry, print = towerPrint) {
 				gl_Position = projectionMatrix * mvPosition;
 			}`,
 		fragmentShader: /* glsl */ `
-			uniform vec3 sun;
+			${surface?.declarations ?? ''}uniform vec3 sun;
 			uniform sampler2D plate, sunlitPaving;
 			uniform vec4 frame;
 			uniform highp sampler3D weather;
@@ -320,7 +321,7 @@ export function glaze(geometry, print = towerPrint) {
 				#endif
 				vec3 roots = mix(vec3(.046,.056,.021), vec3(.164,.19,.058), smoothstep(.28,.76,tips));
 				col = mix(col, roots * (.27 + .38 * sky + .70 * sunlight), moss);
-				float haze = smoothstep(24.,72.,distanceToEye) * .43;
+				${surface?.paint ?? ''}float haze = smoothstep(24.,72.,distanceToEye) * .43;
 				col = mix(col, vec3(.83,.59,.52), haze);
 				float coverage = glazed ? .95 : mix(.88,.76,direct * light);
 				gl_FragColor = vec4(col, mix(coverage, .95, moss));
