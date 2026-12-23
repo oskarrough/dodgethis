@@ -155,6 +155,8 @@ function dipBall(root, own, ink, x, y, z) {
 	let coats = 0,
 		shot = null
 	return {
+		// Whether the ball would leave a mark on anybody it brushed past.
+		wet: () => coats > 0,
 		tell(fact, onStone) {
 			if (fact.kind === 'throw') shot = coats ? fact.ball : null
 			if (fact.kind === 'bounce' && Math.hypot(fact.x - x, fact.y - y, fact.z - z) < 0.52) {

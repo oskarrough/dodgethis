@@ -12,8 +12,7 @@ import { aqueductSounds } from './courts/aqueduct-water.js'
 import { bellCall, bellDoorId } from './courts/aqueduct-bell.js'
 import { createMirrorEcho } from './courts/mirror-echo.js'
 import { glassId } from './courts/mirror-pair.js'
-import { heronFigure } from './creatures/heron-figure.js'
-import { createHerons, heronPose } from './creatures/heron.js'
+import { createHerons } from './creatures/heron.js'
 import { jarFigure } from './creatures/jar-figure.js'
 import { pufferFigure } from './creatures/puffer-figure.js'
 import { snapperFigure } from './creatures/snapper-figure.js'
@@ -33,6 +32,7 @@ import { mirrorTwins } from './creatures/mirror-twins.js'
 import { chairFigure } from './creatures/chair.js'
 import { copycatOn } from './creatures/copycat.js'
 import { still, throwOf, yourBall } from './creatures/your-throw.js'
+import { restingHeron } from './creatures/resting-heron.js'
 import { restingPuffers } from './creatures/resting-puffer.js'
 import { chairSpots } from './courts/chair-terrace.js'
 import { statueRoom } from './courts/statue-room.js'
@@ -794,6 +794,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		chair.reset()
 		copycat.reset()
 		puffers.reset()
+		for (const { heron } of starts) heron?.reset()
 		fetching.reset()
 		ferry.reset(spawn)
 		sim = makeSim()
@@ -1343,7 +1344,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				(s.bowAge === null || s.bowAge >= 1)
 			const waiting = eager?.start === s
 			const answering = challenging?.start === s
-			const heed = s.bowAge !== null || s === nearby || called || waiting || answering || inReach(s)
+			const heed =
+				s.bowAge !== null ||
+				s === nearby ||
+				called ||
+				waiting ||
+				answering ||
+				s.heron?.busy ||
+				inReach(s)
 			const k = 1 - Math.exp(-dt * 5)
 			s.heed += ((heed ? 1 : 0) - s.heed) * k
 			s.point = (s.point ?? 0) + ((pointing ? 1 : 0) - (s.point ?? 0)) * k
@@ -1373,6 +1381,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				const up = THREE.MathUtils.smoothstep(s.bowAge, 0.58, 1)
 				s.bow(down - up)
 			}
+			s.heron?.step(
+				active && !flying && !closeEditor ? dt : 0,
+				sim,
+				view.inkBall,
+				answering || (s.bowAge !== null && s.bowAge < 1),
+				lineClear,
+			)
 		}
 		homecoming(
 			active && !flying && !closeEditor ? dt : 0,
@@ -1700,19 +1715,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const scale = island.heltborg
 				? walkers.heron.height / 2
 				: (shooter?.scale ?? walkers.snapper.r)
-			let figure, bow
+			let figure, bow, heron
 			if (island.heltborg) {
-				figure = heronFigure()
-				bow = (depth) => {
-					// Lower the long bill without tipping the bird off its feet.
-					const pose = heronPose(first, 0)
-					pose.head.y -= 0.66 * depth
-					pose.head.z += 0.26 * depth
-					pose.tip.y -= 1.22 * depth
-					pose.tip.z -= 0.22 * depth
-					figure.draw(pose, 0)
-				}
-				bow(0)
+				heron = restingHeron(first, (first.y ?? 0) + island.offset.y, run.signal)
+				;({ figure, bow } = heron)
 			} else if (first.preset === 'snapper') {
 				figure = snapperFigure()
 				const pose = snapperPose({ stride: 0, attackAt: null, downAt: null }, 0)
@@ -1755,6 +1761,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				rest,
 				heed: 0,
 				bow,
+				heron,
 				bowAge: null,
 				scale,
 				start: new THREE.Vector3(spawn.x, spawn.y ?? 0, spawn.z).add(island.offset),
