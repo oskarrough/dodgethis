@@ -279,14 +279,18 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 	let rider = null // who carries you
 
 	const stillFloor = (x, y, z) => {
-		let ground = -Infinity
+		// Altamesa's own ground is no block of stone, but you stand on it all the same.
+		let ground = y >= 0 && architecture.onFloor({ x, z }) ? 0 : -Infinity
 		for (const o of still)
 			if (o.height <= y && o.height > ground && within(o, x, z, 0)) ground = o.height
 		return ground
 	}
 	const level = (x, y, z) => Math.abs(stillFloor(x, y + 0.5, z) - y) < 0.5
+	// Leaning on a wall is not being in it, so allow 5 cm.
 	const walled = (x, y, z) =>
-		still.some((o) => o.height > y + 0.6 && (o.bottom ?? 0) < y + 1 && within(o, x, z, T.radius))
+		still.some(
+			(o) => o.height > y + 0.6 && (o.bottom ?? 0) < y + 1 && within(o, x, z, T.radius - 0.05),
+		)
 
 	// Remember ground with room all round it. A lip, a ferry or a closing door is none.
 	function stand(p) {
@@ -368,6 +372,7 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 		const cx = p.x + p.vx * 0.35
 		const cz = p.z + p.vz * 0.35
 		const blocks = (x, z) =>
+			architecture.onFloor({ x, z }) ||
 			still.some(
 				(o) => o.height > SWOOP.ceiling && (o.bottom ?? 0) < p.y + 4 && within(o, x, z, 0.7),
 			)
@@ -494,6 +499,7 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 	// Where stone stands in the last leg of both, that leg is the one every fall ends with. False if
 	// there is no clear way even to that.
 	function setDown(yaw, pitch) {
+		const solid = [...still, ...architecture.base]
 		const over = Math.max(edge.y, landing.y) + T.eye + 2
 		const start = eye.clone()
 		const top = new THREE.Vector3(column.x, over, column.z)
@@ -502,12 +508,12 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 			let high = Math.max(start.y, over)
 			for (let k = 0; k <= 1; k += 0.05) {
 				const [x, z] = [lerp(start.x, to.x, k), lerp(start.z, to.z, k)]
-				for (const o of still) if (within(o, x, z, 1.5)) high = Math.max(high, o.height)
+				for (const o of solid) if (within(o, x, z, 1.5)) high = Math.max(high, o.height)
 			}
 			return [start.clone().setY(high + 2), to.clone().setY(high + 2)]
 		}
 		const blocked = () =>
-			still.some(
+			solid.some(
 				(o) =>
 					eye.y - 0.3 < o.height && eye.y + 0.3 > (o.bottom ?? 0) && within(o, eye.x, eye.z, 0.3),
 			)
@@ -639,7 +645,10 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 			// The snake takes her stair with her at night, and a haven on it is no ground any more.
 			if (haven && !level(haven.x, haven.y, haven.z)) haven = null
 			const near = haven && Math.hypot(haven.x - lastSafe.x, haven.z - lastSafe.z) < 8
-			const at = (near && haven) || middleOf(lastSafe) || haven || lastSafe
+			// A ledge too narrow to be a haven still beats a far one, or you would land lost.
+			const { x, y, z } = lastSafe
+			const ledge = level(x, y, z) && !walled(x, y, z) && { x, y: stillFloor(x, y + 0.5, z), z }
+			const at = (near && haven) || middleOf(lastSafe) || ledge || haven || lastSafe
 			return { ...at, yaw: inland(at), pitch: 0 }
 		},
 		begin(p, ground) {
