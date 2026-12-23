@@ -1,11 +1,12 @@
 import * as THREE from 'three'
 import { clamp } from './motion.js'
 
-// A face painted on fired clay: two eyes with lids and cheeks, under a brow of one stroke. Every mark is
-// drawn on the pot's own facets, so it can slide about without sinking into the clay or leaving it.
+// A face cut from flat cream and laid on fired clay: two eyes under a brow of one bar. Every edge is
+// straight and every corner hard, as a knife would leave them. The pieces follow the pot's own facets,
+// so they can slide about without sinking into the clay or leaving it.
 // `body` is the pot's lathe profile, `first` and `facet` the angles of its front stave, `y` the height of
 // the eyes and `size` the scale of everything on it.
-const { sin, cos, min, max, abs, PI } = Math
+const { sin, cos, min, max, abs } = Math
 const { lerp, mapLinear } = THREE.MathUtils
 const COLUMNS = 14
 const ROWS = 3
@@ -23,7 +24,7 @@ export function jarFace(parent, { body, first, facet, y: home, size, add, ink, e
 	// The shoulder falls away above the face. A lifted brow stands off it, or you would lose it from below.
 	const least = 0.9 * radiusAt(home)
 
-	// A patch of paint. `outline(u)` gives [across, bottom, top] for u from -1 to 1.
+	// One piece. `outline(u)` gives [across, bottom, top] for u from -1 to 1.
 	function paint(material, proud) {
 		const geometry = new THREE.PlaneGeometry(1, 1, COLUMNS, ROWS)
 		const { position, normal } = geometry.attributes
@@ -31,7 +32,7 @@ export function jarFace(parent, { body, first, facet, y: home, size, add, ink, e
 		mesh.frustumCulled = false
 		return (outline) => {
 			for (let i = 0; i <= COLUMNS; i++) {
-				const [across, bottom, top] = outline(sin((i / COLUMNS - 0.5) * PI))
+				const [across, bottom, top] = outline((2 * i) / COLUMNS - 1)
 				for (let j = 0; j <= ROWS; j++) {
 					const y = home + lerp(top, bottom, j / ROWS)
 					const r = max(least, radiusAt(y))
@@ -52,10 +53,8 @@ export function jarFace(parent, { body, first, facet, y: home, size, add, ink, e
 
 	const eyes = [-1, 1].map((side) => ({
 		side,
-		rim: paint(ink, 0.018),
 		white: paint(eye, 0.03),
 		pupil: paint(ink, 0.042),
-		glint: paint(eye, 0.054),
 	}))
 	const brows = [-1, 1].map((side) => ({ side, stroke: paint(ink, 0.06) }))
 
@@ -72,49 +71,42 @@ export function jarFace(parent, { body, first, facet, y: home, size, add, ink, e
 		x = 0,
 		y = 0,
 	}) {
-		for (const { side, rim, white, pupil: dot, glint } of eyes) {
+		for (const { side, white, pupil: dot } of eyes) {
 			const tall = side < 0 ? lerp(open, 0.14, wink) : open
 			const wide = clamp(tall - 1, 0, 2.4)
-			const w = size * (0.13 + 0.036 * wide)
-			const h = size * (0.046 * min(1, tall) + 0.073 * max(0, tall - 1))
+			const w = size * (0.08 + 0.085 * min(1, wide) + 0.012 * wide)
+			const h = size * (0.045 * min(1, tall) + 0.066 * max(0, tall - 1))
 			const middle = { x: side * size * 0.29 + size * 0.03 * x, y: size * 0.02 * y - bow }
-			const round = (u) => max(0, 1 - abs(u) ** 2.5) ** 0.45
-			// The upper lid slopes with the brow. The cheek rises in the middle, which is what a smile does.
+			// The upper lid is one cut that slopes with the brow. A smile cuts the eye to a gable.
 			const over = (u) =>
-				min(h * round(u), h * (1 - 2 * lid - 0.55 * abs(bend)) - 1.1 * bend * side * u * w)
-			const under = (u) => max(-h * round(u), h * (-1 + 2 * cheek * (1 - 0.75 * u * u)))
-			// Where the two meet the eye is shut, and only its line is left.
+				h * min(1, 1 - 2 * lid - 0.55 * abs(bend)) -
+				1.1 * max(0, bend * side * u + abs(bend) * lid) * w -
+				2 * h * cheek * cheek * abs(u)
+			const under = (u) => h * (-1 + 2 * cheek * cheek * (1 - 0.8 * abs(u)))
+			// Shut, there is still a sliver of it left.
+			const sliver = size * 0.017
 			const span = (u) => {
 				const top = over(u),
 					bottom = under(u)
-				return top > bottom ? [bottom, top] : [(top + bottom) / 2, (top + bottom) / 2]
+				const centre = (top + bottom) / 2
+				return top - bottom > 2 * sliver ? [bottom, top] : [centre - sliver, centre + sliver]
 			}
-			const edge = size * 0.034
-			rim((u) => {
-				const [bottom, top] = span(u)
-				const line = edge * (1 - u ** 8) ** 0.5
-				return [middle.x + u * (w + edge), middle.y + bottom - 0.7 * line, middle.y + top + line]
-			})
 			white((u) => {
 				const [bottom, top] = span(u)
 				return [middle.x + u * w, middle.y + bottom, middle.y + top]
 			})
-			const r = size * 0.1 * pupil * min(1, wide * 1.4)
-			const at = { x: x * max(0, w - 0.75 * r) * 0.72, y: y * max(0, h - 0.6 * r) * 0.75 }
-			const disc = (centre, radius) => (u) => {
-				const across = clamp(centre.x + u * radius, -w, w)
+			const r = size * 0.06 * pupil * min(1, wide * 1.4)
+			const at = { x: x * max(0, w - r), y: y * max(0, h - r) }
+			dot((u) => {
+				const across = clamp(at.x + u * r, -w, w)
 				const [bottom, top] = span(across / w)
-				const half = radius * max(0, 1 - u * u) ** 0.5
-				const low = clamp(centre.y - half, bottom, top)
+				const low = clamp(at.y - r, bottom, top)
 				return [
 					middle.x + across,
 					middle.y + low,
-					middle.y + max(low, clamp(centre.y + half, bottom, top)),
+					middle.y + max(low, clamp(at.y + r, bottom, top)),
 				]
-			}
-			const seen = r > 0.004
-			dot(disc(at, r)).visible = seen
-			glint(disc({ x: at.x + 0.34 * r, y: at.y + 0.38 * r }, 0.3 * r)).visible = seen
+			}).visible = r > 0.004
 		}
 		for (const { side, stroke } of brows) {
 			// `cock` lifts the far end of one side and leaves the other where it was.
@@ -127,10 +119,12 @@ export function jarFace(parent, { body, first, facet, y: home, size, add, ink, e
 					size * 0.2 +
 					0.9 * brow +
 					size * (0.2 * bend - along * 0.5 * Math.tan(bend)) +
-					size * lift * (0.3 * along + 0.1 * sin(PI * along)) -
+					size * lift * 0.36 * along -
 					bow
-				const thick = size * (0.066 - 0.024 * along ** 3)
-				return [side * (along * length - 0.012), middle - thick, middle + thick]
+				const thick = size * 0.074
+				// The far end is chipped off at a slant.
+				const chip = size * 0.06 * max(0, 7 * along - 6)
+				return [side * (along * length - 0.012), middle - thick, middle + thick - chip]
 			})
 		}
 	}
