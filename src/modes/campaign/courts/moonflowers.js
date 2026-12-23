@@ -1,10 +1,12 @@
 import { Color, MathUtils, Vector3 } from 'three'
 import { radial, up } from './flower-forms.js'
 import { createHawkMoth } from './hawk-moth.js'
+import { lamp, night } from './night.js'
 import { plantKit } from './plant-kit.js'
 
 // The seam round Gnomon's paving is wide enough for a root. Only the flowers
-// whose feet are in the pin's shadow wake, each in its turn as the shade passes.
+// whose feet are in the pin's shadow wake, each in its turn as the shade passes. At nightfall
+// they all open, one after another, and shine, and the moths come down to them.
 export function createMoonflowers(at, uniforms, slowSun) {
 	const { point, triangle, blade, wire, stain, random, finish } = plantKit(uniforms, 713)
 	const leaf = new Color('#51695c'),
@@ -57,7 +59,7 @@ export function createMoonflowers(at, uniforms, slowSun) {
 			}
 		}
 		const throat = base.clone().addScaledVector(face, size * 0.38)
-		flowers.push({ foot, throat, size, bud, start: (heart + 1) * 3, open: 1 })
+		flowers.push({ foot, throat, size, bud, start: (heart + 1) * 3, open: 1, dusk: 0, shine: 1 })
 		for (let i = 0; i < 3; i++) {
 			const tip = base.clone().addScaledVector(face, size * (0.6 + i * 0.06))
 			tip.addScaledVector(radial(face, phase + i * 2.1), size * 0.1)
@@ -118,26 +120,36 @@ export function createMoonflowers(at, uniforms, slowSun) {
 	}
 
 	const { group, dispose } = finish('moonflowers')
-	const moth = createHawkMoth(uniforms)
-	group.add(moth.group)
+	// Half come early and half late, so the ring fills in no order you could guess.
+	for (const [i, flower] of flowers.entries()) flower.dusk = 0.4 + 0.5 * ((i * 0.618) % 1)
+	const moths = [0, 1, 2].map(() => createHawkMoth(uniforms))
+	for (const moth of moths) group.add(moth.group)
 	group.visible = false
 	const geometry = group.children[0].geometry
 	geometry.computeBoundingSphere()
 	const position = geometry.attributes.position
 	const bloom = position.array.slice()
+	const color = geometry.attributes.color
+	const paint = color.array.slice()
 	function draw(eye, player, dt) {
 		const arriving = !group.visible
 		group.visible = eye.distanceToSquared(centre) < 14 ** 2
 		if (!group.visible) {
-			if (!arriving) moth.reset()
+			if (!arriving) for (const moth of moths) moth.reset()
 			return
 		}
 		let changed = false
 		for (const flower of flowers) {
 			const { foot, start, bud, open } = flower
-			const shade = slowSun.covers(foot.x, foot.y, foot.z)
+			const shade = night.value > flower.dusk || slowSun.covers(foot.x, foot.y, foot.z)
 			const next = shade ? Math.min(1, open + dt * 4) : Math.max(0, open - dt * 3)
 			flower.open = arriving ? Number(shade) : next
+			const shine = 1 + (lamp.value - 1) * (0.35 + 0.65 * flower.open)
+			if (flower.shine !== shine) {
+				flower.shine = shine
+				for (let i = start; i < start + bud.length; i++) color.array[i] = paint[i] * shine
+				color.needsUpdate = true
+			}
 			if (flower.open === open) continue
 			changed = true
 			const throat = MathUtils.smoothstep(flower.open, 0, 0.84)
@@ -151,13 +163,15 @@ export function createMoonflowers(at, uniforms, slowSun) {
 			}
 		}
 		if (changed) position.needsUpdate = true
-		moth.draw(flowers, player, dt)
+		const dark = night.value > 0.9
+		moths[0].draw(flowers, player, dt, dark)
+		for (const moth of moths.slice(1)) moth.draw(dark ? flowers : [], player, dt, dark)
 	}
 	return {
 		group,
 		draw,
 		dispose() {
-			moth.dispose()
+			for (const moth of moths) moth.dispose()
 			dispose()
 		},
 	}

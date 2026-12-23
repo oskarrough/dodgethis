@@ -1,5 +1,6 @@
 import { CatmullRomCurve3, Color, MathUtils, Vector3 } from 'three'
 import { east, up } from './flower-forms.js'
+import { nightGlow } from './night.js'
 import { plantKit } from './plant-kit.js'
 
 // The tip of the straw is the pivot. Even as the moth rocks and trims its
@@ -103,6 +104,8 @@ export function createHawkMoth(uniforms) {
 	)
 	const { group, dispose } = body.finish('hawk-moth')
 	const right = wing.finish('forewing')
+	nightGlow(group.children[0], 0.35)
+	nightGlow(right.group.children[0], 0.5)
 	const left = right.group.clone()
 	left.scale.x = -1
 	right.group.position.copy(p(5, 159, 126))
@@ -113,28 +116,46 @@ export function createHawkMoth(uniforms) {
 
 	let flower = null,
 		still = 0,
-		age = 0
+		age = 0,
+		stay = Infinity,
+		pause = 1.65
 	const side = new Vector3()
-	function reset() {
+	function leave() {
+		if (flower) flower.guest = false
 		flower = null
+	}
+	function reset() {
+		leave()
 		still = 0
 		group.visible = false
 	}
-	function draw(flowers, player, dt) {
-		const quiet = player.grounded && Math.hypot(player.vx, player.vz) < 0.04
-		if (flower && (!quiet || flower.open < 1)) flower = null
+	// By day you must stand still for her. By night she is bold, and only bolts if you nearly
+	// tread on her; she drinks a while, goes, and comes back to another flower.
+	function draw(flowers, player, dt, bold = false) {
+		const near = (f) => Math.hypot(f.throat.x - player.x, f.throat.z - player.z)
+		const quiet = bold || (player.grounded && Math.hypot(player.vx, player.vz) < 0.04)
+		if (flower && (!quiet || flower.open < 1 || (bold && (age > stay || near(flower) < 0.5))))
+			leave()
 		if (!group.visible) {
 			if (!quiet) return reset()
 			let choice = null
 			for (const f of flowers) {
-				if (f.open < 1 || Math.abs(player.y - f.foot.y) > 0.3) continue
-				const distance = Math.hypot(f.throat.x - player.x, f.throat.z - player.z)
+				if (f.open < 1 || f.guest) continue
+				const distance = near(f)
+				if (bold) {
+					if (distance > 1 && distance < 12 && (!choice || Math.random() < 0.3)) choice = f
+					continue
+				}
+				if (Math.abs(player.y - f.foot.y) > 0.3) continue
 				if (distance > 0.55 && distance < 4 && (!choice || f.size > choice.size)) choice = f
 			}
 			if (!choice) return reset()
 			still += dt
-			if (still < 1.65) return
+			if (still < pause) return
 			flower = choice
+			flower.guest = true
+			stay = 5 + Math.random() * 6
+			pause = bold ? 0.5 + Math.random() * 3 : 1.65
 			age = 0
 			group.visible = true
 			// Approach broadside, a little away from the visitor. The whole flight

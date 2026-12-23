@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { nightGlow } from './night.js'
 import { places } from './regions.js'
 import { plantKit } from './plant-kit.js'
 
@@ -208,5 +209,8 @@ export function addHonesty(uniforms) {
 			size,
 			{ heart: ghost, rim: ghost, light, sides: 6, width: 0.7 },
 		)
-	return kit.finish('honesty')
+	const plant = kit.finish('honesty')
+	// The old name for it is moonwort, and after dark the paper discs earn it.
+	nightGlow(plant.group.children[0], 0.6)
+	return plant
 }

@@ -1,4 +1,5 @@
 import { Color, Vector3 } from 'three'
+import { nightGlow } from './night.js'
 import { plantKit } from './plant-kit.js'
 import { east, radial, south, up } from './flower-forms.js'
 
@@ -70,5 +71,7 @@ export function addGhostPipes(uniforms) {
 	pipe(0.444, -5.51, 0.394, 0.048, 0.64)
 	pipe(0.489, -5.515, 0.184, 0.071, 0.25)
 	pipe(0.43, -5.595, 0.31, 0.082, -0.83)
-	return kit.finish('ghost-pipes')
+	const plant = kit.finish('ghost-pipes')
+	nightGlow(plant.group.children[0], 0.8)
+	return plant
 }

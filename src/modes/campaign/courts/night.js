@@ -74,6 +74,12 @@ export function nightLamp(material) {
 	return () => material.color.copy(color).multiplyScalar(lamp.value)
 }
 
+// A plant that gives off a little light of its own after dark, `share` of a lamp's.
+export function nightGlow(mesh, share) {
+	mesh.onBeforeRender = () => mesh.material.color.setScalar(1 + (lamp.value - 1) * share)
+	return mesh
+}
+
 // The moon rises where the sun went down, a little lower, so you meet it without craning. Stars
 // come out behind it.
 const RADIUS = 155

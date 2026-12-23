@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
+import { nightGlow } from './night.js'
 
 // A tuft grows out of one wet seam. The stalks share a narrow foot, then curl
 // apart under their bells. Alternate high and low ribs make the paper-thin pleats.
@@ -119,6 +120,7 @@ export function addInkCaps(root, forms, { sun, plate }, wetSeam) {
 	const material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
 	const colony = new THREE.Mesh(geometry, material)
 	colony.name = 'pleated-inkcaps'
+	nightGlow(colony, 0.7)
 	colony.layers.set(FORWARD_LAYER)
 	root.add(colony)
 	return () => {
