@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { blip, noise, playSample } from '../../../core/audio.js'
-import { along, head, headPoint, length, tower } from '../courts/espira-coil.js'
+import { along, length, tower } from '../courts/espira-coil.js'
+import { sky, skyAt, underfoot } from '../courts/espira-sky.js'
 import { crownPost } from '../courts/espira-tower.js'
+import { night } from '../courts/night.js'
 import { espiraFigure } from './espira-figure.js'
 import { yourBall } from './your-throw.js'
 
@@ -11,11 +13,17 @@ import { yourBall } from './your-throw.js'
 // instead. By her head on the roof her crown hangs on a post. Knock it off with the ball and it lands
 // on her: both eyes open, the smile widens and her breath glows. Knock it again and it flies home.
 //
-// She only ever draws. What you stand on is stone laid along the same line, and never moves.
+// At nightfall she creeps up her own coils and off the roof to swim round the World (the way is
+// courts/espira-sky.js), lap upon lap until the night wanes, then comes home over the Yard and winds
+// herself on again. She never leaves while you are on her, on the roof, or in the air beside her.
 //
-// Hook: `const espira = espiraAsleep(scene, sun, signal)`, with the World's own scenery as `scene`
+// She only ever draws. What you stand on is stone laid along the same line: it never moves, but it
+// is gone while she is, and no piece of it comes back in the place where you are standing.
+//
+// Hook: `const espira = espiraAsleep(scene, sun, signal, solids)`, `solids` being her own stones, with the World's own scenery as `scene`
 // so that her tower is never left bare during a Challenge, then `espira(dt, player, camera, balls)`
-// each frame, with `camera` null and `dt` 0 while the walk is paused.
+// each frame, with `camera` null and `dt` 0 while the walk is paused. `espira.asleep()` draws her in
+// bed for a Challenge, which is fought by day.
 
 const D = {
 	breath: 6.5, // seconds to a breath
@@ -30,11 +38,19 @@ const D = {
 	skin: 0.55, // metres off her skin at which the ball has touched her
 	rest: 1.2, // seconds before the ball can wake her again
 	heard: 26, // metres at which her breath has faded out
+	aloft: 60, // the same in the sky
+	dark: 0.8, // how much of night wakes her, and sends her home once there is less
+	rouse: 4, // seconds from then, or from your stepping off, until she goes
+	cruise: 8, // m/s
+	late: 15, // m/s once the night wanes
+	gather: 1.3, // m/s gained each second
+	settle: 0.32, // of the metres left, her speed as she winds on again
+	gazing: 0.5, // how far her eyes open in the sky
 }
 const CHIME = '/sfx/kept/warden.espejo.arrival--glass-light-003.ogg'
 const { clamp, damp, smoothstep } = THREE.MathUtils
 
-export function espiraAsleep(scene, sun, signal) {
+export function espiraAsleep(scene, sun, signal, solids = []) {
 	const figure = espiraFigure(sun)
 	scene.add(figure.root)
 	signal.addEventListener('abort', () => figure.dispose(), { once: true })
@@ -45,13 +61,46 @@ export function espiraAsleep(scene, sun, signal) {
 		yaw: 0,
 		roll: 0,
 	}
-	const brow = { at: figure.crownRest, tip: head.nod, yaw: figure.headYaw, roll: head.crown.roll }
+	const brow = figure.crownRest
 	const crown = { position: post.at.clone(), tip: 0, yaw: 0, roll: 0 }
 	let from = post,
 		to = post,
 		flown = 1
 
-	const face = new THREE.Vector3(...headPoint([0, 0.6, 1.5]))
+	const face = figure.face(new THREE.Vector3())
+	// Her journey: metres crept from her bed, how fast, and where she turned for home.
+	let crept = 0,
+		pace = 0,
+		home = Infinity,
+		roused = 0
+	const left = () => (home === Infinity ? Infinity : home + sky.home - crept)
+	const stones = solids.map((o) => ({ o, x: o.x, gone: false }))
+	let missing = 0
+	const AWAY = 1e5
+	function lift() {
+		for (const s of stones) {
+			s.gone = true
+			s.o.x = s.x + AWAY
+		}
+		missing = stones.length
+	}
+	function lay(p) {
+		for (const s of stones) {
+			if (!s.gone) continue
+			const { o, x } = s
+			if (
+				p &&
+				Math.abs(p.x - x) < o.halfX + 0.6 &&
+				Math.abs(p.z - o.z) < o.halfZ + 0.6 &&
+				p.y < o.height &&
+				p.y + 2 > o.bottom
+			)
+				continue
+			o.x = x
+			s.gone = false
+			missing--
+		}
+	}
 	const right = new THREE.Vector3()
 	const lids = [0, 0]
 	const gaze = { x: 0, y: 0 }
@@ -72,11 +121,12 @@ export function espiraAsleep(scene, sun, signal) {
 	function touching(p, slack) {
 		if (Math.hypot(p.x - face.x, p.y - face.y, p.z - face.z) < 3.1) return length
 		const out = Math.hypot(p.x - tower.x, p.z - tower.z)
-		if (out > 12 || p.y < tower.court - 0.5) return -1
-		for (let s = 0; s <= length; s += 0.6) {
-			const q = along(s)
-			if (p.y > q.y + slack + 0.4 || p.y < q.y - q.deep - slack) continue
-			if (Math.hypot(p.x - q.x, p.z - q.z) < q.wide + slack) return s
+		if (!crept && (out > 12 || p.y < tower.court - 0.5)) return -1
+		for (let s = 0; s <= length; s += crept ? 1.2 : 0.6) {
+			const { deep, wide } = along(s)
+			const [x, belly, z] = skyAt(s + crept, home)
+			if (p.y > belly + deep + slack + 0.4 || p.y < belly - slack) continue
+			if (Math.hypot(p.x - x, p.z - z) < wide + slack) return s
 		}
 		return -1
 	}
@@ -85,26 +135,62 @@ export function espiraAsleep(scene, sun, signal) {
 		stirred = t
 		lookUntil = t + D.look
 		// The eye on your side, or whichever you'd see first from the roof.
-		const side = player ? (player.x - face.x) * -head.dz + (player.z - face.z) * head.dx : 1
+		const [hx, hz] = [Math.sin(brow.yaw), Math.cos(brow.yaw)]
+		const side = player ? (player.x - face.x) * -hz + (player.z - face.z) * hx : 1
 		eyeSide = side > 0 ? 0 : 1
+		if (crept) tongueAt = t
 		if (s < 30) flickAt = t
 	}
 
-	const spatial = (at, camera, gain) => {
+	const spatial = (at, camera, gain, heard = D.heard) => {
 		right.set(1, 0, 0).applyQuaternion(camera.quaternion)
 		const dx = at.x - camera.eye.x,
 			dy = at.y - camera.eye.y,
 			dz = at.z - camera.eye.z
 		const d = Math.hypot(dx, dy, dz)
 		return {
-			gain: d > D.heard ? 0 : (gain * (1 - d / D.heard)) / (1 + (d / 6) ** 2),
+			gain: d > heard ? 0 : (gain * (1 - d / heard)) / (1 + (d / 6) ** 2),
 			pan: (0.8 * (dx * right.x + dz * right.z)) / Math.max(1, d),
 		}
 	}
 
+	function journey(dt, player) {
+		if (!crept) {
+			if (missing) lay(player)
+			const clear = player?.grounded && !on && !underfoot(player)
+			roused = night.value > D.dark && clear && !missing ? roused + dt : 0
+			if (roused < D.rouse) return
+			lift()
+			pace = 0
+		}
+		if (home === Infinity && night.value < D.dark) {
+			// The next time she comes to the turning, with her nose still short of it.
+			const nose = crept + length + 2
+			const laps = Math.max(0, Math.ceil((nose - sky.enter - sky.turning) / sky.lap))
+			home = sky.enter + sky.turning + laps * sky.lap
+		}
+		const want = Math.min(home === Infinity ? D.cruise : D.late, 0.7 + left() * D.settle)
+		pace = Math.min(want, pace + D.gather * dt)
+		crept += pace * dt
+		// Laps already flown are forgotten once her tail is out of them.
+		if (crept > sky.enter + sky.lap) {
+			crept -= sky.lap
+			home -= sky.lap
+		}
+		if (left() > 0) return
+		crept = pace = roused = 0
+		home = Infinity
+		lay(player)
+	}
+
+	const air = () => smoothstep(Math.min(crept, left()), 0, 16)
+
 	function step(dt, player, camera, balls) {
+		journey(dt, player)
+		figure.carry(crept, home, air(), 0.05 * (0.5 + 0.5 * Math.sin((t / D.breath) * 2 * Math.PI)))
+		figure.face(face)
 		const ball = balls && yourBall(balls)
-		if (ball && flown >= 1) {
+		if (ball && flown >= 1 && !crept) {
 			const c = crown.position
 			if (Math.hypot(ball.x - c.x, ball.y - c.y - 0.4, ball.z - c.z) < D.reach) {
 				from = to
@@ -118,13 +204,13 @@ export function espiraAsleep(scene, sun, signal) {
 			if (s >= 0) stir(s, player)
 		}
 		if (player) {
-			const s = player.grounded ? touching(player, 0.1) : -1
+			const s = player.grounded && !crept ? touching(player, 0.1) : -1
 			if (player.grounded) {
 				if (s >= 0 && !on) stir(s, player)
 				on = s >= 0
 			}
 			const d = Math.hypot(player.x - face.x, player.y + 0.6 - face.y, player.z - face.z)
-			if (d < D.near && !close && player.y > tower.roof - 1) {
+			if (!crept && d < D.near && !close && player.y > tower.roof - 1) {
 				close = true
 				stir(length, player)
 				tongueAt = t + 0.8
@@ -132,7 +218,12 @@ export function espiraAsleep(scene, sun, signal) {
 			// In her own frame: across, and up.
 			const dx = player.x - face.x,
 				dz = player.z - face.z
-			gaze.x = damp(gaze.x, clamp((dx * head.dx + dz * head.dz) / 3, -1, 1), 5, dt)
+			gaze.x = damp(
+				gaze.x,
+				clamp((dx * Math.sin(brow.yaw) + dz * Math.cos(brow.yaw)) / 3, -1, 1),
+				5,
+				dt,
+			)
 			gaze.y = damp(gaze.y, clamp((player.y + 0.9 - face.y) / 2, -1, 1), 5, dt)
 		}
 
@@ -149,18 +240,24 @@ export function espiraAsleep(scene, sun, signal) {
 		}
 		const proud = t < proudUntil
 		for (const i of [0, 1]) {
-			const open = proud ? D.wide : t < lookUntil && i === eyeSide ? D.crack : 0
+			const open = proud
+				? D.wide
+				: crept
+					? D.gazing * air()
+					: t < lookUntil && i === eyeSide
+						? D.crack
+						: 0
 			lids[i] = damp(lids[i], open, open > lids[i] ? 5 : 2.6, dt)
 			if (!open && lids[i] < 0.02) lids[i] = 0
 		}
-		smile = damp(smile, proud ? 1 : 0, 3, dt)
-		warmth = damp(warmth, proud ? 1 : 0, 2, dt)
+		smile = damp(smile, proud ? 1 : 0.5 * air(), 3, dt)
+		warmth = damp(warmth, Math.max(proud ? 1 : 0, air()), 2, dt)
 
 		const breaths = Math.floor(t / D.breath - 0.25)
 		if (breaths > exhaled) {
 			exhaled = breaths
 			if (camera) {
-				const at = spatial(face, camera, 0.5)
+				const at = spatial(face, camera, 0.5, crept ? D.aloft : D.heard)
 				if (at.gain > 0.002)
 					noise({ from: 420, to: 130, dur: 2.6, attack: 0.9, gain: 1, q: 0.6, spatial: at })
 			}
@@ -186,6 +283,9 @@ export function espiraAsleep(scene, sun, signal) {
 			tongue: tongue > 0 && tongue < 1 ? Math.sin(Math.PI * tongue) : 0,
 			flick: flick > 0 && flick < 1 ? 0.45 * Math.sin(Math.PI * flick) ** 2 : 0,
 			crown,
+			crept,
+			home,
+			left: left(),
 		})
 	}
 
@@ -197,6 +297,25 @@ export function espiraAsleep(scene, sun, signal) {
 		step(d, player, camera, balls)
 		draw()
 	}
-	update.state = () => ({ lids: [...lids], crowned: to === brow && flown === 1, smile, on })
+	update.state = () => ({
+		lids: [...lids],
+		crowned: to === brow && flown === 1,
+		smile,
+		on,
+		crept,
+		left: left(),
+		missing,
+		face,
+	})
+	update.asleep = () => {
+		const [was, turned] = [crept, home]
+		crept = 0
+		home = Infinity
+		figure.carry(0, home, 0, 0)
+		lids.fill(0)
+		draw()
+		crept = was
+		home = turned
+	}
 	return update
 }

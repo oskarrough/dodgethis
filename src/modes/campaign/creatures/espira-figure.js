@@ -1,24 +1,17 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass.js'
-import {
-	SQUARE,
-	along,
-	head,
-	headAt,
-	headPoint,
-	length,
-	lipAt,
-	scutes,
-	tower,
-} from '../courts/espira-coil.js'
+import { SQUARE, along, head, headAt, length, lipAt, scutes, tower } from '../courts/espira-coil.js'
+import { lamp } from '../courts/night.js'
+import { SKY_GLSL, bearing, sky, skyAt } from '../courts/espira-sky.js'
 
 // Espira herself: violet, banded with red, edged with red, with yellow-green spots and three pairs of
 // fins folded flat along her. Her back is drawn on the same scutes the tower's stair is cut from, so
 // only her flanks and belly swell when she breathes; the treads and the red edge hold still.
 //
 // `espiraFigure()` returns `{ root, draw(pose), dispose }`. A pose is { t, breath, lids: [left, right],
-// gaze, smile, warmth, tongue, flick, crown }.
+// gaze, smile, warmth, tongue, flick, crown, crept, home, left }: `crept` metres from her
+// bed (0 is asleep in it), the place she turned for `home`, and the metres she has `left` to go.
 
 const { sin, cos, PI, max, min, abs } = Math
 const { smoothstep: ease, clamp, lerp } = THREE.MathUtils
@@ -61,23 +54,62 @@ const breathing = /* glsl */ `
 		return p;
 	}`
 
-function inkSkin(role, uniforms) {
+// Carries a point of her sleeping shape to wherever that part of her has crept, and its normal with
+// it. A fin opens there: `fold` is where its point stands when spread, across, up and back from the
+// line under her, with 1 wherever there is a fin at all.
+const creeping = /* glsl */ `
+	${SKY_GLSL}
+	#ifdef WINGED
+		attribute vec4 fold;
+		uniform float beat;
+	#endif
+	void creep(inout vec3 p, inout vec3 n) {
+		if (way.x == 0.) return;
+		vec3 lay = skyAt(along), now = skyAt(along + way.x);
+		vec2 f0 = ahead(along), f1 = ahead(along + way.x);
+		vec2 o0 = vec2(f0.y, -f0.x), o1 = vec2(f1.y, -f1.x);
+		vec2 d = p.xz - lay.xz;
+		vec3 own = vec3(dot(d, o0), p.y - lay.y, dot(d, f0));
+		vec3 m = vec3(dot(n.xz, o0), n.y, dot(n.xz, f0));
+		#ifdef WINGED
+			float open = fold.w * room(along + way.x);
+			vec3 spread = fold.xyz;
+			spread.y += .34 * abs(fold.x) * sin(beat - along * .07);
+			own = mix(own, spread, open);
+			m = mix(m, vec3(0., 1., 0.), open);
+		#endif
+		p = vec3(now.x + own.x * o1.x + own.z * f1.x, now.y + own.y, now.z + own.x * o1.y + own.z * f1.y);
+		n = vec3(m.x * o1.x + m.z * f1.x, m.y, m.x * o1.y + m.z * f1.y);
+	}`
+
+function inkSkin(role, uniforms, winged = false) {
 	const material = makeStyleMaterial(role)
-	material.uniforms.breath = uniforms.breath
+	for (const name of ['breath', 'track', 'way', 'beat'])
+		if (uniforms[name]) material.uniforms[name] = uniforms[name]
+	if (winged) material.defines = { ...material.defines, WINGED: 1 }
+	const creeps = !!uniforms.track
 	material.vertexShader =
 		breathing +
-		material.vertexShader.replace(
-			'vec3 transformed = position;',
-			'vec3 transformed = breathe(position);',
-		)
+		(creeps ? creeping : '') +
+		material.vertexShader
+			.replace('vec3 transformed = position;', 'vec3 transformed = breathe(position);')
+			.replace(
+				'vec3 objectNormal = normal;',
+				`vec3 objectNormal = normal;${creeps ? ' creep(transformed, objectNormal);' : ''}`,
+			)
 	return material
 }
 
 // The painted skin over it, in the World's own light: honey in the sun, violet in the shade, and the
 // tower's shadow falling round the far side.
-function paintSkin(uniforms, scaled = false, banded = false) {
+function paintSkin(uniforms, { scaled = false, banded = false, winged = false } = {}) {
+	const creeps = !!uniforms.track
 	return new THREE.ShaderMaterial({
-		defines: { ...(scaled && { SCALED: 1 }), ...(banded && { BANDED: 1 }) },
+		defines: {
+			...(scaled && { SCALED: 1 }),
+			...(banded && { BANDED: 1 }),
+			...(winged && { WINGED: 1 }),
+		},
 		uniforms,
 		vertexColors: true,
 		transparent: true,
@@ -87,6 +119,7 @@ function paintSkin(uniforms, scaled = false, banded = false) {
 		side: scaled ? THREE.FrontSide : THREE.DoubleSide,
 		vertexShader: /* glsl */ `
 			${breathing}
+			${creeps ? creeping : ''}
 			attribute float around;
 			varying vec3 dye, n, p, wp;
 			varying vec2 skin;
@@ -94,6 +127,7 @@ function paintSkin(uniforms, scaled = false, banded = false) {
 				dye = color;
 				n = normal;
 				p = breathe(position);
+				${creeps ? 'creep(p, n);' : ''}
 				skin = vec2(along, around);
 				wp = (modelMatrix * vec4(p, 1.)).xyz;
 				vec4 mvPosition = modelViewMatrix * vec4(p, 1.); // in the ink's own order, so their depths agree
@@ -102,6 +136,7 @@ function paintSkin(uniforms, scaled = false, banded = false) {
 		fragmentShader: /* glsl */ `
 			uniform vec3 sun;
 			uniform vec4 drum; // x, z, radius, top
+			uniform vec2 lantern; // 1 in the open sky, and how much brighter than day a lamp is there
 			varying vec3 dye, n, p, wp;
 			varying vec2 skin;
 			float behindTower(vec3 q) {
@@ -116,6 +151,13 @@ function paintSkin(uniforms, scaled = false, banded = false) {
 				float direct = 1. - behindTower(p + N * .08);
 				float light = pow(max(0., dot(N, normalize(sun))), .55) * direct;
 				vec3 clay = dye;
+				float lit = .3; // of a lamp's light, her own, in the sky at night
+				#ifdef WINGED
+				lit = .5;
+				#endif
+				#if defined(SCALED) && !defined(BANDED)
+				lit = .14; // her face, so that her eyes outshine it
+				#endif
 				#ifdef BANDED
 				// Violet rings and red with crooked edges, one yellow spot in the middle of each violet.
 				float soft = max(.02, fwidth(skin.x));
@@ -125,7 +167,12 @@ function paintSkin(uniforms, scaled = false, banded = false) {
 				float mid = (fract(skin.x / 6.4 + .03) - .5) * 6.4;
 				float spot = 1. - smoothstep(.3 - soft, .3 + soft, length(vec2(mid, skin.y - 3.)));
 				vec3 coat = mix(mix(vec3(.23,.125,.38), vec3(.62,.5,.09), spot), vec3(.62,.07,.045), band);
-				clay = mix(clay, coat, step(1.93, skin.y) * (1. - smoothstep(4.3, 4.6, skin.y)));
+				// In the sky the bands run on right round her, with a second row of spots beneath.
+				float under = 1. - smoothstep(.34 - soft, .34 + soft, length(vec2(mid, (skin.y - 5.5) * .8)));
+				coat = mix(coat, vec3(.62,.5,.09), under);
+				float sides = step(1.93, skin.y) * (1. - smoothstep(4.3, 4.6, skin.y) * (1. - lantern.x));
+				clay = mix(clay, coat, sides);
+				lit = mix(.34, .9, max(spot, under));
 				#endif
 				#ifdef SCALED
 				// Rows of scales down her flanks, fading as they fall below a pixel.
@@ -142,6 +189,7 @@ function paintSkin(uniforms, scaled = false, banded = false) {
 				vec3 col = mix(shade, honey, light);
 				float haze = smoothstep(24., 72., far) * .43;
 				col = mix(col, vec3(.83,.59,.52), haze);
+				col = mix(col, max(col, clay * 1.15), lantern.x) * (1. + lantern.y * lit);
 				gl_FragColor = vec4(col, .9);
 			}`,
 	})
@@ -275,45 +323,60 @@ function fork() {
 	return skin.build()
 }
 
-// Wings, for later. By day each is a ribbed leaf laid back along her flank.
+// Three pairs of fins. Asleep, each outer one is a ribbed leaf laid back along her flank and its
+// fellow by the wall is folded away; in the sky they spread like a bat's wings and beat slowly.
 const FINS = [24, 52, 80]
 const RIBS = 9
+const SPAN = 4.2 // metres from her flank to a fin's tip
 function fins() {
 	const skin = new Skin()
+	const fold = []
 	const red = color(dye.red),
 		orange = color(dye.fin),
 		yellow = color('#ffc85e')
-	for (const at of FINS) {
-		const first = skin.count
-		for (let i = 0; i <= RIBS * 2; i++) {
-			const k = i / (RIBS * 2)
-			const s = at + 6.4 * k
-			const p = along(s)
-			const { deep, wide } = p
-			// Scalloped between the ribs, long in front and drawn to a point behind.
-			const reach = (0.25 + 0.75 * sin(PI * min(1, k * 1.25 + 0.12)) ** 0.8) * (1 - 0.1 * (i % 2))
-			for (let j = 0; j <= 4; j++) {
-				const q = (j / 4) * reach
-				const down = lerp(0.05, 0.72, q)
-				const bulge =
-					1.07 + 0.09 * sin(PI * min(1, down * 1.2)) - (down > 0.6 ? (down - 0.6) * 0.5 : 0)
-				const r = wide * bulge + (i % 2 ? 0.02 : 0.07)
-				skin.vertex(
-					[p.x + r * p.outX, p.y - down * deep, p.z + r * p.outZ],
-					j === 0 ? red : i % 2 ? orange : j === 4 ? yellow : red,
-					s,
-					0,
-					[wide * 0.9 * p.outX, 0, wide * 0.9 * p.outZ],
-				)
+	for (const at of FINS)
+		for (const side of [1, -1]) {
+			const first = skin.count
+			for (let i = 0; i <= RIBS * 2; i++) {
+				const k = i / (RIBS * 2)
+				const s = at + 6.4 * k
+				const p = along(s)
+				const { deep, wide } = p
+				// Scalloped between the ribs, long in front and drawn to a point behind.
+				const reach =
+					(0.25 + 0.75 * sin(PI * min(1, (1 - k) * 1.25 + 0.12)) ** 0.8) * (1 - 0.1 * (i % 2))
+				const laid = (0.25 + 0.75 * sin(PI * min(1, k * 1.25 + 0.12)) ** 0.8) * (1 - 0.1 * (i % 2))
+				for (let j = 0; j <= 4; j++) {
+					const q = side > 0 ? (j / 4) * laid : 0
+					const down = lerp(0.05, 0.72, q)
+					const bulge =
+						1.07 + 0.09 * sin(PI * min(1, down * 1.2)) - (down > 0.6 ? (down - 0.6) * 0.5 : 0)
+					const r = side * wide * bulge + side * (i % 2 ? 0.02 : 0.07)
+					skin.vertex(
+						[p.x + r * p.outX, p.y - down * deep, p.z + r * p.outZ],
+						j === 0 ? red : i % 2 ? orange : j === 4 ? yellow : red,
+						s,
+						0,
+						[side * wide * 0.9 * p.outX, 0, side * wide * 0.9 * p.outZ],
+					)
+					const far = (j / 4) * reach
+					fold.push(
+						side * (wide * 0.95 + SPAN * far),
+						deep * 0.72 + 0.9 * sin(far * 1.6) - (i % 2 ? 0.14 * far : 0),
+						-2.6 * far * far,
+						1,
+					)
+				}
 			}
+			for (let i = 0; i < RIBS * 2; i++)
+				for (let j = 0; j < 4; j++) {
+					const a = first + i * 5 + j
+					skin.face(a, a + 1, a + 6, a, a + 6, a + 5)
+				}
 		}
-		for (let i = 0; i < RIBS * 2; i++)
-			for (let j = 0; j < 4; j++) {
-				const a = first + i * 5 + j
-				skin.face(a, a + 1, a + 6, a, a + 6, a + 5)
-			}
-	}
-	return skin.build()
+	const g = skin.build()
+	g.setAttribute('fold', new THREE.Float32BufferAttribute(fold, 4))
+	return g
 }
 
 const MOUTH = 0.36 // the mouth's height, as a share of the head there
@@ -484,31 +547,51 @@ export function espiraFigure(sun) {
 	root.name = 'espira'
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
+	const lantern = { value: new THREE.Vector2() }
+	const track = new THREE.DataTexture(
+		new Float32Array(sky.places.flatMap((p) => [...p, 0])),
+		sky.places.length,
+		1,
+		THREE.RGBAFormat,
+		THREE.FloatType,
+	)
+	track.needsUpdate = true
+	own(track)
 	const uniforms = {
+		lantern,
+		track: { value: track },
+		way: { value: new THREE.Vector2(0, 1e6) },
+		beat: { value: 0 },
 		breath: { value: new THREE.Vector4(0, 0, length, 0) },
 		sun: { value: sun },
 		drum: { value: new THREE.Vector4(tower.x, tower.z, tower.drum, tower.roof) },
 	}
 	const headUniforms = {
+		lantern,
 		breath: { value: new THREE.Vector4(0, 0, 0, 0) },
 		sun: { value: new THREE.Vector3() },
 		drum: { value: new THREE.Vector4(1e4, 1e4, 1, 0) },
 	}
 	const ink = own(inkSkin('enamelViolet', uniforms))
-	const paint = own(paintSkin(uniforms, true, true))
-	const finPaint = own(paintSkin(uniforms))
-	const finInk = own(inkSkin('terracotta', uniforms))
-	finInk.side = THREE.DoubleSide
+	const paint = own(paintSkin(uniforms, { scaled: true, banded: true }))
+	const forkPaint = own(paintSkin(uniforms))
+	const forkInk = own(inkSkin('terracotta', uniforms))
+	const finPaint = own(paintSkin(uniforms, { winged: true }))
+	const finInk = own(inkSkin('terracotta', uniforms, true))
+	forkInk.side = finInk.side = THREE.DoubleSide
 	const dress = (geometry, under, over, parent = root) => {
 		own(geometry)
 		const wash = new THREE.Mesh(geometry, over)
 		wash.layers.set(FORWARD_LAYER)
 		wash.renderOrder = -5
-		parent.add(new THREE.Mesh(geometry, under), wash)
+		const inked = new THREE.Mesh(geometry, under)
+		// The shader carries her far from where her shape says she is.
+		if (parent === root) wash.frustumCulled = inked.frustumCulled = false
+		parent.add(inked, wash)
 	}
 	const trunk = body()
 	dress(trunk, ink, paint)
-	dress(fork(), finInk, finPaint)
+	dress(fork(), forkInk, forkPaint)
 	dress(fins(), finInk, finPaint)
 	const shadow = courtShadow(trunk, sun)
 	owned.push(shadow.mesh.geometry, shadow.mesh.material, shadow.map)
@@ -519,13 +602,10 @@ export function espiraFigure(sun) {
 	skullGroup.rotation.set(head.nod, Math.atan2(head.dx, head.dz), 0, 'YXZ')
 	skullGroup.scale.setScalar(head.size)
 	root.add(skullGroup)
-	headUniforms.sun.value
-		.copy(sun)
-		.applyAxisAngle(new THREE.Vector3(0, 1, 0), -skullGroup.rotation.y)
 	dress(
 		skull(),
 		own(inkSkin('enamelViolet', headUniforms)),
-		own(paintSkin(headUniforms, true)),
+		own(paintSkin(headUniforms, { scaled: true })),
 		skullGroup,
 	)
 
@@ -564,10 +644,8 @@ export function espiraFigure(sun) {
 		slit.position.z = 0.185
 		const glint = add(new THREE.CircleGeometry(0.045, 8), flat('cream'), eye)
 		glint.position.set(0.05, 0.09, 0.19)
-		const facing = skullGroup.quaternion.clone().multiply(eye.quaternion).invert()
-		const lidPaint = own(
-			paintSkin({ ...headUniforms, sun: { value: sun.clone().applyQuaternion(facing) } }),
-		)
+		const lidSun = { value: new THREE.Vector3() }
+		const lidPaint = own(paintSkin({ ...headUniforms, sun: lidSun }))
 		const lids = [1, -1].map((up) => {
 			const g = new THREE.SphereGeometry(0.36, 20, 8, 0, PI * 2, 0, PI / 2).scale(
 				1.24,
@@ -600,7 +678,7 @@ export function espiraFigure(sun) {
 			eye,
 		)
 		lash.position.set(0, 0.1, 0.2)
-		return { eye, rim, ball, slit, glint, lids, lash, side }
+		return { eye, rim, ball, slit, glint, lids, lash, side, lidSun }
 	})
 
 	for (const side of [-1, 1]) {
@@ -649,16 +727,55 @@ export function espiraFigure(sun) {
 	glows(add(beads, flat('teamB'), crown), '#7a2418')
 	root.add(crown)
 
-	const rest = new THREE.Vector3(...headPoint(head.crown.on))
+	const restYaw = skullGroup.rotation.y
+	const end = along(length)
+	const seat = head.y - (end.y - end.deep) // her jaw's hinge over the line under her
+	const turned = new THREE.Quaternion()
+	const crownRest = { at: new THREE.Vector3(), tip: 0, yaw: 0, roll: head.crown.roll }
+	const point = (at, [x, y, z]) => at.set(x, y, z).applyMatrix4(skullGroup.matrix)
+	// Puts her head `crept` metres on from its bed. `air` is 0 there and 1 in the open sky.
+	function carry(crept, home, air, lift) {
+		const [x, y, z] = crept ? skyAt(length + crept, home) : [head.x, head.y - seat, head.z]
+		const way = crept ? bearing(length + crept, home) : { yaw: restYaw, climb: 0 }
+		skullGroup.position.set(x, y + seat + lift, z)
+		skullGroup.rotation.set(lerp(head.nod, 0.3 - way.climb, air), way.yaw, 0, 'YXZ')
+		skullGroup.updateMatrix()
+		lantern.value.set(air, air * (lamp.value - 1))
+		headUniforms.sun.value.copy(sun).applyQuaternion(turned.copy(skullGroup.quaternion).invert())
+		for (const { eye, lidSun } of eyes)
+			lidSun.value
+				.copy(sun)
+				.applyQuaternion(turned.copy(skullGroup.quaternion).multiply(eye.quaternion).invert())
+		point(crownRest.at, head.crown.on)
+		crownRest.tip = skullGroup.rotation.x
+		crownRest.yaw = way.yaw
+	}
+	carry(0, Infinity, 0, 0)
 
 	return {
 		root,
-		crownRest: rest,
-		headYaw: skullGroup.rotation.y,
-		draw({ t, breath, lids, gaze, smile, warmth, tongue: out, flick, crown: worn }) {
+		crownRest,
+		carry,
+		face: (at) => point(at, [0, 0.6, 1.5]),
+		draw({
+			t,
+			breath,
+			lids,
+			gaze,
+			smile,
+			warmth,
+			tongue: out,
+			flick,
+			crown: worn,
+			crept,
+			home,
+			left,
+		}) {
 			uniforms.breath.value.set(breath, 0.16, length, flick)
-			const lift = 0.5 + 0.5 * sin(breath)
-			skullGroup.position.y = head.y + 0.05 * lift
+			uniforms.way.value.set(crept, min(home, 1e6))
+			uniforms.beat.value = t * 1.9
+			shadow.mesh.material.opacity = 0.5 * (1 - ease(min(crept, left), 0, 30))
+			shadow.mesh.visible = shadow.mesh.material.opacity > 0
 			for (const [i, e] of eyes.entries()) {
 				const open = lids[i]
 				for (const m of [e.ball, e.slit, e.glint]) m.visible = open > 0.03

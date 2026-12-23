@@ -419,7 +419,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const aqueductOffset = archipelago.islands.find((island) => island.level === 2).offset
 	const toll = bellCall(aqueductOffset)
 	const bell = littleBell(walk, archipelago, run.signal)
-	const espira = espiraAsleep(view.root, new THREE.Vector3(...clayPalette.light.dir), run.signal)
+	const espira = espiraAsleep(
+		view.root,
+		new THREE.Vector3(...clayPalette.light.dir),
+		run.signal,
+		archipelago.islands.find((island) => island.name === 'espira').solids,
+	)
 	// The smaller bell caged on the Sluice's lookout, and whether an ordinary walk has freed it.
 	let reunited = memory?.reunited ?? false
 	const ferry = createFerry(
@@ -2118,6 +2123,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		walk.visible = false
 		struck.length = 0
 		nightfall.challenge()
+		espira.asleep()
 		const towerStone = view.focus(island)
 		const eye = new THREE.Vector3()
 		const stopRound = run.use((scope) => {
