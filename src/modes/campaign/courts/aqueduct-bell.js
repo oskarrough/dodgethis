@@ -21,7 +21,7 @@ const riser = 0.25 // just within a step, so treads can be long enough to climb
 const steps = 8
 const tread = 0.475 // longer than the walker's radius, or the next riser but one catches her
 const foot = -riser * steps // the stairwell floor
-const plinth = -1.35 // the bell's stand, so its crown sits at the paving
+const plinth = -1 // the bell's stand, high enough that a throw under the lintel seldom clears the crown
 const sill = foot + 0.4
 
 const door = { x: 4.375, z: -3.5, halfX: 0.775, halfZ: 0.24, height: doorTop }
