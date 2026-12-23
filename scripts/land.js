@@ -32,7 +32,8 @@ const union = (ids) => ids.join('|')
 // The changes to land, oldest first.
 function chosen(names) {
 	if (!names.length) {
-		const waiting = log('(main@origin..@-) ~ empty()')
+		// Change ids, which still name your work after the rebase; commit ids would not.
+		const waiting = log('(main@origin..@-) ~ empty()', 'change_id ++ "\\n"')
 		if (!waiting.length)
 			throw new Error('Nothing to land. Commit first: jj commit -m "…" -- <paths>')
 		if (waiting.length > 1)
