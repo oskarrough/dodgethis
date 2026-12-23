@@ -24,7 +24,7 @@ History belongs in version control and compatibility code, not in the vocabulary
 
 ## Proving
 
-- No new unit tests. Iterate with `bun test <file>`. Run `bun run collect-mods` after adding or removing a mod folder, `bun run check` often and `bun run test` before every push.
+- No new unit tests. Iterate with `bun test <file>`. Run `bun run collect-mods` after adding or removing a mod folder, `bun run check` often; `bun run land` runs the tests.
 - When asked or when Oskar must judge a look or feel, send one screenshot, clip or number directly in the thread. Save screenshots under the current checkout's ignored `runs/screenshots/`, never `/tmp`, and embed them inline with `![](absolute-path)`, even in handoffs, never as a bare path. Publish a [review page](docs/verify.md#review-pages) only if he wants one to keep or share.
 - Agents check that it loads, plays, saves and strands nobody. Oskar judges feel: give him a playable link, not a simulation. If a small change is hard to make or check, say what got in the way before building around it.
 
