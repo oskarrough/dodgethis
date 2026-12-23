@@ -1505,7 +1505,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			active ? camera : null,
 			sim.balls,
 		)
-		rosca(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
+		rosca(
+			active && !flying && !closeEditor ? dt : 0,
+			sim.player,
+			active ? camera : null,
+			!!challenging,
+		)
 		twins(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null, sim.balls)
 		copycat(
 			active && !flying && !closeEditor ? dt : 0,

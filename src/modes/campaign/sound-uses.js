@@ -204,6 +204,14 @@ export const sounds = {
 		(a, point, gain, how) =>
 			a.blip({ ...how, type: 'triangle', freq: 1000, slideTo: 640, dur: 0.3, gain: 0.3 * gain }),
 	),
+	'rosca.delighted': sound(
+		'Rosca',
+		'The owl, awake at night, is overjoyed to have company',
+		(a, point, gain, how) => {
+			a.blip({ ...how, type: 'triangle', freq: 620, slideTo: 900, dur: 0.14, gain: 0.3 * gain })
+			a.blip({ ...how, type: 'triangle', freq: 800, slideTo: 1200, dur: 0.2, gain: 0.3 * gain })
+		},
+	),
 	'rosca.shut': sound('Rosca', 'The lid lands, and is pulled shut', (a, point, gain, how) =>
 		a.noise({ ...how, from: 700, to: 250, dur: 0.09, gain: 0.5 * gain }),
 	),

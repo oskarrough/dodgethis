@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { noise, onBus } from '../../../core/audio.js'
 import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
 import { playSound } from '../sound-uses.js'
+import { night } from '../courts/night.js'
 import { mochueloFigure } from './mochuelo.js'
 import { bump, clamp, ease, wrap } from './motion.js'
 
@@ -14,8 +15,12 @@ import { bump, clamp, ease, wrap } from './motion.js'
 // mochuelo asleep inside, who comes out to see who it was, tells you, and pulls the lid shut again. Then
 // Rosca sits there dizzy a moment before it looks for you. Leave it alone and it lets itself down slowly.
 //
+// Inside the lid somebody has painted a moon. Wind Rosca up by night and the mochuelo is awake, and has
+// been hoping for company: it flutters about your head a while before it goes home and pulls the lid to.
+//
 // Hook: `const rosca = roscaFigure(scene, archipelago, signal)`; push `rosca.solid` into the walk's
-// collider; then `rosca(dt, player, camera)` each frame, with `camera` null and `dt` 0 while paused.
+// collider; then `rosca(dt, player, camera, busy)` each frame, with `camera` null and `dt` 0 while paused
+// and `busy` when the mochuelo should go home, as for a Challenge.
 
 const LEVEL = 9
 const AT = { x: 57.5, z: 53 } // world: the middle of the bay past the pier, clear of the jar's floor
@@ -39,6 +44,12 @@ const TELLS = 1.95 // and says so
 const DIVES = 3.15
 const PULLS = 3.75 // a last look over the rim, and down comes the lid
 const SHUT = 4.05
+// And its night. It is out this long, unless you leave or the morning comes.
+const GREETS = 1.9 // from the pop until it is off round your head
+const ABROAD = 15
+const LAP = 5 // seconds to go once round you, most of them before your face
+const REACH = 1.15 // how far off it keeps
+const FOLLOWS = 11 // it goes no further from the pot than this
 const AJAR = 1.15 // how far back the open lid leans
 const RIM = 0.25 // from the middle of the lid to its hinge
 const BEAT = 0.17 // seconds to a wingbeat, as in the recording
@@ -301,6 +312,19 @@ export function roscaFigure(scene, archipelago, signal) {
 	)
 	part(new THREE.CylinderGeometry(0.04, 0.052, 0.03, 8), 'ammoShaft', head, 0, 0.255, 0)
 	glazed(faceted(new THREE.OctahedronGeometry(0.042, 1)), 'jade', head, 0, 0.299, 0)
+	// The hint: a crescent and three stars on the inside, where you see them only with the lid thrown back.
+	const inside = part(new THREE.CircleGeometry(0.146, 24), 'ink', head, 0, -0.009, 0, true)
+	inside.rotation.x = Math.PI / 2
+	const crescent = new THREE.Shape()
+	crescent.absarc(0, 0, 0.098, 0.75, Math.PI * 2 - 0.75, false)
+	crescent.absarc(0.058, 0, 0.0684, Math.PI * 2 - 1.36, 1.36, true)
+	part(new THREE.ShapeGeometry(crescent, 14), 'yours', inside, -0.012, 0, 0.003, true)
+	for (const [x, y, r] of [
+		[0.07, 0.045, 0.013],
+		[0.048, -0.012, 0.009],
+		[0.085, -0.045, 0.01],
+	])
+		part(new THREE.CircleGeometry(r, 5), 'yours', inside, x, y, 0.003, true)
 	const disc = (r, depth) => new THREE.CylinderGeometry(r, r, depth, 20).rotateX(Math.PI / 2)
 	const eyes = [-1, 1].map((side) => {
 		const eye = new THREE.Group()
@@ -354,6 +378,11 @@ export function roscaFigure(scene, archipelago, signal) {
 	}
 
 	let mode, age, t
+	let friend // it is night, and the mochuelo is glad of you
+	let homing // seconds since it turned for home
+	const flight = new THREE.Vector3() // where it flies, from Rosca's feet
+	const toward = new THREE.Vector3()
+	const you = { x: 0, y: 0, z: 0, yaw: 0 }
 	let twist // the head's turn from its feet, in radians, all of it
 	let lag // how far behind you it still is
 	let sprung // the twist it had when the lid went, and which way
@@ -370,9 +399,12 @@ export function roscaFigure(scene, archipelago, signal) {
 	const heard = { gain: 0, pan: 0 }
 	const eye = new THREE.Vector3()
 	const right = new THREE.Vector3()
+	const from = new THREE.Vector3()
 
 	function start() {
-		mode = 'watching' // or straining, popped, dizzy, shaking
+		mode = 'watching' // or straining, popped, abroad, dizzy, shaking
+		friend = false
+		homing = null
 		age = t = twist = lag = sprung = pops = eased = aim = propped = ducked = 0
 		apex = 1
 		lastTick = poppedAt = noticed = -10
@@ -407,7 +439,7 @@ export function roscaFigure(scene, archipelago, signal) {
 		} else sound('tick', 0.28, 0.7 + 1.1 * k, 0)
 	}
 
-	function step(dt, player) {
+	function step(dt, player, busy) {
 		t += dt
 		age += dt
 		const near = player && Math.abs(player.y - floorY) < 0.75
@@ -466,6 +498,7 @@ export function roscaFigure(scene, archipelago, signal) {
 				apex = 0.95 + 0.25 * Math.min(pops, 2)
 				pops++
 				poppedAt = t
+				friend = night.value > 0.6 && !busy
 				set('popped')
 				sound('pop', 1.3, 0.95 + 0.08 * Math.min(pops, 3), 0)
 			}
@@ -493,7 +526,12 @@ export function roscaFigure(scene, archipelago, signal) {
 			if (past(OUT)) sound('flutter', 0.8, 1, 0)
 			if (past(LANDS)) sound('shut', 0.7, 1.25, 0)
 			if (past(TURNS - 0.1)) sound('flutter', 0.55, 1.05, 0)
-			if (past(TELLS)) sound('offended', 1.1, 1, 0.02)
+			if (past(friend ? HOVER : TELLS)) sound(friend ? 'delighted' : 'offended', 1.1, 1, 0.02)
+			if (friend && age >= GREETS && age < DIVES) {
+				homing = null
+				flight.copy(owl.root.position)
+				set('abroad')
+			}
 			if (past(PULLS)) sound('creak', 0.5, 0.8, 0)
 			if (age >= SHUT) {
 				propped = twist = wrap(propped) // however far you walked meanwhile, it starts afresh
@@ -501,6 +539,35 @@ export function roscaFigure(scene, archipelago, signal) {
 				poppedAt = t
 				sound('shut', 1, 0.95, 0)
 				sound('clink', 0.35, 1.9, 0.05)
+			}
+		} else if (mode === 'abroad') {
+			twist = propped
+			if (player) {
+				const { x, y, z, yaw } = player
+				Object.assign(you, { x, y, z, yaw })
+			}
+			const off = Math.hypot(you.x - AT.x, you.z - AT.z)
+			const leave = busy || night.value < 0.4 || off > FOLLOWS || Math.abs(you.y - floorY) > 4
+			if (homing === null && (age > ABROAD || leave)) {
+				homing = 0
+				sound('delighted', 0.7, 0.88, 0.02)
+			}
+			if (homing === null) circle()
+			else {
+				homing += dt
+				toward.set(Math.sin(aim) * 0.07, bodyTop + 0.46, Math.cos(aim) * 0.07)
+				// Over your head, not through it.
+				toward.y += Math.min(0.8, 0.6 * Math.hypot(flight.x - toward.x, flight.z - toward.z))
+			}
+			flight.lerp(toward, 1 - Math.exp(-(homing === null ? 4 : 2.5 + 5 * homing) * dt))
+			if (Math.floor(age / 1.4) !== Math.floor((age - dt) / 1.4)) sound('flutter', 0.4, 1)
+			if (homing === null && Math.floor(age / LAP) !== Math.floor((age - dt) / LAP))
+				sound('delighted', 0.6, 1.08, 0.05)
+			// Home, and in it goes, as soon as nobody is standing on the pot.
+			if (homing > 0.4 && ducked < 0.1 && flight.distanceTo(toward) < 0.03) {
+				friend = false
+				mode = 'popped'
+				age = DIVES
 			}
 		} else if (mode === 'dizzy') {
 			// Shut, not quite straight, the world still going round.
@@ -521,6 +588,19 @@ export function roscaFigure(scene, archipelago, signal) {
 		for (const key in face) face[key] += (want[key] - face[key]) * quick
 	}
 
+	// Round your head it goes, quick behind you and slow before your face.
+	function circle() {
+		const u = (age / LAP) * Math.PI * 2
+		const a = you.yaw + Math.PI + u - 0.75 * Math.sin(u)
+		const far = REACH + 0.2 * Math.sin(age * 1.3)
+		const x = you.x + Math.sin(a) * far - AT.x
+		const z = you.z + Math.cos(a) * far - AT.z
+		const c = Math.cos(REST)
+		const s = Math.sin(REST)
+		const high = you.y - floorY + 0.92 + 0.16 * Math.sin(age * 2.3)
+		toward.set(x * c - z * s, high, x * s + z * c)
+	}
+
 	// How it takes all this. `open` is the eyes, `pupil` their size, `x` and `y` where they look, `lift` and
 	// `slope` the brows (slope up in the middle for worry, down for effort), `odd` one of each.
 	function expression() {
@@ -537,9 +617,9 @@ export function roscaFigure(scene, archipelago, signal) {
 				red: 1,
 			}
 		}
-		if (mode === 'popped') {
+		if (mode === 'popped' || mode === 'abroad') {
 			// On its back it has an excellent view of who has been living in there.
-			const up = age < LANDS ? 0 : 1
+			const up = mode === 'popped' && age < LANDS ? 0 : 1
 			return {
 				...plain,
 				open: 1.25,
@@ -588,6 +668,31 @@ export function roscaFigure(scene, archipelago, signal) {
 
 	// The mochuelo's part: up out of the dark, dazzled, then you, then the look, then back to bed.
 	function wake(top) {
+		if (mode === 'abroad') {
+			owl.root.visible = true
+			owl.root.position.copy(flight)
+			const x = you.x - AT.x
+			const z = you.z - AT.z
+			const c = Math.cos(REST)
+			const s = Math.sin(REST)
+			// Its eyes are on you all the way round, and it leans into the turn.
+			const facing = Math.atan2(x * c - z * s - flight.x, x * s + z * c - flight.z)
+			const joy = bump((age % LAP) / 0.6)
+			owl.root.rotation.set(-0.1, facing, 0.3 * Math.sin(age * 2.1) + 0.5 * joy, 'YXZ')
+			owl.root.scale.setScalar(1.35)
+			owl.draw({
+				open: 1.12,
+				pupil: 1.25,
+				heavy: 0,
+				cross: 0,
+				x: 0,
+				y: 0.1,
+				spread: 1,
+				beat: age / BEAT,
+				puff: joy,
+			})
+			return
+		}
 		const out = mode === 'popped' && age > OUT
 		owl.root.visible = out
 		if (!out) return
@@ -598,11 +703,11 @@ export function roscaFigure(scene, archipelago, signal) {
 			ease((age - DIVES - 0.2) / 0.12) * (1 - ease((age - PULLS) / (SHUT - PULLS - 0.05)))
 		const high = -0.2 + 0.66 * up * (1 - down) + 0.3 * peek * (1 - ducked)
 		const airy = up * (1 - down)
-		const found = ease((age - TURNS) / 0.22) // it has turned to you
-		const told = ease((age - TELLS + 0.05) / 0.12)
+		const found = friend ? 1 : ease((age - TURNS) / 0.22) // it has turned to you
+		const told = friend ? 0 : ease((age - TELLS + 0.05) / 0.12)
 		// It bobs up at the first word and shakes its feathers at the second.
-		const huff = bump((age - TELLS) / 0.5)
-		const shaken = bump((age - TELLS - 0.45) / 0.45)
+		const huff = bump((age - (friend ? HOVER : TELLS)) / 0.5)
+		const shaken = friend ? 0 : bump((age - TELLS - 0.45) / 0.45)
 		const lost = Math.sin((age - HOVER) * 5.5) * 0.75 * (1 - found)
 		owl.root.position.set(
 			Math.sin(aim) * 0.07 * airy,
@@ -618,10 +723,10 @@ export function roscaFigure(scene, archipelago, signal) {
 		owl.root.scale.setScalar(0.75 + 0.6 * airy + 0.2 * peek)
 		// Two hard blinks, eyes wide at the sight of you, and then the lids come down, flat.
 		const squint = 0.14 + 0.12 * Math.max(0, Math.sin((age - HOVER) * 9))
-		const wide = ease((age - TURNS - 0.05) / 0.12)
+		const wide = friend ? 1 : ease((age - TURNS - 0.05) / 0.12)
 		owl.draw({
 			open: squint + (1.08 - squint) * wide,
-			pupil: 0.55 + 0.35 * told,
+			pupil: friend ? 1.25 : 0.55 + 0.35 * told,
 			heavy: 0.95 * told,
 			cross: 0.3 * told,
 			x: 0,
@@ -653,6 +758,11 @@ export function roscaFigure(scene, archipelago, signal) {
 			press = 1 + 0.3 * ease(age / STRAIN) + 0.05 * Math.sin(age * 60)
 			shiver = 0.02 + 0.025 * ease(age / STRAIN)
 			tilt = -0.2
+		} else if (mode === 'abroad') {
+			belly = shiver = 0
+			press = -0.04 + 0.04 * Math.sin(age * 2.1)
+			ajar = AJAR * (1 - ducked)
+			tilt = 0
 		} else if (mode === 'popped') {
 			// The belly springs free at once and rings like a struck spring; the lid is in the air.
 			const u = Math.min(1, age / LANDS)
@@ -735,9 +845,11 @@ export function roscaFigure(scene, archipelago, signal) {
 		}
 		eye.copy(camera.eye)
 		right.set(1, 0, 0).applyQuaternion(camera.quaternion)
-		const dx = AT.x - eye.x,
-			dz = AT.z - eye.z
-		const d = Math.hypot(dx, dz, floorY + 0.5 - eye.y)
+		if (mode === 'abroad') owl.root.getWorldPosition(from)
+		else from.set(AT.x, floorY + 0.5, AT.z)
+		const dx = from.x - eye.x,
+			dz = from.z - eye.z
+		const d = Math.hypot(dx, dz, from.y - eye.y)
 		heard.gain = d > 24 ? 0 : 1 / (1 + (d / 5) ** 2)
 		heard.pan = (0.8 * (dx * right.x + dz * right.z)) / Math.max(d, 1)
 	}
@@ -754,10 +866,10 @@ export function roscaFigure(scene, archipelago, signal) {
 
 	start()
 	pose()
-	const update = (dt, player, camera) => {
+	const update = (dt, player, camera, busy = false) => {
 		if (!dt) return
 		listen(camera)
-		step(Math.min(dt, 1 / 20), player)
+		step(Math.min(dt, 1 / 20), player, busy)
 		pose()
 	}
 	update.solid = solid

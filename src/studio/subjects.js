@@ -14,6 +14,7 @@ import { jarActs } from '../modes/campaign/creatures/jar-acting.js'
 import { pufferBreath } from '../modes/campaign/creatures/puffer-breath.js'
 import { pufferFigure, SHADES } from '../modes/campaign/creatures/puffer-figure.js'
 import { drawBreath } from '../modes/campaign/creatures/resting-puffer.js'
+import { night } from '../modes/campaign/courts/night.js'
 import { roscaFigure } from '../modes/campaign/creatures/rosca.js'
 import { snapperPose } from '../modes/campaign/creatures/snapper.js'
 import { rooms } from '../modes/campaign/creatures/fetching-snapper.js'
@@ -914,6 +915,7 @@ const windings = [
 	{ id: 'straining', name: 'Straining', from: 3.75, end: 0.8 },
 	{ id: 'popped', name: 'Popped', from: 4.55, end: 1.5 },
 	{ id: 'offended', name: 'Offended', from: 6.1, end: 2.6 },
+	{ id: 'night', name: 'Delighted, by night', from: 4.55, end: 20, dark: true },
 ]
 
 function rosca() {
@@ -941,7 +943,7 @@ function rosca() {
 			let shown, frame, angle
 			return {
 				draw(t, action) {
-					const { from, back = Infinity } = windings.find(({ id }) => id === action)
+					const { from, back = Infinity, dark = false } = windings.find(({ id }) => id === action)
 					const want = Math.round((from + t) * 60)
 					if (shown !== action || want < frame) {
 						figure.reset()
@@ -952,13 +954,21 @@ function rosca() {
 					for (; frame < want; frame++) {
 						const walked = frame / 60
 						// You stop to look when the lid goes.
-						if (walked > 0.7 && figure.state().mode !== 'popped')
+						if (walked > 0.7 && !['popped', 'abroad'].includes(figure.state().mode))
 							angle += (walked < back ? 2.4 : -2.4) / 60
+						const hour = night.value
+						night.value = dark ? 1 : 0
 						figure(
 							1 / 60,
-							{ x: x + Math.sin(angle) * AWAY, y: 0, z: z + Math.cos(angle) * AWAY },
+							{
+								x: x + Math.sin(angle) * AWAY,
+								y: 0,
+								z: z + Math.cos(angle) * AWAY,
+								yaw: angle,
+							},
 							null,
 						)
+						night.value = hour
 					}
 					turning.rotation.y = -angle
 				},

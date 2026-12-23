@@ -446,5 +446,9 @@
 				"gain": 0.6
 			}
 		]
+	},
+	"rosca.delighted": {
+		"kept": "rosca.delighted--owl-001.ogg",
+		"gain": 1
 	}
 }
