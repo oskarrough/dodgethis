@@ -424,6 +424,8 @@ export function createSounds() {
 			const fishHit = source?.creature === 'puffer' && (kind === 'crack' || kind === 'shatter')
 			if (fishHit || kind === 'arrive' || kind === 'windup' || kind === 'spit') {
 				onBus('world', () => creatureCue(kind, listener, source, fact.precision))
+			} else if (source?.creature === 'tinaja' && (kind === 'crack' || kind === 'shatter')) {
+				playSound(kind === 'crack' ? 'tinaja.hit' : 'tinaja.beaten')
 			} else if (kind === 'crack') {
 				const { square = 1 } = fact
 				playSound('jar.crack', {

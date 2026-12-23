@@ -9,7 +9,6 @@ import { wardenFigure } from '../modes/moba/mechanics/dungeon/dungeon-figures.js
 import T from '../modes/campaign/tune.js'
 import { jarPose, pufferPose } from '../modes/campaign/sim.js'
 import { jarFigure } from '../modes/campaign/creatures/jar-figure.js'
-import { tinajaFigure, tinajaStances } from '../modes/campaign/creatures/tinaja-figure.js'
 import { CLAP, POP, TOSS } from '../modes/campaign/creatures/botijo-acting.js'
 import { jarActs } from '../modes/campaign/creatures/jar-acting.js'
 import { pufferBreath } from '../modes/campaign/creatures/puffer-breath.js'
@@ -221,7 +220,7 @@ function jar(id) {
 						const broke = clamp01((t - lead) * 5)
 						figure.root.rotation.x = 0
 						figure.root.scale.set(1, 1, 1)
-						figure.crack(t < lead ? 0 : 1 - (1 - broke) ** 3)
+						figure.crack(t < lead ? 0 : 1 - (1 - broke) ** 3, undefined, t - lead)
 						body.position.y = 0
 						return
 					}
@@ -1039,29 +1038,6 @@ function guacharo() {
 	}
 }
 
-// Tinaja's new body, until it can do everything the old one does in play.
-function shaggyTinaja() {
-	return {
-		id: 'tinaja-shaggy',
-		name: 'Tinaja, new body',
-		facing: -0.3,
-		group: 'campaign',
-		actions: [clip('rest', 'At rest', 1), clip('ask', 'Asking for the ball', 1.6)],
-		build(holder) {
-			const figure = tinajaFigure()
-			figure.root.scale.setScalar(T.shooters.find((j) => j.id === 'tinaja').scale)
-			holder.add(figure.root)
-			return {
-				draw(t, action) {
-					const asking = action === 'ask' ? THREE.MathUtils.smoothstep(t, lead, lead + 0.5) : 0
-					figure.act(tinajaStances(asking))
-				},
-				dispose: () => figure.dispose(),
-			}
-		},
-	}
-}
-
 const names = {
 	tinaja: 'Tinaja',
 	botijo: 'Botijo',
@@ -1081,7 +1057,6 @@ export const groups = [
 
 export const subjects = [
 	jar('tinaja'),
-	shaggyTinaja(),
 	jar('botijo'),
 	puffer(),
 	pufferShades(),

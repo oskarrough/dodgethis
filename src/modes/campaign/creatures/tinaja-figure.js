@@ -1,12 +1,15 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
+import T from '../tune.js'
 import { jarFace } from './jar-face.js'
+import { bump, clamp, easeOver as ease } from './motion.js'
+import { tipOver } from './tip-over.js'
 
-// Tinaja: a broad, shaggy thing with a bare cream front, a curl on top and six arms. Four of them
-// insist that she isn't interested. The lowest two, with the red wristbands, ask for the ball.
-// She faces +z. A ball still meets the old outline, `T.profiles.tinaja`: her belly fills it, but her
-// muzzle, arms and hair stand outside it and the top of her head is above it.
+// Tinaja: a broad, shaggy thing with a bare cream front and six arms. Four of them insist that she
+// isn't interested. The lowest two, with the red wristbands, ask for the ball. She faces +z. A ball
+// still meets the outline she had as a jar, `T.profiles.tinaja`: her belly fills it, but her arms and
+// hair stand outside it. Whoever holds her poses `root`; her own acting happens inside it.
 
 const { sin, cos, PI, max, abs, sqrt } = Math
 const { lerp, mapLinear } = THREE.MathUtils
@@ -20,16 +23,16 @@ const outline = [
 	[0.01, 0.13],
 	[0.68, 0.13],
 	[0.94, 0.27],
-	[1.07, 0.5],
-	[1.1, 0.76],
+	[1.08, 0.5],
+	[1.12, 0.76],
 	[1.08, 1],
-	[1.02, 1.2],
+	[1.01, 1.2],
 	[0.92, 1.38],
-	[0.8, 1.55],
-	[0.69, 1.74],
-	[0.55, 1.9],
-	[0.3, 1.99],
-	[0.01, 2],
+	[0.82, 1.55],
+	[0.71, 1.74],
+	[0.6, 1.88],
+	[0.36, 1.97],
+	[0.01, 1.99],
 ].map(([r, y]) => new THREE.Vector2(r, y))
 function radiusAt(y) {
 	const i = max(
@@ -39,16 +42,36 @@ function radiusAt(y) {
 	return mapLinear(y, outline[i - 1].y, outline[i].y, outline[i - 1].x, outline[i].x)
 }
 
-// One tuft of hair: a flat wedge lying on the hide at `angle`, its point hanging `length` below.
-function lock(angle, y, length, width, flare) {
-	const wedge = new THREE.ConeGeometry(width, length, 4, 1).toNonIndexed()
-	wedge.rotateY(PI / 4).scale(1, 1, 0.42)
-	wedge.rotateX(PI).translate(0, -length * 0.42, 0)
-	// `flare` is how far it stands off the slope it lies on.
-	const slope = Math.atan2(radiusAt(max(0.14, y - length)) - radiusAt(y), length)
-	wedge.rotateX(-slope - flare)
-	wedge.translate(0, y, radiusAt(y) - 0.03).rotateY(angle)
-	return wedge
+// A tier of her coat: a skirt of hair round her back and sides, from `y` down to a ragged hem that
+// stands `out` from the hide. `from` is the angle at which it stops short of her front.
+function tier(y, drop, out, from, teeth, shift = 0) {
+	const points = []
+	const STEP = (2 * PI - 2 * from) / teeth
+	const at = (a, h, r) => [sin(a) * r, h, cos(a) * r]
+	const top = (a) => at(a, y, radiusAt(y) + 0.02)
+	const hem = (a, long) => {
+		const h = y - drop * long
+		// It thins out towards the front, and there it lies flat.
+		const side = THREE.MathUtils.smoothstep(PI - abs(a - PI), from - 0.1, from + 0.6)
+		return at(a, h, radiusAt(max(0.14, h)) + 0.04 + out * long * side)
+	}
+	for (let i = 0; i < teeth; i++) {
+		const a = from + i * STEP
+		const b = a + STEP
+		const tip = a + STEP * (0.5 + shift)
+		const long = 1 + 0.18 * sin(i * 2.7 + y * 9)
+		const [ta, tm, tb] = [top(a), top((a + b) / 2), top(b)]
+		const [ha, ht, hb] = [hem(a, 0.55), hem(tip, long), hem(b, 0.55)]
+		for (const corner of [ta, ha, tm, tm, ha, ht, tm, ht, hb, tm, hb, tb]) points.push(...corner)
+	}
+	const geometry = new THREE.BufferGeometry()
+	geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
+	geometry.setAttribute(
+		'uv',
+		new THREE.BufferAttribute(new Float32Array((points.length / 3) * 2), 2),
+	)
+	geometry.computeVertexNormals()
+	return geometry
 }
 const merged = (parts) => {
 	const whole = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))
@@ -78,49 +101,6 @@ function patch(edge, proud) {
 	return geometry
 }
 
-// The curl: a thick horn of hair that rises from her crown and rolls over on itself.
-function curl() {
-	const spine = new THREE.CatmullRomCurve3([
-		v(0, 1.66, -0.1),
-		v(-0.1, 1.94, -0.08),
-		v(0, 2.18, -0.04),
-		v(0.24, 2.31, 0),
-		v(0.5, 2.28, 0),
-		v(0.66, 2.12, 0),
-		v(0.61, 1.96, 0),
-		v(0.48, 1.95, 0),
-		v(0.44, 2.03, 0),
-	])
-	const STEPS = 13
-	const AROUND = 6
-	const points = []
-	const index = []
-	for (let i = 0; i <= STEPS; i++) {
-		const u = i / STEPS
-		const at = spine.getPoint(u)
-		const along = spine.getTangent(u)
-		const out = v(along.y, -along.x, 0)
-		const r = 0.56 * (1 - u) ** 2 + 0.085 * (1 - u ** 7)
-		for (let j = 0; j < AROUND; j++) {
-			const a = (j / AROUND) * 2 * PI
-			points.push(at.x + out.x * cos(a) * r, at.y + out.y * cos(a) * r, sin(a) * r * 0.85)
-			if (i === STEPS) continue
-			const k = i * AROUND + j
-			const n = i * AROUND + ((j + 1) % AROUND)
-			index.push(k, k + AROUND, n, n, k + AROUND, n + AROUND)
-		}
-	}
-	const geometry = new THREE.BufferGeometry()
-	geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
-	geometry.setAttribute(
-		'uv',
-		new THREE.BufferAttribute(new Float32Array((points.length / 3) * 2), 2),
-	)
-	geometry.setIndex(index)
-	geometry.computeVertexNormals()
-	return geometry
-}
-
 // Half an arm, from 0 to 1 along +y, stretched to the length it has to be.
 const limb = (from, middle, to) =>
 	new THREE.LatheGeometry(
@@ -136,22 +116,32 @@ const limb = (from, middle, to) =>
 		9,
 	)
 
-// The same with a ragged cuff of hair at the far end, hanging off the side away from her.
-function shaggyLimb(from, middle, to) {
-	const tufts = [-1, 0, 1].map((i) =>
-		new THREE.ConeGeometry(0.15, 0.34, 4, 1)
-			.scale(1, 1, 0.5)
-			.rotateX(PI - 0.5)
-			.translate(0, 0.62 - 0.08 * abs(i), middle + 0.03)
-			.rotateY(i * 0.75),
+// The side of it that hangs lowest is dark, with a ragged edge. `limb` is turned so that this is +z.
+function underside(from, middle, to) {
+	const shell = new THREE.LatheGeometry(
+		[
+			[from + 0.008, 0.06],
+			[middle + 0.01, 0.45],
+			[to + 0.008, 0.93],
+		].map(([r, y]) => new THREE.Vector2(r, y)),
+		4,
+		-1.15,
+		2.3,
 	)
-	return merged([limb(from, middle, to), ...tufts])
+	const tufts = [-1, 0, 1].map((i) =>
+		new THREE.ConeGeometry(0.13, 0.3, 4, 1)
+			.scale(1, 1, 0.5)
+			.rotateX(PI - 0.45)
+			.translate(0, 0.55 + 0.1 * i, middle)
+			.rotateY(i * 0.7),
+	)
+	return merged([shell, ...tufts])
 }
 
 // Where each pair hangs from, and how long the halves of an arm are. From the top: the folded pair,
 // the pair on her hips, and the pair that gives her away.
 const pairs = [
-	{ shoulder: [0.9, 1.24, 0.3], upper: 0.74, fore: 1.26, thick: 1.02, hand: 1 },
+	{ shoulder: [0.86, 1.12, 0.36], upper: 0.98, fore: 1.42, thick: 1.12, hand: 1.05 },
 	{ shoulder: [0.92, 1.12, -0.14], upper: 0.58, fore: 0.56, thick: 1.1, hand: 1.05 },
 	{ shoulder: [0.92, 0.6, 0.22], upper: 0.44, fore: 0.42, thick: 1.15, hand: 1.45 },
 ]
@@ -166,20 +156,21 @@ const mixed = (a, b, k) => {
 			: lerp(a[key], b[key], k)
 	return out
 }
+// One forearm lies on top with its hand in plain sight, the other goes under it and tucks its hand away.
 const folded = [
 	{
-		wrist: [-0.62, 1.08, 1.02],
-		elbow: [0.5, -0.8, 0.7],
-		fingers: [-0.85, 0.45, -0.5],
-		palm: [-0.3, -0.3, -1],
-		curl: 0.4,
+		wrist: [-0.56, 1.1, 1.08],
+		elbow: [-0.08, -0.54, 0.86],
+		fingers: [-0.8, 0.25, -0.55],
+		palm: [-0.4, -0.2, -0.9],
+		curl: 0.45,
 	},
 	{
-		wrist: [-0.58, 1.02, 1.12],
-		elbow: [0.5, -0.8, 0.95],
-		fingers: [-0.85, 0.4, -0.6],
-		palm: [-0.3, 0, -1],
-		curl: 0.4,
+		wrist: [-0.62, 1.04, 0.84],
+		elbow: [-0.08, -0.54, 0.7],
+		fingers: [-0.6, 0.2, -0.9],
+		palm: [-0.8, 0, -0.6],
+		curl: 0.3,
 	},
 ]
 const onHip = {
@@ -204,17 +195,72 @@ const ask = {
 	curl: 0.1,
 }
 
-// At rest, and with her honest pair held out by as much as `asking`.
-export function tinajaStances(asking = 0) {
-	const honest = mixed(idle, ask, asking)
-	return {
-		open: 1.6,
-		lid: 0.32,
-		brow: -0.075,
-		bend: -0.07,
-		cock: 0.12,
-		arms: [folded[0], folded[1], onHip, onHip, honest, honest],
-	}
+// What the top pair does besides sulking. It throws with both hands, from over her head.
+const both = (wrist, elbow, fingers, palm, curl) => ({ wrist, elbow, fingers, palm, curl })
+const spread = both([1.75, 1.5, 0.7], [0, -1, -0.2], [0.8, 0.6, 0.2], [0, 0.2, 1], 0)
+const aloft = both([0.4, 2.12, 0.12], [1, 0.1, 0], [0.1, 1, 0.1], [-1, 0, 0], 0.15)
+const flung = both([0.62, 1.3, 1.65], [1, 0, 0], [0.1, -0.1, 1], [0, -1, 0], 0.05)
+const clutching = both([0.3, 0.86, 1.2], [1, -0.4, 0.2], [-1, 0.1, -0.1], [0, 0, -1], 0.5)
+const cheer = [
+	both([1.1, 2.3, 0.4], [1, 0, 0], [0.2, 1, 0], [0, 0, 1], 0),
+	both([1.75, 1.5, 0.3], [0, -1, 0], [0.7, 0.7, 0], [0, 0, 1], 0),
+	both([1.65, 0.75, 0.6], [0, -1, 0], [0.8, 0.5, 0.2], [0, 0, 1], 0),
+]
+// On her back, with the ceiling where her front used to look.
+const flail = [
+	both([1.05, 1.75, 1.35], [1, 0, -0.4], [0.2, 0.3, 1], [-0.5, 0, 0.3], 0),
+	both([1.45, 1.1, 1.1], [1, 0, -0.4], [0.5, 0, 1], [-0.5, 0, 0.3], 0),
+	both([1.3, 0.35, 1.05], [1, 0, -0.4], [0.3, -0.3, 1], [-0.5, 0, 0.3], 0),
+]
+const limp = [
+	both([1.75, 1.7, -0.35], [1, 0, 0.6], [1, 0.3, -0.1], [0, 0, 1], 0.3),
+	both([1.7, 0.95, -0.4], [1, 0, 0.6], [1, 0, -0.1], [0, 0, 1], 0.3),
+	// Beaten or not, that pair would like another go.
+	both([1.15, 0.3, 1.05], [1, 0, -0.4], [0.35, -0.1, 1], [-0.2, 1, 0.2], 0.1),
+]
+
+const still = { lift: 0, droop: 0 }
+const rested = { lean: 0, toward: 0, spin: 0, open: 1, hands: [still, still] }
+
+// Where all six arms are in a pose. `windup` runs from 0 to 1 while she takes aim, and `thrown`, `hurt`
+// and `joy` say how far she is into those. `hands` are her feelings, as they reach the honest pair.
+function armsIn({
+	windup = 0,
+	thrown = 0,
+	hurt = 0,
+	joy = 0,
+	wave = 0,
+	ask: asked,
+	open = 1,
+	hands = rested.hands,
+}) {
+	const asking = asked ?? THREE.MathUtils.smoothstep(open, 1.05, 2.1)
+	return pairs.flatMap((_, p) =>
+		[0, 1].map((i) => {
+			let pose = p === 0 ? folded[i] : p === 1 ? onHip : mixed(idle, ask, asking)
+			if (p === 0) {
+				if (hurt) pose = mixed(pose, clutching, hurt)
+				if (thrown) pose = mixed(pose, flung, thrown)
+				if (windup) {
+					pose = mixed(pose, spread, ease(windup, 0, 0.24))
+					pose = mixed(pose, aloft, ease(windup, 0.26, 0.26))
+				}
+			}
+			if (p === 2) {
+				const { lift, droop } = hands[i]
+				const up = clamp(-0.32 * droop, -0.16, 0.6) + lift
+				const [x, y, z] = pose.wrist
+				pose = { ...pose, wrist: [x + 0.25 * max(0, up), y + up, z] }
+			}
+			if (joy) {
+				const high = cheer[p]
+				const [x, y, z] = high.wrist
+				const swing = 0.22 * sin(wave * 30 + p * 2.1 + i * 1.4)
+				pose = mixed(pose, { ...high, wrist: [x + swing * 0.6, y + swing, z] }, joy)
+			}
+			return pose
+		}),
+	)
 }
 
 export function tinajaFigure() {
@@ -232,27 +278,46 @@ export function tinajaFigure() {
 		return mesh
 	}
 	const hide = material('tinajaHide')
+	const deep = material('tinajaDeep')
 	const bare = material('tinajaBelly')
 	const paw = material('tinajaPaw')
 	const ink = material('ink', true)
 
 	const first = -FACET / 2
 	add(new THREE.LatheGeometry(outline, SIDES, first), hide)
-	const shag = []
-	const row = (y, from, count, length, width, flare) => {
-		for (const side of sides)
-			for (let i = 0; i < count; i++) {
-				const a = lerp(from, PI, (i + 0.5) / count)
-				const uneven = 1 + 0.22 * sin(i * 2.7 + y * 9)
-				shag.push(lock(side * a, y, length * uneven, width, flare))
-			}
-	}
-	row(1.72, 1.15, 4, 0.5, 0.34, 0.62)
-	row(1.42, 1.25, 5, 0.6, 0.36, 0.6)
-	row(1, 1.2, 5, 0.58, 0.36, 0.5)
-	row(0.6, 1.1, 5, 0.46, 0.34, 0.45)
-	add(merged(shag), hide)
-	add(curl(), hide)
+	// Each tier has a longer one in shadow under it, which shows between its points.
+	const coat = [
+		[1.9, 0.66, 0.36, 1.0, 9],
+		[1.48, 0.66, 0.4, 1.18, 11],
+		[1, 0.58, 0.28, 1.1, 11],
+	]
+	const hair = own(makeStyleMaterial('tinajaHide', { side: THREE.DoubleSide }))
+	const shaded = own(makeStyleMaterial('tinajaDeep', { side: THREE.DoubleSide }))
+	add(merged(coat.map((t) => tier(...t))), hair)
+	add(
+		merged(coat.map(([y, drop, out, from, n]) => tier(y - 0.03, drop * 1.3, out, from, n, 0.45))),
+		shaded,
+	)
+
+	// The hide round her eyes, and a ragged fringe that stops just short of her brow.
+	add(
+		patch((u) => [1.02 * u, 1.3, 1.9 - 0.12 * u * u], 0),
+		material('tinajaFace'),
+	)
+	add(
+		merged(
+			[-0.8, -0.45, -0.12, 0.22, 0.55, 0.88].map((a, i) =>
+				new THREE.ConeGeometry(0.17, 0.3 + 0.07 * (i % 2), 4, 1)
+					.toNonIndexed()
+					.scale(1, 1, 0.45)
+					.rotateX(PI - 0.75)
+					.rotateZ(0.25 - 0.1 * i)
+					.translate(0, 1.95, 0.56)
+					.rotateY(a),
+			),
+		),
+		deep,
+	)
 
 	// Her front, and the great blunt muzzle over it, with its edge turned down.
 	add(
@@ -262,8 +327,8 @@ export function tinajaFigure() {
 		}, 0.07),
 		bare,
 	)
-	const lip = (u) => 1.6 - 0.12 * u * u + 0.03 * cos(u * PI)
-	const muzzle = 0.2
+	const lip = (u) => 1.45 - 0.12 * u * u + 0.03 * cos(u * PI)
+	const muzzle = 0.11
 	add(
 		patch((u) => {
 			const round = sqrt(max(0, 1 - abs(u) ** 5))
@@ -286,25 +351,27 @@ export function tinajaFigure() {
 		),
 		ink,
 	)
-	smirk.position.set(sin(0.66) * 1.04, 1.42, cos(0.66) * 1.04)
+	smirk.position.set(sin(0.66) * 1.045, 1.27, cos(0.66) * 1.045)
 	smirk.rotation.y = 0.66
 
 	const look = jarFace(body, {
 		body: outline,
 		first,
 		facet: FACET,
-		y: 1.72,
+		y: 1.6,
 		size: 0.98,
 		add,
 		ink,
 		eye: material('eye', true),
 	})
 
+	const feet = []
 	for (const side of sides) {
 		const foot = new THREE.Group()
 		foot.position.set(side * 0.62, 0, 0.5)
 		foot.rotation.y = side * 0.32
-		root.add(foot)
+		body.add(foot)
+		feet.push(foot)
 		add(new THREE.CylinderGeometry(0.2, 0.3, 0.24, 9).scale(1, 1, 1.15), hide, foot).position.y =
 			0.12
 		for (const x of [-0.17, 0, 0.17])
@@ -320,9 +387,11 @@ export function tinajaFigure() {
 	const arms = pairs.flatMap((pair, p) =>
 		[1, -1].map((side) => {
 			const { thick, hand: size } = pair
-			const upper = add((p ? shaggyLimb : limb)(0.2 * thick, 0.21 * thick, 0.19 * thick), hide)
+			const upper = add(limb(0.2 * thick, 0.21 * thick, 0.19 * thick), hide)
+			add(underside(0.2 * thick, 0.21 * thick, 0.19 * thick), deep, upper)
 			const elbow = add(new THREE.IcosahedronGeometry(0.205 * thick, 1), hide)
-			const fore = add((p ? shaggyLimb : limb)(0.2 * thick, 0.225 * thick, 0.145 * thick), hide)
+			const fore = add(limb(0.2 * thick, 0.225 * thick, 0.145 * thick), hide)
+			add(underside(0.2 * thick, 0.225 * thick, 0.145 * thick), deep, fore)
 			const hand = new THREE.Group()
 			hand.scale.setScalar(size)
 			body.add(hand)
@@ -403,12 +472,90 @@ export function tinajaFigure() {
 		thumb.rotation.set(0.3 + pose.curl * 0.5, 0, side * (0.95 - 0.5 * pose.curl))
 	}
 
+	// The ball she is about to throw. It leaves her hands where the real one starts.
+	const { scale } = T.shooters.find((j) => j.id === 'tinaja')
+	const ball = add(new THREE.IcosahedronGeometry(T.ballRadius / scale, 2), material('ammo'))
+	ball.position.set(0, T.profiles.tinaja.at(-1)[1] + 0.22, 0.12)
+	// Struck once, she wears a plaster on the place and says no more about it.
+	const plaster = new THREE.Group()
+	body.add(plaster)
+	const strip = new THREE.BoxGeometry(0.44, 0.15, 0.05)
+	for (const a of [-0.75, 0.75])
+		add(strip.clone().rotateZ(a), material('tinajaBand'), plaster).position.z = a > 0 ? 0.02 : 0
+	strip.dispose()
+	plaster.visible = false
+
+	const FOOT = outline[1].x
+	function act(pose) {
+		const { lean, toward, spin, squash = 0, jump = 0, open = 1, lid = 0 } = pose
+		tipOver(body, FOOT, lean, toward, spin)
+		body.position.y += jump
+		body.scale.set(1 + 0.7 * squash, 1 - squash, 1 + 0.7 * squash)
+		show(pose, open, lid)
+		ball.visible = pose.windup > 0.28
+		armsIn(pose).forEach((arm, i) => reach(arms[i], arm))
+		for (const [i, foot] of feet.entries()) foot.rotation.set(0, sides[i] * 0.32, 0)
+	}
+	// Her head is low and the muzzle comes up close under her eyes, so the same feelings move less.
+	function show(pose, open, lid) {
+		look({
+			...pose,
+			open: 1.5 + 0.42 * (open - 1),
+			lid: max(lid, 0.32 * (1 - THREE.MathUtils.smoothstep(open, 1, 1.6))),
+			bow: 0.25 * (pose.bow ?? 0),
+			brow: -0.06 + 0.5 * (pose.brow ?? 0),
+			bend: -0.07 + (pose.bend ?? 0),
+		})
+	}
+
+	// Beaten, she goes over on her back, and all six arms have something to say about it. `age` is in
+	// seconds since the blow, and without one she has been lying there a while.
+	const DOWN = 0.42
+	function topple(age) {
+		const fall = age < DOWN ? (age / DOWN) ** 2 : 1 - 0.07 * bump((age - DOWN) / 0.22)
+		const a = (fall * PI) / 2
+		const flat = 0.24 * ease(age, DOWN, 0.1) + 0.12 * bump((age - DOWN) / 0.2)
+		let low = 0
+		for (const { x: r, y: h } of outline) low = Math.min(low, h * cos(a) - r * sin(a))
+		body.position.set(0, -low * (1 - flat), sin(a))
+		body.quaternion.setFromAxisAngle(sideways, -a)
+		body.scale.set(1 + 0.4 * flat, 1, 1 - flat)
+		const spent = ease(age, 1.5, 0.5)
+		show({ pupil: 0.7 * (1 - spent), bend: 0.45, brow: 0.2 }, 3.4 - 2.6 * spent, 0)
+		ball.visible = false
+		const going = ease(age, 0, 0.12)
+		const before = armsIn(rested)
+		arms.forEach((arm, i) => {
+			const p = i >> 1
+			const [x, y, z] = flail[p].wrist
+			const beat = age * (15 + p * 2) + i * 2.3
+			const wild = {
+				...flail[p],
+				wrist: [x + 0.3 * sin(beat), y + 0.3 * cos(beat * 0.9), z + 0.22 * sin(beat * 1.2)],
+			}
+			reach(arm, mixed(mixed(before[i], wild, going), limp[p], spent))
+		})
+		for (const [i, foot] of feet.entries())
+			foot.rotation.x = -0.35 + 0.4 * (1 - spent) * sin(age * 19 + i * PI)
+	}
+
+	function wound(angle = 0.18, rise = 0.7) {
+		const y = clamp(rise, 0.3, 1.2)
+		const r = radiusAt(y) + 0.1
+		plaster.position.set(sin(angle) * r, y, cos(angle) * r)
+		plaster.rotation.set(0, angle, 0)
+	}
+
+	act(rested)
+	wound()
 	return {
 		root,
-		act(pose) {
-			look(pose)
-			// Told once per arm: her left and then her right, from the top pair down.
-			arms.forEach((arm, i) => reach(arm, pose.arms[i]))
+		mouth: T.profiles.tinaja.at(-1)[1],
+		act,
+		fracture: plaster, // shown once she has been hit
+		wound,
+		crack(k, _push, age = Infinity) {
+			if (k > 0 || (age >= 0 && age < DOWN)) topple(age >= 0 ? Math.min(age, 9) : 9)
 		},
 		dispose() {
 			root.removeFromParent()
@@ -416,3 +563,4 @@ export function tinajaFigure() {
 		},
 	}
 }
+const sideways = new THREE.Vector3(1, 0, 0)

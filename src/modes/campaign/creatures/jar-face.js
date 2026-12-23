@@ -13,10 +13,9 @@ const ROWS = 3
 
 export function jarFace(parent, { body, first, facet, y: home, size, add, ink, eye }) {
 	function radiusAt(y) {
-		const i = max(
-			1,
-			body.findIndex((p) => p.y >= y),
-		)
+		// A lifted brow can pass the top of a low head.
+		const above = body.findIndex((p) => p.y >= y)
+		const i = above < 0 ? body.length - 1 : max(1, above)
 		const a = body[i - 1],
 			b = body[i]
 		return mapLinear(y, a.y, b.y, a.x, b.x)

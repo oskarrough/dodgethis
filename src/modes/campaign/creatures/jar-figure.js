@@ -3,6 +3,8 @@ import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
 import { precisionZones } from '../sim.js'
 import T from '../tune.js'
 import { jarFace } from './jar-face.js'
+import { tinajaFigure } from './tinaja-figure.js'
+import { tipOver } from './tip-over.js'
 
 // A jar you can read from the floor: a faceted clay belly in three staves, a rolled lip, a dark mouth,
 // and two small eyes under an ink brow on the side that faces you (+z). Tinaja is fat and low;
@@ -175,21 +177,6 @@ function chipPrint(id) {
 	return print
 }
 
-// Tip a pot over the rim of its foot, not through the floor. `toward` is the way it goes over.
-const edge = new THREE.Vector3()
-const axis = new THREE.Vector3()
-const turn = new THREE.Quaternion()
-const up = new THREE.Vector3(0, 1, 0)
-function tipOver(pot, foot, lean, toward = 0, spin = 0) {
-	const rim = lean < 0 ? -foot : foot
-	edge.set(Math.sin(toward) * rim, 0, Math.cos(toward) * rim)
-	axis.set(Math.cos(toward), 0, -Math.sin(toward))
-	turn.setFromAxisAngle(axis, lean)
-	pot.position.copy(edge)
-	pot.position.sub(edge.applyQuaternion(turn))
-	pot.quaternion.setFromAxisAngle(up, spin).premultiply(turn)
-}
-
 // Everything Tinaja can do with herself. At rest she is the same quiet pot she always was.
 function countenance({ pot, look, handles, foot }) {
 	function act(pose) {
@@ -285,6 +272,7 @@ function layDown(stave, body, k, push) {
 }
 
 export function jarFigure(id) {
+	if (id === 'tinaja') return tinajaFigure()
 	const root = new THREE.Group()
 	// Whoever holds the figure poses `root`. Her own acting happens inside it.
 	const pot = new THREE.Group()
