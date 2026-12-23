@@ -435,12 +435,25 @@ export function createLevelView(
 		for (const piece of pieces) piece.dispose()
 		pieces.length = 0
 	}
+	// A Puffer at rest behind a low wall floats just high enough to show his prickles over it, and
+	// bobs there, so you can tell where he is before he swells. Drawing only: he is no easier to hit.
+	let lips = []
+	function peek(spec, t) {
+		let lift = 0
+		for (const o of lips) {
+			const dx = Math.max(0, Math.abs(spec.x - o.x) - o.halfX)
+			const dz = Math.max(0, Math.abs(spec.z - o.z) - o.halfZ)
+			if (Math.hypot(dx, dz) < 2.2) lift = Math.max(lift, o.height - 1.27 + 0.26)
+		}
+		return lift && lift + 0.05 * Math.sin(1.9 * t + spec.x)
+	}
 	function setLayout({ boxes, zones = [], devices: placed = [], wheel, footing }) {
 		clearLayout()
 		turnWheel = wheel && addWheel(layout, keep, wheel)
 		if (footing) createFloorsView(layout, keep, footing, light)
 		devices.set(placed)
 		scarfWalls = architecture ? [...architecture.stonework, ...boxes] : boxes
+		lips = boxes.filter((o) => o.height > 1.2 && o.height < 1.7)
 		if (!court && boxes.length && hasCourtyard(level)) {
 			addCourtyard(layout, keep, level, boxes, light)
 		} else if (!court && boxes.length) {
@@ -749,7 +762,7 @@ export function createLevelView(
 				if (jar.spec.id === 'puffer') {
 					const pose = pufferPose(windup)
 					jar.highlight?.(pose)
-					jar.holder.position.set(x, y, jar.spec.z)
+					jar.holder.position.set(x, y + (1 - pose.puff) * peek(jar.spec, slice.t), jar.spec.z)
 					jar.shadow.scale.setScalar(pose.radius * (1 - 0.22 * (y - base + pose.center)))
 					const flight = alive ? 0 : Math.max(0, slice.t - brokeAt)
 					jar.figure.draw(slice.t, windup, pose, cracked, flight)
