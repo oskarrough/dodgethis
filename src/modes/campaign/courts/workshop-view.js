@@ -3,11 +3,13 @@ import { room, sill, toRoom } from './workshop.js'
 import { roomLight } from './workshop-light.js'
 import { workbench } from './workshop-parts.js'
 import { buildKiln } from './workshop-kiln.js'
-import { birdShape, hangWoods, perches, plantTree } from './workshop-garden.js'
+import { birdShape, hangWoods, perches, plantClimber, plantTree } from './workshop-garden.js'
 import { lineRoom } from './workshop-shell.js'
+import { rollingChair } from './workshop-chair.js'
+import { buildBench, turningWheel } from './workshop-wheel.js'
 
 // The potter's workshop, seen from inside. Its clay shell is drawn with the rest of the World.
-export function addWorkshop(parent, time) {
+export function addWorkshop(parent, time, chairSolids) {
 	const root = new THREE.Group()
 	root.name = 'potter-workshop'
 	root.position.set(sill.x, sill.y, sill.z)
@@ -18,8 +20,15 @@ export function addWorkshop(parent, time) {
 	const still = workbench()
 	lineRoom(still)
 	buildKiln(still)
+	buildBench(still)
 	plantTree(still)
+	plantClimber(still)
 	const inside = light.add(root, still.finish())
+
+	const wheel = turningWheel(root, light)
+	const chair = rollingChair(root, light, chairSolids)
+	const moving = [...wheel.pieces, ...chair.pieces]
+	const ear = { gain: 0, pan: 0 }
 
 	const woods = hangWoods(root, light.shared)
 	const shape = birdShape()
@@ -32,12 +41,26 @@ export function addWorkshop(parent, time) {
 
 	return {
 		root,
-		draw(t, dt, visitor) {
+		// A ball met something. If it was the wheel or the chair, they answer.
+		tell(fact, balls) {
+			if ((fact.kind !== 'wall' && fact.kind !== 'bounce') || !inside.visible) return
+			const touch = toRoom(fact)
+			const hard = fact.speed ?? 4
+			if (wheel.hit(touch, hard, ear)) return
+			const ball = balls.find((b) => b.id === fact.ball)
+			if (!ball) return
+			chair.hit(touch, hard, { x: ball.vz, z: -ball.vx }, fact.kind === 'wall', ear)
+		},
+		draw(t, dt = 0, visitor) {
 			if (!visitor) return
 			const { x, z } = toRoom(visitor)
+			ear.gain = 1 / (1 + (Math.hypot(x, z + 3.5) / 5) ** 2)
+			chair.step(dt, visitor, { x, z, vx: visitor.vz, vz: -visitor.vx })
 			// Through the door or the windows is the only way to see in.
 			inside.visible = Math.hypot(x, z - room.north / 2) < 45
 			woods.cloth.visible = inside.visible
+			for (const piece of moving) piece.visible = inside.visible
+			if (inside.visible) wheel.draw(dt)
 			for (const [i, bird] of birds.entries()) {
 				const { at, turn } = perches[i]
 				// Mostly they sit. Now and then one looks round, or hops.

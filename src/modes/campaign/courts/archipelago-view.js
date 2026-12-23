@@ -174,7 +174,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 			clearers.push(drain.dispose)
 		}
 		if (island.name === 'workshop') {
-			workshop = addWorkshop(group, time)
+			workshop = addWorkshop(group, time, island.chairSolids)
 			clearers.push(workshop.dispose)
 		}
 		// The plant hides with its island's stone while a Challenge has the floor.
@@ -209,6 +209,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 		drawDrain: drain.draw,
 		watchCrown: swifts.watchThrow,
 		inkBall: soles?.inkBall,
+		tellWorkshop: workshop.tell,
 		basin,
 		// The round brings its own unbroken kerbs and uses the numbered level's coordinates.
 		// Draw back the spans it no longer walks on. The stream and sky stay in place.

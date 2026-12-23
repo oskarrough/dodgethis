@@ -27,6 +27,21 @@ export const kiln = {
 }
 export const logs = { x0: kiln.x1, x1: room.x1, front: -2.25, top: 0.6 }
 
+export const bench = { x0: -0.1, x1: room.x1, front: -4.75, top: 0.5 }
+export const wheel = { x: 1.72, z: -5.5, top: 0.6, radius: 0.4 }
+export const pot = { radius: 0.17, height: 0.27 }
+// The rolling chair. `floor` is as far as its middle goes: well short of the door, and with room
+// for you to pass on one side or the other wherever it stops.
+export const chair = {
+	x: 0.1,
+	z: -3.5,
+	yaw: 0.6,
+	radius: 0.34,
+	high: 0.84,
+	reach: 0.22, // from its middle to its back
+	floor: { x: [-2, 1.6], z: [-4, -2.8] },
+}
+
 // Furniture you bump into. What you can stand on leaves room for your head, the rest reaches the
 // ceiling, and every gap narrower than you are is filled.
 const furniture = [
@@ -34,6 +49,7 @@ const furniture = [
 	[kiln.x0, kiln.x1, kiln.front, room.south, room.ceiling],
 	[kiln.hearth.x0, kiln.hearth.x1, kiln.hearth.front, kiln.front, kiln.hearth.top],
 	[logs.x0, logs.x1, logs.front, room.south, logs.top],
+	[bench.x0, bench.x1, room.north, bench.front, bench.top],
 ]
 
 // Quarter turn: walking in, you face east.
@@ -51,7 +67,20 @@ export function buildWorkshop(collision) {
 			sill.y + low,
 			sill.y + top,
 		)
-	return makeSegment('workshop', (local) => {
+	const round = (at, r, low, top) => {
+		const { x, z } = toWorld(at)
+		const form = { x, z, r, halfX: r, halfZ: r, bottom: sill.y + low, height: sill.y + top }
+		collision.geometry.stonework.push(form)
+		return form
+	}
+	round(wheel, wheel.radius, bench.top, wheel.top)
+	round(wheel, pot.radius, wheel.top, wheel.top + pot.height)
+	// These two move with the chair (workshop-chair.js).
+	const chairSolids = {
+		seat: Object.assign(round(chair, 0.3, 0, 0.43), { turns: true }),
+		back: Object.assign(round(chair, 0.12, 0, chair.high), { turns: true }),
+	}
+	const segment = makeSegment('workshop', (local) => {
 		const draw = (clay, x0, x1, z0, z1, low, top, bevel = 0.03) =>
 			local.block(
 				clay,
@@ -123,4 +152,5 @@ export function buildWorkshop(collision) {
 			)
 		}
 	})
+	return Object.assign(segment, { chairSolids })
 }

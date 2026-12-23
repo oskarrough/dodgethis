@@ -127,6 +127,56 @@ export function plantTree({ put, bent }) {
 	spray(2.3, 3.5, -9.4, 0.5, 0.45, 45)
 }
 
+// A climber that has come round the corner from the meadow and hangs over the small side window.
+export function plantClimber({ put, bent }) {
+	const roll = dice(23)
+	const greens = ['#a8c065', '#c3d470', '#8fb058']
+	const { z0, z1, top } = room.side
+	const x = room.x0 - room.wall - 0.07
+	bent(
+		[
+			[x + 0.1, ground, glass - 0.15],
+			[x, 0.7, glass + 0.1],
+			[x, 1.9, z0 - 0.5],
+			[x, top + 0.15, z0 + 0.1],
+			[x, top + 0.2, z1 + 0.5],
+		],
+		0.028,
+		bark,
+		KIND.outdoors,
+		30,
+		6,
+	)
+	for (let i = 0; i < 9; i++) {
+		const z = z0 - 0.1 + i * 0.2
+		const long = i % 3 === 1 ? roll(0.9, 1.15) : roll(0.35, 0.75)
+		bent(
+			[
+				[x, top + 0.2, z],
+				[x - 0.07, top - long / 2, z + roll(-0.08, 0.08)],
+				[x - 0.04, top - long, z + roll(-0.12, 0.12)],
+			],
+			0.009,
+			bark,
+			KIND.outdoors,
+			8,
+			4,
+		)
+		for (let y = top + 0.25; y > top - long; y -= 0.055) {
+			const g = new THREE.ShapeGeometry(leafShape, 3)
+			const size = roll(0.7, 1.15)
+			g.scale(size, size, 1)
+			put(
+				g,
+				greens[Math.floor(roll(0, 3))],
+				KIND.outdoors,
+				[x - roll(0.02, 0.14), y, z + roll(-0.13, 0.13)],
+				[roll(-0.4, 0.4), Math.PI / 2 + roll(-0.5, 0.5), roll(2, 4.3)],
+			)
+		}
+	}
+}
+
 // A small dark bird, feet at the origin, facing +x.
 export function birdShape() {
 	const { put, finish } = workbench()

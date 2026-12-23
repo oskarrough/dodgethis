@@ -3,7 +3,7 @@ import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
 import { PALETTE } from '../../../core/style.js'
 import { dark, lamp } from './night.js'
 import { clayPalette } from './light.js'
-import { kiln, logs, room, sill, toRoom } from './workshop.js'
+import { bench, chair, kiln, logs, room, sill, toRoom } from './workshop.js'
 
 // Daylight for one room. The clay's sun print would leave it in the shade of its own roof, so the
 // workshop has its own coat: flat paint, lit by the big window, with the sun coming in through the
@@ -38,6 +38,8 @@ const box = (x0, x1, y0, y1, z0, z1) => [
 const shades = [
 	box(kiln.x0, kiln.x1, 0, kiln.top, kiln.front + 0.1, room.south),
 	box(logs.x0, logs.x1, 0, logs.top, logs.front + 0.1, room.south),
+	box(bench.x0 + 0.05, bench.x1, 0, bench.top - 0.04, room.north, bench.front - 0.05),
+	box(chair.x - 0.18, chair.x + 0.18, 0.12, 0.38, chair.z - 0.18, chair.z + 0.18), // moves with it
 ]
 
 const sunOut = (() => {
@@ -243,6 +245,8 @@ export function roomLight(time) {
 	const owned = [page, still]
 	return {
 		shared,
+		// The chair's shadow is the last of the shades.
+		moveChair: (x, z) => Object.assign(shades.at(-1)[0], { x, z }),
 		// One mesh for the pen, one for the paint. A moving piece brings its own matrix.
 		add(group, geometry, moving = false) {
 			const paint = moving ? coat() : still

@@ -1415,6 +1415,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			}
 			play.tellHand(fact)
 			keepStruck(fact)
+			view.tellWorkshop(fact, sim.balls)
 			sounds.play(fact, sim.player, { x: fact.x, z: fact.z })
 			dial.tell(fact, sim)
 		}
