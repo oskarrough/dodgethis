@@ -68,6 +68,7 @@ export function worldMemory(onFailure) {
 		// The two portals that sleep until you have walked there.
 		roofPortal: earned(world?.roofPortal),
 		porchPortal: earned(world?.porchPortal),
+		outfit: world?.outfit, // the washing line checks it against the tunics there are
 		softClay: world?.softClay, // the pot checks these points against its own profile
 	}
 }

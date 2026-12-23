@@ -24,10 +24,12 @@ function dye(name) {
 // The first-person sleeve and the figure in a replay share this dye, so a change of
 // clothes shows in both at once and costs nothing but these three numbers.
 const worn = dye('diamondback')
-export function wear(name) {
+function redye(uniforms, name) {
 	const next = dye(prints[name] ? name : 'diamondback')
-	for (const key in worn) worn[key].value = next[key].value
+	for (const key in next) uniforms[key].value = next[key].value
 }
+export const wear = (name) => redye(worn, name)
+export const dress = (material, name) => redye(material.uniforms, name)
 
 const glsl = /* glsl */ `
 uniform float uWeave, uBelly;

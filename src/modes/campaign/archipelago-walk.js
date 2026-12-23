@@ -45,6 +45,7 @@ import { createNight, lamp, moonlight } from './courts/night.js'
 import { createSlowSun } from './courts/slow-sun.js'
 import { places } from './courts/regions.js'
 import { clayPalette } from './courts/light.js'
+import { washingLine } from './courts/washing-line.js'
 import { copyText } from '../../core/player-feedback.js'
 import { createHud } from './hud.js'
 import { createDevices, deviceGroups, triggers } from './devices.js'
@@ -438,6 +439,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const { crackedKiln } = archipelago
 	const pot = crackedKiln && softPot(walk, crackedKiln.pot, run.signal, memory?.softClay)
 	if (kilnOpen && memory?.softClay?.fired === true) pot?.fire(aqueductOffset)
+	const washing = washingLine(view.root, run.signal, memory?.outfit, () => saveProgress())
 	const sleeper = sleeperSolid()
 	architecture.stonework.push(sleeper)
 	const sundial = sundialStone()
@@ -799,6 +801,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			glass: glassLatched,
 			kiln: kilnOpen,
 			softClay: pot?.memory(),
+			outfit: washing.order,
 			reunited,
 			...earned,
 		})
@@ -1289,6 +1292,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			mirrorEcho.afterSim(sim, sub, mirrorPortalOpen())
 			if (flung) feelThrow()
 			view.watchCrown(sim.balls, elapsed)
+			washing.watch(sim.balls)
 			ferry.skim(sim, sub)
 			dial.hold(sim, Math.hypot(input.move.x, input.move.z) > 0.01 || input.jump || input.dash)
 			if (p.grounded) stairOffset = THREE.MathUtils.clamp(stairOffset + foot - p.y, -0.4, 0.4)
@@ -1499,6 +1503,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			challenging?.start,
 		)
 		if (!closeEditor) puffers(active && !flying ? dt : 0, sim, camera, challenging?.start)
+		washing.update(active ? dt : 0, sim.player)
 		chair(
 			active && !flying && !closeEditor ? dt : 0,
 			sim.player,
