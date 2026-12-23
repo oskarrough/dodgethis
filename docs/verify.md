@@ -37,6 +37,8 @@ bun run capture -- sh -ec '
 ' preview "$URL"
 ```
 
+The office machine is often busy. The `home-wsl` runner draws the World at 60 fps with no window, several at once, and needs no slot. Start your dev server with `scripts/dev-agent.sh --lan`, then run `agent-browser` there (`runner: "home-wsl"`) against `http://office-linux.heron-mermaid.ts.net:<port>/`, with a session of your own and `--args "--enable-gpu,--use-angle=gl,--ignore-gpu-blocklist,--disable-gpu-sandbox,--disable-gpu-watchdog,--disable-gpu-compositing"` on the first `open`. Its files stay on that machine: serve a folder holding only your pictures on its Tailscale address for a minute (`timeout 60 python3 -I -m http.server <port> --bind "$(tailscale ip -4)"`) and `curl` them from here. Leave its own checkout alone.
+
 Show the result by attaching it in your reply as `![](<absolute path under runs/screenshots/>)`, never as a bare path.
 
 Wait for the visible state, not elapsed time. `!el?.hidden` passes for a missing element. For ordinary startup, leave diagnostics off. For inspection, `agent-browser errors` and `agent-browser eval 'dt.screen()'` distinguish a boot error from a missing control. Production exposes [window.dt](../src/core/proof.js) with `?debug` or Backquote. Press Backquote again to hide the Tuner.
