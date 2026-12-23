@@ -164,6 +164,9 @@ export const sounds = {
 				gain: 0.2 * gain,
 			}),
 	),
+	'you.fall': sound('You', 'You go over the edge of a court', (a, point, gain, how) =>
+		a.blip({ ...how, freq: 180, slideTo: 35, dur: 0.5, gain: 0.3 * gain }),
+	),
 	'snapper.hit': sound('Snapper', 'A ball smacks a Snapper', (a, point, gain, how) => {
 		a.blip({ ...how, freq: 190, slideTo: 60, dur: 0.09, gain: 0.45 * gain })
 		a.noise({ ...how, from: 1700, to: 420, dur: 0.08, gain: 0.2 * gain, q: 0.5 })

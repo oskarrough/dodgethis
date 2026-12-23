@@ -179,6 +179,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let waitForRelease = false
 			let sim, timeline, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
 			let turn, turnSpeed, knock, rimHold, stairOffset
+			let tumble = null // the live fall over an edge, while the court slows for the beat
 			let framing = null // how the replay keeps the fatal throw in view
 			let inspecting = false
 			let flying = false // Debug: the lens leaves the player's eyes while the court goes on.
@@ -260,6 +261,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				told = checkpoint ? sim.facts.length : 0
 				phase = 'play'
 				knock = null
+				tumble = null
 				rimHold = 0
 				resetTurn()
 				burst = 0
@@ -872,7 +874,9 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					}
 					if (source && fact.jar !== undefined) source.creature = sim.jars[fact.jar]?.id
 					if (source && fact.creature) source.creature = fact.creature
-					sounds.play(fact, listener, source)
+					// A loss with nobody's blow behind it is a fall over the edge.
+					const fell = fact.kind === 'lost' && !sim.facts.some((f) => f.kind === 'knock')
+					sounds.play(fell ? { ...fact, fell } : fact, listener, source)
 				}
 			}
 
@@ -1015,6 +1019,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				replayEnd = (knock ? sim.endedAt + T.beat * 0.35 : sim.t) + T.replayTail
 				openReplay()
 				knock = null
+				tumble = null
 				if (sim.over === 'won')
 					timeline.recallCloseShaves(sim.endedAt, (from, to) => sim.cameraReach(from, to) === 1)
 				told = 0
@@ -1030,6 +1035,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					hand: view.hand,
 				})
 				const slice = timeline.at(sim.t, { liveKnock: knock })
+				slice.tumble = tumble
 				camera = rig.evaluate(slice, { sim, realDt, inspecting: flying })
 				view.stepLiveHand(slice, camera, realDt, beckoning)
 				timeline.recordHand(view.hand, knock ? 0 : slice.bob)
@@ -1081,6 +1087,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						phase = 'beat'
 						beckoning = false
 						beat = T.beat
+						if (result === 'lost' && !knock) {
+							const { x, y, z, vx, vy, vz } = sim.player
+							tumble = { age: 0, x, y, z, vx, vy, vz }
+						}
 					}
 				} else if (phase === 'beat') {
 					let seconds = dt * 0.35
@@ -1096,6 +1106,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 							Math.max(bounce + T.aftermath, T.impact + Math.max(T.drop, knock.duration) + 0.3) -
 							knock.age
 					} else beat -= dt
+					if (tumble) tumble.age += dt
 					stepWorld(seconds, { move: { x: 0, z: 0 }, yaw, pitch }, dt)
 					tellFactsUpTo(sim.t)
 					if (beat <= 0) {
@@ -1215,7 +1226,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					cameraDragging: rig.dragging,
 					title,
 					action,
-					knocked: camera.lockedPov && !!frame.knock,
+					knocked: camera.lockedPov && !!(frame.knock || frame.tumble),
 					impact: camera.lockedPov && frame.knock?.age < T.impact,
 					aim,
 					replay: phase === 'done' || (phase === 'replay' && active),

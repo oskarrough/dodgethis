@@ -426,5 +426,9 @@
 				"gain": 0.64
 			}
 		]
+	},
+	"you.fall": {
+		"kept": "you.fall--a-person-tips-off-a-stone-ledge-and-drop-004.ogg",
+		"gain": 0.6
 	}
 }

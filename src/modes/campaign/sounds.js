@@ -432,7 +432,7 @@ export function createSounds() {
 				// A pot speaks for itself, with no stone under it.
 				if (fact.pot === undefined) contact(kind, fact, last, listener)
 			} else if (kind === 'won') playSound('level.won')
-			else if (kind === 'lost') playSound('level.lost')
+			else if (kind === 'lost') playSound(fact.fell ? 'you.fall' : 'level.lost')
 			else if (kind === 'grab') sfx.whoosh(null, 0.32)
 			// A struck bell rings, higher when it comes on; a plate clicks under the foot; a door grinds in its slot.
 			else if (kind === 'lever') playSample(CATCH, { gain: 0.7, rate: fact.on ? 1.3 : 0.9 })

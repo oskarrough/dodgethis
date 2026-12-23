@@ -518,6 +518,32 @@ export function createCamera(canvas, signal, pickScene, floorY = 0) {
 			recRoll = knock.side * (down * 0.47 - settle * 0.14)
 			recFov = 74 - down * 13
 		}
+		if (slice.tumble) {
+			// Over the edge: tip towards wherever you were going, hang an instant, then drop. Only the
+			// lens falls this far; the recorded round ended at the kerb.
+			const { age, x, y, z, vx, vy, vz } = slice.tumble
+			const speed = Math.hypot(vx, vz)
+			const heading = speed > 0.3 ? { x: vx / speed, z: vz / speed } : forwardOf(recYaw, 0)
+			const along = Math.max(1.6, speed * 0.6) * age
+			const ahead = forwardOf(recYaw, 0)
+			const forward = heading.x * ahead.x + heading.z * ahead.z
+			const right = heading.z * ahead.x - heading.x * ahead.z
+			const tip = THREE.MathUtils.smoothstep(age, 0, 0.55)
+			const fallen = Math.max(0, age - 0.12)
+			recEye.set(
+				x + heading.x * along,
+				y + T.eye + Math.min(0, vy) * age - 0.4 * T.gravity * fallen * fallen,
+				z + heading.z * along,
+			)
+			// Forwards, the clouds come up to meet you; backwards, the kerb goes away above.
+			const kf = forwardOf(
+				recYaw,
+				clamp(recPitch - (forward > 0 ? 1 : 0.6) * forward * tip, -1.3, 1.1),
+			)
+			recFwd.set(kf.x, kf.y, kf.z)
+			recRoll = -(0.16 + 0.34 * Math.abs(right)) * (right < 0 ? -1 : 1) * tip
+			recFov = 74 + 10 * tip
+		}
 		if (slice.impulse) {
 			recFov += slice.impulse.fovKick
 			recEye.x += slice.impulse.shakeX
