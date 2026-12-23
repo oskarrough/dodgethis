@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass.js'
 import { SQUARE, along, head, headAt, length, lipAt, scutes, tower } from '../courts/espira-coil.js'
 import { lamp } from '../courts/night.js'
-import { SKY_GLSL, bearing, sky, skyAt } from '../courts/espira-sky.js'
+import { SKY_GLSL, STEP, TRAIL, bearing, sky, skyAt } from '../courts/espira-sky.js'
 
 // Espira herself: violet, banded with red, edged with red, with yellow-green spots and three pairs of
 // fins folded flat along her. Her back is drawn on the same scutes the tower's stair is cut from, so
@@ -549,12 +549,14 @@ export function espiraFigure(sun) {
 	const own = (thing) => (owned.push(thing), thing)
 	const lantern = { value: new THREE.Vector2() }
 	const track = new THREE.DataTexture(
-		new Float32Array(sky.places.flatMap((p) => [...p, 0])),
-		sky.places.length,
+		new Float32Array((sky.places.length + TRAIL) * 4),
+		sky.places.length + TRAIL,
 		1,
 		THREE.RGBAFormat,
 		THREE.FloatType,
 	)
+	const keep = (i, p) => track.image.data.set(p, i * 4)
+	sky.places.forEach((p, i) => keep(i, p))
 	track.needsUpdate = true
 	own(track)
 	const uniforms = {
@@ -734,9 +736,22 @@ export function espiraFigure(sun) {
 	const crownRest = { at: new THREE.Vector3(), tip: 0, yaw: 0, roll: head.crown.roll }
 	const point = (at, [x, y, z]) => at.set(x, y, z).applyMatrix4(skullGroup.matrix)
 	// Puts her head `crept` metres on from its bed. `air` is 0 there and 1 in the open sky.
-	function carry(crept, home, air, lift) {
-		const [x, y, z] = crept ? skyAt(length + crept, home) : [head.x, head.y - seat, head.z]
-		const way = crept ? bearing(length + crept, home) : { yaw: restYaw, climb: 0 }
+	// Off her round she follows `trail`, which gives the place so many metres behind her nose.
+	function carry(crept, home, air, lift, trail) {
+		let at = [head.x, head.y - seat, head.z]
+		let way = { yaw: restYaw, climb: 0 }
+		if (trail) {
+			at = trail(0)
+			const [a, b] = [trail(0.6), trail(-0.4)]
+			const [dx, dy, dz] = b.map((v, i) => v - a[i])
+			way = { yaw: Math.atan2(dx, dz), climb: Math.atan2(dy, Math.hypot(dx, dz)) }
+			for (let i = 0; i < TRAIL; i++) keep(sky.places.length + i, trail(length - (i - 2) * STEP))
+			track.needsUpdate = true
+		} else if (crept) {
+			at = skyAt(length + crept, home)
+			way = bearing(length + crept, home)
+		}
+		const [x, y, z] = at
 		skullGroup.position.set(x, y + seat + lift, z)
 		skullGroup.rotation.set(lerp(head.nod, 0.3 - way.climb, air), way.yaw, 0, 'YXZ')
 		skullGroup.updateMatrix()

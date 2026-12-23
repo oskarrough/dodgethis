@@ -41,6 +41,7 @@ export const SWOOP = {
 	slowThrow: 18, // up to this speed it only carries you home
 	fastThrow: 38, // and from this it throws you as high as it can
 	lookout: 58, // how high that is
+	rideLimit: 45, // whoever carries you, you are home by then
 	hint: 6, // how often the wind shows you which way it would take you
 }
 
@@ -251,7 +252,7 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 	const velocity = new THREE.Vector3()
 	const want = new THREE.Vector3()
 	const step = new THREE.Vector3()
-	let phase = null // 'drop' | 'fly' | 'home'
+	let phase = null // 'drop' | 'fly' | 'carried' | 'home'
 	let age = 0
 	let speed = 0
 	let roll = 0
@@ -274,6 +275,8 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 	let path = null
 	let looked = null
 	let asked = -Infinity
+	let awaited = null // where someone is who comes to fetch you
+	let rider = null // who carries you
 
 	const stillFloor = (x, y, z) => {
 		let ground = -Infinity
@@ -487,6 +490,74 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 		}
 	}
 
+	// From someone's back down to the ground: over the open column and in, or from straight above it.
+	// Where stone stands in the last leg of both, that leg is the one every fall ends with. False if
+	// there is no clear way even to that.
+	function setDown(yaw, pitch) {
+		const over = Math.max(edge.y, landing.y) + T.eye + 2
+		const start = eye.clone()
+		const top = new THREE.Vector3(column.x, over, column.z)
+		const down = new THREE.Vector3(landing.x, landing.y + T.eye, landing.z)
+		const roofless = (to) => {
+			let high = Math.max(start.y, over)
+			for (let k = 0; k <= 1; k += 0.05) {
+				const [x, z] = [lerp(start.x, to.x, k), lerp(start.z, to.z, k)]
+				for (const o of still) if (within(o, x, z, 1.5)) high = Math.max(high, o.height)
+			}
+			return [start.clone().setY(high + 2), to.clone().setY(high + 2)]
+		}
+		const blocked = () =>
+			still.some(
+				(o) =>
+					eye.y - 0.3 < o.height && eye.y + 0.3 > (o.bottom ?? 0) && within(o, eye.x, eye.z, 0.3),
+			)
+		const direct = [top]
+		const above = [...roofless(top), top]
+		const upright = roofless(down)
+		for (const [stops, moving, whole] of [
+			[direct, true, true],
+			[direct, false, true],
+			[above, false, true],
+			[upright, false, true],
+			[direct, false, false],
+			[above, false, false],
+		]) {
+			const legs = []
+			let from = start
+			let out = moving ? velocity.clone() : new THREE.Vector3()
+			const leg = (to, leaving, time) => {
+				legs.push({ from, out, to, leaving, time })
+				from = to
+				out = leaving
+			}
+			for (const to of stops)
+				leg(
+					to,
+					to === top
+						? new THREE.Vector3((down.x - top.x) * 0.4, -1, (down.z - top.z) * 0.4)
+						: new THREE.Vector3(),
+					Math.max(0.7, from.distanceTo(to) / 11),
+				)
+			const last = clamp(from.distanceTo(down) / 9, 0.75, 4)
+			leg(down, new THREE.Vector3(0, -2.5, 0), last)
+			const total = legs.reduce((sum, l) => sum + l.time, 0)
+			path = { legs, total, last, high: false, yaw, pitch, aside: 0, up: 0 }
+			let clear = true
+			for (let t = 0; clear && t < total - (whole ? 0.15 : last); t += 0.04) {
+				ride(t)
+				clear = !blocked()
+			}
+			eye.copy(start)
+			if (!clear) continue
+			phase = 'home'
+			age = 0
+			rider = null
+			looked = { yaw, pitch }
+			return true
+		}
+		return false
+	}
+
 	// Now and then wisps stream upwards before you: that is the way home.
 	function beckonUp(yaw) {
 		for (let i = 0; i < 26; i++) {
@@ -509,8 +580,7 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 		play('you.gust', { gain: 0.22, rate: 1.3 })
 	}
 
-	function ride() {
-		let t = age
+	function ride(t = age) {
 		let leg = path.legs[0]
 		for (const next of path.legs) {
 			leg = next
@@ -537,6 +607,29 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 			return landing
 		},
 		stand,
+		// Your fall, for whoever would come and fetch you: `over` is the open air to let you down
+		// through, or null where stone hangs above it. Only to be read.
+		get flight() {
+			if (!phase) return null
+			const y = Math.max(edge.y, landing.y) + T.eye + 5
+			return { phase, age, eye, velocity, over: roof < Infinity ? null : { ...column, y } }
+		},
+		// Someone is on the way, and is at `at` now; null once they are not. Until then the wind does
+		// not take you home by itself, and turns you to see them come.
+		await(at) {
+			awaited = at
+		},
+		// They have you. `carrier(dt, eye, velocity)` moves the lens each frame, and returns true where
+		// you are to be let down.
+		carry(carrier) {
+			if (phase !== 'fly') return false
+			phase = 'carried'
+			age = 0
+			awaited = null
+			rider = carrier
+			looked = { yaw: null, pitch: 0, way: null, free: false }
+			return true
+		},
 		// Over the edge for good? Then says where the wind will put you down.
 		falls(p, move, yaw, lastSafe) {
 			if (phase || p.grounded || p.vy >= 0) return null
@@ -560,7 +653,7 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 			age = roll = tip = quiet = turn = nod = skimming = spray = rising = 0
 			hint = SWOOP.hint - 2.5
 			steered = false
-			looked = null
+			looked = awaited = rider = null
 			fov = 74
 			eye.set(p.x, p.y + T.eye, p.z)
 			velocity.set(p.vx, Math.max(p.vy, -SWOOP.fallSpeed), p.vz)
@@ -571,7 +664,7 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 			play('you.fall', { gain: 1 })
 		},
 		cancel() {
-			phase = null
+			phase = awaited = rider = null
 			shreds(null, 0)
 			torn.clear()
 			wind(0)
@@ -581,7 +674,12 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 		step(dt, { move, jump, yaw, pitch }) {
 			age += dt
 			let down = false
-			if (phase === 'fly' && jump && age > SWOOP.deaf) goHome(yaw, pitch)
+			// Carried up among the islands there is stone in the wind's way, so there you stay on.
+			const free = phase === 'fly' || (phase === 'carried' && eye.y < SWOOP.ceiling)
+			if (free && jump && age > SWOOP.deaf) {
+				rider = null
+				goHome(yaw, pitch)
+			}
 
 			if (phase === 'drop') {
 				velocity.y = Math.max(-SWOOP.fallSpeed, velocity.y - 0.8 * T.gravity * dt)
@@ -632,9 +730,12 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 				if (pitch < 0) pitch *= Math.exp(-5 * (1 - smoothstep(height, 1.5, 4.5)) * dt)
 				if (!steered) {
 					// Most edges face the open sky. The wind swings you round to where there is something to see.
-					const inward = Math.atan2(eye.x - middle.x, eye.z - middle.z)
+					const seen =
+						awaited && Math.hypot(awaited.x - eye.x, awaited.z - eye.z) > 9 ? awaited : null
+					const to = seen ?? middle
+					const inward = Math.atan2(eye.x - to.x, eye.z - to.z)
 					const swing = smoothstep(age, 0, 0.6) * dt
-					yaw += clamp(wrap(inward - yaw), -1, 1) * SWOOP.turnBack * swing
+					if (seen || !awaited) yaw += clamp(wrap(inward - yaw), -1, 1) * SWOOP.turnBack * swing
 					pitch += (SWOOP.level - pitch) * 2.2 * swing
 				}
 				const out = Math.hypot(eye.x - column.x, eye.z - column.z)
@@ -670,7 +771,34 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 				}
 				roll = damp(roll, clamp(turning * 0.42, -1, 1), 7, dt)
 				fov = damp(fov, 74 + 26 * smoothstep(speed, SWOOP.cruise, SWOOP.fastest), 4, dt)
-				if (quiet >= SWOOP.idle) goHome(yaw, pitch)
+				if (quiet >= SWOOP.idle && !awaited) goHome(yaw, pitch)
+			} else if (phase === 'carried') {
+				const there = rider(dt, eye, velocity)
+				speed = velocity.length()
+				rising = velocity.y
+				// You sit facing the way you are borne and turn with it, but may look where you please.
+				const way = Math.atan2(-velocity.x, -velocity.z)
+				if (looked.way !== null) {
+					if (Math.abs(wrap(yaw - looked.yaw)) + Math.abs(pitch - looked.pitch) > 0.01)
+						looked.free = true
+					yaw += wrap(way - looked.way)
+					if (!looked.free) {
+						yaw += wrap(way - yaw) * (1 - Math.exp(-2 * dt))
+						pitch = damp(pitch, -0.12, 2, dt)
+					}
+				}
+				looked.way = way
+				looked.yaw = yaw
+				looked.pitch = pitch
+				tip = damp(tip, 0, 4, dt)
+				roll = damp(roll, 0, 4, dt)
+				fov = damp(fov, 80, 3, dt)
+				if (there || age > SWOOP.rideLimit) {
+					if (eye.y < SWOOP.ceiling) {
+						rider = null
+						goHome(yaw, pitch)
+					} else if (!setDown(yaw, pitch) && age > SWOOP.rideLimit) down = true
+				}
 			} else {
 				ride()
 				gaze(yaw, pitch)

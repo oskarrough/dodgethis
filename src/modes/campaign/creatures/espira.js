@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { blip, noise, playSample } from '../../../core/audio.js'
 import { along, length, tower } from '../courts/espira-coil.js'
-import { sky, skyAt, underfoot } from '../courts/espira-sky.js'
+import { CATCH, espiraCatch, surveyStone } from '../courts/espira-catch.js'
+import { STRAY, sky, skyAt, underfoot } from '../courts/espira-sky.js'
 import { crownPost } from '../courts/espira-tower.js'
 import { night } from '../courts/night.js'
 import { espiraFigure } from './espira-figure.js'
@@ -17,11 +18,14 @@ import { yourBall } from './your-throw.js'
 // courts/espira-sky.js), lap upon lap until the night wanes, then comes home over the Yard and winds
 // herself on again. She never leaves while you are on her, on the roof, or in the air beside her.
 //
+// Fall off the World while she is out and she leaves her round to catch you on her neck and carry you
+// home (courts/espira-catch.js). Where stone hangs over the edge, or if she is late, the wind has you.
+//
 // She only ever draws. What you stand on is stone laid along the same line: it never moves, but it
 // is gone while she is, and no piece of it comes back in the place where you are standing.
 //
 // Hook: `const espira = espiraAsleep(scene, sun, signal, solids)`, `solids` being her own stones, with the World's own scenery as `scene`
-// so that her tower is never left bare during a Challenge, then `espira(dt, player, camera, balls)`
+// so that her tower is never left bare during a Challenge, then `espira(dt, player, camera, balls, swoop)`
 // each frame, with `camera` null and `dt` 0 while the walk is paused. `espira.asleep()` draws her in
 // bed for a Challenge, which is fought by day.
 
@@ -50,7 +54,7 @@ const D = {
 const CHIME = '/sfx/kept/warden.espejo.arrival--glass-light-003.ogg'
 const { clamp, damp, smoothstep } = THREE.MathUtils
 
-export function espiraAsleep(scene, sun, signal, solids = []) {
+export function espiraAsleep(scene, sun, signal, solids = [], stonework = []) {
 	const figure = espiraFigure(sun)
 	scene.add(figure.root)
 	signal.addEventListener('abort', () => figure.dispose(), { once: true })
@@ -101,6 +105,99 @@ export function espiraAsleep(scene, sun, signal, solids = []) {
 			missing--
 		}
 	}
+	const turned = new THREE.Quaternion()
+	// Off her round, `hunt` leads her. It is made once she has first left, a little in each frame.
+	let survey = null,
+		hunt = null,
+		stray = false,
+		since = 0,
+		seen = 0,
+		asked = false
+	function prepare() {
+		if (hunt || !crept) return
+		survey ??= surveyStone(stonework)
+		const until = performance.now() + 1.5
+		while (performance.now() < until) {
+			const { value, done } = survey.next()
+			if (done) return (hunt = espiraCatch(value))
+		}
+	}
+	const seat = along(length - CATCH.neck).deep + 1.25 // your eyes over the line under her
+	function board(swoop) {
+		const { eye, over } = swoop.flight
+		const off = eye
+			.clone()
+			.sub(right.set(...hunt.neck))
+			.setY(eye.y - hunt.neck[1] - seat)
+		let on = 0
+		let was = hunt.neck
+		const carried = swoop.carry((dt, lens, velocity) => {
+			const there = hunt.bear(dt)
+			const at = hunt.neck
+			on += dt
+			const k = 1 - smoothstep(on, 0, CATCH.board)
+			lens.set(at[0] + off.x * k, at[1] + seat + off.y * k, at[2] + off.z * k)
+			velocity.set(at[0] - was[0], at[1] - was[1], at[2] - was[2]).divideScalar(Math.max(dt, 1e-4))
+			was = at
+			return there
+		})
+		if (carried) hunt.carry(over)
+		return carried
+	}
+	// True while she is off her round.
+	function fetch(dt, camera, swoop) {
+		prepare()
+		const flight = swoop?.flight
+		if (!flight) asked = false
+		else if (!asked && flight.phase === 'drop') {
+			asked = true
+			const out = crept > length && home === Infinity && night.value > D.dark
+			if (hunt && flight.over && (stray ? night.value > D.dark : out))
+				if (stray ? hunt.again(flight.eye) : hunt.start(crept, flight.eye)) {
+					stray = true
+					since = seen = 0
+					tongueAt = t
+				}
+		}
+		if (!stray) return false
+		since += dt
+		const { stage } = hunt
+		if (stage === 'dive' || stage === 'close') {
+			const falling = flight?.phase === 'drop' || flight?.phase === 'fly'
+			if (!falling || since > CATCH.patience) {
+				swoop?.await(null)
+				hunt.leave()
+			} else {
+				const [x, y, z] = hunt.behind(0)
+				if (camera && flight.phase === 'fly') {
+					const to = right.set(x, y, z).sub(flight.eye)
+					const away = to.length()
+					const before = to.applyQuaternion(turned.copy(camera.quaternion).invert()).z / -away
+					if (before > 0.8 && away > 9 && away < 60) seen += dt
+				}
+				const ready = seen > CATCH.seen || (flight.phase === 'fly' && flight.age > CATCH.unseen)
+				const under = hunt.come(dt, flight.eye, flight.velocity, ready)
+				swoop.await({ x, y, z })
+				if (under && board(swoop)) {
+					proudUntil = t + 60
+					return 'caught'
+				}
+			}
+		} else if (stage === 'carry') {
+			if (flight?.phase !== 'carried') {
+				proudUntil = t + 2
+				hunt.leave()
+			}
+		} else {
+			const on = hunt.rejoin(dt)
+			if (on !== undefined) {
+				crept = on
+				pace = D.cruise
+				stray = false
+			}
+		}
+		return true
+	}
 	const right = new THREE.Vector3()
 	const lids = [0, 0]
 	const gaze = { x: 0, y: 0 }
@@ -124,7 +221,7 @@ export function espiraAsleep(scene, sun, signal, solids = []) {
 		if (!crept && (out > 12 || p.y < tower.court - 0.5)) return -1
 		for (let s = 0; s <= length; s += crept ? 1.2 : 0.6) {
 			const { deep, wide } = along(s)
-			const [x, belly, z] = skyAt(s + crept, home)
+			const [x, belly, z] = stray ? hunt.behind(length - s) : skyAt(s + crept, home)
 			if (p.y > belly + deep + slack + 0.4 || p.y < belly - slack) continue
 			if (Math.hypot(p.x - x, p.z - z) < wide + slack) return s
 		}
@@ -183,11 +280,15 @@ export function espiraAsleep(scene, sun, signal, solids = []) {
 		lay(player)
 	}
 
-	const air = () => smoothstep(Math.min(crept, left()), 0, 16)
+	const air = () => (stray ? 1 : smoothstep(Math.min(crept, left()), 0, 16))
 
-	function step(dt, player, camera, balls) {
-		journey(dt, player)
-		figure.carry(crept, home, air(), 0.05 * (0.5 + 0.5 * Math.sin((t / D.breath) * 2 * Math.PI)))
+	function step(dt, player, camera, balls, swoop) {
+		const fetched = fetch(dt, camera, swoop)
+		if (!fetched) journey(dt, player)
+		const lift = 0.05 * (0.5 + 0.5 * Math.sin((t / D.breath) * 2 * Math.PI))
+		figure.carry(crept, home, air(), lift, stray ? hunt.behind : undefined)
+		if (fetched === 'caught' && camera)
+			playSample(CHIME, { rate: 0.8, spatial: spatial(camera.eye, camera, 0.6) })
 		figure.face(face)
 		const ball = balls && yourBall(balls)
 		if (ball && flown >= 1 && !crept) {
@@ -283,18 +384,18 @@ export function espiraAsleep(scene, sun, signal, solids = []) {
 			tongue: tongue > 0 && tongue < 1 ? Math.sin(Math.PI * tongue) : 0,
 			flick: flick > 0 && flick < 1 ? 0.45 * Math.sin(Math.PI * flick) ** 2 : 0,
 			crown,
-			crept,
-			home,
+			crept: stray ? STRAY : crept,
+			home: stray ? Infinity : home,
 			left: left(),
 		})
 	}
 
 	draw()
-	const update = (dt, player, camera, balls) => {
+	const update = (dt, player, camera, balls, swoop) => {
 		if (!dt) return
 		const d = Math.min(dt, 1 / 20)
 		t += d
-		step(d, player, camera, balls)
+		step(d, player, camera, balls, swoop)
 		draw()
 	}
 	update.state = () => ({
@@ -305,17 +406,20 @@ export function espiraAsleep(scene, sun, signal, solids = []) {
 		crept,
 		left: left(),
 		missing,
+		stage: stray ? hunt.stage : null,
 		face,
 	})
 	update.asleep = () => {
-		const [was, turned] = [crept, home]
+		const [was, turned, strayed] = [crept, home, stray]
 		crept = 0
+		stray = false
 		home = Infinity
 		figure.carry(0, home, 0, 0)
 		lids.fill(0)
 		draw()
 		crept = was
 		home = turned
+		stray = strayed
 	}
 	return update
 }

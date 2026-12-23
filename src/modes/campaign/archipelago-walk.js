@@ -443,6 +443,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		new THREE.Vector3(...clayPalette.light.dir),
 		run.signal,
 		archipelago.islands.find((island) => island.name === 'espira').solids,
+		[...architecture.stonework],
 	)
 	// The smaller bell caged on the Sluice's lookout, and whether an ordinary walk has freed it.
 	let reunited = memory?.reunited ?? false
@@ -1725,6 +1726,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			sim.player,
 			active ? camera : null,
 			sim.balls,
+			challenging ? null : swoop,
 		)
 		rosca(
 			active && !flying && !closeEditor ? dt : 0,
@@ -1953,6 +1955,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				pause,
 				slowSun,
 				espira: espira.state,
+				fall: () => swoop.flight,
 				flyer,
 			},
 		})

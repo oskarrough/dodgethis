@@ -119,6 +119,10 @@ const places = [
 		return b.map((v, c) => v + (v - a[c]) * (i + 1))
 	}),
 ]
+// While she is off her round to catch someone (courts/espira-catch.js), her own trail is kept after
+// the list, from two places behind her tail to two before her nose, and `crept` is STRAY.
+export const STRAY = 5000
+export const TRAIL = lying.length + 4
 export const sky = {
 	places,
 	enter: (lying.length + off.length - 2) * STEP, // where the lap begins
@@ -155,11 +159,12 @@ export const SKY_GLSL = /* glsl */ `
 	uniform highp sampler2D track;
 	uniform highp vec2 way;
 	vec3 skyAt(float q) {
-		float u = q < ${sky.enter.toFixed(4)} ? max(0., q)
+		float u = q > ${(STRAY - 100).toFixed(1)} ? ${((places.length + 2) * STEP).toFixed(4)} + q - ${STRAY.toFixed(1)}
+			: q < ${sky.enter.toFixed(4)} ? max(0., q)
 			: q < way.y ? ${sky.enter.toFixed(4)} + mod(q - ${sky.enter.toFixed(4)}, ${sky.lap.toFixed(4)})
 			: ${(sky.enter + sky.lap + sky.spare).toFixed(4)} + q - way.y;
 		u /= ${STEP.toFixed(8)};
-		float i = min(floor(u), ${(places.length - 2).toFixed(1)});
+		float i = min(floor(u), ${(places.length + TRAIL - 2).toFixed(1)});
 		return mix(
 			texelFetch(track, ivec2(int(i), 0), 0).xyz,
 			texelFetch(track, ivec2(int(i) + 1, 0), 0).xyz,
