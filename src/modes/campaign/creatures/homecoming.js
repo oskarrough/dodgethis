@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
 import { doorSnapper } from './door-snapper.js'
 import { sundialBotijo, sundialSpot } from './sundial-botijo.js'
+import { teaBowl } from './tea-bowl.js'
 import { gulp } from './tinaja-gulp.js'
 import { heronSpot, vainHeron } from './vain-heron.js'
 
@@ -57,7 +58,7 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 		return mesh
 	}
 
-	// A striped rug and a cup, so that it reads as lived in from across the Yard.
+	// A striped rug and a tea bowl, so that it reads as lived in from across the Yard.
 	function furnish({ x, z }, y, rest) {
 		const rug = new THREE.Group()
 		rug.position.set(x, y, z)
@@ -65,11 +66,9 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 		part(new THREE.BoxGeometry(2.5, 0.02, 2.3), 'terracotta', rug, 0, 0.012, 0.1)
 		for (const at of [-0.95, -0.7, 0.9, 1.15])
 			part(new THREE.BoxGeometry(2.5, 0.022, 0.1), 'cream', rug, 0, 0.015, at)
-		const cup = new THREE.Group()
+		const { root: cup, owned: clay } = teaBowl()
+		owned.push(...clay)
 		cup.position.set(1.02, 0.135, 0.8)
-		part(new THREE.CylinderGeometry(0.13, 0.09, 0.22, 8), 'cream', cup, 0, 0, 0)
-		part(new THREE.TorusGeometry(0.07, 0.022, 6, 12), 'cream', cup, 0.15, 0.005, 0)
-		part(new THREE.CircleGeometry(0.1, 8).rotateX(-Math.PI / 2), 'ink', cup, 0, 0.112, 0)
 		rug.add(cup)
 		rug.userData.cup = cup
 		rug.visible = false
