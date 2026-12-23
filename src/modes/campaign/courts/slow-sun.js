@@ -5,7 +5,7 @@ import { lowSun } from './altamesa.js'
 // out, and the clay (light.js, PIN) lays the pin's shadow with a sun of its own that turns as you
 // walk. The walls keep their printed shade, so the shadow shows only where daylight reaches the dial.
 
-const STROLL = 60 // metres you walk in the hollow for one lap of the dial, so five to a mark
+const STROLL = 180 // metres you walk in the hollow for one lap of the dial, so fifteen to a mark
 const LAP = Math.PI * 2
 const MARK = LAP / 12
 const SWING = 7 // per second: how briskly a push carries the shadow to its new hour
