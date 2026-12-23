@@ -150,8 +150,11 @@ export function addSkyline(root, { omitSouth = false } = {}) {
 				}`,
 		}),
 	)
+	// The sea's middle keeps straight below the eye, where a level gaze divides its depth by
+	// nothing. A software renderer then draws every triangle that meets there over the whole
+	// view, so the rings keep those triangles short and out of sight beneath the feet.
 	const sea = new THREE.Mesh(
-		new THREE.CircleGeometry(170, 64).rotateX(-Math.PI / 2),
+		new THREE.RingGeometry(0, 170, 64, 17).rotateX(-Math.PI / 2),
 		new THREE.ShaderMaterial({
 			uniforms: { mist, horizon: { value: new THREE.Color('#f7d2a6') } },
 			vertexShader: /* glsl */ `
