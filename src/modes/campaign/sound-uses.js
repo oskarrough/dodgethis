@@ -224,6 +224,13 @@ export const sounds = {
 	'ball.near-miss': sound('Thrown ball', 'A shot just misses you', (a, point, gain, { spatial }) =>
 		a.noise({ spatial, from: 1900, to: 420, dur: 0.24, gain: 0.45 * gain, q: 0.9 }),
 	),
+	'floor.glaze': sound('Floors', 'You step onto slippery glaze', (a, point, gain, how) => {
+		a.noise({ ...how, from: 2400, to: 900, attack: 0.03, dur: 0.38, gain: 0.16 * gain, q: 1.2 })
+		a.blip({ ...how, freq: 1180, slideTo: 1560, dur: 0.14, gain: 0.05 * gain })
+	}),
+	'floor.sand': sound('Floors', 'You step into slow sand', (a, point, gain, how) =>
+		a.noise({ ...how, from: 900, to: 260, attack: 0.02, dur: 0.3, gain: 0.3 * gain, q: 0.5 }),
+	),
 	'you.fall': sound('You', 'You go over the edge of a court', (a, point, gain, how) =>
 		a.blip({ ...how, freq: 180, slideTo: 35, dur: 0.5, gain: 0.3 * gain }),
 	),

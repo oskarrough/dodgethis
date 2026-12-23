@@ -155,6 +155,8 @@ const json = (draft) =>
 			'seed',
 			'oneBall',
 			'king',
+			'footing',
+			'kind',
 			'spawn',
 			'snappers',
 			'jars',
@@ -179,10 +181,13 @@ const json = (draft) =>
 			'pitch',
 			'fireAt',
 			'opening',
+			'loft',
+			'wakes',
 			'range',
 			'flight',
 			'halfX',
 			'halfZ',
+			'round',
 			'height',
 			'hide',
 			'finish',
@@ -367,6 +372,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 		seed,
 		oneBall,
 		king,
+		footing,
 		spawn,
 		jars = [],
 		boxes,
@@ -412,13 +418,15 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 		seed,
 		...(oneBall === true && { oneBall }),
 		...(king && { king: point(king) }),
+		...(footing && { footing: structuredClone(footing) }),
 		spawn: point(spawn),
-		jars: jars.map(({ preset, fireAt, ...p }) => {
+		jars: jars.map(({ preset, fireAt, loft, wakes, ...p }) => {
 			if (!presets.includes(preset) || !Number.isFinite(fireAt) || fireAt < 0)
 				throw Error(
 					'Use big for Tinaja, tall for Botijo, small for Puffer and gaban for Gabán. First shot must be 0 s or later.',
 				)
-			const jar = { preset, ...point(p), fireAt }
+			const jar = { preset, ...point(p), fireAt, ...(loft && { loft }) }
+			if (wakes !== undefined) jar.wakes = wakes
 			if (architecture && p.opening !== undefined) {
 				const { range, z, flight } = p.opening
 				const gated = range !== undefined

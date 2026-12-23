@@ -13,6 +13,7 @@ import {
 import { createCoat, createGabanRules, hurried, politely } from './creatures/gaban.js'
 import { K, carried, createKing, createKingRules } from './creatures/king.js'
 import { createWheel } from './wheel.js'
+import { createFloors } from './floors.js'
 import { createDevices, lever, socket, target as bellSize } from './devices.js'
 
 // Campaign rules, free of three and the DOM: the player, the jars and the balls between them.
@@ -219,6 +220,7 @@ export function createSimulation(
 	// The low courts share Heltborg's masonry, not its stationary sentries.
 	const sentries = architecture && !architecture.approach
 	const range = !!encounter.range
+	const floors = encounter.footing ? createFloors(encounter.footing) : null
 	const random = rng(encounter.seed)
 	const player = {
 		x: encounter.spawn.x,
@@ -237,7 +239,8 @@ export function createSimulation(
 		dashZ: 0,
 		held: null,
 	}
-	function makeShooter({ preset, x, y = 0, z, fireAt, opening }, index) {
+	if (floors) player.footing = floors.at(player)
+	function makeShooter({ preset, x, y = 0, z, fireAt, opening, loft, wakes }, index) {
 		const j = T.shooters.find((spec) => spec.preset === preset)
 		// Tinaja's low drive just skims the parapet in the seventh court.
 		// Lift the whole pot there, not the ball or its flight path.
@@ -258,6 +261,8 @@ export function createSimulation(
 			z,
 			shots: 0,
 			opening,
+			loft: loft ?? j.loft,
+			wakes, // asleep until the player is this far north
 			hover,
 			y: y + hover,
 			base: y,
@@ -932,7 +937,10 @@ export function createSimulation(
 			emit?.('dash', { x: p.x, y: p.y, z: p.z })
 		}
 		p.dashCooldown -= dt
-		if (p.dash > 0) {
+		if (floors) {
+			if (p.dash > 0) p.dash -= dt
+			floors.step(p, mx, mz, dt)
+		} else if (p.dash > 0) {
 			p.dash -= dt
 			p.vx = p.dashX * T.dash.speed
 			p.vz = p.dashZ * T.dash.speed
@@ -942,7 +950,7 @@ export function createSimulation(
 			p.vz += (mz * T.speed - p.vz) * k
 		}
 		if (input.jump && p.grounded) {
-			p.vy = T.jump
+			p.vy = floors ? floors.jump(p) : T.jump
 			p.jumping = true
 			p.grounded = false
 			emit?.('jump', { x: p.x, z: p.z })
@@ -961,7 +969,9 @@ export function createSimulation(
 		}
 		for (const o of obstacles) if (p.y < o.height) slide(p, o)
 		slideJars(p)
-		if (emit) trackPlayerMotion(dt, p.x - beforeX, p.z - beforeZ, mx, mz)
+		// Someone gliding is as easy to read as someone walking there on purpose.
+		const [wx, wz] = floors?.gliding(p) ? [p.vx, p.vz] : [mx, mz]
+		if (emit) trackPlayerMotion(dt, p.x - beforeX, p.z - beforeZ, wx, wz)
 		if (!onFloor(p)) {
 			p.grounded = false
 		} else if (p.y <= 0) {
@@ -969,6 +979,11 @@ export function createSimulation(
 			p.y = 0
 			p.vy = 0
 			p.grounded = true
+			const footing = floors?.at(p)
+			if (floors && footing !== p.footing) {
+				p.footing = footing
+				if (footing) emit?.('footing', { floor: footing, x: p.x, z: p.z })
+			}
 		}
 	}
 
@@ -1072,6 +1087,11 @@ export function createSimulation(
 	}
 
 	function startWindup(jar, live) {
+		if (player.z > jar.wakes) {
+			jar.next = sim.t + 0.1
+			return
+		}
+		jar.wakes = undefined
 		// Check sight even for a sentry set to fire at zero. Once the jar draws
 		// breath a dash behind the reveal still sends its shot into the clay.
 		if (sentries) {
@@ -1506,8 +1526,11 @@ export function createSimulation(
 			if (Math.abs(ball.vy) > 1.2)
 				fact('bounce', { ball: ball.id, ...point, hard: !ball.bounced, speed, ...clay })
 			ball.vy = Math.abs(ball.vy) * T.bounce
-			ball.vx *= 0.75
-			ball.vz *= 0.75
+			if (floors && !hit.stone) floors.land(ball, point)
+			else {
+				ball.vx *= 0.75
+				ball.vz *= 0.75
+			}
 		} else if (normal.y === -1) ball.vy = -Math.abs(ball.vy) * T.bounce
 		else {
 			const into = Math.min(0, ball.vx * normal.x + ball.vy * normal.y + ball.vz * normal.z)
@@ -1809,7 +1832,10 @@ export function createSimulation(
 
 	// Walking, jumping and dashing all count as player movement.
 	sim.moving = (input) =>
-		Math.hypot(input.move.x, input.move.z) > 0.01 || !player.grounded || player.dash > 0
+		Math.hypot(input.move.x, input.move.z) > 0.01 ||
+		!player.grounded ||
+		player.dash > 0 ||
+		!!floors?.gliding(player)
 
 	// A plain copy of what the view draws, for the replay and the timeline.
 	sim.frame = () => ({
@@ -1872,6 +1898,8 @@ export function createSimulation(
 		'stride',
 		'shots',
 		'opening',
+		'loft',
+		'wakes',
 		'alive',
 		'cracked',
 		'next',

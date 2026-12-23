@@ -460,6 +460,7 @@ export function createSounds() {
 				// A called ball only pats the leather, far under a catch.
 				playSound('glove.call', { rateJitter: 0.03 })
 			} else if (kind === 'land') playSound('you.land', { rateJitter: 0.06 })
+			else if (kind === 'footing') playSound(`floor.${fact.floor}`, { rateJitter: 0.05 })
 			else if (kind === 'throw')
 				playSound('ball.throw', { gain: fact.toss ? 0.35 : 1, rateJitter: 0.06 })
 			else if (kind === 'knock') sfx.hit()

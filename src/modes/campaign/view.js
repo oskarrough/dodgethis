@@ -17,6 +17,7 @@ import { jarFigure } from './creatures/jar-figure.js'
 import { gabanFigure } from './creatures/gaban-figure.js'
 import { jarActs } from './creatures/jar-acting.js'
 import { pufferFigure, pufferShade } from './creatures/puffer-figure.js'
+import { createFloorsView } from './floors-view.js'
 import { createKingView } from './creatures/king-view.js'
 import { createFlock } from './creatures/heron-view.js'
 import { snapperPose } from './creatures/snapper.js'
@@ -434,9 +435,10 @@ export function createLevelView(
 		for (const piece of pieces) piece.dispose()
 		pieces.length = 0
 	}
-	function setLayout({ boxes, zones = [], devices: placed = [], wheel }) {
+	function setLayout({ boxes, zones = [], devices: placed = [], wheel, footing }) {
 		clearLayout()
 		turnWheel = wheel && addWheel(layout, keep, wheel)
+		if (footing) createFloorsView(layout, keep, footing, light)
 		devices.set(placed)
 		scarfWalls = architecture ? [...architecture.stonework, ...boxes] : boxes
 		if (!court && boxes.length && hasCourtyard(level)) {
