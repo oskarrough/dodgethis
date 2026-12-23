@@ -17,6 +17,14 @@ Go straight to the state you changed. Start from `/` when the route itself matte
 - `/?mode=moba` opens the lobby. `/?mode=moba&play&map=overthrow&hero=ibis&bots=easy&seed=2` skips it. Try `flagfall` or `altamesa`, `&bots=normal` or `hard`, `&bots-only` or `&fog=0`. Before profiling a four-bot fight in Altamesa, check `sim.bots.brains.length` and add the requested party. Direct play starts with one bot.
 - `/CODE` joins an online room. See [network configuration](network.md) for signaling and TURN.
 
+## A new level
+
+`bun run new:trial <name>` writes `src/modes/campaign/playground-<name>.json`, registers it and adds a feature-map line. It opens at `/?mode=jars&trial=<name>` with one jar ahead: catch what it throws and throw it back to win.
+
+In the layout, `x` and `z` are metres on the Playground floor and `-z` is ahead of the spawn. A jar takes `preset` (`big`, `tall`, `small` and the rest in `T.shooters`, `tune.js`) and `fireAt` in seconds. A box takes `halfX`, `halfZ` and `height`. With no enemies you are handed a ball; `"oneBall": true` makes it the only one. For `devices` see `playground-lock.json`. Breaking the last enemy wins. Level time crawls while you stand still, so a scripted play has to keep moving.
+
+A new rule or creature needs more: its own file (`creatures/king.js` is the pattern) and hooks in `sim.js` (including `frame`, `snapshot` and `restore`, or replay and retry go wrong), `view.js`, `replay/timeline.js`, `sounds.js` and `sound-uses.js`.
+
 ## Screenshot a state
 
 `bun run shot <map> --at x,z` uses the match camera. Try `--gray`, `--compare <target>`, `--photo`, `--light <name>`, `--tune path=value` or `--eval file.js` (`bun run shot --help`). Check Flagfall coordinates against `sim.obstacles`. For a floor print, compare adjacent frames: the forward layer can alternate between pale and full ink.

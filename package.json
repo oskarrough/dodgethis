@@ -24,6 +24,7 @@
 		"capture": "bun scripts/capture.js",
 		"land": "bun scripts/land.js",
 		"play": "bun scripts/play-link.js",
+		"new:trial": "bun scripts/new-trial.js",
 		"decal-sheet": "bun scripts/decal-sheet.js",
 		"sound:check": "bun scripts/sound-check.js",
 		"sound:sync": "bun scripts/sound-library.js",

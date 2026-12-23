@@ -130,7 +130,8 @@ for (const { name, data } of report.shots) {
 	await writeFile(file, Buffer.from(data, 'base64'))
 	console.log(file)
 }
-for (const [js, result] of report.evals) console.log(`${js} → ${JSON.stringify(result)}`)
+for (const [js, result] of report.evals)
+	console.log(`${js.split('\n')[0].slice(0, 60)} → ${JSON.stringify(result)}`)
 console.log(
 	report.errors.length ? `script errors:\n${report.errors.join('\n')}` : 'no script errors',
 )

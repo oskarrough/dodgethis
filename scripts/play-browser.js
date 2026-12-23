@@ -112,7 +112,7 @@ try {
 		try {
 			await step(text)
 		} catch (error) {
-			throw new Error(`step "${text}": ${error.message}`)
+			throw new Error(`step "${text.slice(0, 60)}": ${error.message}`)
 		}
 	}
 } catch (error) {
