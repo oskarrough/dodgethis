@@ -82,8 +82,9 @@ function wingFor(place, gaze, pool) {
 	return best
 }
 
-// `gaze` is the turn of his head towards you as he begins.
-export function planPreen({ stand, yaw, pose, pool, gaze }) {
+// `gaze` is the turn of his head towards you as he begins. `best` gives the turn that shows you his
+// better side, if he has settled which that is.
+export function planPreen({ stand, yaw, pose, pool, gaze, best }) {
 	const place = { x: stand.x, z: stand.z, yaw }
 	return {
 		kind: 'preen',
@@ -94,8 +95,12 @@ export function planPreen({ stand, yaw, pose, pool, gaze }) {
 		pride: pose.affront?.pride ?? 0,
 		wing: wingFor(place, gaze, pool),
 		// His better side is the one there is room to show.
-		better: (gaze) =>
-			room(place, gaze + 1.25, pool) > room(place, gaze - 1.25, pool) ? gaze + 1.25 : gaze - 1.25,
+		better:
+			best ??
+			((gaze) =>
+				room(place, gaze + 1.25, pool) > room(place, gaze - 1.25, pool)
+					? gaze + 1.25
+					: gaze - 1.25),
 	}
 }
 

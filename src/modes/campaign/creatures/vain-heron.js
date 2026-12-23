@@ -25,10 +25,13 @@ import {
 	towards,
 } from './vain-heron-ball.js'
 import { absence } from './absence.js'
+import { bump } from './motion.js'
 import { bridgeCue } from './vain-heron-cue.js'
 import { exitPlace, exitPose, lastStep, planExit, seamOpen } from './vain-heron-exit.js'
 import { admiring, aloof, blend, offended, risen, standing } from './vain-heron-poses.js'
 import { planPreen, preenClip, preenOver, preenPose, sure } from './vain-heron-preen.js'
+import { inkSpot } from './vain-heron-mark.js'
+import { easeTurn, FOUND, planSpot, showing, spotPose, spotSide } from './vain-heron-spot.js'
 import { still, throwOf, yourBall } from './your-throw.js'
 
 // The most frightening creature in the World stands in the Baths' basin and bends down to look at
@@ -42,7 +45,8 @@ import { still, throwOf, yourBall } from './your-throw.js'
 //
 // Beat Heltborg and he stays. Drop your ball in his pool then, and he breaks off to give it back to you
 // (vain-heron-ball.js). Come back after a real absence and he makes sure you are looking
-// (vain-heron-preen.js).
+// (vain-heron-preen.js). If the ball was inked he has a spot on his bill to be proud of
+// (vain-heron-spot.js).
 //
 // All of it is a function of the time and of who is looking on, so Studio can scrub it.
 // Hook: one entry in `ARRIVALS` (homecoming.js). `lent.pool` is the basin's `stillWater`.
@@ -190,6 +194,7 @@ export function heronAtWater(pool) {
 	const root = new THREE.Group()
 	const figure = heronFigure()
 	root.add(figure.root)
+	const mark = inkSpot(figure.root)
 	const clearReflection = reflectIn(pool, figure.root)
 	const bead = new THREE.IcosahedronGeometry(1, 1)
 	const glass = glowMaterial('#d9efeb', 0.85)
@@ -214,6 +219,9 @@ export function heronAtWater(pool) {
 	let blamed = null
 	let gaze = 0
 	let last = 0
+	let worn = null // the spot on his bill
+	let shown = null // the turn of his head that shows it to you, a little behind
+	let turned = 0 // and when that was
 	// As he was last drawn. `next` is the visit to begin when an errand has broken into this one.
 	let bowed = null // the pose he broke off to bend down again, and his last strike on the water
 	let now = { place: spots[0], stand: spots[0], pose: admiring, free: true, next: 0 }
@@ -297,6 +305,7 @@ export function heronAtWater(pool) {
 		figure.root.position.set(place.x, 0, place.z)
 		figure.root.rotation.y = place.yaw
 		figure.draw(pose, t)
+		mark.draw(pose, worn)
 		for (const touched of pool.uniforms.touched.value) touched.w = 0
 		drops.count = 0
 		if (routine !== null) splash(place, routine)
@@ -313,9 +322,20 @@ export function heronAtWater(pool) {
 		last = t
 	}
 
+	function present(place, side, onlooker, t) {
+		const dt = t - turned
+		const wanted = showing(place, onlooker, side, shown)
+		shown = shown === null || dt < 0 || dt > 0.2 ? wanted : easeTurn(shown, wanted, dt)
+		turned = t
+		return shown
+	}
+
 	return {
 		root,
 		now: () => now,
+		wear(spot) {
+			worn = spot
+		},
 		// `onlooker` is you, in metres from where he settles, and whether you are `near` enough to blame.
 		// `rings` are round a ball in the water, and `pride` is what an errand has left him with.
 		draw(t, onlooker = null, rings = null, pride = 0) {
@@ -391,7 +411,11 @@ export function heronAtWater(pool) {
 			const place = errandPlace(errand, age)
 			follow(place, onlooker, t)
 			const pose =
-				errand.kind === 'preen' ? preenPose(errand, age, gaze, seen) : errandPose(errand, age, gaze)
+				errand.kind === 'spot'
+					? spotPose(errand, age, present(place, errand.side, onlooker, t))
+					: errand.kind === 'preen'
+						? preenPose(errand, age, gaze, seen)
+						: errandPose(errand, age, gaze)
 			now = { ...now, place, pose, free: true } // only another errand can break into this one
 			show(place, pose, t, rings, null)
 			return { mode: errand.kind, ...place }
@@ -447,6 +471,7 @@ export function heronAtWater(pool) {
 			for (const touched of pool.uniforms.touched.value) touched.w = 0
 			clearReflection()
 			figure.dispose()
+			mark.dispose()
 			drops.dispose()
 			bead.dispose()
 			glass.dispose()
@@ -471,19 +496,25 @@ export const studioVisits = (() => {
 	}
 })()
 
-// Studio's other clip: your ball comes down in the pool, and he gives it back.
-export const studioFling = (() => {
+// Studio's other clip: your ball comes down in the pool, and he gives it back. `spotted` if he has had a
+// spot of ink to admire until then.
+function flingClip(spotted) {
 	const landed = 2
 	const you = { x: 0.5, z: 6, near: true }
 	const chest = { ...you, y: T.eye - 0.15 }
 	const stand = spots[0]
 	const from = { x: 1.2, y: 0.2, z: 1.9, vx: 0, vz: 0 }
 	const ball = settleBall(from, stand, around)
+	const side = spotSide(stand)
+	const doting = { plan: planSpot({ stand, yaw: stand.yaw, pose: admiring, side, fresh: false }) }
 	const plan = planErrand({
 		kind: 'fetch',
 		stand,
 		yaw: stand.yaw,
-		pose: poseAt(planVisit(0), landed, null),
+		pose: spotted
+			? spotPose(doting.plan, landed, showing(stand, you, side, null))
+			: poseAt(planVisit(0), landed, null),
+		lost: spotted ? side : 0,
 		ball,
 		spot: you,
 		pool: around,
@@ -494,6 +525,8 @@ export const studioFling = (() => {
 	const his = planLob(ballInBill(plan, plan.release, bobbing(plan.release)), chest, aloft)
 	const back = landed + plan.end
 	return {
+		plan,
+		landed,
 		end: back + 3,
 		markers: [
 			{ t: landed, kind: 'pin' },
@@ -505,7 +538,9 @@ export const studioFling = (() => {
 		draw(bird, t) {
 			const age = t - landed
 			const rings = age < 0 ? null : { ...ball, age, until: plan.pick }
-			if (age < 0) bird.draw(t, you)
+			if (spotted) bird.wear({ side, washed: age < 0 ? null : age })
+			if (age < 0 && spotted) bird.run({ ...doting, age: t }, t, you)
+			else if (age < 0) bird.draw(t, you)
 			else if (age < plan.end) bird.run({ plan, age }, t, you, rings)
 			else {
 				bird.draw(landed, you)
@@ -518,6 +553,38 @@ export const studioFling = (() => {
 			if (age < plan.pick) return bobbing(age)
 			if (age < plan.release) return ballInBill(plan, age, bobbing(age))
 			return lobAt(his, age - plan.release)
+		},
+	}
+}
+export const studioFling = flingClip(false)
+export const studioSpotLost = flingClip(true)
+
+// And what comes of it if that ball was inked. You walk round him once he has found it, and back.
+export const studioSpot = (() => {
+	const { plan: fling, landed, draw } = studioFling
+	const opening = landed + fling.pick - 1
+	const picked = 1
+	const found = landed + fling.end - opening
+	const { stand } = fling
+	const side = spotSide(stand)
+	const pose = errandPose(fling, fling.end, 0)
+	const plan = planSpot({ stand, yaw: stand.yaw, pose, side, fresh: true })
+	const walk = found + FOUND + 2
+	const round = 10
+	return {
+		end: walk + round,
+		markers: [
+			{ t: picked, kind: 'catch' },
+			{ t: found + 0.6, kind: 'pin' },
+			{ t: found + FOUND, kind: 'arrive' },
+		],
+		draw(bird, t) {
+			bird.wear(t < picked ? null : { side, washed: null })
+			if (t < found) return draw(bird, t + opening)
+			const a = 0.08 - 1.7 * bump((t - walk) / round)
+			const you = { x: 6 * sin(a), z: 6 * cos(a), near: true }
+			bird.run({ plan, age: t - found }, t, you)
+			return null
 		},
 	}
 })()
@@ -600,7 +667,7 @@ function slap(at, player) {
 	noise({ spatial, from: 2100, to: 480, dur: 0.13, gain: 0.24, q: 1.4, attack: 0.003 })
 }
 
-export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
+export function vainHeron(scene, home, _, { pool, floor: footing, inkBall }, signal) {
 	const bird = heronAtWater(pool)
 	const { root } = bird
 	root.position.copy(home)
@@ -623,6 +690,7 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 	let since = Infinity // seconds since the last errand
 	let exit = null
 	let affair = null // the throw that has already driven him out once
+	let beauty = null // the ink on his bill: which side, whether he has `found` it, seconds since it was `washed`
 	let bothered = false // by a ball in his pool
 	const cue = bridgeCue()
 	const missed = absence(missing)
@@ -670,7 +738,8 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 		const y = footing(player.x, player.y + 0.01, player.z)
 		const spot = relative({ ...player, y: Number.isFinite(y) ? y : player.y })
 		const thrown = throwOf(ball)
-		wet = { thrown, from, at: near ? at : { x: from.x, z: from.z }, near, spot, age: 0 }
+		const inked = !!inkBall?.wet()
+		wet = { thrown, from, at: near ? at : { x: from.x, z: from.z }, near, spot, inked, age: 0 }
 		rings = { ...wet.at, age: 0, until: near ? Infinity : 1 }
 		if (!near) snubbed = thrown
 	}
@@ -695,6 +764,10 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 		const { place, stand, pose } = bird.now()
 		const found = { kind, stand, yaw: place.yaw, pose, ball: wet?.at, pool: around }
 		errand = { plan: null, age: 0, wet: kind === 'stare' ? null : wet }
+		if (kind !== 'stare' && beauty && beauty.washed === null && !wet.inked) {
+			if (beauty.found) found.lost = beauty.side
+			beauty.washed = 0
+		}
 		if (kind !== 'fetch') {
 			errand.plan = planErrand(found)
 			return
@@ -757,6 +830,7 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 		if (errand?.wet !== wet || errand.age < errand.plan.pick) return put(ball, bobbing)
 		const { plan, flight } = errand
 		calm()
+		if (wet.inked && beauty?.washed !== null) wearInk({ side: spotSide(plan.stand), washed: null })
 		if (errand.age < plan.release) return put(ball, ballInBill(plan, errand.age, bobbing))
 		const { vx, vy, vz } = flight
 		// Yours to catch on its way down, like Tinaja's.
@@ -771,6 +845,29 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 		})
 		flung = throwOf(ball)
 		wet = null
+	}
+
+	function wearInk(ink) {
+		beauty = ink
+		bird.wear(ink)
+	}
+
+	// Whenever nothing else wants him. He has it by heart after the first time.
+	function dote(dt) {
+		if (!beauty) return
+		if (beauty.washed !== null) {
+			beauty.washed += dt
+			if (beauty.washed > 3) wearInk(null)
+			return
+		}
+		if (errand?.plan.kind === 'spot') {
+			beauty.found ||= errand.age > FOUND
+			return
+		}
+		if (errand || !bird.now().free) return
+		const { place, stand, pose } = bird.now()
+		const { side, found } = beauty
+		errand = { plan: planSpot({ stand, yaw: place.yaw, pose, side, fresh: !found }), age: 0 }
 	}
 
 	// You are close, there is no stone between you, and you are looking at where his head will come up.
@@ -830,7 +927,9 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 			} else if (errand.seen === null && sure(errand.age, beheld(inView))) errand.seen = errand.age
 			return
 		}
-		if (!missed.due || taken || errand || since < 6 || !bird.now().free) return
+		// He puts by his own reflection for you, but not before he has found the spot in it.
+		const busy = errand && !(errand.plan.kind === 'spot' && beauty?.found)
+		if (!missed.due || taken || busy || since < 6 || !bird.now().free) return
 		if (distance > missing.near || !beheld(inView)) return
 		missed.greeted()
 		const { place, stand, pose } = bird.now()
@@ -840,6 +939,7 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 			pose,
 			pool: around,
 			gaze: towards(place, onlooker),
+			best: beauty && (() => showing(place, onlooker, beauty.side, null)),
 		})
 		errand = { plan, age: 0, wet: null, seen: null }
 	}
@@ -876,6 +976,8 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 				minded(sim)
 				preen(dt, sim, inView, challenged)
 			}
+			// He will leave the spot for a ball, or to look at you for taking one.
+			if (errand?.plan.kind === 'spot' && (wet || slighted)) errand = null
 			const eager = !errand && (wet || slighted)
 			// Called away in the middle of a step, he finishes it, but he hurries.
 			const rushed = hurrying || (eager && !bird.now().free)
@@ -894,6 +996,7 @@ export function vainHeron(scene, home, _, { pool, floor: footing }, signal) {
 				slighted = false
 				if (kind === 'snub') wet = null
 			}
+			dote(dt)
 			if (errand?.plan.kind === 'preen') {
 				if (preenOver(errand.age, errand.seen)) {
 					errand = null

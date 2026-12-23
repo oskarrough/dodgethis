@@ -12,6 +12,7 @@ import {
 	tucked,
 } from './vain-heron-poses.js'
 import { wrap } from './motion.js'
+import { bereftPose } from './vain-heron-spot.js'
 
 // What the vain Heron does about a ball in his pool. He looks at it, and at you, then takes it up by
 // the end of his bill, holds it well away from himself, and flings it back at the spot where you
@@ -127,11 +128,13 @@ function facing(stand, spot, pool) {
 
 // `kind` is 'fetch', 'snub' for a ball too far off, or 'stare' when there is no ball any more.
 // `stand` is where he stands and the way he faces there by habit; `yaw` and `pose` are how the errand
-// finds him.
-export function planErrand({ kind, stand, yaw, pose, ball, spot, pool }) {
+// finds him. `lost` is the side of his bill the ball has just washed the ink from, if there was any and
+// he was fond of it (vain-heron-spot.js).
+export function planErrand({ kind, stand, yaw, pose, ball, spot, pool, lost = 0 }) {
 	const notice = kind === 'stare' ? 0 : 1.3
 	const away = notice + (kind === 'fetch' ? 1.35 : 1.8)
-	const plan = { kind, stand, pose, pride: pose.affront?.pride ?? 0, ball, notice, away, yaw }
+	const pride = pose.affront?.pride ?? 0
+	const plan = { kind, stand, pose, pride, ball, notice, away, yaw, lost }
 	if (kind !== 'fetch') {
 		const home = away + turning(stand.yaw - yaw)
 		const turns = [{ from: yaw, to: stand.yaw, start: away, end: home }]
@@ -198,8 +201,12 @@ export function errandPose(plan, age, gaze) {
 	const then = (next, start, stop) => {
 		if (age > start) pose = blend(pose, next, ease(age, start, stop))
 	}
-	if (kind !== 'stare') then(glare(errandPlace(plan, age), plan.ball), 0, 0.5)
-	then({ ...upright, turn: gaze, cock: 0.2 }, notice, notice + 0.45)
+	let { pride } = plan
+	if (plan.lost) ({ pose, pride } = bereftPose(plan, age, gaze))
+	else {
+		if (kind !== 'stare') then(glare(errandPlace(plan, age), plan.ball), 0, 0.5)
+		then({ ...upright, turn: gaze, cock: 0.2 }, notice, notice + 0.45)
+	}
 	if (kind === 'fetch') {
 		const { poise, pick, lift, show, hold, wind, whip, calm } = plan
 		then(tucked, away, away + 0.45)
@@ -221,7 +228,8 @@ export function errandPose(plan, age, gaze) {
 	// Caught in the middle of a step, he puts the foot down first.
 	const { stride } = plan.pose
 	if (stride && age < 0.45) pose = { ...pose, stride: lerp(stride, 2 * PI, ease(age, 0, 0.45)) }
-	return offended(pose, lerp(plan.pride, bristling, ease(age, notice, notice + 0.5)))
+	const up = plan.lost ? away : notice
+	return offended(pose, lerp(pride, bristling, ease(age, up, up + 0.5)))
 }
 
 // The ball from the moment he has it until he lets go.

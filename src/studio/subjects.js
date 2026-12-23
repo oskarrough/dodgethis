@@ -27,6 +27,8 @@ import {
 	studioExit,
 	studioFling,
 	studioPreen,
+	studioSpot,
+	studioSpotLost,
 	studioVisits,
 } from '../modes/campaign/creatures/vain-heron.js'
 import { createBarquero } from '../modes/campaign/creatures/barquero.js'
@@ -571,7 +573,9 @@ function heronBasin() {
 		root,
 		draw(t, action) {
 			time.value = t
-			const at = action === 'fling' ? studioFling.draw(bird, t) : null
+			bird.wear(null)
+			const flings = { fling: studioFling, spot: studioSpot, lost: studioSpotLost }
+			const at = flings[action]?.draw(bird, t)
 			if (action === 'admire') bird.draw(t, studioVisits.onlooker(t))
 			if (action === 'leave') studioExit.draw(bird, t)
 			if (action === 'preen') studioPreen.draw(bird, t)
@@ -612,6 +616,8 @@ function heron() {
 			clip('fling', 'Fling', studioFling.end, studioFling.markers),
 			clip('leave', 'Leave', studioExit.end, studioExit.markers),
 			clip('preen', 'Preen', studioPreen.end, studioPreen.markers),
+			clip('spot', 'Beauty spot', studioSpot.end, studioSpot.markers),
+			clip('lost', 'Beauty spot lost', studioSpotLost.end, studioSpotLost.markers),
 		],
 		build(holder) {
 			const figure = heronFigure(0)
@@ -620,7 +626,7 @@ function heron() {
 			let basin
 			return {
 				draw(t, action) {
-					const wading = ['admire', 'fling', 'leave', 'preen'].includes(action)
+					const wading = ['admire', 'fling', 'leave', 'preen', 'spot', 'lost'].includes(action)
 					figure.root.visible = !wading
 					if (wading) {
 						basin ??= heronBasin()

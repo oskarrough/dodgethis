@@ -344,7 +344,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		trial || fromStudio || ['editor', 'start', 'at', 'voyage'].some((key) => params.has(key))
 	// ?voyage puts you aboard at Water with the ferry ready to sail home, and ?voyage=2.55 holds the crossing
 	// at that second. &look=0,1.1 is the yaw and pitch you face with.
-	// &friends=5,6,10 are the levels you have won, in order, in any preview. Nothing of it is saved.
+	// &friends=5,6,10 are the levels you have won, in order, in any preview, and &inked dips the ball in your hand.
+	// Nothing of it is saved.
 	const aboard = params.has('voyage')
 	const held = Number(params.get('voyage')) || 0
 	const memory = preview ? null : worldMemory()
@@ -1847,6 +1848,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const puffers = restingPuffers(starts, architecture, lineClear)
 	const homecoming = homecomings(walk, starts, cleared, run.signal, {
 		pool: view.basin,
+		inkBall: view.inkBall,
 		kiln: crackedKiln,
 		stonework: architecture.stonework,
 		lineClear,
@@ -1874,6 +1876,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const friend = starts.find(({ island }) => island.level === level)
 			if (friend) cleared.add(friend.island.name)
 		}
+	if (preview && params.has('inked')) view.inkBall?.soak()
 	const [ahead, above] = (params.get('look') ?? '-1.57,0.15').split(',').map(Number)
 	settle(aboard ? { ...waterBerth, yaw: ahead, pitch: above } : (memory?.at ?? spawn))
 	if (held && ferry.depart(sim.player)) ferry.step(held, sim.player)
