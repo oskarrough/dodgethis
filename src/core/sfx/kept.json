@@ -158,5 +158,65 @@
 	"lobby.seatDenied": {
 		"kept": "lobby.seat-denied--open-close-menu-close-2.ogg",
 		"gain": 0.5
+	},
+	"heron.hit": {
+		"shuffle": [
+			{
+				"kept": "heron.hit--a-football-thumps-hard-into-a-big-down-p-002.ogg",
+				"gain": 1.05
+			},
+			{
+				"kept": "heron.hit--a-heavy-leather-ball-thumps-into-the-che-003.ogg",
+				"gain": 1.05
+			},
+			{
+				"kept": "heron.hit--a-heavy-leather-ball-thumps-into-the-che-004.ogg",
+				"gain": 1.05
+			}
+		]
+	},
+	"heron.feathers": {
+		"shuffle": [
+			{
+				"kept": "heron.feathers--loud-soft-punch-into-a-thick-feather-pil-001.ogg",
+				"gain": 0.9
+			},
+			{
+				"kept": "heron.feathers--loud-soft-punch-into-a-thick-feather-pil-002.ogg",
+				"gain": 0.9
+			}
+		]
+	},
+	"heron.squawk": {
+		"shuffle": [
+			{
+				"kept": "heron.squawk--a-grey-heron-barks-one-short-hoarse-indi-001.ogg",
+				"gain": 0.42
+			},
+			{
+				"kept": "heron.squawk--a-grey-heron-barks-one-short-hoarse-indi-002.ogg",
+				"gain": 0.42
+			},
+			{
+				"kept": "heron.squawk--a-grey-heron-barks-one-short-hoarse-indi-004.ogg",
+				"gain": 0.42
+			}
+		]
+	},
+	"snapper.hit": {
+		"shuffle": [
+			{
+				"kept": "snapper.hit--a-football-kicked-hard-into-a-big-rubber-001.ogg",
+				"gain": 1
+			},
+			{
+				"kept": "snapper.hit--a-football-kicked-hard-into-a-big-rubber-002.ogg",
+				"gain": 1
+			},
+			{
+				"kept": "snapper.hit--a-leather-ball-smacks-a-fat-fleshy-plant-003.ogg",
+				"gain": 1
+			}
+		]
 	}
 }

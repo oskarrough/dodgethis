@@ -12,7 +12,35 @@ export const sound = (source, about, play, bus = 'world') => ({ source, about, p
 // One line per sound. Its id is `<what makes it>.<what happens>`, never a mode's name:
 // 'heron.hit': sound('Heron', 'A ball thumps into a Heron', (a, point, gain) => a.sfx.thud(point, 9, 3 * gain)),
 /** @type {Record<string, Sound>} */
-export const sounds = {}
+export const sounds = {
+	'heron.hit': sound('Heron', 'A ball thumps into a Heron', (a, point, gain, how) => {
+		a.blip({ ...how, freq: 150, slideTo: 52, dur: 0.13, gain: 0.5 * gain })
+		a.noise({ ...how, from: 620, to: 180, dur: 0.1, gain: 0.25 * gain, q: 0.5 })
+	}),
+	'heron.feathers': sound(
+		'Heron',
+		'The feathers it knocks out of him: faint on a body blow, full on a precise one',
+		(a, point, gain, how) =>
+			a.noise({ ...how, from: 950, to: 260, dur: 0.12, gain: 0.3 * gain, q: 0.5 }),
+	),
+	'heron.squawk': sound(
+		'Heron',
+		'What the Heron has to say about it, a moment after the blow',
+		(a, point, gain, how) =>
+			a.blip({
+				...how,
+				type: 'sawtooth',
+				freq: 345,
+				slideTo: 190,
+				dur: 0.16,
+				gain: 0.2 * gain,
+			}),
+	),
+	'snapper.hit': sound('Snapper', 'A ball smacks a Snapper', (a, point, gain, how) => {
+		a.blip({ ...how, freq: 190, slideTo: 60, dur: 0.09, gain: 0.45 * gain })
+		a.noise({ ...how, from: 1700, to: 420, dur: 0.08, gain: 0.2 * gain, q: 0.5 })
+	}),
+}
 
 // `how` takes playSample's options: spatial, gain, rate, rateJitter, delay. Plays on the caller's bus (`onBus`).
 /** @param {{ spatial?: { pan: number, gain: number }, gain?: number, rate?: number, rateJitter?: number, delay?: number }} [how] */

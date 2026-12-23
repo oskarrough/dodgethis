@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { blip, noise, onBus, playSample, sfx } from '../../core/audio.js'
 import { catchForce } from './catch-force.js'
+import { playSound } from './sound-uses.js'
 import T from './tune.js'
 
 // The court's sounds come from the shipped library: the twins' own breaking glaze for a shattered jar,
@@ -83,7 +84,7 @@ function clayPot(fact, listener) {
 }
 
 // Air through a small mouth: a rising gulp, a wet burst and a hollow skin under tension.
-function puffer(kind, spatial, pitch) {
+function puffer(kind, spatial, pitch, precise) {
 	if (kind === 'arrive') {
 		blip({ spatial, freq: 330 * pitch, slideTo: 890 * pitch, dur: 0.13, gain: 0.15 })
 		blip({ spatial, delay: 0.075, freq: 535 * pitch, slideTo: 1210 * pitch, dur: 0.14, gain: 0.11 })
@@ -105,6 +106,19 @@ function puffer(kind, spatial, pitch) {
 		blip({ spatial, freq: 570 * pitch, slideTo: 105 * pitch, dur: 0.105, gain: 0.22 })
 		blip({ spatial, delay: 0.022, freq: 245 * pitch, slideTo: 510 * pitch, dur: 0.16, gain: 0.16 })
 		if (kind !== 'shatter') return
+		if (precise) {
+			// Caught full in the lips: a tight rubber squeal over a deeper pop.
+			blip({ spatial, freq: 165 * pitch, slideTo: 52 * pitch, dur: 0.2, gain: 0.3 })
+			blip({
+				spatial,
+				type: 'triangle',
+				delay: 0.03,
+				freq: 610 * pitch,
+				slideTo: 1720 * pitch,
+				dur: 0.13,
+				gain: 0.17,
+			})
+		}
 		// The lip flaps more slowly as the last of the air escapes.
 		for (let i = 0; i < 6; i++) {
 			const freq = (460 - 59 * i) * pitch
@@ -122,7 +136,7 @@ function puffer(kind, spatial, pitch) {
 }
 
 // Take a fresh bearing at the spit: the player may have turned since the jar drew breath.
-function creatureCue(kind, listener, source) {
+function creatureCue(kind, listener, source, precise = false) {
 	let spatial
 	let pitch = 1
 	if (listener && source) {
@@ -158,7 +172,7 @@ function creatureCue(kind, listener, source) {
 		playSample(CATCH, { spatial, gain: 0.74, rate: 1.65 * pitch })
 		return playSample(POP, { spatial, gain: 0.57, rate: 1.85 * pitch })
 	}
-	if (source?.creature === 'puffer') return puffer(kind, spatial, pitch)
+	if (source?.creature === 'puffer') return puffer(kind, spatial, pitch, precise)
 	if (kind === 'arrive') {
 		// The rim ticks first, then the hollow belly rings as the foot meets the floor.
 		playSample(ARRIVE, { spatial, gain: 0.52, rate: 1.86 * pitch })
@@ -235,15 +249,31 @@ function potStruck(fact) {
 	})
 }
 
-function staggered(source) {
-	// Feathers over a full crop, and no bright note: this one is still standing.
-	sfx.thud(null, 6, 1.3)
-	noise({ from: 950, to: 260, dur: 0.12, gain: 0.2, q: 0.5 })
-	if (source?.creature === 'heron') {
-		// Then what she has to say about it.
-		blip({ type: 'sawtooth', delay: 0.13, freq: 345, slideTo: 225, dur: 0.1, gain: 0.09 })
-		blip({ type: 'sawtooth', delay: 0.25, freq: 310, slideTo: 150, dur: 0.16, gain: 0.1 })
-	}
+// Living bodies: no glaze and no bell in any of it. The first blow lands full and the creature
+// stands; the one that drops it is lower and heavier; a precise one has a deep punch under it.
+function bodyHit(fact, listener, source) {
+	const { precision, staggered } = fact
+	const spatial = { pan: 0.6 * (heard(fact, listener)?.pan ?? 0), gain: 1 }
+	const weight = precision ? 1.06 : staggered ? 1 : 0.86
+	if (precision) blip({ spatial, freq: 150, slideTo: 46, dur: 0.24, gain: 0.34 })
+	if (source?.creature !== 'heron')
+		return playSound('snapper.hit', { spatial, rate: weight, rateJitter: 0.05 })
+	playSound('heron.hit', { spatial, rate: weight, rateJitter: 0.05 })
+	playSound('heron.feathers', {
+		spatial,
+		gain: precision ? 1 : 0.45,
+		rate: weight,
+		rateJitter: 0.08,
+	})
+	// Then what he has to say about it: affront while he stands, a sinking croak as he drops,
+	// and a yelp when it caught him in the head.
+	playSound('heron.squawk', {
+		spatial,
+		delay: precision ? 0.07 : 0.12,
+		gain: precision ? 1.15 : staggered ? 0.85 : 1,
+		rate: precision ? 1.24 : staggered ? 1.04 : 0.8,
+		rateJitter: 0.05,
+	})
 }
 
 export function createSounds() {
@@ -301,14 +331,13 @@ export function createSounds() {
 							dur: 0.12,
 							gain: 0.07 * soft,
 						})
-				} else if (kind === 'pop') {
-					blip({
-						freq: reverse ? 140 : 820,
-						slideTo: reverse ? 820 : 140,
-						dur: 0.075,
-						gain: 0.14 * soft,
-					})
+				} else if (kind === 'pop' && fact.incoming !== undefined) {
 					playSample(POP, { gain: 0.26 * soft, rate: 1.45 * rate })
+				} else if (kind === 'pop') {
+					playSound(fact.creature === 'heron' ? 'heron.hit' : 'snapper.hit', {
+						gain: 0.4 * soft,
+						rate: (reverse ? 0.85 : 1) * rate,
+					})
 				} else if (kind === 'catch') {
 					playSample(CATCH, { gain: 0.36 * soft, rate: (reverse ? 0.88 : 1.04) * rate })
 				} else if (kind === 'throw') {
@@ -377,23 +406,24 @@ export function createSounds() {
 				return onBus('world', () => creatureCue(kind, listener, source))
 			if (kind === 'coil') return creatureCue('windup', listener, source)
 			if (kind === 'pin') return sfx.thud(null, 8, 0.8)
-			if (kind === 'shatter' && fact.precision) {
-				// A precision shot rings out above both clay and scales.
+			if (kind === 'shatter' && fact.precision && source?.creature !== 'puffer') {
+				// A precision shot rings out above the clay.
 				playSample(POP, { gain: 0.95, rate: 1.55 })
 				blip({ freq: 1340, slideTo: 1290, dur: 0.31, gain: 0.17 })
 				blip({ freq: 2760, slideTo: 2680, dur: 0.16, gain: 0.085 })
 			}
 			const fishHit = source?.creature === 'puffer' && (kind === 'crack' || kind === 'shatter')
 			if (fishHit || kind === 'arrive' || kind === 'windup' || kind === 'spit') {
-				onBus('world', () => creatureCue(kind, listener, source))
+				onBus('world', () => creatureCue(kind, listener, source, fact.precision))
 			} else if (kind === 'crack') {
 				potStruck(fact)
 			} else if (kind === 'shatter') {
 				playSample(BREAK[0], { gain: 1.1, rateJitter: 0.08 })
 				playSample(BREAK[1 + (n++ % 2)], { gain: 0.8, rate: 0.8, rateJitter: 0.1 })
-			} else if (kind === 'pop' && fact.staggered) {
-				staggered(source)
 			} else if (kind === 'pop') {
+				if (fact.incoming === undefined)
+					return onBus('world', () => bodyHit(fact, listener, source))
+				// Two balls meeting in the air: glaze on glaze.
 				blip({ freq: 820, slideTo: 120, dur: 0.085, gain: 0.3 })
 				playSample(POP, { gain: 0.65, rate: 1.6 })
 			} else if (kind === 'catch') {
