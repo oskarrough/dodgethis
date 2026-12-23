@@ -1,35 +1,46 @@
 import * as THREE from 'three'
 import { onBus, worldLoop } from '../../core/audio.js'
 import { FORWARD_LAYER } from '../../core/stylepass.js'
-import { seaBelow } from './courts/skyline.js'
+import { SEA_BED, seaBelow } from './courts/skyline.js'
 import { playSound } from './sound-uses.js'
 import T from './tune.js'
 
 // Walk off the World and you drop past the undersides of the islands into the clouds, where the
-// wind catches you. Look about and you swoop; the wind carries you home when it is done with you.
+// wind catches you, and you fly. Speed is what you have: look down and you dive and gather it, look
+// up and you spend it on height, and low along the clouds they tear into spray and give you more.
+// Jump, and the wind throws you home, the higher the faster you were going.
 // Only the lens falls. The player already stands on the ground the wind will bring you to, so
 // nothing in the flight can be reached, set off or lost.
 //
 // Every time is in seconds, every length in metres.
 export const SWOOP = {
 	drop: 2.8, // from the edge until the wind catches you
-	idle: 2.5, // glide this long without steering and it takes you home
-	flight: 8, // the longest it lets you fly
-	jumpAfter: 1, // a jump pressed sooner than this was meant for the edge, not for the wind
+	idle: 6, // this long without steering and it takes you home; a key held still counts half
+	deaf: 0.5, // a jump this soon after the catch was meant for the fall
 	fallSpeed: 15,
 	catchTime: 0.9, // the bend from falling to flying
-	slowest: 9,
+	caught: 19, // how fast you come out of it
+	slowest: 7,
 	cruise: 14,
-	fastest: 30,
-	dive: 13, // speed won each second in a steep dive, and spent in a steep climb
-	bank: 1.3, // how fast the sideways keys turn you, in radians a second
-	tuck: 0.9, // how fast the forward and back keys tip you
+	fastest: 42,
+	weight: 18, // what a dive gives you and a climb costs, in metres a second each second
+	drag: 0.1, // how soon you lose what you have above a cruise
+	recover: 0.7, // and win back what you lack
+	stall: 11, // slower than this your nose sinks
+	bank: 2.1, // how fast the sideways keys turn you, in radians a second
+	tuck: 1.7, // how fast the forward and back keys tip you
 	ceiling: -23.5, // below the lowest stone (-21.1), so there is nothing to hit
-	depth: -62,
+	skim: 5, // this near the clouds they start to carry you
+	lift: 11, // speed won each second right down on them
 	turnBack: 1.6, // how hard the catch swings you round to see the islands from beneath
 	level: 0.2, // and how far up it tips your gaze
-	range: 48, // past this the wind leans you back round
+	range: 66, // past this the wind leans you back round
 	homeSpeed: 24,
+	throwSpeed: 58,
+	slowThrow: 18, // up to this speed it only carries you home
+	fastThrow: 38, // and from this it throws you as high as it can
+	lookout: 58, // how high that is
+	hint: 6, // how often the wind shows you which way it would take you
 }
 
 const { clamp, damp, lerp, smoothstep } = THREE.MathUtils
@@ -65,17 +76,19 @@ function cloudShreds(scene, signal) {
 			varying vec2 vAt;
 			varying float vSeed;
 			varying float vFade;
+			varying float vAbove;
 			void main() {
 				vec3 centre = uEye + (fract(seed.xyz - uEye / ${BOX}.0) - 0.5) * ${BOX}.0;
 				float size = mix(0.7, 2.6, seed.w * seed.w);
 				vec4 eye = viewMatrix * vec4(centre, 1.0);
 				float away = length(eye.xyz);
 				vFade = smoothstep(1.5, 5.0, away) * (1.0 - smoothstep(13.0, 21.0, away))
-					* (1.0 - smoothstep(-13.0, -5.0, centre.y))
-					* smoothstep(uSea + 2.5, uSea + 5.0, centre.y); // the sea would cut them flat
+					* (1.0 - smoothstep(-13.0, -5.0, centre.y));
 				vAt = position.xy;
 				vSeed = seed.w * 40.0;
 				eye.xy += position.xy * vec2(size * 1.9, size);
+				// They sink into the sea softly; it would cut them flat.
+				vAbove = centre.y + position.x * size * 1.9 * viewMatrix[1][0] + position.y * size * viewMatrix[1][1] - uSea;
 				gl_Position = projectionMatrix * eye;
 			}`,
 		fragmentShader: /* glsl */ `
@@ -83,13 +96,14 @@ function cloudShreds(scene, signal) {
 			varying vec2 vAt;
 			varying float vSeed;
 			varying float vFade;
+			varying float vAbove;
 			float puff(vec2 at, float r) { return 1.0 - smoothstep(r * 0.55, r, length((vAt - at) * vec2(1.5, 1.0))); }
 			void main() {
 				float lean = sin(vSeed) * 0.25;
 				float body = max(puff(vec2(lean, 0.12), 0.75),
 					max(puff(vec2(-0.42, -0.2 + lean * 0.3), 0.55), puff(vec2(0.42, -0.24 - lean * 0.3), 0.5)));
 				vec3 tone = mix(vec3(0.70, 0.72, 0.84), vec3(1.0, 0.95, 0.88), smoothstep(-0.45, 0.45, vAt.y));
-				gl_FragColor = vec4(tone, body * vFade * uShow * 0.62);
+				gl_FragColor = vec4(tone, body * vFade * uShow * 0.62 * smoothstep(0.0, 1.6, vAbove));
 				#include <colorspace_fragment>
 			}`,
 	})
@@ -108,6 +122,86 @@ function cloudShreds(scene, signal) {
 	}
 }
 
+// Cloud torn loose: spray off the sea where you skim it, and wisps the wind draws upwards.
+// Each stays where it was thrown and goes its own way, so in a turn you see the furrow you cut.
+function tornCloud(scene, signal) {
+	const COUNT = 220
+	const geometry = new THREE.InstancedBufferGeometry()
+	geometry.setAttribute(
+		'position',
+		new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3),
+	)
+	geometry.setIndex([0, 1, 2, 0, 2, 3])
+	const from = new THREE.InstancedBufferAttribute(new Float32Array(COUNT * 4).fill(-99), 4)
+	const going = new THREE.InstancedBufferAttribute(new Float32Array(COUNT * 4), 4)
+	const shape = new THREE.InstancedBufferAttribute(new Float32Array(COUNT * 3), 3)
+	const all = { from, going, shape }
+	for (const name in all) geometry.setAttribute(name, all[name].setUsage(THREE.DynamicDrawUsage))
+	geometry.instanceCount = COUNT
+	const material = new THREE.ShaderMaterial({
+		transparent: true,
+		depthWrite: false,
+		uniforms: { uNow: { value: 0 }, uSea: { value: 0 } },
+		vertexShader: /* glsl */ `
+			attribute vec4 from; // where, and when
+			attribute vec4 going; // how fast, and how heavy
+			attribute vec3 shape; // width, height, life
+			uniform float uNow, uSea;
+			varying vec2 vAt;
+			varying float vFade, vAbove;
+			void main() {
+				float age = uNow - from.w, k = age / max(shape.z, 0.01);
+				vec3 centre = from.xyz + going.xyz * age;
+				centre.y -= 0.5 * going.w * age * age;
+				vec4 eye = viewMatrix * vec4(centre, 1.0);
+				vec2 off = position.xy * shape.xy * (0.6 + 0.9 * k);
+				eye.xy += off;
+				vAt = position.xy;
+				vAbove = centre.y + off.x * viewMatrix[1][0] + off.y * viewMatrix[1][1] - uSea;
+				vFade = step(0.0, age) * step(k, 1.0) * smoothstep(0.0, 0.12, k) * (1.0 - k)
+					* smoothstep(0.6, 2.5, -eye.z);
+				gl_Position = vFade > 0.0 ? projectionMatrix * eye : vec4(2.0, 2.0, 2.0, 1.0);
+			}`,
+		fragmentShader: /* glsl */ `
+			varying vec2 vAt;
+			varying float vFade, vAbove;
+			void main() {
+				float body = 1.0 - smoothstep(0.25, 1.0, length(vAt));
+				vec3 tone = mix(vec3(0.80, 0.80, 0.90), vec3(1.0, 0.97, 0.91), smoothstep(-0.5, 0.4, vAt.y));
+				gl_FragColor = vec4(tone, body * vFade * 0.85 * smoothstep(-0.2, 0.7, vAbove));
+				#include <colorspace_fragment>
+			}`,
+	})
+	const mesh = new THREE.Mesh(geometry, material)
+	mesh.frustumCulled = false
+	mesh.visible = false
+	mesh.layers.set(FORWARD_LAYER)
+	scene.add(mesh)
+	signal.addEventListener('abort', () => (geometry.dispose(), material.dispose()), { once: true })
+	let next = 0
+	let now = 0
+	return {
+		tear(x, y, z, vx, vy, vz, { weight = 0, wide = 1, tall = 1, life = 1 }) {
+			from.setXYZW(next, x, y, z, now)
+			going.setXYZW(next, vx, vy, vz, weight)
+			shape.setXYZ(next, wide, tall, life)
+			next = (next + 1) % COUNT
+			for (const name in all) all[name].needsUpdate = true
+		},
+		step(dt, sea) {
+			now += dt
+			mesh.visible = true
+			material.uniforms.uNow.value = now
+			material.uniforms.uSea.value = sea
+		},
+		clear() {
+			mesh.visible = false
+			for (let i = 0; i < COUNT; i++) from.setW(i, -99)
+			from.needsUpdate = true
+		},
+	}
+}
+
 // Make this before anything that moves joins the stonework: what is there now is the still ground.
 export function cloudSwoop(scene, architecture, fallY, signal) {
 	const still = [...architecture.stonework]
@@ -117,6 +211,7 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 		middle.z += o.z / still.length
 	}
 	const shreds = cloudShreds(scene, signal)
+	const torn = tornCloud(scene, signal)
 	const wind = worldLoop('/sfx/kept/you.wind--rushing-loop-003.ogg', signal)
 	const play = (id, how) => onBus('world', () => playSound(id, how))
 
@@ -126,15 +221,22 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 	const step = new THREE.Vector3()
 	let phase = null // 'drop' | 'fly' | 'home'
 	let age = 0
-	let flown = 0
 	let speed = 0
 	let roll = 0
 	let tip = 0
 	let fov = 74
 	let steered = false
+	let quiet = 0 // since you last steered
+	let turn = 0 // how hard the keys bank you now
+	let nod = 0 // and tip you
+	let skimming = 0
+	let rising = 0
+	let spray = 0
+	let hint = 0
 	let heldAtCatch = null
 	let edge = null // where you went over
 	let column = null // the open air you drop down and are carried up
+	let roof = Infinity // the first stone above it
 	let haven = null // broad, still ground you last stood on
 	let landing = null
 	let path = null
@@ -244,38 +346,130 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 		return { x: p.x, z: p.z }
 	}
 
-	function goHome(yaw, pitch, soon) {
+	// Bend into the open column, ride it up past the edge, then come down on the ground. With speed to
+	// spare it throws you on up the column, and you see the whole World before you sink back.
+	function goHome(yaw, pitch) {
 		phase = 'home'
 		age = 0
-		// Bend into the open column, ride it up past the edge, then come down on the ground.
-		const top = Math.max(edge.y, landing.y) + T.eye + 2
+		const over = Math.max(edge.y, landing.y) + T.eye + 2
+		const flung = smoothstep(speed, SWOOP.slowThrow, SWOOP.fastThrow)
+		const apex = Math.min(lerp(over, Math.max(SWOOP.lookout, over + 20), flung), roof - 3)
+		const high = apex > over + 8
+		const top = high ? over + 1.5 : over
 		const low = clamp(eye.y, SWOOP.ceiling - 6, Math.max(SWOOP.ceiling, eye.y))
 		const away = Math.hypot(eye.x - column.x, eye.z - column.z)
-		const pace = SWOOP.homeSpeed * (soon ? 1.3 : 1)
+		const pace = high ? lerp(SWOOP.homeSpeed, SWOOP.throwSpeed, flung) : SWOOP.homeSpeed
 		const legs = []
 		const at = eye.clone()
-		const going = velocity.clone()
+		// As fast as you truly move: under the islands the thick air has already stopped your climb, and
+		// a bend begun any quicker would carry you up into the stone.
+		const going = velocity.clone().setY(rising)
 		const leg = (to, leaving, time) => {
 			legs.push({ from: at.clone(), out: going.clone(), to, leaving, time })
 			at.copy(to)
 			going.copy(leaving)
 		}
-		const rise = new THREE.Vector3(0, pace, 0)
-		if (away > 0.5 || velocity.y < 0)
-			leg(
-				new THREE.Vector3(column.x, low, column.z),
-				rise.clone(),
-				clamp((away + 6) / pace, 0.8, 2.4),
-			)
+		// Always bend first, even from inside the column: only straight up is there no stone.
 		leg(
-			new THREE.Vector3(column.x, top, column.z),
-			new THREE.Vector3((landing.x - column.x) * 0.4, 4, (landing.z - column.z) * 0.4),
-			Math.max(0.5, ((top - at.y) / pace) * 1.15),
+			new THREE.Vector3(column.x, low, column.z),
+			new THREE.Vector3(0, pace, 0),
+			clamp((away + 6) / Math.max(pace, speed), 0.8, 2.4),
 		)
+		const onward = (vy) =>
+			new THREE.Vector3((landing.x - column.x) * 0.4, vy, (landing.z - column.z) * 0.4)
+		if (high) {
+			leg(
+				new THREE.Vector3(column.x, apex, column.z),
+				new THREE.Vector3(),
+				((apex - at.y) / pace) * 1.8,
+			)
+			const sink = apex - top
+			leg(new THREE.Vector3(column.x, top, column.z), onward(-5), 1 + sink / 19)
+		} else
+			leg(
+				new THREE.Vector3(column.x, top, column.z),
+				onward(4),
+				Math.max(0.5, ((top - at.y) / pace) * 1.15),
+			)
 		const down = new THREE.Vector3(landing.x, landing.y + T.eye, landing.z)
-		leg(down, new THREE.Vector3(0, -2.5, 0), clamp(at.distanceTo(down) / 9, 0.75, 2.2))
-		path = { legs, total: legs.reduce((sum, l) => sum + l.time, 0), yaw, pitch }
+		const last = clamp(at.distanceTo(down) / 9, 0.75, 2.2)
+		leg(down, new THREE.Vector3(0, -2.5, 0), last)
+		const total = legs.reduce((sum, l) => sum + l.time, 0)
+		const inward = Math.atan2(column.x - middle.x, column.z - middle.z)
+		path = { legs, total, last, high, inward, yaw, pitch, aside: 0, up: 0 }
+		looked = { yaw, pitch }
 		play('you.gust', { gain: 1 })
+	}
+
+	// Where the wind turns your head on the way: over the World from the top, then the way you will
+	// stand. You may look about as you please until it sets you down.
+	function gaze(yaw, pitch) {
+		const { total, last, high } = path
+		path.aside += wrap(yaw - looked.yaw)
+		path.up += pitch - looked.pitch
+		const back = high
+			? smoothstep(age, total - last - 1.3, total - 0.15)
+			: smoothstep(age / total, 0, 0.8)
+		let toYaw = path.yaw
+		let toPitch = path.pitch
+		if (high) {
+			const apexAt = total - last - path.legs.at(-2).time
+			toYaw += wrap(path.inward - toYaw) * smoothstep(age, 0, apexAt * 0.6)
+			toPitch = lerp(toPitch, 0.35, smoothstep(age, 0, apexAt * 0.4))
+			toPitch = lerp(toPitch, -0.5, smoothstep(age, apexAt * 0.4, apexAt))
+		}
+		looked.yaw = toYaw + wrap(landing.yaw - toYaw) * back + path.aside * (1 - back)
+		looked.pitch = clamp(lerp(toPitch, landing.pitch, back) + path.up * (1 - back), -1.35, 1.3)
+	}
+
+	// Low over the clouds they part on either side of you and are flung up.
+	function plough(dt, yaw) {
+		spray += skimming * dt * lerp(30, 85, smoothstep(speed, SWOOP.cruise, SWOOP.fastest))
+		const s = Math.sin(yaw)
+		const c = Math.cos(yaw)
+		while (spray >= 1) {
+			spray--
+			const side = Math.random() < 0.5 ? -1 : 1
+			const ahead = 3 + Math.random() * 9
+			const out = side * (0.9 + Math.random() * 1.6 + ahead * 0.12)
+			const fling = side * (1.5 + Math.random() * 4)
+			torn.tear(
+				eye.x - s * ahead + c * out,
+				SEA_BED + 0.1,
+				eye.z - c * ahead - s * out,
+				c * fling - s * speed * 0.25,
+				(2.5 + Math.random() * 4) * (0.6 + speed / 50),
+				-s * fling - c * speed * 0.25,
+				{
+					weight: 7,
+					wide: 0.35 + Math.random() * 0.8,
+					tall: 0.35 + Math.random() * 0.7,
+					life: 0.9 + Math.random() * 0.9,
+				},
+			)
+		}
+	}
+
+	// Now and then wisps stream upwards before you: that is the way home.
+	function beckonUp(yaw) {
+		for (let i = 0; i < 26; i++) {
+			const a = yaw + (Math.random() - 0.5) * 1.5
+			const ahead = 9 + Math.random() * 15
+			torn.tear(
+				eye.x + velocity.x * 0.5 - Math.sin(a) * ahead,
+				Math.max(SEA_BED, eye.y - 12) + Math.random() * 9,
+				eye.z + velocity.z * 0.5 - Math.cos(a) * ahead,
+				velocity.x * 0.45,
+				15 + Math.random() * 12,
+				velocity.z * 0.45,
+				{
+					wide: 0.12 + Math.random() * 0.16,
+					tall: 1.8 + Math.random() * 2.4,
+					life: 1.1 + Math.random() * 0.7,
+				},
+			)
+		}
+		play('you.gust', { gain: 0.22, rate: 1.3 })
 	}
 
 	function ride() {
@@ -295,6 +489,7 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 			.addScaledVector(leg.out, (k3 - 2 * k2 + k) * leg.time)
 			.addScaledVector(leg.to, 3 * k2 - 2 * k3)
 			.addScaledVector(leg.leaving, (k3 - k2) * leg.time)
+		eye.y = Math.max(eye.y, SEA_BED + 1)
 	}
 
 	return {
@@ -320,8 +515,13 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 		begin(p, ground) {
 			landing = ground
 			column = openColumn(p)
+			roof = Infinity
+			for (const o of still)
+				if ((o.bottom ?? 0) >= p.y + 4 && within(o, column.x, column.z, 0.7))
+					roof = Math.min(roof, o.bottom)
 			phase = 'drop'
-			age = flown = roll = tip = 0
+			age = roll = tip = quiet = turn = nod = skimming = spray = rising = 0
+			hint = SWOOP.hint - 2.5
 			steered = false
 			looked = null
 			fov = 74
@@ -336,15 +536,15 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 		cancel() {
 			phase = null
 			shreds(null, 0)
+			torn.clear()
 			wind(0)
 		},
 		hush: () => wind(0),
 		// Returns where you look now, and `down` once your feet are on the ground.
 		step(dt, { move, jump, yaw, pitch }) {
-			const fell = phase === 'drop' ? age : Infinity
 			age += dt
 			let down = false
-			if (phase !== 'home' && jump && fell >= SWOOP.jumpAfter) goHome(yaw, pitch, true)
+			if (phase === 'fly' && jump && age > SWOOP.deaf) goHome(yaw, pitch)
 
 			if (phase === 'drop') {
 				velocity.y = Math.max(-SWOOP.fallSpeed, velocity.y - 0.8 * T.gravity * dt)
@@ -361,21 +561,38 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 				if (age >= SWOOP.drop && eye.y < SWOOP.ceiling) {
 					phase = 'fly'
 					age = 0
-					speed = SWOOP.fallSpeed
+					speed = SWOOP.caught
+					rising = velocity.y
 					heldAtCatch = { ...move }
-					looked = { yaw, pitch, turned: 0 }
+					looked = { yaw, pitch, turned: 0, move: { ...move } }
 					play('you.caught', { gain: 1 })
 				}
 			} else if (phase === 'fly') {
-				flown += dt
-				looked.turned += Math.abs(wrap(yaw - looked.yaw)) + Math.abs(pitch - looked.pitch)
+				const turned = Math.abs(wrap(yaw - looked.yaw)) + Math.abs(pitch - looked.pitch)
+				looked.turned += turned
 				// A key held since the edge is not steering, until it is let go; a new one is.
-				if (Math.hypot(move.x, move.z) < 0.3) heldAtCatch = { x: 0, z: 0 }
+				// Each way lets go by itself, or trading forward for sideways would pull your nose up.
+				for (const way of ['x', 'z']) {
+					const was = heldAtCatch[way]
+					heldAtCatch[way] = Math.sign(was) * clamp(move[way] * Math.sign(was), 0, Math.abs(was))
+				}
 				const aside = move.x - heldAtCatch.x
 				const ahead = move.z - heldAtCatch.z
-				if (looked.turned > 0.2 || Math.hypot(aside, ahead) > 0.3) steered = true
-				yaw -= aside * SWOOP.bank * dt
-				pitch = clamp(pitch + ahead * SWOOP.tuck * dt, -1.35, 1.3)
+				const holding = Math.hypot(aside, ahead) > 0.3
+				if (looked.turned > 0.2 || holding) steered = true
+				// A child who only leans on a key must get home as well.
+				const changed = Math.hypot(move.x - looked.move.x, move.z - looked.move.z) > 0.1
+				if (changed) looked.move = { ...move }
+				quiet = turned > 0.004 || (changed && holding) ? 0 : quiet + dt * (holding ? 0.5 : 1)
+				turn = damp(turn, aside, 10, dt)
+				nod = damp(nod, ahead, 10, dt)
+				yaw -= turn * SWOOP.bank * dt
+				pitch = clamp(pitch + nod * SWOOP.tuck * dt, -1.35, 1.3)
+				// Out of speed your nose sinks; down on the clouds it comes level.
+				const height = eye.y - SEA_BED
+				const spent = 1 - smoothstep(speed, SWOOP.slowest, SWOOP.stall)
+				if (pitch > -0.35) pitch -= Math.min(1.5 * spent * dt, pitch + 0.35)
+				if (pitch < 0) pitch *= Math.exp(-5 * (1 - smoothstep(height, 1.5, 4.5)) * dt)
 				if (!steered) {
 					// Most edges face the open sky. The wind swings you round to where there is something to see.
 					const inward = Math.atan2(eye.x - middle.x, eye.z - middle.z)
@@ -392,25 +609,35 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 				looked.pitch = pitch
 
 				tip = damp(tip, 0, 3.2, dt)
-				speed -= Math.sin(pitch) * SWOOP.dive * dt
-				speed = clamp(damp(speed, SWOOP.cruise, 0.35, dt), SWOOP.slowest, SWOOP.fastest)
+				// What you truly sink or climb is what you win or pay: the thick air at either end is no trick.
+				if (age > SWOOP.catchTime) speed -= (rising / Math.max(speed, 1)) * SWOOP.weight * dt
+				skimming = damp(skimming, 1 - smoothstep(height, 2, SWOOP.skim), 6, dt)
+				speed += SWOOP.lift * skimming * dt
+				speed = damp(speed, SWOOP.cruise, speed > SWOOP.cruise ? SWOOP.drag : SWOOP.recover, dt)
+				speed = clamp(speed, SWOOP.slowest, SWOOP.fastest)
 				heading(yaw, pitch, want).multiplyScalar(speed)
 				// The bend out of the fall is slow, the flying after it quick.
-				const grip = lerp(1.2, 6, smoothstep(age, 0, SWOOP.catchTime))
+				const grip = lerp(1.6, 10, smoothstep(age, 0, SWOOP.catchTime))
 				velocity.lerp(want, 1 - Math.exp(-grip * dt))
 				step.copy(velocity).multiplyScalar(dt)
-				// Up under the islands, and down in the deep, the air grows thick.
+				// Up under the islands, and down on the clouds, the air grows thick.
 				if (step.y > 0) step.y *= smoothstep(SWOOP.ceiling - eye.y, 0, 6)
-				else step.y *= smoothstep(eye.y - SWOOP.depth, 0, 10)
+				else step.y *= smoothstep(height, 1.2, 6)
+				rising = step.y / Math.max(dt, 1e-4)
 				eye.add(step)
-				roll = damp(roll, clamp(turning * 0.3, -0.7, 0.7), 5, dt)
-				fov = damp(fov, 74 + 18 * smoothstep(speed, SWOOP.cruise, SWOOP.fastest), 4, dt)
-				if (flown >= (steered ? SWOOP.flight : SWOOP.idle)) goHome(yaw, pitch, false)
+				plough(dt, yaw)
+				hint += dt
+				if (hint > SWOOP.hint) {
+					hint = 0
+					beckonUp(yaw)
+				}
+				roll = damp(roll, clamp(turning * 0.42, -1, 1), 7, dt)
+				fov = damp(fov, 74 + 26 * smoothstep(speed, SWOOP.cruise, SWOOP.fastest), 4, dt)
+				if (quiet >= SWOOP.idle) goHome(yaw, pitch)
 			} else {
-				const k = smoothstep(age / path.total, 0, 0.8)
 				ride()
-				yaw = path.yaw + wrap(landing.yaw - path.yaw) * k
-				pitch = lerp(path.pitch, landing.pitch, k)
+				gaze(yaw, pitch)
+				;({ yaw, pitch } = looked)
 				tip = damp(tip, 0, 4, dt)
 				roll = damp(roll, 0, 4, dt)
 				fov = damp(fov, 74, 3, dt)
@@ -419,9 +646,10 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 
 			const rush = phase === 'drop' ? smoothstep(age, 0.1, 2) : 1
 			const settling = phase === 'home' ? 1 - smoothstep(age / path.total, 0.6, 1) : 1
-			const pace = phase === 'fly' ? smoothstep(speed, 6, SWOOP.fastest) : 0.5
+			const pace = phase === 'fly' ? smoothstep(speed, 6, SWOOP.fastest) + 0.2 * skimming : 0.5
 			wind(0.55 * rush * settling * (0.55 + 0.7 * pace), 0, 1100 + 7000 * pace)
 			shreds(eye, 1)
+			torn.step(dt, seaBelow(eye.y))
 			if (down) play('you.land', { gain: 1 })
 			return { yaw, pitch, down }
 		},

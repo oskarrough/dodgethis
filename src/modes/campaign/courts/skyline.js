@@ -5,8 +5,11 @@ import { sandstone } from '../../../core/sandstone.js'
 import { NOISE } from '../../../core/noise.js'
 import { dark, lamp } from './night.js'
 
-// How high the cloud sea lies for an eye this high.
-export const seaBelow = (y) => -14 + Math.min(0, y + 9) * 1.35
+// How high the cloud sea lies for an eye this high. Fall off the World and it opens and sinks before
+// you, down to its bed, where you can fly along it.
+export const SEA_BED = -58
+export const seaBelow = (y) =>
+	THREE.MathUtils.lerp(SEA_BED, -14, THREE.MathUtils.smoothstep(y, -27, -9))
 
 export const nightHorizon = '#c08fb4' // where the cloud sea meets the sky, before the night's grade
 
@@ -215,9 +218,16 @@ export function addSkyline(root, { omitSouth = false } = {}) {
 					vec2 p = at * vec2(.035, .066);
 					float bank = isleFbm(p);
 					float light = bank - isleFbm(p + vec2(-.12, .06));
+					float d = distance(cameraPosition.xz, at);
+					// Down on its bed you see how torn it is.
+					float near = smoothstep(-28., -48., cameraPosition.y) * (1. - smoothstep(14., 60., d));
+					if (near > 0.) {
+						float torn = isleFbm(at * vec2(.21, .3)) - .5;
+						bank += torn * .7 * near;
+						light += torn * .3 * near;
+					}
 					vec3 cloud = mix(mist*.51, mist, smoothstep(.22, .62, bank));
 					cloud = mix(cloud, vec3(.98, .94, .87), smoothstep(.0, .15, light)*.55);
-					float d = distance(cameraPosition.xz, at);
 					cloud = mix(cloud, mist, smoothstep(26., 95., d));
 					gl_FragColor = vec4(mix(cloud, mix(horizon, nightfall, dark), smoothstep(78., 128., d)), 1.);
 				}`,
