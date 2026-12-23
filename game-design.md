@@ -48,6 +48,8 @@ Then look at it at rest. A creature waiting for you should have been busy with s
 
 Let no two of them have the same opinion. Tinaja tries to hide that she is glad and makes a poor job of it. The Botijo points straight at you, remembers his position and blames the sun. The Heron is not glad to see you at all, but he is very glad to be seen. If you could swap two welcomes and nobody would notice, one of them is not finished.
 
+The same small misfortune will tell you more about two creatures than two different ones. Ink on the bill is an outrage to the Heron on Heltborg's causeway, who wants it off at once. The Heron at the Baths bends to his reflection, considers the spot from both sides, and decides that it was the one thing he lacked. Make such a mark large enough to be seen from where the player will be standing, for nobody laughs at a joke they had to be shown.
+
 ## The first encounter
 
 _If I came here straight from the last level, what would I try out of habit? What would surprise me enough to try something else?_
