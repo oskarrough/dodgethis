@@ -45,7 +45,7 @@ function spill() {
 	return cut([pool, drop(31, -6, 3, 2), drop(36, -9, 1, 1), drop(6, -33, 2, 2.5)])
 }
 
-export function addInkSoles(group, own, forms, x, y, z) {
+export function addInkSoles(group, own, forms, x, y, z, bells) {
 	const root = new THREE.Group()
 	root.name = 'ink-soles'
 	group.add(root)
@@ -101,8 +101,11 @@ export function addInkSoles(group, own, forms, x, y, z) {
 		dryAt = 0,
 		foot = -1,
 		airborne = false
-	let lastX, lastZ
+	let lastX,
+		lastZ,
+		inPool = false
 	function draw(t, p) {
+		bells.draw(t)
 		for (const { mesh, born, strength } of prints) {
 			if (!mesh.visible) continue
 			mesh.material.opacity = strength * (1 - THREE.MathUtils.smoothstep(t - born, 3, 5))
@@ -110,6 +113,8 @@ export function addInkSoles(group, own, forms, x, y, z) {
 		}
 		if (!p) return
 		if (p.grounded && p.y === y && Math.hypot(p.x - x, p.z - z) < 0.45) {
+			if (!inPool) bells.shake(p, 0.33)
+			inPool = true
 			remaining = steps
 			dryAt = t + 5
 			lastX = x
@@ -117,6 +122,7 @@ export function addInkSoles(group, own, forms, x, y, z) {
 			airborne = false
 			return
 		}
+		inPool = false
 		if (!remaining || t > dryAt) return
 		if (!p.grounded) {
 			airborne = true
@@ -132,10 +138,10 @@ export function addInkSoles(group, own, forms, x, y, z) {
 		airborne = false
 		remaining--
 	}
-	return { root, draw, inkBall: dipBall(root, own, ink, x, y, z) }
+	return { root, draw, settle: bells.settle, inkBall: dipBall(root, own, ink, x, y, z, bells) }
 }
 
-function dipBall(root, own, ink, x, y, z) {
+function dipBall(root, own, ink, x, y, z, bells) {
 	// One ragged dip over the crown. The ball changes size and identity on recall,
 	// but the same stain goes back into her hand with it.
 	const cap = own(new THREE.SphereGeometry(1, 36, 8, 0, Math.PI * 2, 0, 1))
@@ -160,6 +166,7 @@ function dipBall(root, own, ink, x, y, z) {
 		tell(fact, onStone) {
 			if (fact.kind === 'throw') shot = coats ? fact.ball : null
 			if (fact.kind === 'bounce' && Math.hypot(fact.x - x, fact.y - y, fact.z - z) < 0.52) {
+				bells.shake(fact, 0.68)
 				coats = 5
 				shot = null
 			}

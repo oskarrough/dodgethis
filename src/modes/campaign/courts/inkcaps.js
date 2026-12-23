@@ -26,13 +26,14 @@ export function addInkCaps(root, forms, { sun, plate }, wetSeam) {
 		}
 	}
 
-	function tuft(x, y, z, count, size) {
+	function tuft(x, y, z, count, size, stalks) {
 		const { data, width } = plate.value.image
 		const u = Math.floor(((x - y * sun.value.x + 32) * width) / 80)
 		const v = Math.floor(((z - y * sun.value.z + 40) * width) / 80)
 		const light = data[u + v * width] < y + 0.1 ? 1 : 0.69
 		const phase = random() * Math.PI * 2
 		for (let i = 0; i < count; i++) {
+			const start = positions.length
 			const a = i * 2.4 + phase + random() * 0.13
 			const dx = Math.cos(a) * Math.sqrt(i) * size * 0.08
 			const dz = Math.sin(a) * Math.sqrt(i) * size * 0.065
@@ -85,22 +86,24 @@ export function addInkCaps(root, forms, { sun, plate }, wetSeam) {
 				}
 				if (fall) stitch(sides)
 			}
+			stalks?.push({ start, end: positions.length, x: x + dx, z: z + dz })
 		}
 	}
 
 	// The shaded left reveal of the inner gate, then two small echoes on the climb.
+	let seam
+	const stalks = wetSeam && []
 	for (const form of forms) {
 		const { x, z, d, clay, openings, feet } = form
 		const front = z + d / 2
 		if (openings && x === 0 && clay === 'oxide') {
 			const left = x - openings[0][2],
 				floor = feet[0][1]
-			const seam = [left + 0.08, floor, front + 0.39]
-			tuft(...seam, 31, 1.07)
-			wetSeam?.(...seam)
-			tuft(left + 0.43, floor, front + 0.23, 12, 0.73)
-			tuft(left - 0.32, floor, front + 0.68, 8, 0.67)
-			tuft(left + 0.25, floor, front + 0.83, 4, 0.45)
+			seam = [left + 0.08, floor, front + 0.39]
+			tuft(...seam, 31, 1.07, stalks)
+			tuft(left + 0.43, floor, front + 0.23, 12, 0.73, stalks)
+			tuft(left - 0.32, floor, front + 0.68, 8, 0.67, stalks)
+			tuft(left + 0.25, floor, front + 0.83, 4, 0.45, stalks)
 		} else if (openings && x === 0 && z === -6) {
 			tuft(x + openings[0][2] + 0.34, feet[0][1], front + 0.18, 12, 0.78)
 		} else if (clay === 'porcelain' && x === 5.25) {
@@ -112,6 +115,7 @@ export function addInkCaps(root, forms, { sun, plate }, wetSeam) {
 	geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
 	geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
 	geometry.setIndex(indices)
+	if (seam && wetSeam) wetSeam(...seam, rustle(geometry.attributes.position, stalks, seam[1]))
 	const material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
 	const colony = new THREE.Mesh(geometry, material)
 	colony.name = 'pleated-inkcaps'
@@ -121,5 +125,44 @@ export function addInkCaps(root, forms, { sun, plate }, wetSeam) {
 		colony.removeFromParent()
 		geometry.dispose()
 		material.dispose()
+	}
+}
+
+// A ripple runs from the blow to the little bells at the outskirts. Shear each
+// stalk in its own direction, from the untouched foot to the swinging crown.
+function rustle(position, stalks, floor) {
+	const rest = position.array.slice()
+	let hit, start
+	function settle() {
+		if (!hit) return
+		position.array.set(rest)
+		position.needsUpdate = true
+		hit = null
+	}
+	return {
+		settle,
+		shake({ x, z }, force) {
+			hit = { x, z, force }
+			start = null
+		},
+		draw(t) {
+			if (!hit || hit.last === t) return
+			hit.last = t
+			start ??= t
+			if (t - start >= 0.5) return settle()
+			for (const { start: first, end, x, z } of stalks) {
+				const dx = x - hit.x,
+					dz = z - hit.z
+				const d = Math.hypot(dx, dz)
+				const age = Math.max(0, t - start - 0.09 * d)
+				const swing = (hit.force * Math.sin(32 * age) * Math.exp(-10 * age)) / Math.max(0.06, d)
+				for (let i = first; i < end; i += 3) {
+					const bend = swing * Math.max(0, rest[i + 1] - floor)
+					position.array[i] = rest[i] + dx * bend
+					position.array[i + 2] = rest[i + 2] + dz * bend
+				}
+			}
+			position.needsUpdate = true
+		},
 	}
 }

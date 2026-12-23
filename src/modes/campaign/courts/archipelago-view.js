@@ -119,8 +119,8 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 			swifts = addCrownSwifts(group, own)
 			clearers.push(addGarden(group, biome, island.forms, coat.uniforms, time))
 			if (biome !== 'dry') {
-				const wetSeam = (x, y, z) => {
-					soles = addInkSoles(group, own, island.forms, x, y, z)
+				const wetSeam = (x, y, z, bells) => {
+					soles = addInkSoles(group, own, island.forms, x, y, z, bells)
 				}
 				clearers.push(addInkCaps(group, island.forms, coat.uniforms, wetSeam))
 			}
@@ -174,7 +174,10 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 				for (const mesh of meshes) mesh.visible = !hide
 			}
 			room.root.visible = !island
-			if (soles) soles.root.visible = !island
+			if (soles) {
+				soles.root.visible = !island
+				if (island) soles.settle()
+			}
 			if (island) swifts.mesh.visible = false
 			return towerStone
 		},
