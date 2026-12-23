@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
 import { createTraveller } from '../../../core/traveller/figure.js'
 import T from '../tune.js'
+import { createOutfit } from '../outfit.js'
 import { catchForce } from '../catch-force.js'
 
 const { smoothstep } = THREE.MathUtils
@@ -18,7 +19,7 @@ function recoil(age) {
 export function createReplaySalvia() {
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
-	const rig = createTraveller(own, { size })
+	const rig = createTraveller(own, { size, outfit: createOutfit(own) })
 	const { root, wrist } = rig
 	root.visible = false
 	// The ball's centre is a child of the wrist for the orbit camera to follow.

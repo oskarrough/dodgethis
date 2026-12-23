@@ -21,7 +21,13 @@ export const sceneDepth = {
 const dataVert = /* glsl */ `
 varying vec3 vNormalV;
 varying vec2 vInstanceStyle; // x = style id (<0 when the material's own id wins), y = flatness
+#ifdef PRINTED
+	varying vec2 vCloth;
+#endif
 void main() {
+	#ifdef PRINTED
+		vCloth = uv;
+	#endif
 	vec3 transformed = position;
 	vec3 objectNormal = normal;
 	// Instancing without this collapses the pool onto the mesh's origin — one large shape at world centre per burst.
@@ -47,6 +53,10 @@ uniform float uFlat;
 uniform vec3 uLightDir;
 varying vec3 vNormalV;
 varying vec2 vInstanceStyle;
+#ifdef PRINTED
+	varying vec2 vCloth;
+	// PRINT_GLSL
+#endif
 void main() {
 	vec3 n = normalize(vNormalV);
 	if (!gl_FrontFacing) n = -n;
@@ -54,6 +64,9 @@ void main() {
 	// An instance may override the material's role, so one pooled mesh draws marks in two roles at once.
 	bool perInstance = vInstanceStyle.x >= 0.0;
 	float id = perInstance ? vInstanceStyle.x : uStyleId;
+	#ifdef PRINTED
+		id = printId(vCloth);
+	#endif
 	float flatness = perInstance ? vInstanceStyle.y : uFlat;
 	// Flat surfaces (court lines, stickers, markers) are printed ON the world, not lit — no shading or halftone.
 	float shade = flatness > 0.5 ? -1.0 : clamp(ndl, 0.0, 1.0);
@@ -188,7 +201,9 @@ void main() {
 }`
 
 // Write surface data for a palette `role`; `flat` skips shading and halftone.
-export function makeStyleMaterial(role, { flat = false, side = THREE.FrontSide } = {}) {
+// A `print` draws a pattern in several roles on one surface: its `glsl` defines
+// `float printId(vec2 uv)`, which returns a style ID, and its `uniforms` feed that.
+export function makeStyleMaterial(role, { flat = false, side = THREE.FrontSide, print } = {}) {
 	const id = ROLES.indexOf(role)
 	return new THREE.ShaderMaterial({
 		userData: { styleColor: PALETTE[role] ?? PALETTE.cream },
@@ -196,9 +211,11 @@ export function makeStyleMaterial(role, { flat = false, side = THREE.FrontSide }
 			uStyleId: { value: id < 0 ? 0 : id },
 			uFlat: { value: flat ? 1 : 0 },
 			uLightDir: shared.uLightDir,
+			...print?.uniforms,
 		},
+		defines: print ? { PRINTED: 1 } : {},
 		vertexShader: dataVert,
-		fragmentShader: dataFrag,
+		fragmentShader: print ? dataFrag.replace('// PRINT_GLSL', print.glsl) : dataFrag,
 		side,
 	})
 }

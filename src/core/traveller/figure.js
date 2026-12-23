@@ -21,6 +21,9 @@ function skirt() {
 		10,
 	).toNonIndexed()
 	shell.computeVertexNormals()
+	// A print runs up the cloth by height, not by how many rings it was turned from.
+	const { position, uv } = shell.attributes
+	for (let i = 0; i < uv.count; i++) uv.setY(i, position.getY(i) / 1.04)
 	return shell.scale(0.65, 0.62, 0.63)
 }
 function hood() {
@@ -34,7 +37,9 @@ function hood() {
 
 // The traveller stands at the origin facing -Z. Each caller owns the materials
 // and supplies a pose, in the figure's units, rather than a game clock or unit.
-export function createTraveller(own, { size = 1, patch } = {}) {
+// An `outfit` changes only what she wears: materials for the tunic and sleeves, how
+// far the hem is taken up, and a pair of boots.
+export function createTraveller(own, { size = 1, patch, outfit } = {}) {
 	const root = new THREE.Group()
 	root.name = 'traveller'
 	const figure = new THREE.Group(),
@@ -57,8 +62,10 @@ export function createTraveller(own, { size = 1, patch } = {}) {
 		mesh.position.set(x, y, z)
 		return mesh
 	}
-	const body = part(coat, skirt(), linen, 0, -0.36)
-	part(coat, new THREE.CylinderGeometry(0.333, 0.312, 0.057, 10), leather, 0, -0.302)
+	const hem = outfit?.hem ?? 0
+	const body = part(coat, skirt(), outfit?.tunic ?? linen, 0, -0.36 + hem)
+	body.scale.y = 1 - hem / 0.645
+	if (!outfit) part(coat, new THREE.CylinderGeometry(0.333, 0.312, 0.057, 10), leather, 0, -0.302)
 	head.position.set(0, 0.24, 0)
 	part(head, hood(), sage, 0, 0.347, 0.017)
 	// The slit is set into the shade of the hood. Two warm strokes keep her
@@ -68,7 +75,8 @@ export function createTraveller(own, { size = 1, patch } = {}) {
 		part(head, oval(0.029, 0.062, 0.024), cream, s * 0.09, 0.105, -0.444).rotation.z = s * 0.1
 	const scarf = createScarf(root, coat, own, sage.uniforms.uLightDir)
 	const legs = [-1, 1].map((s) => {
-		const boot = part(figure, oval(0.119, 0.113, 0.165), leather)
+		const boot = outfit?.boot() ?? part(figure, oval(0.119, 0.113, 0.165), leather)
+		figure.add(boot)
 		const leg = part(figure, oval(0.082, 0.155, 0.083), sage)
 		return { s, boot, leg }
 	})
@@ -81,8 +89,8 @@ export function createTraveller(own, { size = 1, patch } = {}) {
 	wrist.add(palm)
 	const fist = part(figure, oval(0.115, 0.123, 0.124), linen)
 	part(fist, oval(0.055, 0.056, 0.08), linen, -0.083, 0.03, -0.043)
-	const left = part(figure, new THREE.CylinderGeometry(0.14, 0.115, 1, 10), sage)
-	const right = part(figure, new THREE.CylinderGeometry(0.11, 0.097, 1, 10), sage)
+	const left = part(figure, new THREE.CylinderGeometry(0.14, 0.115, 1, 10), outfit?.sleeve ?? sage)
+	const right = part(figure, new THREE.CylinderGeometry(0.11, 0.097, 1, 10), outfit?.sleeve ?? sage)
 	const shoulder = new THREE.Vector3(),
 		axis = new THREE.Vector3(),
 		cuff = new THREE.Vector3()

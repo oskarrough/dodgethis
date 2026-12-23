@@ -3,6 +3,7 @@ import { makeStyleMaterial } from '../../core/stylepass.js'
 import { createGlove } from '../../core/traveller/glove.js'
 import T from './tune.js'
 import { catchForce } from './catch-force.js'
+import { cloth } from './outfit.js'
 
 // Drawings in eye space: palm xyz, pitch/yaw/roll, finger curl, spread, thumb opposition.
 // Local +Y is out of the palm, -Z runs along the fingers. The rig mirrors the drawings for the left hand.
@@ -103,7 +104,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	const ink = own(makeStyleMaterial('ink', { flat: true }))
 	const forearm = new THREE.Mesh(
 		own(new THREE.CylinderGeometry(0.089, 0.049, 1, 10).rotateX(Math.PI / 2).translate(0, 0, 0.5)),
-		own(makeStyleMaterial('leafDeep')),
+		own(cloth({ across: 2, along: 7, twist: 0.83 })),
 	)
 	arm.add(forearm)
 	const ball = new THREE.Mesh(ballGeometry, ballMaterial)
