@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { onBus, worldLoop } from '../../core/audio.js'
+import { NOISE } from '../../core/noise.js'
 import { FORWARD_LAYER } from '../../core/stylepass.js'
 import { SEA_BED, seaBelow } from './courts/skyline.js'
 import { playSound } from './sound-uses.js'
@@ -50,6 +51,15 @@ const within = (o, x, z, margin) =>
 const heading = (yaw, pitch, out) =>
 	out.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))
 
+// A flat scrap of cloud with a hard, ragged edge: how far inside it you are, below nought outside.
+// `eaten` wears it away from the edges in.
+const RAGGED = /* glsl */ `${NOISE}
+	float ragged(vec2 at, float seed, float eaten) {
+		float r = length(at * vec2(1.0, 1.0 + 0.45 * at.x));
+		return 0.66 - r + (isleFbm(at * vec2(1.5, 2.6) + seed) - 0.47) * 1.5 * (1.0 - r * 0.45) - eaten;
+	}
+	float cut(float d) { float w = max(fwidth(d), 0.004); return smoothstep(-w, w, d); }`
+
 // Shreds of cloud that stay put while you rush past them. The painted cloud sea is too far off to
 // show that you are moving.
 function cloudShreds(scene, signal) {
@@ -91,19 +101,19 @@ function cloudShreds(scene, signal) {
 				vAbove = centre.y + position.x * size * 1.9 * viewMatrix[1][0] + position.y * size * viewMatrix[1][1] - uSea;
 				gl_Position = projectionMatrix * eye;
 			}`,
-		fragmentShader: /* glsl */ `
+		fragmentShader: /* glsl */ `${RAGGED}
 			uniform float uShow;
 			varying vec2 vAt;
 			varying float vSeed;
 			varying float vFade;
 			varying float vAbove;
-			float puff(vec2 at, float r) { return 1.0 - smoothstep(r * 0.55, r, length((vAt - at) * vec2(1.5, 1.0))); }
 			void main() {
-				float lean = sin(vSeed) * 0.25;
-				float body = max(puff(vec2(lean, 0.12), 0.75),
-					max(puff(vec2(-0.42, -0.2 + lean * 0.3), 0.55), puff(vec2(0.42, -0.24 - lean * 0.3), 0.5)));
-				vec3 tone = mix(vec3(0.70, 0.72, 0.84), vec3(1.0, 0.95, 0.88), smoothstep(-0.45, 0.45, vAt.y));
-				gl_FragColor = vec4(tone, body * vFade * uShow * 0.62 * smoothstep(0.0, 1.6, vAbove));
+				float d = ragged(vAt, vSeed + 3.0, 0.7 * (1.0 - vFade));
+				float ink = cut(d);
+				if (ink < 0.01) discard;
+				float lit = cut(d - 0.16 + vAt.y * 0.2);
+				vec3 tone = mix(vec3(0.78, 0.77, 0.87), vec3(1.0, 0.95, 0.88), lit);
+				gl_FragColor = vec4(tone, ink * min(1.0, vFade * 3.0) * uShow * 0.8 * smoothstep(0.0, 0.8, vAbove));
 				#include <colorspace_fragment>
 			}`,
 	})
@@ -122,10 +132,10 @@ function cloudShreds(scene, signal) {
 	}
 }
 
-// Cloud torn loose: spray off the sea where you skim it, and wisps the wind draws upwards.
+// Cloud torn loose: spray off the sea where you skim it, and soft wisps the wind draws upwards.
 // Each stays where it was thrown and goes its own way, so in a turn you see the furrow you cut.
 function tornCloud(scene, signal) {
-	const COUNT = 220
+	const COUNT = 480
 	const geometry = new THREE.InstancedBufferGeometry()
 	geometry.setAttribute(
 		'position',
@@ -134,7 +144,7 @@ function tornCloud(scene, signal) {
 	geometry.setIndex([0, 1, 2, 0, 2, 3])
 	const from = new THREE.InstancedBufferAttribute(new Float32Array(COUNT * 4).fill(-99), 4)
 	const going = new THREE.InstancedBufferAttribute(new Float32Array(COUNT * 4), 4)
-	const shape = new THREE.InstancedBufferAttribute(new Float32Array(COUNT * 3), 3)
+	const shape = new THREE.InstancedBufferAttribute(new Float32Array(COUNT * 4), 4)
 	const all = { from, going, shape }
 	for (const name in all) geometry.setAttribute(name, all[name].setUsage(THREE.DynamicDrawUsage))
 	geometry.instanceCount = COUNT
@@ -145,16 +155,28 @@ function tornCloud(scene, signal) {
 		vertexShader: /* glsl */ `
 			attribute vec4 from; // where, and when
 			attribute vec4 going; // how fast, and how heavy
-			attribute vec3 shape; // width, height, life
+			attribute vec4 shape; // width, height, life, and which scrap it is; a wisp is nought
 			uniform float uNow, uSea;
 			varying vec2 vAt;
-			varying float vFade, vAbove;
+			varying float vFade, vAbove, vWorn, vScrap;
 			void main() {
 				float age = uNow - from.w, k = age / max(shape.z, 0.01);
 				vec3 centre = from.xyz + going.xyz * age;
 				centre.y -= 0.5 * going.w * age * age;
 				vec4 eye = viewMatrix * vec4(centre, 1.0);
 				vec2 off = position.xy * shape.xy * (0.6 + 0.9 * k);
+				vScrap = shape.w;
+				vWorn = smoothstep(0.35, 1.0, k) * 0.75 + 0.6 * (1.0 - smoothstep(0.0, 0.1, k));
+				if (vScrap > 0.0) {
+					// Close before your eyes it wears to threads, or one scrap would hide the whole flight.
+					float near = 1.0 - smoothstep(3.0, 9.0, -eye.z);
+					vWorn += 0.8 * near * (1.0 - smoothstep(1.6, 3.4, length(eye.xy)));
+					vWorn += 0.8 * (1.0 - smoothstep(1.2, 3.0, length(eye.xyz)));
+					// It trails out along the way it is flying, as torn stuff does.
+					vec2 way = (viewMatrix * vec4(going.xyz - vec3(0.0, going.w * age * 0.6, 0.0), 0.0)).xy;
+					way = normalize(way + vec2(0.001, 0.0));
+					off = off.x * way + off.y * vec2(-way.y, way.x);
+				}
 				eye.xy += off;
 				vAt = position.xy;
 				vAbove = centre.y + off.x * viewMatrix[1][0] + off.y * viewMatrix[1][1] - uSea;
@@ -162,10 +184,20 @@ function tornCloud(scene, signal) {
 					* smoothstep(0.6, 2.5, -eye.z);
 				gl_Position = vFade > 0.0 ? projectionMatrix * eye : vec4(2.0, 2.0, 2.0, 1.0);
 			}`,
-		fragmentShader: /* glsl */ `
+		fragmentShader: /* glsl */ `${RAGGED}
 			varying vec2 vAt;
-			varying float vFade, vAbove;
+			varying float vFade, vAbove, vWorn, vScrap;
 			void main() {
+				if (vScrap > 0.0) {
+					float d = ragged(vAt, vScrap, vWorn);
+					float ink = cut(d) * cut(vAbove);
+					if (ink < 0.01) discard;
+					// Two flat tones, as if cut from paper: lit, and a shaded underside.
+					float lit = cut(d - 0.13 + vAt.y * 0.12);
+					gl_FragColor = vec4(mix(vec3(0.74, 0.76, 0.87), vec3(1.0, 0.97, 0.91), lit), ink * 0.96);
+					#include <colorspace_fragment>
+					return;
+				}
 				float body = 1.0 - smoothstep(0.25, 1.0, length(vAt));
 				vec3 tone = mix(vec3(0.80, 0.80, 0.90), vec3(1.0, 0.97, 0.91), smoothstep(-0.5, 0.4, vAt.y));
 				gl_FragColor = vec4(tone, body * vFade * 0.85 * smoothstep(-0.2, 0.7, vAbove));
@@ -181,10 +213,10 @@ function tornCloud(scene, signal) {
 	let next = 0
 	let now = 0
 	return {
-		tear(x, y, z, vx, vy, vz, { weight = 0, wide = 1, tall = 1, life = 1 }) {
+		tear(x, y, z, vx, vy, vz, { weight = 0, wide = 1, tall = 1, life = 1, scrap = 0 }) {
 			from.setXYZW(next, x, y, z, now)
 			going.setXYZW(next, vx, vy, vz, weight)
-			shape.setXYZ(next, wide, tall, life)
+			shape.setXYZW(next, wide, tall, life, scrap)
 			next = (next + 1) % COUNT
 			for (const name in all) all[name].needsUpdate = true
 		},
@@ -422,29 +454,34 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 		looked.pitch = clamp(lerp(toPitch, landing.pitch, back) + path.up * (1 - back), -1.35, 1.3)
 	}
 
-	// Low over the clouds they part on either side of you and are flung up.
+	// Low over the clouds you cut a furrow. It opens a little way ahead, so you see it tear: two wings
+	// flung up and out as you pass between them, and a ragged lip left lying along either side.
 	function plough(dt, yaw) {
-		spray += skimming * dt * lerp(30, 85, smoothstep(speed, SWOOP.cruise, SWOOP.fastest))
+		const quick = smoothstep(speed, SWOOP.cruise, SWOOP.fastest)
+		spray += skimming * dt * lerp(22, 190, quick)
 		const s = Math.sin(yaw)
 		const c = Math.cos(yaw)
 		while (spray >= 1) {
 			spray--
 			const side = Math.random() < 0.5 ? -1 : 1
-			const ahead = 3 + Math.random() * 9
-			const out = side * (0.9 + Math.random() * 1.6 + ahead * 0.12)
-			const fling = side * (1.5 + Math.random() * 4)
+			const lip = Math.random() < 0.22
+			const ahead = 5 + speed * (0.12 + Math.random() * 0.2)
+			const out = side * (lip ? 1.8 + Math.random() * 1.2 : 0.9 + Math.random() * 0.8)
+			const fling = side * (lip ? 0.7 : lerp(2.5, 9, quick) * (0.5 + Math.random() * 0.7))
+			const size = lerp(0.3, 0.85, quick) * (0.45 + Math.random() ** 2 * 0.9)
 			torn.tear(
 				eye.x - s * ahead + c * out,
 				SEA_BED + 0.1,
 				eye.z - c * ahead - s * out,
-				c * fling - s * speed * 0.25,
-				(2.5 + Math.random() * 4) * (0.6 + speed / 50),
-				-s * fling - c * speed * 0.25,
+				c * fling - s * speed * 0.12,
+				lip ? 0.35 : lerp(2.6, 8.5, quick) * (0.45 + Math.random() * 0.75),
+				-s * fling - c * speed * 0.12,
 				{
-					weight: 7,
-					wide: 0.35 + Math.random() * 0.8,
-					tall: 0.35 + Math.random() * 0.7,
-					life: 0.9 + Math.random() * 0.9,
+					weight: lip ? 0.1 : 9,
+					wide: size * (lip ? 2.2 : 1.9),
+					tall: size * (lip ? 0.6 : 0.65),
+					life: lip ? 3 + Math.random() : 0.9 + Math.random() * 0.8,
+					scrap: 1 + Math.random() * 60,
 				},
 			)
 		}
