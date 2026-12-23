@@ -503,6 +503,8 @@ export function createStylePass(canvas) {
 		try {
 			draw(scene, camera, target)
 		} finally {
+			for (const [o, mask] of outside) o.layers.mask = mask
+			outside.length = 0
 			if (palette) {
 				applyPalette(activePalette)
 				glow.strength = prevStrength
@@ -512,10 +514,65 @@ export function createStylePass(canvas) {
 		}
 	}
 
+	// A portal asks only for the patch of screen its mouth covers. Draw no more than that, plus the
+	// little way outside it that ink and bloom reach in from.
+	function confine(scene, camera, target) {
+		const { width, height } = data
+		const part = !!target?.scissorTest && target.width === width && target.height === height
+		const { x, y, z, w } = part ? target.scissor : data.viewport
+		const reach = part ? Math.ceil(40 * glow.radius) + 24 : 0
+		const left = Math.max(0, x - reach),
+			bottom = Math.max(0, y - reach)
+		const right = Math.min(width, x + z + reach),
+			top = Math.min(height, y + w + reach)
+		for (const layer of [data, composed, glowSource, glowA, glowB]) {
+			const across = layer.width / width,
+				up = layer.height / height
+			const x0 = Math.floor(left * across),
+				y0 = Math.floor(bottom * up)
+			layer.scissor.set(x0, y0, Math.ceil(right * across) - x0, Math.ceil(top * up) - y0)
+			layer.scissorTest = part
+		}
+		if (!part) return
+		// Three culls to the whole screen. Cull again to the patch, so a small mouth costs little.
+		const wide = (right - left) / width,
+			tall = (top - bottom) / height
+		crop.set(
+			1 / wide,
+			0,
+			0,
+			(1 - (left + right) / width) / wide,
+			0,
+			1 / tall,
+			0,
+			(1 - (bottom + top) / height) / tall,
+			0,
+			0,
+			1,
+			0,
+			0,
+			0,
+			0,
+			1,
+		)
+		crop.multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse)
+		patch.setFromProjectionMatrix(crop)
+		scene.traverseVisible((o) => {
+			if (!o.frustumCulled || !(o.isMesh || o.isLine || o.isPoints)) return
+			if (patch.intersectsObject(o)) return
+			outside.push([o, o.layers.mask])
+			o.layers.mask = 0
+		})
+	}
+	const crop = new THREE.Matrix4()
+	const patch = new THREE.Frustum()
+	const outside = [] // what the patch leaves out, and the layers to give back
+
 	function draw(scene, camera, target) {
 		renderer.info.reset()
 		camera.updateMatrixWorld()
 		camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+		confine(scene, camera, target)
 		shared.uLightDir.value.copy(LIGHT_WORLD).transformDirection(camera.matrixWorldInverse)
 
 		// 1. surface facts + depth

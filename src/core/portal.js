@@ -457,18 +457,20 @@ export function createPortal(renderer, options = {}) {
 	// --- Far render ---------------------------------------------------------------------------
 
 	let target = null
+	let drawn = false // once, wherever you look, so the far side is ready when you turn round
 	const size = new THREE.Vector2()
 	const clip = new THREE.Vector4()
 	const q = new THREE.Vector4()
 	const plane = new THREE.Plane()
 	const corner = new THREE.Vector3()
 
-	// The hole's rect on screen in drawing-buffer pixels, or null when it's off screen.
+	// The hole's rect on screen in drawing-buffer pixels, or null when it's off screen or behind you.
 	function screenRect(camera) {
 		let x0 = Infinity,
 			y0 = Infinity,
 			x1 = -Infinity,
-			y1 = -Infinity
+			y1 = -Infinity,
+			behind = 0
 		for (const [sx, sy] of [
 			[-1, -1],
 			[1, -1],
@@ -477,13 +479,18 @@ export function createPortal(renderer, options = {}) {
 		]) {
 			corner.set(sx * 0.8 * R, sy * 1.25 * R, 0).applyMatrix4(object.matrixWorld)
 			corner.applyMatrix4(camera.matrixWorldInverse)
-			if (corner.z > -camera.near) return [0, 0, size.x, size.y]
+			if (corner.z > -camera.near) {
+				behind++
+				continue
+			}
 			corner.applyMatrix4(camera.projectionMatrix)
 			x0 = Math.min(x0, corner.x)
 			x1 = Math.max(x1, corner.x)
 			y0 = Math.min(y0, corner.y)
 			y1 = Math.max(y1, corner.y)
 		}
+		if (behind === 4) return drawn ? null : [0, 0, size.x, size.y]
+		if (behind) return [0, 0, size.x, size.y]
 		if (x1 < -1 || x0 > 1 || y1 < -1 || y0 > 1) return null
 		// Padded for the rim's bend, which samples a little outside the hole.
 		const pad = Math.ceil(size.x * 0.03)
@@ -548,6 +555,7 @@ export function createPortal(renderer, options = {}) {
 			renderer.render(api.scene, far)
 		}
 		object.visible = shown
+		drawn = true
 		renderer.setRenderTarget(previous)
 	}
 
