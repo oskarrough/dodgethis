@@ -49,7 +49,9 @@ function dye(light, ribbon) {
 	})
 }
 
-export function createScarf(root, coat, own, light) {
+// `part` draws the resting tails aside, so they frame the back instead of covering it, and `trim`
+// shortens them. Behind a run they stream as they always did.
+export function createScarf(root, coat, own, light, { part = 0, trim = 1 } = {}) {
 	const wool = own(dye(light, false))
 	const silk = own(dye(light, true))
 	function cloth(parent, geometry, material) {
@@ -112,7 +114,8 @@ export function createScarf(root, coat, own, light) {
 				const turn = b.yaw - yaw
 				const lift = Math.max(float, wind, smoothstep(Math.abs(b.y - a.y), 0, 0.45))
 				const wave = t * 7.3 - u * 9.5 + side * 0.84
-				const fan = side * (0.25 + 0.16 * Math.sin(u * 5.7))
+				const aside = part * (1 - lift) * (1 - smoothstep(u, 0.2, 0.6))
+				const fan = side * (0.25 + 0.16 * Math.sin(u * 5.7) + aside)
 				const drag = 1.45 / Math.max(0.47, travel)
 				const bend = Math.sin(turn) * 0.81 + Math.sin(wave) * (0.05 + 0.29 * lift)
 				const fall = (1 - lift) * smoothstep(u, 0, 0.33)
@@ -170,8 +173,8 @@ export function createScarf(root, coat, own, light) {
 			geometry.computeVertexNormals()
 		}
 	}
-	const long = tail(-1, 2.52, 0.094),
-		short = tail(1, 1.96, 0.082)
+	const long = tail(-1, 2.52 * trim, 0.094),
+		short = tail(1, 1.96 * trim, 0.082)
 	const nearby = []
 	// Each tug pulls one tail (`side` -1 or 1) from time `at`, along a world-space x, y, z.
 	return (t, { p = [0, 0, 0, 0], playerAt, float = 0, floor = 0, walls = [], tugs = [] }) => {

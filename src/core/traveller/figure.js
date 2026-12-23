@@ -38,7 +38,7 @@ function hood() {
 // The traveller stands at the origin facing -Z. Each caller owns the materials
 // and supplies a pose, in the figure's units, rather than a game clock or unit.
 // An `outfit` changes only what she wears: materials for the tunic and sleeves, how
-// far the hem is taken up, and a pair of boots.
+// far the hem is taken up, how the scarf hangs, and a pair of boots.
 export function createTraveller(own, { size = 1, patch, outfit } = {}) {
 	const root = new THREE.Group()
 	root.name = 'traveller'
@@ -73,7 +73,7 @@ export function createTraveller(own, { size = 1, patch, outfit } = {}) {
 	part(head, oval(0.249, 0.145, 0.104), shadow, 0, 0.119, -0.351)
 	for (const s of [-1, 1])
 		part(head, oval(0.029, 0.062, 0.024), cream, s * 0.09, 0.105, -0.444).rotation.z = s * 0.1
-	const scarf = createScarf(root, coat, own, sage.uniforms.uLightDir)
+	const scarf = createScarf(root, coat, own, sage.uniforms.uLightDir, outfit?.scarf)
 	const legs = [-1, 1].map((s) => {
 		const boot = outfit?.boot() ?? part(figure, oval(0.119, 0.113, 0.165), leather)
 		figure.add(boot)
