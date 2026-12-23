@@ -39,6 +39,55 @@
 			crossorigin
 		/>
 		<title>DodgeThis</title>
+		<script>
+			// Each deploy takes the last build's files away, and for some seconds may not serve its own. When a
+			// script is missing, wait until it is back or a newer build is up, then reload: once for each file,
+			// so never in a loop. It stands here, before the game, because the game may be what is missing.
+			{
+				const KEY = 'dodgethis.reloadedFor'
+				const missing = () =>
+					performance
+						.getEntriesByType('resource')
+						.filter((r) => r.responseStatus >= 400 && r.name.includes('/assets/'))
+						.map((r) => r.name)
+				async function wait(url) {
+					const entry = document.querySelector('script[type=module][src*="/assets/"]')
+					if (!entry) return // the dev server
+					const lost = [...new Set([url || entry.src, ...missing()])]
+					let before
+					try {
+						before = JSON.parse(sessionStorage.getItem(KEY)) || []
+					} catch {
+						return
+					}
+					if (lost.every((file) => before.includes(file))) return
+					const served = async (file) =>
+						(await fetch(file, { method: 'HEAD', cache: 'no-store' })).ok
+					for (let i = 0; i < 60; i++) {
+						await new Promise((done) => setTimeout(done, 1000))
+						try {
+							const page = await (await fetch('/', { cache: 'no-store' })).text()
+							const newer = page.includes('/assets/') && !page.includes(new URL(entry.src).pathname)
+							if (!newer && !(await Promise.all(lost.map(served))).every(Boolean)) continue
+							sessionStorage.setItem(KEY, JSON.stringify([...before, ...lost]))
+							location.reload()
+							return new Promise(() => {}) // the page is on its way out
+						} catch {
+							// Offline for the moment.
+						}
+					}
+				}
+				let waiting
+				window.awaitLostFile = (url) => (waiting ??= wait(url))
+				addEventListener(
+					'error',
+					({ target }) => {
+						if (target.tagName === 'SCRIPT' && target.type === 'module') awaitLostFile(target.src)
+					},
+					true,
+				)
+			}
+		</script>
 		<link rel="icon" type="image/png" href="/favicon.png" />
 		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 		<!-- Link previews; worker/index.js retitles them for a room link. -->

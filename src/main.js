@@ -3,6 +3,9 @@ import { createBrowserApp, reportBootError } from './core/browser.js'
 import { bootFinished } from './core/play-metrics.js'
 import { initTelemetry } from './core/telemetry.js'
 
+const lostImport =
+	/dynamically imported module|importing a module script failed|unable to preload css/i
+
 // Retryable once-loader: deduplicates in-flight calls, caches the resolved value, and resets on rejection.
 function lazy(load) {
 	let done = false
@@ -18,7 +21,10 @@ function lazy(load) {
 					value = result
 					return result
 				},
-				(err) => {
+				async (err) => {
+					// A deploy may have taken the file away; index.html reloads the page once it can.
+					if (lostImport.test(String(err)))
+						await globalThis.awaitLostFile?.(String(err).match(/https?:\S+/)?.[0])
 					pending = null
 					throw err
 				},
