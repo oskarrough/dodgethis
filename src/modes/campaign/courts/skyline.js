@@ -72,7 +72,7 @@ function greatGate() {
 	return { vault: vault.translate(-30, 0, -45), slits: slits.translate(-30, 0, -45) }
 }
 
-function city(omitSouth = false) {
+function city(gateOnly) {
 	const parts = []
 	const sun = new THREE.Vector3(-0.78, 1, 0.41).normalize()
 	const normal = new THREE.Vector3()
@@ -163,26 +163,27 @@ function city(omitSouth = false) {
 			)
 		paint(shape, '#665268', '#d69c79', 1)
 	}
-	tower(34, -83, 16, 29, false)
-	tower(56, -65, 14, 51, true)
-	tower(65, -52, 9, 23, false)
-	tower(78, -8, 18, 17, false)
-	if (!omitSouth) {
+	// The World has whole cities out there instead (far-cities.js).
+	if (!gateOnly) {
+		tower(34, -83, 16, 29, false)
+		tower(56, -65, 14, 51, true)
+		tower(65, -52, 9, 23, false)
+		tower(78, -8, 18, 17, false)
 		tower(92, 48, 17, 38, true)
 		tower(8, 91, 23, 30, true)
 		tower(-14, 101, 12, 15, false)
 		tower(-72, 57, 14, 34, false)
+		tower(-85, 2, 16, 24, true)
 	}
-	tower(-85, 2, 16, 24, true)
 	const geometry = mergeGeometries(parts)
 	const lights = mergeGeometries(windows)
 	for (const part of [...parts, ...windows]) part.dispose()
 	return { city: geometry, lights }
 }
 
-export function addSkyline(root, { omitSouth = false } = {}) {
+export function addSkyline(root, { gateOnly = false } = {}) {
 	const mist = { value: new THREE.Color('#becdd8') }
-	const { city: towers, lights } = city(omitSouth)
+	const { city: towers, lights } = city(gateOnly)
 	const stone = new THREE.Mesh(
 		towers,
 		new THREE.ShaderMaterial({

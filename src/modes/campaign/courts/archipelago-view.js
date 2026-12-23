@@ -3,6 +3,7 @@ import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass
 import { clayGeometry } from './architecture-view.js'
 import { glaze } from './light.js'
 import { addNightSky, dark } from './night.js'
+import { addFarCities } from './far-cities.js'
 import { addSkyline, nightHorizon } from './skyline.js'
 import { addGarden } from './garden.js'
 import { addInkCaps } from './inkcaps.js'
@@ -116,8 +117,9 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 	clearers.push(nightSky.dispose)
 	root.add(sky)
 
-	const clearSkyline = addSkyline(root, { omitSouth: true })
-	clearers.push(clearSkyline)
+	const clearSkyline = addSkyline(root, { gateOnly: true })
+	const farCities = addFarCities(root)
+	clearers.push(clearSkyline, farCities.dispose)
 
 	// One style ink material per shade mode, reused across islands.
 	const curvedShade = own(makeStyleMaterial('courtShade'))
@@ -224,6 +226,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 			sky.position.copy(position).sub(root.position)
 			nightSky.draw()
 			clearSkyline.follow?.(sky.position)
+			farCities.follow(sky.position)
 		},
 		dispose() {
 			for (const clear of clearers) clear()
