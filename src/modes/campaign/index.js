@@ -22,6 +22,7 @@ const lastExchange = {
 	wholeFight: 8, // a fight this short is replayed from its first step
 	beforeThrow: T.windup + 0.75, // time to find the jar before she draws breath
 	noThrow: 4, // a fall or a Heron
+	turn: 1, // scrubbing in from the climb, the lens comes round to the shot over this long
 }
 
 // Keep the opening sight line when possible. A draft can put a wall in it, or move
@@ -177,6 +178,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let waitForRelease = false
 			let sim, timeline, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
 			let turn, turnSpeed, knock, rimHold, stairOffset
+			let framing = null // how the replay keeps the fatal throw in view
 			let inspecting = false
 			let flying = false // Debug: the lens leaves the player's eyes while the court goes on.
 			let lockedAtTakeoff = false
@@ -320,7 +322,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				if (inspecting) {
 					hud.scrubber.close()
 					inspecting = false
-					if (phase === 'replay') rig.startChase()
+					if (phase === 'replay') rig.startChase(framing)
 					else if (!flying) rig.resetToPov()
 					// A catch may arrive before another render. Put its reference eye and
 					// glove back now, not on the next animation frame.
@@ -943,13 +945,37 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			}
 
 			// A loss high in Heltborg opens on its last exchange. The scrubber still holds the climb.
-			function lossReplayStart() {
+			function openReplay() {
 				const { start } = timeline
-				if (level !== heltborgLevel || sim.endedAt - start <= lastExchange.wholeFight) return start
+				replayTime = start
+				framing = null
+				if (
+					sim.over !== 'lost' ||
+					level !== heltborgLevel ||
+					sim.endedAt - start <= lastExchange.wholeFight
+				)
+					return
 				// A fall or a Heron's bill has no throw to go back to.
 				const spit = knock && sim.facts.findLast((f) => f.kind === 'spit' && f.ball === knock.ball)
 				const from = spit ? spit.t - lastExchange.beforeThrow : sim.endedAt - lastExchange.noThrow
-				return Math.max(start, from)
+				replayTime = Math.max(start, from)
+				if (spit) framing = frameThrow(spit)
+			}
+
+			// Follow the fatal ball from the jar's mouth to the traveller, and find a lens for both.
+			function frameThrow(spit) {
+				const sample = (t) => {
+					const slice = timeline.at(t)
+					const shot = t > spit.t && slice.balls.find(([id]) => id === spit.ball)
+					return { slice, ball: shot ? { x: shot[1], y: shot[2], z: shot[3] } : spit }
+				}
+				const times = [replayTime, (replayTime + spit.t) / 2]
+				for (let i = 0; i <= 8; i++) times.push(spit.t + ((sim.endedAt - spit.t) * i) / 8)
+				return rig.frameShot(times.map(sample), sim, {
+					from: replayTime,
+					ease: lastExchange.turn,
+					before: timeline.at(replayTime - lastExchange.turn).chaseYaw,
+				})
 			}
 
 			function startReplay() {
@@ -958,13 +984,13 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				if (sim.over === 'lost') releaseMouse()
 				// Play the extra bounce through the usual replay tail instead of extending it.
 				replayEnd = (knock ? sim.endedAt + T.beat * 0.35 : sim.t) + T.replayTail
-				replayTime = sim.over === 'lost' ? lossReplayStart() : timeline.start
+				openReplay()
 				knock = null
 				if (sim.over === 'won')
 					timeline.recallCloseShaves(sim.endedAt, (from, to) => sim.cameraReach(from, to) === 1)
 				told = 0
 				while (told < sim.facts.length && sim.facts[told].t < replayTime) told++
-				rig.startChase()
+				rig.startChase(framing)
 			}
 
 			function recordLive(realDt) {

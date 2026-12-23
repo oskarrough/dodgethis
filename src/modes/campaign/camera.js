@@ -5,6 +5,10 @@ import T from './tune.js'
 const clamp = THREE.MathUtils.clamp
 const up = new THREE.Vector3(0, 1, 0)
 
+// The replay lens, in metres from the traveller's feet.
+const chase = { back: 6, height: 4.6, ahead: 5, aim: 0.6, fov: 62 }
+const chaseHalf = THREE.MathUtils.degToRad(chase.fov / 2)
+
 // Only the nearest visible, solid surface on the current court is selectable.
 // A raycaster alone would also hit hidden parents and the back of the sky.
 function pick(canvas, camera, activeLevel, x, y) {
@@ -83,6 +87,7 @@ export function createCamera(canvas, signal, pickScene, floorY = 0) {
 	const instanceMatrix = new THREE.Matrix4()
 	let enabled = false
 	let lastSlice = null
+	let shot = null // the bearing and height that keep a fatal throw in the chase view
 	let drag = null
 	const touches = new Map()
 	let pinchDistance = 0
@@ -154,8 +159,9 @@ export function createCamera(canvas, signal, pickScene, floorY = 0) {
 		distance = targetDistance = 0
 	}
 
-	function reset(next) {
+	function reset(next, framing = null) {
 		mode = next
+		shot = framing
 		focus = null
 		lastSlice = null
 		distance = 0
@@ -400,6 +406,91 @@ export function createCamera(canvas, signal, pickScene, floorY = 0) {
 		return k < 1 ? Math.max(0, k - 0.001 / Math.max(0.001, from.distanceTo(to))) : 1
 	}
 
+	// Place the chase lens. A framed shot holds one bearing from its first moment on. Before that,
+	// the view turns to it with recorded time, so scrubbing meets the same picture from either side.
+	function placeChase(slice, sim, framing, eye, target) {
+		const [px, py, pz] = slice.p
+		let { height, aim } = chase
+		let bearing = slice.chaseYaw
+		const turned = framing
+			? THREE.MathUtils.smoothstep(slice.t, framing.from - framing.ease, framing.from)
+			: 0
+		if (turned) {
+			bearing = framing.before + framing.turn * turned
+			height = THREE.MathUtils.lerp(height, framing.height, turned)
+			aim = THREE.MathUtils.lerp(aim, framing.aim, turned)
+		}
+		const f = forwardOf(bearing, 0)
+		eye.set(px - f.x * chase.back, py + height, pz - f.z * chase.back)
+		const shoulder = { x: px, y: py + T.eye, z: pz }
+		eye.lerp(shoulder, 1 - sim.cameraReach(shoulder, eye))
+		target.set(px + f.x * chase.ahead, py + aim, pz + f.z * chase.ahead)
+	}
+
+	// Look from where the shot landed back to where it was released. `samples` pair each recorded
+	// slice with the ball's place, or the mouth it is about to leave. The last is the impact.
+	// Null keeps the ordinary chase, when that shows the shot at least as well.
+	function frameShot(samples, sim, { from, ease, before }) {
+		const release = samples[0].ball
+		const [hx, , hz] = samples.at(-1).slice.p
+		if (Math.hypot(release.x - hx, release.z - hz) < 0.5) return null
+		const bearing = Math.atan2(hx - release.x, hz - release.z)
+		const f = forwardOf(bearing, 0)
+		// Come down from the usual height only as far as a high balcony demands.
+		const half = chaseHalf * 0.86
+		let height = chase.height
+		let low, high
+		for (; ; height -= 0.5) {
+			low = Math.atan2(-height, chase.back)
+			high = Math.atan2(T.height - height, chase.back)
+			for (const { slice, ball } of samples) {
+				const [x, y, z] = slice.p
+				const depth = chase.back + (ball.x - x) * f.x + (ball.z - z) * f.z
+				if (depth < 1) continue
+				const angle = Math.atan2(ball.y - y - height, depth)
+				low = Math.min(low, angle)
+				high = Math.max(high, angle)
+			}
+			if (high - low <= half * 2 || height <= 2) break
+		}
+		const span = chase.back + chase.ahead
+		// If they cannot both fit, keep the traveller's feet in the picture.
+		const usual = Math.atan2(chase.aim - chase.height, span)
+		const tilt = Math.min(Math.max(usual, high - half), low + half)
+		const framing = {
+			from,
+			ease,
+			before,
+			turn: Math.atan2(Math.sin(bearing - before), Math.cos(bearing - before)),
+			height,
+			aim: height + Math.tan(tilt) * span,
+		}
+
+		const lens = new THREE.PerspectiveCamera(
+			chase.fov,
+			canvas.clientWidth / Math.max(1, canvas.clientHeight),
+		)
+		const look = new THREE.Vector3()
+		const point = new THREE.Vector3()
+		const inFrame = ({ x, y, z }) => {
+			point.set(x, y, z).project(lens)
+			return Math.abs(point.x) < 0.94 && Math.abs(point.y) < 0.94 && point.z < 1
+		}
+		const clear = (candidate) =>
+			samples.filter(({ slice, ball }) => {
+				placeChase(slice, sim, candidate, lens.position, look)
+				lens.lookAt(look)
+				lens.updateMatrixWorld()
+				const [x, y, z] = slice.p
+				return (
+					inFrame({ x, y: y + T.height / 2, z }) &&
+					inFrame(ball) &&
+					sim.cameraReach(lens.position, ball) === 1
+				)
+			}).length
+		return clear(framing) > clear(null) ? framing : null
+	}
+
 	function evaluate(slice, { sim, realDt, inspecting = false }) {
 		enabled = inspecting
 		lastSlice = slice
@@ -444,19 +535,13 @@ export function createCamera(canvas, signal, pickScene, floorY = 0) {
 			quat.copy(recordedQuat)
 			fov = recFov
 		} else if (mode === 'chase') {
-			fov = 62
-			const chaseYaw = slice.chaseYaw
-			const cf = forwardOf(chaseYaw, 0)
-			eye.set(px - cf.x * 6, py + 4.6, pz - cf.z * 6)
-			const shoulder = { x: px, y: py + T.eye, z: pz }
-			const reach = sim.cameraReach(shoulder, eye)
-			eye.lerp(shoulder, 1 - reach)
+			fov = chase.fov
+			placeChase(slice, sim, shot, eye, target)
 			if (slice.impulse) {
 				eye.x += slice.impulse.shakeX
 				eye.y += slice.impulse.shakeY
 				eye.z += slice.impulse.shakeZ
 			}
-			target.set(px + cf.x * 5, py + 0.6, pz + cf.z * 5)
 		} else {
 			axes()
 			const next = THREE.MathUtils.damp(distance, targetDistance, 18, realDt)
@@ -543,7 +628,8 @@ export function createCamera(canvas, signal, pickScene, floorY = 0) {
 			e.stopPropagation()
 			if (enabled && !e.repeat) heldKeys.add('Space')
 		},
-		startChase: () => reset('chase'),
+		startChase: (framing) => reset('chase', framing),
+		frameShot,
 		toggleMode,
 		evaluate,
 	}
