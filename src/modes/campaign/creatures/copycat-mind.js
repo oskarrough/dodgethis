@@ -1,4 +1,5 @@
 import { standing } from './copycat-figure.js'
+import { hopefulPose, impressions, slyPose, slyTime } from './copycat-impressions.js'
 import * as P from './copycat-poses.js'
 import { bump, clamp, ease, wrap } from './motion.js'
 import T from '../tune.js'
@@ -7,7 +8,7 @@ import T from '../tune.js'
 // Level 3 and walks the kerb there. It takes you for the finest thing that ever crossed, falls off
 // the kerb at the sight of you, and tries to race you over. It copies your jump a beat late and
 // lands it wrong. Stop short and it can't: it shoots past, saves itself, tiptoes back to your side and
-// stands as you are standing.
+// stands as you are standing. Look at it then, and it does you impressions of whoever you have beaten.
 //
 // Nothing here touches the player or the World. It steps by `dt`, so a pause holds it still.
 
@@ -47,6 +48,10 @@ export const C = {
 	beamSpeed: 1.6,
 	tempted: 2.6, // seconds you must stand near the finish
 	temptation: 5, // metres from the finish
+	watched: 0.8, // radians off the middle of your view: you needn't turn to it, only have it there
+	attend: 1.5, // seconds you must stand there looking at it before it performs
+	encore: 2.6, // and from the end of one impression to the next
+	breather: 6, // and once it has been through them all
 	late: 0.32, // seconds behind your jump
 	hop: 0.52, // seconds in the air
 	hopHeight: 0.5,
@@ -68,12 +73,14 @@ const mixPose = (from, to, k) => {
 	return out
 }
 
-export function copycatMind() {
+// `repertoire()` is whom it can do, the latest win first (copycat-impressions.js).
+export function copycatMind(repertoire = () => []) {
 	// u runs from Level 3's door to the west landing. `dir` is +1 for a race that way.
 	let u, z, y, v, yaw, dir, side
 	let mode, age, pose, stride, steps
 	let hop, hopDue, wasGrounded, stillFor, goingFor, idleFor, awayFor, kerbFor, visits
 	let last, finish, bopped, heard
+	let act, known, done, held, watchedFor, patience, wobble, dropped
 	const cues = []
 
 	const cue = (kind) => cues.push(kind)
@@ -94,6 +101,12 @@ export function copycatMind() {
 		hop = hopDue = last = finish = bopped = null
 		wasGrounded = true
 		stillFor = goingFor = idleFor = awayFor = kerbFor = visits = heard = 0
+		act = held = null
+		known = ''
+		done = watchedFor = 0
+		patience = C.attend
+		wobble = 1
+		dropped = Infinity
 		cues.length = 0
 		enter('kerb')
 	}
@@ -116,8 +129,27 @@ export function copycatMind() {
 		return abs(cross - bridge.z) < 1.65
 	}
 
-	// `unseen()` says whether its whole kerb is out of your sight.
-	function step(dt, p, unseen = () => false) {
+	// Whether you are looking at it, and not merely past it.
+	function eyed(p) {
+		const dx = bridge.x - u - p.x,
+			dy = y + 0.45 - p.y - T.eye,
+			dz = z - p.z
+		const pitch = p.pitch ?? 0
+		const ahead = cos(pitch) * (-sin(p.yaw) * dx - cos(p.yaw) * dz) + sin(pitch) * dy
+		return ahead > cos(C.watched) * hypot(dx, dy, dz)
+	}
+	// The next of them, or null. A new win goes to the front.
+	function nextAct() {
+		const acts = repertoire()
+		if (acts.join() !== known) {
+			known = acts.join()
+			done = 0
+		}
+		return acts.length ? acts[done % acts.length] : null
+	}
+
+	// `unseen()` says whether its whole kerb is out of your sight. While `busy` you are accepting a Challenge.
+	function step(dt, p, unseen = () => false, busy = false) {
 		if (!(dt > 0)) return
 		const footfalls = floor(stride)
 		dt = min(dt, 1 / 30) // as the walk itself does
@@ -137,6 +169,9 @@ export function copycatMind() {
 		idleFor = speed < 0.7 && p.grounded ? idleFor + dt : 0
 		const jumped = wasGrounded && !p.grounded && p.vy > 4
 		wasGrounded = p.grounded
+		const threw = held !== null && held !== undefined && p.held === null
+		held = p.held
+		watchedFor = !busy && !threw && idleFor > 0 && eyed(p) ? watchedFor + dt : 0
 
 		const seen = sees(p, d)
 		const onBridge =
@@ -363,6 +398,41 @@ export function copycatMind() {
 					steps = 0
 					enter('tempt')
 				} else if (abs(you() + C.beside - me()) > 1.2) enter('tiptoe')
+				else if (near >= C.temptation && !hop && hopDue === null && !jumped) {
+					if (min(age, watchedFor) > patience && nextAct()) perform()
+				}
+				break
+			}
+			case 'act': {
+				// Facing you, for once.
+				want = bearing
+				turn = 9
+				const { cues: noises, time } = impressions[act]
+				const t = age - slyTime
+				blend = 30
+				if (t < 0) target = slyPose(age, look)
+				else if (t < time) {
+					target = impressions[act].pose(t, wobble)
+					target.look += look
+					for (const [at, kind] of noises) if (t >= at && t - dt < at) cue(kind)
+				} else {
+					target = hopefulPose(t - time, look)
+					blend = 14
+				}
+				if (goingFor > C.moving) resume()
+				else if (jumped || threw || busy) {
+					patience = C.attend
+					enter('mimic')
+				} else if (abs(you() + C.beside - me()) > 1.2) enter('tiptoe')
+				else if (t > time + C.encore) {
+					done++
+					wobble = -wobble
+					// Between times it is you again.
+					const acts = known.split(',').length
+					patience = done % acts ? C.attend : C.breather
+					if (done % acts && watchedFor > 0) perform()
+					else enter('mimic')
+				}
 				break
 			}
 			case 'tempt': {
@@ -487,7 +557,8 @@ export function copycatMind() {
 				v = 0
 				enter('home')
 			}
-		} else if (!onBridge && ['mimic', 'tiptoe', 'teeter', 'tempt'].includes(mode)) enter('mark')
+		} else if (!onBridge && ['mimic', 'act', 'tiptoe', 'teeter', 'tempt'].includes(mode))
+			enter('mark')
 		else if (awayFor > 3 && ['adore', 'puff'].includes(mode)) enter('home')
 
 		// Your jump, a beat late.
@@ -531,8 +602,15 @@ export function copycatMind() {
 		}
 		if (floor(stride) !== footfalls) cue('step')
 		const drawn = { ...target, y: target.y + lift }
+		// It may be halfway to the floor as somebody else when you set off, so it gets up quickly, not at once.
+		dropped = mode === 'act' ? 0 : dropped + dt
+		if (mode !== 'act' && dropped < 0.25) blend = min(blend, 11)
 		pose = mixPose(pose, drawn, 1 - exp(-blend * dt))
 
+		function perform() {
+			act = nextAct()
+			enter('act')
+		}
 		function inward() {
 			// Which way is over, seen from its own front: always towards the middle of the bridge.
 			return cos(yaw - PI / 2) > 0 ? -1 : 1
@@ -618,6 +696,9 @@ export function copycatMind() {
 		},
 		get pose() {
 			return pose
+		},
+		get act() {
+			return mode === 'act' ? act : null
 		},
 		get dir() {
 			return dir

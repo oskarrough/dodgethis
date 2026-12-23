@@ -1,14 +1,16 @@
 import T from '../tune.js'
+import { impressions, slyTime } from './copycat-impressions.js'
 import { bridge, copycatMind } from './copycat-mind.js'
 
 // The Copycat's moments for Studio. A player made of nothing but instructions crosses the bridge in
 // front of the real mind, and each frame is kept, so the scrubber can go to any of them.
 
-const { floor, min, PI } = Math
+const { atan2, floor, hypot, min, PI } = Math
 const FRAME = 1 / 60
 
 // `go(t, u)` is how the player moves at `t`, having come `u` metres along the bridge.
 // `from` is the mode the clip opens on, `before` how much earlier, and `end` how long it lasts.
+// `won` is whom you have beaten, and has you look at it.
 export const copycatScenes = [
 	{
 		id: 'meet',
@@ -74,10 +76,19 @@ export const copycatScenes = [
 		end: 3.2,
 		go: (t, u) => ({ west: u < -3 ? 1 : 0, bop: t > 6 }),
 	},
+	...Object.entries(impressions).map(([id, { time }]) => ({
+		id,
+		name: `As the ${id[0].toUpperCase()}${id.slice(1)}`,
+		from: 'act',
+		before: 0.4,
+		end: slyTime + time + 2.4,
+		won: [id],
+		go: (t, u) => ({ west: u < 7 ? 1 : 0 }),
+	})),
 ]
 
-export function playScene({ from, before, end, go }) {
-	const mind = copycatMind()
+export function playScene({ from, before, end, won, go }) {
+	const mind = copycatMind(() => won ?? [])
 	const p = {
 		x: bridge.x + 10,
 		y: bridge.y,
@@ -112,6 +123,12 @@ export function playScene({ from, before, end, go }) {
 			}
 		}
 		p.x += p.vx * FRAME
+		if (won) {
+			const dx = mind.x - p.x,
+				dz = mind.z - p.z
+			p.yaw = atan2(-dx, -dz)
+			p.pitch = atan2(mind.y + 0.45 - p.y - T.eye, hypot(dx, dz))
+		}
 		const was = mind.mode
 		if (bop && !since.bopped) mind.bop(-8, 2)
 		mind.step(FRAME, p)

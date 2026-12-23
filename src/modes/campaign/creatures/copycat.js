@@ -8,8 +8,9 @@ import { still, throwOf } from './your-throw.js'
 // The Copycat on its bridge west of Level 3: copycat-mind.js decides, copycat-figure.js draws, and
 // this puts the two in the World and lets your ball touch it.
 //
-// Hook: `const copycat = copycatOn(scene, signal)`, then `copycat(dt, sim, camera)` each frame, with
-// `camera` null and `dt` 0 while paused; `copycat.reset()` on a restart. It has no collider and no
+// Hook: `const copycat = copycatOn(scene, signal, repertoire)`, then `copycat(dt, sim, camera, challenged)`
+// each frame, with `camera` null and `dt` 0 while paused. `repertoire()` is whom you have beaten
+// (copycat-impressions.js) and `challenged` the start now being accepted; `copycat.reset()` on a restart. It has no collider and no
 // weight, so it can neither stop you nor press a plate.
 
 const { hypot, max, min } = Math
@@ -34,16 +35,17 @@ const sounds = {
 	bop: [WOOD, 0.6, 1.6],
 }
 
-export function copycatOn(scene, signal) {
+export function copycatOn(scene, signal, repertoire) {
 	const figure = copycatFigure()
-	const mind = copycatMind()
+	const mind = copycatMind(repertoire)
 	scene.add(figure.root)
 	const right = new THREE.Vector3()
 	let touched = null // the last throw to have hit it, which won't do so twice
 
 	function play(kind, camera) {
 		if (!camera) return
-		const [url, gain, rate] = sounds[kind]
+		const [url, loud, rate] = sounds[kind]
+		const gain = mind.act ? 0.5 * loud : loud // an impression is only for you
 		const dx = mind.x - camera.eye.x,
 			dz = mind.z - camera.eye.z
 		const d = hypot(dx, mind.y - camera.eye.y, dz)
@@ -109,10 +111,10 @@ export function copycatOn(scene, signal) {
 		figure.draw(mind.pose)
 	}
 
-	function copycat(dt, sim, camera) {
+	function copycat(dt, sim, camera, challenged) {
 		if (!(dt > 0)) return
 		feel(min(dt, 1 / 30), sim)
-		mind.step(dt, sim.player, () => unseen(sim))
+		mind.step(dt, sim.player, () => unseen(sim), !!challenged)
 		for (const kind of mind.cues.splice(0)) play(kind, camera)
 		draw()
 	}
@@ -121,6 +123,7 @@ export function copycatOn(scene, signal) {
 		touched = null
 		draw()
 	}
+	copycat.state = () => ({ mode: mind.mode, act: mind.act, pose: mind.pose })
 	draw()
 	signal.addEventListener('abort', () => figure.dispose(), { once: true })
 	return copycat

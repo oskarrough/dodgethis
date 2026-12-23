@@ -32,6 +32,7 @@ import { railWelcome } from './creatures/rail-welcome.js'
 import { mirrorTwins } from './creatures/mirror-twins.js'
 import { chairFigure } from './creatures/chair.js'
 import { copycatOn } from './creatures/copycat.js'
+import { repertoire } from './creatures/copycat-impressions.js'
 import { still, throwOf, yourBall } from './creatures/your-throw.js'
 import { restingHeron } from './creatures/resting-heron.js'
 import { restingPuffers } from './creatures/resting-puffer.js'
@@ -417,7 +418,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	architecture.stonework.push(rosca.solid)
 	const chair = chairFigure(walk, chairSpots, run.signal)
 	architecture.stonework.push(chair.solid)
-	const copycat = copycatOn(walk, run.signal)
+	const copycat = copycatOn(walk, run.signal, () => repertoire(starts, cleared))
 	const { crackedKiln } = archipelago
 	const pot = crackedKiln && softPot(walk, crackedKiln.pot, run.signal, memory?.softClay)
 	if (kilnOpen && memory?.softClay?.fired === true) pot?.fire(aqueductOffset)
@@ -1465,7 +1466,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		bell(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		rosca(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		twins(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null, sim.balls)
-		copycat(active && !flying && !closeEditor ? dt : 0, sim, active ? camera : null)
+		copycat(
+			active && !flying && !closeEditor ? dt : 0,
+			sim,
+			active ? camera : null,
+			challenging?.start,
+		)
 		if (!closeEditor) puffers(active && !flying ? dt : 0, sim, camera, challenging?.start)
 		chair(
 			active && !flying && !closeEditor ? dt : 0,

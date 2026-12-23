@@ -22,6 +22,7 @@ export const standing = {
 	roll: 0, // to its right
 	down: 0, // 1 when it lies or sits on the ground, its feet in the air
 	squash: 1,
+	swell: 1, // bigger all round
 	crest: 0.35, // 0 stands straight up, 1.4 streams behind, -1.5 hangs over the eyes
 	fold: 0, // a bend half way up the crest
 	look: 0, // the face round the body, to its left
@@ -31,6 +32,7 @@ export const standing = {
 	bend: 0.35, // 1 has the inner ends up, and the whole brow pleading
 	arms: [0.35, 0.35], // from the sides, up to PI over its head
 	swing: [0, 0], // the arms, forward and round
+	reach: 0, // 1 has the shoulders round in front, side by side
 	feet: [
 		[0, 0, 0], // forward, up, toes down
 		[0, 0, 0],
@@ -157,9 +159,10 @@ export function copycatFigure() {
 	return {
 		root,
 		draw(pose) {
-			const { y, rise, lean, roll, down, squash } = pose
-			const wide = 1 / sqrt(squash)
-			const height = FOOT + 0.31 * squash
+			const { y, rise, lean, roll, down, squash, swell, reach } = pose
+			const wide = swell / sqrt(squash)
+			const tall = swell * squash
+			const height = FOOT + 0.31 * tall
 			// Upright it leans from the feet, and lying down it rolls about its own middle.
 			body.position.set(
 				-sin(roll) * height * (1 - down),
@@ -167,7 +170,7 @@ export function copycatFigure() {
 				sin(lean) * height * (1 - down),
 			)
 			body.rotation.set(lean, 0, roll)
-			body.scale.set(wide, squash, wide)
+			body.scale.set(wide, tall, wide)
 
 			face.rotation.y = pose.look
 			const open = max(0.05, pose.open)
@@ -186,6 +189,7 @@ export function copycatFigure() {
 			crest.rotation.x = -pose.crest
 			tip.rotation.x = -pose.fold
 			arms.forEach((arm, i) => {
+				arm.position.set(sides[i] * (0.265 - 0.1 * reach), 0.03 - 0.06 * reach, 0.21 * reach)
 				arm.rotation.set(-pose.swing[i], 0, sides[i] * pose.arms[i])
 			})
 
