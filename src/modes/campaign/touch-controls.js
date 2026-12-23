@@ -49,7 +49,7 @@ export function createTouchControls(canvas, run) {
 	let move = null
 	const pointers = new Map() // id → { role, x, y, steering } and the stick's floating centre
 
-	// Every finger that came down while a tap could skip or retry: id → { x, y, at, still, action }.
+	// Every finger that came down while a tap could skip or retry: id → { x, y, at, still, lens, action }.
 	// One still down from play is not among them, so it neither taps nor spoils another's tap.
 	const taps = new Map()
 
@@ -167,7 +167,11 @@ export function createTouchControls(canvas, run) {
 		// A finger resting on the scene leaves room for a tap; one that has dragged does not.
 		const free = scene && [...taps.values()].every((tap) => tap.still)
 		const { pointerId: id, clientX: x, clientY: y, timeStamp: at } = e
-		taps.set(id, { x, y, at, still: scene, action: free ? action : null })
+		// Two that both came down on a free lens are a pinch before either has moved.
+		const lens = scene && !!owner.lensFree?.()
+		const pinch = lens && [...taps.values()].some((tap) => tap.lens)
+		if (pinch) spoilTaps()
+		taps.set(id, { x, y, at, still: scene, lens, action: free && !pinch ? action : null })
 	}
 
 	// One finger on the move makes a drag or a pinch of all that are down.
@@ -276,7 +280,8 @@ export function createTouchControls(canvas, run) {
 
 	return {
 		// `next`: live(), look(dx, dy) in radians, act(), beckon(), release(), pause() and, in a fight, retry()
-		// and tap(), which returns what a tap on the scene would do now, if anything.
+		// and tap(), which returns what a tap on the scene would do now, if anything,
+		// with lensFree(), whether fingers turn the replay camera.
 		own(scope, next) {
 			owner = next
 			nodes.retry.hidden = !next.retry

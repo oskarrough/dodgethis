@@ -660,6 +660,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				beckon: beckonPress,
 				release,
 				retry: retryRound,
+				lensFree: () => inspecting,
 				tap() {
 					if (closeEditor) return null
 					if (inspecting || phase === 'done') return sim.over === 'lost' ? retryFromScene : null
