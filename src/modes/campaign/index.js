@@ -173,7 +173,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const trialSlot = `playground.trial-${id}`
 			const trial = !level && id && (kept(trialSlot) ?? trials.get(id))
 			const slot = trial ? trialSlot : 'playground'
-			loadLevel(options.draft ?? (level ? undefined : trial || kept(slot)))
+			loadLevel(options.draft ?? (level ? trials.get(`${level}-${id}`) : trial || kept(slot)))
 			// The World's fingers come along to the fight. A level opened by its own link brings its own.
 			const touch = island?.touch ?? createTouchControls(canvas, run)
 			let encounter, camera

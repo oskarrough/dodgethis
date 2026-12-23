@@ -278,7 +278,8 @@ export function createSimulation(
 	const zones = (range ? [] : rings).map((zone, i) => ({
 		...zone,
 		index: i,
-		next: zone.firstAt,
+		// `afterJars` holds an arrival back until everyone who opened the level has fallen.
+		next: zone.afterJars ? Infinity : zone.firstAt,
 		remaining: zone.count,
 		random: rng(encounter.seed + 7919 * (i + 1)),
 	}))
@@ -1587,6 +1588,9 @@ export function createSimulation(
 	function defeat(enemy) {
 		const zone = zones[enemy.zoneIndex]
 		if (zone?.waitForDefeat && zone.remaining) zone.next = sim.t + zone.interval
+		if (!zone && jars.every((j) => !j.alive || j.zoneIndex !== undefined))
+			for (const z of zones)
+				if (z.afterJars && z.next === Infinity && z.remaining) z.next = sim.t + z.firstAt
 		if (foes.some(([, actors]) => actors.some(standing))) return
 		if (jars.every((j) => !j.alive) && zones.every((z) => !z.remaining)) endRound('won')
 	}

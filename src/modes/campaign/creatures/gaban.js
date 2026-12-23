@@ -19,6 +19,7 @@ export const G = {
 	missed: 0.9, // and how long after you have thrown the ball somewhere else
 	look: 0.95, // he turns your ball over before he gives it back
 	hurt: 1.2,
+	fold: 0.3, // while his arms are still closing, a ball thrown before they began gets through
 	calm: 1.5, // the least time between folding his arms and the next throw
 }
 
@@ -95,13 +96,19 @@ export function createGabanRules({ player, emit, toss }) {
 		},
 		// A ball of yours reached him. False if it did him no harm.
 		struck(jar, ball, t) {
-			if (bare(jar.coat)) {
+			const { mode, was, since } = jar.coat
+			// You let go while the belly was bare: that throw is yours, even if you have since caught his.
+			const beaten =
+				bare({ mode: was }) &&
+				ball.releasedAt < since &&
+				(mode === 'startle' || (mode === 'guard' && t - since < G.fold))
+			if (bare(jar.coat) || beaten) {
 				// The ball over his head is forgotten.
 				jar.windup = 0
 				if (!jar.cracked) go(jar, 'hurt', t, null)
 				return true
 			}
-			if (jar.coat.mode === 'guard' || jar.coat.mode === 'startle') {
+			if (mode === 'guard' || mode === 'startle') {
 				ball.gone = true
 				go(jar, 'inspect', t)
 			}

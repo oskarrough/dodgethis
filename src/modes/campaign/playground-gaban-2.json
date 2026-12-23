@@ -1,0 +1,22 @@
+{
+	"title": "2",
+	"seed": 23,
+	"spawn": { "x": -5.5, "z": 11 },
+	"jars": [{ "preset": "gaban", "x": -9.5, "z": 4, "fireAt": 2.6 }],
+	"boxes": [],
+	"zones": [
+		{
+			"x": -5.5,
+			"z": -1.2,
+			"r": 1.5,
+			"preset": "gaban",
+			"firstAt": 2.2,
+			"shotDelay": 2.6,
+			"interval": 1,
+			"count": 1,
+			"waitForDefeat": false,
+			"afterJars": true
+		}
+	],
+	"buildings": [{ "piece": "gate", "x": -5.5, "z": 3 }]
+}

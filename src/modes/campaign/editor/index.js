@@ -521,7 +521,18 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 					throw Error(
 						`Each zone needs an enemy, radius ≥ ${m.r} m, start ≥ ${m.firstAt} s, interval ≥ ${m.interval} s, count ${m.count}–${zoneMaxCount} and a wait setting.`,
 					)
-				return { ...point(p), r, preset, firstAt, shotDelay, interval, count, waitForDefeat }
+				const after = p.afterJars === true && { afterJars: true }
+				return {
+					...point(p),
+					r,
+					preset,
+					firstAt,
+					shotDelay,
+					interval,
+					count,
+					waitForDefeat,
+					...after,
+				}
 			},
 		)
 	if (total(pieces(draft)) > 40) throw Error(limit)
