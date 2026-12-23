@@ -27,6 +27,7 @@ import { softPot } from './creatures/soft-pot.js'
 import { sleeperSolid } from './creatures/door-snapper.js'
 import { sundialStone } from './creatures/sundial-botijo.js'
 import { homecomings } from './creatures/homecoming.js'
+import { fetchingSnapper } from './creatures/fetching-snapper.js'
 import { railWelcome } from './creatures/rail-welcome.js'
 import { mirrorTwins } from './creatures/mirror-twins.js'
 import { chairFigure } from './creatures/chair.js'
@@ -341,8 +342,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const preview =
 		trial || fromStudio || ['editor', 'start', 'at', 'voyage'].some((key) => params.has(key))
 	// ?voyage puts you aboard at Water with the ferry ready to sail home, and ?voyage=2.55 holds the crossing
-	// at that second. &friends=5,6,10 are the levels you have won, in order,
-	// and &look=0,1.1 is the yaw and pitch you face with.
+	// at that second. &look=0,1.1 is the yaw and pitch you face with.
+	// &friends=5,6,10 are the levels you have won, in order, in any preview. Nothing of it is saved.
 	const aboard = params.has('voyage')
 	const held = Number(params.get('voyage')) || 0
 	const memory = preview ? null : worldMemory()
@@ -793,6 +794,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		chair.reset()
 		copycat.reset()
 		puffers.reset()
+		fetching.reset()
 		ferry.reset(spawn)
 		sim = makeSim()
 		settle(spawn)
@@ -1379,6 +1381,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			challenging?.start,
 			beckon?.seen === null ? beckon.yard : null,
 		)
+		if (!closeEditor)
+			fetching(active && !flying ? dt : 0, sim, calling && calling.left, challenging?.start)
 		rail(ferry.homeward, sim.player)
 		let slice = currentSlice()
 		camera = rig.evaluate(slice, {
@@ -1844,9 +1848,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			saveProgress()
 		},
 	})
+	const fetching = fetchingSnapper(starts, cleared, (kind, at) =>
+		sounds.play({ kind, x: at.x, z: at.z }, sim.player, at),
+	)
 	const rail = railWelcome(starts, cleared)
-	if (aboard)
-		for (const level of (params.get('friends') ?? '5,6,10').split(',').map(Number)) {
+	const friends = params.get('friends') ?? (aboard ? '5,6,10' : null)
+	if (preview && friends)
+		for (const level of friends.split(',').map(Number)) {
 			const friend = starts.find(({ island }) => island.level === level)
 			if (friend) cleared.add(friend.island.name)
 		}

@@ -326,6 +326,11 @@ function roots(runner, add) {
 	}
 }
 
+// What he does with himself outside a fight, on top of the pose, all of it optional in `whip`: `turn` and
+// `dip` point the whole head, in radians, `gape` holds the jaws that far open, `heels` digs the feet in
+// ahead of him, `pull` draws him out by the teeth and `scowl` is only the brows.
+const idle = { turn: 0, dip: 0, gape: null, heels: 0, pull: 0, scowl: 0 }
+
 export function snapperFigure(index = 0) {
 	const root = new THREE.Group(),
 		runner = new THREE.Group(),
@@ -391,8 +396,14 @@ export function snapperFigure(index = 0) {
 	const phase = index * 2.39
 	return {
 		root,
+		// The world place between his front teeth, as last drawn.
+		bite(at) {
+			fruit.updateWorldMatrix(true, false)
+			return at.set(0, 0.02, 0.6).applyMatrix4(fruit.matrixWorld)
+		},
 		draw({ stride, center, coil, chomp, skid, hurt = false, deathAge, whip }, t) {
 			const age = deathAge ?? 0
+			const { turn, dip, gape: held, heels, pull, scowl } = whip ? { ...idle, ...whip } : idle
 			runner.visible = age < 0.64
 			shadow.visible = age < 0.49
 			if (!runner.visible) return
@@ -407,9 +418,9 @@ export function snapperFigure(index = 0) {
 			runner.rotation.set(-out * PI * 1.6, 0, out * 0.75)
 			runner.scale.setScalar(1 - out)
 			const stop = skid > 0 ? 1 - ease(skid, 0.35, 0.55) : 0
-			const slide = stop * ease(skid, 0.01, 0.15)
+			const slide = Math.max(stop * ease(skid, 0.01, 0.15), heels)
 			const clack = stop * sin(PI * ease(skid, 0.018, 0.12))
-			const run = (1 - coil) * (1 - chomp) * (1 - stop)
+			const run = (1 - coil) * (1 - chomp) * (1 - stop) * (1 - heels)
 			const hop = Math.abs(sin(stride)) * run
 			const lean = cos(stride) * run
 			// A bad landing carries the chin nearly to the flags. Pick by the instant
@@ -420,7 +431,7 @@ export function snapperFigure(index = 0) {
 				ease(sin(t * 5.7 + phase), 0.62, 1) * run + stop * sin(PI * ease(skid, 0.17, 0.43))
 			const gape = Math.min(
 				1,
-				(0.046 + 0.157 * hop) * run + 0.28 * coil + chomp + pop * 0.4 + 0.22 * lick,
+				held ?? (0.046 + 0.157 * hop) * run + 0.28 * coil + chomp + pop * 0.4 + 0.22 * lick,
 			)
 			const squeeze = 0.12 * coil + 0.17 * clack + 0.07 * (1 - hop) * run
 			// Stretch around the rear hinge. At full gape the tooth tips travel
@@ -438,6 +449,10 @@ export function snapperFigure(index = 0) {
 				fruit.rotation.z -= 0.75 * x * bend + 0.65 * askew
 				fruit.scale.x *= 1 + 0.32 * squat
 				fruit.scale.y *= 1 - 0.36 * squat
+				fruit.rotation.x += dip
+				fruit.rotation.y += turn
+				fruit.position.z += 0.16 * pull
+				fruit.scale.z *= 1 + 0.3 * pull
 			}
 			fruit.updateMatrix()
 			pivot(crown, -0.319 * gape)
@@ -451,7 +466,7 @@ export function snapperFigure(index = 0) {
 				Math.max(blink, clack, 0.92 * trip, whip?.wince ?? 0),
 				Math.max(shock, whip?.daze ?? 0),
 				shock * ease(skid, 0.18, 0.26),
-				coil,
+				Math.max(coil, scowl),
 			)
 			tongue.rotation.set(-0.31 * gape - 0.31 * lick, -0.18 + 0.25 * lick, 0)
 			tongue.scale.z = 0.53 + 0.48 * gape + 0.64 * lick

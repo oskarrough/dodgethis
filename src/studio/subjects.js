@@ -15,8 +15,10 @@ import { pufferBreath } from '../modes/campaign/creatures/puffer-breath.js'
 import { pufferFigure } from '../modes/campaign/creatures/puffer-figure.js'
 import { drawBreath } from '../modes/campaign/creatures/resting-puffer.js'
 import { snapperPose } from '../modes/campaign/creatures/snapper.js'
+import { rooms } from '../modes/campaign/creatures/fetching-snapper.js'
 import { snapperFigure } from '../modes/campaign/creatures/snapper-figure.js'
 import { createHeron, heronPose } from '../modes/campaign/creatures/heron.js'
+import { fetchScenes, playFetch } from '../modes/campaign/creatures/snapper-scenes.js'
 import { heronFigure } from '../modes/campaign/creatures/heron-figure.js'
 import {
 	heronAtWater,
@@ -393,6 +395,74 @@ function snapper() {
 					figure.draw(snapperPose(s, t), t)
 				},
 				dispose: () => figure.dispose(),
+			}
+		},
+	}
+}
+
+// The beaten Snapper on his own floor, with your ball. Seen from beside the line between you.
+function snapperFetching() {
+	return {
+		id: 'snapper-fetch',
+		name: 'Snapper playing fetch',
+		group: 'campaign',
+		actions: fetchScenes.map(({ id, name, end }) => clip(id, name, end)),
+		follow: new THREE.Vector3(2.4, 2.2, 2.4),
+		build(holder) {
+			const figure = snapperFigure(0)
+			const owned = []
+			const add = (geometry, material) => {
+				owned.push(geometry, material)
+				const mesh = new THREE.Mesh(geometry, material)
+				holder.add(mesh)
+				return mesh
+			}
+			// His floor, and the joints of it, which show how fast he goes.
+			for (const { west, east, north, south } of rooms) {
+				const slab = add(
+					new THREE.BoxGeometry(east - west, 0.1, south - north),
+					makeStyleMaterial('sand'),
+				)
+				slab.position.set((west + east) / 2, -0.05, (north + south) / 2)
+				for (let x = west + 1; x < east; x += 1.5)
+					add(
+						new THREE.BoxGeometry(0.04, 0.012, south - north),
+						makeStyleMaterial('hole'),
+					).position.set(x, 0, (north + south) / 2)
+			}
+			const ball = add(new THREE.SphereGeometry(T.ballRadius, 20, 14), makeStyleMaterial('ink'))
+			holder.add(figure.root)
+			const played = {}
+			const sceneOf = (id) =>
+				(played[id] ??= playFetch(
+					fetchScenes.find((s) => s.id === id),
+					figure,
+				))
+			const seen = { center: new THREE.Vector3(), yaw: 0, pitch: 0.16 }
+			return {
+				follow(t, action) {
+					const scene = sceneOf(action)
+					seen.center.set(0, 0.85, 0)
+					for (let i = -4; i <= 4; i++) {
+						const { x, z } = scene.at(Math.max(0, t + i / 20))
+						seen.center.x += x / 9
+						seen.center.z += z / 9
+					}
+					seen.yaw = scene.seenFrom
+					return seen
+				},
+				draw(t, action) {
+					const { x, y, z, yaw, pose, clock, ball: at } = sceneOf(action).at(t)
+					figure.root.position.set(x, y, z)
+					figure.root.rotation.set(0, yaw, 0)
+					figure.draw(pose, clock)
+					ball.visible = !!at
+					if (at) ball.position.copy(at)
+				},
+				dispose() {
+					figure.dispose()
+					for (const thing of owned) thing.dispose()
+				},
 			}
 		},
 	}
@@ -796,6 +866,7 @@ export const subjects = [
 	puffer(),
 	restingPuffer(),
 	snapper(),
+	snapperFetching(),
 	heron(),
 	ferryman(),
 	copycat(),
