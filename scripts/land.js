@@ -1,7 +1,8 @@
 // bun run land [--dry-run] [change…] — put your committed changes on main, checked and tested.
-// Copies the changes onto main@origin in a throwaway git worktree, so nothing of yours or anyone
-// else's is rewritten on the way, runs check and test there, and pushes without force: the server
-// refuses anything but a step forward. With no change named it lands @-, if that is the only one waiting.
+// Rebases your changes onto main@origin, runs check and test on exactly that commit in a throwaway
+// git worktree (other edits in the checkout cannot colour the result), and pushes without force: the
+// server refuses anything but a step forward. It stops if other work sits under or on your changes.
+// With no change named it lands @-, if that is the only one waiting.
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -40,8 +41,8 @@ function chosen(names) {
 			)
 		return waiting
 	}
-	const ids = log(union(names.map((name) => `(${name})`)))
-	const waiting = new Set(log('main@origin..all()'))
+	const ids = log(union(names.map((name) => `(${name})`)), 'change_id ++ "\\n"')
+	const waiting = new Set(log('main@origin..all()', 'change_id ++ "\\n"'))
 	for (const id of ids) {
 		const [line] = log(id, title)
 		if (!waiting.has(id)) throw new Error(`Already on main: ${line}`)
@@ -52,75 +53,76 @@ function chosen(names) {
 	return ids
 }
 
-function copyOnto(tree, head, ids) {
-	sh(['git', 'reset', '--hard', '--quiet', head], { cwd: tree })
-	for (const id of ids) {
-		if (sh(['git', 'cherry-pick', '--allow-empty', id], { cwd: tree, ok: true })) continue
-		const files = sh(['git', 'diff', '--name-only', '--diff-filter=U'], { cwd: tree })
-		throw new Error(
-			`CONFLICT landing ${log(id, title)[0]}\n${files}\nNothing was pushed or changed. Rebase your change onto main@origin, resolve it and land again.`,
-		)
+// Only your changes may move: nothing unnamed between them and main, nothing but @ on top.
+function alone(ids) {
+	const set = union(ids)
+	for (const [where, revset] of [
+		['under', `(main@origin..(${set})) ~ (${set}) ~ ::main@origin`],
+		['on top of', `(${set}):: ~ (${set}) ~ @`],
+	]) {
+		const others = log(revset, title)
+		if (others.length)
+			throw new Error(
+				`Other work sits ${where} your changes. Name it too if it is yours, or move yours clear of it:\n${others.join('\n')}`,
+			)
 	}
 }
 
-const remoteHead = () => sh(['git', 'ls-remote', 'origin', 'refs/heads/main']).split('\t')[0]
-
-// Drop the originals now that main has their copies, but only when nothing else sits on them.
-function tidy(ids, landed) {
+// Moves your changes (and @, if it sits on them) onto main@origin, or back where they were on conflict.
+function rebase(ids) {
 	const set = union(ids)
-	const others = log(`(${set}):: ~ (${set}) ~ @`)
-	if (others.length) return 'Other work sits on your old changes, so they were left where they are.'
-	const under = log('@-')[0]
-	if (ids.includes(under)) {
-		if (log(`(main@origin..@-) ~ (${set}) ~ empty()`).length)
-			return 'Your checkout holds other unlanded changes, so it was left where it is.'
-		sh(['jj', 'rebase', '-s', '@', '-d', landed])
-		if (log('@ & conflicts()').length) {
-			sh(['jj', 'rebase', '-s', '@', '-d', under])
-			return 'Uncommitted edits here clash with main, so this checkout was left where it was.'
-		}
-	} else if (log(`(${set}):: & @`).length) return 'Your old changes were left where they are.'
-	sh(['jj', 'abandon', set])
-	return under === log('@-')[0] ? '' : 'This checkout now sits on the new main.'
+	const root = `roots(${set})`
+	const [under] = log(`parents(${root})`)
+	sh(['jj', 'rebase', '-s', root, '-d', 'main@origin'])
+	const clashed = log(`${root}:: & conflicts()`, title)
+	if (!clashed.length) return under
+	sh(['jj', 'rebase', '-s', root, '-d', under])
+	throw new Error(
+		`CONFLICT with main in:\n${clashed.join('\n')}\nNothing was pushed and your changes are where they were. Rebase onto main@origin, resolve and land again.`,
+	)
 }
+
+const remoteHead = () => sh(['git', 'ls-remote', 'origin', 'refs/heads/main']).split('\t')[0]
 
 function land(args) {
 	const dry = args.includes('--dry-run')
 	sh(['jj', 'git', 'fetch'])
 	const ids = chosen(args.filter((a) => a !== '--dry-run'))
+	const set = union(ids)
 	const scratch = mkdtempSync(join(tmpdir(), 'dodgethis-land-'))
 	const tree = join(scratch, 'tree')
 	try {
 		sh(['git', 'worktree', 'add', '--quiet', '--detach', tree, 'origin/main'])
 		for (let attempt = 1; attempt <= 3; attempt++) {
-			const head = remoteHead()
-			sh(['git', 'fetch', '--quiet', 'origin', 'main'])
-			copyOnto(tree, head, ids)
+			sh(['jj', 'git', 'fetch'])
+			alone(ids)
+			const [head] = log('main@origin')
+			const under = rebase(ids)
+			const [tip] = log(`heads(${set})`)
+			sh(['git', 'checkout', '--quiet', '--detach', tip], { cwd: tree })
 			sh(['bun', 'install', '--frozen-lockfile', '--silent'], { cwd: tree })
 			for (const step of ['check', 'test']) sh(['bun', 'run', step], { cwd: tree, quiet: false })
-			const landed = sh(['git', 'rev-parse', 'HEAD'], { cwd: tree })
-			if (remoteHead() !== head) {
+			const list = log(set, title).join('\n')
+			if (dry) {
+				sh(['jj', 'rebase', '-s', `roots(${set})`, '-d', under])
+				console.log(`Would land on ${head.slice(0, 8)}:\n${list}`)
+				return
+			}
+			if (log(`heads(${set})`)[0] !== tip)
+				throw new Error('Your changes were edited while testing; nothing landed. Run it again.')
+			const push = ['git', 'push', '--no-verify', 'origin', `${tip}:refs/heads/main`]
+			if (!sh(push, { ok: true })) {
+				if (remoteHead() === head) throw new Error('The push was refused; nothing landed.')
 				console.log('main moved while testing; going again on the new head')
 				continue
 			}
-			if (dry) {
-				console.log(`Would land on ${head.slice(0, 8)}:\n${log(union(ids), title).join('\n')}`)
-				return
-			}
-			if (
-				!sh(['git', 'push', '--no-verify', 'origin', 'HEAD:refs/heads/main'], {
-					cwd: tree,
-					ok: true,
-				})
-			) {
-				if (remoteHead() === head) throw new Error('The push was refused; nothing landed.')
-				continue
-			}
 			sh(['jj', 'git', 'fetch'])
-			if (!log(`${landed} & ::main@origin`).length)
-				throw new Error(`Pushed ${landed.slice(0, 8)} but main@origin does not contain it!`)
-			console.log(`Landed ${landed.slice(0, 8)} on main:\n${log(union(ids), title).join('\n')}`)
-			console.log(tidy(ids, landed))
+			if (!log(`${tip} & ::main@origin`).length)
+				throw new Error(`Pushed ${tip.slice(0, 8)} but main@origin does not contain it!`)
+			// An empty @ elsewhere moves up to the landed result.
+			if (!log(`${tip}::@`).length && log('@ & empty() & description(exact:"")').length)
+				sh(['jj', 'new', 'main@origin'])
+			console.log(`Landed ${tip.slice(0, 8)} on main:\n${list}`)
 			return
 		}
 		throw new Error('main moved three times while testing; nothing landed. Run it again.')
