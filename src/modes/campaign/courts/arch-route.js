@@ -407,7 +407,7 @@ export function buildArchRoute(collision) {
 			d: 6.4,
 			clay: 'slate',
 			kerb: 'celadon',
-			gaps: { west: [[-20.2, 1.75]], north: [[-29.0, 1.85]] },
+			gaps: { west: [[-20.2, 1.75]], north: [[-29.0, 1.85]], east: [[-20.2, 0.65]] }, // the workshop's door
 		})
 		for (const x of [-31.5, -26.5]) {
 			w.block('biscuit', x, -22.95, 0.85, 0.85, 2.65, 3.95, 0.07)

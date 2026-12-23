@@ -26,6 +26,7 @@ import { addMirrorGlass } from './mirror-glass.js'
 import { addLitWindow } from './lit-window.js'
 import { towerRoom } from './aqueduct-tower.js'
 import { addPotterRoom } from './potter-room.js'
+import { addWorkshop } from './workshop-view.js'
 
 // Small wild plants to find on the walk, by the island each grows on.
 const wildPlants = {
@@ -125,7 +126,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 	const curvedShade = own(makeStyleMaterial('courtShade'))
 	const flatShade = own(makeStyleMaterial('courtShade', { flat: true }))
 
-	let drain, room, basin, swifts, soles
+	let drain, room, workshop, basin, swifts, soles
 	const stone = new Map()
 	for (const island of archipelago.islands) {
 		const group = new THREE.Group()
@@ -161,6 +162,10 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 		if (island.name === 'drain') {
 			drain = addDrainWater(group, coat.uniforms, time, drainDoorIndex(archipelago.devices))
 			clearers.push(drain.dispose)
+		}
+		if (island.name === 'workshop') {
+			workshop = addWorkshop(group, time)
+			clearers.push(workshop.dispose)
 		}
 		// The plant hides with its island's stone while a Challenge has the floor.
 		const plant = island.mirrorArches ? null : wildPlants[island.name]
@@ -218,6 +223,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 			time.value = t
 			if (room.root.visible) {
 				room.draw(t, dt, visitor)
+				workshop.draw(t, dt, visitor)
 				soles?.draw(t, visitor)
 				swifts.draw(t)
 			}

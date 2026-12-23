@@ -1,0 +1,107 @@
+import { makeSegment } from './arch-route.js'
+
+// The potter's workshop hangs off the east edge of the terrace before the Great Gate. Everything in
+// it is planned from the door sill: x runs to your right as you walk in, z is negative ahead of you
+// and y is up from the floor. `sill` alone says where in the World that is.
+export const sill = { x: -26, y: 2.7, z: -19.9 }
+
+export const room = {
+	x0: -3.4,
+	x1: 3.4,
+	north: -7.7, // the inside of the window wall
+	south: -0.35, // the inside of the door wall
+	ceiling: 2.35,
+	wall: 0.35,
+	door: { x: -0.3, half: 0.6, top: 1.8 },
+	window: { x0: 0.1, x1: 2.75, low: 0.42, top: 2.12 },
+	side: { z0: -4.9, z1: -3.5, low: 0.8, top: 1.8 }, // in the wall on your left
+	garden: { north: -17.4, half: 3.7, y: -0.18 },
+}
+
+// Quarter turn: walking in, you face east.
+export const toWorld = ({ x, y = 0, z }) => ({ x: sill.x - z, y: sill.y + y, z: sill.z + x })
+export const toRoom = ({ x, y = 0, z }) => ({ x: z - sill.z, y: y - sill.y, z: sill.x - x })
+
+export function buildWorkshop(collision) {
+	const solid = (x0, x1, z0, z1, low, top) =>
+		collision.block(
+			'biscuit',
+			sill.x - (z0 + z1) / 2,
+			sill.z + (x0 + x1) / 2,
+			z1 - z0,
+			x1 - x0,
+			sill.y + low,
+			sill.y + top,
+		)
+	return makeSegment('workshop', (local) => {
+		const draw = (clay, x0, x1, z0, z1, low, top, bevel = 0.03) =>
+			local.block(
+				clay,
+				sill.x - (z0 + z1) / 2,
+				sill.z + (x0 + x1) / 2,
+				z1 - z0,
+				x1 - x0,
+				sill.y + low,
+				sill.y + top,
+				bevel,
+			)
+		const wall = (...at) => {
+			draw('sand', ...at)
+			solid(...at)
+		}
+		const { x0, x1, north, south, ceiling, door, window, side, garden } = room
+		const [west, east, back] = [x0 - room.wall, x1 + room.wall, north - room.wall]
+		const eaves = ceiling + 0.02
+
+		// The door wall, with its lintel.
+		wall(west, door.x - door.half, south, 0, 0, eaves)
+		wall(door.x + door.half, east, south, 0, 0, eaves)
+		wall(door.x - door.half, door.x + door.half, south, 0, door.top, eaves)
+		// The window wall.
+		wall(west, window.x0, back, north, 0, eaves)
+		wall(window.x1, east, back, north, 0, eaves)
+		wall(window.x0, window.x1, back, north, 0, window.low)
+		wall(window.x0, window.x1, back, north, window.top, eaves)
+		// Left, round the small window, and right.
+		wall(west, x0, back, side.z0, 0, eaves)
+		wall(west, x0, side.z1, 0, 0, eaves)
+		wall(west, x0, side.z0, side.z1, 0, side.low)
+		wall(west, x0, side.z0, side.z1, side.top, eaves)
+		wall(x1, east, back, 0, 0, eaves)
+		// Glass keeps you and the ball in.
+		solid(window.x0, window.x1, back + 0.1, north - 0.1, window.low, window.top)
+		solid(west + 0.1, x0 - 0.1, side.z0, side.z1, side.low, side.top)
+
+		draw('oxide', west - 0.2, east + 0.2, back - 0.25, 0.25, ceiling, ceiling + 0.3, 0.06)
+		solid(west - 0.2, east + 0.2, back - 0.25, 0.25, ceiling, ceiling + 0.3)
+		draw('oxide', 1.5, 2.3, -1.5, -0.7, ceiling + 0.28, 3.6, 0.04)
+		draw('umber', 1.42, 2.38, -1.58, -0.62, 3.55, 3.72, 0.04)
+		solid(1.42, 2.38, -1.58, -0.62, ceiling + 0.28, 3.72)
+
+		// The floor, the garden's ledge and the arches that carry them.
+		draw('biscuit', west, east, back, 0, -0.5, 0)
+		solid(west, east, back, 0, -0.5, 0)
+		const turf = garden.y - 0.03
+		draw('biscuit', -garden.half, garden.half, garden.north, back, -0.7, turf, 0.08)
+		solid(-garden.half, garden.half, garden.north, back, -0.7, garden.y)
+		const deep = -14
+		for (const [near, far] of [
+			[0, back],
+			[back, garden.north],
+		]) {
+			const long = near - far
+			local.vault(
+				'oxide',
+				sill.x - (near + far) / 2,
+				sill.z,
+				long,
+				2 * garden.half - 0.3,
+				sill.y + deep,
+				sill.y - 0.45,
+				long * 0.34,
+				sill.y - 4.6,
+				{ rise: 3.1, flare: 0.3 },
+			)
+		}
+	})
+}

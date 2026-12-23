@@ -31,6 +31,7 @@ import { bathsBell } from './still-water.js'
 import { buildCrackedKiln, crackedKilnSpots, shaftMouth } from './cracked-kiln.js'
 import { clayColors, clayPalette } from './light.js'
 import { buildArchRoute } from './arch-route.js'
+import { buildWorkshop } from './workshop.js'
 import { buildEspiraTower, espiraGap } from './espira-tower.js'
 import { buildRegions, regionGaps, regionNames, sunLouvres } from './regions.js'
 
@@ -540,6 +541,7 @@ const BETWEEN = {
 	water: 'Water',
 	drain: 'Drowned Stair',
 	espira: 'The snake’s tower',
+	workshop: 'The potter’s workshop',
 	'aqueduct-spans': 'Aqueduct bridges',
 	'bridges-west': 'West bridges',
 	'bridges-east': 'East bridges',
@@ -1030,7 +1032,11 @@ export function buildArchipelago() {
 			print: localPrint(local.geometry.forms, 512),
 		})
 	}
-	islands.push(...buildArchRoute(collision), ...buildEspiraTower(collision))
+	islands.push(
+		...buildArchRoute(collision),
+		...buildEspiraTower(collision),
+		buildWorkshop(collision),
+	)
 	const regions = buildRegions(collision, retreat)
 	islands.push(...regions.islands)
 	devices.push(...regions.devices)
