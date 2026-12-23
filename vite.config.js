@@ -313,7 +313,13 @@ const soundKeep = {
 			else delete list[id]
 			const used = new Set(Object.values(list).flatMap(names))
 			for (const name of old) if (!used.has(name)) rmSync(join(dir, name), { force: true })
-			writeFileSync(listPath, JSON.stringify(list, null, '\t') + '\n')
+			// Sorted, one use after another, so two threads' Keeps rarely touch the same lines.
+			const sorted = Object.fromEntries(
+				Object.keys(list)
+					.sort()
+					.map((use) => [use, list[use]]),
+			)
+			writeFileSync(listPath, JSON.stringify(sorted, null, '\t') + '\n')
 			res.setHeader('content-type', 'application/json')
 			res.end(JSON.stringify(list[id] ?? null))
 		}

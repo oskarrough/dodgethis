@@ -1,256 +1,4 @@
 {
-	"blocked": {
-		"kept": "blocked--beep-tapped.ogg",
-		"gain": 0.5
-	},
-	"loose.shot": {
-		"shuffle": [
-			{
-				"kept": "loose.shot--game-player-hit-throw-001.ogg",
-				"gain": 0.5
-			},
-			{
-				"kept": "loose.shot--game-player-hit-throw-002.ogg",
-				"gain": 0.3
-			}
-		]
-	},
-	"splash.enter": {
-		"shuffle": [
-			{
-				"kept": "splash.enter--confirm-confirm-017.ogg",
-				"gain": 0.05
-			},
-			{
-				"kept": "splash.enter--confirm-confirm-016.ogg",
-				"gain": 0.05
-			}
-		]
-	},
-	"splash.move": {
-		"kept": "splash.move--tap-mouseclick-001.ogg",
-		"gain": 0.2
-	},
-	"lobby.pick": {
-		"kept": "lobby.pick--error-error-015.ogg",
-		"gain": 0.05
-	},
-	"lobby.pickDenied": {
-		"kept": "lobby.pick-denied--error-glitch-003.ogg",
-		"gain": 0.05
-	},
-	"ui.click": {
-		"shuffle": [
-			{
-				"kept": "ui.click--tap-click-003.ogg",
-				"gain": 0.05
-			},
-			{
-				"kept": "ui.click--tap-click-005.ogg",
-				"gain": 0.05
-			}
-		]
-	},
-	"ui.nav": {
-		"kept": "ui.nav--tap-click-011.ogg",
-		"gain": 0.05
-	},
-	"splash.deny": {
-		"kept": "splash.deny--error-error-001.ogg",
-		"gain": 0.05
-	},
-	"ui.menuClose": {
-		"kept": "ui.menu-close--open-close-close-001.ogg",
-		"gain": 0.05
-	},
-	"ballHit": {
-		"shuffle": [
-			{
-				"kept": "ball-hit--impact-bell-heavy-004.ogg",
-				"gain": 0.6
-			},
-			{
-				"kept": "ball-hit--impact-glass-heavy-003.ogg",
-				"gain": 0.5
-			},
-			{
-				"kept": "ball-hit--impact-glass-heavy-004.ogg",
-				"gain": 0.3
-			}
-		]
-	},
-	"camp": {
-		"kept": "camp--popup-popup-002.ogg",
-		"gain": 0.5
-	},
-	"loose.hit": {
-		"shuffle": [
-			{
-				"kept": "loose.hit--impact-wood-light-001.ogg",
-				"gain": 0.35
-			},
-			{
-				"kept": "loose.hit--impact-wood-medium-001.ogg",
-				"gain": 0.35
-			},
-			{
-				"kept": "loose.hit--impact-wood-light-002.ogg",
-				"gain": 0.45
-			}
-		]
-	},
-	"warden.manos.arrival": {
-		"kept": "warden.manos.arrival--wood-heavy-002.ogg",
-		"gain": 0.035
-	},
-	"warden.manos.fall": {
-		"kept": "warden.manos.fall--wood-heavy-005.ogg",
-		"gain": 0.035
-	},
-	"warden.tinaja-botijo.arrival": {
-		"kept": "warden.tinaja-botijo.arrival--glass-heavy-002.ogg",
-		"gain": 0.035
-	},
-	"warden.tinaja-botijo.fall": {
-		"kept": "warden.tinaja-botijo.fall--glass-heavy-004.ogg",
-		"gain": 0.035
-	},
-	"warden.carillon.arrival": {
-		"kept": "warden.carillon.arrival--bell-heavy-004.ogg",
-		"gain": 0.035
-	},
-	"warden.carillon.fall": {
-		"kept": "warden.carillon.fall--bell-heavy-005.ogg",
-		"gain": 0.035
-	},
-	"warden.espejo.arrival": {
-		"kept": "warden.espejo.arrival--glass-light-003.ogg",
-		"gain": 0.035
-	},
-	"warden.espejo.fall": {
-		"kept": "warden.espejo.fall--glass-heavy-003.ogg",
-		"gain": 0.035
-	},
-	"warden.fornax.arrival": {
-		"kept": "warden.fornax.arrival--close-002.ogg",
-		"gain": 0.035
-	},
-	"warden.fornax.fall": {
-		"kept": "warden.fornax.fall--close-003.ogg",
-		"gain": 0.035
-	},
-	"warden.barquero.arrival": {
-		"kept": "warden.barquero.arrival--wood-medium-003.ogg",
-		"gain": 0.035
-	},
-	"warden.barquero.fall": {
-		"kept": "warden.barquero.fall--wood-heavy-001.ogg",
-		"gain": 0.035
-	},
-	"warden.gnomon.arrival": {
-		"kept": "warden.gnomon.arrival--slide-rock.ogg",
-		"gain": 0.7
-	},
-	"warden.gnomon.fall": {
-		"kept": "warden.gnomon.fall--slide-rock.ogg",
-		"gain": 0.7
-	},
-	"lobby.seatDenied": {
-		"kept": "lobby.seat-denied--open-close-menu-close-2.ogg",
-		"gain": 0.5
-	},
-	"heron.hit": {
-		"shuffle": [
-			{
-				"kept": "heron.hit--a-football-thumps-hard-into-a-big-down-p-002.ogg",
-				"gain": 1.05
-			},
-			{
-				"kept": "heron.hit--a-heavy-leather-ball-thumps-into-the-che-003.ogg",
-				"gain": 1.05
-			},
-			{
-				"kept": "heron.hit--a-heavy-leather-ball-thumps-into-the-che-004.ogg",
-				"gain": 1.05
-			}
-		]
-	},
-	"heron.feathers": {
-		"shuffle": [
-			{
-				"kept": "heron.feathers--loud-soft-punch-into-a-thick-feather-pil-001.ogg",
-				"gain": 0.9
-			},
-			{
-				"kept": "heron.feathers--loud-soft-punch-into-a-thick-feather-pil-002.ogg",
-				"gain": 0.9
-			}
-		]
-	},
-	"heron.squawk": {
-		"shuffle": [
-			{
-				"kept": "heron.squawk--a-grey-heron-barks-one-short-hoarse-indi-001.ogg",
-				"gain": 0.42
-			},
-			{
-				"kept": "heron.squawk--a-grey-heron-barks-one-short-hoarse-indi-002.ogg",
-				"gain": 0.42
-			},
-			{
-				"kept": "heron.squawk--a-grey-heron-barks-one-short-hoarse-indi-004.ogg",
-				"gain": 0.42
-			}
-		]
-	},
-	"snapper.hit": {
-		"shuffle": [
-			{
-				"kept": "snapper.hit--a-football-kicked-hard-into-a-big-rubber-001.ogg",
-				"gain": 1
-			},
-			{
-				"kept": "snapper.hit--a-football-kicked-hard-into-a-big-rubber-002.ogg",
-				"gain": 1
-			},
-			{
-				"kept": "snapper.hit--a-leather-ball-smacks-a-fat-fleshy-plant-003.ogg",
-				"gain": 1
-			}
-		]
-	},
-	"rosca.tick": {
-		"kept": "loose.hit--impact-wood-light-002.ogg",
-		"gain": 1
-	},
-	"rosca.creak": {
-		"kept": "rosca.creak--clay-003.ogg",
-		"gain": 1
-	},
-	"rosca.strain": {
-		"kept": "rosca.strain--clay-003.ogg",
-		"gain": 1
-	},
-	"rosca.pop": {
-		"kept": "rosca.pop--ceramic-lid-003.ogg",
-		"gain": 1
-	},
-	"rosca.flutter": {
-		"kept": "rosca.flutter--owl-001.ogg",
-		"gain": 1
-	},
-	"rosca.offended": {
-		"kept": "rosca.offended--owl-004.ogg",
-		"gain": 1
-	},
-	"rosca.shut": {
-		"kept": "loose.hit--impact-wood-light-001.ogg",
-		"gain": 1
-	},
-	"rosca.clink": {
-		"kept": "ball-hit--impact-glass-heavy-003.ogg",
-		"gain": 1
-	},
 	"ball.bounce": {
 		"shuffle": [
 			{
@@ -267,19 +15,19 @@
 			}
 		]
 	},
-	"ball.wall": {
+	"ball.near-miss": {
 		"shuffle": [
 			{
-				"kept": "ball.wall--punchy-hollow-thud-of-a-leather-ball-on-002.ogg",
-				"gain": 1.26
+				"kept": "ball.near-miss--a-heavy-ball-whips-past-your-ear-very-cl-001.ogg",
+				"gain": 0.6
 			},
 			{
-				"kept": "ball.wall--punchy-hollow-thud-of-a-leather-ball-on-003.ogg",
-				"gain": 1.78
+				"kept": "ball.near-miss--a-heavy-ball-whips-past-your-ear-very-cl-002.ogg",
+				"gain": 0.6
 			},
 			{
-				"kept": "ball.wall--hard-leather-ball-thrown-hard-against-a-004.ogg",
-				"gain": 1.38
+				"kept": "ball.near-miss--a-heavy-leather-ball-flies-past-your-ear-002.ogg",
+				"gain": 0.6
 			}
 		]
 	},
@@ -299,51 +47,59 @@
 			}
 		]
 	},
-	"glove.catch": {
+	"ball.wall": {
 		"shuffle": [
 			{
-				"kept": "glove.catch--a-heavy-leather-ball-is-caught-hard-in-a-001.ogg",
-				"gain": 0.79
+				"kept": "ball.wall--punchy-hollow-thud-of-a-leather-ball-on-002.ogg",
+				"gain": 1.26
 			},
 			{
-				"kept": "glove.catch--loud-baseball-caught-hard-in-a-leather-c-002.ogg",
-				"gain": 0.87
+				"kept": "ball.wall--punchy-hollow-thud-of-a-leather-ball-on-003.ogg",
+				"gain": 1.78
 			},
 			{
-				"kept": "glove.catch--loud-baseball-caught-hard-in-a-leather-c-004.ogg",
-				"gain": 0.87
+				"kept": "ball.wall--hard-leather-ball-thrown-hard-against-a-004.ogg",
+				"gain": 1.38
 			}
 		]
 	},
-	"glove.call": {
+	"ballHit": {
 		"shuffle": [
 			{
-				"kept": "glove.call--a-leather-ball-drops-softly-into-an-open-004.ogg",
-				"gain": 0.16
+				"kept": "ball-hit--impact-bell-heavy-004.ogg",
+				"gain": 0.6
 			},
 			{
-				"kept": "glove.call--loud-soft-leather-pat-a-ball-dropping-in-004.ogg",
-				"gain": 0.16
+				"kept": "ball-hit--impact-glass-heavy-003.ogg",
+				"gain": 0.5
 			},
 			{
-				"kept": "glove.call--loud-soft-leather-pat-a-ball-dropping-in-002.ogg",
-				"gain": 0.19
+				"kept": "ball-hit--impact-glass-heavy-004.ogg",
+				"gain": 0.3
 			}
 		]
 	},
-	"you.land": {
+	"blocked": {
+		"kept": "blocked--beep-tapped.ogg",
+		"gain": 0.5
+	},
+	"camp": {
+		"kept": "camp--popup-popup-002.ogg",
+		"gain": 0.5
+	},
+	"creature.shot": {
 		"shuffle": [
 			{
-				"kept": "you.land--soft-leather-boots-land-on-dry-stone-aft-001.ogg",
-				"gain": 0.39
+				"kept": "creature.shot--punchy-hollow-bottle-cork-pop-with-a-sho-002.ogg",
+				"gain": 1.41
 			},
 			{
-				"kept": "you.land--soft-leather-boots-land-on-dry-stone-aft-002.ogg",
-				"gain": 0.33
+				"kept": "creature.shot--punchy-hollow-bottle-cork-pop-with-a-sho-001.ogg",
+				"gain": 1.66
 			},
 			{
-				"kept": "you.land--soft-leather-boots-land-on-dry-stone-aft-003.ogg",
-				"gain": 0.45
+				"kept": "creature.shot--punchy-hollow-bottle-cork-pop-with-a-sho-003.ogg",
+				"gain": 1.23
 			}
 		]
 	},
@@ -363,19 +119,79 @@
 			}
 		]
 	},
-	"creature.shot": {
+	"glove.call": {
 		"shuffle": [
 			{
-				"kept": "creature.shot--punchy-hollow-bottle-cork-pop-with-a-sho-002.ogg",
-				"gain": 1.41
+				"kept": "glove.call--a-leather-ball-drops-softly-into-an-open-004.ogg",
+				"gain": 0.16
 			},
 			{
-				"kept": "creature.shot--punchy-hollow-bottle-cork-pop-with-a-sho-001.ogg",
-				"gain": 1.66
+				"kept": "glove.call--loud-soft-leather-pat-a-ball-dropping-in-004.ogg",
+				"gain": 0.16
 			},
 			{
-				"kept": "creature.shot--punchy-hollow-bottle-cork-pop-with-a-sho-003.ogg",
-				"gain": 1.23
+				"kept": "glove.call--loud-soft-leather-pat-a-ball-dropping-in-002.ogg",
+				"gain": 0.19
+			}
+		]
+	},
+	"glove.catch": {
+		"shuffle": [
+			{
+				"kept": "glove.catch--a-heavy-leather-ball-is-caught-hard-in-a-001.ogg",
+				"gain": 0.79
+			},
+			{
+				"kept": "glove.catch--loud-baseball-caught-hard-in-a-leather-c-002.ogg",
+				"gain": 0.87
+			},
+			{
+				"kept": "glove.catch--loud-baseball-caught-hard-in-a-leather-c-004.ogg",
+				"gain": 0.87
+			}
+		]
+	},
+	"heron.feathers": {
+		"shuffle": [
+			{
+				"kept": "heron.feathers--loud-soft-punch-into-a-thick-feather-pil-001.ogg",
+				"gain": 0.9
+			},
+			{
+				"kept": "heron.feathers--loud-soft-punch-into-a-thick-feather-pil-002.ogg",
+				"gain": 0.9
+			}
+		]
+	},
+	"heron.hit": {
+		"shuffle": [
+			{
+				"kept": "heron.hit--a-football-thumps-hard-into-a-big-down-p-002.ogg",
+				"gain": 1.05
+			},
+			{
+				"kept": "heron.hit--a-heavy-leather-ball-thumps-into-the-che-003.ogg",
+				"gain": 1.05
+			},
+			{
+				"kept": "heron.hit--a-heavy-leather-ball-thumps-into-the-che-004.ogg",
+				"gain": 1.05
+			}
+		]
+	},
+	"heron.squawk": {
+		"shuffle": [
+			{
+				"kept": "heron.squawk--a-grey-heron-barks-one-short-hoarse-indi-001.ogg",
+				"gain": 0.42
+			},
+			{
+				"kept": "heron.squawk--a-grey-heron-barks-one-short-hoarse-indi-002.ogg",
+				"gain": 0.42
+			},
+			{
+				"kept": "heron.squawk--a-grey-heron-barks-one-short-hoarse-indi-004.ogg",
+				"gain": 0.42
 			}
 		]
 	},
@@ -427,36 +243,220 @@
 			}
 		]
 	},
-	"you.fall": {
-		"kept": "you.fall--a-person-tips-off-a-stone-ledge-and-drop-004.ogg",
-		"gain": 0.6
+	"lobby.pick": {
+		"kept": "lobby.pick--error-error-015.ogg",
+		"gain": 0.05
 	},
-	"ball.near-miss": {
+	"lobby.pickDenied": {
+		"kept": "lobby.pick-denied--error-glitch-003.ogg",
+		"gain": 0.05
+	},
+	"lobby.seatDenied": {
+		"kept": "lobby.seat-denied--open-close-menu-close-2.ogg",
+		"gain": 0.5
+	},
+	"loose.hit": {
 		"shuffle": [
 			{
-				"kept": "ball.near-miss--a-heavy-ball-whips-past-your-ear-very-cl-001.ogg",
-				"gain": 0.6
+				"kept": "loose.hit--impact-wood-light-001.ogg",
+				"gain": 0.35
 			},
 			{
-				"kept": "ball.near-miss--a-heavy-ball-whips-past-your-ear-very-cl-002.ogg",
-				"gain": 0.6
+				"kept": "loose.hit--impact-wood-medium-001.ogg",
+				"gain": 0.35
 			},
 			{
-				"kept": "ball.near-miss--a-heavy-leather-ball-flies-past-your-ear-002.ogg",
-				"gain": 0.6
+				"kept": "loose.hit--impact-wood-light-002.ogg",
+				"gain": 0.45
 			}
 		]
+	},
+	"loose.shot": {
+		"shuffle": [
+			{
+				"kept": "loose.shot--game-player-hit-throw-001.ogg",
+				"gain": 0.5
+			},
+			{
+				"kept": "loose.shot--game-player-hit-throw-002.ogg",
+				"gain": 0.3
+			}
+		]
+	},
+	"rosca.clink": {
+		"kept": "ball-hit--impact-glass-heavy-003.ogg",
+		"gain": 1
+	},
+	"rosca.creak": {
+		"kept": "rosca.creak--clay-003.ogg",
+		"gain": 1
 	},
 	"rosca.delighted": {
 		"kept": "rosca.delighted--owl-001.ogg",
 		"gain": 1
 	},
+	"rosca.flutter": {
+		"kept": "rosca.flutter--owl-001.ogg",
+		"gain": 1
+	},
+	"rosca.offended": {
+		"kept": "rosca.offended--owl-004.ogg",
+		"gain": 1
+	},
+	"rosca.pop": {
+		"kept": "rosca.pop--ceramic-lid-003.ogg",
+		"gain": 1
+	},
+	"rosca.shut": {
+		"kept": "loose.hit--impact-wood-light-001.ogg",
+		"gain": 1
+	},
+	"rosca.strain": {
+		"kept": "rosca.strain--clay-003.ogg",
+		"gain": 1
+	},
+	"rosca.tick": {
+		"kept": "loose.hit--impact-wood-light-002.ogg",
+		"gain": 1
+	},
+	"snapper.hit": {
+		"shuffle": [
+			{
+				"kept": "snapper.hit--a-football-kicked-hard-into-a-big-rubber-001.ogg",
+				"gain": 1
+			},
+			{
+				"kept": "snapper.hit--a-football-kicked-hard-into-a-big-rubber-002.ogg",
+				"gain": 1
+			},
+			{
+				"kept": "snapper.hit--a-leather-ball-smacks-a-fat-fleshy-plant-003.ogg",
+				"gain": 1
+			}
+		]
+	},
+	"splash.deny": {
+		"kept": "splash.deny--error-error-001.ogg",
+		"gain": 0.05
+	},
+	"splash.enter": {
+		"shuffle": [
+			{
+				"kept": "splash.enter--confirm-confirm-017.ogg",
+				"gain": 0.05
+			},
+			{
+				"kept": "splash.enter--confirm-confirm-016.ogg",
+				"gain": 0.05
+			}
+		]
+	},
+	"splash.move": {
+		"kept": "splash.move--tap-mouseclick-001.ogg",
+		"gain": 0.2
+	},
+	"ui.click": {
+		"shuffle": [
+			{
+				"kept": "ui.click--tap-click-003.ogg",
+				"gain": 0.05
+			},
+			{
+				"kept": "ui.click--tap-click-005.ogg",
+				"gain": 0.05
+			}
+		]
+	},
+	"ui.menuClose": {
+		"kept": "ui.menu-close--open-close-close-001.ogg",
+		"gain": 0.05
+	},
+	"ui.nav": {
+		"kept": "ui.nav--tap-click-011.ogg",
+		"gain": 0.05
+	},
+	"warden.barquero.arrival": {
+		"kept": "warden.barquero.arrival--wood-medium-003.ogg",
+		"gain": 0.035
+	},
+	"warden.barquero.fall": {
+		"kept": "warden.barquero.fall--wood-heavy-001.ogg",
+		"gain": 0.035
+	},
+	"warden.carillon.arrival": {
+		"kept": "warden.carillon.arrival--bell-heavy-004.ogg",
+		"gain": 0.035
+	},
+	"warden.carillon.fall": {
+		"kept": "warden.carillon.fall--bell-heavy-005.ogg",
+		"gain": 0.035
+	},
+	"warden.espejo.arrival": {
+		"kept": "warden.espejo.arrival--glass-light-003.ogg",
+		"gain": 0.035
+	},
+	"warden.espejo.fall": {
+		"kept": "warden.espejo.fall--glass-heavy-003.ogg",
+		"gain": 0.035
+	},
+	"warden.fornax.arrival": {
+		"kept": "warden.fornax.arrival--close-002.ogg",
+		"gain": 0.035
+	},
+	"warden.fornax.fall": {
+		"kept": "warden.fornax.fall--close-003.ogg",
+		"gain": 0.035
+	},
+	"warden.gnomon.arrival": {
+		"kept": "warden.gnomon.arrival--slide-rock.ogg",
+		"gain": 0.7
+	},
+	"warden.gnomon.fall": {
+		"kept": "warden.gnomon.fall--slide-rock.ogg",
+		"gain": 0.7
+	},
+	"warden.manos.arrival": {
+		"kept": "warden.manos.arrival--wood-heavy-002.ogg",
+		"gain": 0.035
+	},
+	"warden.manos.fall": {
+		"kept": "warden.manos.fall--wood-heavy-005.ogg",
+		"gain": 0.035
+	},
+	"warden.tinaja-botijo.arrival": {
+		"kept": "warden.tinaja-botijo.arrival--glass-heavy-002.ogg",
+		"gain": 0.035
+	},
+	"warden.tinaja-botijo.fall": {
+		"kept": "warden.tinaja-botijo.fall--glass-heavy-004.ogg",
+		"gain": 0.035
+	},
 	"you.caught": {
 		"kept": "you.caught--sail-002.ogg",
 		"gain": 0.7
 	},
+	"you.fall": {
+		"kept": "you.fall--a-person-tips-off-a-stone-ledge-and-drop-004.ogg",
+		"gain": 0.6
+	},
 	"you.gust": {
 		"kept": "you.gust--upwards-003.ogg",
 		"gain": 0.6
+	},
+	"you.land": {
+		"shuffle": [
+			{
+				"kept": "you.land--soft-leather-boots-land-on-dry-stone-aft-001.ogg",
+				"gain": 0.39
+			},
+			{
+				"kept": "you.land--soft-leather-boots-land-on-dry-stone-aft-002.ogg",
+				"gain": 0.33
+			},
+			{
+				"kept": "you.land--soft-leather-boots-land-on-dry-stone-aft-003.ogg",
+				"gain": 0.45
+			}
+		]
 	}
 }
