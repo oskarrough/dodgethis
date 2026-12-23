@@ -14,6 +14,7 @@ import { jarActs } from '../modes/campaign/creatures/jar-acting.js'
 import { pufferBreath } from '../modes/campaign/creatures/puffer-breath.js'
 import { pufferFigure } from '../modes/campaign/creatures/puffer-figure.js'
 import { drawBreath } from '../modes/campaign/creatures/resting-puffer.js'
+import { roscaFigure } from '../modes/campaign/creatures/rosca.js'
 import { snapperPose } from '../modes/campaign/creatures/snapper.js'
 import { rooms } from '../modes/campaign/creatures/fetching-snapper.js'
 import { snapperFigure } from '../modes/campaign/creatures/snapper-figure.js'
@@ -870,6 +871,69 @@ function copycatBridge() {
 	}
 }
 
+// Rosca as you see it while you walk round it: the camera is the walker, so it is the feet that turn. `from`
+// is how long you have walked when the clip opens, and `back` when you turn round and unwind it.
+const windings = [
+	{ id: 'wind', name: 'Wind it up', from: 0, end: 10.5 },
+	{ id: 'unwind', name: 'Let it unwind', from: 0, end: 5, back: 2.6 },
+	{ id: 'wound', name: 'Wound', from: 3, end: 0.8 },
+	{ id: 'straining', name: 'Straining', from: 3.75, end: 0.8 },
+	{ id: 'popped', name: 'Popped', from: 4.55, end: 1.5 },
+	{ id: 'offended', name: 'Offended', from: 6.1, end: 2.6 },
+]
+
+function rosca() {
+	const AWAY = 1.6 // metres, and once round in a little under three seconds
+	return {
+		id: 'rosca',
+		name: 'Rosca',
+		group: 'campaign',
+		actions: windings.map(({ id, name, end }) => clip(id, name, end)),
+		build(holder) {
+			const leaving = new AbortController()
+			const turning = new THREE.Group()
+			const ground = new THREE.Group()
+			turning.add(ground)
+			holder.add(turning)
+			const figure = roscaFigure(
+				ground,
+				{ islands: [{ level: 9, offset: { y: 0 } }] },
+				leaving.signal,
+			)
+			const { x, z } = figure.solid
+			ground.position.set(-x, 0, -z)
+			// Without its ring of dust, which would have the camera stand a street away.
+			ground.remove(figure.dust)
+			let shown, frame, angle
+			return {
+				draw(t, action) {
+					const { from, back = Infinity } = windings.find(({ id }) => id === action)
+					const want = Math.round((from + t) * 60)
+					if (shown !== action || want < frame) {
+						figure.reset()
+						shown = action
+						frame = 0
+						angle = 0
+					}
+					for (; frame < want; frame++) {
+						const walked = frame / 60
+						// You stop to look when the lid goes.
+						if (walked > 0.7 && figure.state().mode !== 'popped')
+							angle += (walked < back ? 2.4 : -2.4) / 60
+						figure(
+							1 / 60,
+							{ x: x + Math.sin(angle) * AWAY, y: 0, z: z + Math.cos(angle) * AWAY },
+							null,
+						)
+					}
+					turning.rotation.y = -angle
+				},
+				dispose: () => leaving.abort(),
+			}
+		},
+	}
+}
+
 // The small thing on the west bridge, on open ground.
 function copycat() {
 	const poses = {
@@ -919,6 +983,7 @@ export const subjects = [
 	jar('botijo'),
 	puffer(),
 	restingPuffer(),
+	rosca(),
 	snapper(),
 	snapperFetching(),
 	joinedJars(),

@@ -167,6 +167,39 @@ export const sounds = {
 		a.blip({ ...how, freq: 190, slideTo: 60, dur: 0.09, gain: 0.45 * gain })
 		a.noise({ ...how, from: 1700, to: 420, dur: 0.08, gain: 0.2 * gain, q: 0.5 })
 	}),
+	'rosca.tick': sound(
+		'Rosca',
+		'Rosca winds one notch tighter, higher every time',
+		(a, point, gain, how) =>
+			a.blip({ ...how, type: 'square', freq: 520 * (how?.rate ?? 1), dur: 0.03, gain: 0.2 * gain }),
+	),
+	'rosca.creak': sound('Rosca', 'The clay creaks as it winds', (a, point, gain, how) =>
+		a.noise({ ...how, from: 900, to: 1700, dur: 0.16, gain: 0.3 * gain, q: 6 }),
+	),
+	'rosca.strain': sound('Rosca', 'Wound as far as it goes, about to burst', (a, point, gain, how) =>
+		a.noise({ ...how, from: 500, to: 2200, attack: 0.1, dur: 0.6, gain: 0.4 * gain, q: 5 }),
+	),
+	'rosca.pop': sound('Rosca', 'The lid flies off', (a, point, gain, how) =>
+		a.blip({ ...how, freq: 300, slideTo: 900, dur: 0.12, gain: 0.4 * gain }),
+	),
+	'rosca.flutter': sound(
+		'Rosca',
+		'The little owl flutters up out of the pot',
+		(a, point, gain, how) =>
+			a.noise({ ...how, from: 900, to: 500, attack: 0.05, dur: 0.3, gain: 0.3 * gain }),
+	),
+	'rosca.offended': sound(
+		'Rosca',
+		'The owl, woken by day, tells you what it thinks',
+		(a, point, gain, how) =>
+			a.blip({ ...how, type: 'triangle', freq: 1000, slideTo: 640, dur: 0.3, gain: 0.3 * gain }),
+	),
+	'rosca.shut': sound('Rosca', 'The lid lands, and is pulled shut', (a, point, gain, how) =>
+		a.noise({ ...how, from: 700, to: 250, dur: 0.09, gain: 0.5 * gain }),
+	),
+	'rosca.clink': sound('Rosca', 'The glaze rings after the lid shuts', (a, point, gain, how) =>
+		a.blip({ ...how, freq: 1700, dur: 0.12, gain: 0.12 * gain }),
+	),
 }
 
 // `how` takes playSample's options: spatial, gain, rate, rateJitter, delay, and whatever the built-in sound reads

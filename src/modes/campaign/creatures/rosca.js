@@ -1,15 +1,18 @@
 import * as THREE from 'three'
-import { playSample } from '../../../core/audio.js'
+import { noise, onBus } from '../../../core/audio.js'
 import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
-import { ease, wrap } from './motion.js'
+import { playSound } from '../sound-uses.js'
+import { mochueloFigure } from './mochuelo.js'
+import { bump, clamp, ease, wrap } from './motion.js'
 
 // Rosca, a small lidded pot that stands in the east bay of High Bastion (level 9) on the walk. A
 // rosca is a screw's thread, and to go past it is to be overwound. Its feet never move. Its lid is
-// its head, and the head must look at you, so walk round it and it winds: the painted seam down its
-// belly turns to a corkscrew, the rings sink and bulge, the ratchet ticks higher, and it starts to
-// shake. Walk back the other way and it unwinds, tick by tick, and is grateful. Two and a half turns
-// is all the thread it has. Past that the lid goes up spinning, comes down with a clack, and sits
-// there dizzy a moment before it looks for you again. Leave it alone and it lets itself down slowly.
+// its head, and the head must look at you, so walk round it and it winds: the two pale stripes down its
+// belly turn to a corkscrew, the rings sink and bulge, the ratchet climbs, its face reddens and it
+// starts to shake. Walk back the other way and it unwinds, tick by tick, and is grateful. A turn and a
+// half is all the thread it has. Past that the lid goes up spinning and lets in the daylight on the
+// mochuelo asleep inside, who comes out to see who it was, tells you, and pulls the lid shut again. Then
+// Rosca sits there dizzy a moment before it looks for you. Leave it alone and it lets itself down slowly.
 //
 // Hook: `const rosca = roscaFigure(scene, archipelago, signal)`; push `rosca.solid` into the walk's
 // collider; then `rosca(dt, player, camera)` each frame, with `camera` null and `dt` 0 while paused.
@@ -18,29 +21,38 @@ const LEVEL = 9
 const AT = { x: 57.5, z: 53 } // world: the middle of the bay past the pier, clear of the jar's floor
 const REST = -1.88 // the way its feet point: at the opening you come in by
 const NEAR = 5 // it watches you this close
-const LIMIT = 2.5 * Math.PI * 2 // all the thread it has
+const LIMIT = 1.5 * Math.PI * 2 // all the thread it has
 const DETENT = Math.PI / 6 // a tick every twelfth of a turn
 const RINGS = [0.2, 0.235, 0.245, 0.225, 0.185] // the belly, foot to shoulder
 const RING = 0.105 // the height of each
 const FOOT = 0.07
-const STRAIN = 0.3 // seconds it holds at the very end, before the lid goes
+const STRAIN = 0.65 // seconds it holds at the very end, before the lid goes
 const LET_DOWN = 4.5 // rad/s it unwinds by itself once you have gone
 const DIZZY = 1.5
 const SHAKE = 0.4
+// The mochuelo's morning, in seconds from the pop.
+const OUT = 0.12 // it starts up out of the pot
+const HOVER = 0.75 // it is up, and cannot see a thing
+const LANDS = 0.95 // the lid comes down on the back of the rim and stays there, open
+const TURNS = 1.65 // it has found you
+const TELLS = 1.95 // and says so
+const DIVES = 3.15
+const PULLS = 3.75 // a last look over the rim, and down comes the lid
+const SHUT = 4.05
+const AJAR = 1.15 // how far back the open lid leans
+const RIM = 0.25 // from the middle of the lid to its hinge
+const BEAT = 0.17 // seconds to a wingbeat, as in the recording
+const BIG = 1.28 // the head against the body: it is most of what you see from up there
 
-const TICK = '/sfx/kept/tap--tick-004.ogg'
-const TOCK = '/sfx/kept/tap--tick-005.ogg'
-const CREAK = '/sfx/kept/warden.gnomon.arrival--slide-rock.ogg'
-const POP = '/sfx/kept/camp--popup-popup-002.ogg'
-const KNOCK = '/sfx/kept/loose.hit--impact-wood-medium-001.ogg'
-const CLACK = '/sfx/kept/loose.hit--impact-wood-light-001.ogg'
-const CLINK = '/sfx/kept/ball-hit--impact-glass-heavy-003.ogg'
+const plain = { open: 1, pupil: 1, x: 0, y: 0, lift: 0, slope: 0, odd: 0, red: 0 }
+const asleep = { ...plain, open: 0.32, y: -0.5, lift: -0.35 }
 
 // Three firings: shade and sun for each, the paler colour where glaze runs thin over an edge, and
 // for the lid a painted line (its height, half-width and colour).
 export const GLAZES = {
 	petrol: { deep: [0.01, 0.07, 0.13], lit: [0.03, 0.21, 0.31], thin: [0.2, 0.5, 0.56] },
 	jade: { deep: [0.1, 0.32, 0.29], lit: [0.4, 0.7, 0.56], thin: [0.72, 0.88, 0.74] },
+	dusk: { deep: [0.05, 0.07, 0.2], lit: [0.17, 0.24, 0.48], thin: [0.45, 0.5, 0.78] },
 	porcelain: {
 		deep: [0.66, 0.56, 0.56],
 		lit: [0.98, 0.93, 0.83],
@@ -104,8 +116,8 @@ export function firing({ deep, lit, thin, line = [0, -1, 0, 0, 0] }, light) {
 
 // Flat sides, and each vertex told how low and high its piece runs, for the glaze line.
 export function faceted(geometry) {
-	const flat = geometry.toNonIndexed()
-	geometry.dispose()
+	const flat = geometry.index ? geometry.toNonIndexed() : geometry
+	if (flat !== geometry) geometry.dispose()
 	flat.computeVertexNormals()
 	flat.computeBoundingBox()
 	const { min, max } = flat.boundingBox
@@ -177,51 +189,84 @@ export function roscaFigure(scene, archipelago, signal) {
 	shadow.rotation.x = -Math.PI / 2
 
 	// The belly: five rings, each thrown by itself with a rolled lip and dipped by hand, so a line
-	// of bare clay shows under every one. Petrol, with the two raised rings in jade. Each carries its
-	// tile of the cream seam on the front and a stud behind, both unshaded so the winding reads in
-	// the dark of the bay as well as in the sun.
+	// of bare clay shows under every one. Petrol, with the two raised rings in jade.
+	const h = RING / 2
 	const rings = RINGS.map((r, i) => {
 		const ring = new THREE.Group()
 		const raised = i % 2 ? 1.07 : 1
 		const top = (((RINGS[i + 1] ?? r * 0.8) + r) / 2) * raised
 		const low = r * raised
-		const h = RING / 2
-		glazed(
-			thrown([
-				[0, -h],
-				[low * 0.9, -h],
-				[low, -h + 0.014],
-				[(low + top) / 2 + 0.008, 0],
-				[top, h - 0.022],
-				[top + 0.007, h - 0.01],
-				[top - 0.012, h],
-				[0, h],
-			]),
-			i % 2 ? 'jade' : 'petrol',
-			ring,
-		)
-		const out = (low + top) / 2 + 0.006
-		part(new THREE.BoxGeometry(0.062, RING * 0.74, 0.02), 'ink', ring, 0, 0.004, out)
-		part(new THREE.BoxGeometry(0.036, RING * 0.5, 0.03), 'yours', ring, 0, 0.004, out, true)
-		part(new THREE.BoxGeometry(0.04, 0.04, 0.02), 'ink', ring, 0, 0.004, -out)
-		part(new THREE.BoxGeometry(0.022, 0.022, 0.03), 'yours', ring, 0, 0.004, -out, true)
+		const side = [
+			[low, -h + 0.014],
+			[(low + top) / 2 + 0.008, 0],
+			[top, h - 0.022],
+			[top + 0.007, h - 0.01],
+			[top - 0.012, h],
+		]
+		glazed(thrown([[0, -h], [low * 0.9, -h], ...side, [0, h]]), i % 2 ? 'jade' : 'petrol', ring)
 		root.add(ring)
-		return ring
+		return { ring, side }
 	})
-	// The pawl on the shoulder, which the lid's ratchet runs under.
-	part(
-		new THREE.BoxGeometry(0.03, 0.03, 0.05),
-		'ammoShaft',
-		rings.at(-1),
-		0,
-		RING / 2 + 0.008,
-		-0.14,
+	// Two pale stripes, front and back, painted from foot to shoulder and unshaded so that they read in
+	// any light. They lie on the clay however it is wrung: straight when it is easy, a corkscrew when not.
+	const ACROSS = [-1, -0.67, -0.33, 0, 0.33, 0.67, 1]
+	const rows = rings.flatMap(({ side }, i) => side.map(([r, y]) => ({ i, r, y })))
+	const stripes = [0, Math.PI].flatMap((from) =>
+		[
+			['ink', 0.052, 0.006],
+			['yours', 0.034, 0.013],
+		].map(([role, half, out]) => {
+			const geometry = new THREE.BufferGeometry()
+			const count = rows.length * ACROSS.length
+			geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3))
+			geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(count * 3), 3))
+			const index = []
+			for (let row = 0; row < rows.length - 1; row++)
+				for (let k = 0; k < ACROSS.length - 1; k++) {
+					const i = row * ACROSS.length + k
+					const j = i + ACROSS.length
+					index.push(i, i + 1, j + 1, i, j + 1, j)
+				}
+			geometry.setIndex(index)
+			const mesh = part(geometry, role, root, 0, 0, 0, true)
+			mesh.frustumCulled = false
+			return { geometry, from, half, out }
+		}),
 	)
+	function paint(belly, tall) {
+		// A stripe lying nearly flat would thin to a thread, so it widens as it winds.
+		const wide = Math.min(2.8, Math.hypot(1, (belly * 0.22) / (rings.length * RING * tall)))
+		for (const { geometry, from, half, out } of stripes) {
+			const { position, normal } = geometry.attributes
+			rows.forEach(({ i, r, y }, row) => {
+				const { ring } = rings[i]
+				const u = (ring.position.y + y * tall - FOOT) / (rings.length * RING * tall)
+				const middle = from + belly * u
+				ACROSS.forEach((side, k) => {
+					const a = middle + (side * half * wide) / r
+					// Eight flat sides, turned with their ring.
+					const facet = (((a - ring.rotation.y) % (Math.PI / 4)) + Math.PI / 4) % (Math.PI / 4)
+					const flat = Math.cos(Math.PI / 8) / Math.cos(facet - Math.PI / 8)
+					const reach = (r * flat + out) * ring.scale.x
+					const at = row * ACROSS.length + k
+					position.setXYZ(
+						at,
+						ring.position.x + Math.sin(a) * reach,
+						ring.position.y + y * tall,
+						ring.position.z + Math.cos(a) * reach,
+					)
+					normal.setXYZ(at, Math.sin(a), 0, Math.cos(a))
+				})
+			})
+			position.needsUpdate = normal.needsUpdate = true
+		}
+	}
 
 	// The lid is the head, in warm porcelain with one painted petrol line: a brass ratchet of twelve
-	// teeth under the rim (one for every tick), a dome, a jade bead on a brass collar, and
-	// two ink eyes under one brow, which are all the face it has.
+	// teeth under the rim (one for every tick), a dome, a jade bead on a brass collar, and a face made
+	// of two round eyes and the heavy brow over each.
 	const head = new THREE.Group()
+	head.scale.setScalar(BIG)
 	root.add(head)
 	part(new THREE.CylinderGeometry(0.15, 0.15, 0.022, 12), 'ammoShaft', head, 0, 0.004, 0)
 	for (let i = 0; i < 12; i++) {
@@ -242,10 +287,10 @@ export function roscaFigure(scene, archipelago, signal) {
 			[0.185, 0.015],
 			[0.208, 0.028],
 			[0.208, 0.05],
-			[0.185, 0.068],
-			[0.165, 0.13],
-			[0.105, 0.2],
-			[0, 0.205],
+			[0.19, 0.068],
+			[0.18, 0.15],
+			[0.12, 0.235],
+			[0, 0.245],
 		]),
 		'porcelain',
 		head,
@@ -254,24 +299,36 @@ export function roscaFigure(scene, archipelago, signal) {
 		0,
 		'cream',
 	)
-	part(new THREE.CylinderGeometry(0.04, 0.052, 0.03, 8), 'ammoShaft', head, 0, 0.218, 0)
-	glazed(faceted(new THREE.OctahedronGeometry(0.042, 1)), 'jade', head, 0, 0.262, 0)
+	part(new THREE.CylinderGeometry(0.04, 0.052, 0.03, 8), 'ammoShaft', head, 0, 0.255, 0)
+	glazed(faceted(new THREE.OctahedronGeometry(0.042, 1)), 'jade', head, 0, 0.299, 0)
+	const disc = (r, depth) => new THREE.CylinderGeometry(r, r, depth, 20).rotateX(Math.PI / 2)
 	const eyes = [-1, 1].map((side) => {
-		const eye = part(
-			new THREE.CylinderGeometry(0.029, 0.029, 0.03, 12).rotateX(Math.PI / 2),
-			'ink',
-			head,
-			side * 0.072,
-			0.12,
-			0.16,
-			true,
-		)
-		eye.rotation.x = -0.32
-		part(new THREE.BoxGeometry(0.014, 0.014, 0.01), 'cream', eye, 0.009, 0.011, 0.014, true)
-		return eye
+		const eye = new THREE.Group()
+		eye.position.set(side * 0.078, 0.142, 0.172)
+		eye.rotation.set(-0.16, side * 0.2, 0)
+		head.add(eye)
+		part(disc(0.07, 0.03), 'ink', eye, 0, 0, 0, true)
+		part(disc(0.056, 0.012), 'cream', eye, 0, 0, 0.015, true)
+		const pupil = part(disc(0.03, 0.01), 'ink', eye, 0, 0, 0.022, true)
+		part(disc(0.01, 0.006), 'cream', pupil, 0.011, 0.012, 0.006, true)
+		const brow = part(new THREE.BoxGeometry(0.128, 0.032, 0.045), 'ink', head, 0, 0, 0.18, true)
+		brow.rotation.order = 'YXZ'
+		return { side, eye, pupil, brow }
 	})
-	const brow = part(new THREE.BoxGeometry(0.21, 0.024, 0.04), 'ink', head, 0, 0.176, 0.142, true)
-	brow.rotation.x = -0.32
+	// It goes red in the face, as anyone would.
+	const porcelain = glaze('porcelain').uniforms
+	const { deep, lit, thin } = GLAZES.porcelain
+	const flushed = { deep: [0.62, 0.2, 0.16], lit: [0.98, 0.46, 0.32], thin: [1, 0.66, 0.5] }
+	function blush(k) {
+		const mix = (uniform, from, to) => uniform.value.set(...from.map((n, i) => n + (to[i] - n) * k))
+		mix(porcelain.uDeep, deep, flushed.deep)
+		mix(porcelain.uLit, lit, flushed.lit)
+		mix(porcelain.uThin, thin, flushed.thin)
+	}
+
+	const owl = mochueloFigure({ part, glazed, thrown, faceted })
+	owl.root.visible = false
+	root.add(owl.root)
 
 	// The ring of dust the lid leaves on the paving when it goes.
 	const dust = part(
@@ -293,31 +350,47 @@ export function roscaFigure(scene, archipelago, signal) {
 		halfX: 0.22,
 		halfZ: 0.22,
 		bottom: floorY,
-		height: floorY + bodyTop + 0.2,
+		height: floorY + bodyTop + 0.3,
 	}
 
-	let mode = 'watching' // or straining, flying, dizzy, shaking
-	let age = 0
-	let t = 0
-	let twist = 0 // the head's turn from its feet, in radians, all of it
-	let sprung = 0 // the twist it had when the lid went, and which way
-	let pops = 0 // in a row, each a little higher than the last
-	let flight = 1
-	let apex = 1
-	let lastTick = 0
-	let poppedAt = -10
-	let attentive = false
+	let mode, age, t
+	let twist // the head's turn from its feet, in radians, all of it
+	let lag // how far behind you it still is
+	let sprung // the twist it had when the lid went, and which way
+	let pops // in a row, each a little higher than the last
+	let apex
+	let aim // where you are, from its feet
+	let propped // and where you were when the lid landed
+	let ducked // 1 while somebody stands on the pot, and nothing comes out under them
+	let lastTick, poppedAt
+	let attentive, noticed // when it last caught sight of you
+	let eased // 1 when you are letting it unwind, and for a moment after
+	let sighed
+	let face
 	const heard = { gain: 0, pan: 0 }
 	const eye = new THREE.Vector3()
 	const right = new THREE.Vector3()
 
+	function start() {
+		mode = 'watching' // or straining, popped, dizzy, shaking
+		age = t = twist = lag = sprung = pops = eased = aim = propped = ducked = 0
+		apex = 1
+		lastTick = poppedAt = noticed = -10
+		attentive = sighed = false
+		face = { ...asleep }
+	}
 	function set(next) {
 		mode = next
 		age = 0
 	}
-	function sound(url, gain, rate, rateJitter = 0.03) {
+	function sound(what, gain, rate, rateJitter = 0.03) {
 		if (!heard.gain) return
-		playSample(url, { rate, rateJitter, spatial: { gain: gain * heard.gain, pan: heard.pan } })
+		const spatial = { gain: gain * heard.gain, pan: heard.pan }
+		// On the World's bus, so that the music makes way for it.
+		onBus('world', () => playSound(`rosca.${what}`, { rate, rateJitter, spatial }))
+	}
+	function breathe(shape) {
+		if (heard.gain) onBus('world', () => noise({ ...shape, spatial: { ...heard } }))
 	}
 	// One tick of the ratchet for every detent the head crosses: higher as it tightens, and a softer,
 	// lower one on the way back down.
@@ -328,79 +401,236 @@ export function roscaFigure(scene, archipelago, signal) {
 		const k = Math.abs(after) / LIMIT
 		const tighter = Math.abs(after) > Math.abs(before)
 		if (tighter) {
-			sound(TICK, 0.3 + 0.25 * k, 0.8 + 1.3 * k)
+			sound('tick', 0.5 + 0.35 * k, 0.9 + 1.5 * k, 0)
 			const n = Math.floor(Math.abs(after) / DETENT)
-			if (k > 0.6 && n % 3 === 0) sound(CREAK, 0.1 + 0.2 * (k - 0.6), 1.7 + 1.5 * k, 0.1)
-		} else sound(TOCK, 0.22, 0.7 + 1.1 * k)
+			if (k > 0.3 && n % 3 === 0) sound('creak', 0.3 + 0.4 * k, 0.75 + 0.6 * k, 0.04)
+		} else sound('tick', 0.28, 0.7 + 1.1 * k, 0)
 	}
 
 	function step(dt, player) {
 		t += dt
 		age += dt
-		const near = player && Math.abs(player.y - floorY) < 1.2
+		const near = player && Math.abs(player.y - floorY) < 0.75
 		const dx = near ? player.x - AT.x : 0
 		const dz = near ? player.z - AT.z : 0
+		const saw = attentive
 		attentive = near && Math.hypot(dx, dz) < NEAR
+		if (attentive && !saw) noticed = t
+		if (attentive) aim = wrap(Math.atan2(dx, dz) - REST)
+		const above =
+			player &&
+			player.y > floorY + 0.35 &&
+			player.y < floorY + 3 &&
+			Math.hypot(player.x - AT.x, player.z - AT.z) < 0.7
+		ducked += ((above ? 1 : 0) - ducked) * (1 - Math.exp(-14 * dt))
 		const k = Math.abs(twist) / LIMIT
+		let easing = 0
 
 		if (mode === 'watching') {
 			const before = twist
+			lag = 0
 			if (attentive) {
 				// Always the short way round to your face, from wherever the head is now, so every lap
 				// you walk is a turn it keeps. Near the end the thread fights it and the head drags.
-				const goal = twist + wrap(Math.atan2(dx, dz) - REST - twist)
-				const rate = 14 - 8 * ease((k - 0.75) * 4)
-				twist += (goal - twist) * (1 - Math.exp(-rate * dt))
+				lag = wrap(Math.atan2(dx, dz) - REST - twist)
+				const rate = 16 - 6 * ease((k - 0.6) * 2.5)
+				twist += lag * (1 - Math.exp(-rate * dt))
 			} else if (twist) {
 				const down = Math.min(Math.abs(twist), LET_DOWN * dt)
 				twist -= Math.sign(twist) * down
 				if (!twist) pops = 0
 			}
+			const slack = (Math.abs(before) - Math.abs(twist)) / dt
+			easing = slack > 0.6 && k > 0.08 ? 1 : 0
+			if (easing && k > 0.25 && !sighed && eased > 0.5) {
+				sighed = true
+				breathe({ from: 1500, to: 420, attack: 0.05, dur: 0.5, gain: 0.3 })
+			}
+			if (slack < -0.6) sighed = false
 			ratchet(before, twist)
 			if (Math.abs(twist) >= LIMIT) {
 				twist = Math.sign(twist) * LIMIT
 				set('straining')
-				sound(CREAK, 0.4, 3.4, 0)
+				sound('strain', 1, 1, 0)
 			}
 		} else if (mode === 'straining') {
-			if (age > STRAIN) {
+			// Still trying to keep its eyes on you, with nothing left to do it with.
+			if (attentive) {
+				lag = wrap(aim - twist)
+				const most = LIMIT + 1.2
+				twist = clamp(twist + lag * (1 - Math.exp(-6 * dt)), -most, most)
+			}
+			// With somebody standing on the lid it can only hold on.
+			if (age > STRAIN && ducked < 0.1) {
 				sprung = twist
-				flight = 1.3 + 0.25 * Math.min(pops, 2)
-				apex = 1.3 + 0.55 * Math.min(pops, 2)
+				apex = 0.95 + 0.25 * Math.min(pops, 2)
 				pops++
 				poppedAt = t
-				set('flying')
-				sound(POP, 0.7, 0.85 + 0.08 * Math.min(pops, 3), 0)
-				sound(KNOCK, 0.55, 1.5, 0)
+				set('popped')
+				sound('pop', 1.3, 0.95 + 0.08 * Math.min(pops, 3), 0)
 			}
-		} else if (mode === 'flying') {
-			// The lid spins all its turns back out, and two more for the look of it, fastest at first.
-			const u = Math.min(1, age / flight)
-			const before = twist
-			twist = (sprung + Math.sign(sprung) * Math.PI * 4) * (1 - u) ** 2
-			const crossed = Math.floor(twist / (DETENT * 2)) !== Math.floor(before / (DETENT * 2))
-			if (crossed && t - lastTick > 0.045) {
-				lastTick = t
-				sound(TOCK, 0.2 * (1 - u) + 0.05, 2.2 - 1.3 * u)
+		} else if (mode === 'popped') {
+			const past = (moment) => age >= moment && age - dt < moment
+			if (age < LANDS) {
+				// The lid spins all its turns back out, and more for the look of it, fastest at first,
+				// and comes down facing you.
+				const u = age / LANDS
+				const before = twist
+				const spun = sprung + Math.sign(sprung) * Math.PI * 4
+				propped = aim
+				twist =
+					propped + (spun - wrap(spun - propped) + wrap(sprung - propped) - propped) * (1 - u) ** 2
+				const crossed = Math.floor(twist / (DETENT * 2)) !== Math.floor(before / (DETENT * 2))
+				if (crossed && t - lastTick > 0.045) {
+					lastTick = t
+					sound('tick', 0.3 * (1 - u) + 0.1, 2.2 - 1.3 * u)
+				}
+			} else {
+				// The lid keeps to the far side of the mochuelo however you walk about.
+				propped += wrap(aim - propped) * (1 - Math.exp(-7 * dt)) * (age < PULLS ? 1 : 0)
+				twist = propped
 			}
-			if (u >= 1) {
-				twist = 0
+			if (past(OUT)) sound('flutter', 0.8, 1, 0)
+			if (past(LANDS)) sound('shut', 0.7, 1.25, 0)
+			if (past(TURNS - 0.1)) sound('flutter', 0.55, 1.05, 0)
+			if (past(TELLS)) sound('offended', 1.1, 1, 0.02)
+			if (past(PULLS)) sound('creak', 0.5, 0.8, 0)
+			if (age >= SHUT) {
+				propped = twist = wrap(propped) // however far you walked meanwhile, it starts afresh
 				set('dizzy')
-				sound(CLACK, 0.6, 1.25, 0)
-				sound(CLINK, 0.16, 1.9, 0.05)
+				poppedAt = t
+				sound('shut', 1, 0.95, 0)
+				sound('clink', 0.35, 1.9, 0.05)
 			}
 		} else if (mode === 'dizzy') {
-			// Back on, not quite straight, the world still going round.
-			twist = Math.sin(age * 5.2) * 0.55 * (1 - age / DIZZY)
+			// Shut, not quite straight, the world still going round.
+			twist = propped + Math.sin(age * 5.2) * 0.55 * (1 - age / DIZZY)
 			if (age > DIZZY) set('shaking')
 		} else if (mode === 'shaking') {
-			twist = Math.sin(age * 44) * 0.22 * (1 - age / SHAKE)
+			twist = propped + Math.sin(age * 44) * 0.22 * (1 - age / SHAKE)
 			if (age > SHAKE) {
-				twist = 0
+				twist = propped
 				set('watching')
-				sound(TICK, 0.3, 1)
+				sound('tick', 0.5, 1)
 			}
 		}
+		eased += (easing - eased) * (1 - Math.exp(-(easing ? 9 : 1.6) * dt))
+
+		const want = expression()
+		const quick = 1 - Math.exp(-(mode === 'popped' ? 30 : 13) * dt)
+		for (const key in face) face[key] += (want[key] - face[key]) * quick
+	}
+
+	// How it takes all this. `open` is the eyes, `pupil` their size, `x` and `y` where they look, `lift` and
+	// `slope` the brows (slope up in the middle for worry, down for effort), `odd` one of each.
+	function expression() {
+		const k = Math.min(1, Math.abs(twist) / LIMIT)
+		if (mode === 'straining') {
+			const shut = ease(age / 0.18)
+			return {
+				...plain,
+				open: 1 - 0.45 * shut,
+				pupil: 0.6,
+				x: clamp(lag, -1, 1),
+				lift: -0.5,
+				slope: -0.55,
+				red: 1,
+			}
+		}
+		if (mode === 'popped') {
+			// On its back it has an excellent view of who has been living in there.
+			const up = age < LANDS ? 0 : 1
+			return {
+				...plain,
+				open: 1.25,
+				pupil: 0.45 + 0.3 * up,
+				y: -0.8 * up,
+				lift: 1,
+				slope: 0.3,
+				red: 0.4 * (1 - up),
+			}
+		}
+		if (mode === 'dizzy') {
+			const swim = age * 9
+			const still = 1 - ease((age - DIZZY * 0.6) / (DIZZY * 0.4))
+			return {
+				...plain,
+				open: 0.95,
+				pupil: 0.8,
+				x: Math.cos(swim) * still,
+				y: Math.sin(swim) * still,
+				lift: 0.3,
+				slope: 0.35 * still,
+				odd: 0.7 * still,
+			}
+		}
+		if (mode === 'shaking') return { ...plain, open: 0.12, lift: -0.4 }
+		if (!attentive && k < 0.05) return asleep
+		// Curious at first, with one brow up. Then worried, and more so at every step.
+		const worry = ease((k - 0.12) / 0.45)
+		const curious = {
+			open: 1 + 0.28 * worry,
+			pupil: 1.15 - 0.55 * worry,
+			x: clamp(lag * 1.6, -1, 1),
+			y: 0.5 * (1 - worry),
+			lift: 0.25 + 0.6 * worry,
+			slope: 0.6 * worry,
+			odd: 0.8 * (1 - worry),
+			red: ease((k - 0.2) / 0.8) * 0.9,
+		}
+		// Let go again: eyes shut, brows up, and the colour going out of it.
+		const glad = eased * (1 - ease((k - 0.9) / 0.1))
+		const relieved = { ...plain, open: 0.16, lift: 0.7, slope: 0.28, red: curious.red * 0.5 }
+		return Object.fromEntries(
+			Object.entries(curious).map(([key, n]) => [key, n + (relieved[key] - n) * glad]),
+		)
+	}
+
+	// The mochuelo's part: up out of the dark, dazzled, then you, then the look, then back to bed.
+	function wake(top) {
+		const out = mode === 'popped' && age > OUT
+		owl.root.visible = out
+		if (!out) return
+		const up = ease((age - OUT) / (HOVER - OUT)) * (1 - ducked)
+		const down = ease((age - DIVES) / 0.28)
+		// The last look: its eyes come back over the rim, and go down as the lid does.
+		const peek =
+			ease((age - DIVES - 0.2) / 0.12) * (1 - ease((age - PULLS) / (SHUT - PULLS - 0.05)))
+		const high = -0.2 + 0.66 * up * (1 - down) + 0.3 * peek * (1 - ducked)
+		const airy = up * (1 - down)
+		const found = ease((age - TURNS) / 0.22) // it has turned to you
+		const told = ease((age - TELLS + 0.05) / 0.12)
+		// It bobs up at the first word and shakes its feathers at the second.
+		const huff = bump((age - TELLS) / 0.5)
+		const shaken = bump((age - TELLS - 0.45) / 0.45)
+		const lost = Math.sin((age - HOVER) * 5.5) * 0.75 * (1 - found)
+		owl.root.position.set(
+			Math.sin(aim) * 0.07 * airy,
+			top + high + 0.05 * huff + 0.012 * Math.sin(t * 6) * airy,
+			Math.cos(aim) * 0.07 * airy,
+		)
+		owl.root.rotation.set(
+			0.16 * told - 0.22 * (1 - found) * airy + 0.7 * bump(down),
+			aim + lost + shaken * Math.sin(age * 55) * 0.16,
+			(1 - found) * Math.sin(age * 8) * 0.12 * airy,
+			'YXZ',
+		)
+		owl.root.scale.setScalar(0.75 + 0.6 * airy + 0.2 * peek)
+		// Two hard blinks, eyes wide at the sight of you, and then the lids come down, flat.
+		const squint = 0.14 + 0.12 * Math.max(0, Math.sin((age - HOVER) * 9))
+		const wide = ease((age - TURNS - 0.05) / 0.12)
+		owl.draw({
+			open: squint + (1.08 - squint) * wide,
+			pupil: 0.55 + 0.35 * told,
+			heavy: 0.95 * told,
+			cross: 0.3 * told,
+			x: 0,
+			y: -0.45 * told,
+			// Wings out in the air. At the last it reaches up with both and takes hold of the lid.
+			spread: Math.max(airy * ease((age - OUT - 0.18) / 0.2), 0.75 * peek),
+			beat: down < 1 ? (age - OUT) / BEAT : 0.25,
+			puff: huff + 0.5 * told,
+		})
 	}
 
 	function pose() {
@@ -408,66 +638,90 @@ export function roscaFigure(scene, archipelago, signal) {
 		// What the belly shows: its own twist, and how hard it is pressed (below zero, stretched).
 		let belly = twist
 		let press = k
-		let shiver = k ** 3 * 0.012
+		let shiver = ease((k - 0.35) / 0.65) * 0.02
 		let lift = 0
-		let tilt = 0
+		let tilt = -0.1
 		let rock = 0
-		let wide = 1 + k * 1.1
-		let uneven = 0
+		let ajar = 0
 		if (mode === 'watching') {
-			press = k + Math.sin(t * 2.1) * 0.02
-			rock = attentive ? Math.sin(t * 0.8) * 0.05 * (1 - k) : 0
-			tilt = -0.18 * k
+			// Up it comes at the sight of you.
+			const perk = bump((t - noticed) / 0.45)
+			press = k + Math.sin(t * 2.1) * 0.03 - 0.3 * perk * (1 - k)
+			rock = attentive ? (0.09 + Math.sin(t * 0.8) * 0.05) * (1 - k) : 0
+			tilt = -0.1 - 0.12 * k - 0.1 * eased
 		} else if (mode === 'straining') {
-			const u = age / STRAIN
-			press = 1 + 0.5 * ease(u * 1.6)
-			shiver = 0.02
-			tilt = -0.3
-			wide = 2.6
-		} else if (mode === 'flying') {
+			press = 1 + 0.3 * ease(age / STRAIN) + 0.05 * Math.sin(age * 60)
+			shiver = 0.02 + 0.025 * ease(age / STRAIN)
+			tilt = -0.2
+		} else if (mode === 'popped') {
 			// The belly springs free at once and rings like a struck spring; the lid is in the air.
-			const u = Math.min(1, age / flight)
-			belly = sprung * Math.exp(-10 * age) * Math.cos(26 * age)
-			press = -0.9 * Math.exp(-4.5 * age) * Math.cos(17 * age)
+			const u = Math.min(1, age / LANDS)
+			belly = sprung * Math.exp(-7 * age) * Math.cos(20 * age)
+			press = Math.exp(-4.5 * age) * (1.3 * Math.exp(-30 * age) - 0.75 * Math.sin(17 * age))
+			if (age > LANDS) press += 0.2 * Math.exp(-9 * (age - LANDS)) * Math.cos(30 * (age - LANDS))
 			shiver = 0
+			const shut = Math.max(ease((age - PULLS) / (SHUT - PULLS)) ** 2, ducked)
+			ajar = AJAR * ease((u - 0.55) / 0.45) * (1 - shut)
 			lift = 4 * apex * u * (1 - u)
-			tilt = Math.sin(u * Math.PI) * 0.45
-			rock = Math.sin(age * 13) * 0.16
-			wide = 2.2
+			tilt = Math.sin(u * Math.PI) * 0.3 * (1 - u)
+			rock = Math.sin(age * 13) * 0.16 * (1 - u)
+			// It settles on the hinge with a small bounce.
+			if (age > LANDS)
+				ajar -=
+					0.3 * Math.exp(-7 * (age - LANDS)) * Math.abs(Math.sin(14 * (age - LANDS))) * (1 - shut)
 		} else if (mode === 'dizzy') {
-			belly = 0
-			press = 0.3 * Math.exp(-8 * age) * Math.cos(30 * age)
+			belly = propped * ease(age / 0.8)
+			press = 0.45 * Math.exp(-8 * age) * Math.cos(30 * age)
 			shiver = 0
-			rock = Math.sin(age * 38) * 0.3 * Math.exp(-5 * age) + Math.sin(age * 3.1) * 0.08
-			tilt = 0.16
-			wide = 1.2
-			uneven = Math.sin(age * 9) * 0.6
+			rock =
+				Math.sin(age * 38) * 0.3 * Math.exp(-5 * age) + Math.sin(age * 5) * 0.14 * (1 - age / DIZZY)
+			tilt = 0.1
 		} else if (mode === 'shaking') {
-			belly = 0
-			press = 0
-			shiver = 0
-			wide = 0.3
+			belly = propped
+			press = shiver = 0
 		}
 
-		root.position.x = AT.x + Math.sin(t * 85) * shiver
-		root.position.z = AT.z + Math.cos(t * 71) * shiver
-		const tall = 1 - 0.3 * press
-		const wideBelly = 1 + 0.13 * press
-		rings.forEach((ring, i) => {
+		// The feet are planted, so it shakes from the ankles up.
+		const sway = { x: Math.sin(t * 85) * shiver, z: Math.cos(t * 71) * shiver }
+		const tall = 1 - 0.4 * press
+		const wideBelly = 1 + 0.2 * press
+		rings.forEach(({ ring }, i) => {
 			const u = (i + 1) / (rings.length + 1)
 			// Narrowest where a wrung cloth is narrowest, and fattest there when it is only pressed.
 			const waist = 1 + (wideBelly - 1) * (0.5 + Math.sin(u * Math.PI))
-			ring.position.y = FOOT + (i + 0.5) * RING * tall
+			ring.position.set(sway.x * u, FOOT + (i + 0.5) * RING * tall, sway.z * u)
 			ring.rotation.y = belly * u
 			ring.scale.set(waist, tall, waist)
 		})
-		head.position.y = FOOT + rings.length * RING * tall - 0.005 + lift
-		head.rotation.set(tilt, twist, rock, 'YXZ')
-		const blink = mode === 'watching' && k < 0.3 && t % 4.1 < 0.12 ? 0.15 : 1
-		eyes[0].scale.y = (wide + uneven) * blink
-		eyes[1].scale.y = (wide - uneven) * blink
-		brow.position.y = 0.176 + (wide - 1) * 0.022
-		brow.rotation.z = uneven * 0.25
+		paint(belly, tall)
+		const top = FOOT + rings.length * RING * tall - 0.005
+		// Open, it hangs back from the hinge like the lid of a chest, away from you.
+		const back = RIM * (1 - Math.cos(ajar))
+		head.position.set(
+			sway.x - Math.sin(twist) * back,
+			top + RIM * Math.sin(ajar) + lift,
+			sway.z - Math.cos(twist) * back,
+		)
+		head.rotation.set(tilt * (ajar ? 1 - ajar / AJAR : 1) - ajar, twist, rock, 'YXZ')
+		wake(top)
+
+		const blink = mode === 'watching' && k < 0.3 && t % 4.1 < 0.12 ? 0.1 : 1
+		for (const { side, eye, pupil, brow } of eyes) {
+			const open = Math.max(0.1, (face.open + 0.25 * face.odd * side) * blink)
+			const big = 0.85 + 0.15 * Math.max(1, open)
+			eye.scale.set(big, Math.min(open, 1.3), 1)
+			pupil.scale.set(face.pupil, face.pupil / Math.max(0.6, Math.min(1, open)), 1)
+			pupil.position.x = face.x * 0.024
+			pupil.position.y = face.y * 0.018
+			const raise = face.lift + face.odd * side * 0.8
+			brow.position.set(
+				side * 0.078,
+				0.142 + 0.068 * Math.min(1, open) + 0.012 + raise * 0.022,
+				0.178,
+			)
+			brow.rotation.set(-0.2, side * 0.2, -side * face.slope)
+		}
+		blush(clamp(face.red))
 
 		const r = (t - poppedAt) / 0.8
 		dust.visible = r >= 0 && r < 1
@@ -498,6 +752,7 @@ export function roscaFigure(scene, archipelago, signal) {
 		{ once: true },
 	)
 
+	start()
 	pose()
 	const update = (dt, player, camera) => {
 		if (!dt) return
@@ -506,6 +761,11 @@ export function roscaFigure(scene, archipelago, signal) {
 		pose()
 	}
 	update.solid = solid
-	update.state = () => ({ mode, twist, pops })
+	update.dust = dust
+	update.reset = () => {
+		start()
+		pose()
+	}
+	update.state = () => ({ mode, twist, pops, face })
 	return update
 }

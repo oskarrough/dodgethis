@@ -218,5 +218,37 @@
 				"gain": 1
 			}
 		]
+	},
+	"rosca.tick": {
+		"kept": "loose.hit--impact-wood-light-002.ogg",
+		"gain": 1
+	},
+	"rosca.creak": {
+		"kept": "rosca.creak--clay-003.ogg",
+		"gain": 1
+	},
+	"rosca.strain": {
+		"kept": "rosca.strain--clay-003.ogg",
+		"gain": 1
+	},
+	"rosca.pop": {
+		"kept": "rosca.pop--ceramic-lid-003.ogg",
+		"gain": 1
+	},
+	"rosca.flutter": {
+		"kept": "rosca.flutter--owl-001.ogg",
+		"gain": 1
+	},
+	"rosca.offended": {
+		"kept": "rosca.offended--owl-004.ogg",
+		"gain": 1
+	},
+	"rosca.shut": {
+		"kept": "loose.hit--impact-wood-light-001.ogg",
+		"gain": 1
+	},
+	"rosca.clink": {
+		"kept": "ball-hit--impact-glass-heavy-003.ogg",
+		"gain": 1
 	}
 }

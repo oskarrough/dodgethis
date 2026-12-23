@@ -808,6 +808,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		rightHeld = false
 		challenging = calling = beckon = eager = flung = null
 		statue.reset()
+		rosca.reset()
 		chair.reset()
 		copycat.reset()
 		puffers.reset()
