@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { PALETTE } from '../../../core/style.js'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
+import { createStoneMarks } from '../stone-marks.js'
 
 // Draw in centimetres, with the toe towards the top of the page.
 function cut(shapes) {
@@ -131,5 +132,48 @@ export function addInkSoles(group, own, forms, x, y, z) {
 		airborne = false
 		remaining--
 	}
-	return { root, draw }
+	return { root, draw, inkBall: dipBall(root, own, ink, x, y, z) }
+}
+
+function dipBall(root, own, ink, x, y, z) {
+	// One ragged dip over the crown. The ball changes size and identity on recall,
+	// but the same stain goes back into her hand with it.
+	const cap = own(new THREE.SphereGeometry(1, 36, 8, 0, Math.PI * 2, 0, 1))
+	const points = cap.attributes.position
+	const v = new THREE.Vector3()
+	for (let i = 0; i < points.count; i++) {
+		v.fromBufferAttribute(points, i)
+		const a = Math.atan2(v.z, v.x)
+		v.y += (1 - v.y) * (0.27 * Math.sin(5 * a) + 0.16 * Math.cos(9 * a))
+		v.normalize()
+		points.setXYZ(i, v.x, v.y, v.z)
+	}
+	const stain = new THREE.Mesh(cap, own(new THREE.MeshBasicMaterial({ color: ink })))
+	stain.layers.set(FORWARD_LAYER)
+	const stone = createStoneMarks(root, own)
+	const stamps = []
+	let coats = 0,
+		shot = null
+	return {
+		tell(fact, onStone) {
+			if (fact.kind === 'throw') shot = coats ? fact.ball : null
+			if (fact.kind === 'bounce' && Math.hypot(fact.x - x, fact.y - y, fact.z - z) < 0.52) {
+				coats = 5
+				shot = null
+			}
+			// Only the aimed blow prints. No trail of stray dots from the ricochets.
+			if (fact.ball !== shot || (fact.kind !== 'wall' && fact.kind !== 'bounce')) return
+			shot = null
+			if (!onStone || fact.door) return
+			stamps.push({ fact, age: 0, ink: 0.2 + 0.16 * coats-- })
+			if (stamps.length > 24) stamps.shift()
+			stone.draw(stamps)
+		},
+		dress(ball) {
+			if (!coats) return stain.removeFromParent()
+			if (stain.parent !== ball) ball.add(stain)
+			stain.scale.setScalar(ball.geometry.parameters.radius * 1.008)
+			stain.rotation.set(0.08 * coats - 0.23, 0, -0.4)
+		},
+	}
 }

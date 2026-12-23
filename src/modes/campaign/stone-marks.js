@@ -15,7 +15,7 @@ const fragmentShader = /* glsl */ `
 	uniform highp sampler2D tSceneDepth;
 	uniform mat4 uFromClip;
 	uniform vec3 contact, facing;
-	uniform float age, reach;
+	uniform float age, reach, ink;
 	void main() {
 		vec2 uv = gl_FragCoord.xy / vec2(textureSize(tSceneDepth, 0));
 		float depth = texelFetch(tSceneDepth, ivec2(gl_FragCoord.xy), 0).x;
@@ -26,6 +26,18 @@ const fragmentShader = /* glsl */ `
 		float d = length(p);
 		float soft = clamp(fwidth(d), .004, .03);
 		if (proud > .07 || d > ${REACH.toFixed(2)}) discard;
+
+		if (ink > 0.) {
+			// A torn edge and two flecks thrown clear. Turn them a little with each blow.
+			float a = dot(contact, vec3(7., 13., 5.));
+			vec3 across = vec3(facing.z, 0., -facing.x);
+			vec3 flick = across * cos(a) + cross(facing, across) * sin(a);
+			float edge = .155 + .023 * sin(43. * dot(p, flick)) + .014 * sin(71. * p.y + a);
+			float blot = min(d - edge, length(p - .224 * flick) - .032);
+			blot = min(blot, length(p + .203 * flick) - .018);
+			gl_FragColor = vec4(.009, .026, .052, ink * (1. - smoothstep(-soft, soft, blot)));
+			return;
+		}
 
 		float spread = 1. - pow(1. - age, 3.);
 		float fade = 1. - age * age;
@@ -54,6 +66,7 @@ export function createStoneMarks(parent, own) {
 			facing: { value: new THREE.Vector3() },
 			age: { value: 0 },
 			reach: { value: 0 },
+			ink: { value: 0 },
 		}
 		// The far faces are drawn without a depth test, so an eye inside the box still sees the mark.
 		const material = own(
@@ -75,7 +88,7 @@ export function createStoneMarks(parent, own) {
 
 	function draw(effects, devices) {
 		let used = 0
-		for (const { fact, age } of effects) {
+		for (const { fact, age, ink = 0 } of effects) {
 			if (fact.kind !== 'wall' || age >= LIFE) continue
 			const { x, z, normal, speed, door } = fact
 			let y = fact.y
@@ -92,6 +105,7 @@ export function createStoneMarks(parent, own) {
 			uniforms.contact.value.setFromMatrixPosition(mesh.matrixWorld)
 			uniforms.facing.value.copy(normal)
 			uniforms.age.value = age / LIFE
+			uniforms.ink.value = ink
 			const force = Math.min(1, Math.max(0, (speed - SOFT) / (HARD - SOFT)))
 			uniforms.reach.value = 0.17 + 0.21 * force
 		}

@@ -369,7 +369,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const view = createArchipelagoView(app.scene, archipelago, app.renderer)
 	const walk = new THREE.Group()
 	app.scene.add(walk)
-	const play = createLevelView(walk, null, false, { world: architecture })
+	const play = createLevelView(walk, null, false, { world: architecture, inkBall: view.inkBall })
 	const touch = createTouchControls(canvas, run)
 	let hud, rig
 	const sounds = createSounds()
@@ -593,7 +593,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				y < o.height + 0.01,
 		)
 	function keepStruck(fact) {
-		if (fact.kind === 'catch' || (fact.kind === 'wall' && !onCreature(fact))) struck.push(fact)
+		const wall = fact.kind === 'wall' && !onCreature(fact)
+		if (fact.kind === 'catch' || wall) struck.push(fact)
+		view.inkBall?.tell(fact, wall && marksStone(struck, struck.length - 1))
 	}
 	function struckEffects() {
 		while (struck.length && struck[0].t < sim.t - 0.55) struck.shift()

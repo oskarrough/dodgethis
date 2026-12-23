@@ -622,5 +622,18 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 
 	// A challenge waits for the hand to finish, but never for a flinch.
 	const animating = () => (!!keys && action !== 'flinch') || lift > 0 || owed > 0
-	return { rig, start, beckon, bonk, draw, reset, capture, applyPose, snapshot, restore, animating }
+	return {
+		rig,
+		ball,
+		start,
+		beckon,
+		bonk,
+		draw,
+		reset,
+		capture,
+		applyPose,
+		snapshot,
+		restore,
+		animating,
+	}
 }

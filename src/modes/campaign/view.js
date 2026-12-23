@@ -383,7 +383,7 @@ export function createLevelView(
 	scene,
 	architecture = null,
 	range = false,
-	{ level, light, world, island, court } = {},
+	{ level, light, world, island, court, inkBall } = {},
 ) {
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
@@ -791,6 +791,7 @@ export function createLevelView(
 		}
 
 		// Balls and velocity wakes
+		if (slice.held !== null) inkBall?.dress(hand.ball)
 		for (const b of balls.values()) b.seen = 0
 		for (const entry of slice.balls) {
 			const [id, x, y, z, mine, vx, vy, vz, , , releasedAt = -Infinity, wakeFrom = releasedAt] =
@@ -801,6 +802,7 @@ export function createLevelView(
 			)
 				continue
 			const b = ball(id)
+			if (mine) inkBall?.dress(b.mesh)
 			b.seen = 1
 			const culprit = id === knock?.ball
 			const squash =
