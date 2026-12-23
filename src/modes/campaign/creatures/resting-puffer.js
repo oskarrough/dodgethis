@@ -238,7 +238,9 @@ function restingPuffer(start, seed, { stonework, floor }, lineClear) {
 				breath.step(dt, you, yard)
 				hear(camera)
 			}
-			drawBreath(figure, breath.pose, mine)
+			// Going to his post he is wherever the walk has just put him.
+			const where = start.astray ? { x: root.position.x, y: ground, z: root.position.z } : mine
+			drawBreath(figure, breath.pose, where)
 			if (breath.mode !== 'rest') root.visible = true
 			if (!breath.out) {
 				root.rotation.x += nod

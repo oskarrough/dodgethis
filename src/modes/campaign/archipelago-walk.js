@@ -1160,6 +1160,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			trip,
 			age: 0,
 			bulge: 0,
+			rise: 0,
 			eye: yaw,
 			pitch,
 			toYaw,
@@ -1173,7 +1174,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const local = ({ x, z }) => ({ x: x - island.offset.x, y: 0, z: z - island.offset.z })
 		let widest = -1
 		for (const bulge of [0, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, 3, -3]) {
-			const path = { ...q, bulge: bulge * away }
+			const path = { ...q, bulge: bulge * away, rise: 0 }
 			let gap = Infinity
 			let clear = true
 			let last = null
@@ -1181,12 +1182,18 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				const f = postFigure(path, i / 32)
 				const g = postFeet(path, i / 32)
 				gap = Math.min(gap, Math.hypot(f.x - g.x, f.z - g.z))
-				if (last && !start.clearWay(local(last), local(f), girth * 0.5)) clear = false
+				if (last) {
+					const a = local(last)
+					const b = local(f)
+					if (!start.clearWay(a, b, girth * 0.5, true)) clear = false
+					path.rise = Math.max(path.rise, start.rise(a, b, girth))
+				}
 				last = f
 			}
 			if (!clear || gap <= widest) continue
 			widest = gap
 			q.bulge = path.bulge
+			q.rise = path.rise && path.rise + T.post.clearance
 			if (gap >= room) break
 		}
 		q.figure = postFigure(q, 0)
@@ -1609,9 +1616,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (waiting && eager.age < EAGER)
 				hop = 0.6 * Math.abs(Math.sin((Math.PI * eager.age) / EAGER_HOP))
 			// A Snapper has feet of its own. The rest go by hops, a stride and a half apiece.
-			if (posting && !s.gait)
+			// Over a low wall they rise once and come down beyond it.
+			let aloft = 0
+			if (posting?.rise) {
+				const u = stands.u
+				aloft = posting.rise * smoother(u / 0.12) * smoother((1 - u) / 0.12)
+			} else if (posting && !s.gait)
 				hop = 0.5 * Math.abs(Math.sin(Math.PI * Math.round(posting.trip / 1.5) * stands.u))
-			figure.root.position.y = at.y + scale * (0.06 * s.heed - 0.04 * nod + 0.55 * hop)
+			figure.root.position.y = at.y + scale * (0.06 * s.heed - 0.04 * nod + 0.55 * hop) + aloft
 			if (s.bowAge !== null && s.bowAge < 1) {
 				// Meet the player's eye, bow, hold, then rise. A beckon cuts the courtesy short.
 				if (nodAge !== null) s.bowAge = 1
@@ -1985,7 +1997,19 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			}
 			// Somebody of this girth may go from a to b on the fight's own paving. Only the flat
 			// decks can say so yet.
-			function clearWay(a, b, r) {
+			// Whoever can rise goes over a low wall, and `rise` is how high the way asks them to.
+			const tall = walls.filter((o) => o.height > T.post.vault)
+			const rise = (a, b, r) =>
+				walls.reduce(
+					(top, o) =>
+						o.height > top &&
+						o.height <= T.post.vault &&
+						mesa.navigation.sweepObstacles(a, b, r, [o]) !== null
+							? o.height
+							: top,
+					0,
+				)
+			function clearWay(a, b, r, over = false) {
 				if (stone || (a.y ?? 0) !== 0) return false
 				const d = Math.hypot(b.x - a.x, b.z - a.z)
 				for (let i = 0, n = Math.ceil(d / 0.25); i <= n; i++) {
@@ -1994,7 +2018,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					const z = a.z + (b.z - a.z) * k
 					if (!flat.onFloor({ x, y: 0, z })) return false
 				}
-				return mesa.navigation.sweepObstacles(a, b, r, walls) === null
+				return mesa.navigation.sweepObstacles(a, b, r, over ? tall : walls) === null
 			}
 			const shooter = T.shooters.find((spec) => spec.preset === first.preset)
 			const scale = island.heltborg
@@ -2042,7 +2066,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const mark = new THREE.Vector3(spawn.x, spawn.y ?? 0, spawn.z).add(island.offset)
 			mark.y += figure.root.position.y
 			const posted =
-				T.post.levels.includes(island.level) && clearWay(spawn, first, bodies[0].r * 0.5)
+				T.post.levels.includes(island.level) && clearWay(spawn, first, bodies[0].r * 0.5, true)
 			const at = posted ? mark : home
 			figure.root.position.copy(at)
 			const rest = Math.atan2(spawn.x - first.x, spawn.z - first.z)
@@ -2056,6 +2080,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				bodies,
 				clearOpening,
 				clearWay,
+				rise,
 				figure,
 				at,
 				post: posted ? home : null,
