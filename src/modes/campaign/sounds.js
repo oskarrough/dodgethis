@@ -17,6 +17,10 @@ const CATCH = kept('loose.hit--impact-wood-medium-001')
 const THROW = kept('loose.shot--game-player-hit-throw-002')
 const SPIT = kept('loose.hit--impact-wood-light-002')
 const BELL = kept('ball-hit--impact-bell-heavy-004')
+const TICK_A = kept('tap--tick-004')
+const TICK_B = kept('tap--tick-005')
+const CLICK_SOFT = kept('tap--click-soft')
+const CLICK_IN = kept('tap--click-in')
 
 // How hard a blow was, 0 to 1, from the speed along the surface normal (a throw is 26).
 const force = (speed = 12) => Math.max(0, Math.min(1, speed / 24))
@@ -244,10 +248,87 @@ function staggered(source) {
 
 export function createSounds() {
 	let n = 0
+	let lastTickAt = 0
+	let lastScrubCueAt = 0
+	let tickParity = 0
 	const last = { at: 0 }
 	let warned = new WeakSet()
 	let warnedAt = -1
 	return {
+		// Tactile watchmaker's escapement ticks as the vernier drum turns under your thumb.
+		tick({ rate = 1, pan = 0, accent = false } = {}) {
+			const now = performance.now()
+			if (now - lastTickAt < (accent ? 22 : 34)) return
+			lastTickAt = now
+			const url = tickParity++ % 2 === 0 ? TICK_A : TICK_B
+			onBus('ui', () => {
+				playSample(url, {
+					gain: accent ? 0.17 : 0.1,
+					rate: Math.max(0.7, Math.min(1.55, rate)),
+					rateJitter: 0.02,
+					spatial: { pan: Math.max(-0.35, Math.min(0.35, pan)), gain: 1 },
+				})
+			})
+		},
+		pauseClick() {
+			onBus('ui', () => playSample(CLICK_SOFT, { gain: 0.18, rate: 0.96 }))
+		},
+		lockLive() {
+			onBus('ui', () => {
+				playSample(CLICK_IN, { gain: 0.22, rate: 1.06 })
+				blip({ freq: 587, slideTo: 880, dur: 0.07, gain: 0.045, type: 'triangle' })
+			})
+		},
+		// Quiet directional whisper when scrubbing across a fight event; backward drags invert pitch slides.
+		scrubFact(fact, direction = 1, speed = 1) {
+			const now = performance.now()
+			if (now - lastScrubCueAt < 44) return
+			lastScrubCueAt = now
+			const reverse = direction < 0
+			const rate = Math.max(0.68, Math.min(1.42, 0.88 + Math.min(1.8, speed) * 0.22))
+			const soft = speed > 2.4 ? 0.45 : 0.75
+			const { kind } = fact
+			onBus('world', () => {
+				if (kind === 'shatter') {
+					playSample(reverse ? POP : BREAK[0], {
+						gain: 0.34 * soft,
+						rate: (reverse ? 1.35 : 0.95) * rate,
+					})
+					if (fact.precision)
+						blip({
+							freq: reverse ? 1180 : 1420,
+							slideTo: reverse ? 1480 : 1220,
+							dur: 0.12,
+							gain: 0.07 * soft,
+						})
+				} else if (kind === 'pop') {
+					blip({
+						freq: reverse ? 140 : 820,
+						slideTo: reverse ? 820 : 140,
+						dur: 0.075,
+						gain: 0.14 * soft,
+					})
+					playSample(POP, { gain: 0.26 * soft, rate: 1.45 * rate })
+				} else if (kind === 'catch') {
+					playSample(CATCH, { gain: 0.36 * soft, rate: (reverse ? 0.88 : 1.04) * rate })
+				} else if (kind === 'throw') {
+					playSample(THROW, { gain: 0.32 * soft, rate: (reverse ? 0.82 : 1.02) * rate })
+				} else if (kind === 'spit') {
+					playSample(SPIT, { gain: 0.25 * soft, rate: (reverse ? 1.2 : 0.96) * rate })
+				} else if (kind === 'crack') {
+					playSample(POP, { gain: 0.22 * soft, rate: 0.76 * rate })
+				} else if (kind === 'knock') {
+					blip({
+						freq: reverse ? 58 : 260,
+						slideTo: reverse ? 260 : 58,
+						dur: 0.14,
+						gain: 0.14 * soft,
+					})
+				} else if (kind === 'arrive') {
+					playSample(ARRIVE, { gain: 0.2 * soft, rate: 1.6 * rate })
+				}
+			})
+		},
 		// Live play only. One whistle per ball and at most one per half second.
 		warn(sim, camera) {
 			// Time running backwards means a retry or a checkpoint rewind: forget the old attempt.

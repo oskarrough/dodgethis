@@ -746,6 +746,13 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		return best
 	}
 
+	function eventsBetween(t0, t1) {
+		const lo = Math.min(t0, t1)
+		const hi = Math.max(t0, t1)
+		if (hi - lo < 1e-6) return []
+		return timelineMarkers().filter((m) => m.t > lo && m.t <= hi)
+	}
+
 	return {
 		get start() {
 			return frameCount() ? frameAtIndex(0).t : 0
@@ -772,5 +779,6 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		},
 		timelineMarkers,
 		nearestMarker,
+		eventsBetween,
 	}
 }

@@ -1596,6 +1596,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			onAnswer: () => {
 				if (touch.using && active && !flying && !closeEditor) answerInvitation()
 			},
+			sounds,
 		})
 		touch.own(scope.signal, {
 			live: () => active && !flying && !closeEditor,

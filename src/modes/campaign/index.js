@@ -129,6 +129,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				if (!inspecting || closeEditor || hud.covers(x, y)) return null
 				return { activeLevel, camera: app.camera.view }
 			})
+			const sounds = createSounds()
 			const hud = createHud(run.signal, {
 				onBack: back,
 				onConfirm: confirmCard,
@@ -139,10 +140,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				range: island ? undefined : range,
 				onRange: toggleRange,
 				onFly: level === 0 ? toggleFly : null,
+				sounds,
 			})
 			run.signal.addEventListener('abort', () => app.setPalette({}))
 			app.audio.setMusicScene('lobby')
-			const sounds = createSounds()
 			let activeLevel, architecture, onFloor, obstacles, view
 			function mountLevel(prepared) {
 				activeLevel = prepared

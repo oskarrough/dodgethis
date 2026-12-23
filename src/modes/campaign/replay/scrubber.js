@@ -41,7 +41,7 @@ function timeReadout(t, end) {
 export function createScrubber(
 	parent,
 	signal,
-	{ onToggleCamera, loop = false, autoplay = false } = {},
+	{ onToggleCamera, sounds, loop = false, autoplay = false } = {},
 ) {
 	const root = document.createElement('section')
 	root.className = 'jars-scrubber'
@@ -122,6 +122,7 @@ export function createScrubber(
 	let springTarget = null
 
 	let lastMagnetT = null
+	let lastRatchetQuant = null
 	const arrowShuttle = new Set()
 	let shuttleAge = 0
 	let numberFont = fontFamily('number')
@@ -177,8 +178,35 @@ export function createScrubber(
 		return startT + clamp((x - trackPad) / trackWidth(), 0, 1) * span
 	}
 
-	function emitSeek(nextT) {
-		currentT = clamp(nextT, startT, endT)
+	function emitSeek(nextT, { playAudio = true, speed = 1 } = {}) {
+		const prev = currentT
+		const clamped = clamp(nextT, startT, endT)
+		const dt = clamped - prev
+		currentT = clamped
+		if (playAudio && timeline && Math.abs(dt) > 1e-6) {
+			// Ratchet divisions adapt automatically to the current vernier gear.
+			const div = gear <= 0.12 ? 1 / 60 : gear <= 0.4 ? 0.05 : Math.max(0.08, (endT - startT) / 36)
+			const quant = Math.floor(clamped / div)
+			if (lastRatchetQuant !== null && quant !== lastRatchetQuant) {
+				const pan = ((clamped - startT) / Math.max(0.01, endT - startT)) * 2 - 1
+				const rate = 0.88 + clamp(Math.abs(speed), 0, 3) * 0.14 + (1 - gear) * 0.2
+				sounds?.tick({ rate, pan: pan * 0.28 })
+			}
+			lastRatchetQuant = quant
+
+			// Tactile whisper for fight events crossed during this scrub delta.
+			const crossed = timeline.eventsBetween?.(prev, clamped) ?? []
+			if (crossed.length) {
+				const latest = crossed.at(-1)
+				sounds?.scrubFact(latest, Math.sign(dt), Math.abs(speed))
+			}
+			if (
+				(clamped <= startT + 1e-6 && prev > startT + 1e-4) ||
+				(clamped >= endT - 1e-6 && prev < endT - 1e-4)
+			) {
+				sounds?.tick({ rate: clamped >= endT - 1e-6 ? 1.32 : 0.76, accent: true })
+			}
+		}
 		dirty = true
 	}
 
@@ -200,7 +228,7 @@ export function createScrubber(
 		}
 		if (lastMagnetT !== near.t) {
 			lastMagnetT = near.t
-
+			sounds?.tick({ rate: 1.38, accent: true })
 			globalThis.navigator?.vibrate?.(4)
 		}
 		// Smooth inflection well: pauses gently over the exact contact instant without trapping the finger.
@@ -231,10 +259,12 @@ export function createScrubber(
 		slowPreview = !slowPreview
 		speedBtn.textContent = slowPreview ? '¼×' : '1×'
 		speedBtn.setAttribute('aria-pressed', String(slowPreview))
+		sounds?.tick({ rate: slowPreview ? 0.85 : 1.18, accent: true })
 	}
 
 	camBtn.onclick = () => {
 		onToggleCamera?.()
+		sounds?.tick({ rate: 1.12, accent: true })
 	}
 
 	endBtn.onclick = () => {
@@ -242,6 +272,7 @@ export function createScrubber(
 		velocity = 0
 		gear = 1
 		springTarget = endT
+		sounds?.lockLive()
 	}
 
 	// Pointer / Touch Scrubbing + Vertical Fine-Seeking Gesture
@@ -261,10 +292,12 @@ export function createScrubber(
 			const grabbedThumb = rect.bottom - e.clientY <= laneH + 12 && Math.abs(localX - thumbX) <= 22
 			if (!grabbedThumb) {
 				rawT = timeForX(localX)
-
-				emitSeek(rawT)
+				lastRatchetQuant = null
+				emitSeek(rawT, { playAudio: true, speed: 1 })
+				sounds?.tick({ rate: 1.05, accent: true })
 			} else {
 				rawT = currentT
+				sounds?.tick({ rate: 0.98, accent: true })
 			}
 			drag = {
 				id: e.pointerId,
@@ -326,7 +359,7 @@ export function createScrubber(
 			}
 			const instVel = (nextT - currentT) / dtReal
 			velocity = velocity * 0.45 + instVel * 0.55
-			emitSeek(nextT)
+			emitSeek(nextT, { playAudio: true, speed: Math.abs(velocity) })
 		},
 		{ signal },
 	)
@@ -377,7 +410,7 @@ export function createScrubber(
 			gear = e.shiftKey ? 0.15 : 0.6
 			rawT = clamp(currentT + step, startT, endT)
 			velocity = e.shiftKey ? 0 : clamp(step * 18, -8, 8)
-			emitSeek(rawT)
+			emitSeek(rawT, { playAudio: true, speed: Math.abs(velocity) })
 		},
 		{ passive: false, signal },
 	)
@@ -404,7 +437,7 @@ export function createScrubber(
 				e.preventDefault()
 				e.stopPropagation()
 				onToggleCamera?.()
-
+				sounds?.tick({ rate: 1.12, accent: true })
 				return
 			}
 			if (e.code === 'Comma' || e.code === 'Period') {
@@ -417,8 +450,8 @@ export function createScrubber(
 				const frameDt = e.shiftKey ? 1 / 240 : 1 / 60
 				gear = e.shiftKey ? 0.08 : 0.25
 				rawT = clamp(currentT + dir * frameDt, startT, endT)
-
-				emitSeek(rawT)
+				sounds?.tick({ rate: dir > 0 ? 1.14 : 0.88, accent: e.shiftKey })
+				emitSeek(rawT, { playAudio: true, speed: 0.5 })
 				return
 			}
 			if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && !e.repeat) {
@@ -429,7 +462,7 @@ export function createScrubber(
 				const dir = e.code === 'BracketRight' ? 1 : -1
 				const target = timeline.nearestMarker(currentT, dir)
 				springTarget = target ? target.t : dir < 0 ? startT : endT
-
+				sounds?.tick({ rate: dir > 0 ? 1.24 : 0.82, accent: true })
 				return
 			}
 			if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
@@ -445,8 +478,8 @@ export function createScrubber(
 					const step = e.shiftKey ? 1 / 120 : 1 / 30
 					gear = e.shiftKey ? 0.12 : 0.35
 					rawT = clamp(currentT + dir * step, startT, endT)
-
-					emitSeek(rawT)
+					sounds?.tick({ rate: dir > 0 ? 1.1 : 0.9 })
+					emitSeek(rawT, { playAudio: true, speed: 0.6 })
 				}
 			}
 		},
@@ -868,7 +901,7 @@ export function createScrubber(
 		profile = null
 		markers = []
 		drag = null
-		hoverX = lastMagnetT = springTarget = null
+		hoverX = lastMagnetT = lastRatchetQuant = springTarget = null
 		velocity = fineVisual = 0
 		gear = 1
 		arrowShuttle.clear()
@@ -886,7 +919,7 @@ export function createScrubber(
 			const speed = (fine ? 0.22 : 1) * ramp
 			gear = fine ? 0.14 : 0.55
 			rawT = clamp(currentT + dir * speed * realDt, startT, endT)
-			emitSeek(rawT)
+			emitSeek(rawT, { playAudio: true, speed })
 		}
 
 		// Hands-free recorded playback (1x or 1/4x slow-motion)
@@ -896,14 +929,15 @@ export function createScrubber(
 			const next = currentT + realDt * rate
 			if (next >= endT && loop) {
 				rawT = startT
-				emitSeek(startT)
+				emitSeek(startT, { playAudio: false, speed: rate })
 			} else if (next >= endT) {
 				rawT = endT
-				emitSeek(endT)
+				emitSeek(endT, { playAudio: true, speed: rate })
 				setPreviewPlaying(false)
+				sounds?.lockLive()
 			} else {
 				rawT = next
-				emitSeek(next)
+				emitSeek(next, { playAudio: true, speed: rate })
 			}
 		}
 
@@ -914,11 +948,11 @@ export function createScrubber(
 				const finalT = springTarget
 				springTarget = null
 				rawT = finalT
-				emitSeek(finalT)
+				emitSeek(finalT, { playAudio: true, speed: 0.5 })
 			} else {
 				const next = currentT + diff * (1 - Math.exp((-realDt * 4) / T.time.resumeZip))
 				rawT = next
-				emitSeek(next)
+				emitSeek(next, { playAudio: true, speed: Math.abs(diff) * 4 })
 			}
 		}
 
@@ -931,7 +965,7 @@ export function createScrubber(
 				gear = 1
 			}
 			rawT = clamp(next, startT, endT)
-			emitSeek(rawT)
+			emitSeek(rawT, { playAudio: true, speed: Math.abs(velocity) })
 		}
 
 		// Smoothly unfurl or fold the vernier drum

@@ -68,6 +68,7 @@ export function createHud(
 		onFly,
 		onPlace,
 		onAnswer,
+		sounds,
 	},
 ) {
 	const keys = [
@@ -219,6 +220,7 @@ export function createHud(
 	}
 	const scrubber = createScrubber(el, signal, {
 		onToggleCamera,
+		sounds,
 	})
 	const hint = el.querySelector('.jars-hint')
 	const button = card.querySelector('button')
