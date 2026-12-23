@@ -3,14 +3,14 @@ import { paperDepth } from '../../../core/lens.js'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
 import { REACH, SHEET, SUNSET, TILE } from './crayon-sky-sheet.js'
 import { dark, moonlight } from './night.js'
+import { nightHorizon } from './skyline.js'
 
 // A trial, only at `&sky=crayon`: as the day goes, the World's sky is drawn over in crayon, stroke by
 // stroke outward from the sunset, and the night takes it back from the far side. A worker draws it
 // while you walk (crayon-sky-worker.js); here it is hung on the dome and brought in with the hours.
-// `&sky=crayon-cities` draws the far cities in the same hand as well.
-const asked = () => new URLSearchParams(location.search).get('sky')
 const drawn = () =>
-	['crayon', 'crayon-cities'].includes(asked()) && typeof OffscreenCanvas !== 'undefined'
+	new URLSearchParams(location.search).get('sky') === 'crayon' &&
+	typeof OffscreenCanvas !== 'undefined'
 
 const strokes = piece(TILE, THREE.RepeatWrapping)
 const arrive = { value: 0 }
@@ -31,36 +31,51 @@ const pigment = /* glsl */ `
 	uniform vec3 tint;
 	vec3 pigment(vec3 stick) { return pow(stick, vec3(2.2)) / tint; }`
 
-// The far cities drawn in the same sticks, for their own shader (far-cities.js) to lay over its clay.
-// The band they stand in is one long drawing, so the strokes run on from wall to wall, and each picks
-// its stick by the light and the haze where it falls.
-export const crayonStone = () =>
-	drawn() && asked() === 'crayon-cities'
+const sunset = {
+	value: new THREE.Vector3().setFromSphericalCoords(
+		1,
+		THREE.MathUtils.degToRad(90 - SUNSET.up),
+		SUNSET.heading,
+	),
+}
+
+// Under the clouds the same hand goes on into the haze, in flat strokes that thin out on the way down.
+// They are only the haze's own colour, warmed or cooled, so they keep its hour. The dome and the cloud
+// sea both draw them by the direction you look in, and the strokes run on from one to the other.
+const drift = /* glsl */ `
+	uniform sampler2D strokes;
+	uniform float arrive, leave;
+	uniform vec3 sunset;
+	float upOf(vec3 p) { return degrees(asin(clamp(p.y, -1., 1.))); }
+	// Whether the hours have brought the stroke of this turn here yet, and not taken it back.
+	float present(vec3 p, float turn) {
+		float far = acos(clamp(dot(p, sunset), -1., 1.)) / 3.1416;
+		float come = .45 * turn + .55 * far;
+		float go = .45 * turn + .55 * (1. - far);
+		return smoothstep(come - .02, come + .02, arrive * 1.05 - .025)
+			* (1. - smoothstep(go - .02, go + .02, leave * 1.05 - .025));
+	}
+	vec4 drift(vec3 p, vec3 haze) {
+		float up = upOf(p);
+		if (arrive <= 0. || leave >= 1. || up > 7. || up < -12.) return vec4(haze, 0.);
+		vec2 at = vec2(up / 19., atan(p.x, p.z) / 6.283185 * 5.);
+		float turn = texture2D(strokes, at).r;
+		float stick = texture2D(strokes, at * vec2(1.4, 2.) + .37).r;
+		vec3 tone = mix(vec3(.8, .7, 1.02), vec3(1., .78, .84), step(.36, stick)); // lilac, rose
+		tone = mix(tone, vec3(1.05, .9, .8), step(.52, stick)); // peach
+		tone = mix(tone, vec3(1.1, 1.06, .98), step(.7, stick)); // cream
+		float deep = smoothstep(3., -12., up);
+		float laid = smoothstep(deep - .06, deep + .06, .12 + turn * .95)
+			* (1. - smoothstep(-.05, .05, smoothstep(0., 7., up) - turn));
+		return vec4(haze * tone, laid * (1. - .8 * deep) * present(p, turn));
+	}`
+
+// For the cloud sea's own shader (skyline.js).
+export const crayonDrift = () =>
+	drawn()
 		? {
-				uniforms: { strokes: { value: strokes }, arrive, leave, tint },
-				glsl: /* glsl */ `${pigment}
-					uniform sampler2D strokes;
-					uniform float arrive, leave;
-					vec3 stick(float tone) {
-						vec3 c = mix(vec3(.14,.15,.44), vec3(.25,.2,.66), step(.14, tone)); // indigo, violet blue
-						c = mix(c, vec3(.38,.28,.75), step(.28, tone)); // violet
-						c = mix(c, vec3(.67,.45,.8), step(.44, tone)); // mauve
-						c = mix(c, vec3(.86,.5,.62), step(.6, tone)); // rose dust
-						c = mix(c, vec3(.98,.6,.46), step(.74, tone)); // coral
-						return mix(c, vec3(1.,.77,.52), step(.89, tone)); // apricot
-					}
-					vec3 draw(vec3 clay, vec3 at, float sunlit, float haze) {
-						vec2 p = vec2(atan(at.x, at.z) * 150., at.y) / 96.;
-						float broad = texture2D(strokes, p).r;
-						float fine = texture2D(strokes, p * vec2(-1.9, 1.9) + .37).r;
-						float tone = mix(.3, .76, sunlit) + (broad - .5) * .4 + (fine - .5) * .24;
-						vec3 drawn = pigment(stick(clamp(tone, 0., 1.)));
-						// Fewer strokes reach down into the haze.
-						float laid = smoothstep(-.06, .06, 1.02 - haze * .95 - broad * .45);
-						float there = smoothstep(broad - .03, broad + .03, arrive * 1.06 - .03)
-							* (1. - smoothstep(broad - .03, broad + .03, leave * 1.06 - .03));
-						return mix(clay, drawn, laid * there * .62); // some clay shows through, so they stay far off
-					}`,
+				uniforms: { strokes: { value: strokes }, arrive, leave, sunset },
+				glsl: drift,
 			}
 		: null
 
@@ -86,13 +101,10 @@ export function addCrayonSky(sky, sunDisc, own) {
 					arrive,
 					leave,
 					tint,
-					sunset: {
-						value: new THREE.Vector3().setFromSphericalCoords(
-							1,
-							THREE.MathUtils.degToRad(90 - SUNSET.up),
-							SUNSET.heading,
-						),
-					},
+					sunset,
+					dark,
+					horizon: { value: new THREE.Color('#f7d2a6') },
+					nightfall: { value: new THREE.Color(nightHorizon) },
 				},
 				vertexShader: /* glsl */ `
 					varying vec3 at;
@@ -100,25 +112,25 @@ export function addCrayonSky(sky, sunDisc, own) {
 						at = position;
 						gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
 					}`,
-				fragmentShader: /* glsl */ `${pigment}
-					uniform sampler2D sheet, strokes;
-					uniform float arrive, leave;
-					uniform vec3 sunset;
+				fragmentShader: /* glsl */ `${pigment}${drift}
+					uniform sampler2D sheet;
+					uniform float dark;
+					uniform vec3 horizon, nightfall;
 					varying vec3 at;
 					void main() {
 						vec3 p = normalize(at);
-						float up = degrees(asin(clamp(p.y, -1., 1.)));
+						float up = upOf(p);
 						vec2 round = normalize(p.xz + 1e-6) * (90. - up) / ${REACH.toFixed(1)};
 						float turn = texture2D(strokes, round * 3.).r;
-						float far = acos(clamp(dot(p, sunset), -1., 1.)) / 3.1416;
-						float come = .45 * turn + .55 * far;
-						float go = .45 * turn + .55 * (1. - far);
-						float there = smoothstep(come - .02, come + .02, arrive * 1.05 - .025)
-							* (1. - smoothstep(go - .02, go + .02, leave * 1.05 - .025));
-						// The last strokes run out into the haze over the cloud sea.
-						there *= smoothstep(-.4, .4, up - turn * 5. + 1.);
-						if (there <= 0.) discard;
-						gl_FragColor = vec4(pigment(texture2D(sheet, round * .5 + .5).rgb), there);
+						vec3 haze = mix(horizon, nightfall, dark);
+						// The clouds stand with their feet in the haze.
+						float veil = .75 * (1. - smoothstep(-1., 8., up));
+						vec3 sky = mix(pigment(texture2D(sheet, round * .5 + .5).rgb), haze, veil);
+						float there = present(p, turn) * smoothstep(-.8, .8, up - turn * 5. + 1.);
+						vec4 low = drift(p, haze);
+						float all = low.a + there * (1. - low.a);
+						if (all <= 0.) discard;
+						gl_FragColor = vec4(mix(sky * there, low.rgb, low.a) / all, all);
 					}`,
 			}),
 		),
@@ -191,7 +203,7 @@ export function addCrayonSky(sky, sunDisc, own) {
 			arrive.value = Math.min(ready, smoothstep(k, 0.05, 0.31))
 			leave.value = smoothstep(k, 0.7, 0.96)
 			dome.visible = arrive.value > 0 && leave.value < 1
-			paperDepth.value = !dome.visible ? 2 : asked() === 'crayon-cities' ? 0.99995 : 0.999999
+			paperDepth.value = dome.visible ? 0.999999 : 2
 			// The painted glow stays when the sun has gone under.
 			glow.material.uniforms.shine.value = arrive.value * (1 - smoothstep(k, 0.4, 0.58))
 			glow.visible = glow.material.uniforms.shine.value > 0

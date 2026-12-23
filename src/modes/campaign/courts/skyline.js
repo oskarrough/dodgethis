@@ -181,7 +181,8 @@ function city(gateOnly) {
 	return { city: geometry, lights }
 }
 
-export function addSkyline(root, { gateOnly = false } = {}) {
+// `crayon` draws on into the cloud sea's haze (crayon-sky.js, a trial).
+export function addSkyline(root, { gateOnly = false, crayon } = {}) {
 	const mist = { value: new THREE.Color('#becdd8') }
 	const { city: towers, lights } = city(gateOnly)
 	const stone = new THREE.Mesh(
@@ -219,14 +220,16 @@ export function addSkyline(root, { gateOnly = false } = {}) {
 				dark,
 				horizon: { value: new THREE.Color('#f7d2a6') },
 				nightfall: { value: new THREE.Color(nightHorizon) },
+				...crayon?.uniforms,
 			},
 			vertexShader: /* glsl */ `
-				varying vec2 at;
+				varying vec2 at;${crayon ? 'varying float below;' : ''}
 				void main() {
 					at = (modelMatrix * vec4(position, 1.)).xz;
+					${crayon ? 'below = modelMatrix[3].y;' : ''}
 					gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
 				}`,
-			fragmentShader: /* glsl */ `${NOISE}
+			fragmentShader: /* glsl */ `${NOISE}${crayon ? `${crayon.glsl} varying float below;` : ''}
 				uniform vec3 mist, horizon, nightfall;
 				uniform float dark;
 				varying vec2 at;
@@ -246,6 +249,12 @@ export function addSkyline(root, { gateOnly = false } = {}) {
 					cloud = mix(cloud, vec3(.98, .94, .87), smoothstep(.0, .15, light)*.55);
 					cloud = mix(cloud, mist, smoothstep(26., 95., d));
 					gl_FragColor = vec4(mix(cloud, mix(horizon, nightfall, dark), smoothstep(78., 128., d)), 1.);
+					${
+						crayon
+							? `vec4 low = drift(normalize(vec3(at.x, below, at.y) - cameraPosition), gl_FragColor.rgb);
+					gl_FragColor.rgb = mix(gl_FragColor.rgb, low.rgb, low.a);`
+							: ''
+					}
 				}`,
 		}),
 	)

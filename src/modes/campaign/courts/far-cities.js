@@ -324,8 +324,7 @@ const behindEverything = /* glsl */ `
 		return at;
 	}`
 
-// `crayon` lays strokes over the clay (crayon-sky.js, a trial).
-export function addFarCities(root, crayon) {
+export function addFarCities(root) {
 	const [stone, lights] = raise()
 	const climb = { value: 0 } // metres your eye stands above the World's paving
 	const walls = new THREE.Mesh(
@@ -340,23 +339,19 @@ export function addFarCities(root, crayon) {
 				shade: { value: new THREE.Color('#8a6c9b') },
 				clay: { value: new THREE.Color('#e39a76') },
 				dusk: { value: new THREE.Color('#5f4580') },
-				...crayon?.uniforms,
 			},
 			vertexShader: /* glsl */ `${behindEverything}
 				attribute float light;
 				varying float facing, high;
-				varying vec3 at;
 				void main() {
-					at = position;
 					facing = light;
 					high = position.y;
 					gl_Position = behind(projectionMatrix * modelViewMatrix * vec4(position, 1.));
 				}`,
-			fragmentShader: /* glsl */ `${crayon?.glsl ?? ''}
+			fragmentShader: /* glsl */ `
 				uniform float dark, climb;
 				uniform vec3 horizon, nightfall, shade, clay, dusk;
 				varying float facing, high;
-				varying vec3 at;
 				void main() {
 					float sunlit = smoothstep(-.1, .55, facing);
 					vec3 day = mix(shade, clay, sunlit);
@@ -365,7 +360,6 @@ export function addFarCities(root, crayon) {
 					// up, where you would see that foot, it reaches farther up the walls.
 					float haze = mix(1., .16, smoothstep(3., 30. + .8 * climb, high));
 					gl_FragColor = vec4(mix(mix(day, night, dark), mix(horizon, nightfall, dark), haze), 1.);
-					${crayon ? 'gl_FragColor.rgb = draw(gl_FragColor.rgb, at, sunlit, haze);' : ''}
 				}`,
 		}),
 	)

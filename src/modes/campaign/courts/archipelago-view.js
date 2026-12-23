@@ -4,7 +4,7 @@ import { clayGeometry } from './architecture-view.js'
 import { glaze } from './light.js'
 import { drawnBaths } from './drawn-baths.js'
 import { addNightSky, dark } from './night.js'
-import { addCrayonSky, crayonStone } from './crayon-sky.js'
+import { addCrayonSky, crayonDrift } from './crayon-sky.js'
 import { addFarCities } from './far-cities.js'
 import { addSkyline, nightHorizon } from './skyline.js'
 import { addGarden } from './garden.js'
@@ -126,8 +126,8 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 	if (crayonSky) clearers.push(crayonSky.dispose)
 	root.add(sky)
 
-	const clearSkyline = addSkyline(root, { gateOnly: true })
-	const farCities = addFarCities(root, crayonStone())
+	const clearSkyline = addSkyline(root, { gateOnly: true, crayon: crayonDrift() })
+	const farCities = addFarCities(root)
 	clearers.push(clearSkyline, farCities.dispose)
 
 	// One style ink material per shade mode, reused across islands.
