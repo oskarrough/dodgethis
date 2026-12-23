@@ -22,8 +22,10 @@ export const K = {
 	pace: [3.2, 3.6, 3.9], // m/s when he comes to sit; you walk at 4.55
 	tired: 7, // seconds of following before he sits wherever he has got to
 	wiggle: [1.6, 1.4, 1.25], // the warning, from the moment his place is fixed
+	shade: 1.35, // radius of the shadow he will fill: outside it you are safe
 	drop: 0.38, // then down
 	seat: 0.95, // metres from his middle to yours that still count as sat upon
+	beside: 1.5, // metres from you that he slips to if you have wandered back beneath him
 	dazed: 2,
 	beat: 0.3, // real seconds from your press until the ball comes, the crown straining at him
 	tug: 0.6, // seconds he strains before the crown springs back, if you let it go
@@ -51,6 +53,7 @@ export const createKing = ({ x, z }) => ({
 	fromZ: z,
 	toX: x,
 	toZ: z,
+	missed: false, // you have stepped out from under him since he fixed his place
 })
 
 // While your call has hold of him, time runs whole even if you stand still.
@@ -100,6 +103,19 @@ export function createKingRules(king, { player, balls, clear, touches, emit, win
 		king.toX = player.x - Math.sin(player.yaw) * K.gloatOff
 		king.toZ = player.z - Math.cos(player.yaw) * K.gloatOff
 		go('lift', 'snatch')
+	}
+
+	const spot = () => ({ x: king.fromX, z: king.fromZ })
+	function aside(k) {
+		const dx = king.fromX - player.x
+		const dz = king.fromZ - player.z
+		const d = Math.hypot(dx, dz)
+		const short = Math.max(0, K.beside - d) * k
+		const x = d > 0.05 ? dx / d : -Math.sin(player.yaw)
+		const z = d > 0.05 ? dz / d : -Math.cos(player.yaw)
+		king.x = king.fromX + x * short
+		king.z = king.fromZ + z * short
+		clear(king)
 	}
 
 	function wear() {
@@ -224,27 +240,31 @@ export function createKingRules(king, { player, balls, clear, touches, emit, win
 						(Math.hypot(player.x - king.x, player.z - king.z) < 0.6 &&
 							Math.abs(king.y - K.above) < 0.3) ||
 						age > K.tired
-					)
+					) {
+						king.missed = false
 						go('wiggle')
+					}
 					break
 				case 'wiggle':
-					// His place is fixed from here on: walk any way you like and he misses.
+					// His place is fixed from here on. Step out of it once and he has missed you, even if you
+					// wander back while staring up at him.
+					king.missed ||= !touches(spot(), K.seat)
 					fly(king.fromX, K.above, king.fromZ, 3, dt)
 					if (age > level(K.wiggle)) go('drop')
 					break
 				case 'drop': {
 					const k = clamp(age / K.drop)
 					king.y = king.fromY + (K.lies - king.fromY) * k * k
-					if (king.y - K.lies < T.height - 0.1 && player.y < king.y && touches(king, K.seat)) {
-						// He takes his throne, on your feet, grinning down at you.
-						const { x, z } = king
-						king.x = player.x - Math.sin(player.yaw) * 2.2
-						king.z = player.z - Math.cos(player.yaw) * 2.2
-						king.y = K.lies + 0.2
-						king.yaw = wrap(player.yaw)
+					king.missed ||= !touches(spot(), K.seat)
+					// Back underneath? He slips off sideways rather than land on you.
+					if (king.missed) aside(k)
+					else if (king.y - K.lies < T.height - 0.1 && player.y < king.y && touches(king, K.seat)) {
+						// He takes his throne, and makes himself comfortable.
+						king.x = player.x
+						king.z = player.z
+						king.yaw = wrap(player.yaw + Math.PI)
 						go('throne', null)
-						const { x: sx, y: sy, z: sz } = king
-						return { x, y: 1, z, shooter: { x: sx, y: sy + 0.55, z: sz } }
+						return { x: king.x, y: 1, z: king.z, sat: true }
 					}
 					if (k === 1) {
 						go('dazed', 'bump')

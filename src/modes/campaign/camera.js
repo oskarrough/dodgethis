@@ -517,6 +517,18 @@ export function createCamera(canvas, signal, pickScene, floorY = 0) {
 			recFwd.set(kf.x, kf.y, kf.z)
 			recRoll = knock.side * (down * 0.47 - settle * 0.14)
 			recFov = 74 - down * 13
+			if (knock.sat) {
+				// The king settles: you go flat at once, and rock with him while he makes himself comfortable.
+				const flat = THREE.MathUtils.smoothstep(time, 0, T.sat.drop)
+				recEye.lerpVectors(knock.start, knock.floor, flat)
+				recEye.y += 0.03 * flat * Math.abs(Math.sin(time * 9))
+				// Then he bends down for a look at you, and you look back.
+				const peek = THREE.MathUtils.smoothstep(time, 0.9, 1.25)
+				const up = forwardOf(knock.yaw, THREE.MathUtils.lerp(kPitch, 0.42, peek))
+				recFwd.set(up.x, up.y, up.z)
+				recRoll = 0.09 * flat * Math.sin(time * 9)
+				recFov = 74 + 14 * flat
+			}
 		}
 		if (slice.tumble) {
 			// Over the edge: tip towards wherever you were going, hang an instant, then drop. Only the

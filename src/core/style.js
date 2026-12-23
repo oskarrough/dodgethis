@@ -46,6 +46,8 @@ export const PALETTE = {
 	yours: 0xfff0b8, // warm cream: the ring under your own unit, never a team colour
 	leaf: 0x7fa86a, // overgrowth on walls (overgrowth.js): lit clumps…
 	leafDeep: 0x55805e, // …and the fronds and tufts in their shade
+	kingGreen: 0x74cf4b, // the flying king (king-figure.js), as fresh as a felt-tip
+	kingDeep: 0x3f9f45, // …and his back, his eyelids and the rings of his spots
 	pufferStraw: 0xfdeb94, // Puffers from palest to deepest, with `ammo` second (puffer-figure.js)
 	pufferHoney: 0xfabd2c,
 	pufferAmber: 0xe8a70f,

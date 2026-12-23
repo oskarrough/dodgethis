@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
 import { POINTS } from './king.js'
 
-// The king, after a child's drawing: a fat lumpy caterpillar, green on top and yellow at the sides, ringed
+// The king, after a child's drawing: a fat lumpy caterpillar, green, with ringed yellow
 // spots, a crown, sly eyes, a slanted grin with the teeth hanging out, and a red zigzag fringe that carries
 // him like a carpet. This is only the figure; king-view.js poses it. It faces +z, its middle at the origin.
 
@@ -48,26 +48,28 @@ export function kingFigure(jewel) {
 	const body = group(root)
 	body.rotation.order = 'YXZ'
 
-	// A lump is a yellow ball under a green cap, with a ringed spot on each flank.
+	// A lump is a green ball under a darker cap, with a ringed spot on each flank.
 	const spots = (r, parent, list) => {
 		for (const [a, b, size] of list) {
 			const spot = group(parent)
 			spot.rotation.order = 'YXZ'
 			spot.rotation.set(-b, a, 0)
 			part(disc(size, 0.05), 'ink', spot, 0, 0, r - 0.012, true)
-			part(disc(size * 0.74, 0.02), 'leaf', spot, 0, 0, r + 0.022, true)
+			part(disc(size * 0.76, 0.02), 'pufferStraw', spot, 0, 0, r + 0.022, true)
 		}
 	}
 	const cap = (r) => sphere(r * 1.025, 0, Math.PI * 2, 0, Math.PI * 0.36)
 	const lumps = LUMPS.map(([z, y, r], i) => {
 		const lump = group(body, 0, y, z)
-		part(sphere(r), 'ammo', lump)
-		part(cap(r), 'leaf', lump)
+		part(sphere(r), 'kingGreen', lump)
+		part(cap(r), 'kingDeep', lump)
 		const size = [0.1, 0.14, 0.08, 0.13][i]
 		spots(r, lump, [
 			[1.45 + 0.2 * (i % 2), 0.12 - 0.3 * (i % 2), size],
 			[-1.5 + 0.2 * (i % 2), 0.1 - 0.25 * (i % 2), size],
 			[i % 2 ? 0.5 : 2.6, 0.95, size * 0.9],
+			// And beneath, for whoever he sits on.
+			[i % 2 ? 0.7 : -0.6, -1.15, size * 0.9],
 		])
 		return { lump, y, z }
 	})
@@ -76,14 +78,14 @@ export function kingFigure(jewel) {
 	const tail = []
 	let joint = group(body, 0, 0.12, -1.28)
 	for (const [i, r] of [0.24, 0.21, 0.19, 0.17].entries()) {
-		part(sphere(r), i % 2 ? 'ammo' : 'leaf', joint)
+		part(sphere(r), i % 2 ? 'kingGreen' : 'kingDeep', joint)
 		tail.push(joint)
 		joint = group(joint, 0, 0.32 - 0.02 * i, 0)
 	}
 
 	const head = group(body, 0, 0.2, 0.92)
-	part(sphere(HEAD), 'ammo', head)
-	part(cap(HEAD), 'leaf', head)
+	part(sphere(HEAD), 'kingGreen', head)
+	part(cap(HEAD), 'kingDeep', head)
 
 	const half = new THREE.Shape()
 	half.absarc(0, 0, 0.19, 0, Math.PI)
@@ -95,10 +97,10 @@ export function kingFigure(jewel) {
 		const pupil = part(disc(0.07, 0.02), 'ink', eye, 0, 0, 0.04, true)
 		// A heavy lid, slanted down to his nose; shut, only its lower edge is left to see.
 		const lid = group(eye, 0, 0.02, 0.055)
-		part(slab(half, 0.02), 'leaf', lid, 0, 0, 0, true)
+		part(slab(half, 0.02), 'kingDeep', lid, 0, 0, 0, true)
 		part(new THREE.BoxGeometry(0.39, 0.035, 0.03), 'ink', lid, 0, 0, 0.01, true)
 		const shut = group(eye, 0, 0, 0.06)
-		part(disc(0.19, 0.02), 'leaf', shut, 0, 0, 0, true)
+		part(disc(0.19, 0.02), 'kingDeep', shut, 0, 0, 0, true)
 		const lash = new THREE.TorusGeometry(0.13, 0.02, 5, 14, Math.PI).rotateZ(Math.PI)
 		part(lash, 'ink', shut, 0, 0.05, 0.015, true)
 		return { side, white, pupil, lid, shut }
@@ -130,8 +132,8 @@ export function kingFigure(jewel) {
 	const crown = group(seat)
 	const band = new THREE.CylinderGeometry(0.33, 0.28, 0.17, 18, 1, true)
 	const inner = new THREE.CylinderGeometry(0.3, 0.26, 0.17, 18, 1, true).scale(-1, 1, 1)
-	part(band, 'pufferHoney', crown, 0, 0.07, 0, true)
-	part(inner, 'pufferAmber', crown, 0, 0.07, 0, true)
+	part(band, 'pufferAmber', crown, 0, 0.07, 0, true)
+	part(inner, 'ammoShaft', crown, 0, 0.07, 0, true)
 	part(new THREE.TorusGeometry(0.285, 0.03, 6, 20).rotateX(Math.PI / 2), 'ink', crown, 0, -0.01, 0)
 	const small = mergeGeometries(
 		[0, 1, 2].map((i) => {
@@ -143,16 +145,16 @@ export function kingFigure(jewel) {
 			)
 		}),
 	)
-	part(small, 'pufferHoney', crown, 0, 0, 0, true)
+	part(small, 'pufferAmber', crown, 0, 0, 0, true)
 	const points = Array.from({ length: POINTS }, (_, i) => {
 		const a = (i / POINTS) * Math.PI * 2 + 0.5
 		const point = group(crown, Math.sin(a) * 0.3, 0.13, Math.cos(a) * 0.3)
-		part(new THREE.ConeGeometry(0.135, 0.4, 4), 'pufferHoney', point, 0, 0.2, 0, true)
+		part(new THREE.ConeGeometry(0.135, 0.4, 4), 'pufferAmber', point, 0, 0.2, 0, true)
 		part(sphere(0.065), 'ammoFletch', point, 0, 0.42, 0)
 		return { point, home: point.position.clone(), a }
 	})
 	jewel.scale.setScalar(1.9)
-	jewel.position.y = 0.4
+	jewel.position.y = 0.5
 	crown.add(jewel)
 
 	// The fringe hangs from both flanks, tooth by tooth.

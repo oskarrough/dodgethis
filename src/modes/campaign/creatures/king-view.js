@@ -5,6 +5,8 @@ import { kingFigure } from './king-figure.js'
 import { K, POINTS } from './king.js'
 import { bump, clamp, ease } from './motion.js'
 
+const SEATED = 0.92 // his middle when he sits on you: the eye beneath stays just clear of his belly
+
 // How the king looks in each of his moods, from the rules' own clock, so a replay shows the same king.
 function kingPose(king, t) {
 	const age = t - king.since
@@ -119,10 +121,13 @@ function kingPose(king, t) {
 		case 'throne':
 			return {
 				...base,
-				lids: age < 0.4 ? 1 : 0.4,
-				squash: 0.9 * bump(age / 0.4) + 0.1 * (1 + Math.sin(age * 8)),
-				sway: 0.6 * Math.sin(age * 8),
+				lids: age < 1 ? 1 : 0.4,
+				squash: 0.9 * bump(age / 0.4) + 0.12 * (1 + Math.sin(age * 18)),
+				sway: Math.sin(age * 9),
+				roll: 0.16 * Math.sin(age * 9),
 				splay: 0.9,
+				// Comfortable at last, he bends down to see who the chair is.
+				nod: 1.9 * ease((age - 0.95) / 0.35),
 				beckon: 0.6,
 				tilt: 0.08 * Math.sin(age * 8),
 			}
@@ -148,6 +153,7 @@ export function createKingView(root, own, jewel) {
 	const shade = flat(new THREE.CircleGeometry(1, 40), 0.25)
 	const rim = flat(new THREE.RingGeometry(0.93, 1, 40), 0.7)
 	rim.position.y = 0.04
+	rim.material.opacity = 0.9
 	return {
 		draw({ king, t }) {
 			const shown = !!king
@@ -155,20 +161,24 @@ export function createKingView(root, own, jewel) {
 			if (!shown) return
 			const age = t - king.since
 			const flying = !['down', 'dazed', 'throne', 'bare'].includes(king.mode)
-			figure.root.position.set(king.x, king.y + (flying ? 0.08 * Math.sin(t * 3.1) : 0), king.z)
+			// The round is over when he takes his throne, so the last of the way down is only drawn.
+			const y = king.mode === 'throne' ? king.y + (SEATED - king.y) * ease(age / 0.18) : king.y
+			figure.root.position.set(king.x, y + (flying ? 0.08 * Math.sin(t * 3.1) : 0), king.z)
 			figure.root.rotation.y = king.yaw
 			figure.draw(kingPose(king, t))
-			// Wide and faint when he is high. Once his place is fixed it draws in, dark, to where he will land.
-			const aimed = king.mode === 'wiggle' ? ease(age / 0.9) : king.mode === 'drop' ? 1 : 0
-			const size = 1.5 + 0.45 * clamp((king.y - 1) / 2) * (1 - aimed) - 0.1 * aimed
-			for (const mesh of [shade, rim]) {
-				mesh.position.x = king.x
-				mesh.position.z = king.z
-				mesh.scale.setScalar(size)
-			}
-			shade.material.opacity = 0.24 + 0.34 * aimed
-			rim.visible = aimed > 0
-			rim.material.opacity = aimed
+			// Wide and faint when he is high. Once his place is fixed a ring marks it, and darkness fills the
+			// ring from the middle until he lands.
+			const aimed = king.mode === 'wiggle' || king.mode === 'drop'
+			const warning = K.wiggle[Math.min(king.hits, K.wiggle.length - 1)]
+			const filled = king.mode === 'wiggle' ? 0.9 * clamp(age / warning) : 1
+			shade.scale.setScalar(
+				aimed ? K.shade * (0.12 + 0.88 * filled) : 1.5 + 0.45 * clamp((king.y - 1) / 2),
+			)
+			shade.position.x = rim.position.x = aimed ? king.fromX : king.x
+			shade.position.z = rim.position.z = aimed ? king.fromZ : king.z
+			shade.material.opacity = aimed ? 0.62 : 0.24
+			rim.visible = aimed
+			rim.scale.setScalar(K.shade * (1 + 0.5 * (1 - ease(age / 0.25)) * (king.mode === 'wiggle')))
 		},
 		dispose() {
 			figure.dispose()

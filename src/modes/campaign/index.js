@@ -12,6 +12,7 @@ import { createCloseCall } from './close-call.js'
 import { campaignLevel, rememberLevel, heltborgLevel } from './progress.js'
 import { keptDraft, openEditor } from './editor/index.js'
 import { trials } from './playground-trials.js'
+import { createTouchControls } from './touch-controls.js'
 import { startArchipelago } from './archipelago-walk.js'
 
 // ?mode=jars opens the Playground; &level=1 starts the first puzzle.
@@ -103,7 +104,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 		// An island lends this round its place in the sky. The clock, glove, retries and
 		// recording all belong to the same round as in the numbered campaign.
 		playRound(run, mesa, params, options, island) {
-			const touch = island?.touch // the World's fingers come along to the fight
 			const { navigation } = mesa
 			const { sweepObstacles } = navigation
 			const back = island ? () => island.leave() : () => app.modes.start('home')
@@ -174,6 +174,9 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const trial = !level && id && (kept(trialSlot) ?? trials.get(id))
 			const slot = trial ? trialSlot : 'playground'
 			loadLevel(options.draft ?? (level ? undefined : trial || kept(slot)))
+			// The World's fingers come along to the fight. The king's trial brings its own.
+			const touch =
+				island?.touch ?? (activeLevel.encounter.king ? createTouchControls(canvas, run) : undefined)
 			let encounter, camera
 			let closeEditor = null
 			let portal = null
@@ -821,8 +824,9 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					}
 					return { turn, tilt, duration: 0.26 + (0.34 * Math.abs(turn)) / Math.PI }
 				}
-				let gaze = lookAt(shooter)
-				if (!shooter) {
+				// Sat upon: flat on your back, looking up at a belly.
+				let gaze = fact.sat ? { turn: 0, tilt: T.sat.tilt, duration: T.sat.drop } : lookAt(shooter)
+				if (!shooter && !fact.sat) {
 					// Nobody to blame in sight: watch the ball land, if the eye is down and turned in time.
 					const landing = sim.firstBounce(fact, floor)
 					const follow = landing && lookAt(landing)
@@ -834,7 +838,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					yaw,
 					pitch,
 					...gaze,
-					side,
+					side: fact.sat ? 0 : side,
+					...(fact.sat && { sat: true }),
 					ball: fact.ball,
 					age: 0,
 					bounce: null,
@@ -1106,9 +1111,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						if (before < floor && knock.age >= floor) sounds.collapse()
 						const bounce = knock.bounce ?? T.impact + T.rebound + 0.15
 						// An early bounce on a stair must not cut off the reveal.
-						beat =
-							Math.max(bounce + T.aftermath, T.impact + Math.max(T.drop, knock.duration) + 0.3) -
-							knock.age
+						beat = knock.sat
+							? T.sat.beat - knock.age
+							: Math.max(bounce + T.aftermath, T.impact + Math.max(T.drop, knock.duration) + 0.3) -
+								knock.age
 					} else beat -= dt
 					if (tumble) tumble.age += dt
 					stepWorld(seconds, { move: { x: 0, z: 0 }, yaw, pitch }, dt)
@@ -1238,7 +1244,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					title,
 					action,
 					knocked: camera.lockedPov && !!(frame.knock || frame.tumble),
-					impact: camera.lockedPov && frame.knock?.age < T.impact,
+					impact: camera.lockedPov && !frame.knock?.sat && frame.knock?.age < T.impact,
 					aim,
 					replay: phase === 'done' || (phase === 'replay' && active),
 					canPause: active && !locked(),
