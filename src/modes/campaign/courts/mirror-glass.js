@@ -56,12 +56,13 @@ export function addMirrorGlass(root, stone, sky, renderer, own) {
 				side,
 				z: arch.z,
 				centre,
-				setEcho(mode, y = centre, z = arch.z, hold = 0, wave = 0) {
+				setEcho(mode, y = centre, z = arch.z, hold = 0, wave = 0, wink = 0) {
 					const u = material.uniforms
 					u.echoMode.value = mode
 					u.echoPos.value.set(-side * (z - arch.z), y - centre)
 					u.echoHold.value = hold
 					u.echoWave.value = wave
+					u.wink.value = wink
 				},
 			})
 		}
@@ -85,6 +86,7 @@ function quicksilver(print, weather, radius, centre, scale) {
 			echoHold: { value: 0 },
 			echoWave: { value: 0 },
 			echoMode: { value: 0 },
+			wink: { value: 0 },
 		},
 		vertexShader: /* glsl */ `
 			varying vec2 p;
@@ -100,7 +102,7 @@ function quicksilver(print, weather, radius, centre, scale) {
 			uniform highp sampler3D weather;
 			uniform float radius, centre, scale;
 			uniform vec2 echoPos;
-			uniform float echoHold, echoWave, echoMode;
+			uniform float echoHold, echoWave, echoMode, wink;
 			varying vec2 p;
 			varying vec3 sight;
 			void main() {
@@ -142,6 +144,29 @@ function quicksilver(print, weather, radius, centre, scale) {
 
 				// Quicksilver ripple glint on catch, return or recall.
 				col = mix(col, vec3(.89, .96, 1.), waveBand * (echoMode > 1.5 ? .72 : .48));
+
+				// Two glints just behind the silver. They glance up from the glove,
+				// follow the walker, then run back into the slant of the light.
+				if (wink > 0.) {
+					float melt = smoothstep(.76, 1., wink);
+					float glint = smoothstep(0., .09, wink) * (1. - melt);
+					vec2 q = p + .12 * clamp(ray, -.6, .6);
+					q.y += .10 + ripple * .024 + .08 * melt;
+					float rightEye = step(0., q.x);
+					float squeeze = rightEye * (smoothstep(.46, .52, wink) - smoothstep(.62, .70, wink));
+					float opening = smoothstep(.09, .23, wink) * (1. - squeeze) * (1. - melt);
+					q.x -= mix(-.245, .245, rightEye);
+					float bow = 1. - q.x * q.x / (.15 * .15);
+					q.y -= .042 * squeeze * bow + .22 * q.x * (1. - glint);
+					float lid = abs(q.y) - bow * (.014 + .077 * opening);
+
+					vec2 gaze = mix(vec2(.037, -.045), -.08 * clamp(ray, -.65, .65), smoothstep(.23, .33, wink));
+					float pupil = 1. - smoothstep(.042, .056, length(q - gaze));
+					vec3 ink = vec3(.032,.042,.09);
+					vec3 light = mix(col, vec3(.89,.96,1.), .82);
+					col = mix(col, ink, glint * .76 * (1. - smoothstep(.003,.018,lid)));
+					col = mix(col, mix(light, ink, pupil * opening), glint * (1. - smoothstep(-.006,.006,lid)));
+				}
 
 				// Trapped Ball visible inside the glass: sinks briefly, swells back toward the pane,
 				// and flashes warm cream-gold with a contracting ring as it commits to return.

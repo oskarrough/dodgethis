@@ -13,6 +13,7 @@ const LOCK = 0.48 // seconds into the hold when the reflection commits its aim
 const CATCH_WAVE = 0.42 // seconds for the catch ripple to cross the pane
 const RECOIL_WAVE = 0.34 // seconds for the exit ripple to fade after release
 const RECALL_WAVE = 0.24 // seconds for the glass to settle when a ball is called home
+const WINK = 1.65 // real seconds from the first glints to the silver settling
 const RETURN_SPEED = 10 // m/s across the terrace, giving time to sidestep or catch
 const PUSH_GROUND = 4.6 // m/s shove if an undodged, uncaught return hits you
 const PUSH_AIR = 2.6
@@ -102,6 +103,7 @@ export function createMirrorEcho(archipelago, viewRoot) {
 	const waves = new Map()
 	let held = null
 	let returning = null
+	let wink = null
 	let bonked = false // a return you were facing has just hit you, and the glove hasn't heard
 
 	function clearPanes() {
@@ -204,6 +206,7 @@ export function createMirrorEcho(archipelago, viewRoot) {
 			waves.clear()
 			held = null
 			returning = null
+			wink = null
 			bonked = false
 			clearPanes()
 		},
@@ -228,6 +231,8 @@ export function createMirrorEcho(archipelago, viewRoot) {
 
 		afterSim(sim, dt, portalActive) {
 			if (!arches.length) return
+
+			if (wink && (portalActive || sim.player.held !== wink.ball)) wink = null
 
 			// If the crossing wakes while a ball sits in the glass, pop it safely back into play.
 			if (held && portalActive) {
@@ -319,8 +324,8 @@ export function createMirrorEcho(archipelago, viewRoot) {
 
 			// Track the returning ball until it is caught, recalled, bounces, or hits the player.
 			if (returning) {
-				const { ball, launchedAt } = returning
-				const struck = sim.facts.some(
+				const { arch, ball, launchedAt } = returning
+				const struck = sim.facts.find(
 					(f) =>
 						f.ball === ball.id &&
 						f.t >= launchedAt &&
@@ -330,6 +335,16 @@ export function createMirrorEcho(archipelago, viewRoot) {
 							f.kind === 'socket' ||
 							f.kind === 'catch'),
 				)
+				// A call puts a different ball in the glove. Even a soft deflection can turn
+				// this one without leaving a mark on the stone.
+				if (
+					struck?.kind === 'catch' &&
+					sim.player.held === ball.id &&
+					!(ball.turnedAt > launchedAt) &&
+					!portalActive
+				) {
+					wink = { arch, ball: ball.id, age: 0 }
+				}
 				if (ball.gone || ball.owner !== 'you' || !sim.balls.includes(ball) || struck) {
 					returning = null
 				} else if (dt > 0 && touchesPlayer(ball, sim.player)) {
@@ -348,6 +363,10 @@ export function createMirrorEcho(archipelago, viewRoot) {
 
 		draw(dt) {
 			if (!arches.length) return
+			if (wink) {
+				wink.age += dt
+				if (wink.age >= WINK) wink = null
+			}
 			for (const [arch, wave] of waves) {
 				wave.age += dt
 				if (wave.age >= wave.duration) waves.delete(arch)
@@ -361,11 +380,14 @@ export function createMirrorEcho(archipelago, viewRoot) {
 					continue
 				}
 				const wave = waves.get(arch)
-				if (wave) {
-					arch.pane.setEcho(wave.mode, wave.y, wave.z, 0, clamp(wave.age / wave.duration, 0, 1))
-				} else {
-					arch.pane.setEcho(0)
-				}
+				arch.pane.setEcho(
+					wave?.mode ?? 0,
+					wave?.y,
+					wave?.z,
+					0,
+					wave ? wave.age / wave.duration : 0,
+					wink?.arch === arch ? wink.age / WINK : 0,
+				)
 			}
 		},
 	}
