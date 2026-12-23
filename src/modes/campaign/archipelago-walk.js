@@ -1089,7 +1089,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		sim.player.yaw = yaw
 		sim.player.pitch = pitch
 		mirrorEcho.beforeSim(sim)
-		if (sim.click(bob()) === 'throw') flung = throwOf(yourBall(sim.balls))
+		if (sim.click(bob()) === 'throw') {
+			// Thrown into a socket at arm's length, the ball is seated before it ever flies.
+			const ball = yourBall(sim.balls)
+			flung = ball ? throwOf(ball) : null
+		}
 		mirrorEcho.afterSim(sim, 0, mirrorPortalOpen())
 		tellFacts()
 	}
