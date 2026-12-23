@@ -1160,17 +1160,40 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const t = Math.min(1, Math.max(0, k))
 		return t * t * t * (t * (t * 6 - 15) + 10)
 	}
-	function postFigure({ start, dur, bulge }, k) {
+	function postFigure({ start, dur, bulge, trip, beside, aside }, k) {
 		const { at, post } = start
-		const u = smoother(k / (1 - T.post.settle / dur))
+		const last = 1 - T.post.settle / dur
+		if (aside) {
+			// "After you": it steps off its flagstone, lets you by, and only then goes.
+			// Each leg: from, to, when it starts and ends, and how far along the whole trip it counts.
+			const legs = [
+				[at, aside.a, 0, 0.2, 0, 0.12],
+				[aside.a, aside.via, 0.58, 0.72, 0.12, 0.3],
+				[aside.via, post, 0.72, last, 0.3, 1],
+			]
+			let x = at.x
+			let z = at.z
+			let u = 0
+			for (const [a, b, k0, k1, u0, u1] of legs) {
+				if (k < k0) break
+				const w = smoother((k - k0) / (k1 - k0))
+				x = a.x + (b.x - a.x) * w
+				z = a.z + (b.z - a.z) * w
+				u = u0 + (u1 - u0) * w
+			}
+			return { x, z, u }
+		}
+		const u = smoother(k / last)
 		const dx = post.x - at.x
 		const dz = post.z - at.z
 		const d = Math.hypot(dx, dz) || 1
-		const side = bulge * Math.sin(Math.PI * u)
+		// It swings wide where the two of you will meet, a little short of where you stood.
+		const off = Math.abs(u * trip - 0.6 * beside) / 2.6
+		const side = bulge * smoother(2 * (1 - off))
 		return { x: at.x + dx * u - (dz / d) * side, z: at.z + dz * u + (dx / d) * side, u }
 	}
-	function postFeet({ from, start }, k) {
-		const v = smoother((k - 0.15) / 0.7)
+	function postFeet({ from, start, aside }, k) {
+		const v = aside ? smoother((k - 0.16) / 0.4) : smoother((k - 0.15) / 0.7)
 		return { x: from.x + (start.start.x - from.x) * v, z: from.z + (start.start.z - from.z) * v }
 	}
 	function takePost(start) {
@@ -1193,6 +1216,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			trip,
 			age: 0,
 			bulge: 0,
+			beside: Math.min(
+				Math.max(0.8, trip - 0.8),
+				Math.max(0.8, ((p.x - at.x) * (post.x - at.x) + (p.z - at.z) * (post.z - at.z)) / trip),
+			),
+			ok: false,
 			rise: 0,
 			eye: yaw,
 			pitch,
@@ -1200,14 +1228,37 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			toPitch: spawn.pitch ?? 0.05,
 			arrived: false,
 		}
+		const base = q.dur
 		// Give the player a berth, on the side they are not standing, where the stone allows.
 		const girth = start.bodies[0].r
 		const away = (p.x - at.x) * -(post.z - at.z) + (p.z - at.z) * (post.x - at.x) > 0 ? -1 : 1
 		const room = Math.min(girth + T.radius + P.berth, Math.hypot(p.x - at.x, p.z - at.z))
 		const local = ({ x, z }) => ({ x: x - island.offset.x, y: 0, z: z - island.offset.z })
 		let widest = -1
-		for (const bulge of [0, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, 3, -3]) {
-			const path = { ...q, bulge: bulge * away, rise: 0 }
+		// Your eye must never be inside it. Brushing its side is forgiven.
+		const meet = Math.min(girth + 0.3, Math.hypot(p.x - at.x, p.z - at.z) - 0.05)
+		const ux = (post.x - at.x) / trip
+		const uz = (post.z - at.z) / trip
+		const plans = [0, 0.8, -0.8, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, 3, -3].map((bulge) => ({
+			bulge: bulge * away,
+		}))
+		// With no way round you it stands aside, a body's width off its flagstone, and follows you in.
+		for (const side of [away, -away])
+			for (const wide of [0.15, 0.5])
+				for (const far of [0.5, 1, 1.5]) {
+					const off = side * (girth + T.radius + wide)
+					const along = Math.min(0.6 * trip, girth + T.radius + far)
+					plans.push({
+						aside: {
+							a: { x: at.x - uz * off, z: at.z + ux * off },
+							via: { x: at.x + ux * along, z: at.z + uz * along },
+						},
+						dur: 0.9 + walk / P.stride + trip / P.pace,
+					})
+				}
+		for (const plan of plans) {
+			if (plan.aside && widest >= meet) break
+			const path = { ...q, ...plan, rise: 0 }
 			let gap = Infinity
 			let clear = true
 			let last = null
@@ -1225,10 +1276,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			}
 			if (!clear || gap <= widest) continue
 			widest = gap
-			q.bulge = path.bulge
+			Object.assign(q, { aside: null, dur: base }, plan)
 			q.rise = path.rise && path.rise + T.post.clearance
 			if (gap >= room) break
 		}
+		// Where the stone leaves it no way at all, it would have to go through you.
+		q.ok = widest >= meet
 		q.figure = postFigure(q, 0)
 		return q
 	}
@@ -2155,7 +2208,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 	// The resting creature itself is the challenge, cleared or not: walk up to it on its floor,
 	// a few strides away, with no stone between your eye and its body.
-	function inReach({ island, at, ground, scale, clearOpening, post, start }) {
+	function inReach(s) {
+		const { island, at, ground, scale, clearOpening, post, start } = s
 		const p = sim.player
 		if (!p.grounded || Math.abs(p.y - ground) > 0.75) return false
 		if (Math.hypot(p.x - at.x, p.z - at.z) > scale + T.challengeReach) return false
@@ -2166,6 +2220,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				(o) => o.height > p.y + 0.3 && (o.bottom ?? -Infinity) < p.y + T.height,
 			)
 			if (mesa.navigation.sweepObstacles(p, start, T.radius - 1e-3, raised) !== null) return false
+			if (!takePost(s).ok) return false
 		} else if (!clearOpening(localFeet(island))) return false
 		return lineClear({ x: p.x, y: p.y + T.eye, z: p.z }, { x: at.x, y: ground + scale, z: at.z })
 	}
