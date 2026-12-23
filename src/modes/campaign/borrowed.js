@@ -6,6 +6,9 @@
 // flat, and behind her own low wall she lobs. The side bell can only be rung from the first. The one behind
 // the wall is far easier with a lob, though a flat throw will do it if you stand close to the bell.
 //
+// The next bell calls for you, since nothing here is written down: it sways and chimes a moment after the
+// last one rang, and again whenever she lands on the post whose throw suits it.
+//
 // With the last bell she sees what she has been doing. She throws no more, nothing already in the air can
 // hurt you, and you walk out past her. `encounter.borrowed.z` is the line beyond the gates that wins it.
 
@@ -13,12 +16,32 @@
 export const step = { stride: -1.5, lift: 0.24, time: 0.88, afterSpit: 0.5 }
 const loft = { flat: 0.28, lob: 1.5 } // gravity on each throw as a share of normal
 
-export const createBorrowed = () => ({ realisedAt: null })
+const callAfter = 0.5 // seconds from one bell ringing to the next one calling
+const suits = ['any', 'flat', 'lob'] // the throw for each bell, in the order they call
+
+export const createBorrowed = () => ({ realisedAt: null, post: 'flat', callAt: Infinity, rung: 0 })
 
 export function createBorrowedRules(state, { player, jars, devices, z, emit, win }) {
 	const bells = devices.bells
+	const postOf = (jar) => (jar.x > jar.home ? 'flat' : 'lob')
+	function call(t) {
+		const next = bells.findIndex((bell) => !bell.on)
+		const rung = bells.filter((bell) => bell.on).length
+		if (rung > state.rung) state.callAt = t + callAfter
+		state.rung = rung
+		const [jar] = jars
+		const hopping = jar.hop && t >= jar.hop.at
+		if (!hopping && postOf(jar) !== state.post) {
+			state.post = postOf(jar)
+			if (suits[next] === 'any' || suits[next] === state.post)
+				state.callAt = Math.min(state.callAt, t)
+		}
+		if (t < state.callAt) return
+		state.callAt = Infinity
+		devices.call(next, t, emit)
+	}
 	return {
-		loft: (jar) => (jar.x > jar.home ? loft.flat : loft.lob),
+		loft: (jar) => loft[postOf(jar)],
 		gulp(jar, ball) {
 			ball.gone = true
 			emit('gulp', { jar: jar.index, ball: ball.id })
@@ -26,7 +49,7 @@ export function createBorrowedRules(state, { player, jars, devices, z, emit, win
 		// After the devices have moved: `t` is this step's time.
 		step(t) {
 			if (state.realisedAt === null) {
-				if (!bells.every((bell) => bell.on)) return
+				if (!bells.every((bell) => bell.on)) return call(t)
 				state.realisedAt = t
 				const last = bells.reduce((a, b) => (b.struckAt > a.struckAt ? b : a))
 				const { solid } = devices.doorNamed(last.to[0])

@@ -14,8 +14,15 @@ const pressed = 0.02
 // A struck bell rocks on its post in world time and comes to rest upright. The two swings keep
 // different beats, so the shiver shows from whichever side you threw.
 const shiver = { time: 0.7, tilt: 0.34, x: 8, z: 6.5 } // seconds, radians, swings a second
-function rock(bell, age) {
+// A bell that calls for you sways slowly instead, as if somebody had leant on it.
+const sway = { time: 1.6, tilt: 0.3, swings: 2 }
+function rock(bell, age, called) {
 	bell.rotation.set(0, 0, 0)
+	if (called >= 0 && called < sway.time) {
+		const k = called / sway.time
+		bell.rotation.x = bell.rotation.z =
+			sway.tilt * (1 - k) * Math.sin(k * sway.swings * Math.PI * 2)
+	}
 	if (!(age >= 0 && age < shiver.time)) return // at rest, or never struck
 	const tilt = shiver.tilt * (1 - age / shiver.time) ** 2
 	bell.rotation.x = tilt * Math.sin(age * shiver.x * Math.PI * 2)
@@ -174,7 +181,8 @@ export function createDeviceView(parent, keep, shotMesh) {
 			const on = !!state?.targets[i]
 			b.head.material = on ? b.gold : b.cream
 			b.lit.visible = on
-			rock(b.bronze, t - (state?.struckAt?.[i] ?? -Infinity))
+			const since = (times) => t - (times?.[i] ?? -Infinity)
+			rock(b.bronze, since(state?.struckAt), since(state?.calledAt))
 		})
 		levers.forEach(({ arm, grip, clay, gold }, i) => {
 			const on = !!state?.levers[i]

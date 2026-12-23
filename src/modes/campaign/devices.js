@@ -44,6 +44,7 @@ export function createDevices(list = []) {
 			r,
 			stays,
 			struckAt: -Infinity,
+			calledAt: -Infinity,
 		}),
 	)
 	const levers = mounted(groups.levers, lever, lever.y)
@@ -133,6 +134,12 @@ export function createDevices(list = []) {
 			t.struckAt = now
 			emit('strike', { target: index, on: t.on, x: t.x, y: t.y, z: t.z })
 		},
+		// An unrung bell stirs by itself, to be noticed.
+		call(index, now, emit) {
+			const t = targets[index]
+			t.calledAt = now
+			emit('chime', { target: index, x: t.x, y: t.y, z: t.z })
+		},
 		// `weights` press plates; `bodies` are discs that hold a door open while they stand in it.
 		step(dt, weights, bodies, emit) {
 			plates.forEach((plate, index) => {
@@ -156,13 +163,20 @@ export function createDevices(list = []) {
 		},
 		state,
 		// The view also needs to know when each bell was struck, by this sim's clock.
-		frame: () => ({ ...state(), struckAt: targets.map((t) => t.struckAt) }),
+		frame: () => ({
+			...state(),
+			struckAt: targets.map((t) => t.struckAt),
+			calledAt: targets.map((t) => t.calledAt),
+		}),
 		snapshot() {
 			return this.frame()
 		},
 		restore(s) {
 			for (const kind in switches) switches[kind].forEach((t, i) => (t.on = !!s[kind]?.[i]))
-			targets.forEach((t, i) => (t.struckAt = s.struckAt?.[i] ?? -Infinity))
+			targets.forEach((t, i) => {
+				t.struckAt = s.struckAt?.[i] ?? -Infinity
+				t.calledAt = s.calledAt?.[i] ?? -Infinity
+			})
 			doors.forEach((d, i) => {
 				d.lift = s.doors[i]
 				place(d)
