@@ -37,8 +37,15 @@ export function createDevices(list = []) {
 		})
 	}
 	const plates = groups.plates.map(({ x, y = 0, z, to = [] }) => ({ x, y, z, to, on: false }))
-	const targets = mounted(groups.targets, target, target.y - target.r * 0.6)
-	for (const t of targets) t.struckAt = -Infinity
+	// A bell may be bigger (`r`), hang lower (`centre`) or stay rung for good (`stays`).
+	const targets = groups.targets.map(
+		({ r = target.r, centre = target.y, stays = false, ...d }) => ({
+			...mounted([d], { ...target, y: centre }, centre - r * 0.6)[0],
+			r,
+			stays,
+			struckAt: -Infinity,
+		}),
+	)
 	const levers = mounted(groups.levers, lever, lever.y)
 	const sockets = mounted(groups.sockets, socket, socket.stem)
 	const switches = { plates, targets, levers, sockets }
@@ -102,6 +109,7 @@ export function createDevices(list = []) {
 			if (index < 0) return undefined
 			return { index, lift: doors[index].lift, travel: doors[index].full + sink }
 		},
+		doorNamed: (id) => doors.find((d) => d.id === id),
 		pull(index, emit) {
 			const l = levers[index]
 			l.on = !l.on
@@ -121,7 +129,7 @@ export function createDevices(list = []) {
 		strike(index, now, emit) {
 			const t = targets[index]
 			if (!t) return
-			t.on = !t.on
+			t.on = t.stays || !t.on
 			t.struckAt = now
 			emit('strike', { target: index, on: t.on, x: t.x, y: t.y, z: t.z })
 		},

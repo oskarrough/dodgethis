@@ -93,19 +93,26 @@ export function createDeviceView(parent, keep, shotMesh) {
 				const root = new THREE.Group()
 				root.position.set(d.x, d.y ?? 0, d.z)
 				const bronze = new THREE.Group()
-				bronze.position.y = postHeight
-				const centre = target.y - postHeight
+				const size = (d.r ?? target.r) / target.r
+				const middle = d.centre ?? target.y
+				const stem = middle - target.r * size * 0.6
+				bronze.position.y = stem
+				const centre = middle - stem
 				const head = new THREE.Mesh(bell, cream)
 				head.position.y = centre
+				head.scale.setScalar(size)
 				const girdle = new THREE.Mesh(band, clay)
 				girdle.position.y = centre
+				girdle.scale.setScalar(size)
 				girdle.rotation.x = Math.PI / 2
 				const lit = new THREE.Mesh(bell, halo)
 				lit.position.y = centre
-				lit.scale.setScalar(1.35)
+				lit.scale.setScalar(1.35 * size)
 				glows(lit, hex('ammo'))
 				bronze.add(head, girdle, lit)
-				root.add(new THREE.Mesh(post, clay), bronze)
+				const stand = new THREE.Mesh(post, clay)
+				stand.scale.y = stem / postHeight
+				root.add(stand, bronze)
 				group.add(root)
 				bells.push({ bronze, head, lit, cream, gold })
 			} else if (d.device === 'lever') {

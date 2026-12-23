@@ -14,7 +14,8 @@ import { createCoat, createGabanRules, hurried, politely } from './creatures/gab
 import { K, carried, createKing, createKingRules } from './creatures/king.js'
 import { createWheel } from './wheel.js'
 import { createFloors } from './floors.js'
-import { createDevices, lever, socket, target as bellSize } from './devices.js'
+import { createDevices, lever, socket } from './devices.js'
+import { createBorrowed, createBorrowedRules, step as borrowedStep } from './borrowed.js'
 
 // Campaign rules, free of three and the DOM: the player, the jars and the balls between them.
 // `step(dt, input)` runs `dt` seconds of world time; the mode decides how much time the frame earns.
@@ -266,9 +267,10 @@ export function createSimulation(
 			hover,
 			y: y + hover,
 			base: y,
-			home: x,
+			home: encounter.borrowed ? x + borrowedStep.stride : x,
 			r: footprint(j),
-			stride: j.step?.stride,
+			...(encounter.borrowed && { step: borrowedStep }),
+			stride: (encounter.borrowed ? borrowedStep : j.step)?.stride,
 			alive: true,
 			cracked: false,
 			next: range ? Infinity : fireAt - T.windup,
@@ -380,6 +382,19 @@ export function createSimulation(
 		},
 	})
 	sim.hurried = () => !sim.over && hurried(jars, balls, sim.t)
+	// One level lends you nothing but her aim (borrowed.js).
+	const borrowed = encounter.borrowed ? createBorrowed() : null
+	const loan =
+		borrowed &&
+		createBorrowedRules(borrowed, {
+			player,
+			jars,
+			devices,
+			z: encounter.borrowed.z,
+			emit: fact,
+			win: () => endRound('won'),
+		})
+	if (borrowed) sim.borrowed = borrowed
 	const copyWalkers = () => walkerLists((list) => copy(cast[list]))
 	const foes = Object.values(walkers)
 		.map((walker) => [walker, cast[walker.list]])
@@ -662,7 +677,7 @@ export function createSimulation(
 			if (touch && (!hit || touch.time < hit.time)) hit = { ...touch, stone: o }
 		}
 		devices.bells.forEach((bell, index) => {
-			const touch = roundHit(a, b, radius, [bell, bellSize.r])
+			const touch = roundHit(a, b, radius, [bell, bell.r])
 			if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, target: index }
 		})
 		devices.sockets.forEach((seat, index) => {
@@ -884,7 +899,8 @@ export function createSimulation(
 		const c = dx * dx + dz * dz
 		const time = flight ?? Math.max(0.001, (b + Math.sqrt(b * b + a * c)) / a)
 		const ty = player.y + T.eye - 0.35
-		const gravity = T.ballGravity * jar.loft[jar.shots++ % jar.loft.length]
+		const loft = jar.loft[jar.shots++ % jar.loft.length]
+		const gravity = T.ballGravity * (loan?.loft(jar) ?? loft)
 		const ball = {
 			gravity,
 			id: nextId++,
@@ -1571,6 +1587,7 @@ export function createSimulation(
 		if (range) return markRangeHit(ball, hit)
 		if (!hit.jar && !hit.foe) return bounceShot(ball, hit)
 		const { point: contact, precision, jar, foe } = hit
+		if (jar && loan) return loan.gulp(jar, ball)
 		const speed = Math.hypot(ball.vx, ball.vy, ball.vz) || 1
 		const push = { x: ball.vx / speed, y: ball.vy / speed, z: ball.vz / speed }
 		const { x, y, z } = hit.normal
@@ -1674,7 +1691,7 @@ export function createSimulation(
 				if (!carried) ball.rest += dt
 				if (ball.rest > T.linger) ball.gone = true
 			}
-			if (sim.over) continue
+			if (sim.over || borrowed?.realisedAt != null) continue
 			if (ball.owner === 'jar' && !ball.bounced && touchesPlayer(ball)) {
 				if (previewWaves) {
 					// Retain the contact for one sample, then retire the shot. Later waves
@@ -1812,6 +1829,7 @@ export function createSimulation(
 		}
 		stepBalls(dt)
 		if (devices.any) stepDevices(dt)
+		if (loan && !sim.over) loan.step(sim.t)
 	}
 
 	// Feet press plates. Bodies and balls standing in a door's slot keep it from rising.
@@ -1947,6 +1965,7 @@ export function createSimulation(
 		player: { ...player },
 		...copyWalkers(),
 		...(king ? { king: { ...king } } : {}),
+		...(borrowed ? { borrowed: { ...borrowed } } : {}),
 		zones: zones.map((zone) => ({
 			next: zone.next,
 			remaining: zone.remaining,
@@ -1967,6 +1986,7 @@ export function createSimulation(
 		Object.assign(track, snap.track)
 		Object.assign(player, snap.player)
 		if (king) Object.assign(king, snap.king)
+		if (borrowed) Object.assign(borrowed, snap.borrowed)
 		for (const [{ list }, actors] of foes) actors.splice(0, actors.length, ...copy(snap[list]))
 		for (let i = 0; i < zones.length; i++) {
 			zones[i].next = snap.zones[i].next

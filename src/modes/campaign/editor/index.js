@@ -157,6 +157,7 @@ const json = (draft) =>
 			'king',
 			'footing',
 			'kind',
+			'borrowed',
 			'spawn',
 			'snappers',
 			'jars',
@@ -167,6 +168,8 @@ const json = (draft) =>
 			'device',
 			'to',
 			'r',
+			'centre',
+			'stays',
 			'count',
 			'interval',
 			'waitForDefeat',
@@ -373,6 +376,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 		oneBall,
 		king,
 		footing,
+		borrowed,
 		spawn,
 		jars = [],
 		boxes,
@@ -419,6 +423,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 		...(oneBall === true && { oneBall }),
 		...(king && { king: point(king) }),
 		...(footing && { footing: structuredClone(footing) }),
+		...(Number.isFinite(borrowed?.z) && { borrowed: { z: borrowed.z } }),
 		spawn: point(spawn),
 		jars: jars.map(({ preset, fireAt, loft, wakes, ...p }) => {
 			if (!presets.includes(preset) || !Number.isFinite(fireAt) || fireAt < 0)
@@ -484,7 +489,12 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 			if (!triggers.includes(device)) throw Error('Choose a plate, target, lever, socket or door.')
 			if (!Array.isArray(to) || !to.every((door) => typeof door === 'string'))
 				throw Error('Wire each switch to a device id.')
-			return { device, ...point(p), to }
+			const bell = {}
+			if (device === 'target') {
+				for (const key of ['r', 'centre']) if (p[key] > 0) bell[key] = p[key]
+				if (p.stays === true) bell.stays = true
+			}
+			return { device, ...point(p), ...bell, to }
 		})
 		const mouths = draft.devices.filter((d) => d.device === 'portal')
 		if (mouths.length && (mouths.length !== 2 || mouths[0].id !== mouths[1].id))
