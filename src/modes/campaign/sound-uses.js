@@ -1,9 +1,20 @@
 import * as audio from '../../core/audio.js'
 
+// The files the built-in sounds below are made from.
+const kept = (name) => `/sfx/kept/${name}.ogg`
+const WOOD = kept('loose.hit--impact-wood-medium-001')
+const WOOD_LIGHT = kept('loose.hit--impact-wood-light-002')
+const THROW = kept('loose.shot--game-player-hit-throw-002')
+const GLASS_LIGHT = kept('warden.espejo.arrival--glass-light-003')
+const ARRIVE = kept('warden.tinaja-botijo.arrival--glass-heavy-002')
+const BREAK = kept('warden.tinaja-botijo.fall--glass-heavy-004')
+const SHARDS = [kept('ball-hit--impact-glass-heavy-003'), kept('ball-hit--impact-glass-heavy-004')]
+let shards = 0
+
 /**
  * A sound Oskar can swap in Studio → Sound: what makes it, when you hear it, and the built-in sound that plays when
- * no file is picked for it (src/core/sfx/kept.json) or the picked one won't load. It gets the gain with the distance in it, and `how` with the rest: `spatial`
- * for the pan, `rate`, `delay`.
+ * no file is picked for it (src/core/sfx/kept.json) or the picked one won't load. It gets the gain with the distance
+ * in it, and `how` with the rest: `spatial` for the pan, `rate`, `delay`.
  * @typedef {{ source: string, about: string, play: (a: typeof audio, point: any, gain: number, how?: any) => void, bus: string }} Sound
  * @returns {Sound}
  */
@@ -13,6 +24,122 @@ export const sound = (source, about, play, bus = 'world') => ({ source, about, p
 // 'heron.hit': sound('Heron', 'A ball thumps into a Heron', (a, point, gain) => a.sfx.thud(point, 9, 3 * gain)),
 /** @type {Record<string, Sound>} */
 export const sounds = {
+	// `force` is how hard the blow was, 0 to 1; `small` marks the little bounces after the first landing.
+	'ball.bounce': sound(
+		'Thrown ball',
+		'A ball lands on the paving: loud the first time, then thinner as it rolls out',
+		(a, point, gain, { spatial, force = 0.6, small }) => {
+			a.playSample(WOOD_LIGHT, {
+				spatial,
+				gain: 0.75 * gain,
+				rate: small ? 2.7 : 2.3,
+				rateJitter: small ? 0.05 : 0.04,
+			})
+			if (small) return
+			// The low blip sfx.thud makes, placed in the world.
+			const speed = 4 + 3 * force
+			a.blip({
+				spatial,
+				freq: Math.max(70, Math.min(140, 140 - speed * 4)),
+				type: 'triangle',
+				dur: 0.07,
+				gain:
+					((0.05 + 0.07 * Math.min(1, speed / 12)) * (0.5 + 0.7 * force) * 0.75 * gain) /
+					(0.35 + 0.4 * force),
+			})
+		},
+	),
+	'ball.wall': sound(
+		'Thrown ball',
+		'A ball strikes a wall',
+		(a, point, gain, { spatial, force = 0.6 }) => {
+			const level = (0.8 * gain) / (0.3 + 0.5 * force)
+			a.playSample(WOOD, {
+				spatial,
+				gain: 0.8 * gain,
+				rate: 0.7 + 0.25 * force,
+				rateJitter: 0.05,
+			})
+			a.noise({
+				spatial,
+				from: 900,
+				to: 380,
+				dur: 0.05,
+				gain: (0.05 + 0.09 * force) * level,
+				q: 0.7,
+			})
+		},
+	),
+	'ball.throw': sound('Thrown ball', 'You throw, or gently toss, a ball', (a, point, gain) =>
+		a.playSample(THROW, { gain: 0.8 * gain, rateJitter: 0.06 }),
+	),
+	'glove.catch': sound(
+		'Glove',
+		'You catch a ball: soft when you scoop it, a full smack when it was coming at you',
+		(a, point, gain, { force = 1 }) => {
+			const level = (0.9 * gain) / (0.35 + 0.55 * force)
+			a.sfx.thud(null, 3 + 4 * force, (0.5 + 0.9 * force) * level)
+			a.playSample(WOOD, { gain: 0.9 * gain, rate: 0.85 + 0.15 * force, rateJitter: 0.05 })
+		},
+	),
+	'glove.call': sound('Glove', 'A ball you called back pats into the glove', (a, point, gain) => {
+		a.playSample(WOOD, { gain: 0.17 * gain, rate: 0.62, rateJitter: 0.03 })
+		a.noise({ from: 520, to: 210, dur: 0.06, gain: 0.05 * gain, q: 0.6 })
+	}),
+	'creature.windup': sound(
+		'Creatures',
+		'The breath a jar, Heron or Snapper draws before it shoots at you',
+		(a, point, gain, { spatial, rate = 1 }) =>
+			a.noise({
+				spatial,
+				from: 720 * rate,
+				to: 1650 * rate,
+				attack: 0.025,
+				dur: 0.16,
+				gain: 0.18 * gain,
+				q: 0.45,
+			}),
+	),
+	'creature.shot': sound(
+		'Creatures',
+		'A jar, Heron or Snapper shoots at you: the moment to dodge',
+		(a, point, gain, { spatial, rate = 1 }) =>
+			a.playSample(WOOD_LIGHT, { spatial, gain: 0.68 * gain, rate, rateJitter: 0.025 }),
+	),
+	'jar.arrive': sound(
+		'Jars',
+		'A jar sets its foot on the paving',
+		(a, point, gain, { spatial, rate = 1 }) => {
+			// The rim ticks first, then the hollow belly rings as the foot meets the floor.
+			const belly = { spatial, delay: 0.075 }
+			a.playSample(ARRIVE, { spatial, gain: 0.52 * gain, rate: 1.86 * rate })
+			a.blip({ ...belly, freq: 350 * rate, slideTo: 265 * rate, dur: 0.29, gain: 0.22 * gain })
+			a.blip({ ...belly, freq: 835 * rate, slideTo: 810 * rate, dur: 0.17, gain: 0.1 * gain })
+		},
+	),
+	'jar.crack': sound(
+		'Jars',
+		'A ball cracks a jar without breaking it',
+		(a, point, gain, { square = 1 }) => {
+			// A graze ticks off the glaze; a square blow gets the hollow belly behind it.
+			const level = (0.6 * gain) / (0.35 + 0.25 * square)
+			a.playSample(GLASS_LIGHT, { gain: 0.6 * gain, rate: 1.15 - 0.5 * square })
+			a.sfx.thud(null, 2 + 4 * square, 1.15 * level)
+			a.blip({
+				freq: 262 - 70 * square,
+				slideTo: 176 - 42 * square,
+				type: 'triangle',
+				dur: 0.12 + 0.12 * square,
+				gain: (0.06 + 0.16 * square) * level,
+			})
+		},
+	),
+	'jar.shatter': sound('Jars', 'A jar bursts', (a, point, gain) => {
+		a.playSample(BREAK, { gain: 1.1 * gain, rateJitter: 0.08 })
+		a.playSample(SHARDS[shards++ % 2], { gain: 0.8 * gain, rate: 0.8, rateJitter: 0.1 })
+	}),
+	'level.won': sound('Levels', 'You clear a level', (a) => a.sfx.win()),
+	'level.lost': sound('Levels', 'You are knocked out', (a) => a.sfx.fall()),
 	'heron.hit': sound('Heron', 'A ball thumps into a Heron', (a, point, gain, how) => {
 		a.blip({ ...how, freq: 150, slideTo: 52, dur: 0.13, gain: 0.5 * gain })
 		a.noise({ ...how, from: 620, to: 180, dur: 0.1, gain: 0.25 * gain, q: 0.5 })
@@ -42,8 +169,9 @@ export const sounds = {
 	}),
 }
 
-// `how` takes playSample's options: spatial, gain, rate, rateJitter, delay. Plays on the caller's bus (`onBus`).
-/** @param {{ spatial?: { pan: number, gain: number }, gain?: number, rate?: number, rateJitter?: number, delay?: number }} [how] */
+// `how` takes playSample's options: spatial, gain, rate, rateJitter, delay, and whatever the built-in sound reads
+// besides. Plays on the caller's bus (`onBus`).
+/** @param {{ spatial?: { pan: number, gain: number }, gain?: number, rate?: number, rateJitter?: number, delay?: number, force?: number, small?: boolean, square?: number }} [how] */
 export function playSound(id, how = {}) {
 	audio.playUseOr(id, how, () => {
 		// The distance goes into the gain, so a built-in sound that can't pan still fades; `spatial` keeps the pan.

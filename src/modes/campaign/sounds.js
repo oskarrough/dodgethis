@@ -7,11 +7,7 @@ import T from './tune.js'
 // The court's sounds come from the shipped library: the twins' own breaking glaze for a shattered jar,
 // a wooden knock for a catch, the throw from the lane. Facts in, sounds out.
 const kept = (name) => `/sfx/kept/${name}.ogg`
-const BREAK = [
-	kept('warden.tinaja-botijo.fall--glass-heavy-004'),
-	kept('ball-hit--impact-glass-heavy-003'),
-	kept('ball-hit--impact-glass-heavy-004'),
-]
+const BREAK = kept('warden.tinaja-botijo.fall--glass-heavy-004')
 const ARRIVE = kept('warden.tinaja-botijo.arrival--glass-heavy-002')
 const POP = kept('warden.espejo.arrival--glass-light-003')
 const CATCH = kept('loose.hit--impact-wood-medium-001')
@@ -53,23 +49,32 @@ function contact(kind, fact, last, listener) {
 	if (!spatial) return
 	if (kind === 'bounce') {
 		if (fact.hard) {
-			playSample(SPIT, { spatial, gain: 0.35 + 0.4 * f, rate: 2.3, rateJitter: 0.04 })
-			// The same low blip sfx.thud makes, placed in the world.
-			blip({
+			playSound('ball.bounce', {
 				spatial,
-				freq: Math.max(70, Math.min(140, 140 - (4 + 3 * f) * 4)),
-				type: 'triangle',
-				dur: 0.07,
-				gain: (0.05 + 0.07 * Math.min(1, (4 + 3 * f) / 12)) * (0.5 + 0.7 * f),
+				gain: (0.35 + 0.4 * f) / 0.75,
+				rate: 0.94 + 0.12 * f,
+				rateJitter: 0.04,
+				force: f,
 			})
 		} else if (fact.speed >= 3.5 && gap > 140) {
-			playSample(SPIT, { spatial, gain: 0.1 + 0.2 * f, rate: 2.7, rateJitter: 0.05 })
+			playSound('ball.bounce', {
+				spatial,
+				gain: (0.1 + 0.2 * f) / 0.75,
+				rate: 1.12,
+				rateJitter: 0.05,
+				small: true,
+			})
 		}
 		return
 	}
 	if (gap < 90) return
-	playSample(CATCH, { spatial, gain: 0.3 + 0.5 * f, rate: 0.7 + 0.25 * f, rateJitter: 0.05 })
-	noise({ spatial, from: 900, to: 380, dur: 0.05, gain: 0.05 + 0.09 * f, q: 0.7 })
+	playSound('ball.wall', {
+		spatial,
+		gain: (0.3 + 0.5 * f) / 0.8,
+		rate: 0.92 + 0.1 * f,
+		rateJitter: 0.05,
+		force: f,
+	})
 }
 
 // The kiln's pot: a damp, dull pat while the clay is soft, a small porcelain ring once it is fired.
@@ -174,21 +179,10 @@ function creatureCue(kind, listener, source, precise = false) {
 	}
 	if (source?.creature === 'puffer') return puffer(kind, spatial, pitch, precise)
 	if (kind === 'arrive') {
-		// The rim ticks first, then the hollow belly rings as the foot meets the floor.
-		playSample(ARRIVE, { spatial, gain: 0.52, rate: 1.86 * pitch })
-		blip({ spatial, delay: 0.075, freq: 350 * pitch, slideTo: 265 * pitch, dur: 0.29, gain: 0.22 })
-		blip({ spatial, delay: 0.075, freq: 835 * pitch, slideTo: 810 * pitch, dur: 0.17, gain: 0.1 })
+		playSound('jar.arrive', { spatial, rate: pitch })
 	} else if (kind === 'windup') {
-		noise({
-			spatial,
-			from: 720 * pitch,
-			to: 1650 * pitch,
-			attack: 0.025,
-			dur: 0.16,
-			gain: 0.18,
-			q: 0.45,
-		})
-	} else playSample(SPIT, { spatial, gain: 0.68, rate: pitch, rateJitter: 0.025 })
+		playSound('creature.windup', { spatial, rate: pitch })
+	} else playSound('creature.shot', { spatial, rate: pitch, rateJitter: 0.025 })
 }
 
 // A shot you cannot see, on course for you, gets one short air whistle from its side: a thin
@@ -235,20 +229,6 @@ function whistle(ball, player) {
 	return true
 }
 
-function potStruck(fact) {
-	// A graze ticks off the glaze; a square blow gets the hollow belly behind it.
-	const { square = 1 } = fact
-	playSample(POP, { gain: 0.35 + 0.25 * square, rate: 1.15 - 0.5 * square })
-	sfx.thud(null, 2 + 4 * square, 1.15)
-	blip({
-		freq: 262 - 70 * square,
-		slideTo: 176 - 42 * square,
-		type: 'triangle',
-		dur: 0.12 + 0.12 * square,
-		gain: 0.06 + 0.16 * square,
-	})
-}
-
 // Living bodies: no glaze and no bell in any of it. The first blow lands full and the creature
 // stands; the one that drops it is lower and heavier; a precise one has a deep punch under it.
 function bodyHit(fact, listener, source) {
@@ -277,7 +257,6 @@ function bodyHit(fact, listener, source) {
 }
 
 export function createSounds() {
-	let n = 0
 	let lastTickAt = 0
 	let lastScrubCueAt = 0
 	let tickParity = 0
@@ -320,7 +299,7 @@ export function createSounds() {
 			const { kind } = fact
 			onBus('world', () => {
 				if (kind === 'shatter') {
-					playSample(reverse ? POP : BREAK[0], {
+					playSample(reverse ? POP : BREAK, {
 						gain: 0.34 * soft,
 						rate: (reverse ? 1.35 : 0.95) * rate,
 					})
@@ -416,10 +395,14 @@ export function createSounds() {
 			if (fishHit || kind === 'arrive' || kind === 'windup' || kind === 'spit') {
 				onBus('world', () => creatureCue(kind, listener, source, fact.precision))
 			} else if (kind === 'crack') {
-				potStruck(fact)
+				const { square = 1 } = fact
+				playSound('jar.crack', {
+					gain: (0.35 + 0.25 * square) / 0.6,
+					rate: 1.12 - 0.12 * square,
+					square,
+				})
 			} else if (kind === 'shatter') {
-				playSample(BREAK[0], { gain: 1.1, rateJitter: 0.08 })
-				playSample(BREAK[1 + (n++ % 2)], { gain: 0.8, rate: 0.8, rateJitter: 0.1 })
+				playSound('jar.shatter', { rateJitter: 0.05 })
 			} else if (kind === 'pop') {
 				if (fact.incoming === undefined)
 					return onBus('world', () => bodyHit(fact, listener, source))
@@ -431,21 +414,24 @@ export function createSounds() {
 				// A jar's flat shot met standing (about 0.65) already knocks as hard as it ever did.
 				// A catch with no flight to judge (the sound board) is the ordinary hard one.
 				const f = fact.relativeVelocity ? Math.min(1, catchForce(fact.relativeVelocity) / 0.65) : 1
-				sfx.thud(null, 3 + 4 * f, 0.5 + 0.9 * f)
-				playSample(CATCH, { gain: 0.35 + 0.55 * f, rate: 0.85 + 0.15 * f, rateJitter: 0.05 })
+				playSound('glove.catch', {
+					gain: (0.35 + 0.55 * f) / 0.9,
+					rate: 0.9 + 0.1 * f,
+					rateJitter: 0.05,
+					force: f,
+				})
 			} else if (kind === 'call') {
-				// A called ball only pats the leather: the catch's own wood, low and far under it.
-				playSample(CATCH, { gain: 0.17, rate: 0.62, rateJitter: 0.03 })
-				noise({ from: 520, to: 210, dur: 0.06, gain: 0.05, q: 0.6 })
+				// A called ball only pats the leather, far under a catch.
+				playSound('glove.call', { rateJitter: 0.03 })
 			} else if (kind === 'throw')
-				playSample(THROW, { gain: fact.toss ? 0.28 : 0.8, rateJitter: 0.06 })
+				playSound('ball.throw', { gain: fact.toss ? 0.35 : 1, rateJitter: 0.06 })
 			else if (kind === 'knock') sfx.hit()
 			else if (kind === 'pot') onBus('world', () => clayPot(fact, listener))
 			else if (kind === 'bounce' || kind === 'wall') {
 				// A pot speaks for itself, with no stone under it.
 				if (fact.pot === undefined) contact(kind, fact, last, listener)
-			} else if (kind === 'won') sfx.win()
-			else if (kind === 'lost') sfx.fall()
+			} else if (kind === 'won') playSound('level.won')
+			else if (kind === 'lost') playSound('level.lost')
 			else if (kind === 'grab') sfx.whoosh(null, 0.32)
 			// A struck bell rings, higher when it comes on; a plate clicks under the foot; a door grinds in its slot.
 			else if (kind === 'lever') playSample(CATCH, { gain: 0.7, rate: fact.on ? 1.3 : 0.9 })
