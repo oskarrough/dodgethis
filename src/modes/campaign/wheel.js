@@ -1,0 +1,73 @@
+// A potter's wheel for a floor (`wheel` in an encounter). It turns with the world's own clock, so it
+// spins while you walk and all but stops while you stand. An unfinished pot stands on it, with
+// windows bitten out of its rim, and whoever is on the wheel goes round with it.
+//
+// The angle is a plain function of world time. A retry, a rewind and a replay need nothing more.
+// Bearings are degrees, measured like a yaw: 0 is +z, 90 is +x.
+
+const spacing = 0.35 // metres between the round posts that stand in for the curved wall
+const rad = Math.PI / 180
+
+export const wheelAngle = (wheel, t) => wheel.rate * t
+
+// The stretches of clay round the wheel: full height between the windows, a sill and a lintel at each.
+export function wheelWalls({ height, sill, lintel, windows }) {
+	const sorted = windows.map(({ at, wide }) => ({ from: at - wide / 2, to: at + wide / 2 }))
+	sorted.sort((a, b) => a.from - b.from)
+	return sorted.flatMap(({ from, to }, i) => {
+		const next = sorted[i + 1]?.from ?? sorted[0].from + 360
+		return [
+			{ from, to, bottom: 0, height: sill },
+			{ from, to, bottom: lintel, height },
+			{ from: to, to: next, bottom: 0, height },
+		]
+	})
+}
+
+export function createWheel(wheel) {
+	const { x, z, r, ring, thick } = wheel
+	const posts = wheelWalls(wheel).flatMap(({ from, to, bottom, height }) => {
+		const count = Math.ceil(((to - from) * rad * ring) / spacing)
+		return Array.from({ length: count + 1 }, (_, i) => ({
+			bearing: (from + ((to - from) * i) / count) * rad,
+			solid: { x: 0, z: 0, r: thick / 2, bottom, height, turns: true },
+		}))
+	})
+
+	function set(t) {
+		const angle = wheelAngle(wheel, t)
+		for (const { bearing, solid } of posts) {
+			solid.x = x + Math.sin(bearing + angle) * ring
+			solid.z = z + Math.cos(bearing + angle) * ring
+		}
+	}
+
+	// Where the floor will have taken someone who stands at `at` for `seconds`.
+	function ahead(at, seconds) {
+		const dx = at.x - x,
+			dz = at.z - z
+		if (Math.hypot(dx, dz) > r) return at
+		const s = Math.sin(wheel.rate * seconds),
+			c = Math.cos(wheel.rate * seconds)
+		return { x: x + dx * c + dz * s, z: z + dz * c - dx * s }
+	}
+
+	function ride(body, dt) {
+		const to = ahead(body, dt)
+		body.x = to.x
+		body.z = to.z
+	}
+
+	set(0)
+	return {
+		solids: posts.map((post) => post.solid),
+		set,
+		ahead,
+		// Balls in the air keep their own line. One that has come to rest rides along.
+		step(t, dt, player, balls) {
+			set(t)
+			ride(player, dt)
+			for (const ball of balls) if (ball.bounced && ball.y < 0.2) ride(ball, dt)
+		},
+	}
+}

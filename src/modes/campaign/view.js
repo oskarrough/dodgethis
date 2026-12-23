@@ -32,6 +32,7 @@ import { createShotMarks } from './range-view.js'
 import { createRisingClay } from './rising-clay.js'
 import { createStoneMarks } from './stone-marks.js'
 import { createDeviceView } from './devices-view.js'
+import { addWheel } from './wheel-view.js'
 
 // Pure time-addressed view of a level: given any `slice` from `replay/timeline.js` and any
 // `cameraState` from `camera.js`, every projectile, expression, hand finger, shard,
@@ -425,6 +426,7 @@ export function createLevelView(
 	const pieces = []
 	const keep = (thing) => (pieces.push(thing), thing)
 	let risingClay
+	let turnWheel
 	let scarfWalls = []
 	const devices = createDeviceView(layout, keep, shotMesh)
 	function clearLayout() {
@@ -432,8 +434,9 @@ export function createLevelView(
 		for (const piece of pieces) piece.dispose()
 		pieces.length = 0
 	}
-	function setLayout({ boxes, zones = [], devices: placed = [] }) {
+	function setLayout({ boxes, zones = [], devices: placed = [], wheel }) {
 		clearLayout()
+		turnWheel = wheel && addWheel(layout, keep, wheel)
 		devices.set(placed)
 		scarfWalls = architecture ? [...architecture.stonework, ...boxes] : boxes
 		if (!court && boxes.length && hasCourtyard(level)) {
@@ -798,6 +801,7 @@ export function createLevelView(
 		const knock = slice.knock
 		risingClay?.draw(slice, knock)
 		devices.draw(slice.devices, slice.t)
+		turnWheel?.(slice.t)
 		shots?.setMarks(slice.marks ?? [])
 		// Inspection already posed the cast to resolve the orbit centre.
 		if (live || preview) poseCast(slice)

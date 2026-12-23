@@ -12,6 +12,7 @@ import {
 } from './creatures/snapper.js'
 import { createCoat, createGabanRules, hurried, politely } from './creatures/gaban.js'
 import { K, carried, createKing, createKingRules } from './creatures/king.js'
+import { createWheel } from './wheel.js'
 import { createDevices, lever, socket, target as bellSize } from './devices.js'
 
 // Campaign rules, free of three and the DOM: the player, the jars and the balls between them.
@@ -208,7 +209,8 @@ export function createSimulation(
 	const devices = createDevices(encounter.devices)
 	// Every retry begins at the last instant of the greeting, even mid-travel.
 	if (encounter.openingDevices) devices.restore(encounter.openingDevices)
-	const obstacles = [...stonework, ...encounter.boxes, ...devices.solids]
+	const wheel = encounter.wheel ? createWheel(encounter.wheel) : null
+	const obstacles = [...stonework, ...encounter.boxes, ...devices.solids, ...(wheel?.solids ?? [])]
 	const architecture = encounter.walk ? encounter : null
 	// The archipelago includes even the zero-height slabs in its stonework. Below
 	// them a throw can still meet another deck, and the walk handles the fall.
@@ -412,7 +414,8 @@ export function createSimulation(
 	}
 	// A court without enemies hands you a ball, and another after every throw.
 	const supply =
-		!range && !jars.length && !rings.length && !encounter.snappers?.length && !encounter.herons
+		encounter.armed ||
+		(!range && !jars.length && !rings.length && !encounter.snappers?.length && !encounter.herons)
 	if (range || supply) refillHand()
 	// The World trial carries one ball: it comes back when spent, lost or called home.
 	const one = supply && !!encounter.oneBall
@@ -857,7 +860,9 @@ export function createSimulation(
 			running &&
 			sim.t - track.turned < T.weave &&
 			Math.hypot(track.x - x, track.z - z) > 1
-		const target = cover ? track : player
+		const aimed = cover ? track : player
+		// On the potter's wheel she throws at where the floor will have carried you.
+		const target = wheel?.ahead(aimed, Math.hypot(aimed.x - x, aimed.z - z) / T.ballSpeed) ?? aimed
 		const dx = target.x - x,
 			dz = target.z - z
 		// A timed balcony lob leads the walk for its full hang time, once.
@@ -1481,7 +1486,7 @@ export function createSimulation(
 		// Marks and replays still want these from a pot; the tag only tells the ear to leave the stone out.
 		const clay = hit.pot && { pot: hit.pot.id }
 		// Only stone takes a mark, so only stone tells which way it faces. A lever or a full socket doesn't.
-		const face = hit.stone && { normal, door: devices.doorOf(hit.stone) }
+		const face = hit.stone && !hit.stone.turns && { normal, door: devices.doorOf(hit.stone) }
 		if (normal.y !== 1 && normal.y !== -1 && hit.target === undefined && speed > 2)
 			fact('wall', { ball: ball.id, ...point, speed, ...clay, ...face })
 		// Soft clay, told apart from stone: which pot, where on it, and how hard.
@@ -1725,6 +1730,7 @@ export function createSimulation(
 
 	sim.step = (dt, input) => {
 		sim.t += dt
+		wheel?.step(sim.t, dt, player, balls)
 		if (!king || sim.over || !carried(king)) sim.walk(dt, input, fact)
 		// Only a foot on the far stone ends a Challenge. A leap over it is still in play.
 		if (!sim.over && player.grounded && encounter.leftIsland?.(player)) return endRound('retreated')
@@ -1942,6 +1948,7 @@ export function createSimulation(
 			: null
 		if (closing && !closing.ball) closing = null
 		if (snap.devices) devices.restore(snap.devices)
+		wheel?.set(sim.t)
 		while (facts.length && facts.at(-1).t > snap.t) facts.pop()
 	}
 

@@ -1,0 +1,54 @@
+{
+	"title": "The wheel",
+	"seed": 1224,
+	"armed": true,
+	"oneBall": true,
+	"spawn": { "x": -6, "z": 2 },
+	"wheel": {
+		"x": -6,
+		"z": 0,
+		"r": 5.4,
+		"rate": 0.3,
+		"ring": 4.3,
+		"thick": 0.6,
+		"height": 2.7,
+		"sill": 0.8,
+		"lintel": 1.92,
+		"windows": [
+			{ "at": 105, "wide": 42 },
+			{ "at": 215, "wide": 42 },
+			{ "at": 325, "wide": 42 }
+		]
+	},
+	"jars": [{ "preset": "big", "x": -6, "z": -8.4, "fireAt": 1.6 }],
+	"boxes": [
+		{ "x": -7.4, "z": -8.4, "halfX": 0.45, "halfZ": 0.6, "height": 0.9 },
+		{ "x": -4.6, "z": -8.4, "halfX": 0.45, "halfZ": 0.6, "height": 0.9 },
+		{ "x": -6, "z": -9.8, "halfX": 0.45, "halfZ": 0.35, "height": 6.5 },
+		{ "x": -7.4, "z": 8.4, "halfX": 0.45, "halfZ": 0.6, "height": 0.9 },
+		{ "x": -4.6, "z": 8.4, "halfX": 0.45, "halfZ": 0.6, "height": 0.9 },
+		{ "x": -6, "z": 9.8, "halfX": 0.45, "halfZ": 0.35, "height": 6.5 }
+	],
+	"zones": [
+		{
+			"preset": "big",
+			"x": -6,
+			"z": 8.4,
+			"r": 0.9,
+			"firstAt": 1.4,
+			"count": 1,
+			"interval": 1,
+			"afterJars": true
+		},
+		{
+			"preset": "big",
+			"x": -6,
+			"z": -8.4,
+			"r": 0.9,
+			"firstAt": 3,
+			"count": 1,
+			"interval": 1,
+			"afterJars": true
+		}
+	]
+}
