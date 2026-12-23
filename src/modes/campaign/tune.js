@@ -57,10 +57,10 @@ export default {
 	radius: 0.45,
 	height: 1.15,
 	// Floors that change the price of a step (floors.js). Glaze: m/s² your feet push and the glide
-	// sheds, top speed after a dash, and the share of speed a ball keeps at each touch.
-	// Sand: shares of the usual walk, dash and jump.
+	// sheds, and the share of speed a ball keeps at each touch. Sand: shares of the usual walk,
+	// dash and jump.
 	floors: {
-		glaze: { push: 6, friction: 3, fastest: 7.5, roll: 0.996 },
+		glaze: { push: 6, friction: 3, roll: 0.996 },
 		sand: { speed: 0.42, dash: 0.45, jump: 0.72 },
 	},
 	// The hand

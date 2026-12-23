@@ -882,13 +882,19 @@ export function createSimulation(
 			Math.hypot(track.x - x, track.z - z) > 1
 		const aimed = cover ? track : player
 		// On the potter's wheel she throws at where the floor will have carried you.
-		const target =
+		let target =
 			wheel?.ahead(aimed, Math.hypot(aimed.x - x, aimed.z - z) / T.ballSpeed, track) ?? aimed
+		const glide = jar.id === 'botijo' && !close && !!floors?.gliding(player)
+		for (let i = 0; glide && i < 3; i++)
+			target = floors.ahead(player, Math.hypot(target.x - x, target.z - z) / T.ballSpeed, (p) => {
+				for (const o of obstacles) slide(p, o)
+			})
 		const dx = target.x - x,
 			dz = target.z - z
 		// A timed balcony lob leads the walk for its full hang time, once.
 		const flight = jar.shots === 0 ? jar.opening?.flight : undefined
 		const lead =
+			!glide &&
 			(close ? track.steady > 0 : (jar.id === 'botijo' || flight) && running) &&
 			Math.hypot(track.vx, track.vz) < T.ballSpeed
 		const vx = lead ? track.vx : 0,
@@ -1200,8 +1206,10 @@ export function createSimulation(
 
 	function stepJars(dt) {
 		const live = jars.filter((j) => j.alive).length
+		const drawn = floors?.draws(player)
 		for (const jar of jars) {
 			if (!jar.alive) continue
+			if (drawn && jar.id === 'botijo' && jar.windup <= 0) jar.next = Math.min(jar.next, sim.t)
 			stepHop(jar)
 			if (jar.coat && !sim.over) gaban.step(jar, sim.t)
 			jar.yaw = Math.atan2(player.x - jar.x, player.z - jar.z)

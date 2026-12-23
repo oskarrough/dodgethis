@@ -18,9 +18,12 @@ export function createFloors(list) {
 	// The floor you last stood on keeps its hold until you land: a leap off the glaze carries you
 	// on, and one out of the sand never gets going.
 	function step(p, mx, mz, dt) {
+		p.pushX = mx
+		p.pushZ = mz
 		const { glaze, sand } = T.floors
 		if (p.dash > 0) {
-			const speed = T.dash.speed * (p.footing === 'sand' ? sand.dash : 1)
+			const speed =
+				p.footing === 'glaze' ? T.speed : T.dash.speed * (p.footing === 'sand' ? sand.dash : 1)
 			p.vx = p.dashX * speed
 			p.vz = p.dashZ * speed
 			return
@@ -32,12 +35,12 @@ export function createFloors(list) {
 			p.vz += (mz * speed - p.vz) * k
 			return
 		}
-		// Feet push but never brake. Only a dash takes you faster than a walk.
-		const before = Math.min(glaze.fastest, Math.hypot(p.vx, p.vz))
+		// Feet push but never brake. A dash only turns you: there is nothing to kick against.
+		const before = Math.min(T.speed, Math.hypot(p.vx, p.vz))
 		p.vx += mx * glaze.push * dt
 		p.vz += mz * glaze.push * dt
-		const coasting = Math.hypot(mx, mz) < 0.01 || before > T.speed
-		const limit = Math.max(0, coasting ? before - glaze.friction * dt : Math.max(before, T.speed))
+		const coasting = Math.hypot(mx, mz) < 0.01
+		const limit = coasting ? Math.max(0, before - glaze.friction * dt) : T.speed
 		const speed = Math.hypot(p.vx, p.vz)
 		if (speed > limit) {
 			p.vx *= limit / speed
@@ -45,9 +48,35 @@ export function createFloors(list) {
 		}
 	}
 
+	// Where the glaze will have carried you, if you keep pushing as you are: he throws there, so
+	// your line decides whether the ball finds you or the stone you glide behind.
+	function ahead(player, seconds, settle) {
+		const p = { ...player }
+		const dt = 1 / 60
+		for (let t = 0; t < seconds; t += dt) {
+			if (p.dash > 0) p.dash -= dt
+			step(p, player.pushX, player.pushZ, dt)
+			p.x += p.vx * dt
+			p.z += p.vz * dt
+			settle(p)
+			p.footing = at(p)
+		}
+		return p
+	}
+
+	// Gliding with a ball in hand draws one throw at once, so no crossing slips between two.
+	function draws(p) {
+		const armed = p.footing === 'glaze' && p.held !== null
+		const now = armed && !p.drawn
+		p.drawn = armed
+		return now
+	}
+
 	return {
 		at,
 		step,
+		draws,
+		ahead,
 		gliding,
 		jump: (p) => T.jump * (p.footing === 'sand' ? T.floors.sand.jump : 1),
 		// A loose ball skates across glaze and drops dead in sand.
