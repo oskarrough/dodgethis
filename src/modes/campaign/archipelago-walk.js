@@ -1099,6 +1099,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			else if (!flying) answerInvitation()
 		} else if (e.code === 'KeyC') {
 			throwBall()
+		} else if (!fromStudio) {
+			// E, F and R are workshop keys. A stray one mustn't open the editor or undo the walk.
 		} else if (e.code === 'KeyE') {
 			if (flying) toggleFly(false)
 			openIslandEditor()
@@ -1466,9 +1468,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			onBack: back,
 			onConfirm: confirmCard,
 			onPause: pause,
-			onEdit: openIslandEditor,
+			onEdit: fromStudio ? openIslandEditor : null,
 			editLabel: 'Edit island',
-			onFly: toggleFly,
+			onFly: fromStudio ? toggleFly : null,
 			onPlace: copyLocation,
 			onAnswer: () => {
 				if (touch.using && active && !flying && !closeEditor) answerInvitation()

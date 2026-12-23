@@ -28,7 +28,8 @@ const controls = (canFly) => [
 	['R', 'Restart'],
 ]
 // The World walk has no replay to step through, but it has creatures and a ferry.
-const walkControls = [
+// Its workshop keys answer only a walk opened from Studio.
+const walkControls = (workshop) => [
 	['Enter', 'Play / resume'],
 	['Mouse', 'Aim'],
 	['Click', 'Catch / throw'],
@@ -38,14 +39,18 @@ const walkControls = [
 	['WASD', 'Move'],
 	['↑↓', 'Forward / back'],
 	['←→', 'Turn'],
-	['Space', 'Jump / rise in Fly'],
+	['Space', workshop ? 'Jump / rise in Fly' : 'Jump'],
 	['Shift', 'Dash'],
 	['Esc', 'Pause / resume'],
-	['Drag', 'Left: orbit · right: look'],
-	['Wheel', 'Zoom · middle drag: pan'],
-	['G', 'Centre on Salvia'],
-	['WASD', 'Fly · Shift for speed'],
-	['R', 'Restart'],
+	...(workshop
+		? [
+				['Drag', 'Left: orbit · right: look'],
+				['Wheel', 'Zoom · middle drag: pan'],
+				['G', 'Centre on Salvia'],
+				['WASD', 'Fly · Shift for speed'],
+				['R', 'Restart'],
+			]
+		: []),
 ]
 
 export function createHud(
@@ -66,7 +71,7 @@ export function createHud(
 	},
 ) {
 	const keys = [
-		...(onPlace ? walkControls : controls(onFly)), // only the World walk can copy a place
+		...(onPlace ? walkControls(onFly) : controls(onFly)), // only the World walk can copy a place
 		...(onEdit ? [['E', editLabel]] : []),
 		...(onFly ? [['F', 'Fly / land during play']] : []),
 	]
