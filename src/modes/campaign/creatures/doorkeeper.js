@@ -11,11 +11,12 @@ import { bump, clamp, ease, easeOver, wrap } from './motion.js'
 // light. He heaves, he comes down with all his weight, the door sinks a hand's width, trembles and
 // slams back up, and he is crushed. Then he hopes again.
 //
-// Stand beside him and the door goes down, and he is quite sure that was him; step off and it isn't.
-// A ball in the belly rocks him, and the door jumps with the blow, which gives him an idea: from then
-// on he tips his open mouth at whoever has the ball. (He works it out for himself after two bad
-// tries.) Throw it in and he swallows it, sits down hard, and the door goes down and stays. He gives
-// the ball back, and holds the door for you ever after, beaming. He will never know.
+// He hops and waves at whoever comes along the bridge, and the door rattles as he lands. Stand beside him and the door goes down, and
+// he is quite sure that was him; step off and it isn't. A ball in the belly rocks him, and the door
+// jumps with the blow, which gives him an idea. (One bad try gives him the same.) From then on he
+// looks at the ball in your hand, then up at his own open mouth, and stretches. Throw it in and he
+// swallows it, sits down hard, and the door goes down and stays. He gives the ball back, and holds
+// the door for you ever after, beaming. He will never know.
 //
 // Hook: `const keeper = doorkeeper(scene, lodgeSpots, signal, { solved, onSolved })`; push
 // `keeper.solid` into the walk's collider; give `keeper.weights(player)` to the sim; `keeper.ball(sim)`
@@ -25,6 +26,9 @@ import { bump, clamp, ease, easeOver, wrap } from './motion.js'
 
 const TALL = 0.82
 const HALF = 0.22 // half his footprint, for the collider
+const FAR = 36 // metres: he hops and waves at whoever comes along the bridge
+const HAIL = 2.6 // seconds from one wave to the next
+const CALL = 14 // metres his knocking carries at half strength; all else fades from 4
 const NEAR = 15 // metres: he only performs for company
 const TRY = { rest: 1.7, heave: 0.75, strain: 1.15, crushed: 2.9 } // seconds of each act
 const DIP = 0.13 // how far down the door goes for him, of the whole way
@@ -73,6 +77,26 @@ const moods = {
 		arms: -0.75,
 		lean: 0.24,
 		tall: 0.88,
+	},
+	hailing: {
+		brow: 0.08,
+		bend: 0.1,
+		open: 1.7,
+		cheek: 0,
+		mouth: 0.8,
+		arms: 1.1,
+		lean: 0,
+		tall: 1.1,
+	},
+	offering: {
+		brow: 0.1,
+		bend: 0.5,
+		open: 2,
+		cheek: 0,
+		mouth: 0.4,
+		arms: 1.35,
+		lean: 0.3,
+		tall: 1.2,
 	},
 	asking: {
 		brow: 0.07,
@@ -262,22 +286,26 @@ export function doorkeeper(
 	}
 	reset()
 
-	const ear = { gain: 0, pan: 0 }
+	const ear = { far: Infinity, pan: 0 }
 	const eye = new THREE.Vector3()
 	const right = new THREE.Vector3()
 	function listen(camera) {
-		if (!camera) return (ear.gain = 0)
+		if (!camera) return (ear.far = Infinity)
 		eye.copy(camera.eye)
 		right.set(1, 0, 0).applyQuaternion(camera.quaternion)
 		const dx = at.x - eye.x,
 			dz = at.z - eye.z
 		const d = Math.hypot(dx, dz, at.y + 0.5 - eye.y)
-		ear.gain = d > 24 ? 0 : 1 / (1 + (d / 4) ** 2)
+		ear.far = d
 		ear.pan = (0.8 * (dx * right.x + dz * right.z)) / Math.max(d, 1)
 	}
-	function sound(url, gain, rate) {
-		if (ear.gain)
-			playSample(url, { rate, rateJitter: 0.05, spatial: { gain: gain * ear.gain, pan: ear.pan } })
+	function sound(url, gain, rate, carry = 4) {
+		if (ear.far < FAR)
+			playSample(url, {
+				rate,
+				rateJitter: 0.05,
+				spatial: { gain: gain / (1 + (ear.far / carry) ** 2), pan: ear.pan },
+			})
 	}
 	const play = (next) => {
 		act = next
@@ -386,8 +414,13 @@ export function doorkeeper(
 		}
 		if (helped) return
 		if (act === 'rest') {
-			if (away > NEAR) t = 0
-			else if (t > TRY.rest + (asking ? 3.5 : 0)) {
+			if (away > NEAR) {
+				t = 0
+				// One knock of the door for each landing.
+				const beat = age % HAIL
+				const landed = [0.5, 1, 1.5].some((at) => beat >= at && beat - dt < at)
+				if (away < FAR && landed) sound(SLAM, 0.6, 1.1, CALL)
+			} else if (t > TRY.rest + (asking ? 3.5 : 0)) {
 				play('heave')
 				stood = false
 				sound(STRAIN, 0.4, 1.3)
@@ -399,7 +432,7 @@ export function doorkeeper(
 		} else if (act === 'strain' && t > TRY.strain) {
 			play('crushed')
 			fails++
-			if (fails >= 2) asking = true
+			asking = true
 			sound(SLAM, 0.6, 0.7)
 		} else if (act === 'crushed') {
 			if (!stood && t > 0.5) {
@@ -418,12 +451,14 @@ export function doorkeeper(
 			dz = player.z - at.z
 		const toYou = Math.atan2(dx, dz)
 		const close = Math.hypot(dx, dz) < 9
+		const far = Math.hypot(dx, dz) > NEAR && Math.hypot(dx, dz) < FAR
 		// He minds the door over his shoulder, so you never lose his face.
 		const askance = toYou + clamp(wrap(toGate - toYou), -0.95, 0.95)
 		let mood = moods.proud
 		let want = close ? toYou : outward
 		let hop = 0
 		let shiver = 0
+		let wave = 0
 		let y = 0
 		dip = 0
 		if (swallowed) {
@@ -447,9 +482,21 @@ export function doorkeeper(
 			want = t < 1 ? askance : toYou
 			y = t < 1.9 ? -0.8 : 0.5 // his feet first, then you
 		} else if (asking && close && holding) {
-			mood = moods.asking
-			hop = 0.05 * Math.abs(Math.sin(t * 7))
-			y = 0.7
+			// Your ball, then his own mouth, and up on his toes for it.
+			const offer = age % 2.4 > 1
+			mood = offer ? moods.offering : moods.asking
+			hop = offer ? 0.07 * Math.abs(Math.sin(t * 7)) : 0
+			y = offer ? 1 : 0.25
+		} else if (act === 'rest' && far) {
+			const beat = age % HAIL
+			if (beat < 1.5) {
+				mood = moods.hailing
+				const leap = Math.abs(Math.sin((beat / 0.5) * Math.PI))
+				hop = 1.35 * leap
+				if (beat > 0.4) dip = 1.6 * DIP * (1 - leap) ** 2
+				wave = Math.sin(age * 16)
+			}
+			want = toYou
 		}
 		// A blow rocks him, and the slab under him: the door jumps with it.
 		let rock = 0
@@ -461,6 +508,7 @@ export function doorkeeper(
 		}
 		const beat = age % 4.3
 		wear(pot, mood, k, { y, blink: bump((beat - 4) / 0.22) })
+		for (const { side, hinge } of pot.arms) hinge.rotation.z += side * 0.55 * wave
 		yaw += wrap(want - yaw) * (1 - Math.exp(-dt * 7))
 		pot.root.rotation.set(0, yaw, rock)
 		pot.root.position.set(
@@ -522,6 +570,14 @@ export function doorkeeper(
 		shake(devices, door) {
 			if (devices && dip > devices.doors[door]) devices.doors[door] = dip
 		},
-		state: () => ({ solved, act, fails, asking, helped, swallowed: !!swallowed }),
+		state: () => ({
+			solved,
+			act,
+			y: pot.root.position.y,
+			fails,
+			asking,
+			helped,
+			swallowed: !!swallowed,
+		}),
 	})
 }
