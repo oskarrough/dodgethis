@@ -79,6 +79,7 @@ export function createHud(
 	const el = document.createElement('div')
 	el.className = 'jars-hud'
 	el.innerHTML = `
+		<div class="jars-leaving"></div>
 		<div class="jars-cross"><i></i></div>
 		<svg aria-hidden="true" class="jars-impact" viewBox="-200 -180 400 360" fill="#26445f">
 			<defs><pattern id="jars-dots" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle r="1.7" cx="3" cy="3"/></pattern></defs>
@@ -137,6 +138,7 @@ export function createHud(
 		{ signal },
 	)
 	const cross = el.querySelector('.jars-cross')
+	const leaving = el.querySelector('.jars-leaving')
 	const card = el.querySelector('section.jars-inscription')
 	const completion = el.querySelector('.jars-inscription')
 	const tools = el.querySelector('.jars-tools')
@@ -305,6 +307,13 @@ export function createHud(
 			if (!onPlace) return
 			tally.textContent = `${won} of ${total} ${total === 1 ? 'challenge' : 'challenges'} won`
 		},
+		// You walked out of a fight: the mist you were nearing closes over and clears on the open World.
+		walkedOut() {
+			leaving.classList.add('walked-out')
+			leaving.addEventListener('animationend', () => leaving.classList.remove('walked-out'), {
+				once: true,
+			})
+		},
 		hide(hidden) {
 			el.hidden = hidden
 		},
@@ -320,7 +329,9 @@ export function createHud(
 			waiting,
 			canPause = false,
 			hideCross = false,
+			wayOut = 0,
 		}) {
+			set('wayOut', Math.round(wayOut * 50) / 50, (v) => (leaving.style.opacity = v))
 			set('completed', completed, (text) => {
 				completion.textContent = text ?? ''
 				completion.hidden = !text

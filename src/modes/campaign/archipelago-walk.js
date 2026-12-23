@@ -2112,6 +2112,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					// Back from a challenge, whatever played there gives way to the region's score at once.
 					regionMusic.sync(nearestIsland(archipelago, sim.player))
 					stopWalk = run.use(controlWalk)
+					if (retreat) {
+						hud.walkedOut()
+						sounds.walkedOut(start.at, sim.player)
+					}
 					presentWalk({ dt: 0 })
 				},
 			})

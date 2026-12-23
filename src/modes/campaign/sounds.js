@@ -375,6 +375,21 @@ export function createSounds() {
 				blip({ freq: 108, slideTo: 53, dur: 0.23, gain: 0.26 })
 			})
 		},
+		// You walked out of a fight: a breath let go, and the Heron has the last word behind you.
+		walkedOut({ x, y, z }, listener) {
+			const { pan } = heard({ x, y, z }, listener) ?? { pan: 0 }
+			onBus('world', () => {
+				sfx.whoosh(null, 0.5)
+				blip({ type: 'triangle', freq: 392, slideTo: 294, dur: 0.5, gain: 0.1 })
+				playSound('heron.squawk', {
+					spatial: { pan, gain: 1 },
+					delay: 0.45,
+					gain: 0.45,
+					rate: 0.92,
+					rateJitter: 0.04,
+				})
+			})
+		},
 		hop() {
 			blip({ freq: 590, slideTo: 290, dur: 0.12, gain: 0.18 })
 			playSample(SPIT, { gain: 0.78, rate: 1.5 })

@@ -598,11 +598,39 @@ export function buildArchipelago() {
 	const approaches = mirrorWorld(connected, collision, { x: 0, y: 0, z: 0 })
 	const exits = clayWorld()
 	const retreat = mirrorWorld(exits, approaches, { x: 0, y: 0, z: 0 })
+	const isExit = (x, y, z) => Number.isFinite(exits.geometry.floor(x, y, z))
+	// The first stones that end the fight, where the forecourt runs into each bridge. The steps beyond
+	// the kerb touch no paving, so nothing warns of them.
+	let thresholds = null
+	function findThresholds() {
+		const found = []
+		const pace = 0.25
+		for (let x = -16; x <= 16; x += pace)
+			for (let z = 30; z <= 52; z += pace)
+				if (
+					isExit(x, 0.35, z) &&
+					[-pace, pace].some(
+						(dx) =>
+							!isExit(x + dx, 0.35, z) &&
+							Number.isFinite(connected.geometry.floor(x + dx, 0.35, z)),
+					)
+				)
+					found.push({ x, z })
+		return found
+	}
+	// How near your feet are to walking out of the fight: 0 from three metres in, 1 on the way out.
+	function wayOut({ x, y, z }) {
+		if (y > 2) return 0 // up in the tower, above both bridges
+		thresholds ??= findThresholds() // the bridges are laid after the tower
+		const nearest = Math.min(...thresholds.map((t) => Math.hypot(t.x - x, t.z - z)))
+		return Math.max(0, 1 - (nearest / 3) ** 1.6)
+	}
 	const heltborg = {
 		...tower,
 		...connected.geometry,
 		forms: tower.forms,
-		leftIsland: ({ x, y, z }) => Number.isFinite(exits.geometry.floor(x, y + 1e-5, z)),
+		leftIsland: ({ x, y, z }) => isExit(x, y + 1e-5, z),
+		wayOut,
 	}
 	islands.push({
 		name: 'heltborg',

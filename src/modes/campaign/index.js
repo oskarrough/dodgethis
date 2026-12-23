@@ -1233,6 +1233,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					canPause: active && !locked(),
 					waiting: !active,
 					hideCross: !camera.lockedPov,
+					wayOut:
+						phase === 'play' && !inspecting && !flying && island?.heltborg
+							? island.heltborg.wayOut(sim.player)
+							: 0,
 				})
 			})
 			run.camera.frame(() => camera)
