@@ -730,7 +730,6 @@ export function createSimulation(
 		ball.vx = vx * axis.x - vz * axis.z
 		ball.vz = vz * axis.x + vx * axis.z
 		Object.assign(ball, end)
-		ball.bells?.clear()
 	}
 
 	function throwHeld(bob) {
@@ -763,6 +762,7 @@ export function createSimulation(
 			vz: toss ? f.z * T.ballGravity : (target.z - hand.z) / time,
 			bounced: false,
 			rest: 0,
+			rung: null,
 		})
 		if (passage) carryBall(ball, passage)
 		if (range) {
@@ -1415,19 +1415,13 @@ export function createSimulation(
 		ball.gone = true
 	}
 
-	// A blow counts once. The ball must come clear of the bell before it can strike it again.
+	// One throw rings a bell once, however often the ball drops back on it: a second blow would shut the
+	// door the first one opened. Throwing the ball again clears `rung`.
 	function touchBell(ball, index) {
-		const touching = (ball.bells ??= new Set())
-		if (touching.has(index)) return
-		touching.add(index)
+		const rung = (ball.rung ??= new Set())
+		if (rung.has(index)) return
+		rung.add(index)
 		devices.strike(index, sim.t, fact)
-	}
-	function clearBellContacts(ball) {
-		for (const index of ball.bells) {
-			const bell = devices.bells[index]
-			const gap = Math.hypot(ball.x - bell.x, ball.y - bell.y, ball.z - bell.z)
-			if (gap > bellSize.r + T.ballRadius + 0.03) ball.bells.delete(index)
-		}
 	}
 
 	function bounceShot(ball, hit) {
@@ -1743,7 +1737,6 @@ export function createSimulation(
 		const bodies = [...weights]
 		for (const ball of balls) {
 			if (ball.gone || ball.owner === 'held') continue
-			if (ball.bells?.size) clearBellContacts(ball)
 			bodies.push({ ...ball, r: T.ballRadius })
 		}
 		devices.step(dt, weights, bodies, fact)
@@ -1841,7 +1834,7 @@ export function createSimulation(
 	}
 	const copyBall = (b) => ({
 		...b,
-		bells: b.bells && new Set(b.bells),
+		rung: b.rung && new Set(b.rung),
 		sight: b.sight ? { eye: { ...b.sight.eye }, f: { ...b.sight.f }, at: b.sight.at } : undefined,
 	})
 
