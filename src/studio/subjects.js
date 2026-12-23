@@ -11,7 +11,9 @@ import { jarPose, pufferPose } from '../modes/campaign/sim.js'
 import { jarFigure } from '../modes/campaign/creatures/jar-figure.js'
 import { CLAP, POP, TOSS } from '../modes/campaign/creatures/botijo-acting.js'
 import { jarActs } from '../modes/campaign/creatures/jar-acting.js'
+import { pufferBreath } from '../modes/campaign/creatures/puffer-breath.js'
 import { pufferFigure } from '../modes/campaign/creatures/puffer-figure.js'
+import { drawBreath } from '../modes/campaign/creatures/resting-puffer.js'
 import { snapperPose } from '../modes/campaign/creatures/snapper.js'
 import { snapperFigure } from '../modes/campaign/creatures/snapper-figure.js'
 import { createHeron, heronPose } from '../modes/campaign/creatures/heron.js'
@@ -268,6 +270,57 @@ function puffer() {
 					}
 					const windup = windupAt(t, spitAt)
 					figure.draw(t, windup, pufferPose(windup), false, 0)
+				},
+				dispose: () => figure.dispose(),
+			}
+		},
+	}
+}
+
+// The Puffer who rests in the World, holding his breath at you from in front. Each clip is cut from his
+// real behaviour, kept frame by frame so that the scrubber can go anywhere in it. `from` is the mode it
+// opens on, `aside` the seconds of it in which you look away, and `go` which of his flights it shows.
+const breathClips = [
+	{ id: 'swell', name: 'Swell', from: 'notice', end: 5.6 },
+	{ id: 'let-go', name: 'Let go', from: 'hold', end: 6, aside: [2.4, 4] },
+	{ id: 'flight', name: 'Flight', from: 'brink', end: 3.6 },
+	{ id: 'flight-2', name: 'Another flight', from: 'brink', end: 3.6, go: 2 },
+	{ id: 'flight-3', name: 'And another', from: 'brink', end: 3.6, go: 3 },
+	{ id: 'return', name: 'Return', from: 'bump', end: 4 },
+]
+
+function playBreath({ from, end, aside = [0, 0], go = 1 }) {
+	const breath = pufferBreath(7)
+	let t = null
+	const you = { x: 0, z: 3.4, yaw: 0, watching: () => !(t >= aside[0] && t < aside[1]) }
+	const yard = { clear: () => true, floor: () => true }
+	const frames = []
+	while (frames.length <= end * 60) {
+		breath.step(1 / 60, you, yard)
+		if (t !== null) t += 1 / 60
+		else if (breath.mode === from && breath.tries >= (from === 'notice' ? 0 : go)) t = 0
+		if (t !== null) frames.push(breath.pose)
+	}
+	return (at) => frames[Math.min(frames.length - 1, Math.max(0, Math.floor(at * 60)))]
+}
+
+function restingPuffer() {
+	return {
+		id: 'puffer-breath',
+		name: 'Puffer holding his breath',
+		group: 'campaign',
+		actions: breathClips.map(({ id, name, end }) => clip(id, name, end)),
+		build(holder) {
+			const figure = pufferFigure(0, null)
+			figure.root.rotation.order = 'YXZ'
+			holder.add(figure.root)
+			const played = {}
+			const home = { x: 0, y: 0, z: 0 }
+			return {
+				draw(t, action) {
+					played[action] ??= playBreath(breathClips.find(({ id }) => id === action))
+					const pose = played[action](t)
+					drawBreath(figure, { ...pose, yaw: pose.yaw ?? 0 }, home)
 				},
 				dispose: () => figure.dispose(),
 			}
@@ -700,6 +753,7 @@ export const subjects = [
 	jar('tinaja'),
 	jar('botijo'),
 	puffer(),
+	restingPuffer(),
 	snapper(),
 	heron(),
 	copycat(),

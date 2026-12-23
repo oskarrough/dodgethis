@@ -30,6 +30,7 @@ import { homecomings } from './creatures/homecoming.js'
 import { mirrorTwins } from './creatures/mirror-twins.js'
 import { chairFigure } from './creatures/chair.js'
 import { copycatOn } from './creatures/copycat.js'
+import { restingPuffers } from './creatures/resting-puffer.js'
 import { chairSpots } from './courts/chair-terrace.js'
 import { statueRoom } from './courts/statue-room.js'
 import { sluiceCage } from './courts/upper-courts.js'
@@ -773,6 +774,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		statue.reset()
 		chair.reset()
 		copycat.reset()
+		puffers.reset()
 		ferry.reset(spawn)
 		sim = makeSim()
 		settle(spawn)
@@ -1362,6 +1364,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		rosca(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		twins(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null, sim.balls)
 		copycat(active && !flying && !closeEditor ? dt : 0, sim, active ? camera : null)
+		if (!closeEditor) puffers(active && !flying ? dt : 0, sim, camera, challenging?.start)
 		chair(
 			active && !flying && !closeEditor ? dt : 0,
 			sim.player,
@@ -1733,6 +1736,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 	}
 
+	const puffers = restingPuffers(starts, architecture, lineClear)
 	const homecoming = homecomings(walk, starts, cleared, run.signal, {
 		pool: view.basin,
 		kiln: crackedKiln,

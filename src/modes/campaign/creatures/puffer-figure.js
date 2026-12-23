@@ -5,6 +5,7 @@ import T from '../tune.js'
 
 const turn = Math.PI * 2
 const sides = [-1, 1]
+const { max } = Math
 
 // A polka-dot cap. Keep the centre clear below the forehead; a few fat
 // freckles and a crown of blunt prickles are all you see over a low wall.
@@ -59,7 +60,13 @@ function cap() {
 // lid cuts right across the pupil, until the instant the ball comes out.
 function stare() {
 	return new THREE.ShaderMaterial({
-		uniforms: { surprise: { value: 0 }, blink: { value: 0 }, daze: { value: 0 } },
+		uniforms: {
+			surprise: { value: 0 },
+			blink: { value: 0 },
+			daze: { value: 0 },
+			look: { value: new THREE.Vector2() },
+			cross: { value: 0 },
+		},
 		transparent: true,
 		depthWrite: false,
 		polygonOffset: true,
@@ -73,7 +80,8 @@ function stare() {
 				gl_Position = projectionMatrix * mvPosition;
 			}`,
 		fragmentShader: /* glsl */ `
-			uniform float surprise, blink, daze;
+			uniform float surprise, blink, daze, cross;
+			uniform vec2 look;
 			varying vec3 eye;
 			void main() {
 				vec2 p = eye.xy;
@@ -82,7 +90,7 @@ function stare() {
 				float woozy = daze * (1.-surprise);
 				float lid = .023 - .105*p.x + .065*eye.z + surprise - blink*.78 + woozy*(.15+.42*eye.z);
 				float edge = max(length(p)-.88, p.y-lid);
-				vec2 q = p - vec2(-.155, -.135 + .08*surprise + .22*eye.z*woozy);
+				vec2 q = p - vec2(-.155 - .2*cross + look.x*eye.z, -.135 + .08*surprise + .22*eye.z*woozy + look.y);
 				float iris = length(q) - (.39 - .23*surprise - .08*woozy);
 				vec3 white = mix(vec3(.78,.70,.54),vec3(1.,.98,.88),smoothstep(.06,.27,lid-p.y));
 				vec3 color = mix(ink,white,smoothstep(-aa,aa,iris));
@@ -198,9 +206,17 @@ export function pufferFigure(index, shot) {
 				.translate(side * 0.425, 0.46, 0.78),
 		),
 	)
-	add(sockets, gold)
 	const eyes = stare()
-	add(sockets, eyes).layers.set(FORWARD_LAYER)
+	const goggles = [add(sockets, gold), add(sockets, eyes)]
+	goggles[1].layers.set(FORWARD_LAYER)
+	// Only a resting Puffer who is holding his breath has these.
+	const cheeks = sides.map((side) => {
+		const cheek = add(new THREE.SphereGeometry(1, 18, 12), makeStyleMaterial('portalChaos'))
+		cheek.position.set(side * 0.5, 0.0, 0.76)
+		cheek.rotation.y = side * 0.58
+		cheek.visible = false
+		return cheek
+	})
 	// A small ink mouth on the face, in metres, so it stays the same size as the
 	// fish swells. Only for the spit do amber lips push out to the sim's target.
 	const mouth = new THREE.Group()
@@ -258,7 +274,7 @@ export function pufferFigure(index, shot) {
 	const ease = THREE.MathUtils.smoothstep
 	const mix = THREE.MathUtils.lerp
 	// One pose from world time and the windup channel alone, so replays match.
-	function pout(t, windup, y0, lipZ, radius, scuffed, flight) {
+	function pout(t, windup, y0, lipZ, radius, scuffed, flight, face) {
 		let w = 0.074,
 			bend = 0.021 + 0.005 * Math.sin(t * 2.3 + offset * 1.3),
 			tilt = lean * (0.16 + 0.07 * Math.sin(t * 1.7 + offset)),
@@ -312,6 +328,18 @@ export function pufferFigure(index, shot) {
 			tall = 1.35
 			pucker = 0.35
 		}
+		if (face) {
+			const { press = 0, smug = 0, shake = 0, purse = 0, hole = r } = face
+			w = mix(w, 0.05 + 0.06 * shake, press)
+			bend = mix(mix(bend, 0.036, press), -0.03, smug)
+			squig = 0.011 * shake
+			if (face.open > 0.01) {
+				r = hole
+				open = Math.min(1, face.open)
+				tall = 1.2
+			} else if (press > 0) open = 0
+			pucker = max(pucker * (1 - press), purse)
+		}
 		// Rest just under the eyes, on the skin and square to it. Pursing lifts the
 		// lips to the sim's mouth, so the ball leaves exactly where they meet.
 		const y = y0 - 0.07 * (1 - pucker)
@@ -348,36 +376,51 @@ export function pufferFigure(index, shot) {
 	}
 	return {
 		root,
-		draw(t, windup, { radius, center, lipY, lipZ, puff }, scuffed, flight) {
+		// `face` is what a resting Puffer does with his (puffer-breath.js). The fight never passes one.
+		draw(t, windup, { radius, center, lipY, lipZ, puff }, scuffed, flight, face = null) {
 			root.visible = flight < 0.6
 			if (!root.visible) return
 			// Pinch the eyes shut, then fling them open a beat behind the ball.
 			const age = Math.max(0, -windup)
 			const squeeze = windup > 0 ? 1 - ease(windup, 0.09, 0.2) : 0
 			const shock = windup === 0 ? 0 : ease(-windup, -0.085, 0.045) * (1 - ease(age, 0.2, 0.34))
-			const surprise = flight ? 1 : shock
+			const surprise = flight ? 1 : max(shock, face?.wide ?? 0)
 			const blink = ease(Math.sin(2.7 * t + offset), 0.989, 1)
 			eyes.uniforms.surprise.value = surprise
-			eyes.uniforms.daze.value = Number(scuffed)
+			eyes.uniforms.daze.value = face?.daze ?? Number(scuffed)
+			eyes.uniforms.look.value.set(face?.lookX ?? 0, face?.lookY ?? 0)
+			eyes.uniforms.cross.value = face?.cross ?? 0
+			const big = 0.3 * (face?.big ?? 0)
+			for (const eye of goggles) {
+				eye.scale.setScalar(1 + big)
+				eye.position.set(0, -0.4 * big, -0.62 * big)
+			}
+			cheeks.forEach((cheek, i) => {
+				const full = face?.cheeks?.[i] ?? 0
+				cheek.visible = full > 0.02
+				if (cheek.visible) cheek.scale.set(0.31, 0.25, 0.19).multiplyScalar(0.55 + 0.45 * full)
+			})
 			eyes.uniforms.blink.value =
-				(1 - surprise) * Math.max(blink, squeeze * (1 - ease(-windup, -0.09, -0.025)))
+				(1 - surprise) *
+				max(blink, squeeze * (1 - ease(-windup, -0.09, -0.025)), 1.5 * (face?.shut ?? 0))
 			// The face pulls back from the lips, then settles before deflation.
 			const recoil = flight ? 0 : ease(age, 0, 0.055) * (1 - ease(age, 0.055, 0.21))
 			body.scale.set(radius * (1 + 0.045 * recoil), radius, radius * (1 - 0.08 * recoil))
 			scuff.visible = !!scuffed
 			const sway = Math.sin(t * 4.5 + offset)
 			body.rotation.z = 0.065 * sway + (scuffed ? 0.15 + 0.07 * Math.sin(t * 13) : 0)
-			pout(t, windup, lipY - center, lipZ, body.scale.z, scuffed, flight)
+			pout(t, windup, lipY - center, lipZ, body.scale.z, scuffed, flight, face)
 			// Ramp up to a frantic paddle, then stop dead in mid-stroke at the spit.
 			const inhale = windup > 0 ? 1 - windup / T.windup : 0
+			const held = max(shock, face?.brace ?? 0)
 			const beat = t * 31 + offset + turn * 2 * inhale ** 2
 			for (let i = 0; i < 2; i++) {
 				const stroke = beat + 0.45 * i
-				const sweep = (1 - shock) * Math.cos(stroke)
+				const sweep = (1 - held) * Math.cos(stroke)
 				fins[i].rotation.set(
 					0.38 * sweep,
 					-0.35 * sides[i] * sweep,
-					sides[i] * ((0.6 + 0.38 * puff) * Math.sin(stroke) * (1 - shock) + 0.68 * shock - 0.14),
+					sides[i] * ((0.6 + 0.38 * puff) * Math.sin(stroke) * (1 - held) + 0.68 * held - 0.14),
 				)
 			}
 			tail.rotation.set(
