@@ -871,6 +871,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let eager = null
 	const TAKEN = 0.9 // seconds from the ball to the fight: she starts, faces you and nods
 	const MOUTHFUL = 0.4 // seconds for your ball to hop off her belly into her mouth
+	// A new game starts with the dot just above her rim, so a throw that skims it counts: she hops up,
+	// knocks the ball straight up over her mouth and swallows it, slowly enough to watch.
+	const SKIM = { over: 0.35, wide: 0.55, up: 0.9, fall: 0.75, taken: 1.5, hop: 0.3 }
 	const EAGER_HOP = 0.42
 	const EAGER = 6 * EAGER_HOP
 	// An empty hand's beckon calls the ball home at the same curl.
@@ -1503,10 +1506,33 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const reach = bodies[0].r + T.ballRadius
 		const distance = Math.hypot(dx, dz)
 		const height = ball.y - ground
-		if (distance > reach || height < 0 || height > bodies[0].top + T.ballRadius) return
-		flung = null
+		if (distance > reach || height < 0) return
 		// With the guácharo about, the ball was meant for it. She can still be beckoned.
 		const meant = !flyer.out()
+		const over = height - bodies[0].top - T.ballRadius
+		if (over > 0) {
+			const pace = Math.hypot(ball.vx, ball.vz) || 1
+			const wide = Math.abs(dx * ball.vz - dz * ball.vx) / pace
+			// Not until it is over her mouth, or it would turn back in thin air.
+			const past = dx * ball.vx + dz * ball.vz >= 0
+			if (!meant || over > SKIM.over || wide > SKIM.wide || !past) return
+			flung = null
+			const from = { x: ball.x, y: ball.y, z: ball.z }
+			Object.assign(ball, { vx: 0, vy: 0, vz: 0, bounced: true, turnedAt: sim.t })
+			challenging = {
+				start,
+				age: 0,
+				nod: 0,
+				offered: null,
+				struck: true,
+				skimmed: true,
+				ball,
+				from,
+			}
+			calling = eager = null
+			return
+		}
+		flung = null
 		// She is only a figure here, so the ball is turned back by hand, off the side it came from.
 		const speed = Math.hypot(ball.vx, ball.vz) || 1
 		const from = {
@@ -1529,17 +1555,19 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		calling = eager = null
 	}
 
-	// Your ball hops off her belly into her mouth, and she keeps it there until the fight opens.
-	function keepBall({ start, age, ball, from }) {
+	// Your ball hops off her belly into her mouth, or drops in from above, and she keeps it there
+	// until the fight opens.
+	function keepBall({ start, age, ball, from, skimmed }) {
 		if (!sim.balls.includes(ball) || ball.gone) return
 		const { position } = start.figure.root
-		const u = Math.min(1, age / MOUTHFUL)
+		const u = Math.min(1, age / (skimmed ? SKIM.fall : MOUTHFUL))
+		const up = skimmed ? SKIM.up : 0.7
 		Object.assign(ball, {
 			x: from.x + (position.x - from.x) * u,
 			y:
 				from.y +
 				(position.y + start.figure.mouth * start.scale - from.y) * u +
-				4 * 0.7 * u * (1 - u),
+				4 * up * u * (1 - u),
 			z: from.z + (position.z - from.z) * u,
 			vx: 0,
 			vy: 0,
@@ -2009,6 +2037,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			let hop = hopAge > 0 && hopAge < 0.42 ? Math.sin((Math.PI * hopAge) / 0.42) : 0
 			if (waiting && eager.age < EAGER)
 				hop = 0.6 * Math.abs(Math.sin((Math.PI * eager.age) / EAGER_HOP))
+			// Up to knock the ball off its line, down again to be under it.
+			if (answering && challenging.skimmed && challenging.age < SKIM.hop)
+				hop = 0.8 * Math.sin((Math.PI * challenging.age) / SKIM.hop)
 			// A Snapper has feet of its own. The rest go by hops, a stride and a half apiece.
 			// Over a low wall they rise once and come down beyond it.
 			let aloft = 0
@@ -2234,7 +2265,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			}
 			if (c.room && active && !flying) stepRoom(c.room, dt)
 			const ready = !c.room || (c.room.k >= 1 && inRing(c.room, c.start))
-			if (c.struck && ready && c.age >= TAKEN) answerThrow(c)
+			if (c.struck && ready && c.age >= (c.skimmed ? SKIM.taken : TAKEN)) answerThrow(c)
 			if (
 				!c.posting &&
 				!c.struck &&
