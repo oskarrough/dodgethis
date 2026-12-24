@@ -1057,14 +1057,14 @@ function copycatBridge() {
 // Rosca as you see it while you walk round it: the camera is the walker, so it is the feet that turn. `from`
 // is how long you have walked when the clip opens, and `back` when you turn round and unwind it.
 const windings = [
-	{ id: 'wind', name: 'Wind it up', from: 0, end: 10.5 },
-	{ id: 'unwind', name: 'Let it unwind', from: 0, end: 5, back: 2.6 },
+	{ id: 'wind', name: 'Wind it up', from: 0, end: 8.5 },
+	{ id: 'unwind', name: 'Let it unwind', from: 0, end: 3.5, back: 1.25 },
 	{ id: 'struck', name: 'Struck on the head', from: 0, end: 3.4, hit: 0.6 },
-	{ id: 'wound', name: 'Wound', from: 3, end: 0.8 },
-	{ id: 'straining', name: 'Straining', from: 3.75, end: 0.8 },
-	{ id: 'popped', name: 'Popped', from: 4.55, end: 1.5 },
-	{ id: 'offended', name: 'Offended', from: 6.1, end: 2.6 },
-	{ id: 'night', name: 'Delighted, by night', from: 4.55, end: 20, dark: true },
+	{ id: 'wound', name: 'Wound', from: 1.4, end: 0.45 },
+	{ id: 'straining', name: 'Straining', from: 1.8, end: 0.8 },
+	{ id: 'popped', name: 'Popped', from: 2.6, end: 1.5 },
+	{ id: 'offended', name: 'Offended', from: 4.15, end: 2.6 },
+	{ id: 'night', name: 'Delighted, by night', from: 2.6, end: 20, dark: true },
 ]
 
 function rosca() {

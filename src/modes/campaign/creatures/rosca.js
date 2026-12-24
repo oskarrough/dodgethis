@@ -11,8 +11,8 @@ import { bump, clamp, ease, wrap } from './motion.js'
 // rosca is a screw's thread, and to go past it is to be overwound. Its feet never move. Its lid is
 // its head, and the head must look at you, so walk round it and it winds: the two pale stripes down its
 // belly turn to a corkscrew, the rings sink and bulge, the ratchet climbs, its face reddens and it
-// starts to shake. Walk back the other way and it unwinds, tick by tick, and is grateful. A turn and a
-// half is all the thread it has. Past that the lid goes up spinning and lets in the daylight on the
+// starts to shake. Walk back the other way and it unwinds, tick by tick, and is grateful. Three
+// quarters of the way round is all the thread it has. Past that the lid goes up spinning and lets in the daylight on the
 // mochuelo asleep inside, who comes out to see who it was, tells you, and pulls the lid shut again. Then
 // Rosca sits there dizzy a moment before it looks for you. Leave it alone and it lets itself down slowly.
 //
@@ -31,7 +31,11 @@ const LEVEL = 9
 const AT = { x: 57.5, z: 53 } // world: the middle of the bay past the pier, clear of the jar's floor
 const REST = -1.88 // the way its feet point: at the opening you come in by
 const NEAR = 5 // it watches you this close
-const LIMIT = 1.5 * Math.PI * 2 // all the thread it has
+const WRUNG = 1.5 * Math.PI * 2 // all the thread its belly has
+// The belly turns twice as far as the head. Walk sideways round it and you drift outwards, and in this bay
+// you meet the pier within a lap, so three quarters of one has to be enough.
+const GEAR = 2
+const LIMIT = WRUNG / GEAR // as far as the head goes
 const DETENT = Math.PI / 6 // a tick every twelfth of a turn
 const RINGS = [0.2, 0.235, 0.245, 0.225, 0.185] // the belly, foot to shoulder
 const RING = 0.105 // the height of each
@@ -459,7 +463,7 @@ export function roscaFigure(scene, archipelago, signal) {
 		const crossed = Math.floor(after / DETENT) - Math.floor(before / DETENT)
 		if (!crossed || t - lastTick < 0.03) return
 		lastTick = t
-		const k = Math.abs(after) / LIMIT
+		const k = Math.abs(twist * GEAR + spin) / WRUNG
 		const tighter = Math.abs(after) > Math.abs(before)
 		if (tighter) {
 			sound('tick', 0.5 + 0.35 * k, 0.9 + 1.5 * k, 0)
@@ -480,7 +484,7 @@ export function roscaFigure(scene, archipelago, signal) {
 		const far = y > floorY + bodyTop - 0.06 ? Math.PI * 2 : (Math.PI * 2) / 3
 		// The way it is wound already, unless there isn't the thread for it.
 		const way = twist < 0 ? -1 : 1
-		const to = Math.abs(twist) + far < LIMIT ? way * far : -way * far
+		const to = Math.abs(twist) * GEAR + far < WRUNG ? way * far : -way * far
 		blow = { age: 0, from: spin, to }
 		sound('clink', 0.8, 1.1)
 		sound('creak', 0.6, 1.2)
@@ -669,7 +673,7 @@ export function roscaFigure(scene, archipelago, signal) {
 	// How it takes all this. `open` is the eyes, `pupil` their size, `x` and `y` where they look, `lift` and
 	// `slope` the brows (slope up in the middle for worry, down for effort), `odd` one of each.
 	function expression() {
-		const k = Math.min(1, Math.abs(twist + spin) / LIMIT)
+		const k = Math.min(1, Math.abs(twist * GEAR + spin) / WRUNG)
 		if (blow) {
 			const swim = blow.age * 9
 			const dizzy = ease((blow.age - THINKS) / 0.2) * (1 - ease((blow.age - STEADY + 0.4) / 0.4))
@@ -821,9 +825,10 @@ export function roscaFigure(scene, archipelago, signal) {
 
 	function pose() {
 		const turned = twist + spin
-		const k = Math.min(1, Math.abs(turned) / LIMIT)
+		const wrung = twist * GEAR + spin
+		const k = Math.min(1, Math.abs(wrung) / WRUNG)
 		// What the belly shows: its own twist, and how hard it is pressed (below zero, stretched).
-		let belly = turned
+		let belly = wrung
 		let press = k
 		let shiver = ease((k - 0.35) / 0.65) * 0.02
 		let lift = 0
@@ -856,7 +861,7 @@ export function roscaFigure(scene, archipelago, signal) {
 		} else if (mode === 'popped') {
 			// The belly springs free at once and rings like a struck spring; the lid is in the air.
 			const u = Math.min(1, age / LANDS)
-			belly = sprung * Math.exp(-7 * age) * Math.cos(20 * age)
+			belly = sprung * GEAR * Math.exp(-7 * age) * Math.cos(20 * age)
 			press = Math.exp(-4.5 * age) * (1.3 * Math.exp(-30 * age) - 0.75 * Math.sin(17 * age))
 			if (age > LANDS) press += 0.2 * Math.exp(-9 * (age - LANDS)) * Math.cos(30 * (age - LANDS))
 			shiver = 0
@@ -870,14 +875,14 @@ export function roscaFigure(scene, archipelago, signal) {
 				ajar -=
 					0.3 * Math.exp(-7 * (age - LANDS)) * Math.abs(Math.sin(14 * (age - LANDS))) * (1 - shut)
 		} else if (mode === 'dizzy') {
-			belly = propped * ease(age / 0.8)
+			belly = propped * GEAR * ease(age / 0.8)
 			press = 0.45 * Math.exp(-8 * age) * Math.cos(30 * age)
 			shiver = 0
 			rock =
 				Math.sin(age * 38) * 0.3 * Math.exp(-5 * age) + Math.sin(age * 5) * 0.14 * (1 - age / DIZZY)
 			tilt = 0.1
 		} else if (mode === 'shaking') {
-			belly = propped
+			belly = propped * GEAR
 			press = shiver = 0
 		}
 
