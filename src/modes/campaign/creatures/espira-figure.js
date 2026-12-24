@@ -4,6 +4,7 @@ import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass
 import { SQUARE, along, head, headAt, length, lipAt, scutes, tower } from '../courts/espira-coil.js'
 import { balcony } from '../courts/nido-door.js'
 import { lamp } from '../courts/night.js'
+import { TICKLE, ticklish } from './espira-tickle.js'
 import { SKY_GLSL, STEP, TRAIL, bearing, sky, skyAt } from '../courts/espira-sky.js'
 
 // Espira herself: violet, banded with red, edged with red, with yellow-green spots and three pairs of
@@ -47,11 +48,15 @@ const breathing = /* glsl */ `
 	attribute vec3 push; // which way the skin goes when she fills, and how far
 	attribute float along;
 	uniform vec4 breath; // seconds, metres, metres to the head, how far she flicks her tail
+	uniform vec4 laugh; // the hump's place along her and its height, then how hard she shakes, and when
 	vec3 breathe(vec3 p) {
 		float wave = .5 + .5 * sin(breath.x + (along - breath.z) * .055);
 		p += push * breath.y * wave;
 		float tail = 1. - smoothstep(0., 2.4, along);
 		p.y += breath.w * tail * tail;
+		float hump = (along - laugh.x) / 2.1;
+		p.y += laugh.y * exp(-hump * hump);
+		p += push * laugh.z * sin(along * 1.7 - laugh.w * 21.);
 		return p;
 	}`
 
@@ -87,7 +92,7 @@ const creeping = /* glsl */ `
 
 function inkSkin(role, uniforms, winged = false) {
 	const material = makeStyleMaterial(role)
-	for (const name of ['breath', 'track', 'way', 'beat'])
+	for (const name of ['breath', 'laugh', 'track', 'way', 'beat'])
 		if (uniforms[name]) material.uniforms[name] = uniforms[name]
 	if (winged) material.defines = { ...material.defines, WINGED: 1 }
 	const creeps = !!uniforms.track
@@ -568,12 +573,14 @@ export function espiraFigure(sun) {
 		way: { value: new THREE.Vector2(0, 1e6) },
 		beat: { value: 0 },
 		breath: { value: new THREE.Vector4(0, 0, length, 0) },
+		laugh: { value: new THREE.Vector4() },
 		sun: { value: sun },
 		drum: { value: new THREE.Vector4(tower.x, tower.z, tower.drum, tower.roof) },
 	}
 	const headUniforms = {
 		lantern,
 		breath: { value: new THREE.Vector4(0, 0, 0, 0) },
+		laugh: { value: new THREE.Vector4() },
 		sun: { value: new THREE.Vector3() },
 		drum: { value: new THREE.Vector4(1e4, 1e4, 1, 0) },
 	}
@@ -601,6 +608,14 @@ export function espiraFigure(sun) {
 	const shadow = courtShadow(trunk, sun)
 	owned.push(shadow.mesh.geometry, shadow.mesh.material, shadow.map)
 	root.add(shadow.mesh)
+
+	// Her ticklish spot, a soft gold cushion on one stair (espira-tickle.js).
+	const spot = new THREE.Mesh(
+		own(new THREE.SphereGeometry(1, 28, 10, 0, PI * 2, 0, PI / 2)),
+		own(makeStyleMaterial('ammo')),
+	)
+	spot.position.set(ticklish.x, ticklish.y, ticklish.z)
+	root.add(spot)
 
 	const skullGroup = new THREE.Group()
 	skullGroup.position.set(head.x, head.y, head.z)
@@ -809,7 +824,16 @@ export function espiraFigure(sun) {
 			crept,
 			home,
 			left,
+			tickle,
 		}) {
+			const { crest, squash, eager } = tickle
+			uniforms.laugh.value.set(crest.s, crest.high, crest.high ? 0.17 : 0.1 * squash, t)
+			spot.visible = !crept
+			const quiver = eager * (1 - squash) * max(0, sin(t * 2.6)) * sin(t * 26)
+			const wide = TICKLE.size * (1 + 0.16 * squash + 0.05 * quiver)
+			spot.scale.set(wide, 0.17 * (1 - 0.7 * squash) + 0.035 * quiver, wide)
+			const hump = (ticklish.s - crest.s) / 2.1
+			spot.position.y = ticklish.y + crest.high * Math.exp(-hump * hump)
 			uniforms.breath.value.set(breath, 0.16, length, flick)
 			uniforms.way.value.set(crept, min(home, 1e6))
 			uniforms.beat.value = t * 1.9

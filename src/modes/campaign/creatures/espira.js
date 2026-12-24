@@ -7,6 +7,7 @@ import { crownPost } from '../courts/espira-tower.js'
 import { byBalcony } from '../courts/nido-door.js'
 import { night } from '../courts/night.js'
 import { espiraFigure } from './espira-figure.js'
+import { espiraTickle } from './espira-tickle.js'
 import { yourBall } from './your-throw.js'
 
 // Espira is older than the tower she sleeps round, and her back is its stair (courts/espira-tower.js).
@@ -15,6 +16,8 @@ import { yourBall } from './your-throw.js'
 // instead. By her head on the roof her crown hangs on a post. Knock it off with the ball and it lands
 // on her nape, where the roof can see it: her head swings round towards you, both eyes open, the smile
 // widens and her breath glows. Knock it again and it flies home.
+//
+// One stair halfway up is ticklish, and her laugh carries you on up her back (espira-tickle.js).
 //
 // At nightfall she creeps up her own coils and off the roof to swim round the World (the way is
 // courts/espira-sky.js), lap upon lap until the night wanes, then comes home over the Yard and winds
@@ -219,7 +222,9 @@ export function espiraAsleep(scene, sun, signal, solids = [], stonework = []) {
 		close = false
 	let exhaled = 0
 	let eyeSide = 0
+	const tickle = espiraTickle()
 	let turn = 0,
+		pitch = 0, // how many times she has gone up in this laugh
 		toward = 0 // how far her head has turned, and how far she means to
 
 	// Where along her a point touches her skin, or -1.
@@ -300,6 +305,31 @@ export function espiraAsleep(scene, sun, signal, solids = [], stonework = []) {
 		crept = pace = roused = 0
 		home = Infinity
 		lay(player)
+	}
+
+	// Her voice is low and warm; a laugh goes up a little with every bounce.
+	function giggle(dt, player, camera, balls) {
+		tickle.step(dt, player, balls, !crept && !stray)
+		if (!tickle.event) return
+		if (tickle.event === 'laugh') {
+			// Awake and smiling for as long as it lasts, with her head where it lies.
+			proudUntil = Math.max(proudUntil, t + 3.2)
+			toward = 0
+			flickAt = t
+			pitch = 0
+		}
+		if (!camera || !player) return
+		const at = spatial(player, camera, tickle.event === 'chuckle' ? 0.16 : 0.3)
+		const base = 196 * 1.19 ** (tickle.event === 'chuckle' ? 0 : pitch++)
+		for (const i of tickle.event === 'chuckle' ? [0, 1] : [0, 1, 2])
+			blip({
+				freq: base * (1 + 0.09 * i),
+				slideTo: base * 0.8,
+				dur: 0.13,
+				delay: 0.12 * i,
+				type: 'triangle',
+				spatial: at,
+			})
 	}
 
 	const air = () => (stray ? 1 : smoothstep(Math.min(crept, left()), 0, 16))
@@ -424,6 +454,7 @@ export function espiraAsleep(scene, sun, signal, solids = [], stonework = []) {
 			crept: stray ? STRAY : crept,
 			home: stray ? Infinity : home,
 			left: left(),
+			tickle,
 		})
 	}
 
@@ -433,7 +464,9 @@ export function espiraAsleep(scene, sun, signal, solids = [], stonework = []) {
 		const d = Math.min(dt, 1 / 20)
 		t += d
 		step(d, player, camera, balls, swoop)
+		giggle(d, player, camera, balls)
 		draw()
+		return tickle.turn
 	}
 	update.state = () => ({
 		lids: [...lids],
@@ -445,6 +478,8 @@ export function espiraAsleep(scene, sun, signal, solids = [], stonework = []) {
 		missing,
 		stage: stray ? hunt.stage : null,
 		face,
+		laughs: tickle.laughs,
+		riding: tickle.riding(),
 	})
 	// While the traveller was inside Nido she swam on round the World.
 	// Bring the very next bend up to the balcony, never interrupting a rescue.

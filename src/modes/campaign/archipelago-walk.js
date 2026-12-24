@@ -899,6 +899,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const BECKON_HOLD = 24
 	const BECKON_MET = 11 // metres: any nearer and a Puffer is about to hold his breath at you instead
 	const BECKON_SIGHT = Math.cos((32 * Math.PI) / 180)
+	// While a beaten jar points out the next one, nothing else may come up in front of you.
+	const showingTheWay = () => !!beckon && beckon.age < BECKON_HOLD
 	let yaw = spawn.yaw
 	let pitch = spawn.pitch
 	let walked = 0
@@ -2261,19 +2263,21 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				sim,
 				camera,
 				app.camera.view.aspect,
-				!!challenging || rightHeld || ferry.sailing || swoop.active,
+				!!challenging || rightHeld || ferry.sailing || swoop.active || showingTheWay(),
 			)
 		}
 		if (active) water(camera)
 		if (active && !flying && !closeEditor) toll(camera, dt, !!sim.deviceState().targets[bellTarget])
 		bell(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
-		espira(
-			active && !flying && !closeEditor ? dt : 0,
-			sim.player,
-			active ? camera : null,
-			sim.balls,
-			challenging ? null : swoop,
-		)
+		// Your view follows the bend of her back while her laugh carries you.
+		yaw +=
+			espira(
+				active && !flying && !closeEditor ? dt : 0,
+				sim.player,
+				active ? camera : null,
+				sim.balls,
+				challenging ? null : swoop,
+			) || 0
 		rosca(
 			active && !flying && !closeEditor ? dt : 0,
 			sim.player,
