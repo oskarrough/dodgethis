@@ -23,6 +23,7 @@ import { still, throwOf, yourBall } from './your-throw.js'
 const DARK = 0.8 // of night.value, before it stirs
 const DAWN = 0.45 // and below this it goes home
 const FIRST = 7 // seconds of dark before the first night's visit
+const AGAIN = 5 // and before it comes back, when something else sent it off
 const CHANCE = 0.25 // of a visit on any later night, somewhere in its first minutes
 const LATER = [20, 170]
 const FAR = 24 // metres off when its eyes open
@@ -48,6 +49,7 @@ export function nightFlyer(scene, signal, { met, meet, clear }) {
 	let age = 0 // seconds in this mode
 	let t = 0
 	let wait = null // seconds until it comes tonight, or null before the dark falls
+	let parted = false // a Challenge, the ferry or a fall broke off its visit
 	let sought = 0 // when it last looked for a better place
 	let patience = 0
 	let mercy = 0 // misses it will overlook
@@ -129,6 +131,7 @@ export function nightFlyer(scene, signal, { met, meet, clear }) {
 		patience = STAY[met ? 1 : 0]
 		mercy = met ? 0 : 1
 		streak = seen = hidden = clicks = 0
+		parted = false
 		turned = Math.atan2(eye.x - at.x, eye.z - at.z)
 		go('eyes')
 		return true
@@ -381,6 +384,8 @@ export function nightFlyer(scene, signal, { met, meet, clear }) {
 		meet()
 	}
 
+	const later = () => (parted ? AGAIN : met ? Infinity : FIRST)
+
 	const flyer = (dt, sim, taken) => {
 		if (!(dt > 0)) return
 		t += dt
@@ -406,6 +411,7 @@ export function nightFlyer(scene, signal, { met, meet, clear }) {
 			return
 		}
 		if (mode !== 'leave' && (taken || night.value < DAWN)) {
+			parted = taken
 			letGo(sim, true)
 			spit = null
 			go('leave')
@@ -417,7 +423,7 @@ export function nightFlyer(scene, signal, { met, meet, clear }) {
 		if (mode === 'leave' && (age > 7 || at.distanceTo(eye) > 45)) {
 			go('gone')
 			root.visible = false
-			wait = met ? Infinity : FIRST
+			wait = later()
 			return
 		}
 		draw(dt, sim)
@@ -427,7 +433,10 @@ export function nightFlyer(scene, signal, { met, meet, clear }) {
 	flyer.away = (sim) => {
 		letGo(sim, false)
 		spit = null
-		if (mode !== 'gone') wait = met ? Infinity : FIRST
+		if (mode !== 'gone') {
+			if (mode !== 'leave') parted = true
+			wait = later()
+		}
 		go('gone')
 		root.visible = false
 	}
@@ -436,8 +445,11 @@ export function nightFlyer(scene, signal, { met, meet, clear }) {
 		met = true
 		wait = Infinity
 	}
+	// Here to play, and not on its way home.
+	flyer.out = () => mode !== 'gone' && mode !== 'leave'
 	flyer.reset = () => {
 		meal = spit = null
+		parted = false
 		wait = met ? Infinity : null
 		go('gone')
 		root.visible = false

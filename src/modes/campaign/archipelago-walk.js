@@ -1403,6 +1403,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			bounced: true,
 			turnedAt: sim.t,
 		})
+		// With the guácharo about, the ball was meant for it. She can still be beckoned.
+		if (flyer.out()) return
 		challenging = { start, age: 0, nod: 0, offered: null, struck: true }
 		calling = eager = null
 	}
