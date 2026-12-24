@@ -72,13 +72,14 @@ export const hurried = (jars, balls, t, player) =>
 		}))
 
 // How fast the world runs, at least, while you stand and watch the first ball of a `lesson` come: soon
-// here, and slower once it is in reach, with time to see the rings and click. Take a step while it flies
+// here, and slower once it is in reach, with time to see the rings and click. If you aren't looking at it
+// by then, time all but stops, as it always did, until you turn to it. Take a step while it flies
 // and time is your own again, so a catch you walk to is as slow as ever.
 const COMING = 0.6
 const IN_REACH = 0.3
 export function createLesson(player) {
 	let watched = null // the ball, and where you stood when it was thrown
-	return (jars, balls, hand) => {
+	return (jars, balls, hand, catchable) => {
 		const ball = balls.find((b) => b.owner === 'jar' && !b.gone && !b.bounced)
 		const jar = ball && jars[ball.from]
 		if (!jar?.coat?.lesson || player.held !== null) return 0
@@ -87,7 +88,8 @@ export function createLesson(player) {
 		if (Math.hypot(player.x - x, player.y - y, player.z - z) > 0.05) watched.x = Infinity
 		if (watched.x === Infinity) return 0
 		const away = Math.hypot(ball.x - hand.x, ball.y - hand.y, ball.z - hand.z)
-		return away > T.reach ? COMING : IN_REACH
+		if (away > T.reach) return COMING
+		return catchable() === ball ? IN_REACH : 0
 	}
 }
 

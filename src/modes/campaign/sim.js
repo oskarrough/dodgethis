@@ -434,7 +434,7 @@ export function createSimulation(
 	if (nido) sim.flyer = keep('flyer', nido.state)
 	const lesson = createLesson(player)
 	// The least the world slows to while you stand still.
-	sim.pace = () => (sim.over ? 0 : lesson(jars, balls, sim.hand()))
+	sim.pace = () => (sim.over ? 0 : lesson(jars, balls, sim.hand(), sim.catchable))
 	sim.hurried = () =>
 		!sim.over && (nido?.hurried() || loan?.hurried() || hurried(jars, balls, sim.t, player))
 	// One level lends you nothing but her aim (borrowed.js).
