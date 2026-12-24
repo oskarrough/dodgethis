@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
 import trial from '../playground-nido.json'
+import { bump, easeOver } from '../creatures/motion.js'
 import { addTerrace } from './arch-route.js'
 import { night } from './night.js'
 
@@ -69,6 +70,8 @@ function crescent() {
 export function nidoDoor(scene, signal, memory) {
 	let won = memory?.nido ?? false
 	let age = Infinity
+	let trailTime = 0
+	let touching = false
 	const owned = []
 	const keep = (o) => (owned.push(o), o)
 	const glaze = (color) => keep(new THREE.MeshBasicMaterial({ color }))
@@ -108,6 +111,7 @@ export function nidoDoor(scene, signal, memory) {
 	const sleeper = seal(moon, turquoise)
 	const eyes = keep(new THREE.CircleGeometry(0.044, 12))
 	const peep = [-1, 1].map((s) => mesh(sleeper, eyes, ink, 0.09 * s, 0.015, 0.01))
+	const mouth = mesh(sleeper, eyes, ink, 0, -0.084, 0.01)
 	const stairStar = seal(stair, amber)
 	seal(back, gold)
 	// The same sign hangs below the balcony, high enough to clear the Yard wall.
@@ -122,6 +126,18 @@ export function nidoDoor(scene, signal, memory) {
 	}
 	const side = seal({ x: 11.285, y: 1.62, z: moon.z }, turquoise, 0.51)
 	side.parent.rotation.y = -Math.PI / 2
+	// A string of sparks spills from the sign, over the low wall and into the arch.
+	const path = new THREE.CatmullRomCurve3([
+		new THREE.Vector3(11.15, 3.14, 81.93),
+		new THREE.Vector3(10.82, 2.45, 82.79),
+		new THREE.Vector3(11.33, 1.64, 83.8),
+		new THREE.Vector3(12.88, 1.14, 83.9),
+		new THREE.Vector3(13.35, 1.02, 82.8),
+		new THREE.Vector3(13.35, 1.19, 81.47),
+	])
+	const sparks = path
+		.getSpacedPoints(13)
+		.map(({ x, y, z }, i) => mesh(scene, bead, i % 3 === 0 ? gold : turquoise, x, y, z))
 	signal.addEventListener(
 		'abort',
 		() => {
@@ -136,18 +152,41 @@ export function nidoDoor(scene, signal, memory) {
 			if (f.kind === 'wall' && Math.hypot(f.x - moon.x, f.y - moon.y - 1.62, f.z - moon.z) < 1.55)
 				age = 0
 		},
-		draw(dt) {
+		draw(dt, player) {
+			const awake = night.value > 0.8
+			trailTime += dt
+			for (const [i, spark] of sparks.entries()) {
+				spark.visible = awake
+				if (awake) {
+					const flare = bump(((trailTime + 2 - i * 0.1) % 2) / 0.53)
+					spark.scale.setScalar(0.47 + flare * 0.66)
+					spark.scale.y *= 1.55
+				}
+			}
+			// Close up, all you see is the belly of the crescent. The star
+			// slides down to peer at you from there before its eyes fall shut.
+			const dx = player.x - moon.x
+			const atDoor = !awake && Math.abs(dx) < 1.25 && Math.abs(player.y - moon.y) < 0.45
+			const near = atDoor ? 1 - easeOver(Math.abs(player.z - moon.z), 0.5, 1.2) : 0
+			if (near > 0.65 && !touching) {
+				touching = true
+				age = 0
+			} else if (near < 0.45) touching = false
 			age += dt
 			const k = Math.min(1, age / 1.4)
-			const hop = Math.abs(Math.sin(k * Math.PI * 2)) * (1 - k)
-			const awake = night.value > 0.8
+			const hop = Math.abs(Math.sin(k * Math.PI * 2)) * (1 - k) * (1 - near)
 			turquoise.color.copy(sleeping).lerp(chalk, Math.max(hop, awake ? 1 : 0))
 			amber.color.copy(won ? gold.color : dark)
 			stairStar.visible = won
-			sleeper.position.y = 0.26 + 1.6 * hop
+			sleeper.position.x = near * dx
+			sleeper.position.y = 0.26 - 0.8 * near + 1.6 * hop
+			sleeper.scale.setScalar(1 - 0.62 * near)
 			sleeper.position.z = 0.12 + hop
-			sleeper.rotation.z = Math.PI * 2 * k
-			for (const eye of peep) eye.scale.y = awake || k < 0.9 ? 1.6 : 0.25
+			sleeper.rotation.z = Math.PI * 2 * (k - 1) * (1 - near) + 0.18 * near * bump(k)
+			const yawn = awake ? 0 : bump((age - 0.45) / 1.1)
+			mouth.scale.set(0.25 + 0.65 * yawn, 0.09 + 1.3 * yawn, 1)
+			peep[0].scale.y = awake ? 1.6 : 0.22 + 1.33 * bump(age / 1.12)
+			peep[1].scale.y = awake ? 1.6 : 0.22 + 0.65 * bump((age - 0.17) / 0.67)
 		},
 		cross(p) {
 			if (!p.grounded) return

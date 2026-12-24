@@ -1770,7 +1770,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		view.setTime(elapsed, dt, walking ? sim.player : null)
 		if (active) slowSun.step(dt)
 		nightfall.step(active ? dt : 0)
-		nido.draw(active ? dt : 0)
+		nido.draw(active ? dt : 0, sim.player)
 		if (walking && !challenging && !swoop.active && !ferry.sailing && !riding()) {
 			const door = nido.cross(sim.player)
 			if (door === 'nido') return startNido()
