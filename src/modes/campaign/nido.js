@@ -7,11 +7,14 @@ import T from './tune.js'
 const lap = 3.2
 const reach = 2.2
 
-export function createNido(sim, devices, emit, win) {
+export function createNido(sim, devices, emit, win, inWorld) {
 	const { player, balls } = sim
 	const [seat] = devices.sockets
 	const gate = seat && devices.doorNamed(seat.to[0])
 	if (!gate) return null
+	// In the World, leaning on the open gateway is enough. The trial keeps its
+	// finish at the middle of the shutter, where its recordings crossed it.
+	const mouth = gate.solid.z + gate.solid.halfZ + T.radius
 	const x = seat.x - 0.95
 	const y = 2.25
 	const z = seat.z + 0.8
@@ -104,7 +107,7 @@ export function createNido(sim, devices, emit, win) {
 		// A foot in the slot holds the shutter down even if you call the ball as you pass.
 		if (
 			gate.lift &&
-			player.z < gate.solid.z &&
+			(player.z < gate.solid.z || (inWorld && gate.lift === 1 && player.z <= mouth + 1e-5)) &&
 			Math.abs(player.x - gate.solid.x) < gate.solid.halfX
 		)
 			return win()

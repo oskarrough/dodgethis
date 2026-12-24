@@ -209,6 +209,7 @@ export function nidoDoor(scene, signal, memory, hooks) {
 				returnDoor,
 				encounter: {
 					...trial,
+					nido: 'world',
 					boxes: [
 						...trial.boxes,
 						...[-1, 1].map((side) => ({

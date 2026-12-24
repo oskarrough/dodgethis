@@ -458,7 +458,9 @@ export function createSimulation(
 		},
 	})
 	const nido =
-		encounter.nido && !range ? createNido(sim, devices, fact, () => endRound('won')) : null
+		encounter.nido && !range
+			? createNido(sim, devices, fact, () => endRound('won'), encounter.nido === 'world')
+			: null
 	if (nido) sim.flyer = keep('flyer', nido.state)
 	const lesson = createLesson(player)
 	// In your first fight Tinaja loses patience once you have stood empty-handed for long enough: the
