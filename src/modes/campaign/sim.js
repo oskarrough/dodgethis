@@ -370,18 +370,43 @@ export function createSimulation(
 		const ahead = -dx * Math.sin(player.yaw) - dz * Math.cos(player.yaw)
 		return ahead > 0.64 * Math.hypot(dx, dz)
 	}
+	// Somewhere a Snapper can stand in front of you: straight ahead if there is room, else a little
+	// to one side. With your nose to a wall there is nowhere, and then he may come as he likes.
+	const snapperWalls = walls('snapper')
+	let front = { t: -1, at: player }
+	function frontOf() {
+		if (front.t === sim.t) return front.at
+		front = { t: sim.t, at: player }
+		for (const [turn, far] of [
+			[0, 3.2],
+			[0, 2.2],
+			[0.5, 2.8],
+			[-0.5, 2.8],
+			[0, 1.5],
+			[0.75, 2],
+			[-0.75, 2],
+			[0, 1.2],
+			[0.75, 1.4],
+			[-0.75, 1.4],
+		]) {
+			const yaw = player.yaw + turn
+			const at = { x: player.x - far * Math.sin(yaw), z: player.z - far * Math.cos(yaw) }
+			if (
+				onFloor(at) &&
+				navigation.sweepObstacles(player, at, snapperRadius, snapperWalls) === null
+			) {
+				front.at = at
+				break
+			}
+		}
+		return front.at
+	}
 	const pack =
 		encounter.snappers?.length || hasZone('snapper')
 			? createSnappers(encounter.snappers ?? [], player, walls('snapper'), jars, {
 					...(ballHome && {
-						calm: (s) => player.held === null || !inView(s),
-						goal: (s) =>
-							inView(s)
-								? player
-								: {
-										x: player.x - 3.2 * Math.sin(player.yaw),
-										z: player.z - 3.2 * Math.cos(player.yaw),
-									},
+						calm: (s) => player.held === null || (!inView(s) && frontOf() !== player),
+						goal: (s) => (inView(s) ? player : frontOf()),
 					}),
 					emit: fact,
 					touches: playerContact,

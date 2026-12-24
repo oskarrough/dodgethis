@@ -89,7 +89,8 @@ export function createSnappers(
 	const { sweepObstacles } = navigation
 	const route = pursuit(player, obstacles, snapperRadius, navigation)
 	function chase(s, dt) {
-		const to = route(s, goal?.(s) ?? player)
+		const target = goal?.(s) ?? player
+		const to = route(s, target)
 		if (!to) return
 		const step = Math.min(4.9 * dt, gap(s, to))
 		const heading = Math.atan2(to.x - s.x, to.z - s.z)
@@ -100,6 +101,8 @@ export function createSnappers(
 				continue
 			const closer = (o, r) => gap(next, o) < Math.min(r + snapperRadius, gap(s, o))
 			if (
+				// Going round to the front he gives you a wide berth, never through you.
+				(target !== player && closer(player, 0.25)) ||
 				jars.some((j) => j.alive && j.y < snapperHeight && closer(j, j.r)) ||
 				snappers.some((b) => b !== s && b.downAt === null && closer(b, snapperRadius))
 			)
