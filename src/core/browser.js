@@ -1,5 +1,5 @@
 import * as input from './input.js'
-import { workshopOpen } from './workshop.js'
+import { tunerShut } from './workshop.js'
 import * as audio from './audio.js'
 import { createApp, STEP } from './app.js'
 import { direct, pointClick, POINT_CLICK, PRESETS } from './intents.js'
@@ -284,12 +284,16 @@ export function createBrowserApp() {
 		if (enabled || import.meta.env.DEV) window.dt = proof
 	}
 	setDiagnostics(diagnostics)
+	app.on('mode', (id) => {
+		const shut = tunerShut(id)
+		if (shut && diagnostics) setDiagnostics(false)
+		panel.ignoreSaved(shut)
+	})
 	window.addEventListener(
 		'keydown',
 		(e) => {
 			if (e.defaultPrevented || e.repeat || e.code !== 'Backquote') return
-			// The key may always close what was opened elsewhere.
-			if (!diagnostics && app.modes.active === 'campaign' && !workshopOpen()) return
+			if (tunerShut(app.modes.active)) return
 			setDiagnostics(!diagnostics)
 		},
 		{ signal: app.signal },

@@ -1,4 +1,5 @@
 import { createRegistry } from './registry.js'
+import { tunerShut } from './workshop.js'
 import { tune } from './tune.js'
 
 // Leveled console logging + a ring buffer you can dump or surface in the HUD.
@@ -89,6 +90,7 @@ export function createDebugPanel() {
 			.then(({ createTuner }) => {
 				tuner = createTuner(registry)
 				tuner.setInert(inert)
+				tuner.ignoreSaved(ignoring)
 				tuner.show(visible)
 				tuner.refresh()
 				return tuner
@@ -100,7 +102,8 @@ export function createDebugPanel() {
 			})
 		return loading
 	}
-	if (hasSavedTunerValues()) ensureTuner()
+	let ignoring = tunerShut(null)
+	if (!ignoring && hasSavedTunerValues()) ensureTuner()
 	const adding = (...args) => {
 		const remove = registry.add(...args)
 		tuner?.refresh()
@@ -125,6 +128,12 @@ export function createDebugPanel() {
 		hide() {
 			visible = false
 			tuner?.show(false)
+		},
+		// The game runs on its shipped values; what the Tuner saved waits untouched.
+		ignoreSaved(value) {
+			ignoring = value
+			tuner?.ignoreSaved(value)
+			if (!ignoring && hasSavedTunerValues()) ensureTuner()
 		},
 		setInert(value) {
 			inert = value

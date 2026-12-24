@@ -7,7 +7,7 @@ import { createSmoother } from './smooth.js'
 
 export const STEP = 1 / 60
 export const PHASES = ['input', 'intents', 'simulate', 'replicate', 'present']
-const EVENTS = ['present', 'menu', 'blur', 'session']
+const EVENTS = ['present', 'menu', 'blur', 'session', 'mode']
 
 // `services` become fields on app (scene, world, camera, input, audio, overlay, …); `services.debug.panel` renders the debug GUI.
 // `services.device` is the local player's hardware: `sample(scheme)` returns this frame's sample and `reset()` forgets held keys.
@@ -259,6 +259,7 @@ export function createApp(services = {}) {
 						const previous = session
 						const fresh = next === SOLO ? SOLO : freezeSession(next)
 						stopMode()
+						emit('mode', id) // before it starts, so what it reads as it is built is already right
 						session = fresh
 						const controller = child(def.signal)
 						const run = scope(controller.signal)

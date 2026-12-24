@@ -93,6 +93,9 @@ export function createTuner(source) {
 	let browse = null // the folder the index has drilled into, or null at the top
 	let shownKeys = ''
 	const restored = new Set()
+	let ignoring = false
+	// Shipped values by object and property: two screens can tune the same object under different paths.
+	const shipped = new Map()
 	let frame = null
 	let needsRebuild = false
 
@@ -108,13 +111,20 @@ export function createTuner(source) {
 		for (const m of modules) m.draw(now)
 	}
 
+	function remember(c) {
+		if (!shipped.has(c.object)) shipped.set(c.object, new Map())
+		const values = shipped.get(c.object)
+		if (!values.has(c.property)) values.set(c.property, c.initialValue)
+	}
+
 	function matches() {
 		const qs = state.queries.map((q) => q.toLowerCase())
 		const found = []
 		for (const c of source.entries()) {
 			const key = c.path
-			if (!restored.has(key) && key in state.values) {
+			if (!ignoring && !restored.has(key) && key in state.values) {
 				restored.add(key)
+				remember(c)
 				if (c.getValue() !== state.values[key]) c.setValue(state.values[key])
 			}
 			const hay = `${key} ${c.label}`.toLowerCase()
@@ -295,6 +305,7 @@ export function createTuner(source) {
 	}
 
 	function changed(key, c) {
+		remember(c)
 		if (c.getValue() === c.initialValue) delete state.values[key]
 		else state.values[key] = c.getValue()
 		save()
@@ -401,6 +412,22 @@ export function createTuner(source) {
 		},
 		// Registrations come in bursts as a screen loads: rebuild once per frame.
 		refresh() {
+			needsRebuild = true
+			requestTick()
+		},
+		ignoreSaved(on) {
+			if (on === ignoring) return
+			ignoring = on
+			restored.clear()
+			if (on) {
+				for (const c of source.entries()) {
+					const values = shipped.get(c.object)
+					if (values?.has(c.property)) c.setValue(values.get(c.property))
+				}
+				// And those of a screen that has already gone.
+				for (const [object, values] of shipped)
+					for (const [property, value] of values) object[property] = value
+			}
 			needsRebuild = true
 			requestTick()
 		},
