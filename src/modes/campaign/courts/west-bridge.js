@@ -43,13 +43,17 @@ export function buildWestRails(world) {
 }
 
 // A fall from the bridge or from either end of it ends on the bridge again, before the Puffer's door if
-// you were heading west and before the Aqueduct if you were heading home.
+// you were heading west and before the Aqueduct if you were heading home. Until the Puffer is first
+// beaten that goes for the ferryman's quay as well, where a child who missed the bridge ends up.
 const stood = { x0: -20, x1: -6.4, z0: 69.5, z1: 81.5 }
 const over = { x0: -20.5, x1: -10.9, z0: 64, z1: 84 }
+const quay = { x0: -17, x1: -6.4, z0: 81.5, z1: 89 }
 const inside = (box, { x, z }) => x > box.x0 && x < box.x1 && z > box.z0 && z < box.z1
 
-export function backOnWestBridge(last, at) {
-	if (Math.abs(last.y - deck) > 1 || !inside(stood, last) || !inside(over, at)) return null
+export function backOnWestBridge(last, at, beaten) {
+	if (Math.abs(last.y - deck) > 1) return null
+	const strayed = !beaten && inside(quay, last) && at.x < -10.9
+	if (!strayed && !(inside(stood, last) && inside(over, at))) return null
 	const west = Math.sin(last.yaw) >= 0
 	return { x: -14, y: deck, z: 76.5, yaw: west ? 1.37 : -Math.PI / 2, pitch: 0 }
 }

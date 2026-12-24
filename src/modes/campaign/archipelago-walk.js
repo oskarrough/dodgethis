@@ -1973,7 +1973,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const over = { ...p }
 			const back = leaptAtHeron(lastSafe, p)
 				? places.heronLeap.to
-				: (upTowerStair(lastSafe) ?? backOnWestBridge(lastSafe, p))
+				: (upTowerStair(lastSafe) ?? backOnWestBridge(lastSafe, p, cleared.has('island-level-3')))
 			if (back) Object.assign(ground, back)
 			const look = { yaw, pitch }
 			cancelBeckon()
