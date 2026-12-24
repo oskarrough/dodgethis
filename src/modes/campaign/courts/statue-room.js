@@ -24,9 +24,10 @@ const porch = -14.2 // the porch's back wall, behind the portal
 
 export const door = { x: 7.75, z: -11.46, halfX: 0.775, halfZ: 0.24, height: doorTop }
 // The plate lies in the near half of the room, 4.4 m short of the door: lure the statue onto it and
-// the door opens, but turn your back on the way to the door and it steps off before you get there.
-// Stand at the south wall facing away and it comes to rest on the plate; then keep it in view as
-// you go round it and back through the door.
+// the door opens. Stand at the south wall facing away and it comes to rest on the plate; then go round
+// it and through the door. It stays put for a few seconds behind your back (`linger` in
+// creatures/stone-follower.js), then comes after you and the door shuts. Your own weight buys no such
+// time: the door shuts as you step off.
 export const lurePlate = { x: 7.75, z: -6.8 }
 const porchPlate = { x: 7.75, z: -12.45 } // its square meets the door's outer face
 // The plane stands 0.7 m off the back wall, so your eye can cross it (you stop 0.45 m short of stone).
@@ -39,6 +40,7 @@ export const statueRoom = {
 	z0: wall.south,
 	z1: south,
 	home: { x: 9.4, z: -10.4 }, // by the door, at the room's far end
+	plate: lurePlate,
 }
 
 export function statueRoomDevices({ x, y, z }) {

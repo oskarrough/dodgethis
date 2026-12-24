@@ -2,11 +2,14 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { playSample } from '../../../core/audio.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
+import { plateHalf } from '../devices.js'
 
 // The statue in the statue room (courts/statue-room.js): a small stone figure that comes after you,
 // but only while nothing of it is on your screen. It is still before any of it can show, never steps
 // into view, and grinds a little on the paving when it moves. It never leaves its room and never
 // comes nearer than `keep`. Its feet press plates like anyone's, and you cannot walk through it.
+// Seen or come to rest on its room's plate, it is slow to leave: you have `linger` seconds with your
+// back turned to walk through the door it holds.
 // When you are far away it shuffles home to its corner, so a door it holds does not stay open.
 //
 // Hook: `const statue = stoneFollower(scene, island offset, room, stonework)`; push `statue.solid`
@@ -22,6 +25,7 @@ const S = {
 	margin: (7 * Math.PI) / 180, // the screen's edge grown by this much
 	edge: 0.12, // and its outline grown by this much, round walls and corners
 	settle: 0.25, // seconds wholly unseen before it moves
+	linger: 6, // the same, once it has stopped on the plate; the walk to the door takes under two
 	near: 0.6, // you count as in its room this far past the walls
 	far: 30, // metres; past this it goes home
 	scuff: 0.45, // metres between grinds
@@ -116,6 +120,7 @@ export function stoneFollower(scene, offset, room, stonework) {
 		z1: room.z1 + offset.z - S.r,
 	}
 	const home = { x: room.home.x + offset.x, z: room.home.z + offset.z }
+	const plate = { x: room.plate.x + offset.x, z: room.plate.z + offset.z }
 	const middle = { x: (bounds.x0 + bounds.x1) / 2, z: (bounds.z0 + bounds.z1) / 2 }
 	const body = { x: home.x, y: floorY, z: home.z, yaw: 0 }
 	// A live box for the walk and the shots, moved in place like a door.
@@ -147,6 +152,7 @@ export function stoneFollower(scene, offset, room, stonework) {
 	let unseen = S.settle
 	let walked = S.scuff
 	let watched = false
+	let wait = S.settle
 
 	function lineClear(a, b, doors) {
 		for (const list of [walls, doors])
@@ -196,6 +202,11 @@ export function stoneFollower(scene, offset, room, stonework) {
 		return false
 	}
 
+	const patience = () =>
+		Math.abs(body.x - plate.x) <= plateHalf && Math.abs(body.z - plate.z) <= plateHalf
+			? S.linger
+			: S.settle
+
 	function place(following) {
 		// Only a step wholly out of sight can change the set of its head.
 		head.position.set(following ? 44 : 0, following ? 742 : 775, following ? 48 : 0)
@@ -230,8 +241,11 @@ export function stoneFollower(scene, offset, room, stonework) {
 
 		watched = visible(body.x, body.z, view, doors)
 		unseen = watched ? 0 : unseen + dt
-		if (watched) walked = S.scuff // it grinds as it sets off again
-		if (unseen < S.settle) return
+		if (watched) {
+			walked = S.scuff // it grinds as it sets off again
+			wait = patience()
+		}
+		if (unseen < wait) return
 
 		const level = Math.abs(player.y - floorY) < 1
 		const inRoom =
@@ -253,7 +267,12 @@ export function stoneFollower(scene, offset, room, stonework) {
 			dz = goal.z - body.z
 		const d = Math.hypot(dx, dz)
 		const room = inRoom ? d - S.keep : d
-		if (room <= 0.01) return
+		if (room <= 0.01) {
+			// At rest behind your back, it starts its wait afresh when you walk away.
+			unseen = 0
+			wait = patience()
+			return
+		}
 		const move = Math.min(pace * dt, room)
 		const x = THREE.MathUtils.clamp(body.x + (dx / d) * move, bounds.x0, bounds.x1)
 		const z = THREE.MathUtils.clamp(body.z + (dz / d) * move, bounds.z0, bounds.z1)
@@ -276,7 +295,7 @@ export function stoneFollower(scene, offset, room, stonework) {
 		body.x = home.x
 		body.z = home.z
 		body.yaw = Math.atan2(-1, 1) // across the room, towards the doorway you come in by
-		unseen = S.settle
+		unseen = wait = S.settle
 		walked = S.scuff
 		place(false)
 	}
