@@ -53,6 +53,69 @@ const tossUp = [
 	key(0.21, [0.275, -0.22, -0.66, 0.24, 0.2, 0.32, 0.04, 0.38, 0.13]),
 	key(0.42, ready, 'settle'),
 ]
+// You won. The glove says so low on its own side, clear of whoever is going down, and holds it until
+// the picture shuts. `at` is when it lands, which is when it sounds.
+const thumb = [0.27, -0.13, -0.62, 0.42, 0.75, 1.5, 1.05, 0, -0.1]
+const fist = [0.27, -0.09, -0.62, 1.35, 0.25, 0.25, 1.02, 0, 0.95]
+const moved = (drawing, y, pitch = 0) =>
+	drawing.map((v, i) => (i === 1 ? v + y : i === 3 ? v + pitch : v))
+const cheers = {
+	empty: [
+		// A thumb up, pushed at you twice.
+		{
+			at: 0.3,
+			keys: [
+				key(0.14, [0.31, -0.36, -0.6, 0.3, 0.6, 1.2, 1.05, 0, 0.9], 'smooth', -0.1),
+				key(0.3, moved(thumb, 0.03), 'snap', 0.1),
+				key(0.46, moved(thumb, -0.035), 'smooth', -0.08),
+				key(0.6, moved(thumb, 0.02), 'snap', 0.06),
+				key(0.76, thumb, 'smooth'),
+				key(2.3, thumb),
+				key(2.6, ready, 'settle'),
+			],
+		},
+		// A fist up beside the face, and pulled down: yes!
+		{
+			at: 0.24,
+			keys: [
+				key(0.24, moved(fist, 0.05), 'snap', 0.1),
+				key(0.38, moved(fist, -0.13, -0.25), 'smooth', -0.12),
+				key(0.56, moved(fist, 0.05), 'snap', 0.08),
+				key(0.7, moved(fist, -0.13, -0.25), 'smooth', -0.12),
+				key(0.9, moved(fist, 0.02), 'snap'),
+				key(2.3, moved(fist, 0.02)),
+				key(2.6, ready, 'settle'),
+			],
+		},
+	],
+	ball: [
+		// One high toss, caught.
+		{ at: 0.86, tosses: [[0.14, 0.72, 0.4]] },
+		// Two quick ones.
+		{
+			at: 1.14,
+			tosses: [
+				[0.12, 0.42, 0.17],
+				[0.68, 0.46, 0.26],
+			],
+		},
+	],
+}
+// The palm dips, sends the ball up, waits open beneath it and gives as it lands.
+for (const cheer of cheers.ball) {
+	cheer.keys = []
+	for (const [from, air] of cheer.tosses)
+		cheer.keys.push(
+			key(from - 0.03, moved(cradle, -0.05), 'smooth', -0.06),
+			key(from + 0.05, [0.31, -0.2, -0.6, 0.5, 0.36, 0.3, 0.1, 0.4, 0.2], 'snap', 0.08),
+			key(from + air - 0.02, [0.315, -0.25, -0.595, 0.45, 0.38, 0.4, 0.12, 0.4, 0.2]),
+			key(from + air + 0.06, moved(cradle, -0.05), 'snap', -0.1),
+		)
+	cheer.keys.push(key(cheer.at + 0.2, moved(cradle, 0.11)), key(2.3, moved(cradle, 0.11)))
+	cheer.keys.push(key(2.6, cradle, 'settle'))
+}
+// Each win takes the next one, so the same gesture never comes twice running.
+const cheered = { empty: 0, ball: 0 }
 const fingerDrag = 0.016 // seconds the thrown-open fingers trail the wrist
 // The ball has already landed its blow. Up goes the glove beside the face, holds there
 // guarding nothing, then wilts. It stays screen left of the sight throughout.
@@ -153,6 +216,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	}
 
 	let age, action, keys, from
+	let cheering = null // the win gesture under way, for as long as `action` is 'cheer'
 	let bonkAge = null // a flinch still on its way; anything else the hand does forgets it
 	let sourceScale = ballScale // Practice starts with a ball already in the palm.
 	let contact = 0.055
@@ -293,6 +357,10 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			]
 			return
 		}
+		if (action === 'cheer') {
+			keys = cheering.keys
+			return
+		}
 		if (action === 'call') {
 			keys = welcomed
 			return
@@ -366,6 +434,14 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			key(0.42, cradle, 'settle'),
 		]
 		return force
+	}
+	// After a win: seconds until the gesture lands, or null if the hand is busy.
+	function cheer(held) {
+		if (keys || lift > 0 || owed > 0 || action === 'knock') return null
+		const kind = held ? 'ball' : 'empty'
+		cheering = cheers[kind][cheered[kind]++ % cheers[kind].length]
+		start({ kind: 'cheer' })
+		return cheering.at
 	}
 	function bonk() {
 		bonkAge = 0
@@ -513,6 +589,11 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 				ball.position.applyQuaternion(palm.quaternion).add(palm.position)
 				if (action === 'call' && age < callLand)
 					ball.position.y += callDrop * (1 - (age / callLand) ** 2)
+				if (action === 'cheer')
+					for (const [from, air, height] of cheering?.tosses ?? []) {
+						const t = (age - from) / air
+						if (t > 0 && t < 1) ball.position.y += 4 * height * t * (1 - t)
+					}
 			}
 			ball.scale.setScalar(ballScale + (sourceScale - ballScale) * remaining)
 			// Once over the edge of the palm, fall clear of the lowering wrist in eye space.
@@ -640,6 +721,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		start,
 		beckon,
 		bonk,
+		cheer,
 		draw,
 		reset,
 		lower,

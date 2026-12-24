@@ -98,6 +98,15 @@ export const sounds = {
 		a.playSample(WOOD, { gain: 0.17 * gain, rate: 0.62, rateJitter: 0.03 })
 		a.noise({ from: 520, to: 210, dur: 0.06, gain: 0.05 * gain, q: 0.6 })
 	}),
+	'glove.cheer': sound(
+		'Glove',
+		'You won: your glove gives a thumb up, pumps a fist or catches the ball it tossed',
+		(a, point, gain) => {
+			a.playSample(WOOD, { gain: 0.3 * gain, rate: 0.75, rateJitter: 0.03 })
+			for (const [i, freq] of [1047, 1568].entries())
+				a.blip({ freq, type: 'triangle', dur: 0.16, gain: 0.13 * gain, delay: 0.09 * i })
+		},
+	),
 	'you.land': sound('Movement', 'You land from a jump, softly', () => {}),
 	'creature.windup': sound(
 		'Creatures',

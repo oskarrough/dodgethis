@@ -217,6 +217,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const locked = () => document.pointerLockElement === canvas
 			let mouseCaptured = locked()
 			let unlockedAt = -Infinity
+			let cheer = null // after a win: 'due' until the glove is free, then the seconds until its gesture sounds
 			let wonAt = null // where you stood when the slow motion after a win was over
 			let usedMouse = !!island && mouseCaptured
 			// A key that starts play again takes the mouse back for a player who was using it.
@@ -1144,6 +1145,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						beckoning = false
 						beat = result === 'won' ? T.won.beat : T.beat
 						wonAt = null
+						cheer = result === 'won' && !knock ? 'due' : null
 						if (result === 'lost' && !knock) {
 							const { x, y, z, vx, vy, vz } = sim.player
 							tumble = { age: 0, x, y, z, vx, vy, vz }
@@ -1155,6 +1157,14 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						// Slow at first, as ever, then at full speed, so whoever you beat has time to go down.
 						const age = T.won.beat - beat
 						if (age >= T.beat) wonAt ??= { ...sim.player }
+						// The winning throw swings out first. A hand still busy after that lets it be.
+						if (cheer === 'due' && age >= T.won.cheer[0])
+							cheer =
+								age > T.won.cheer[1] ? null : (view.hand.cheer(sim.player.held !== null) ?? 'due')
+						else if (typeof cheer === 'number' && (cheer -= dt) <= 0) {
+							cheer = null
+							sounds.cheer()
+						}
 						seconds =
 							dt * THREE.MathUtils.lerp(0.35, 1, THREE.MathUtils.smoothstep(age, T.beat, 1.6))
 					}

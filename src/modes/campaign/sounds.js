@@ -372,6 +372,7 @@ export function createSounds() {
 				blip({ freq: 123, slideTo: 61, dur: 0.39, gain: 0.24 })
 			})
 		},
+		cheer: () => playSound('glove.cheer'),
 		collapse() {
 			onBus('mine', () => {
 				sfx.thud(null, 9, 1.45)

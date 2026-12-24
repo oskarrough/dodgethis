@@ -390,7 +390,7 @@ export default {
 	rimHold: 0.065, // real seconds on a clean mouth hit
 	// After the end
 	beat: 1.1, // real seconds of slow motion before the replay
-	won: { beat: 2.7, iris: 0.4 }, // after a win you watch the beaten one this long, then the picture shuts and opens on the replay
+	won: { beat: 2.7, iris: 0.4, cheer: [0.45, 0.9] }, // after a win you watch the beaten one for `beat`, then the picture shuts and opens on the replay; the glove celebrates as soon as it is free between the two `cheer` times
 	sat: { tilt: 0.95, drop: 0.2, beat: 1.9 }, // the king on top of you: how far up you look, how fast you are squashed, how long he stays
 	impact: 0.05, // one held drawing on a direct hit
 	drop: 0.46, // eyes to the tiles
