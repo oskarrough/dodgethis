@@ -2392,6 +2392,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				fall: () => swoop.flight,
 				flyer,
 				owl,
+				homecoming,
 			},
 		})
 	}
@@ -2588,6 +2589,43 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		return true
 	}
 
+	// Where the Yard's jar goes when you have first beaten it: in front of you, but well clear of your way
+	// to the stair and of your view of whoever waits at the top. Null, and it goes
+	// straight to its rug, if you stand too near the stair for that.
+	const ASIDE = { reach: 1.2, clear: 2.3, near: 2.9, far: 10, off: 0.42, stair: { x: 0, z: 95 } }
+	function asideOf(s, next) {
+		const p = sim.player
+		const { offset } = s.island
+		const { r } = s.bodies[0]
+		const local = ({ x, z }) => ({ x: x - offset.x, y: 0, z: z - offset.z })
+		const eye = { x: p.x, y: p.y + T.eye, z: p.z }
+		const heading = Math.atan2(p.x - next.at.x, p.z - next.at.z)
+		const beside = (at, to) => {
+			const dx = to.x - p.x
+			const dz = to.z - p.z
+			const k = ((at.x - p.x) * dx + (at.z - p.z) * dz) / (dx * dx + dz * dz || 1)
+			const t = Math.min(1, Math.max(0, k))
+			return Math.hypot(at.x - p.x - t * dx, at.z - p.z - t * dz)
+		}
+		let best = null
+		let least = Infinity
+		for (let dx = -6; dx <= 6; dx += 0.5)
+			for (let dz = -8; dz <= 8; dz += 0.5) {
+				const at = { x: s.ring.x + dx, z: s.ring.z + dz }
+				const far = Math.hypot(at.x - p.x, at.z - p.z)
+				if (far < ASIDE.near || far > ASIDE.far) continue
+				if (beside(at, ASIDE.stair) < ASIDE.clear || beside(at, next.at) < ASIDE.clear) continue
+				const off = Math.abs(angle(Math.atan2(p.x - at.x, p.z - at.z) - heading))
+				const cost = Math.abs(off - ASIDE.off) + 0.05 * far
+				if (off > 0.85 || cost >= least) continue
+				if (!s.clearWay(local(s.ring), local(at), r)) continue
+				if (!lineClear(eye, { x: at.x, y: s.ground + s.scale, z: at.z })) continue
+				least = cost
+				best = { ...at, facing: { x: p.x, z: p.z } }
+			}
+		return best
+	}
+
 	// Where a fight without a post opens: HERE if your feet are clear of its cast and stone, else the
 	// nearest spot that is, leaning towards one that leaves the creature before your eyes.
 	const HERE = {}
@@ -2648,7 +2686,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const { at, ground, scale, post, start } = s
 		const p = sim.player
 		if (!p.grounded || Math.abs(p.y - ground) > 0.75) return false
-		if (Math.hypot(p.x - at.x, p.z - at.z) > scale + T.challengeReach) return false
+		// One that has just stepped out of your way isn't asking for more. Walk right up to it.
+		const reach = s.aside ? ASIDE.reach : T.challengeReach
+		if (Math.hypot(p.x - at.x, p.z - at.z) > scale + reach) return false
 		// A posted creature gives up its own flagstone, so the way there must be yours to walk,
 		// through a World doorway if need be.
 		if (post) {
@@ -3095,6 +3135,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 							const next = onward && starts.find((s) => s.island.level === onward)
 							if (next && !cleared.has(island.name) && !cleared.has(next.island.name))
 								beckon = { yard: start, start: next, age: 0, seen: null }
+							const first = island.level === 1 && !start.king && !cleared.has(island.name)
 							if (!start.king) cleared.add(island.name)
 							if (memory && !start.king) worldJourney(memory, 'won', island.name)
 							if (island.level === 6 && !start.king) bell.goHome() // it heard the fight, and runs for its nook
@@ -3110,6 +3151,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 									pitch: p.pitch,
 								},
 							)
+							if (first) {
+								// The first win turns you to the stair, whichever way you were looking.
+								const { x, z } = sim.player
+								yaw = sim.player.yaw = Math.atan2(x - next.at.x, z - next.at.z)
+								pitch = sim.player.pitch = 0.06
+								Object.assign(lastSafe, { yaw, pitch })
+								const aside = asideOf(start, next)
+								homecoming.stepAside(start, aside, next.at)
+							}
 						} else {
 							// Already standing on the walk. Keep the stride and dash, not the fight's ball.
 							Object.assign(sim.player, p, spot, { held: sim.player.held })

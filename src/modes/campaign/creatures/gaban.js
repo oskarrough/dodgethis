@@ -77,6 +77,11 @@ export const hurried = (jars, balls, t, player) =>
 // and time is your own again, so a catch you walk to is as slow as ever.
 const COMING = 0.6
 const IN_REACH = 0.3
+export function arriving(ball, hand, catchable) {
+	const away = Math.hypot(ball.x - hand.x, ball.y - hand.y, ball.z - hand.z)
+	if (away > T.reach) return COMING
+	return catchable() === ball ? IN_REACH : 0
+}
 export function createLesson(player) {
 	let watched = null // the ball, and where you stood when it was thrown
 	return (jars, balls, hand, catchable) => {
@@ -87,9 +92,7 @@ export function createLesson(player) {
 		const { x, y, z } = watched
 		if (Math.hypot(player.x - x, player.y - y, player.z - z) > 0.05) watched.x = Infinity
 		if (watched.x === Infinity) return 0
-		const away = Math.hypot(ball.x - hand.x, ball.y - hand.y, ball.z - hand.z)
-		if (away > T.reach) return COMING
-		return catchable() === ball ? IN_REACH : 0
+		return arriving(ball, hand, catchable)
 	}
 }
 

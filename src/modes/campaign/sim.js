@@ -10,7 +10,14 @@ import {
 	teeth,
 	toothRadius,
 } from './creatures/snapper.js'
-import { createCoat, createGabanRules, createLesson, hurried, politely } from './creatures/gaban.js'
+import {
+	arriving,
+	createCoat,
+	createGabanRules,
+	createLesson,
+	hurried,
+	politely,
+} from './creatures/gaban.js'
 import { K, carried, createKing, createKingRules } from './creatures/king.js'
 import { createKingHome } from './creatures/king-home.js'
 import { createNido } from './nido.js'
@@ -433,8 +440,16 @@ export function createSimulation(
 		encounter.nido && !range ? createNido(sim, devices, fact, () => endRound('won')) : null
 	if (nido) sim.flyer = keep('flyer', nido.state)
 	const lesson = createLesson(player)
-	// The least the world slows to while you stand still.
-	sim.pace = () => (sim.over ? 0 : lesson(jars, balls, sim.hand(), sim.catchable))
+	// In your first fight Tinaja loses patience once you have stood empty-handed for long enough: the
+	// world wakes until she has thrown, and brings her ball to you. Move, and time is your own again.
+	function impatience(still) {
+		if (!firstFight || player.held !== null || still < T.firstFight.patience) return 0
+		const ball = balls.find((b) => b.owner === 'jar' && !b.gone && !b.bounced)
+		return ball ? arriving(ball, sim.hand(), sim.catchable) : 1
+	}
+	// The least the world slows to while you stand still, and have stood for so many real seconds.
+	sim.pace = (still = 0) =>
+		sim.over ? 0 : Math.max(lesson(jars, balls, sim.hand(), sim.catchable), impatience(still))
 	sim.hurried = () =>
 		!sim.over && (nido?.hurried() || loan?.hurried() || hurried(jars, balls, sim.t, player))
 	// One level lends you nothing but her aim (borrowed.js).

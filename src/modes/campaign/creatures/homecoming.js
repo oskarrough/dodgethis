@@ -41,6 +41,7 @@ const ARRIVALS = [
 
 const UNSEEN = 7 // metres: never move nearer than this, seen or not
 const LEFT_BEHIND = 14 // this far from its ring, an invitation nobody took up has been offered enough
+const GLANCE = 3.4 // seconds from one look at you to the next, for one that has stepped aside
 const HOP_HOME = 1.1 // seconds between its ring and its rug
 
 export function homecomings(scene, starts, cleared, signal, yard) {
@@ -117,6 +118,12 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 		const { x, z } = start.island.offset
 		guest.moved = true
 		guest.travel = 1
+		if (guest.stand) {
+			guest.stand = null
+			start.aside = false
+			start.figure.fracture.visible = false
+			start.figure.root.rotation.z = 0
+		}
 		start.at.copy(home)
 		start.rest = rest
 		// The challenge's footing and the Yard's sight lines go where the jar goes.
@@ -126,6 +133,50 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 		rug.visible = true
 	}
 	for (const guest of guests) if (guest.early || cleared.has(guest.start.island.name)) move(guest)
+
+	// Just beaten for the first time, it has got out of your way: cracked, giddy, and looking from you to
+	// where you go next. It moves in once you have gone on, as ever.
+	function stepAside(start, spot, onward) {
+		const guest = guests.find((g) => g.start === start && !g.lodger)
+		if (!guest || guest.moved) return
+		if (!spot) return move(guest)
+		const { x, z } = start.island.offset
+		const { root, wound, fracture } = start.figure
+		Object.assign(guest, { stand: guest.ring.clone(), onward, travel: 1, giddy: 0 })
+		Object.assign(guest.stand, { x: spot.x, z: spot.z })
+		start.at.copy(guest.stand)
+		Object.assign(start.bodies[0], { x: spot.x - x, z: spot.z - z })
+		root.position.copy(guest.stand)
+		root.rotation.y = Math.atan2(spot.facing.x - spot.x, spot.facing.z - spot.z)
+		wound()
+		fracture.visible = true
+		start.aside = true
+		start.bowAge = 0
+	}
+	function standAside(guest, step, answering, player) {
+		const { start, stand, onward } = guest
+		const { root } = start.figure
+		guest.giddy += step
+		travelling(guest, step, answering, stand)
+		const to = guest.giddy % GLANCE < GLANCE * 0.35 ? player : onward
+		start.rest = Math.atan2(to.x - stand.x, to.z - stand.z)
+		const sway = guest.travel < 1 ? 0 : 0.05 + 0.13 * Math.exp(-guest.giddy / 4)
+		root.rotation.z = sway * Math.sin(guest.giddy * 4.5)
+	}
+	// Hops between its ring and the place it has out of it.
+	function travelling(guest, step, answering, place) {
+		const { ring, start } = guest
+		guest.travel = THREE.MathUtils.clamp(
+			guest.travel + ((answering ? -1 : 1) * step) / HOP_HOME,
+			0,
+			1,
+		)
+		const k = guest.travel
+		const { position } = start.figure.root
+		position.x = THREE.MathUtils.lerp(ring.x, place.x, k)
+		position.z = THREE.MathUtils.lerp(ring.z, place.z, k)
+		position.y += Math.abs(Math.sin(k * Math.PI * 3)) * 0.55 * (k < 1 ? 1 : 0)
+	}
 
 	const frustum = new THREE.Frustum()
 	const matrix = new THREE.Matrix4()
@@ -181,37 +232,35 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 				continue
 			}
 			if (!guest.moved) {
+				const from = guest.stand ?? ring
 				if (
+					!(guest.stand && challenged === start) &&
 					cleared.has(start.island.name) &&
 					(inviting !== start ||
-						Math.hypot(ring.x - sim.player.x, ring.z - sim.player.z) > LEFT_BEHIND) &&
-					unseen(ring, sim.player) &&
+						Math.hypot(from.x - sim.player.x, from.z - sim.player.z) > LEFT_BEHIND) &&
+					unseen(from, sim.player) &&
 					unseen(home, sim.player)
 				)
 					move(guest)
+				else if (guest.stand) standAside(guest, step, challenged === start, sim.player)
 				continue
 			}
 			const answering = challenged === start
-			guest.travel = THREE.MathUtils.clamp(
-				guest.travel + ((answering ? -1 : 1) * step) / HOP_HOME,
-				0,
-				1,
-			)
-			const k = guest.travel
 			const { root } = start.figure
 			const { x: tipped } = root.rotation
 			const { y: stood } = root.position
-			root.position.x = THREE.MathUtils.lerp(ring.x, home.x, k)
-			root.position.z = THREE.MathUtils.lerp(ring.z, home.z, k)
-			root.position.y += Math.abs(Math.sin(k * Math.PI * 3)) * 0.55 * (k < 1 ? 1 : 0)
-			guest.habit(step, sim, answering || k < 1, inviting === start, inView)
+			travelling(guest, step, answering, home)
+			guest.habit(step, sim, answering || guest.travel < 1, inviting === start, inView)
 			guest.tip = root.rotation.x - tipped
 			guest.lift = root.position.y - stood
 		}
 	}
+	update.stepAside = stepAside
 	update.state = () =>
-		guests.map(({ moved, travel, habit, lodger }) => ({
+		guests.map(({ start, moved, travel, stand, habit, lodger }) => ({
 			moved,
+			aside: !!stand,
+			at: start.at.toArray(),
 			travel,
 			...(habit ?? lodger).state(),
 		}))

@@ -154,6 +154,7 @@ export default {
 		early: 0.5, // s of the round that a press too soon still counts
 		late: 0.2, // s the ball may be upon you before you fall
 		daze: 1.8, // s she reels from her first crack
+		patience: 3, // real seconds you may stand still with an empty hand before she stops waiting
 		mercy: 2, // losses in a row before her throws land in an empty hand by themselves
 	},
 	shooters: [
