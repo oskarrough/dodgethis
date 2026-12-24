@@ -104,7 +104,7 @@ export default {
 				],
 			},
 			6: {
-				firstFight: true,
+				firstFight: { mercy: 1 }, // one loss, and from then on every ball drops into your empty hand
 				first: {
 					opening: { flight: 1.4, loft: 0.15, lesson: true, patient: true, soft: true },
 				},

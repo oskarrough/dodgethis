@@ -266,7 +266,12 @@ export function createSimulation(
 	if (floors) player.footing = floors.at(player)
 	// Tinaja's first fight, until you have won it once. The round keeps the terms it began with: the
 	// World counts your losses in the encounter, and this copy never changes (see `firstFight` in tune.js).
-	const firstFight = encounter.firstFight ? { losses: encounter.firstFight.losses ?? 0 } : null
+	const firstFight = encounter.firstFight
+		? {
+				losses: encounter.firstFight.losses ?? 0,
+				...(encounter.firstFight.mercy && { mercy: encounter.firstFight.mercy }),
+			}
+		: null
 	let reachedAt = -Infinity
 	function makeShooter(
 		{ preset, x, y = 0, z, fireAt, opening, loft, wakes, waits, holds, put },
@@ -1039,7 +1044,8 @@ export function createSimulation(
 		// `mercy`: not even the first drops into your hand by itself until you have lost a few.
 		const soft =
 			first?.soft &&
-			((jar.shots === 0 && first.soft !== 'mercy') || firstFight?.losses >= T.firstFight.mercy)
+			((jar.shots === 0 && first.soft !== 'mercy') ||
+				firstFight?.losses >= (firstFight?.mercy ?? T.firstFight.mercy))
 		jar.spits?.push(sim.t)
 		if (jar.shots === 0) jar.firstSpitAt = sim.t
 		const flight = first?.flight

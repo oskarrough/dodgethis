@@ -3141,7 +3141,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			!!handover ||
 			!!(taught && taught.firstFight) ||
 			(island.level === 1 && !start.king && !cleared.has(island.name))
-		const terms = firstFight && { losses: start.losses ?? 0 }
+		const terms = firstFight && { ...taught?.firstFight, losses: start.losses ?? 0 }
 		const tally = (outcome) => {
 			if (terms && outcome === 'lost') terms.losses = start.losses = terms.losses + 1
 			// Written down before the replay, so closing the page during it can't lose the win.
