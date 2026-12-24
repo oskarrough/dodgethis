@@ -939,9 +939,12 @@ export function createSimulation(
 		const dx = target.x - x,
 			dz = target.z - z
 		// A timed balcony lob leads the walk for its full hang time, once. Gabán's goes to where you stand.
-		const flight = jar.shots === 0 ? jar.opening?.flight : undefined
+		// A gentle one also goes to where you stood, and is never quicker than her ordinary throw.
+		const first = jar.shots === 0 ? jar.opening : undefined
+		const flight = first?.flight
 		const lead =
 			!glide &&
+			!first?.gentle &&
 			(close ? track.steady > 0 : (jar.id === 'botijo' || (flight && !jar.coat)) && running) &&
 			Math.hypot(track.vx, track.vz) < T.ballSpeed
 		const vx = lead ? track.vx : 0,
@@ -953,11 +956,10 @@ export function createSimulation(
 		// A level's `aloft` is the least time a ball spends in the air, so one thrown from close by can be answered.
 		const least = encounter.aloft ?? 0.001
 		const direct = (b + Math.sqrt(b * b + a * c)) / a
-		const time = flight ?? Math.max(least, direct)
+		const time = first?.gentle ? Math.max(flight, direct) : (flight ?? Math.max(least, direct))
 		const ty = player.y + T.eye - 0.35
 		// A first throw may float: slow, yet flat enough to come straight down your line of sight.
-		const float = jar.shots === 0 ? jar.opening?.loft : undefined
-		const loft = float ?? jar.loft[jar.shots % jar.loft.length]
+		const loft = first?.loft ?? jar.loft[jar.shots % jar.loft.length]
 		jar.shots++
 		const gravity = T.ballGravity * (loan?.loft(jar) ?? loft)
 		const ball = {

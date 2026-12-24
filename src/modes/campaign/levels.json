@@ -3,7 +3,15 @@
 		"title": "1",
 		"seed": 7,
 		"spawn": { "x": -6, "z": 8 },
-		"jars": [{ "preset": "big", "x": -6, "z": 0.5, "fireAt": 0.1 }],
+		"jars": [
+			{
+				"preset": "big",
+				"x": -6,
+				"z": 0.5,
+				"fireAt": 1.5,
+				"opening": { "flight": 1.5, "loft": 0.15, "gentle": true }
+			}
+		],
 		"boxes": [],
 		"buildings": [
 			{ "piece": "gate", "x": -6, "z": -1.95 },
