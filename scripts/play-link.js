@@ -40,7 +40,8 @@ const HELP = `bun run play [options] <link> [step…]
   --size 1280x720  viewport, under 2000 px a side
   --settle 2       seconds to wait after the page loads
 Two or more shots also make one sheet, HHMMSS-sheet.jpg, at most 2000 px a side, each labelled with its name.
-Prints pictures, script errors and frame times. Exit 200: no slot free here; use --wsl or come back.`
+Prints pictures, script errors and frame times. Waits up to a minute for a free slot by itself,
+so allow --time plus 60 s for the call and write no retry loop. Exit 200: none came free; come back later.`
 
 const root = join(import.meta.dir, '..')
 
@@ -172,7 +173,6 @@ if (values.wsl && external && loopback) {
 }
 
 if (!values.wsl && process.env.DT_CAPTURE_LOCKED !== '1') {
-	process.env.DT_CAPTURE_WAIT = '0'
 	const code = runLocked([process.execPath, import.meta.path, ...Bun.argv.slice(2)])
 	process.exit(code)
 }

@@ -39,7 +39,7 @@ bun run play "?mode=jars&level=1" wait:1 key:KeyW:1 shot:walked right:640,200 sh
 bun run play "?mode=jars&world" --wsl "until:dt.screen()==='jars'" key:KeyW:2 shot
 ```
 
-`bun run play --help` lists the steps. Browsers opened from the checkout close after ten idle minutes. `shot`, `cast` and a local `play` each take one of three browser slots; `play` gives up at once when none is free, and `--wsl` draws on the `home-wsl` machine, which needs no slot. Wrap other browser work in `bun run capture -- <command>`, which draws on the GPU, waits a minute at most for a slot and stops the command after three; `bun run capture --status` shows the owners. If no slot comes free, use `--wsl` or carry on with other work. Never raise the limits to sit in the queue: split a long run instead.
+`bun run play --help` lists the steps. Browsers opened from the checkout close after ten idle minutes. `shot`, `cast` and a local `play` each take one of three browser slots and wait up to a minute for one; `--wsl` draws on the `home-wsl` machine, which needs no slot. Wrap other browser work in `bun run capture -- <command>`, which draws on the GPU, waits a minute at most for a slot and stops the command after three; `bun run capture --status` shows the owners. If no slot comes free, use `--wsl` or carry on with other work. Never raise the limits to sit in the queue: split a long run instead.
 
 When scripting, check `play`'s exit status before using its pictures; a later shell command can mask a failure. Show the result by attaching it in your reply as `![](<absolute path under runs/screenshots/>)`, never as a bare path.
 
