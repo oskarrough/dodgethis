@@ -1147,8 +1147,11 @@ export function createSimulation(
 				jar.id === 'puffer' ? pufferLip(jar, full) : { x: jar.x, y: jar.y + jar.mouth, z: jar.z }
 			const eye = { x: player.x, y: player.y + T.eye, z: player.z }
 			const opening = jar.shots === 0 ? jar.opening : null
+			// `above` lasts the whole fight: nobody lower than this is worth his ball.
+			const above = jar.opening?.above ?? -Infinity
 			// Finale sentries take turns even when two sight lines open together.
 			if (
+				player.y < above - 1e-5 ||
 				player.z > (opening?.z ?? Infinity) ||
 				distanceTo(mouth, eye) > (opening?.range ?? 17) ||
 				(herons && jars.some((other) => other.alive && other.windup > 0)) ||
@@ -1208,14 +1211,17 @@ export function createSimulation(
 
 	const ground = { architecture, obstacles, bounds: navigation.bounds, onFloor }
 
-	function spawnFoe({ preset, x, y = 0, z, shotDelay = T.zoneShotDelay, leap }, zoneIndex) {
+	function spawnFoe(
+		{ preset, x, y = 0, z, shotDelay = T.zoneShotDelay, leap, opening },
+		zoneIndex,
+	) {
 		const readyAt = sim.t + shotDelay
 		let actor
 		if (walkers[preset]) {
 			actor = groups[preset].add({ x, z })
 			actor.readyAt = readyAt
 		} else {
-			actor = makeShooter({ preset, x, y, z, fireAt: readyAt }, jars.length)
+			actor = makeShooter({ preset, x, y, z, fireAt: readyAt, opening }, jars.length)
 			jars.push(actor)
 		}
 		if (range) return

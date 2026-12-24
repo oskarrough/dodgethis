@@ -189,6 +189,7 @@ const json = (draft) =>
 			'wakes',
 			'range',
 			'flight',
+			'above',
 			'halfX',
 			'halfZ',
 			'round',
@@ -436,7 +437,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 			const jar = { preset, ...point(p), fireAt, ...(loft && { loft }) }
 			if (wakes !== undefined) jar.wakes = wakes
 			if (architecture && p.opening !== undefined) {
-				const { range, z, flight } = p.opening
+				const { range, z, flight, above } = p.opening
 				const gated = range !== undefined
 				const crossing = z !== undefined || flight !== undefined
 				if (
@@ -445,7 +446,11 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 					(crossing && !(Number.isFinite(z) && Number.isFinite(flight) && flight > 0))
 				)
 					throw Error('Use a range or a crossing point and flight time for the opening.')
-				jar.opening = { ...(gated ? { range } : {}), ...(crossing ? { z, flight } : {}) }
+				jar.opening = {
+					...(gated ? { range } : {}),
+					...(crossing ? { z, flight } : {}),
+					...(Number.isFinite(above) && { above }),
+				}
 			}
 			// On open ground an opening is only how the first ball flies.
 			if (!architecture && p.opening !== undefined) {
@@ -550,6 +555,10 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 						`Each zone needs an enemy, radius ≥ ${m.r} m, start ≥ ${m.firstAt} s, interval ≥ ${m.interval} s, count ${m.count}–${zoneMaxCount} and a wait setting.`,
 					)
 				const after = p.afterJars === true && { afterJars: true }
+				const { range, above } = p.opening ?? {}
+				const opening = architecture &&
+					Number.isFinite(range) &&
+					Number.isFinite(above) && { opening: { range, above } }
 				return {
 					...point(p),
 					r,
@@ -560,6 +569,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 					count,
 					waitForDefeat,
 					...after,
+					...opening,
 				}
 			},
 		)

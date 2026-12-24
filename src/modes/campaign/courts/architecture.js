@@ -353,14 +353,30 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 			{ preset: 'big', x: -7.25, y: tier, z: -6.4, fireAt: 3.1, opening: { range: 9 } },
 			{ preset: 'small', x: -3.35, y: tier, z: -7.6, fireAt: 4.2, opening: { range: 5 } },
 			{ preset: 'tall', x: 6.85, y: tier, z: -7.5, fireAt: 5.3, opening: { range: 8 } },
-			// A low throw from the inner shelf, a puffer behind the return,
+			// A low throw from the far end of the inner shelf, where you see her from the
+			// foot of the stair, a puffer behind the return,
 			// then the long bill of Botijo through the window on the right.
-			{ preset: 'big', x: 3, y: east, z: 1.45, fireAt: 6.4, opening: { range: 5.7 } },
+			{ preset: 'big', x: 3, y: east, z: 3.2, fireAt: 6.4, opening: { range: 7.6 } },
 			{ preset: 'small', x: 5.6, y: east, z: 6.65, fireAt: 7.5, opening: { range: 5.2 } },
 			{ preset: 'tall', x: 12.35, y: east, z: 7.45, fireAt: 8.6, opening: { range: 7.2 } },
-			// Return fire across the well, over the gate and from the west turn.
-			{ preset: 'tall', x: -2.65, y: west, z: -2.95, fireAt: 9.7, opening: { range: 11 } },
-			{ preset: 'tall', x: -2.05, y: west, z: 12.22, fireAt: 10.8, opening: { range: 7.2 } },
+			// Return fire across the well, over the gate and from the west turn. The first holds
+			// his fire until you are off the east stair, which has its back to him.
+			{
+				preset: 'tall',
+				x: -2.65,
+				y: west,
+				z: -2.95,
+				fireAt: 9.7,
+				opening: { range: 13.4, above: east },
+			},
+			{
+				preset: 'tall',
+				x: -2.05,
+				y: west,
+				z: 12.22,
+				fireAt: 10.8,
+				opening: { range: 7.2 },
+			},
 			{ preset: 'small', x: -7.85, y: west, z: 7.75, fireAt: 11.9, opening: { range: 5.5 } },
 			// Above the bridge the gallery and eastern end of the span are occupied.
 			{ preset: 'small', x: 6.75, y: span, z: -3.75, fireAt: 7.5, opening: { range: 10 } },
@@ -373,6 +389,8 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 				z: -5.3,
 				r: 2.15,
 				preset: 'tall',
+				// He waits for the stair that climbs towards him.
+				opening: { range: 12, above: west },
 				firstAt: 6,
 				interval: 1,
 				count: 1,
