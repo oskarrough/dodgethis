@@ -1494,8 +1494,52 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// It has hopped home, or never left.
 	const inRing = ({ ring }, { figure }) =>
 		!ring || Math.hypot(figure.root.position.x - ring.x, figure.root.position.z - ring.z) < 0.02
+	// Too close to the Yard's jar to see her whole: she swells, and blows you back along `stage`'s way,
+	// your eye on her all the while. The fight waits until you have stopped.
+	function blownBack({ to, r, turn, center, ring }) {
+		const p = sim.player
+		const a = Math.atan2(p.x - center.x, p.z - center.z)
+		const from = { a, r: Math.hypot(p.x - center.x, p.z - center.z) }
+		const off = angle(yaw - a)
+		const dur = Math.max(
+			STAGE.least,
+			(Math.abs(r - from.r) + Math.abs(turn) * r) / STAGE.pace,
+			Math.abs(off) / STAGE.turn,
+		)
+		return {
+			blown: { from, r, turn, off, pitch, center },
+			to,
+			ring,
+			dur,
+			k: 0,
+			swell: ring ? 1 : 0,
+		}
+	}
+	function stepBlown(room, dt) {
+		if (room.swell < 1) {
+			if (!room.swell) sounds.play({ kind: 'coil' }, sim.player, room.blown.center)
+			return (room.swell = Math.min(1, room.swell + dt / STAGE.swell))
+		}
+		room.k = Math.min(1, room.k + dt / room.dur)
+		const { from, r, turn, off, pitch: was, center } = room.blown
+		const v = 1 - (1 - room.k) ** 3 // off at once, and slowing to a stop
+		const look = smoother(room.k)
+		const a = from.a + turn * v
+		const d = from.r + (r - from.r) * v
+		const p = sim.player
+		Object.assign(p, {
+			x: center.x + d * Math.sin(a),
+			z: center.z + d * Math.cos(a),
+			vx: 0,
+			vz: 0,
+		})
+		yaw = a + off * (1 - look)
+		pitch = was + (STAGE.pitch - was) * look
+		if (room.k >= 1) p.y = room.to.y
+	}
 	function stepRoom(room, dt) {
 		if (room.k >= 1) return
+		if (room.blown) return stepBlown(room, dt)
 		room.k = Math.min(1, room.k + dt / room.dur)
 		const { from, to } = room
 		const p = sim.player
@@ -1700,7 +1744,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		throwBall()
 	}
 	function look(across, down) {
-		if (challenging?.posting) return
+		if (challenging?.posting || challenging?.room?.blown) return
 		yaw -= across
 		pitch = THREE.MathUtils.clamp(pitch - down, -1.35, Math.PI / 2 - 0.001)
 	}
@@ -2071,8 +2115,20 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				aloft = posting.rise * smoother(u / 0.12) * smoother((1 - u) / 0.12)
 			} else if (posting && !s.gait && !s.heron)
 				hop = 0.5 * Math.abs(Math.sin(Math.PI * Math.round(posting.trip / 1.5) * stands.u))
-			else if (answering && challenging.room) hop = 0.5 * Math.sin(Math.PI * challenging.room.k)
+			else if (answering && challenging.room && (!challenging.room.blown || challenging.room.ring))
+				hop = 0.5 * Math.sin(Math.PI * challenging.room.k)
 			figure.root.position.y = at.y + scale * (0.06 * s.heed - 0.04 * nod + 0.55 * hop) + aloft
+			const blow =
+				answering && challenging.room?.blown && !challenging.room.ring && challenging.room
+			if (blow || s.puffed) {
+				// A deep breath, held at its fullest, then out: she shrinks as you go.
+				const full = blow ? smoother(blow.swell) * (1 - smoother(blow.k * 3)) : 0
+				const spent = blow ? Math.sin(Math.PI * Math.min(1, blow.k * 1.2)) : 0
+				const wide = 1 + 0.2 * full - 0.07 * spent
+				figure.root.scale.set(scale * wide, scale * (1 + 0.1 * full - 0.1 * spent), scale * wide)
+				figure.root.rotation.x += 0.22 * spent - 0.16 * full
+				s.puffed = !!blow
+			}
 			if (s.bowAge !== null && s.bowAge < 1) {
 				// Meet the player's eye, bow, hold, then rise. A beckon cuts the courtesy short.
 				if (nodAge !== null) s.bowAge = 1
@@ -2279,8 +2335,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if ((c.nod !== null || ring) && !c.start.post && !c.room && sim.player.grounded) {
 				// A throw only asks for room at arm's length. From elsewhere she hops until you come.
 				const asks = c.struck ? crowded(c.start) && !behindBack(c.start) : inReach(c.start)
-				const to = asks && openingSpot(c.start)
-				if (to && (to !== HERE || ring))
+				const far = c.start.island.level === 1 && !behindBack(c.start) && (c.struck || asks)
+				const back = far && stage(c.start)
+				const to = !back && asks && openingSpot(c.start)
+				if (back) c.room = blownBack({ ...back, ring })
+				else if (to && (to !== HERE || ring))
 					c.room = giveRoom(
 						to === HERE ? { x: sim.player.x, y: sim.player.y, z: sim.player.z } : to,
 						ring,
@@ -2742,6 +2801,74 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			}
 		s.room = { x, y, z, yaw, spot }
 		return spot
+	}
+
+	// The Yard's jar fills the view from close by, so her fight opens from far enough back to see all of
+	// her, the ball in her mouth and floor on both sides. `turn` goes round her when a wall or an edge
+	// is behind you. Null where you already stand well, or where there is nowhere better.
+	const STAGE = {
+		back: 4.2, // metres from her
+		near: 2.8, // and the least worth moving you for
+		wide: 0.5, // radians she may stand off the middle of your view
+		tall: 0.35, // and the same up or down
+		pitch: 0.02,
+		beside: 0.45, // metres of clear view past her on both sides
+		swell: 0.35, // seconds
+		least: 0.6,
+		pace: 5.5, // metres a second
+		turn: 2.6, // radians a second
+	}
+	function stage(s) {
+		const { island, ring: center, ground, bodies, clearOpening } = s
+		const { offset } = island
+		const { x, y, z } = sim.player
+		const far = Math.hypot(x - center.x, z - center.z)
+		const a = Math.atan2(x - center.x, z - center.z)
+		const spot = (r, turn) => ({
+			x: center.x + r * Math.sin(a + turn),
+			y,
+			z: center.z + r * Math.cos(a + turn),
+		})
+		const opens = (p) => {
+			const local = { x: p.x - offset.x, y: p.y - offset.y, z: p.z - offset.z }
+			return clearOpening(local) && !crowded(s, local)
+		}
+		const sees = (p, r) =>
+			[-1, 0, 1].every((side) => {
+				const w = (side * (bodies[0].r + STAGE.beside)) / r
+				const to = { x: center.x + w * (p.z - center.z), z: center.z - w * (p.x - center.x) }
+				return [0.3, 1.9].every((h) =>
+					lineClear({ x: p.x, y: p.y + T.eye, z: p.z }, { ...to, y: ground + h }),
+				)
+			})
+		if (far >= STAGE.back - 0.1) {
+			const here = { x, y, z }
+			const askew = Math.abs(angle(yaw - a)) > STAGE.wide || Math.abs(pitch) > STAGE.tall
+			return askew && opens(here) ? { to: here, r: far, turn: 0, center } : null
+		}
+		let best = null
+		let least = Infinity
+		for (let r = STAGE.back; r >= Math.max(STAGE.near, far); r -= 0.2)
+			for (let i = 0; i <= 48; i++) {
+				const turn = ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 24
+				const cost = Math.abs(turn) + 1.5 * (STAGE.back - r)
+				if (cost >= least) continue
+				const to = spot(r, turn)
+				to.y = architecture.floor(to.x, y + 0.4, to.z)
+				if (!(Math.abs(to.y - y) < 0.4) || !opens(to) || !sees(to, r)) continue
+				const steps = Math.ceil((r - far + Math.abs(turn) * r) / 0.4) || 1
+				let from = { x, y, z }
+				let clear = true
+				for (let n = 1; n <= steps && clear; n++) {
+					const next = spot(far + ((r - far) * n) / steps, (turn * n) / steps)
+					clear = canWalk(from, next)
+					from = next
+				}
+				if (!clear) continue
+				least = cost
+				best = { to, r, turn, center }
+			}
+		return best
 	}
 
 	// The resting creature itself is the challenge, cleared or not: walk up to it on its floor,
