@@ -43,21 +43,32 @@ export const createCoat = () => ({
 const BARE = ['heave', 'open', 'startle', 'beg']
 export const bare = ({ mode }) => BARE.includes(mode)
 
+// With nobody but him left, your hand empty and no ball in the air or near your feet, there is nothing to
+// think over: you are waiting for his throw, and slowed down that would take most of a minute.
+const NEAR = 4 // metres
+const waiting = (jars, balls, { x, z }) =>
+	balls.every(
+		(b) => b.gone || (b.bounced && b.owner !== 'held' && Math.hypot(b.x - x, b.z - z) > NEAR),
+	) &&
+	jars.some((j) => j.alive) &&
+	jars.every((j) => !j.alive || j.coat)
+
 // Standing still slows the world, but never while his hands are on their way.
-export const hurried = (jars, balls, t) =>
-	!balls.some((b) => b.owner === 'jar' && !b.bounced && !b.gone) &&
-	jars.some(({ alive, coat }) => {
-		if (!alive || !coat) return false
-		const { mode, since, hint, slow } = coat
-		return (
-			(slow && t - since < 1) ||
-			(mode === 'guard' && hint > 0 && balls.some((b) => b.owner === 'held')) ||
-			mode === 'startle' ||
-			mode === 'inspect' ||
-			mode === 'no' ||
-			(mode === 'beg' && t - since < 0.35)
-		)
-	})
+export const hurried = (jars, balls, t, player) =>
+	waiting(jars, balls, player) ||
+	(!balls.some((b) => b.owner === 'jar' && !b.bounced && !b.gone) &&
+		jars.some(({ alive, coat }) => {
+			if (!alive || !coat) return false
+			const { mode, since, hint, slow } = coat
+			return (
+				(slow && t - since < 1) ||
+				(mode === 'guard' && hint > 0 && balls.some((b) => b.owner === 'held')) ||
+				mode === 'startle' ||
+				mode === 'inspect' ||
+				mode === 'no' ||
+				(mode === 'beg' && t - since < 0.35)
+			)
+		}))
 
 export function createGabanRules({ player, emit, toss, returning }) {
 	const go = (jar, mode, t, tell = mode) => {

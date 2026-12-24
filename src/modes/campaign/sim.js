@@ -409,7 +409,7 @@ export function createSimulation(
 	const nido =
 		encounter.nido && !range ? createNido(sim, devices, fact, () => endRound('won')) : null
 	if (nido) sim.flyer = keep('flyer', nido.state)
-	sim.hurried = () => !sim.over && (nido?.hurried() || hurried(jars, balls, sim.t))
+	sim.hurried = () => !sim.over && (nido?.hurried() || hurried(jars, balls, sim.t, player))
 	// One level lends you nothing but her aim (borrowed.js).
 	const borrowed = encounter.borrowed ? createBorrowed() : null
 	const loan =
