@@ -455,6 +455,7 @@ export function createLevelView(
 		nido = night && !range ? addNido(layout, keep, sky, sunDisc, placed, island) : null
 		turnWheel = wheel && addWheel(layout, keep, wheel)
 		if (footing) createFloorsView(layout, keep, footing, light)
+		island?.dress?.(layout, keep)
 		devices.set(placed)
 		scarfWalls = architecture ? [...architecture.stonework, ...boxes] : boxes
 		lips = boxes.filter((o) => o.height > 1.2 && o.height < 1.7)

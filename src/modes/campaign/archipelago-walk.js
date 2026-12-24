@@ -33,6 +33,7 @@ import { fetchingSnapper } from './creatures/fetching-snapper.js'
 import { kingAtHome } from './creatures/king-home.js'
 import { carried, createReins } from './creatures/king.js'
 import kingTrial from './playground-king.json'
+import { glazierDoor, pouredGlaze } from './courts/glazier-door.js'
 import { nidoDoor } from './courts/nido-door.js'
 import { nightFlyer } from './creatures/guacharo.js'
 import { jarPipe } from './creatures/jar-pipe.js'
@@ -791,6 +792,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				herons: false,
 				oneBall: true,
 				king: kingAtHome(kingDecks, kingBeaten),
+				footing: [pouredGlaze],
 			},
 			// The lens and shots can descend below zero here, so the zero-height slabs also stop them.
 			[...architecture.stonework, ...architecture.base],
@@ -2650,7 +2652,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		enter: () => flyer.visited(),
 		home: (won) => won && espira.visit(),
 	})
-	const rooms = [nido]
+	const rooms = [nido, glazierDoor(walk, run.signal, memory)]
 	const flyer = nightFlyer(walk, run.signal, {
 		met: memory?.guacharo ?? false,
 		meet: () => memory?.remember({ guacharo: true }),

@@ -29,6 +29,7 @@ import {
 	upperCourts,
 } from './upper-courts.js'
 import { bathsBell } from './still-water.js'
+import { buildGlazierPorch, glazierGap } from './glazier-door.js'
 import { buildCrackedKiln, crackedKilnSpots, shaftMouth } from './cracked-kiln.js'
 import { clayColors, clayPalette } from './light.js'
 import { buildArchRoute } from './arch-route.js'
@@ -546,6 +547,7 @@ const BETWEEN = {
 	'aqueduct-spans': 'Aqueduct bridges',
 	'bridges-west': 'West bridges',
 	doorkeeper: 'The doorkeeper’s lodge',
+	glazier: 'The glazier’s porch',
 	'bridges-east': 'East bridges',
 }
 
@@ -796,6 +798,7 @@ export function buildArchipelago() {
 				{ axis: 'x', x: -52.5, z: 39.5, width: 3.4 },
 				{ axis: 'z', x: -41.5, z: 32.5, width: 3.4 },
 				basinGate,
+				glazierGap,
 			],
 		},
 		{
@@ -975,6 +978,12 @@ export function buildArchipelago() {
 			name: 'doorkeeper',
 			build(local) {
 				buildDoorkeeperLodge(mirrorWorld(local, collision, { x: 0, y: 0, z: 0 }))
+			},
+		},
+		{
+			name: 'glazier',
+			build(local) {
+				buildGlazierPorch(local, collision)
 			},
 		},
 		{

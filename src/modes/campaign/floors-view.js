@@ -93,7 +93,7 @@ const sandLook = /* glsl */ `
 
 export function createFloorsView(parent, keep, floors, light) {
 	const sun = new THREE.Vector3().fromArray(light?.toArray?.() ?? light ?? [-0.78, 1, 0.29])
-	for (const { kind, x, z, halfX, halfZ, round = 0 } of floors) {
+	for (const { kind, x, y = 0, z, halfX, halfZ, round = 0 } of floors) {
 		const sand = kind === 'sand'
 		const wide = 2 * halfX + 0.6,
 			deep = 2 * halfZ + 0.6
@@ -117,7 +117,7 @@ export function createFloorsView(parent, keep, floors, light) {
 		)
 		const mesh = new THREE.Mesh(geometry, material)
 		mesh.name = `floor-${kind}`
-		mesh.position.set(x, lift, z)
+		mesh.position.set(x, y + lift, z)
 		mesh.layers.set(FORWARD_LAYER)
 		mesh.renderOrder = -3.2 // over the floor print and its decals, under every shadow
 		parent.add(mesh)

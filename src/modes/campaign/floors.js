@@ -3,6 +3,7 @@ import T from './tune.js'
 // Two floors that change the price of a step. Glaze is slippery: you glide on after you let go, and
 // time runs until you stop. Sand gives way: a step covers less ground, so everything in the air
 // comes further. A level lists them as rounded rectangles; the rest of the paving is plain stone.
+// In the World, where one floor can pass over another, each also gives its height.
 
 // Metres inside the edge: positive on the floor, negative outside it.
 export function inset({ x, z, halfX, halfZ, round = 0 }, at) {
@@ -12,7 +13,9 @@ export function inset({ x, z, halfX, halfZ, round = 0 }, at) {
 }
 
 export function createFloors(list) {
-	const at = (point) => list.find((floor) => inset(floor, point) > 0)?.kind ?? null
+	const level = ({ y }, point) => y === undefined || Math.abs(point.y - y) < 0.25
+	const at = (point) =>
+		list.find((floor) => level(floor, point) && inset(floor, point) > 0)?.kind ?? null
 	const gliding = (p) => p.footing === 'glaze' && Math.hypot(p.vx, p.vz) > 1e-6
 
 	// The floor you last stood on keeps its hold until you land: a leap off the glaze carries you

@@ -74,6 +74,8 @@ export function worldMemory(onFailure) {
 		// The guácharo has shown itself. Until then it comes on the first night you bring.
 		guacharo: world?.guacharo === true,
 		nido: world?.nido === true,
+		// The glazier's yard behind the Baths is won.
+		glazier: world?.glazier === true,
 		// The king has lost his crown to you, and carries you about.
 		king: world?.king === true,
 		// Each end of the bay crossing remembers its own visit.

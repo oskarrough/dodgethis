@@ -1049,6 +1049,7 @@ export function createSimulation(
 			const rising = p.vy > 0
 			if (architecture.walk(p, beforeY, slide)) emit?.('land', { x: p.x, y: p.y, z: p.z })
 			if (rising && p.vy === 0) p.jumping = false // A ceiling cut the climb short.
+			if (p.grounded) feelFloor(p, emit)
 			if (emit) trackPlayerMotion(dt, p.x - beforeX, p.z - beforeZ, mx, mz)
 			return
 		}
@@ -1064,12 +1065,15 @@ export function createSimulation(
 			p.y = 0
 			p.vy = 0
 			p.grounded = true
-			const footing = floors?.at(p)
-			if (floors && footing !== p.footing) {
-				p.footing = footing
-				if (footing) emit?.('footing', { floor: footing, x: p.x, z: p.z })
-			}
+			feelFloor(p, emit)
 		}
+	}
+
+	function feelFloor(p, emit) {
+		const footing = floors?.at(p)
+		if (!floors || footing === p.footing) return
+		p.footing = footing
+		if (footing) emit?.('footing', { floor: footing, x: p.x, z: p.z })
 	}
 
 	function slideJars(p) {
@@ -1667,7 +1671,7 @@ export function createSimulation(
 			if (Math.abs(ball.vy) > 1.2)
 				fact('bounce', { ball: ball.id, ...point, hard: !ball.bounced, speed, ...clay })
 			ball.vy = Math.abs(ball.vy) * T.bounce
-			if (floors && !hit.stone) floors.land(ball, point)
+			if (floors && (architecture || !hit.stone)) floors.land(ball, point)
 			else {
 				ball.vx *= 0.75
 				ball.vz *= 0.75
