@@ -148,6 +148,14 @@ export default {
 	// Tinaja wanders between throws. Botijo leaps clear of the return once per spit.
 	// The signed stride runs from home to the first end, then hops cross the whole path.
 	// Presets are the keys used by saved encounters. Use the creature's id in play.
+	// Tinaja's first fight in the World, until you have won it once.
+	firstFight: {
+		cone: (55 * Math.PI) / 180, // the glove finds her ball anywhere in view, not just at the reticle
+		early: 0.5, // s of the round that a press too soon still counts
+		late: 0.2, // s the ball may be upon you before you fall
+		daze: 1.8, // s she reels from her first crack
+		mercy: 2, // losses in a row before her throws land in an empty hand by themselves
+	},
 	shooters: [
 		{
 			preset: 'big',

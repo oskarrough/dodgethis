@@ -705,7 +705,14 @@ export function createLevelView(
 
 	// Until her first spit of a gentle opening, she has your ball.
 	const keeps = (slice, { mouthful, spec }) =>
-		!!mouthful && !!spec.opening?.gentle && slice.t < (spec.firstSpitAt ?? Infinity)
+		!!mouthful &&
+		!!spec.opening?.gentle &&
+		(slice.t < (spec.firstSpitAt ?? Infinity) || dueIn(slice, spec) < 1.3)
+	// While you are learning, each of her throws shows in her mouth before it comes.
+	function dueIn(slice, spec) {
+		if (!spec.firstFight || slice.held !== null) return Infinity
+		return (spec.spits.find((at) => at > slice.t) ?? spec.next + T.windup) - slice.t
+	}
 
 	// It stands proud of her lip and swells there, so it shows from across the Yard. As she draws
 	// breath it settles back to the size it flies at.
@@ -724,11 +731,22 @@ export function createLevelView(
 
 	// Before that first spit she holds her breath while you stand still. Every step you take tips her
 	// towards you and sets her hopping, and when you stop she sinks back.
+	let stared = 0 // seconds of real play, which run on while the round crawls
 	function drawEager(slice, jar) {
 		const want = keeps(slice, jar) ? THREE.MathUtils.smoothstep(slice.scale, 0.1, 0.9) : 0
 		jar.eager = (jar.eager ?? 0) + (want - (jar.eager ?? 0)) * 0.16
 		jar.figure.root.rotation.x += 0.34 * jar.eager
 		jar.holder.position.y += 0.16 * jar.eager * Math.abs(Math.sin(slice.t * 9))
+		// Stand and stare, and she rears back and jabs the ball at you: this one is for you.
+		if (jar.spec.firstFight && want < 0.5 && keeps(slice, jar)) {
+			const beat = (stared % 1.5) / 1.5
+			const rear =
+				THREE.MathUtils.smoothstep(beat, 0, 0.45) - THREE.MathUtils.smoothstep(beat, 0.45, 0.55)
+			const jab =
+				THREE.MathUtils.smoothstep(beat, 0.47, 0.56) - THREE.MathUtils.smoothstep(beat, 0.6, 0.9)
+			jar.figure.root.rotation.x += 0.42 * jab - 0.24 * rear
+			jar.mouthful.position.y += 0.12 * rear
+		}
 	}
 
 	// Where the ball and your glove lie from her face. She breaks in the attitude she was struck in.
@@ -787,6 +805,7 @@ export function createLevelView(
 			news,
 			gulpAt,
 			keeps: keeps(slice, jar),
+			glares: dueIn(slice, jar.spec) < 1.3,
 		})
 	}
 
@@ -907,6 +926,9 @@ export function createLevelView(
 						calm: 1 - THREE.MathUtils.smoothstep(windup, 0, 0.4),
 					})
 					if (jar.mouthful) drawEager(slice, jar)
+					const reeling = slice.t - (jar.spec.dazedAt ?? Infinity)
+					const dizzy = reeling >= 0 ? Math.max(0, 1 - reeling / T.firstFight.daze) : 0
+					jar.figure.root.rotation.z = 0.3 * dizzy * (dizzy && Math.sin(reeling * 8))
 				} else {
 					const broke = Number.isFinite(brokeAt) ? parted(slice.t - brokeAt) : 1
 					// She parts in the attitude she was struck in, and it leaves the pieces as they fall.
@@ -1058,6 +1080,7 @@ export function createLevelView(
 
 	function stepLiveHand(slice, camera, realDt, beckoning) {
 		const { knock, bob } = slice
+		stared += realDt
 		if (reload > 0) reload -= realDt
 		hand.draw(
 			camera.eye,

@@ -257,6 +257,10 @@ export function createSimulation(
 		held: null,
 	}
 	if (floors) player.footing = floors.at(player)
+	// Tinaja's first fight, until you have won it once. The round keeps the terms it began with: the
+	// World counts your losses in the encounter, and this copy never changes (see `firstFight` in tune.js).
+	const firstFight = encounter.firstFight ? { losses: encounter.firstFight.losses ?? 0 } : null
+	let reachedAt = -Infinity
 	function makeShooter({ preset, x, y = 0, z, fireAt, opening, loft, wakes }, index) {
 		const j = T.shooters.find((spec) => spec.preset === preset)
 		// Tinaja's low drive just skims the parapet in the seventh court.
@@ -293,6 +297,7 @@ export function createSimulation(
 			windup: 0,
 			yaw: Math.atan2(player.x - x, player.z - z),
 			...(j.id === 'gaban' && { coat: createCoat() }),
+			...(firstFight && { firstFight: true, spits: [] }),
 		}
 	}
 	const jars = encounter.jars.map(makeShooter)
@@ -354,7 +359,16 @@ export function createSimulation(
 		},
 	}
 	const cast = walkerLists((list, preset) => groups[preset]?.[list])
-	const sim = { t: 0, player, jars, ...cast, balls, facts, over: null }
+	const sim = {
+		t: 0,
+		player,
+		jars,
+		...cast,
+		balls,
+		facts,
+		over: null,
+		...(firstFight && { firstFight }),
+	}
 	// One level has a king in it (creatures/king.js).
 	const king = encounter.king ? createKing(encounter.king) : null
 	const kingCourt = (env) =>
@@ -509,8 +523,12 @@ export function createSimulation(
 			dy = ball.y - eye.y,
 			dz = ball.z - eye.z
 		const distance = Math.hypot(dx, dy, dz)
+		if (ball.touchedAt !== undefined) return 1
 		if (distance <= T.ballRadius) return 0
 		const dot = (dx * f.x + dy * f.y + dz * f.z) / distance
+		// While you are learning, the glove goes for any ball of hers in view.
+		if (firstFight && ball.owner === 'jar' && !ball.bounced)
+			return dot < Math.cos(T.firstFight.cone) || screened(eye, ball) ? 0 : dot
 		const edge = Math.asin(T.ballRadius / distance)
 		if (dot <= 0 || dot < Math.cos(Math.max(T.catchAngle, edge + 0.04))) return 0
 		// Seeing over a low wall doesn't mean the glove can reach through it.
@@ -686,6 +704,7 @@ export function createSimulation(
 		const ball = sim.catchable(bob)
 		if (ball) return catchBall(ball)
 		const incoming = sim.catchable(bob, true)
+		if (firstFight) reachedAt = sim.t
 		if (incoming) closing = { ball: incoming, until: now + T.grace }
 		fact('grab', { x: player.x, z: player.z })
 		return 'grab'
@@ -974,7 +993,9 @@ export function createSimulation(
 			dz = target.z - z
 		// A timed balcony lob leads the walk for its full hang time, once. Gabán's goes to where you stand.
 		// A gentle one also goes to where you stood, and is never quicker than her ordinary throw.
-		const first = jar.shots === 0 ? jar.opening : undefined
+		const first = jar.shots === 0 || firstFight ? jar.opening : undefined
+		const soft = first?.soft && (jar.shots === 0 || firstFight?.losses >= T.firstFight.mercy)
+		jar.spits?.push(sim.t)
 		if (jar.shots === 0) jar.firstSpitAt = sim.t
 		const flight = first?.flight
 		const lead =
@@ -1015,7 +1036,7 @@ export function createSimulation(
 			gone: false,
 		}
 		// Walk into a soft first throw and it drops into your empty hand.
-		if (first?.soft) ball.soft = true
+		if (soft) ball.soft = true
 		// Slowed down, a throw would lead a walker much further, perhaps into a wall. Lead by as much as clears it.
 		if (lead && flight === undefined && direct < least)
 			for (const share of [1, 0.75, 0.5, 0.25, 0]) {
@@ -1230,6 +1251,11 @@ export function createSimulation(
 			return
 		}
 		jar.wakes = undefined
+		// While you are learning she never throws at a full hand. Take your time and aim.
+		if (firstFight && player.held !== null) {
+			jar.next = sim.t + 0.1
+			return
+		}
 		// Check sight even for a sentry set to fire at zero. Once the jar draws
 		// breath a dash behind the reveal still sends its shot into the clay.
 		if (sentries) {
@@ -1779,6 +1805,11 @@ export function createSimulation(
 		if ((!precision || jar.coat) && !jar.cracked) {
 			jar.cracked = true
 			fact('crack', { jar: jar.index, ball: ball.id, ...contact, ...blow })
+			if (firstFight) {
+				jar.dazedAt = sim.t
+				jar.windup = 0
+				jar.next = sim.t + T.firstFight.daze
+			}
 			return
 		}
 		jar.alive = false
@@ -1859,8 +1890,13 @@ export function createSimulation(
 					ball.bounced = true
 					ball.rest = T.linger
 				} else if (ball.soft && player.held === null) catchBall(ball)
-				else reboundBall(ball)
+				else if (!firstFight || player.held !== null) reboundBall(ball)
+				else if (sim.t - reachedAt < T.firstFight.early) catchBall(ball)
+				else ball.touchedAt ??= sim.t
 			}
+			// A late press still saves you while the ball is upon you.
+			if (ball.touchedAt !== undefined && ball.owner === 'jar' && !ball.bounced)
+				if (sim.t - ball.touchedAt >= T.firstFight.late || player.held !== null) reboundBall(ball)
 		}
 		// Forget spent balls, but keep the held one and anything still in the air.
 		for (let i = balls.length - 1; i >= 0; i--) if (balls[i].gone) balls.splice(i, 1)

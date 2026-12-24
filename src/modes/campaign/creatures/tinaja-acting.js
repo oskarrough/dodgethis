@@ -63,12 +63,14 @@ function feel(scene) {
 		news,
 		gulpAt,
 		keeps,
+		glares,
 	} = scene
 	const pose = { ...rest }
 	const mix = (target, k) => {
 		if (k) for (const key in target) pose[key] += (target[key] - pose[key]) * k
 	}
 	if (keeps) mix(keeping, 1)
+	if (glares) mix(aiming, 0.85)
 	const won = beat?.hitAt !== undefined
 	if (windup > 0 && !won) {
 		mix(aiming, ease(T.windup - windup, 0, 0.12))
