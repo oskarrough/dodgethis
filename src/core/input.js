@@ -152,7 +152,12 @@ canvas.addEventListener('pointerdown', (e) => {
 	const wasHeld = pointerHeld || padShootHeld
 	activePointerId = e.pointerId
 	// A locked pointer (first-person mouse look) can't also be captured; it already goes nowhere else.
-	if (document.pointerLockElement !== canvas) canvas.setPointerCapture(e.pointerId)
+	// While a lock is still being granted the browser refuses too, before the element shows as locked.
+	try {
+		if (document.pointerLockElement !== canvas) canvas.setPointerCapture(e.pointerId)
+	} catch (error) {
+		if (error.name !== 'InvalidStateError') throw error
+	}
 	pointerHeld = true
 	if (!wasHeld) pressQueued = true
 })
