@@ -32,7 +32,7 @@ A new creature is its own files (`creatures/king.js` is the pattern), a line in 
 
 `bun run cast <hero> --clip` uses real pointer and key input and writes asserted facts, frame sheets and authored-speed video without the HUD. See [ability feel](../.agents/skills/ability-feel/SKILL.md) for staged casts and limits.
 
-To try a change with real input, use `bun run play`. It starts a server of its own, plays your steps, saves JPEGs under `runs/screenshots/play/`, prints script errors and frame times and closes everything within `--time` seconds (90, or up to 110):
+To try a change with real input, use `bun run play`. It starts a server of its own, plays your steps, saves JPEGs under `runs/screenshots/play/` (`name.jpg` links the latest picture of that name), prints script errors and frame times and closes everything within `--time` seconds (90, or up to 110):
 
 ```sh
 bun run play "?mode=jars&level=1" wait:1 key:KeyW:1 shot:walked right:640,200 shot:threw

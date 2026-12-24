@@ -1,6 +1,6 @@
 // bun run play <link> [step…] — play a link in a real browser with real keys and mouse.
 import { existsSync } from 'node:fs'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, symlink, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { GPU_ARGS, runLocked, UNCAPPED_ARGS } from './capture.js'
@@ -21,7 +21,8 @@ const WORLD_CHALLENGE = {
 }
 
 const HELP = `bun run play [options] <link> [step…]
-  link   "?mode=jars&level=1", a path, or a full URL (a localhost one is served from this checkout)
+  link   "?mode=jars&level=1", a path, or a full URL (a localhost one is served from this checkout,
+         but not with --wsl: use the relative form there)
   steps  wait:2            seconds
          until:<js>        wait until true, e.g. until:dt.screen()==='match'
          key:KeyW[:1.5]    press, or hold for seconds; KeyW+ShiftLeft together
@@ -95,6 +96,27 @@ const size = values.size
 	.split('x')
 	.map((n) => Math.min(Math.max(Math.round(Number(n)) || 720, 200), 1999))
 
+const targetLink = link || WORLD_SPOTS[0].link
+const given = /^https?:/.test(targetLink)
+	? new URL(targetLink)
+	: new URL(targetLink.startsWith('?') ? `/${targetLink}` : targetLink, 'http://127.0.0.1')
+let url = given.href
+let origin = given.origin
+let server
+const external = /^https?:/.test(link || '')
+const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(
+	given.hostname.toLowerCase().replace(/\.$/, ''),
+)
+if (values.wsl && external && loopback) {
+	// Another machine's localhost is not this checkout; the relative form serves this one.
+	const rel = `${given.pathname}${given.search}${given.hash}`
+	const relative = given.pathname === '/' && given.search ? rel.slice(1) : rel
+	console.error(
+		`play: --wsl draws on home-wsl, where ${given.origin} is not this checkout; use "${relative}" instead`,
+	)
+	process.exit(1)
+}
+
 if (!values.wsl && process.env.DT_CAPTURE_LOCKED !== '1') {
 	process.env.DT_CAPTURE_WAIT = '0'
 	const code = runLocked([process.execPath, import.meta.path, ...Bun.argv.slice(2)])
@@ -109,14 +131,6 @@ if (!existsSync(join(root, 'node_modules')))
 		stdio: ['ignore', 'inherit', 'inherit'],
 	})
 
-const targetLink = link || WORLD_SPOTS[0].link
-const given = /^https?:/.test(targetLink)
-	? new URL(targetLink)
-	: new URL(targetLink.startsWith('?') ? `/${targetLink}` : targetLink, 'http://127.0.0.1')
-let url = given.href
-let origin = given.origin
-let server
-const external = /^https?:/.test(link || '')
 if (!external && ['127.0.0.1', 'localhost'].includes(given.hostname)) {
 	// A server of our own, inside this process: it cannot outlive the run or be anyone else's.
 	Bun.spawnSync(['bun', 'run', 'collect-mods'], {
@@ -202,8 +216,21 @@ const shots = join(root, 'runs/screenshots/play')
 await mkdir(shots, { recursive: true })
 const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '')
 for (const { name, data } of report.shots) {
-	const file = join(shots, `${stamp}-${name.replace(/[^\w-]/g, '-')}.jpg`)
+	const safe = name.replace(/[^\w-]/g, '-')
+	const stamped = `${stamp}-${safe}.jpg`
+	const file = join(shots, stamped)
 	await writeFile(file, Buffer.from(data, 'base64'))
+	const alias = join(shots, `${safe}.jpg`)
+	let blocked = false
+	try {
+		const existing = await lstat(alias)
+		// Only replace our own link; a regular file under that name is someone else's.
+		if (existing.isSymbolicLink()) await unlink(alias)
+		else blocked = true
+	} catch (error) {
+		if (error.code !== 'ENOENT') throw error
+	}
+	if (!blocked) await symlink(stamped, alias)
 	console.log(file)
 }
 for (const [js, result] of report.evals)
