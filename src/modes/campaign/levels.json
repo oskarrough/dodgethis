@@ -2,6 +2,7 @@
 	{
 		"title": "1",
 		"seed": 7,
+		"aloft": 0.9,
 		"spawn": { "x": -6, "z": 8 },
 		"jars": [
 			{
