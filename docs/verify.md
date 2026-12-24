@@ -41,9 +41,9 @@ bun run play "?mode=jars&world" --wsl "until:dt.screen()==='jars'" key:KeyW:2 sh
 
 `bun run play --help` lists the steps. Browsers opened from the checkout close after ten idle minutes. `shot`, `cast` and a local `play` each take one of three browser slots; `play` gives up at once when none is free, and `--wsl` draws on the `home-wsl` machine, which needs no slot. Wrap other browser work in `bun run capture -- <command>`, which draws on the GPU, waits a minute at most for a slot and stops the command after three; `bun run capture --status` shows the owners. If no slot comes free, use `--wsl` or carry on with other work. Never raise the limits to sit in the queue: split a long run instead.
 
-Show the result by attaching it in your reply as `![](<absolute path under runs/screenshots/>)`, never as a bare path.
+When scripting, check `play`'s exit status before using its pictures; a later shell command can mask a failure. Show the result by attaching it in your reply as `![](<absolute path under runs/screenshots/>)`, never as a bare path.
 
-Wait for the visible state, not elapsed time. `!el?.hidden` passes for a missing element. For ordinary startup, leave diagnostics off. For inspection, `agent-browser errors` and `agent-browser eval 'dt.screen()'` distinguish a boot error from a missing control. Production exposes [window.dt](../src/core/proof.js) with `?debug` or Backquote. Press Backquote again to hide the Tuner.
+Wait for the visible state, not elapsed time. `!el?.hidden` passes for a missing element. Leave diagnostics off for ordinary play on the live site. Add `?debug` (or `&debug`) for steps that need [window.dt](../src/core/proof.js); local play exposes it without the flag. Backquote also exposes it where the Tuner is allowed. Press Backquote again to hide the Tuner. Use `agent-browser errors` to inspect script errors.
 
 ## Match controls
 

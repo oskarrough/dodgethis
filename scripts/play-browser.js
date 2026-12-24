@@ -47,8 +47,49 @@ const sleep = (seconds) => {
 	return Bun.sleep(seconds * 1000)
 }
 
+const pageReady = `document.readyState === 'complete' && document.querySelector('body:not([data-booting]) canvas.app')`
+
+async function waitForBoot() {
+	for (;;) {
+		const state = await evaluate(`(() => {
+			const hud = document.querySelector('.hud:not([hidden])')
+			if (hud?.textContent.startsWith('boot error — see console')) return hud.textContent
+			if (document.readyState === 'complete' && !document.querySelector('canvas.app'))
+				return 'not a DodgeThis game page: ' + location.href
+			return Boolean(${pageReady})
+		})()`).catch(() => false)
+		if (state === true) return
+		if (state) throw new Error(state)
+		await sleep(0.2)
+	}
+}
+
+function missingDtError(js, error) {
+	return (
+		error.message.endsWith('ReferenceError: dt is not defined') ||
+		(/^\s*(?:window|globalThis)\s*\.\s*dt\s*\./.test(js) &&
+			error.message.startsWith('Evaluation error: TypeError: Cannot read properties of undefined'))
+	)
+}
+
+async function checkDt() {
+	if (
+		await evaluate(`Boolean(${pageReady} && typeof window.dt === 'undefined')`).catch(() => false)
+	)
+		throw new Error('window.dt is unavailable; add the debug flag to the URL (?debug or &debug)')
+}
+
+// Only a standalone dt chain (possibly called or compared to a literal) needs dt on every poll.
+// A compound wait may still succeed once another branch becomes true.
+const dtWait =
+	/^\s*(?:(?:window|globalThis)\s*\.\s*)?dt(?:\s*(?:\?\.|\.)\s*[\w$]+)*(?:\s*(?:\?\.)?\(\s*\))?(?:\s*===?\s*(?:"[^"\\\r\n]*"|'[^'\\\r\n]*'|-?\d+(?:\.\d+)?|true|false|null))?\s*$/
+
 async function until(js, pace = 0.2) {
-	while (!(await evaluate(`Boolean(${js})`).catch(() => false))) await sleep(pace)
+	const expectsDt = dtWait.test(js)
+	while (!(await evaluate(`Boolean(${js})`).catch(() => false))) {
+		if (expectsDt) await checkDt()
+		await sleep(pace)
+	}
 }
 
 function summarize(ms, calls, tris) {
@@ -248,8 +289,13 @@ async function step(text) {
 	const rest = colon < 0 ? '' : text.slice(colon + 1)
 	if (verb === 'wait') await sleep(Number(rest))
 	else if (verb === 'until') await until(rest)
-	else if (verb === 'eval') report.evals.push([rest, await evaluate(rest)])
-	else if (verb === 'key') {
+	else if (verb === 'eval') {
+		const result = await evaluate(rest).catch(async (error) => {
+			if (missingDtError(rest, error)) await checkDt()
+			throw error
+		})
+		report.evals.push([rest, result])
+	} else if (verb === 'key') {
 		const [keys, seconds = 0.1] = rest.split(':')
 		for (const key of keys.split('+')) await agent(['keydown', key])
 		await sleep(Number(seconds))
@@ -275,9 +321,7 @@ try {
 		await runTour(job.tour)
 	} else {
 		await agent(['open', job.url])
-		await until(
-			'(window.dt || location.hostname === "dodgethis.0sk.ar") && document.readyState === "complete"',
-		)
+		await waitForBoot()
 		await sleep(job.settle)
 		report.renderer = await evaluate(`(() => {
 			const gl = window.game?.renderer?.getContext() ?? document.createElement('canvas').getContext('webgl2')
