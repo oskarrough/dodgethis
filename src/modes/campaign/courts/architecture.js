@@ -223,11 +223,15 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 	const tier = 3.6
 	for (let i = 0; i < 15; i++) {
 		const h = ((i + 1) * tier) / 15
-		block(pale, -7, 4.75 - i / 2, 4, 0.5, -0.05, h, 0.035)
+		const low = i > 7 && i < 13 ? 2 : -0.05 // the west passage runs under these treads
+		block(pale, -7, 4.75 - i / 2, 4, 0.5, low, h, 0.035)
 		block(pale, 7, -2.25 + i / 2, 4, 0.5, tier - 0.3, tier + h, 0.035)
 		block(pale, 4.2 - i * 0.6, 7.12, 0.6, 2.7, 2 * tier + h - 1.05, 2 * tier + h, 0.045)
 	}
-	block(red, 7, 1.25, 4, 7.5, 0, tier - 0.3)
+	// Fall off the outside of either flight and a low passage leads back under it to the court.
+	block(red, 7, -0.85, 4, 3.3, 0, tier - 0.3)
+	vault(red, 7, 2.2, 5.6, 4, 0, tier - 0.3, 1.35, 1.5, { side: true, rise: 1.15 })
+	vault(pale, -7, -0.25, 2.5, 4, 0, 2, 1, 1.2, { side: true, rise: 0.7, bevel: 0.035 })
 	for (const s of [-1, 1]) block(ochre, s * 7, -6, 4, 7, 0, tier)
 	vault(celadon, 0, -4.25, 10, 3.5, 0, tier, 4.18, 0.62, { rise: 2.36 })
 	// Either cross the exposed span or slip behind its three piers on the rear walk.
