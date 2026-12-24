@@ -148,6 +148,7 @@ export default {
 			// Level 9: Tinaja in front of you, her first ball a gift; then the Snapper who dozed behind
 			// her; then the Puffer who watched from the other corner. Nobody comes from an alley.
 			9: {
+				firstFight: { mercy: 1 }, // one loss, and from then on every ball drops into your empty hand
 				first: { fireAt: 1, opening: { flight: 1.4, gentle: true, soft: true } },
 				arrivals: [
 					{

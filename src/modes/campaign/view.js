@@ -335,10 +335,20 @@ function createTimeEffects(parent, own) {
 						width: 0.16,
 					})
 				} else if (fact.kind === 'pop') {
-					// The gold ring means it is finished. A stagger earns only the flash.
-					if (!fact.staggered)
+					// The gold ring means it is finished. A stagger earns only a thin ring: a round
+					// glow hanging between his teeth while time stands still looks like a ball to catch.
+					if (!fact.staggered) {
 						drawShell(at, age, { color: gold, from: 0.14, to: 0.66, life: 0.21, y: fact.y })
-					drawFlare(at, age, { color: cream, size: 0.85, streak: 1.65, life: 0.13, y: fact.y })
+						drawFlare(at, age, { color: cream, size: 0.85, streak: 1.65, life: 0.13, y: fact.y })
+					} else
+						drawRing(at, age, {
+							color: cream,
+							y: fact.y,
+							from: 0.25,
+							to: 1.3,
+							life: 0.16,
+							width: 0.07,
+						})
 				} else if (fact.kind === 'catch') {
 					drawCatch(fact, age, forces.get(fact) ?? 0)
 				} else if (fact.kind === 'knock') {
@@ -565,6 +575,11 @@ export function createLevelView(
 		seat.dz = (seat.dz ?? 0) + (tz - (seat.dz ?? 0)) * (tx || tz ? 0.45 : 0.06)
 		seat.holder.position.x = seat.x + seat.dx
 		seat.holder.position.z = seat.z + seat.dz
+		// A ball that reaches him all the same gets a shake of the head: not his turn yet.
+		const { x, z } = seat.holder.position
+		if (flying.some((b) => Math.hypot(b.x - x, b.z - z) < 1)) seat.no = 1
+		seat.no = (seat.no ?? 0) * 0.95
+		seat.holder.rotation.y += 0.5 * seat.no * Math.sin(30 * seat.no)
 	}
 	function peek(spec, t) {
 		let lift = 0
