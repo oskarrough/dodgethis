@@ -139,6 +139,7 @@ export function railCast(starts, cleared) {
 		.map((name) => starts.find(({ island }) => island.name === name))
 		.filter((start) => start && LEVELS.includes(start.island.level))
 		.map((start) => ({ start, kind: kindOf(start) }))
+		.filter(({ kind }) => kind in EDGE) // Gabán has not learnt to climb the wall
 	const first = won.filter(({ kind }, i) => won.findIndex((w) => w.kind === kind) === i)
 	const friends = [...first, ...won.filter((w) => !first.includes(w))].slice(0, 3)
 	const cast = []
