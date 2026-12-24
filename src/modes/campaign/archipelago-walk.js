@@ -1813,8 +1813,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 		const pressed = (action) => intent.pressed.some((p) => p.action === action)
 		const sailing = ferry.sailing || led
+		const push = touch.move ?? intent.move
+		// A thumb or a stick lets go by resting. A held key repeats, so only a fresh press ends it (controlWalk).
+		if (!push.x && !push.z && (touch.using || app.input.activeDevice() === 'gamepad'))
+			heldOver = false
 		const input = {
-			move: sailing ? { x: 0, z: 0 } : (touch.move ?? intent.move),
+			move: sailing || heldOver ? { x: 0, z: 0 } : push,
 			jump: !sailing && pressed('jump'),
 			dash: !sailing && pressed('dash'),
 			yaw,
@@ -2351,6 +2355,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		scope.camera.frame(() => camera)
 		scope.system('present', presentWalk)
 		scope.intents.suspend(() => !active)
+		window.addEventListener(
+			'keydown',
+			(e) => {
+				if (!e.repeat && /^(Key[WASD]|Arrow)/.test(e.code)) heldOver = false
+			},
+			{ capture: true, signal: scope.signal },
+		)
 		window.addEventListener(
 			'keydown',
 			(e) => {
@@ -3077,6 +3088,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		struck.length = 0
 	}
 
+	// Whoever still pushes on when a room lets them out stands still until they push anew,
+	// or they would walk straight back through its door.
+	let heldOver = false
 	// Nido borrows the walk's night but brings its own sky and floor. As in a
 	// Challenge, the clock outside (including the sundial) waits until we leave.
 	function startRoom(room) {
@@ -3095,6 +3109,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					room.home?.(won)
 					view.root.visible = walk.visible = true
 					run.intents.cancel('local')
+					heldOver = true
 					settle(spot)
 					saveProgress()
 					returnedAt = performance.now()
