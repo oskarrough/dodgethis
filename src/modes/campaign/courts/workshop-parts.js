@@ -6,6 +6,8 @@ import { KIND } from './workshop-light.js'
 export function workbench() {
 	const parts = []
 	const color = new THREE.Color()
+	const things = []
+	let within = false
 
 	// Place any geometry: `at` moves it, `turn` is an Euler applied first.
 	function put(shape, tint, kind = KIND.plain, at = [0, 0, 0], turn = null) {
@@ -26,6 +28,18 @@ export function workbench() {
 
 	return {
 		put,
+		things,
+		// Everything `make` cuts is one thing, which can later be found again in the merged mesh: its
+		// vertices from `start`, `count` of them.
+		thing(about, make) {
+			if (within) return make()
+			within = true
+			const first = parts.length
+			const made = make()
+			within = false
+			things.push({ ...about, first, last: parts.length })
+			return made
+		},
 		box(x0, x1, y0, y1, z0, z1, tint, kind) {
 			return put(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), tint, kind, [
 				(x0 + x1) / 2,
@@ -68,6 +82,12 @@ export function workbench() {
 		},
 		finish() {
 			const whole = mergeGeometries(parts)
+			const starts = [0]
+			for (const part of parts) starts.push(starts.at(-1) + part.attributes.position.count)
+			for (const it of things) {
+				it.start = starts[it.first]
+				it.count = starts[it.last] - it.start
+			}
 			for (const part of parts) part.dispose()
 			return whole
 		},

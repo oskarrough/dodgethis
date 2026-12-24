@@ -6,7 +6,7 @@ export const clay = ['#d9b79c', '#c98f6c', '#b8694a', '#e6d3bd', '#a98a80']
 const glaze = ['#6f7f9a', '#8a4f3c', '#e2cfae', '#7d8f7a', '#4d4a5e', '#c7a06a']
 
 // What a potter leaves standing about. Each takes the bench (workshop-parts.js), a place and the dice.
-export function potter({ box, turned, rod, put }, roll) {
+export function potter({ box, turned, rod, put, thing }, roll) {
 	const pick = (list) => list[Math.floor(roll(0, list.length - 0.001))]
 
 	function bowl([x, y, z], r, tint = pick(clay)) {
@@ -113,8 +113,25 @@ export function potter({ box, turned, rod, put }, roll) {
 			turn,
 		)
 	}
+	// Each is one thing on the shelf: where its foot is, how wide and high, and the air `over` it.
+	const known =
+		(what, make, size) =>
+		(at, ...rest) => {
+			const [r, h, over = 0] = size(...rest)
+			return thing({ what, at: [...at], r, h, over, out: rest[3] }, () => make(at, ...rest))
+		}
+	const pots = {
+		bowl: known('bowl', bowl, (r) => [r, r * 0.65]),
+		nest: known('nest', nest, (r, n) => [r, r * (0.4 + 0.24 * n)]),
+		jar: known('jar', jar, (r, h, tint, over = 0.4) => [r, h, over]),
+		mug: known('mug', mug, (r = 0.05, h = 0.11) => [r, h]),
+		brushes: known('brushes', brushes, () => [0.07, 0.3]),
+		boards: known('boards', boards, (r, n) => [r, n * 0.03]),
+		tin: known('tin', tin, (w, h) => [w / 2, h]),
+		plate: known('plate', plate, (r) => [r, r]),
+	}
 	// Whatever is to hand, along a shelf from `a` to `b`, with gaps where something has been taken.
-	function clutter(a, b, room, size = 1) {
+	function clutter(a, b, room, size = 1, open = 0) {
 		const length = Math.hypot(b[0] - a[0], b[2] - a[2])
 		for (let s = 0.07; s < length - 0.06;) {
 			const k = s / length
@@ -123,16 +140,18 @@ export function potter({ box, turned, rod, put }, roll) {
 			const what = roll()
 			const r = size * roll(0.075, 0.115)
 			const fits = Math.max(1, Math.floor((room * 0.85 - r * 0.7) / (r * 0.24)))
-			if (what < 0.36) nest(at, r, Math.min(fits, Math.floor(roll(2, 6))))
-			else if (what < 0.62) jar(at, r * 0.9, Math.min(room * 0.86, size * roll(0.2, 0.34)))
-			else if (what < 0.74) mug(at, r * 0.6, Math.min(room * 0.6, r * 1.3))
+			if (what < 0.36) pots.nest(at, r, Math.min(fits, Math.floor(roll(2, 6))))
+			else if (what < 0.62) {
+				const h = Math.min(room * 0.86, size * roll(0.2, 0.34))
+				pots.jar(at, r * 0.9, h, undefined, room + open - h)
+			} else if (what < 0.74) pots.mug(at, r * 0.6, Math.min(room * 0.6, r * 1.3))
 			else if (what < 0.9) {
 				const h = Math.min(room * 0.4, r * roll(0.8, 1.3))
-				tin(at, r * 1.6, h, r * 1.8)
-				if (roll() < 0.6) tin([at[0], at[1] + h, at[2]], r * 1.3, h * 0.6, r * 1.4)
-			} else boards(at, r * 1.1, Math.min(6, Math.floor(room / 0.04)))
+				pots.tin(at, r * 1.6, h, r * 1.8)
+				if (roll() < 0.6) pots.tin([at[0], at[1] + h, at[2]], r * 1.3, h * 0.6, r * 1.4)
+			} else pots.boards(at, r * 1.1, Math.min(6, Math.floor(room / 0.04)))
 			s += r * 1.8 + (roll() < 0.12 ? 0.12 : roll(0, 0.02))
 		}
 	}
-	return { box, bowl, nest, jar, mug, brushes, boards, tin, plate, clutter }
+	return { box, clutter, ...pots }
 }

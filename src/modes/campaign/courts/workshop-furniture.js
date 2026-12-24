@@ -54,7 +54,7 @@ export function furnish(still) {
 	for (const [i, y] of levels.entries()) {
 		box(x0, x1, y - 0.025, y, room.north, z1, painted, worn)
 		const gap = (levels[i + 1] ?? y + 0.4) - y
-		pots.clutter([x0 + 0.02, y, -6.74], [x1 - 0.02, y, -6.74], gap)
+		pots.clutter([x0 + 0.02, y, -6.74], [x1 - 0.02, y, -6.74], gap, 1, levels[i + 1] ? 0 : 0.5)
 	}
 
 	// A radiator, with a tray put on it to dry and forgotten.
@@ -97,7 +97,8 @@ export function furnish(still) {
 		box(d0, room.x1 - 0.01, y - 0.03, y, near, far, top, wood)
 		const x = (d0 + room.x1) / 2
 		const gap = (racks[i + 1] ?? y + 0.5) - y
-		if (i === 0 || i > 2) pots.clutter([x, y, near + 0.06], [x, y, far - 0.05], gap, 1.35)
+		if (i === 0 || i > 2)
+			pots.clutter([x, y, near + 0.06], [x, y, far - 0.05], gap, 1.35, racks[i + 1] ? 0 : 0.5)
 		else
 			for (let z = near + 0.19; z < far - 0.14; z += roll(0.29, 0.33))
 				if (roll() < 0.9)

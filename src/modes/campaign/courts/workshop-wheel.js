@@ -148,6 +148,7 @@ export function turningWheel(root, light) {
 	clay.position.copy(plate.position)
 	let angle = 0
 	let speed = 2.4
+	let idle = 3 // seconds until it next lurches by itself
 	const sag = { x: 0, z: 0, vx: 0, vz: 0, squat: 0, v: 0 }
 	return {
 		pieces: [plate, clay],
@@ -164,6 +165,7 @@ export function turningWheel(root, light) {
 				return false
 			const k = Math.min(1, hard / 12)
 			speed = Math.min(17, speed + 5 + 7 * k)
+			idle = 40
 			// Most balls catch the rim of the head first. That jolts the clay nearly as hard.
 			const jolt = (d < pot.radius + 0.06 ? 1 : 0.75) * (2 + 3 * k)
 			sag.vx -= (dx / (d || 1)) * jolt
@@ -174,6 +176,15 @@ export function turningWheel(root, light) {
 		},
 		draw(dt) {
 			const h = Math.min(dt, 1 / 30)
+			// It runs a little rough. Now and then it lurches and the clay slumps, so that you notice it
+			// from the door.
+			idle -= h
+			if (idle < 0) {
+				idle = 6 + 3 * Math.random()
+				speed += 6
+				sag.vx += 1.9
+				sag.v += 2.2
+			}
 			speed += (2.4 - speed) * (1 - Math.exp(-0.55 * h))
 			angle = (angle + speed * h) % (Math.PI * 2)
 			const spring = (value, v) => v + (-90 * value - 5.5 * v) * h

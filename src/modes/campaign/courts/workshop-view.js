@@ -9,6 +9,7 @@ import { birdShape, hangWoods, perches, plantClimber, plantTree } from './worksh
 import { lineRoom } from './workshop-shell.js'
 import { chimneySmoke } from './workshop-smoke.js'
 import { layTrail } from './workshop-trail.js'
+import { rattle } from './workshop-rattle.js'
 import { furnish } from './workshop-furniture.js'
 import { rollingChair } from './workshop-chair.js'
 import { buildBench, turningWheel } from './workshop-wheel.js'
@@ -31,7 +32,9 @@ export function addWorkshop(parent, time, { chairSolids, draught }) {
 	furnish(still)
 	plantTree(still)
 	plantClimber(still)
-	const inside = light.add(root, still.finish())
+	const whole = still.finish()
+	const inside = light.add(root, whole)
+	const shelves = rattle(root, light, whole, still.things)
 
 	const wheel = turningWheel(root, light)
 	const chair = rollingChair(root, light, chairSolids)
@@ -71,7 +74,9 @@ export function addWorkshop(parent, time, { chairSolids, draught }) {
 			if (wheel.hit(touch, hard, ear)) return
 			const ball = balls.find((b) => b.id === fact.ball)
 			if (!ball) return
-			chair.hit(touch, hard, { x: ball.vz, z: -ball.vx }, fact.kind === 'wall', ear)
+			const after = { x: ball.vz, z: -ball.vx }
+			if (chair.hit(touch, hard, after, fact.kind === 'wall', ear)) return
+			if (touch.y > 0.05) shelves.hit(touch, hard, ear)
 		},
 		draw(t, dt = 0, visitor) {
 			if (!visitor) return
@@ -82,7 +87,11 @@ export function addWorkshop(parent, time, { chairSolids, draught }) {
 			inside.visible = Math.hypot(x, z - room.north / 2) < 45
 			woods.cloth.visible = good.root.visible = inside.visible
 			for (const piece of moving) piece.visible = inside.visible
-			if (inside.visible) wheel.draw(dt)
+			if (inside.visible) {
+				wheel.draw(dt)
+				shelves.draw(dt, { x, z })
+			}
+			shelves.show(inside.visible)
 			if (draught.fed !== fed) {
 				fed = draught.fed
 				fire = 16
