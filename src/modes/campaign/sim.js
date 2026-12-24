@@ -272,6 +272,7 @@ export function createSimulation(
 				losses: encounter.firstFight.losses ?? 0,
 				...(encounter.firstFight.mercy && { mercy: encounter.firstFight.mercy }),
 				...(encounter.firstFight.patience && { patience: encounter.firstFight.patience }),
+				...(encounter.firstFight.rolls && { rolls: encounter.firstFight.rolls }),
 			}
 		: null
 	let reachedAt = -Infinity
@@ -2072,6 +2073,17 @@ export function createSimulation(
 				if (ball.rest > T.linger) ball.gone = true
 			}
 			if (sim.over || borrowed?.realisedAt != null) continue
+			if (
+				firstFight?.rolls &&
+				ball.owner === 'you' &&
+				ball.bounced &&
+				!ball.gone &&
+				player.held === null &&
+				distanceTo(ball, sim.hand()) < firstFight.rolls
+			) {
+				catchBall(ball)
+				continue
+			}
 			if (ball.owner === 'jar' && !ball.bounced && touchesPlayer(ball)) {
 				if (previewWaves) {
 					// Retain the contact for one sample, then retire the shot. Later waves

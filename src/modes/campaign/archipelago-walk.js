@@ -2541,6 +2541,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const { spawn, jars, snappers = [], boxes } = encounter
 			const flock = island.heltborg ? createHerons().filter((bird) => bird.enterAt === 0) : []
 			const cast = [...flock, ...jars, ...snappers]
+			// Until its first win, a level may have another of them rest here, where you can see him from afar.
+			const rests = cleared.has(island.name) ? undefined : cast[T.post.rests[island.level]]
+			if (rests) cast.sort((a, b) => (b === rests) - (a === rests))
 			const first = cast[0]
 			// Use the same footprints as the fight, including a Puffer at full size.
 			// The causeway birds come straight from the flock, without a preset.
@@ -3310,11 +3313,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const opens = taught
 			? alone(encounter.jars).map((jar) => ({ ...jar, ...taught.first }))
 			: encounter.jars
+		const nearest = Math.max(0, opens.indexOf(start.first))
 		const jars = opens.map((jar, i) => ({
 			...jar,
 			fireAt: start.post ? jar.fireAt : Math.max(T.windup, jar.fireAt),
 			...(!start.post &&
-				i === 0 &&
+				i === nearest &&
 				!jar.opening && { opening: { flight: T.post.answer, gentle: true } }),
 			...(handover && {
 				opening: handover.openings[jar.preset],
@@ -3405,14 +3409,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 							}
 							if (wayOn) {
 								// You come back far enough off to see him and the way on together.
-								const { from, at, look } = wayOn
+								const { from, at } = wayOn
 								const onto = ({ x, y = 0, z }) => new THREE.Vector3(x, y, z).add(island.offset)
-								const [here, there] = [onto(from), onto(look)]
+								const [here, there] = [onto(from), next.at]
 								const far = Math.hypot(there.x - here.x, there.z - here.z)
 								settle({
 									...here,
 									yaw: Math.atan2(here.x - there.x, here.z - there.z),
-									pitch: Math.atan2(there.y - here.y - T.eye, far),
+									// Over his head, so that the dot does not cover him.
+									pitch: Math.atan2(next.ground + next.scale + 1.8 - here.y - T.eye, far),
 								})
 								gabans.sitAside(start, onto(at), there, sim.player)
 							}

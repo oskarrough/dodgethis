@@ -56,7 +56,8 @@ export default {
 			// Level 2: one Gabán, while the other waits his turn in the arch behind him. Every ball comes low
 			// and floats, so you see it all the way.
 			2: {
-				firstFight: { mercy: 1, reaches: true }, // as in the Yard
+				// As in the Yard, and a ball of yours that comes back to your feet rolls into your empty hand.
+				firstFight: { mercy: 1, reaches: true, rolls: 2.6 }, // metres from the glove
 				first: {
 					yields: -10.1, // beaten, he makes room and points at the other
 					opening: { flight: 1.4, loft: 0.15, lesson: true, patient: true, soft: true },
@@ -238,14 +239,14 @@ export default {
 				],
 			},
 		},
-		// Win one of these for the first time and you come back at `from`, looking at `look`, the way on, with
-		// the beaten one sitting at `at` and pointing there. On the island's own plan, in metres.
+		// Which of its cast rests on a level until its first win, counted from 0. On Level 3 the bell's screen
+		// hides the far Puffer from the west bridge, so the near one waits there.
+		rests: { 3: 1 },
+		// Win one of these for the first time and you come back at `from`, looking straight at the next
+		// challenger, with the beaten one sitting at `at` and pointing there. On the island's own plan, in metres.
 		wayOn: {
-			2: {
-				from: { x: -7, z: 10.5 },
-				at: { x: -9.3, z: 4.6 },
-				look: { x: -3.57, y: 1.2, z: -4 }, // the stair by the tower's fall, straight through the arch
-			},
+			// Walk at the Puffer from here and you cross the middle of the west bridge.
+			2: { from: { x: -7, z: 5.6 }, at: { x: -13, z: 8.1 } },
 		},
 		// Until Level 8 is first won in the World, the jar you challenge hands you over: she leads you to
 		// `at`, right in front of Gabán, and leaps aside from there to her own post. He fights alone, his
