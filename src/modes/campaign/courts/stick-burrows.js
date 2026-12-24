@@ -125,18 +125,76 @@ export function buildDoor(part, root) {
 	}
 }
 
-// Two eyes at the flap, crossed, and not pleased to be woken.
+// His two eyes, for the flap or the chimney: crossed and glaring, or half asleep.
 export function buildEyes(part) {
 	const eyes = new THREE.Group()
 	const pair = (make) => together([-1, 1].map((side) => make(side)))
 	const disc = (radius, x, y, z) => flat(new THREE.CircleGeometry(radius, 14), x, y, z)
 	const whites = pair((side) => disc(0.08, side * 0.095, 0, 0))
 	part(whites, 'ammo', eyes, 0, 0, 0, true)
-	const pupils = pair((side) => disc(0.036, side * 0.052, -0.02, 0.003))
-	const brows = pair((side) =>
-		flat(new THREE.PlaneGeometry(0.2, 0.07).rotateZ(side * 0.42), side * 0.1, 0.066, 0.005),
+	const pupils = [-1, 1].map(() =>
+		part(new THREE.CircleGeometry(0.036, 14), 'hole', eyes, 0, 0, 0.003, true),
 	)
-	part(together([pupils, brows]), 'hole', eyes, 0, 0, 0, true)
+	const brows = part(
+		pair((side) =>
+			flat(new THREE.PlaneGeometry(0.2, 0.07).rotateZ(side * 0.42), side * 0.1, 0.066, 0),
+		),
+		'hole',
+		eyes,
+		0,
+		0,
+		0.007,
+		true,
+	)
+	// Each lid hangs from the top of its eye.
+	const lids = part(
+		pair((side) => flat(new THREE.PlaneGeometry(0.18, 0.166), side * 0.095, -0.083, 0)),
+		'terracotta',
+		eyes,
+		0,
+		0.083,
+		0.005,
+		true,
+	)
 	eyes.visible = false
-	return eyes
+	// `x` and `y` from -1 to 1 are where he looks; `lid` is 0 open to 1 shut.
+	const look = (x, y, { crossed = false, cross = false, lid = 0 } = {}) => {
+		pupils.forEach((pupil, i) => {
+			const side = 2 * i - 1
+			pupil.position.x = side * (crossed ? 0.052 : 0.095) + 0.036 * x
+			pupil.position.y = 0.038 * y
+		})
+		brows.visible = cross
+		lids.visible = lid > 0
+		lids.scale.y = Math.max(1e-3, lid)
+	}
+	const glare = () => look(0, -0.53, { crossed: true, cross: true })
+	glare()
+	return { root: eyes, look, glare }
+}
+
+// The top of his head, to come up out of the chimney for whoever stands where the door can't be seen.
+export function buildCrown(part) {
+	const crown = new THREE.Group()
+	crown.rotation.order = 'YXZ'
+	part(new THREE.SphereGeometry(0.125, 12, 9), 'hole', crown, 0, 0, 0, true)
+	const mount = new THREE.Group()
+	mount.scale.setScalar(0.72)
+	mount.position.z = 0.127
+	crown.add(mount)
+	crown.visible = false
+	return {
+		root: crown,
+		// `up` from 0, down the pot, to 1; `yaw` the way he looks.
+		draw(up, yaw) {
+			crown.visible = up > 0
+			crown.position.set(chimney.x, 1.23 + 0.26 * up, chimney.z)
+			crown.rotation.set(0.2, yaw, 0)
+			crown.scale.setScalar(0.45 + 0.55 * up) // small enough to fit the pot
+		},
+		seat: (eyes) => {
+			mount.add(eyes)
+			eyes.position.set(0, 0, 0)
+		},
+	}
 }

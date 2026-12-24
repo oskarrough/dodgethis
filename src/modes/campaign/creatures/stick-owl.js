@@ -4,6 +4,7 @@ import { makeStyleMaterial } from '../../../core/stylepass.js'
 import {
 	beds,
 	buildBurrow,
+	buildCrown,
 	buildDoor,
 	buildEyes,
 	burrows,
@@ -26,8 +27,11 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // three houses you are near, and only while you can't see it. Leave him and he is gone once you
 // are out of sight. He has no collider, waits if you stand in his way, and never holds your ball.
 //
-// While he is out his doors are shut. Knock with the ball, or walk into one, and it rattles. Only the
-// house where you last helped him to bed has somebody in: two cross eyes at the flap.
+// When he isn't about, all three doors are shut, and he is behind whichever you walk up to. He lifts the
+// flap, half asleep, looks at you and at your ball, and lets it drop; from the side he looks out of the
+// chimney. Come back and he is crosser, and after that he lets you be for a while. While he is out with his
+// stick the flap only swings on the dark. Knock with the ball, or walk into a door, and it rattles, and at
+// the house where you last helped him to bed two cross eyes glare out.
 //
 // Hook: `const owl = stickOwl(scene, signal, saved, { now, clear, keep })`; `owl.ball(sim, dt)` after each step
 // of the sim; `owl(dt, sim, taken)` each frame, `dt` 0 while paused; `owl.wait(dt)` during a Challenge; `owl.tell(fact)` for what your ball strikes; `owl.memory()` for the save.
@@ -48,6 +52,11 @@ const INSIDE = -0.55
 const FLIGHT = 0.95 // seconds the long piece is in the air
 const GROWS = 4.5
 const PEEP = [0.45, 2.3] // seconds after a knock that the eyes come to the flap, and go
+const CALL = 6 // metres from a house within which he looks out at you
+const REST = 40 // seconds he lets you be after the second look, or takes to forget the first
+// When the eyes come, look at your ball, look back at you, and go.
+const SLEEPY = { come: 0.15, ball: 1.35, back: 2.25, go: 2.9 }
+const CROSS = { come: 0.05, ball: 0.65, back: 1.25, go: 1.8 }
 const ANSWER = 2.8 // and until the door is still again
 
 // What he does, in order, and for how long. Everything he does at a moment follows from the act and `u`.
@@ -105,9 +114,18 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 			shut: 1,
 			knock: Infinity, // seconds since it was last knocked at
 			leant: false,
+			jolt: Infinity, // since you walked into it while he was looking out
+			peek: Infinity, // since he began to look out
+			how: null, // SLEEPY, CROSS, or null for nobody in
+			top: false, // out of the chimney
+			calls: 0,
+			rest: 0,
+			called: false,
+			turned: Infinity, // how near you came, once you have called, and how far you went after
 		}
 	})
 	const eyes = buildEyes(part)
+	const crown = buildCrown(part)
 	// Where he is asleep when he isn't about. Older saves only know where his sticks are.
 	let abed = houses[saved?.home]?.count ? houses[saved.home] : houses.find((h) => h.count)
 	// A stick in its bed, from the piece that landed there or out of the save.
@@ -218,7 +236,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		h.shut = 0
 		h.knock = Infinity
 		h.door.draw(0, 0, 0)
-		eyes.visible = false
+		eyes.root.visible = false
 		h.root.add(figure.root, stick.root)
 		start(round, 0)
 		seen = clock = unseenFor = side = hop = t = 0
@@ -334,7 +352,85 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		if (h === house) return
 		// While the eyes are out they only glare the harder.
 		if (h.knock > PEEP[1]) h.knock = 0
+		if (h.peek < Infinity) duck(h)
 		sayAt(h, 'knock', how)
+	}
+	function duck(h) {
+		h.peek = Infinity
+		eyes.root.visible = false
+		crown.draw(0, 0)
+	}
+	// You walk up to a shut door, or back to it.
+	function call(h, p, dt, taken) {
+		if ((h.rest = max(0, h.rest - dt)) === 0) h.calls = 0
+		const dx = h.x - p.x
+		const dz = h.z - p.z
+		const d = hypot(dx, dz)
+		if (h.called) {
+			h.turned = min(h.turned, d)
+			if (d < h.turned + 2) return
+			h.called = false
+			h.turned = d
+		}
+		h.turned = max(h.turned, d)
+		if (d > CALL || d > h.turned - 0.6 || abs(p.y - h.y) > 1) return
+		if (taken || force || h === house || h.shut < 1 || h.knock < ANSWER || h.peek < Infinity) return
+		if (-dx * sin(p.yaw) - dz * cos(p.yaw) < 0.8 * d) return
+		if (!clear(eye, probe.set(h.x, h.y + 1.5, h.z))) return
+		h.called = true
+		h.turned = d
+		const { out, off } = before(h, p)
+		h.top = abs(off) > 1.6 * (out - DOOR)
+		if (house) {
+			h.how = null
+			if (!h.top) h.peek = 0
+			return
+		}
+		if (h.calls > 1) return
+		h.how = h.calls++ ? CROSS : SLEEPY
+		h.rest = REST
+		h.peek = 0
+	}
+	// How far the flap is up as he looks out at you, or as it swings with nobody there.
+	function peek(h, p, dt) {
+		const was = h.peek
+		const k = (h.peek += dt)
+		const { how } = h
+		if (!how) {
+			if (was < 1.3 && k >= 1.3) sayAt(h, 'shut', { rate: 1.3, carry: 3 })
+			if (k > 1.9) h.peek = Infinity
+			return 0.42 * bump(k / 1.3) + 0.14 * bump((k - 1.3) / 0.6)
+		}
+		const cross = how === CROSS
+		if (was < how.come && k >= how.come) {
+			if (h.top) h.root.add(crown.root)
+			;(h.top ? crown : h.door).seat(eyes.root)
+			sayAt(h, 'peep', cross ? {} : { carry: 4 })
+		}
+		if (was < how.go && k >= how.go) {
+			sayAt(h, 'shut', { rate: 1.2, carry: cross ? 6 : 3 })
+			if (cross && !h.top) h.jolt = 0
+		}
+		const up = easeOver(k, how.come, cross ? 0.14 : 0.4) * (1 - easeOver(k, how.go, 0.13))
+		if (k > how.go + 0.13) {
+			duck(h)
+			return 0
+		}
+		const { out, off } = before(h, p)
+		const ball =
+			p.held === null ? 0 : easeOver(k, how.ball, 0.15) * (1 - easeOver(k, how.back, 0.15))
+		const x = h.top ? 0 : clamp(off / max(out - DOOR, 0.4), -1, 1)
+		const y = h.top ? -0.3 : 0.45
+		const blink = k > how.back + 0.2 && k < how.back + 0.32
+		const nods = cross
+			? 0.2
+			: 0.95 - 0.55 * easeOver(k, how.come + 0.2, 0.5) + 0.35 * easeOver(k, how.go - 0.3, 0.3)
+		eyes.look(x + ball * (-0.9 - x), y + ball * (-0.95 - y), { cross, lid: blink ? 1 : nods })
+		eyes.root.scale.y = 1
+		eyes.root.visible = up > 0
+		if (!h.top) return up
+		crown.draw(up, atan2(off - chimney.x, out - chimney.z))
+		return 0
 	}
 	function tell(fact) {
 		if (fact.kind !== 'wall') return
@@ -348,33 +444,43 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		out: (x - h.x) * sin(h.face) + (z - h.z) * cos(h.face),
 		off: (x - h.x) * cos(h.face) - (z - h.z) * sin(h.face),
 	})
-	function drawDoors(dt, p) {
+	function drawDoors(dt, p, taken) {
 		for (const h of houses) {
+			call(h, p, dt, taken)
 			if (h !== house) {
 				const { out, off } = before(h, p)
 				const leans = out > 0 && out < 1.1 && abs(off) < 0.4 && abs(p.y - h.y) < 0.5
-				if (leans && !h.leant) knock(h, { rate: 0.85 })
+				if (leans && !h.leant) {
+					// He doesn't stop looking for that.
+					if (h.peek < Infinity) {
+						h.jolt = 0
+						sayAt(h, 'knock', { rate: 0.85 })
+					} else knock(h, { rate: 0.85 })
+				}
 				if (leans || out > 1.5 || abs(off) > 1) h.leant = leans
 			}
 			const was = h.knock
-			if (h.shut === (h === house ? 0 : 1) && was > ANSWER) continue
+			if (h.shut === (h === house ? 0 : 1) && min(was, h.jolt, h.peek) > ANSWER + 1) continue
 			h.shut = h === house ? 0 : min(1, h.shut + dt / 0.22)
 			h.knock += dt
 			const k = h.knock
-			const jump = k < ANSWER ? 0.24 * abs(sin(k * 19)) * exp(-k * 4) : 0
+			const j = min(k, (h.jolt += dt))
+			const jump = j < ANSWER ? 0.24 * abs(sin(j * 19)) * exp(-j * 4) : 0
 			// The flap claps slower than the door, on nothing but the dark.
 			let lift = k < ANSWER ? 0.75 * abs(sin(k * 9.5)) * exp(-k * 2.6) : 0
-			if (h === abed && !house) {
+			if (h.peek < Infinity) lift = max(lift, peek(h, p, dt))
+			else if (h === abed && !house && was < ANSWER) {
 				const [from, to] = PEEP
 				if (was < from && k >= from) {
-					h.door.seat(eyes)
+					h.door.seat(eyes.root)
+					eyes.glare()
 					sayAt(h, 'peep')
 				}
 				const up = easeOver(k, from, from + 0.16) * (1 - easeOver(k, to, to + 0.12))
 				lift = max(lift, up)
-				eyes.visible = up > 0
+				eyes.root.visible = up > 0
 				// One slow blink.
-				eyes.scale.y = k > 1.45 && k < 1.6 ? 0.1 : 1
+				eyes.root.scale.y = k > 1.45 && k < 1.6 ? 0.1 : 1
 			}
 			h.door.draw(h.shut, jump, lift)
 		}
@@ -699,12 +805,18 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		if (!(dt > 0)) return
 		dt = min(dt, 1 / 15)
 		const p = (player = sim.player)
-		drawDoors(dt, p)
 		eye.set(p.x, p.y + T.eye, p.z)
+		drawDoors(dt, p, taken)
 		if (!house) {
 			drawFlight(dt)
 			wait(dt)
-			if (due > 0 || taken || (clock = (clock ?? 0) + dt) < 0.5) return
+			if (
+				due > 0 ||
+				taken ||
+				houses.some((h) => h.peek < Infinity) ||
+				(clock = (clock ?? 0) + dt) < 0.5
+			)
+				return
 			clock = 0
 			const h = findHouse(p)
 			if (!h) return
