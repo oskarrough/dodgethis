@@ -361,8 +361,9 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 			h.shut = h === house ? 0 : min(1, h.shut + dt / 0.22)
 			h.knock += dt
 			const k = h.knock
-			const jump = k < ANSWER ? 0.09 * abs(sin(k * 24)) * exp(-k * 7) : 0
-			let lift = 5 * jump
+			const jump = k < ANSWER ? 0.24 * abs(sin(k * 19)) * exp(-k * 4) : 0
+			// The flap claps slower than the door, on nothing but the dark.
+			let lift = k < ANSWER ? 0.75 * abs(sin(k * 9.5)) * exp(-k * 2.6) : 0
 			if (h === abed && !house) {
 				const [from, to] = PEEP
 				if (was < from && k >= from) {
@@ -375,7 +376,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 				// One slow blink.
 				eyes.scale.y = k > 1.45 && k < 1.6 ? 0.1 : 1
 			}
-			h.door.draw(h.shut, jump, k < ANSWER ? lift : 0)
+			h.door.draw(h.shut, jump, lift)
 		}
 	}
 
