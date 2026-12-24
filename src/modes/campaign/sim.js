@@ -467,7 +467,7 @@ export function createSimulation(
 			loan?.hurried() ||
 			hurried(jars, balls, sim.t, player))
 	// One level lends you nothing but her aim (borrowed.js).
-	const borrowed = encounter.borrowed ? createBorrowed() : null
+	const borrowed = encounter.borrowed ? createBorrowed(encounter.borrowed) : null
 	const loan =
 		borrowed &&
 		createBorrowedRules(borrowed, {
@@ -1047,7 +1047,7 @@ export function createSimulation(
 		const least = encounter.aloft ?? 0.001
 		const direct = (b + Math.sqrt(b * b + a * c)) / a
 		const time = first?.gentle ? Math.max(flight, direct) : (flight ?? Math.max(least, direct))
-		const ty = player.y + T.eye - 0.35
+		const ty = loan?.height(bell) ?? player.y + T.eye - 0.35
 		// A first throw may float: slow, yet flat enough to come straight down your line of sight.
 		const loft = first?.loft ?? jar.loft[jar.shots % jar.loft.length]
 		jar.shots++

@@ -1006,15 +1006,16 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				return sim.over
 			}
 
-			// A loss high in Heltborg opens on its last exchange. The scrubber still holds the climb.
+			// A loss high in Heltborg opens on its last exchange, and so does any at the bells
+			// until you first win there. The scrubber still holds the climb.
 			function openReplay() {
 				const { start } = timeline
 				replayTime = start
 				framing = null
 				if (
 					sim.over !== 'lost' ||
-					level !== heltborgLevel ||
-					sim.endedAt - start <= lastExchange.wholeFight
+					(!sim.borrowed?.first &&
+						(level !== heltborgLevel || sim.endedAt - start <= lastExchange.wholeFight))
 				)
 					return
 				// A fall or a Heron's bill has no throw to go back to.

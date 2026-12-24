@@ -7,9 +7,14 @@ import { easeOver } from './creatures/motion.js'
 // are there from the start.
 let rounds = 0
 const patience = 6 // seconds of world time
+const BEADS = 48
 const burst = 0.9 // seconds of world time a ringing bell sparkles
-const stand = { x: -9.3, z: 3.4 }
-const side = 1 // the side bell, in the encounter's order
+// Where to stand for the side bell and, until the first win in the World, for the last one too,
+// by the bells' order in the encounter.
+const stands = new Map([
+	[1, { x: -9.3, z: 3.4 }],
+	[2, { x: -2.35, z: 6.7 }],
+])
 
 function sole(mirror) {
 	const shape = new THREE.Shape()
@@ -19,7 +24,7 @@ function sole(mirror) {
 	return new THREE.ShapeGeometry([shape, heel], 14).rotateX(-Math.PI / 2)
 }
 
-export function addBorrowedView(layout, keep, jar, placed, wayOut) {
+export function addBorrowedView(layout, keep, jar, placed, wayOut, first) {
 	const paint = keep(
 		new THREE.MeshBasicMaterial({
 			color: new THREE.Color(3.4, 2.1, 0.5),
@@ -31,8 +36,6 @@ export function addBorrowedView(layout, keep, jar, placed, wayOut) {
 		new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.1, 0.5), side: THREE.DoubleSide }),
 	)
 	const feet = new THREE.Group()
-	feet.position.set(stand.x, 0.03, stand.z) // the paving is a sheet at 0.018
-	feet.rotation.y = Math.atan2(stand.x - jar.x, stand.z - jar.z) // toes towards her open post
 	for (const s of [-1, 1]) {
 		const foot = new THREE.Mesh(keep(sole(s)), paint)
 		foot.layers.set(FORWARD_LAYER)
@@ -61,6 +64,40 @@ export function addBorrowedView(layout, keep, jar, placed, wayOut) {
 			return { crown, strokes }
 		})
 
+	// Until the first win a replay beads the path of her last throw, from her mouth to whatever it hit,
+	// so you see what hit you and where it came from. The live round only notes where the ball has been.
+	const path = []
+	let thrown = null
+	const beads =
+		first && new THREE.InstancedMesh(keep(new THREE.SphereGeometry(0.16, 10, 8)), gleam, BEADS)
+	if (beads) {
+		beads.layers.set(FORWARD_LAYER)
+		beads.frustumCulled = false
+		beads.count = 0
+		layout.add(beads)
+	}
+	const bead = new THREE.Matrix4()
+	function trace(balls, t, live) {
+		beads.count = 0
+		if (live) {
+			const ball = balls.findLast(([, , , , mine]) => !mine)
+			if (!ball) return
+			const [id, x, y, z, , , , , bounced] = ball
+			if (id !== thrown) {
+				thrown = id
+				path.length = 0
+			}
+			if (bounced) return
+			const last = path.at(-1)
+			if (path.length < BEADS && !(last && Math.hypot(x - last.x, y - last.y, z - last.z) < 0.4))
+				path.push({ t, x, y, z })
+			return
+		}
+		for (const p of path)
+			if (p.t <= t) beads.setMatrixAt(beads.count++, bead.makeTranslation(p.x, p.y, p.z))
+		beads.instanceMatrix.needsUpdate = true
+	}
+
 	// The way back to the World is the one lit opening in the wall.
 	if (wayOut) {
 		const { x, z, half } = wayOut
@@ -73,8 +110,13 @@ export function addBorrowedView(layout, keep, jar, placed, wayOut) {
 	}
 
 	return {
-		reset: () => void rounds++,
-		draw(devices, t, eye) {
+		reset() {
+			rounds++
+			path.length = 0
+			thrown = null
+		},
+		draw({ devices, balls, t }, eye, live) {
+			if (beads) trace(balls, t, live)
 			crowns.forEach(({ crown, strokes }, i) => {
 				const k = (t - (devices?.litAt?.[i] ?? -Infinity)) / burst
 				crown.visible = k >= 0 && k < 1
@@ -87,7 +129,13 @@ export function addBorrowedView(layout, keep, jar, placed, wayOut) {
 					stroke.scale.setScalar((n % 2 ? 0.6 : 1) * (1 - k * k))
 				})
 			})
-			const waiting = devices && !devices.targets[side]
+			const next = devices ? [1, 2].find((i) => !devices.targets[i]) : undefined
+			const waiting = next === 1 || (first && next === 2)
+			if (waiting) {
+				const { x, z } = stands.get(next)
+				feet.position.set(x, 0.03, z) // the paving is a sheet at 0.018
+				feet.rotation.y = Math.atan2(x - jar.x, z - jar.z) // toes towards her open post
+			}
 			const last = Math.max(...(devices?.litAt ?? []))
 			const late = Number.isFinite(last) ? t - last - patience : -1
 			const age = !waiting ? -1 : rounds > 2 ? t : late

@@ -223,7 +223,12 @@ export function bellGable(scene, signal, memory, chime) {
 				ownSky: true,
 				touch,
 				wayOut: out,
-				encounter: { ...trial, boxes, leftIsland: (p) => p.z > out.z - 0.2 },
+				encounter: {
+					...trial,
+					borrowed: { ...trial.borrowed, first: !won },
+					boxes,
+					leftIsland: (p) => p.z > out.z - 0.2,
+				},
 				tally(outcome) {
 					passed = outcome === 'won'
 					if (!passed) return

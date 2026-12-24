@@ -545,7 +545,7 @@ export function createLevelView(
 		island?.dress?.(layout, keep)
 		devices.set(placed, { flared: !!loan })
 		hand.lower(!!loan)
-		borrowed = loan && addBorrowedView(layout, keep, jars[0], placed, island?.wayOut)
+		borrowed = loan && addBorrowedView(layout, keep, jars[0], placed, island?.wayOut, loan.first)
 		scarfWalls = architecture ? [...architecture.stonework, ...boxes] : boxes
 		lips = boxes.filter((o) => o.height > 1.2 && o.height < 1.7)
 		seatBench(zones)
@@ -1029,7 +1029,7 @@ export function createLevelView(
 		const knock = slice.knock
 		risingClay?.draw(slice, knock)
 		devices.draw(slice.devices, slice.t)
-		borrowed?.draw(slice.devices, slice.t, cameraState.eye)
+		borrowed?.draw(slice, cameraState.eye, live)
 		turnWheel?.(slice.t)
 		shots?.setMarks(slice.marks ?? [])
 		// Inspection already posed the cast to resolve the orbit centre.
