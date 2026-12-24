@@ -33,6 +33,7 @@ import { createShotMarks } from './range-view.js'
 import { createRisingClay } from './rising-clay.js'
 import { createStoneMarks } from './stone-marks.js'
 import { createDeviceView } from './devices-view.js'
+import { addNido } from './nido-view.js'
 import { addWheel } from './wheel-view.js'
 
 // Pure time-addressed view of a level: given any `slice` from `replay/timeline.js` and any
@@ -428,9 +429,11 @@ export function createLevelView(
 	const keep = (thing) => (pieces.push(thing), thing)
 	let risingClay
 	let turnWheel
+	let nido
 	let scarfWalls = []
 	const devices = createDeviceView(layout, keep, shotMesh)
 	function clearLayout() {
+		nido?.dispose()
 		layout.clear()
 		for (const piece of pieces) piece.dispose()
 		pieces.length = 0
@@ -447,8 +450,9 @@ export function createLevelView(
 		}
 		return lift && lift + 0.05 * Math.sin(1.9 * t + spec.x)
 	}
-	function setLayout({ boxes, zones = [], devices: placed = [], wheel, footing }) {
+	function setLayout({ boxes, zones = [], devices: placed = [], wheel, footing, nido: night }) {
 		clearLayout()
+		nido = night && !range ? addNido(layout, keep, sky, sunDisc, placed) : null
 		turnWheel = wheel && addWheel(layout, keep, wheel)
 		if (footing) createFloorsView(layout, keep, footing, light)
 		devices.set(placed)
@@ -463,7 +467,7 @@ export function createLevelView(
 			const geometry = keep(mergeGeometries(walls))
 			for (const wall of walls) wall.dispose()
 			// Flat underpainting keeps cover edges inked without printing the cast's dots.
-			const pale = keep(makeStyleMaterial('cream', { flat: true }))
+			const pale = keep(makeStyleMaterial(nido ? 'enamelDusk' : 'cream', { flat: true }))
 			const wash = new THREE.Mesh(geometry, keep(wallGlaze(pale.uniforms.uLightDir)))
 			wash.layers.set(FORWARD_LAYER)
 			wash.renderOrder = -5
@@ -715,6 +719,7 @@ export function createLevelView(
 		flock?.draw(slice)
 		if (slice.king) king ??= createKingView(root, own, shotMesh())
 		king?.draw(slice)
+		nido?.draw(slice)
 		const count = slice.snappers?.length ?? 0
 		while (snappers.length < count) {
 			const figure = snapperFigure(snappers.length)
@@ -861,6 +866,7 @@ export function createLevelView(
 				entry
 			if (
 				id === slice.held ||
+				id === slice.flyer?.ball ||
 				id === slice.king?.ball || // he wears it
 				(cameraState.lockedPov && id === knock?.ball && knock.age < T.impact)
 			)

@@ -729,6 +729,14 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 			jars,
 			...walkerLists((list) => actors(a[list], b[list])),
 			...(a.king ? { king: kingBetween(a.king, b.king) } : {}),
+			...(a.flyer && {
+				flyer: {
+					...a.flyer,
+					x: mix(a.flyer.x, b.flyer.x),
+					y: mix(a.flyer.y, b.flyer.y),
+					z: mix(a.flyer.z, b.flyer.z),
+				},
+			}),
 			...(a.coats && { coats: a.coats }),
 			balls,
 			hand: interpolateHand(a.hand, b.hand, k),

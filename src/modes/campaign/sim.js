@@ -13,6 +13,7 @@ import {
 import { createCoat, createGabanRules, hurried, politely } from './creatures/gaban.js'
 import { K, carried, createKing, createKingRules } from './creatures/king.js'
 import { createKingHome } from './creatures/king-home.js'
+import { createNido } from './nido.js'
 import { createWheel } from './wheel.js'
 import { createFloors } from './floors.js'
 import { createDevices, lever, socket } from './devices.js'
@@ -392,7 +393,10 @@ export function createSimulation(
 			balls.push(ball)
 		},
 	})
-	sim.hurried = () => !sim.over && hurried(jars, balls, sim.t)
+	const nido =
+		encounter.nido && !range ? createNido(sim, devices, fact, () => endRound('won')) : null
+	if (nido) sim.flyer = nido.state
+	sim.hurried = () => !sim.over && (nido?.hurried() || hurried(jars, balls, sim.t))
 	// One level lends you nothing but her aim (borrowed.js).
 	const borrowed = encounter.borrowed ? createBorrowed() : null
 	const loan =
@@ -1573,6 +1577,8 @@ export function createSimulation(
 
 	function bounceShot(ball, hit) {
 		const { point, normal } = hit
+		// At arm’s length the socket can be hit before the first flight step.
+		if (nido && hit.socket !== undefined && !sim.over && nido.gulp(ball)) return
 		// Both a direct throw and a bank shot can settle. A second ball bounces off the occupied seat.
 		if (
 			hit.socket !== undefined &&
@@ -1721,10 +1727,11 @@ export function createSimulation(
 	}
 
 	function stepBalls(dt) {
-		for (const ball of balls) if (ball.owner !== 'held') flyBall(ball, dt)
+		for (const ball of balls)
+			if (ball.owner !== 'held' && ball.id !== sim.flyer?.ball) flyBall(ball, dt)
 		if (!range && !sim.over && balls.length > 1) interceptShots(dt)
 		for (const ball of balls) {
-			if (ball.gone || ball.owner === 'held') continue
+			if (ball.gone || ball.owner === 'held' || ball.id === sim.flyer?.ball) continue
 			if (ball.owner === 'you' && !ball.bounced && !sim.over) {
 				shotStep(ball, dt)
 				continue
@@ -1885,6 +1892,7 @@ export function createSimulation(
 		stepBalls(dt)
 		if (devices.any) stepDevices(dt)
 		if (loan && !sim.over) loan.step(sim.t)
+		if (nido && !sim.over) nido.step()
 	}
 
 	// Feet press plates. Bodies and balls standing in a door's slot keep it from rising.
@@ -1929,6 +1937,7 @@ export function createSimulation(
 		p: [player.x, player.y, player.z, player.yaw, player.pitch],
 		...copyWalkers(),
 		...(king ? { king: { ...king } } : {}),
+		...(nido && { flyer: { ...sim.flyer } }),
 		held: player.held,
 		dash:
 			player.dash > 0 ? { age: T.dash.time - player.dash, x: player.dashX, z: player.dashZ } : null,
@@ -2021,6 +2030,7 @@ export function createSimulation(
 		player: { ...player },
 		...copyWalkers(),
 		...(king ? { king: { ...king } } : {}),
+		...(nido && { flyer: { ...sim.flyer } }),
 		...(borrowed ? { borrowed: { ...borrowed } } : {}),
 		zones: zones.map((zone) => ({
 			next: zone.next,
@@ -2042,6 +2052,7 @@ export function createSimulation(
 		Object.assign(track, snap.track)
 		Object.assign(player, snap.player)
 		if (king) Object.assign(king, snap.king)
+		if (nido) Object.assign(sim.flyer, snap.flyer)
 		if (borrowed) Object.assign(borrowed, snap.borrowed)
 		for (const [{ list }, actors] of foes) actors.splice(0, actors.length, ...copy(snap[list]))
 		for (let i = 0; i < zones.length; i++) {

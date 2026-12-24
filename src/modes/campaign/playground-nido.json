@@ -1,0 +1,28 @@
+{
+	"title": "Nido",
+	"seed": 5929,
+	"oneBall": true,
+	"nido": true,
+	"spawn": { "x": -1, "z": 28 },
+	"jars": [],
+	"boxes": [
+		{ "x": -5.75, "z": 26, "halfX": 0.25, "halfZ": 6, "height": 2.75 },
+		{ "x": 5.75, "z": 26, "halfX": 0.25, "halfZ": 6, "height": 2.75 },
+		{ "x": -2.75, "z": 20.25, "halfX": 2.75, "halfZ": 0.25, "height": 2.75 },
+		{ "x": 4.25, "z": 20.25, "halfX": 1.25, "halfZ": 0.25, "height": 2.75 },
+		{ "x": -0.5, "z": 19.5, "halfX": 0.5, "halfZ": 0.5, "height": 4.25 },
+		{ "x": 3.5, "z": 19.5, "halfX": 0.5, "halfZ": 0.5, "height": 4.25 }
+	],
+	"devices": [
+		{ "device": "socket", "x": -1, "z": 22.25, "to": ["gate"] },
+		{
+			"device": "door",
+			"id": "gate",
+			"x": 1.5,
+			"z": 20.25,
+			"halfX": 1.5,
+			"halfZ": 0.25,
+			"height": 2.75
+		}
+	]
+}

@@ -6,6 +6,7 @@ import playground from './playground.json'
 import { createLevelView } from './view.js'
 import { buildApproachCourt, buildHeltborg, heltborgBuildings } from './courts/architecture.js'
 import { closedCourt } from './courts/archipelago.js'
+import { moonlight } from './courts/night.js'
 import { clayPalette } from './courts/light.js'
 import { addHighCity } from './courts/high-city.js'
 
@@ -123,7 +124,7 @@ export function buildLevel(
 		range,
 		architecture,
 		terrain,
-		palette,
+		palette: encounter.nido ? { ...palette, grade: moonlight } : palette,
 		onFloor,
 		obstacles,
 		encounter,

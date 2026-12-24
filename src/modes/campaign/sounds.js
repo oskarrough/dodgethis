@@ -409,6 +409,11 @@ export function createSounds() {
 			const { kind } = fact
 			if (kind === 'tick' || kind === 'ratchet' || kind === 'clack')
 				return onBus('world', () => creatureCue(kind, listener, source))
+			if (kind === 'guacharo') {
+				const spatial = heard(fact, listener)
+				if (spatial) onBus('world', () => playSound(`guacharo.${fact.act}`, { spatial }))
+				return
+			}
 			if (kind === 'king') {
 				const spatial = { pan: heard(fact, listener)?.pan ?? 0, gain: 1 }
 				return onBus('world', () => playSound(`king.${fact.act}`, { spatial, rateJitter: 0.04 }))
