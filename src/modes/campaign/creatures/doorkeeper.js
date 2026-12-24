@@ -5,6 +5,7 @@ import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass
 import { onSlab } from '../courts/doorkeeper-lodge.js'
 import T from '../tune.js'
 import { jarFace } from './jar-face.js'
+import { lampSpark } from './lamp-spark.js'
 import { bump, clamp, ease, easeOver, wrap } from './motion.js'
 
 // A small open-mouthed pot who keeps the door of the lodge past the west bridge
@@ -14,7 +15,8 @@ import { bump, clamp, ease, easeOver, wrap } from './motion.js'
 //
 // He hops and waves at whoever comes along the bridge, and the door rattles as he lands. Stand beside him and the door goes down, and
 // he is quite sure that was him; step off and it isn't. A ball in the belly rocks him, and the door
-// jumps with the blow, which gives him an idea. (One try of his own gives him the same.) From then on he
+// jumps with the blow, which gives him an idea. A ball at the shut door sets him hopping on the slab for
+// your attention, and the door gives a little each time he lands: it is him you want. (One try of his own gives him the same.) From then on he
 // looks at the ball in your hand, then up at his own open mouth, and stretches. Throw it in and he
 // swallows it, sits down hard, and the door goes down and stays. He gives the ball back, and holds
 // the door for you ever after, beaming. He will never know.
@@ -22,6 +24,7 @@ import { bump, clamp, ease, easeOver, wrap } from './motion.js'
 // With all three little ones awake there is nothing more to do in their room. They look past you at the
 // door, jump down and hop out by you on either side, and the biggest waits in the doorway until you come.
 // He calls you from out there, and they all wait at the head of the stairs and show you down.
+// The last bell sends a spark past your head to the door (lamp-spark.js), since they leave behind your back.
 // A lamp in the bells' gold burns at the head of them from then on, and none of the three sleeps again.
 //
 // Hook: `const keeper = doorkeeper(scene, lodgeSpots, signal, { solved, onSolved, woken, onWoken })`; push
@@ -44,6 +47,7 @@ const COME = 1.7 // metres from the door at which the one waiting there goes on
 const NEAR = 15 // metres: he only performs for company
 const TRY = { rest: 1.7, heave: 0.75, strain: 1.15, crushed: 2.9 } // seconds of each act
 const DIP = 0.13 // how far down the door goes for him, of the whole way
+const LOOK = { hops: 3, each: 0.5 } // when a ball hits his door: how often he jumps, and for how long
 const SNAP = 0.16 // to tip forward and catch a throw that would have hit him in the face
 const GULP = 0.42 // from the catch to the bottom
 const KEEP = 1.7 // and how long he holds on to it before it comes back up
@@ -328,18 +332,33 @@ export function doorkeeper(
 	lamp.root.position.set(spots.lamp.x, spots.lamp.y, spots.lamp.z)
 	scene.add(lamp.root)
 	lamp.burn(woken)
+	const spark = lampSpark(scene, { ...spots.spark, lamp: spots.lamp, within: spots.within }, owned)
 
 	const solid = { x: at.x, z: at.z, halfX: HALF, halfZ: HALF, bottom: at.y, height: at.y + TALL }
 	const outward = Math.PI / 2 // facing the bridge
 	const toGate = Math.atan2(gate.x - at.x, gate.z - at.z)
 	let solved = open
-	let act, t, age, fails, asking, blow, refused, swallowed, spat, helped, cheer, yaw, stood, dip
+	let act,
+		t,
+		age,
+		fails,
+		asking,
+		blow,
+		begged,
+		refused,
+		swallowed,
+		spat,
+		helped,
+		cheer,
+		yaw,
+		stood,
+		dip
 	function reset() {
 		solved ||= open
 		act = 'rest'
 		t = age = fails = dip = 0
 		asking = helped = stood = false
-		blow = cheer = 9
+		blow = cheer = begged = 9
 		swallowed = null // the ball in him, for how long, and where he caught it
 		refused = null // the ball that last bounced off him
 		spat = null
@@ -449,6 +468,16 @@ export function doorkeeper(
 
 	function tell(fact) {
 		if (fact.kind !== 'wall' && fact.kind !== 'bounce') return
+		const atDoor =
+			Math.abs(fact.x - gate.x) < 0.3 &&
+			Math.abs(fact.z - gate.z) < 0.95 &&
+			fact.y < gate.y + gate.height
+		if (fact.kind === 'wall' && atDoor && !solved && !swallowed && !helped) {
+			begged = 0
+			asking = true
+			play('rest')
+			return
+		}
 		const reach = HALF + 0.02
 		if (Math.abs(fact.x - at.x) > reach || Math.abs(fact.z - at.z) > reach) return
 		if (fact.y < at.y + 0.02 || fact.y > at.y + TALL + 0.02) return
@@ -471,6 +500,12 @@ export function doorkeeper(
 		const { player } = sim
 		t += dt
 		age += dt
+		const hopped = Math.floor(begged / LOOK.each)
+		begged += dt
+		if (Math.floor(begged / LOOK.each) > hopped && hopped < LOOK.hops) {
+			sound(HOP, 0.5, 1.5, CALL)
+			sound(SLAM, 0.35, 1.1, CALL)
+		}
 		blow += dt
 		cheer += dt
 		if (swallowed) swallowed.age += dt
@@ -482,6 +517,8 @@ export function doorkeeper(
 		if (all && !woken) {
 			woken = true
 			onWoken()
+			const last = little.reduce((a, b) => (b.age < a.age ? b : a))
+			spark.go({ ...spots.spark.bell, z: spots.little[last.i].z })
 		}
 		lamp.burn(woken, age)
 		const call = Math.floor((family - 1.2) / HAIL)
@@ -631,6 +668,13 @@ export function doorkeeper(
 		} else if (solved || helped) {
 			mood = moods.beaming
 			hop = cheer < 1.5 ? 0.17 * Math.abs(Math.sin((cheer / 0.5) * Math.PI)) : 0
+		} else if (begged < LOOK.hops * LOOK.each + 0.2) {
+			mood = moods.hailing
+			want = toYou
+			const leap = Math.abs(Math.sin((begged / LOOK.each) * Math.PI))
+			hop = begged < LOOK.hops * LOOK.each ? 0.55 * leap : 0
+			if (begged > LOOK.each * 0.7) dip = 2 * DIP * (1 - leap) ** 2
+			wave = Math.sin(age * 16)
 		} else if (act === 'heave') {
 			want = askance
 			mood = t < 0.3 ? moods.strain : moods.startled
@@ -747,7 +791,7 @@ export function doorkeeper(
 	signal.addEventListener(
 		'abort',
 		() => {
-			for (const { root } of [pot, lamp, ...little]) root.removeFromParent()
+			for (const { root } of [pot, lamp, spark, ...little]) root.removeFromParent()
 			for (const o of owned) o.dispose()
 		},
 		{ once: true },
@@ -759,6 +803,7 @@ export function doorkeeper(
 		const small = Math.min(dt, 1 / 20)
 		step(small, sim)
 		draw(small, sim)
+		spark(small, camera, sim.player)
 	}
 	return Object.assign(update, {
 		solid,

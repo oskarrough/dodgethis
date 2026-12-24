@@ -40,6 +40,12 @@ export const lodgeSpots = {
 		door: [-62.5, -60.9],
 		side: 0.45, // either side of the door's middle
 	},
+	// The last bell's spark: the wall it starts from, and where in the doorway it waits.
+	spark: {
+		wall: room.west,
+		bell: { x: room.west - 0.12, y: sill + nook.tall + 0.58 },
+		door: { x: gate.x, y: y + 1.65, z: middle },
+	},
 	queue: [-57.2, -55.5, -56.35].map((x) => ({ x, y, z: 74.95 })),
 	// On the post at the head of those stairs, over the rail, where the room's door frames it.
 	lamp: { x: -54.73, y: y + 2.98, z: middle - half + 0.14 },
