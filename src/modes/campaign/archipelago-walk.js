@@ -1726,7 +1726,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				s.astray = false
 			}
 			const distance = Math.hypot(p.x - stands.x, p.z - stands.z)
-			figure.root.visible = !closeEditor && distance > scale * 0.6
+			// Nobody sees a creature from the inside, however stout.
+			figure.root.visible =
+				!closeEditor && distance > Math.max(scale * 0.6, s.bodies[0].r + T.radius)
 			// A hop or a step across the challenge line isn't a second visit.
 			if (s === nearby && cleared.has(s.island.name)) s.bowAge ??= 0
 			if (s.bowAge === 1 && distance > scale + T.challengeReach + 1.5) s.bowAge = null
