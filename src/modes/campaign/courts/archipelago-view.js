@@ -203,6 +203,16 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 
 	addMirrorGlass(root, stone, sky, renderer, own)
 
+	// What joins the World to a fighting floor goes down into the ground where you can watch it go.
+	const SINK = { time: 1.1, depth: 6.5 } // seconds, metres
+	function sink(part, age) {
+		part.sunk = age
+		const u = Math.min(1, age / SINK.time)
+		const [mesh] = stone.get(part)
+		mesh.parent.position.y = part.offset.y - SINK.depth * u * u * (3 - 2 * u)
+		for (const m of stone.get(part)) m.visible = u < 1
+	}
+
 	return {
 		root,
 		surfaceFor,
@@ -221,8 +231,9 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 			if (island) root.position.copy(island.offset).negate()
 			else root.position.set(0, 0, 0)
 			for (const [part, meshes] of stone) {
-				const hide = part === island || part.joins?.includes(island?.level)
-				for (const mesh of meshes) mesh.visible = !hide
+				part.sinks = !!part.joins?.includes(island?.level)
+				sink(part, 0)
+				if (part === island) for (const mesh of meshes) mesh.visible = false
 			}
 			room.root.visible = !island
 			workshop.beckon(!island)
@@ -232,6 +243,11 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 			}
 			if (island) swifts.mesh.visible = false
 			return towerStone
+		},
+		// The Challenge has the floor. The way out sinks by the clock on the wall, even while time holds still.
+		closeFloor(dt) {
+			for (const part of stone.keys())
+				if (part.sinks && part.sunk < SINK.time) sink(part, part.sunk + dt)
 		},
 		setTime(t, dt, visitor) {
 			time.value = t

@@ -870,6 +870,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let flung = null // your last throw, for as long as it might still reach her
 	let eager = null
 	const TAKEN = 0.9 // seconds from the ball to the fight: she starts, faces you and nods
+	const MOUTHFUL = 0.4 // seconds for your ball to hop off her belly into her mouth
 	const EAGER_HOP = 0.42
 	const EAGER = 6 * EAGER_HOP
 	// An empty hand's beckon calls the ball home at the same curl.
@@ -1504,11 +1505,18 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const height = ball.y - ground
 		if (distance > reach || height < 0 || height > bodies[0].top + T.ballRadius) return
 		flung = null
+		// With the guácharo about, the ball was meant for it. She can still be beckoned.
+		const meant = !flyer.out()
 		// She is only a figure here, so the ball is turned back by hand, off the side it came from.
 		const speed = Math.hypot(ball.vx, ball.vz) || 1
-		Object.assign(ball, {
+		const from = {
 			x: at.x - (ball.vx / speed) * reach,
+			y: ball.y,
 			z: at.z - (ball.vz / speed) * reach,
+		}
+		Object.assign(ball, {
+			x: from.x,
+			z: from.z,
 			vx: ball.vx * -0.15,
 			vy: 2.5,
 			vz: ball.vz * -0.15,
@@ -1516,16 +1524,48 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			bounced: true,
 			turnedAt: sim.t,
 		})
-		// With the guácharo about, the ball was meant for it. She can still be beckoned.
-		if (flyer.out()) return
-		challenging = { start, age: 0, nod: 0, offered: null, struck: true }
+		if (!meant) return
+		challenging = { start, age: 0, nod: 0, offered: null, struck: true, ball, from }
 		calling = eager = null
+	}
+
+	// Your ball hops off her belly into her mouth, and she keeps it there until the fight opens.
+	function keepBall({ start, age, ball, from }) {
+		if (!sim.balls.includes(ball) || ball.gone) return
+		const { position } = start.figure.root
+		const u = Math.min(1, age / MOUTHFUL)
+		Object.assign(ball, {
+			x: from.x + (position.x - from.x) * u,
+			y:
+				from.y +
+				(position.y + start.figure.mouth * start.scale - from.y) * u +
+				4 * 0.7 * u * (1 - u),
+			z: from.z + (position.z - from.z) * u,
+			vx: 0,
+			vy: 0,
+			vz: 0,
+			rest: 0,
+		})
 	}
 
 	// A foot in the air decides nothing yet.
 	function answerThrow({ start }) {
 		if (!sim.player.grounded) return
-		if (opensFrom(start)) return startIslandRound(start)
+		if (opensFrom(start)) {
+			startIslandRound(start)
+			// The fight has the ball now. However you leave it, you come back to the Yard with yours in hand.
+			sim.callHome()
+			return
+		}
+		// No room for a fight here: she tosses it back your way.
+		const { ball } = challenging
+		const p = sim.player
+		const far = Math.hypot(p.x - ball.x, p.z - ball.z) || 1
+		Object.assign(ball, {
+			vx: (2.5 * (p.x - ball.x)) / far,
+			vy: 3,
+			vz: (2.5 * (p.z - ball.z)) / far,
+		})
 		challenging = null
 		eager = { start, age: 0 }
 	}
@@ -2164,6 +2204,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				if (active && !flying) stepPost(c, dt)
 			} else if (c.struck) {
 				c.nod += dt
+				keepBall(c)
 			} else if (c.nod !== null) c.nod += dt
 			else if (shown ? hand.snapshot().owed < 0.12 : c.age >= T.beckonBeat) {
 				c.nod = 0
@@ -3009,12 +3050,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				surface: view.surfaceFor(island),
 				touch,
 				tally,
-				present(camera, dt, playing) {
+				present(camera, dt, playing, realDt) {
 					view.skyAt(camera.eye)
 					if (playing) {
 						elapsed += dt
 						owl.wait(dt)
 					}
+					view.closeFloor(realDt)
 					view.setTime(elapsed)
 					eye.copy(camera.eye).add(island.offset)
 					water(playing ? { eye, quaternion: camera.quaternion } : null)

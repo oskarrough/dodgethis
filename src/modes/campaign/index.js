@@ -1225,7 +1225,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					const elapsed = frame.t - terrainTime
 					activeLevel.updateTerrain(elapsed)
 					// The surrounding water and garden needn't rewind with the replay.
-					island?.present?.(camera, Math.max(0, elapsed), active)
+					island?.present?.(camera, Math.max(0, elapsed), active, dt)
 					terrainTime = frame.t
 				}
 				let title, action

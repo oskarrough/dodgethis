@@ -46,15 +46,29 @@ const slighted = (beat) =>
 // Taking aim. It is on her face before the coil has fairly begun and stays put until the ball is gone,
 // so the coil alone still tells you when.
 const aiming = { open: 2.3, lid: 0.12, cheek: 0.2, bend: -0.42, brow: 0.04, pupil: 1 }
+// Look what she has got in her mouth! She looks at you over it with her brows up until it is time to aim.
+const keeping = { open: 3.1, cheek: 0.24, brow: 0.2, bend: 0.12, pupil: 1.1, droop: -0.3 }
 // This one is going to hit you. She is sure of it.
 const hopeful = { open: 2.7, cheek: 0.2, brow: 0.16, pupil: 1.1, droop: -0.15 }
 
 function feel(scene) {
-	const { t, windup, beat, ball = [0, 0], hand = [0, 0], aimed = 0, fallen, news, gulpAt } = scene
+	const {
+		t,
+		windup,
+		beat,
+		ball = [0, 0],
+		hand = [0, 0],
+		aimed = 0,
+		fallen,
+		news,
+		gulpAt,
+		keeps,
+	} = scene
 	const pose = { ...rest }
 	const mix = (target, k) => {
 		if (k) for (const key in target) pose[key] += (target[key] - pose[key]) * k
 	}
+	if (keeps) mix(keeping, 1)
 	const won = beat?.hitAt !== undefined
 	if (windup > 0 && !won) {
 		mix(aiming, ease(T.windup - windup, 0, 0.12))

@@ -968,6 +968,7 @@ export function createSimulation(
 		// A timed balcony lob leads the walk for its full hang time, once. Gabán's goes to where you stand.
 		// A gentle one also goes to where you stood, and is never quicker than her ordinary throw.
 		const first = jar.shots === 0 ? jar.opening : undefined
+		if (jar.shots === 0) jar.firstSpitAt = sim.t
 		const flight = first?.flight
 		const lead =
 			!glide &&

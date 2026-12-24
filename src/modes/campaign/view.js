@@ -527,7 +527,13 @@ export function createLevelView(
 		shadow.layers.set(FORWARD_LAYER)
 		root.add(holder, shadow)
 		const highlight = shots?.highlight(fish ? holder : figure.root, j.id)
-		jar = { figure, holder, rocker, shadow, highlight, spec: j }
+		// Hers opens the fight with your ball in her mouth, and it is the one she spits first.
+		const mouthful = j.id === 'tinaja' && !range && shotMesh()
+		if (mouthful) {
+			mouthful.visible = false
+			figure.root.add(mouthful)
+		}
+		jar = { figure, holder, rocker, shadow, highlight, mouthful, swell: 1, spec: j }
 		jars.set(index, jar)
 		return jar
 	}
@@ -667,6 +673,25 @@ export function createLevelView(
 		}
 	}
 
+	// Until her first spit of a gentle opening, she has your ball.
+	const keeps = (slice, { mouthful, spec }) =>
+		!!mouthful && !!spec.opening?.gentle && slice.t < (spec.firstSpitAt ?? Infinity)
+
+	// It stands proud of her lip and swells there, so it shows from across the Yard. As she draws
+	// breath it settles back to the size it flies at.
+	const PROUD = 2.1
+	function drawMouthful(slice, jar, alive, windup) {
+		const { mouthful, spec, figure } = jar
+		mouthful.visible = !!alive && keeps(slice, jar)
+		if (!mouthful.visible) return (jar.swell = 1)
+		const breath = windup > 0 ? 1 - windup / T.windup : 0
+		const want = PROUD + (1 - PROUD) * breath
+		jar.swell += (want - jar.swell) * 0.14
+		mouthful.scale.setScalar(jar.swell / spec.scale)
+		mouthful.position.y = figure.mouth + ((jar.swell - 1) * T.ballRadius) / spec.scale
+		inkBall?.dress(mouthful)
+	}
+
 	// Where the ball and your glove lie from her face. She breaks in the attitude she was struck in.
 	function moodOf(slice, beat, jar, x, y, yaw, windup, brokeAt, realised, gulpAt) {
 		const eye = y + 1.1 * jar.spec.scale
@@ -712,7 +737,18 @@ export function createLevelView(
 			for (const { downAt, x, z } of actors ?? []) if (downAt !== null) fell(downAt, x, 0.8, z)
 		const at = (p) => toward(p.x, p.y, p.z)
 		const news = realised && { at: realised.t, bell: at(realised), gate: at(realised.gate) }
-		return jarActs[jar.spec.id]({ t, windup, beat, ball, hand, aimed, fallen, news, gulpAt })
+		return jarActs[jar.spec.id]({
+			t,
+			windup,
+			beat,
+			ball,
+			hand,
+			aimed,
+			fallen,
+			news,
+			gulpAt,
+			keeps: keeps(slice, jar),
+		})
 	}
 
 	// How a jar stood the instant before a ball met it. Kept with the blow, because the frames that
@@ -806,6 +842,7 @@ export function createLevelView(
 					return jar.figure.draw({ ...pose, beaten: alive ? -1 : t - brokeAt })
 				}
 				jar.figure.fracture.visible = !!cracked || !alive
+				if (jar.mouthful) drawMouthful(slice, jar, alive, windup)
 				const was = blow && struckAs(slice, blow, i, jar)
 				const spin = was?.spin ?? 0
 				// The clay keeps its crack, so it is drawn on whichever side she had turned to the ball.
