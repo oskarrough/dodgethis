@@ -2284,8 +2284,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				(o) => o.height > p.y + 0.3 && (o.bottom ?? -Infinity) < p.y + T.height,
 			)
 			if (mesa.navigation.sweepObstacles(p, start, T.radius - 1e-3, raised) !== null) return false
-			// On real stone your own way in is checked too, so nobody is drawn over a kerb.
-			if (s.stone && !s.clearWay(localFeet(island), s.encounter.spawn, T.radius)) return false
+			// The World's own floor must carry you the whole way, so nobody is drawn over a kerb.
+			// It reaches further than the fight's paving does: you may come in from beyond it.
+			const far = Math.hypot(start.x - p.x, start.z - p.z)
+			for (let i = 1, n = Math.ceil(far / 0.25); i < n; i++) {
+				const x = p.x + ((start.x - p.x) * i) / n
+				const z = p.z + ((start.z - p.z) * i) / n
+				if (!(Math.abs(architecture.floor(x, p.y + 0.4, z) - p.y) < 0.4)) return false
+			}
 			if (!takePost(s).ok) return false
 		} else if (!clearOpening(localFeet(island))) return false
 		return lineClear({ x: p.x, y: p.y + T.eye, z: p.z }, { x: at.x, y: ground + scale, z: at.z })
