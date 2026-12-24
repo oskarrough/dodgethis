@@ -1230,6 +1230,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			ok: false,
 			rise: 0,
 			eye: yaw,
+			yaw,
 			pitch,
 			toYaw,
 			toPitch: spawn.pitch ?? 0.05,
@@ -1325,6 +1326,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 		if (k < 1) return
 		const { spawn } = start.encounter
+		// Leave the fight unfinished and you are back where you beckoned from, not inside it.
+		start.cameFrom = { x: q.from.x, y: p.y, z: q.from.z, yaw: q.yaw, pitch: q.pitch }
 		Object.assign(p, { x: start.start.x, z: start.start.z })
 		yaw = q.toYaw
 		pitch = q.toPitch
@@ -2597,7 +2600,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 							portals.syncAll(sim.player, bob())
 						}
 						saveProgress()
-					} else settle(sim.player)
+					} else settle((start.post && start.cameFrom) || sim.player)
 					if (start.king) {
 						sim.court.after(!!won, sim.t)
 						if (won) kingBeaten = true
