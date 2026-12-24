@@ -10,12 +10,13 @@ import { addTerrace } from './arch-route.js'
 // doorway, and somebody round is hopping about inside. Step in and it is the borrowed shot. The bells
 // chime one after another as you come near; once you have rung them all in there, they hang gold out here.
 const y = 0.9 // the west landing's deck
-const door = { x: -53, z: 82, r: 1.1, spring: y + 1.85 }
-const outside = { x: door.x, y, z: 79.9, yaw: 0, pitch: 0 }
+// It stands along the west edge and faces east, so the doorway looks straight down the bridge at you.
+const door = { x: -54.3, z: 80.72, r: 1.1, spring: y + 1.85 }
+const outside = { x: -52.2, y, z: door.z, yaw: -Math.PI / 2, pitch: 0 }
 const bells = [
-	{ x: door.x + 1.35, y: y + 4.35 },
-	{ x: door.x, y: y + 5.05 },
-	{ x: door.x - 1.35, y: y + 4.35 },
+	{ z: door.z + 1.35, y: y + 4.35 },
+	{ z: door.z, y: y + 5.05 },
+	{ z: door.z - 1.35, y: y + 4.35 },
 ]
 const radius = 0.36
 const near = 15 // metres at which they start to call
@@ -23,7 +24,7 @@ const call = { apart: 0.55, every: 11, sway: 1.6 } // seconds
 
 export function buildBellGable(local, collision) {
 	addTerrace(local, collision, {
-		cx: door.x,
+		cx: -53,
 		cz: 80.75,
 		y,
 		w: 4.4,
@@ -31,21 +32,22 @@ export function buildBellGable(local, collision) {
 		clay: 'sand',
 		kerb: 'biscuit',
 		plinthDepth: 10,
-		gaps: { north: [[door.x, 2.2]] },
+		gaps: { north: [[-52.35, 2.7]] },
 	})
-	const lights = bells.map((b) => [b.x - door.x, b.y - 0.62, 0.52, b.y + 0.12, 0.52])
+	const lights = bells.map((b) => [b.z - door.z, b.y - 0.62, 0.52, b.y + 0.12, 0.52])
 	for (const w of [local, collision]) {
-		w.vault('porcelain', door.x, door.z, 4.3, 0.8, y, y + 6.1, door.r, door.spring, {
+		w.vault('porcelain', door.x, door.z, 4.08, 0.8, y, y + 6.1, door.r, door.spring, {
+			side: true,
 			lights,
 			bevel: 0.07,
 		})
-		w.block('oxide', door.x, door.z + 0.52, 2.9, 0.26, y, y + 3.3, 0.04)
-		w.block('celadon', door.x, door.z, 4.6, 1.06, y + 6.1, y + 6.34, 0.06)
-		w.block('biscuit', door.x, door.z, 4.44, 0.98, y + 3.42, y + 3.58, 0.04)
+		w.block('oxide', door.x - 0.52, door.z, 0.26, 2.9, y, y + 3.3, 0.04)
+		w.block('celadon', door.x, door.z, 1.06, 4.14, y + 6.1, y + 6.34, 0.06)
+		w.block('biscuit', door.x, door.z, 0.98, 4.12, y + 3.42, y + 3.58, 0.04)
 	}
 	local.dome('oxide', door.x, door.z, y + 6.34, 0.5)
 	for (const b of bells)
-		collision.block('biscuit', b.x, door.z, radius * 1.5, radius * 1.5, b.y - 0.3, b.y + 0.3)
+		collision.block('biscuit', door.x, b.z, radius * 1.5, radius * 1.5, b.y - 0.3, b.y + 0.3)
 }
 
 function archway() {
@@ -92,10 +94,10 @@ export function bellGable(scene, signal, memory, chime) {
 		return mesh
 	}
 
-	// Flat light in the doorway, and her shape on it. It faces north, towards the bridge.
+	// Flat light in the doorway, and her shape on it. It faces east, down the bridge.
 	const inside = new THREE.Group()
-	inside.position.set(door.x, door.spring, door.z + 0.3)
-	inside.rotation.y = Math.PI
+	inside.position.set(door.x - 0.3, door.spring, door.z)
+	inside.rotation.y = Math.PI / 2
 	root.add(inside)
 	const lamp = (color) => keep(new THREE.MeshBasicMaterial({ color }))
 	const light = lamp(new THREE.Color(2.6, 1.55, 0.62))
@@ -129,7 +131,7 @@ export function bellGable(scene, signal, memory, chime) {
 	const hook = keep(new THREE.CylinderGeometry(0.04, 0.04, 0.3, 8))
 	const hung = bells.map((b) => {
 		const swing = new THREE.Group()
-		swing.position.set(b.x, b.y + 0.6, door.z)
+		swing.position.set(door.x, b.y + 0.6, b.z)
 		root.add(swing)
 		const head = add(swing, ball, cream, 0, -0.6, 0)
 		add(swing, band, clay, 0, -0.6, 0)
@@ -143,16 +145,19 @@ export function bellGable(scene, signal, memory, chime) {
 
 	const ring = (i) => {
 		struck[i] = 0
-		chime({ x: bells[i].x, y: bells[i].y, z: door.z })
+		chime({ x: door.x, ...bells[i] })
 	}
 
 	return {
 		id: 'borrowed',
-		// A ball against the gable sets the nearest bell going.
+		// The bells hang deep in the wall, so from below a good throw often lands on the stone beside one.
+		// Anything that strikes their storey rings the nearest.
 		tell(fact) {
-			if (fact.kind !== 'wall' || Math.abs(fact.z - door.z) > 1) return
-			const hit = bells.findIndex((b) => Math.hypot(b.x - fact.x, b.y - fact.y) < 0.75)
-			if (hit >= 0) ring(hit)
+			if (fact.kind !== 'wall' && fact.kind !== 'bounce') return
+			if (!(Math.abs(fact.x - door.x) < 1 && Math.abs(fact.z - door.z) < 2.3)) return
+			if (fact.y < y + 3) return
+			const far = bells.map((b) => Math.hypot(b.z - fact.z, b.y - fact.y))
+			ring(far.indexOf(Math.min(...far)))
 		},
 		draw(dt, player) {
 			time += dt
@@ -167,7 +172,10 @@ export function bellGable(scene, signal, memory, chime) {
 			for (const [i, { swing, head, lit }] of hung.entries()) {
 				struck[i] += dt
 				const k = Math.min(1, struck[i] / call.sway)
-				swing.rotation.x = 0.55 * (1 - k) * Math.sin(k * Math.PI * 5)
+				const sway = (1 - k) * Math.sin(k * Math.PI * 5)
+				// Mostly across the doorway, where you can see it, as far as the niche has room for.
+				swing.rotation.x = 0.26 * sway
+				swing.rotation.z = 0.35 * sway
 				head.material = won ? gold : cream
 				lit.visible = won
 			}
@@ -181,15 +189,15 @@ export function bellGable(scene, signal, memory, chime) {
 				y - door.spring + 0.06 + 0.24 * (won ? 0 : bump(beat / 0.8)),
 				0.02,
 			)
-			const look = Math.max(-1, Math.min(1, (door.x - player.x) / 4))
+			const look = Math.max(-1, Math.min(1, (door.z - player.z) / 4))
 			for (const { lid, pupil: dot } of eyes) {
 				lid.scale.y = won ? 0.25 : time % 4.1 > 3.95 ? 0.08 : 1
 				dot.position.x = 0.05 * look
 			}
 		},
 		cross(p) {
-			if (p.grounded && Math.abs(p.x - door.x) < door.r && Math.abs(p.y - y) < 0.45)
-				if (p.z > door.z - 0.75 && p.z < door.z + 1) return 'enter'
+			if (p.grounded && Math.abs(p.z - door.z) < door.r && Math.abs(p.y - y) < 0.45)
+				if (p.x < door.x + 0.75 && p.x > door.x - 1) return 'enter'
 		},
 		round(touch, leave) {
 			// The trial's back wall opens in its far corner: walk out there and you are on the bridge again.
