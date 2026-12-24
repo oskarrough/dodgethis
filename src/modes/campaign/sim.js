@@ -1083,11 +1083,11 @@ export function createSimulation(
 	}
 
 	function hopAt(jar, t) {
-		const { at, from, to } = jar.hop
-		const k = Math.min(1, (t - at) / jar.step.time)
+		const { at, from, to, lift = jar.step.lift, time = jar.step.time } = jar.hop
+		const k = Math.min(1, (t - at) / time)
 		return {
 			x: from + (to - from) * k * k * (3 - 2 * k),
-			y: jar.base + jar.hover + jar.step.lift * 4 * k * (1 - k),
+			y: jar.base + jar.hover + lift * 4 * k * (1 - k),
 		}
 	}
 
@@ -1108,8 +1108,8 @@ export function createSimulation(
 			hop.from = hop.to = jar.x
 		} else jar.x = x
 		jar.y = y
-		if (sim.t >= hop.at + jar.step.time) {
-			jar.stride = loan ? loan.stride(jar) : -jar.stride
+		if (sim.t >= hop.at + (hop.time ?? jar.step.time)) {
+			if (!hop.time) jar.stride = loan ? loan.stride(jar) : -jar.stride
 			if (jar.step.rest != null) planHop(jar, sim.t + jar.step.rest)
 			else jar.hop = null
 		}
@@ -1175,7 +1175,7 @@ export function createSimulation(
 
 	const ground = { architecture, obstacles, bounds: navigation.bounds, onFloor }
 
-	function spawnFoe({ preset, x, y = 0, z, shotDelay = T.zoneShotDelay }, zoneIndex) {
+	function spawnFoe({ preset, x, y = 0, z, shotDelay = T.zoneShotDelay, leap }, zoneIndex) {
 		const readyAt = sim.t + shotDelay
 		let actor
 		if (walkers[preset]) {
@@ -1188,6 +1188,11 @@ export function createSimulation(
 		if (range) return
 		actor.zoneIndex = zoneIndex
 		fact('arrive', { zoneIndex, jar: actor.index, x, y, z })
+		// `leap` sends her up once, high enough to be seen over a wall. She throws only after she lands.
+		if (leap) {
+			actor.hop = { at: sim.t + 0.15, from: x, to: x, ...leap }
+			actor.next = Math.max(actor.next, actor.hop.at + leap.time)
+		}
 		// A short delay spends part of the windup offstage. Zero fires on this frame.
 		if (!walkers[preset] && actor.next <= sim.t)
 			startWindup(actor, jars.filter((j) => j.alive).length)
