@@ -431,6 +431,11 @@ export function nightFlyer(scene, signal, { met, meet, clear }) {
 		go('gone')
 		root.visible = false
 	}
+	flyer.visited = () => {
+		if (!met) meet()
+		met = true
+		wait = Infinity
+	}
 	flyer.reset = () => {
 		meal = spit = null
 		wait = met ? Infinity : null

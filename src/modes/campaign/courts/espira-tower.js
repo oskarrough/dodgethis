@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { addSpan, addTerrace, makeSegment } from './arch-route.js'
+import { buildNido } from './nido-door.js'
 import { pigment } from './architecture-view.js'
 import {
 	SQUARE,
@@ -241,24 +242,9 @@ export function buildEspiraTower(collision) {
 	collision.geometry.stonework.push(...tail.solids)
 
 	const bridge = makeSegment('espira-bridge', (local) => {
-		const landing = { x: bridgeX, z: 84.5, w: 4.2, d: 4.2 }
+		buildNido(local, collision)
 		addSpan(local, collision, {
-			from: [11.25, court, landing.z],
-			to: [landing.x - landing.w / 2, court, landing.z],
-			width: 3.2,
-		})
-		addTerrace(local, collision, {
-			cx: landing.x,
-			cz: landing.z,
-			y: court,
-			w: landing.w,
-			d: landing.d,
-			clay: 'sand',
-			kerb: 'biscuit',
-			gaps: { west: [[landing.z, 1.6]], south: [[landing.x, 1.6]] },
-		})
-		addSpan(local, collision, {
-			from: [bridgeX, court, landing.z + landing.d / 2],
+			from: [bridgeX, court, 86.6],
 			to: [bridgeX, court, cz - half],
 			width: 3.2,
 		})

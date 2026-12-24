@@ -32,6 +32,7 @@ import { fetchingSnapper } from './creatures/fetching-snapper.js'
 import { kingAtHome } from './creatures/king-home.js'
 import { carried, createReins } from './creatures/king.js'
 import kingTrial from './playground-king.json'
+import { nidoDoor } from './courts/nido-door.js'
 import { nightFlyer } from './creatures/guacharo.js'
 import { jarPipe } from './creatures/jar-pipe.js'
 import { railWelcome } from './creatures/rail-welcome.js'
@@ -1537,6 +1538,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (fact.kind === 'land') lastLand = fact.t
 			if (pot?.tell(fact)) saveProgress()
 			keeper.tell(fact)
+			nido.tell(fact)
 			if (fact.kind === 'strike' && fact.target === bellTarget && fact.on && !bellOpened) {
 				bellOpened = true
 				saveProgress()
@@ -1686,6 +1688,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		view.setTime(elapsed, dt, walking ? sim.player : null)
 		if (active) slowSun.step(dt)
 		nightfall.step(active ? dt : 0)
+		nido.draw(active ? dt : 0)
+		if (walking && !challenging && !swoop.active && !ferry.sailing && !riding()) {
+			const door = nido.cross(sim.player)
+			if (door === 'nido') return startNido()
+			if (door) {
+				settle(door)
+				saveProgress()
+			}
+		}
 		hud.setEdit(Boolean(currentIsland()) && !flying && !closeEditor)
 		const { start: nearby, behind } = nearbyChallenger()
 		const led = challenging?.posting || challenging?.room
@@ -2443,6 +2454,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const fetching = fetchingSnapper(starts, cleared, (kind, at) =>
 		sounds.play({ kind, x: at.x, z: at.z }, sim.player, at),
 	)
+	const nido = nidoDoor(walk, run.signal, memory)
 	const flyer = nightFlyer(walk, run.signal, {
 		met: memory?.guacharo ?? false,
 		meet: () => memory?.remember({ guacharo: true }),
@@ -2597,6 +2609,46 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		startIslandRound({ island, king: true, encounter: { ...kingTrial, boxes, spawn, king } })
 	}
 
+	function pauseWalk() {
+		stopWalk()
+		ferry.quiet()
+		flyer.away(sim)
+		if (!locked() && !touch.using) canvas.requestPointerLock?.()?.catch?.(() => {})
+		arrows.clear()
+		turnAge = 0
+		cancelBeckon()
+		run.intents.cancel('local')
+		walk.visible = false
+		struck.length = 0
+	}
+
+	// Nido borrows the walk's night but brings its own sky and floor. As in a
+	// Challenge, the clock outside (including the sundial) waits until we leave.
+	function startNido() {
+		pauseWalk()
+		view.root.visible = false
+		flyer.visited()
+		sim.callHome()
+		const stop = run.use((scope) => {
+			round = playRound(
+				scope,
+				nido.round(touch, (spot, won) => {
+					stop()
+					round = null
+					if (won) espira.visit()
+					view.root.visible = walk.visible = true
+					run.intents.cancel('local')
+					settle(spot)
+					saveProgress()
+					returnedAt = performance.now()
+					regionMusic.sync(nearestIsland(archipelago, sim.player))
+					stopWalk = run.use(controlWalk)
+					presentWalk({ dt: 0 })
+				}),
+			)
+		})
+	}
+
 	function startIslandRound(start, given) {
 		// The last frame of the greeting opens every retry.
 		const { island, stone, encounter } = start
@@ -2623,16 +2675,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			...jar,
 			fireAt: start.post ? jar.fireAt : Math.max(T.windup, jar.fireAt),
 		}))
-		stopWalk()
-		ferry.quiet()
-		flyer.away(sim)
-		if (!locked() && !touch.using) canvas.requestPointerLock?.()?.catch?.(() => {})
-		arrows.clear()
-		turnAge = 0
-		cancelBeckon()
-		run.intents.cancel('local')
-		walk.visible = false
-		struck.length = 0
+		pauseWalk()
 		nightfall.challenge()
 		espira.asleep()
 		const towerStone = view.focus(island)

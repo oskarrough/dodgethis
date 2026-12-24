@@ -452,7 +452,7 @@ export function createLevelView(
 	}
 	function setLayout({ boxes, zones = [], devices: placed = [], wheel, footing, nido: night }) {
 		clearLayout()
-		nido = night && !range ? addNido(layout, keep, sky, sunDisc, placed) : null
+		nido = night && !range ? addNido(layout, keep, sky, sunDisc, placed, island) : null
 		turnWheel = wheel && addWheel(layout, keep, wheel)
 		if (footing) createFloorsView(layout, keep, footing, light)
 		devices.set(placed)
@@ -600,7 +600,7 @@ export function createLevelView(
 	sunDisc.lookAt(0, 0, 0)
 	sky.add(sunDisc)
 	// The walk supplies its own stone and sky.
-	if (!world && !island) root.add(sky)
+	if (!world && (!island || island.encounter.nido)) root.add(sky)
 
 	const traveller = createReplaySalvia()
 	root.add(traveller.root)

@@ -4,6 +4,7 @@ import { along, length, tower } from '../courts/espira-coil.js'
 import { CATCH, espiraCatch, surveyStone } from '../courts/espira-catch.js'
 import { STRAY, sky, skyAt, underfoot } from '../courts/espira-sky.js'
 import { crownPost } from '../courts/espira-tower.js'
+import { byBalcony } from '../courts/nido-door.js'
 import { night } from '../courts/night.js'
 import { espiraFigure } from './espira-figure.js'
 import { yourBall } from './your-throw.js'
@@ -46,6 +47,8 @@ const D = {
 	dark: 0.8, // how much of night wakes her, and sends her home once there is less
 	rouse: 4, // seconds from then, or from your stepping off, until she goes
 	cruise: 8, // m/s
+	greeting: 2, // m/s as she passes a visitor on the balcony
+	stroke: 1.58, // metres from the walker's feet to the tip of the glove
 	late: 15, // m/s once the night wanes
 	gather: 1.3, // m/s gained each second
 	settle: 0.32, // of the metres left, her speed as she winds on again
@@ -266,7 +269,12 @@ export function espiraAsleep(scene, sun, signal, solids = [], stonework = []) {
 			const laps = Math.max(0, Math.ceil((nose - sky.enter - sky.turning) / sky.lap))
 			home = sky.enter + sky.turning + laps * sky.lap
 		}
-		const want = Math.min(home === Infinity ? D.cruise : D.late, 0.7 + left() * D.settle)
+		const greeting =
+			player && byBalcony(player) && Math.hypot(player.x - face.x, player.z - face.z) < 10
+		const want = Math.min(
+			home === Infinity ? (greeting ? D.greeting : D.cruise) : D.late,
+			0.7 + left() * D.settle,
+		)
 		pace = Math.min(want, pace + D.gather * dt)
 		crept += pace * dt
 		// Laps already flown are forgotten once her tail is out of them.
@@ -302,9 +310,19 @@ export function espiraAsleep(scene, sun, signal, solids = [], stonework = []) {
 		}
 		if (ball && t - stirred > D.rest) {
 			const s = touching(ball, D.skin)
-			if (s >= 0) stir(s, player)
+			if (s >= 0) {
+				stir(s, player)
+				if (player && byBalcony(player)) proudUntil = t + D.look
+			}
 		}
 		if (player) {
+			if (crept && !stray && byBalcony(player) && t - stirred > D.rest) {
+				const reached = touching(player, D.stroke)
+				if (reached >= 0) {
+					stir(reached, player)
+					proudUntil = t + D.look
+				}
+			}
 			const s = player.grounded && !crept ? touching(player, 0.1) : -1
 			if (player.grounded) {
 				if (s >= 0 && !on) stir(s, player)
@@ -409,6 +427,14 @@ export function espiraAsleep(scene, sun, signal, solids = [], stonework = []) {
 		stage: stray ? hunt.stage : null,
 		face,
 	})
+	// While the traveller was inside Nido she swam on round the World.
+	// Bring the very next bend up to the balcony, never interrupting a rescue.
+	update.visit = () => {
+		if (stray || night.value <= D.dark || home !== Infinity) return
+		if (!crept) lift()
+		crept = sky.enter + sky.lap - 30 - length
+		pace = D.cruise
+	}
 	update.asleep = () => {
 		const [was, turned, strayed] = [crept, home, stray]
 		crept = 0

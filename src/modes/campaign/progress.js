@@ -69,6 +69,7 @@ export function worldMemory(onFailure) {
 		doorkeeper: world?.doorkeeper === true,
 		// The guácharo has shown itself. Until then it comes on the first night you bring.
 		guacharo: world?.guacharo === true,
+		nido: world?.nido === true,
 		// The king has lost his crown to you, and carries you about.
 		king: world?.king === true,
 		// The two portals that sleep until you have walked there.

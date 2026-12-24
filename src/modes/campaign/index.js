@@ -117,7 +117,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const range = !island && params.has('range')
 			const fromStudio = params.get('from') === 'studio'
 			// The Playground is for building, so its E and F are the player's; a level's or trial's are ours.
-			const workshop = workshopOpen() || (!level && !params.has('trial'))
+			const workshop = workshopOpen() || (!level && !island && !params.has('trial'))
 			const toLevels = () => location.assign('/studio/levels/')
 			function toggleRange() {
 				// Use a fresh run in both directions: targets, marks and the held ball all belong to it.
@@ -177,7 +177,11 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const trialSlot = `playground.trial-${id}`
 			const trial = !level && id && (kept(trialSlot) ?? trials.get(id))
 			const slot = trial ? trialSlot : 'playground'
-			loadLevel(options.draft ?? (level ? trials.get(`${level}-${id}`) : trial || kept(slot)))
+			loadLevel(
+				island?.encounter ??
+					options.draft ??
+					(level ? trials.get(`${level}-${id}`) : trial || kept(slot)),
+			)
 			// The World's fingers come along to the fight. A level opened by its own link brings its own.
 			const touch = island?.touch ?? createTouchControls(canvas, run)
 			let encounter, camera
@@ -1213,7 +1217,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					const elapsed = frame.t - terrainTime
 					activeLevel.updateTerrain(elapsed)
 					// The surrounding water and garden needn't rewind with the replay.
-					island?.present(camera, Math.max(0, elapsed), active)
+					island?.present?.(camera, Math.max(0, elapsed), active)
 					terrainTime = frame.t
 				}
 				let title, action

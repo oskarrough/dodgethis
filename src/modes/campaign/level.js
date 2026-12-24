@@ -62,7 +62,7 @@ export function buildLevel(
 	const architecture = island ? island.architecture : buildArchitecture(level, draft, range)
 	// World keeps its own paving and skyline, but the flat encounters still walk
 	// the numbered mesa, right down to its pillars and Snapper navigation.
-	const showMesa = !island && !architecture
+	const showMesa = (!island || island.encounter.nido) && !architecture
 	const palette = showMesa ? mesa.palette() : clayPalette
 	const ownsTerrain = showMesa && !sharedTerrain
 	const terrain = showMesa ? (sharedTerrain ?? mesa.buildTerrain(scene)) : null
@@ -85,7 +85,7 @@ export function buildLevel(
 		level,
 		light: palette.light.dir,
 		island,
-		court: island && !architecture ? closedCourt(level, obstacles) : null,
+		court: island && !showMesa && !architecture ? closedCourt(level, obstacles) : null,
 	})
 	const sim = createSimulation(
 		simulationLayout(encounter, architecture, range),

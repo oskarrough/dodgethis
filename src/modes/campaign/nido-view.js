@@ -8,11 +8,11 @@ import { addNightSky, createNight } from './courts/night.js'
 import { socket } from './devices.js'
 import T from './tune.js'
 
-export function addNido(layout, keep, sky, sun, placed) {
+export function addNido(layout, keep, sky, sun, placed, island) {
 	const seat = placed.find((d) => d.device === 'socket')
 	const gate = placed.find((d) => d.device === 'door' && d.id === seat?.to?.[0])
 	if (!gate) return null
-	const night = createNight({ turned: Math.PI })
+	const night = !island && createNight({ turned: Math.PI })
 	const heavens = new THREE.Group()
 	sky.add(heavens)
 	const stars = addNightSky(heavens, sun, keep)
@@ -59,6 +59,12 @@ export function addNido(layout, keep, sky, sun, placed) {
 	}
 	crescent(seat.x, socket.y - 0.022, seat.z + 0.052, 1).rotation.x = 0.4
 	const crest = crescent(gate.x, 1.45, gate.z + gate.halfZ + 0.01, 1.9)
+	if (island) {
+		const { x, z } = island.returnDoor
+		block(x, 3.15, z, 4.4, 0.32, 0.84, lip)
+		crescent(x, 1.6, z, 2.2)
+		lit(new THREE.TorusGeometry(1.48, 0.047, 8, 48), x, 1.52, z)
+	}
 	const corner = { x: gate.x, z: seat.z }
 	for (const [a, b] of [
 		[seat, corner],
@@ -142,7 +148,7 @@ export function addNido(layout, keep, sky, sun, placed) {
 			heavens.removeFromParent()
 			sky.material.color.setScalar(1)
 			stars.dispose()
-			night.dispose()
+			if (night) night.dispose()
 		},
 	}
 }
