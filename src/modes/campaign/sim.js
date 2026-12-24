@@ -11,6 +11,7 @@ import {
 	toothRadius,
 } from './creatures/snapper.js'
 import {
+	G as GABAN,
 	arriving,
 	createCoat,
 	createGabanRules,
@@ -274,7 +275,7 @@ export function createSimulation(
 		: null
 	let reachedAt = -Infinity
 	function makeShooter(
-		{ preset, x, y = 0, z, fireAt, opening, loft, wakes, waits, holds, put },
+		{ preset, x, y = 0, z, fireAt, opening, loft, wakes, waits, holds, put, yields },
 		index,
 	) {
 		const j = T.shooters.find((spec) => spec.preset === preset)
@@ -300,6 +301,7 @@ export function createSimulation(
 			loft: loft ?? j.loft,
 			wakes, // asleep until the player is this far north
 			holds, // a Puffer being taught stays swollen this long after he spits
+			...(yields !== undefined && { yields }), // where he goes once beaten, out of the others' way
 			hover,
 			y: y + hover,
 			base: y,
@@ -476,9 +478,14 @@ export function createSimulation(
 		zones.some((z) => z.remaining) &&
 		!jars.some((j) => j.alive) &&
 		!balls.some((b) => b.owner === 'jar' && !b.bounced && !b.gone)
+	// Nor while he shakes his head at you, unless a ball is on its way.
+	const scolding = () =>
+		jars.some((j) => !j.alive && sim.t - j.coat?.noAt < GABAN.shake) &&
+		!balls.some((b) => b.owner === 'jar' && !b.bounced && !b.gone)
 	sim.hurried = () =>
 		!sim.over &&
 		(between() ||
+			scolding() ||
 			jars.some((j) => j.alive && j.aside && j.hop) ||
 			nido?.hurried() ||
 			loan?.hurried() ||
@@ -901,7 +908,13 @@ export function createSimulation(
 			if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, foe: king }
 		}
 		for (const jar of jars) {
-			if (!jar.alive) continue
+			if (!jar.alive) {
+				// Out of the fight, but still in the way of a ball. He sits lower than he stood.
+				const seated = jar.yields !== undefined && { ...jar, y: jar.y - 0.2 * jar.scale }
+				const hide = seated && jarHit(a, b, seated, radius)
+				if (hide && hide.time < (hit?.time ?? Infinity)) hit = { ...hide, precision: false, jar }
+				continue
+			}
 			// An aimed lead may set the depth. The actual sweep only sees clay where it is now.
 			let pose = jar
 			if (!radius && jar.hop) {
@@ -1274,7 +1287,7 @@ export function createSimulation(
 		if (sim.t >= hop.at + (hop.time ?? jar.step.time)) {
 			if (!hop.time) jar.stride = loan ? loan.stride(jar) : -jar.stride
 			if (jar.aside) jar.hop = null
-			else if (jar.step.rest != null) planHop(jar, sim.t + jar.step.rest)
+			else if (jar.step?.rest != null) planHop(jar, sim.t + jar.step.rest)
 			else jar.hop = null
 		}
 	}
@@ -1377,7 +1390,7 @@ export function createSimulation(
 	const ground = { architecture, obstacles, bounds: navigation.bounds, onFloor }
 
 	function spawnFoe(
-		{ preset, x, y = 0, z, shotDelay = T.zoneShotDelay, leap, opening, holds, put },
+		{ preset, x, y = 0, z, shotDelay = T.zoneShotDelay, leap, drop, opening, holds, put },
 		zoneIndex,
 	) {
 		const readyAt = sim.t + shotDelay
@@ -1396,6 +1409,11 @@ export function createSimulation(
 		if (leap) {
 			actor.hop = { at: sim.t + 0.15, from: x, to: x, ...leap }
 			actor.next = Math.max(actor.next, actor.hop.at + leap.time)
+		}
+		// `drop` brings him down from above, so that you see him land.
+		if (drop) {
+			actor.hop = { at: sim.t - drop.time / 2, from: x, to: x, ...drop }
+			stepHop(actor)
 		}
 		// A short delay spends part of the windup offstage. Zero fires on this frame.
 		if (!walkers[preset] && actor.next <= sim.t)
@@ -1432,6 +1450,7 @@ export function createSimulation(
 		const live = jars.filter((j) => j.alive).length
 		const drawn = floors?.draws(player)
 		for (const jar of jars) {
+			if (!jar.alive && jar.yields !== undefined && !sim.over) gaban.yield(jar, sim.t, zones[0])
 			if (!jar.alive) continue
 			if (drawn && jar.id === 'botijo' && jar.windup <= 0) jar.next = Math.min(jar.next, sim.t)
 			stepHop(jar)
@@ -1855,6 +1874,7 @@ export function createSimulation(
 		// Where on the pot it landed: round from its face, and up from its foot in its own size.
 		blow.turn = Math.atan2(contact.x - jar.x, contact.z - jar.z) - jar.yaw
 		blow.rise = (contact.y - jar.y) / jar.scale
+		if (!jar.alive) return sim.over ? undefined : gaban.missed(jar, sim.t)
 		if (jar.coat && !gaban.struck(jar, ball, sim.t)) return
 		if ((!precision || jar.coat) && !jar.cracked) {
 			jar.cracked = true
@@ -1910,6 +1930,7 @@ export function createSimulation(
 		}
 		if (foes.some(([, actors]) => actors.some(standing))) return
 		if (jars.some((j) => j.alive && !j.aside) || zones.some((z) => z.remaining)) return
+		for (const jar of jars) if (jar.yields !== undefined) jar.coat.doneAt = sim.t
 		// His sitting down shakes the floor, and bounces whoever only watched back into your view.
 		for (const jar of jars)
 			if (jar.alive)
@@ -2220,6 +2241,7 @@ export function createSimulation(
 		'zoneIndex',
 		'aside',
 		'beside',
+		'yields',
 	]
 	function storedShooter(j) {
 		const s = {}

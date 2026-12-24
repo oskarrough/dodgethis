@@ -26,6 +26,9 @@ export const G = {
 	no: 1.6, // he wags a hand at you and slaps his folded arms: not here
 	slow: 1.5, // and then his own ball goes up slowly, so that you see the belly
 	fold: 0.3, // while his arms are still closing, a ball thrown before they began gets through
+	sits: 0.6, // beaten, before he shuffles out of the way
+	shuffle: 0.9,
+	shake: 1, // he shakes his head at a ball meant for somebody else
 	calm: 1.5, // the least time between folding his arms and the next throw
 }
 
@@ -40,6 +43,8 @@ export const createCoat = () => ({
 	slow: false,
 	lesson: false, // that was his first ball to someone who may never have caught one
 })
+
+const clamp01 = (k) => Math.max(0, Math.min(1, k))
 
 const BARE = ['heave', 'open', 'startle', 'beg']
 export const bare = ({ mode }) => BARE.includes(mode)
@@ -110,6 +115,26 @@ export function createGabanRules({ player, emit, toss, returning }) {
 	const wait = (jar, until) => (jar.next = Math.max(jar.next, until))
 
 	return {
+		// Beaten, where he `yields` his place: he shuffles aside on his bottom, and points at `next`, the
+		// place where the others come down, until they are beaten too.
+		yield(jar, t, next) {
+			const { coat } = jar
+			coat.downAt ??= t
+			coat.from ??= jar.x
+			const hops = clamp01((t - coat.downAt - G.sits) / G.shuffle) * 3
+			const k = hops % 1
+			jar.x = coat.from + (jar.yields - coat.from) * ((Math.floor(hops) + k * k * (3 - 2 * k)) / 3)
+			jar.y = jar.base + 0.5 * k * (1 - k)
+			jar.yaw = Math.atan2(player.x - jar.x, player.z - jar.z)
+			coat.side = Math.sign(
+				(next.x - jar.x) * Math.cos(jar.yaw) - (next.z - jar.z) * Math.sin(jar.yaw),
+			)
+		},
+		// Your ball hit him all the same: not me, him!
+		missed(jar, t) {
+			jar.coat.noAt = t
+			emit('gaban', { act: 'no', jar: jar.index, x: jar.x, y: jar.y, z: jar.z })
+		},
 		step(jar, t) {
 			const { coat } = jar
 			const age = t - coat.since

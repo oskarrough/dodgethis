@@ -378,6 +378,31 @@ function sat(age) {
 	}
 }
 
+// Out of the fight, he points at whoever is in it: `side` is 1 for his left and -1 for his right. For
+// `shake` seconds after a ball hits him he shakes his head and jabs the hand at them.
+function pointing(pose, { t, side, noAt = -9 }) {
+	const age = t - noAt
+	const cross = age < G.shake ? 1 - easeOver(age, G.shake - 0.25, 0.25) : 0
+	const jab = cross ? abs(sin(age * 9)) * cross : max(0, sin(t * 3)) ** 3
+	const out = arm(
+		[1.62 + 0.24 * jab, 1.42, 0.9 + 0.08 * jab],
+		[0.2, -1, -0.3],
+		[1, 0.02, 0.45],
+		[0, -1, 0.1],
+	)
+	const [left, right] = pose.arms[0]
+	return {
+		...pose,
+		twist: 0.3 * sin(age * 15) * cross,
+		open: 1.7 + 0.4 * cross,
+		lid: 0,
+		bend: 0.1,
+		pupil: 0.9,
+		x: cross ? 0 : side,
+		arms: withPair(pose.arms, 0, side > 0 ? [out, right] : [left, out], 1),
+	}
+}
+
 let sharedParts = null
 function gabanParts() {
 	if (sharedParts) return sharedParts
@@ -608,6 +633,13 @@ export function gabanFigure() {
 			sore[1] = clamp(blow.rise ?? 0.9, 0.62, 1.12)
 		}
 		if (beaten >= 0) pose = blend(pose, sat(beaten), easeOver(beaten, 0.05, 0.3))
+		if (beaten >= 0 && coat?.side) {
+			const from = G.sits + G.shuffle - 0.2
+			const k =
+				easeOver(t - coat.downAt, from, 0.25) *
+				(1 - easeOver(t - (coat.doneAt ?? Infinity), 0, 0.4))
+			if (k > 0) pose = blend(pose, pointing(pose, { t, side: coat.side, noAt: coat.noAt }), k)
+		}
 		const sit = beaten >= 0 ? easeOver(beaten, 0.12, 0.2) ** 2 : 0
 
 		const { stride, much } = stroll

@@ -50,7 +50,7 @@ export default {
 		// Level 6: Gabán, then the Puffer, then the jar, each after the last is beaten (`after`) and all on
 		// the terms of a `firstFight`. Those still to come look on over the back wall.
 		// The first ball of each drops into your empty hand by itself.
-		// They come in beside the seated Gabán, clear of him from where you start, and stay `put`.
+		// Each drops down where Gabán stood, in the middle of the view you began with, and stays `put`.
 		// Level 7: one Snapper beyond the hurdle, a second when the first is beaten, the other jar later.
 		lessons: {
 			4: {
@@ -106,16 +106,18 @@ export default {
 			6: {
 				firstFight: { mercy: 1 }, // one loss, and from then on every ball drops into your empty hand
 				first: {
+					yields: 29.25, // beaten, he shuffles over to here and points at whoever comes next
 					opening: { flight: 1.4, loft: 0.15, lesson: true, patient: true, soft: true },
 				},
 				arrivals: [
 					{
-						x: 25.2,
-						z: -20.2,
+						x: 27.5,
+						z: -18.6,
 						r: 1.9,
 						put: true,
 						preset: 'small',
-						firstAt: 1.2,
+						firstAt: 1.7,
+						drop: { lift: 2.6, time: 0.9 },
 						interval: 1,
 						count: 1,
 						waitForDefeat: true,
@@ -126,12 +128,13 @@ export default {
 						holds: 3,
 					},
 					{
-						x: 25.2,
-						z: -20.2,
+						x: 27.5,
+						z: -18.6,
 						r: 2.2,
 						put: true,
 						preset: 'big',
-						firstAt: 1.2,
+						firstAt: 1.7,
+						drop: { lift: 2.6, time: 0.9 },
 						interval: 1,
 						count: 1,
 						waitForDefeat: true,
