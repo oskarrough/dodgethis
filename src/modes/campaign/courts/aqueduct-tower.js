@@ -43,6 +43,8 @@ export function buildTowerStair({ block, vault }) {
 	}
 	cheek(-5.57, -5.89, 1.76, 0.22, 5 * step)
 	cheek(bank + half + 0.11, -7.05, 0.22, 2.1, 5 * step)
+	// A ledge before the tower's foot: whoever walks straight on stops while the next flight is in view.
+	block('biscuit', -3.27, -7.5, 1.2, 1, 5 * step - 0.35, 5 * step + 0.46, 0.06)
 	for (let i = 0; i < 9; i++) {
 		cheek(-6.34, -8.25 - i / 2, 0.22, 0.5, (i + 6) * step)
 		// On the right the tower's own jamb is wall enough until here.
