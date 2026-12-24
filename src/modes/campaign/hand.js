@@ -8,6 +8,8 @@ import { cloth } from './outfit.js'
 // Drawings in eye space: palm xyz, pitch/yaw/roll, finger curl, spread, thumb opposition.
 // Local +Y is out of the palm, -Z runs along the fingers. The rig mirrors the drawings for the left hand.
 const ready = [0.33, -0.29, -0.6, 0.53, 0.36, 0.6, 0.17, 0.32, 0.18]
+// Where no ball is lent you, the glove hangs low with loose fingers, so nothing looks missing from it.
+const lowered = [0.37, -0.5, -0.6, 0.2, 0.36, 0.9, 0.6, 0.1, 0.5]
 // Palm up, little finger tucked. The two longer fingers lead the wrist.
 const dare = [0.222, -0.176, -0.57, 0.62, 0.59, 0.07, 0.53, 0.18, 0.38]
 const cradle = [0.32, -0.275, -0.59, 0.61, 0.4, 0.78, 0.57, 0.08, 0.65]
@@ -162,6 +164,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		turnedTo = 0
 	// Where the hand rests: open and ready, or folded round a ball. Every action but a
 	// knock ends here, so a ball that turns up along the way is cradled without a jump.
+	let idle = ready
 	const home = [...ready, 0, 0, 0]
 	let clasp = null // 0 open to 1 folded; null until the first drawing shows what the hand holds
 	const rest = ready.slice() // what this beckon rises from and sinks back to
@@ -256,6 +259,8 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			roll.z = clamp(roll.z + roll.vz * h, -0.018, 0.018)
 		}
 	}
+	// Takes hold at the next reset.
+	const lower = (on) => void (idle = on ? lowered : ready)
 	function reset() {
 		sway.position.set(0, 0, 0)
 		relaxing = false
@@ -267,7 +272,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		age = 0
 		stillBall()
 		clasp = null
-		for (let i = 0; i < ready.length; i++) pose[i] = home[i] = ready[i]
+		for (let i = 0; i < ready.length; i++) pose[i] = home[i] = idle[i]
 		for (let i = 0; i < pose.length; i++) drawn[i] = pose[i]
 		poseFingers()
 		ball.visible = rush.visible = impact.visible = false
@@ -391,7 +396,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		// A hand still folding round its ball is at rest too. The curl tells how far along it is.
 		const { clamp, lerp } = THREE.MathUtils
 		const folded = held ? clamp((p[6] - ready[6]) / (cradle[6] - ready[6]), 0, 1) : 0
-		const off = (i) => p[i] - lerp(ready[i], cradle[i], folded)
+		const off = (i) => p[i] - lerp(idle[i], cradle[i], folded)
 		const busy = Math.hypot(off(0), off(1), off(2), off(6) * 0.15)
 		const free = 1 - smoothstep(busy, 0.006, 0.076)
 		if (!free) return 0
@@ -422,7 +427,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			was === null ? want : THREE.MathUtils.clamp(was + ((want * 2 - 1) * dt) / claspTime, 0, 1)
 		if (clasp === was) return false
 		const k = eases.smooth(clasp)
-		for (let i = 0; i < ready.length; i++) home[i] = THREE.MathUtils.lerp(ready[i], cradle[i], k)
+		for (let i = 0; i < ready.length; i++) home[i] = THREE.MathUtils.lerp(idle[i], cradle[i], k)
 		return true
 	}
 	// Follow some of the pose channels along the keys. The last key is always the resting hand,
@@ -637,6 +642,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		bonk,
 		draw,
 		reset,
+		lower,
 		capture,
 		applyPose,
 		snapshot,

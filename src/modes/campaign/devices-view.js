@@ -30,6 +30,29 @@ function rock(bell, age, called) {
 	bell.rotation.z = tilt * Math.sin(age * shiver.z * Math.PI * 2)
 }
 
+// A bell with a waist, a flared lip and a clapper, inside the round one's radius. For where a round
+// one would pass for a ball.
+export function flaredBell(r) {
+	const profile = [
+		[0, 1],
+		[0.2, 0.97],
+		[0.42, 0.8],
+		[0.52, 0.45],
+		[0.6, 0],
+		[0.76, -0.38],
+		[1, -0.62],
+		[0.94, -0.72],
+		[0.7, -0.6],
+	].map(([x, y]) => new THREE.Vector2(x * r, y * r))
+	const parts = [
+		new THREE.LatheGeometry(profile.reverse(), 28),
+		new THREE.SphereGeometry(r * 0.2, 14, 10).translate(0, -r * 0.8, 0),
+	]
+	const bell = mergeGeometries(parts)
+	for (const part of parts) part.dispose()
+	return bell
+}
+
 export function createDeviceView(parent, keep, shotMesh) {
 	const group = new THREE.Group()
 	group.name = 'devices'
@@ -40,7 +63,7 @@ export function createDeviceView(parent, keep, shotMesh) {
 		doors = []
 
 	// The layout clears its children before each set; hang the group back on it.
-	function set(list = []) {
+	function set(list = [], { flared = false } = {}) {
 		group.clear()
 		parent.add(group)
 		plates = []
@@ -65,6 +88,7 @@ export function createDeviceView(parent, keep, shotMesh) {
 		)
 		const postHeight = target.y - target.r * 0.6
 		const bell = keep(new THREE.SphereGeometry(target.r, 24, 16))
+		const cup = flared ? keep(flaredBell(target.r)) : bell
 		const band = keep(new THREE.TorusGeometry(target.r * 1.02, 0.03, 8, 32))
 		const staticClay = []
 		const staticSand = []
@@ -110,14 +134,14 @@ export function createDeviceView(parent, keep, shotMesh) {
 				const stem = middle - target.r * size * 0.6
 				bronze.position.y = stem
 				const centre = middle - stem
-				const head = new THREE.Mesh(bell, cream)
+				const head = new THREE.Mesh(cup, cream)
 				head.position.y = centre
 				head.scale.setScalar(size)
 				const girdle = new THREE.Mesh(band, clay)
 				girdle.position.y = centre
-				girdle.scale.setScalar(size)
+				girdle.scale.setScalar(size * (flared ? 0.62 : 1))
 				girdle.rotation.x = Math.PI / 2
-				const lit = new THREE.Mesh(bell, halo)
+				const lit = new THREE.Mesh(cup, halo)
 				lit.position.y = centre
 				lit.scale.setScalar(1.35 * size)
 				glows(lit, hex('ammo'))

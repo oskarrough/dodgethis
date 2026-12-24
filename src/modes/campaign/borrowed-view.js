@@ -5,7 +5,9 @@ import { easeOver } from './creatures/motion.js'
 // The side bell is the hard one: only her flat throw rings it, and only past a few flagstones.
 // If it still hangs dull this long after the last bell rang, two footprints come up in the paving
 // where you want to be standing. By then she has had about two flat throws at you.
+// Lose twice and they are there from the start.
 const patience = 13 // seconds of world time
+const burst = 0.9 // seconds of world time a ringing bell sparkles
 const stand = { x: -8.9, z: 0.9 }
 const side = 1 // the side bell, in the encounter's order
 
@@ -17,13 +19,17 @@ function sole(mirror) {
 	return new THREE.ShapeGeometry([shape, heel], 14).rotateX(-Math.PI / 2)
 }
 
-export function addBorrowedView(layout, keep, jar, wayOut) {
+export function addBorrowedView(layout, keep, jar, placed, wayOut) {
+	let rounds = 0
 	const paint = keep(
 		new THREE.MeshBasicMaterial({
 			color: new THREE.Color(3.4, 2.1, 0.5),
 			transparent: true,
 			depthWrite: false,
 		}),
+	)
+	const gleam = keep(
+		new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.1, 0.5), side: THREE.DoubleSide }),
 	)
 	const feet = new THREE.Group()
 	feet.position.set(stand.x, 0.015, stand.z)
@@ -38,6 +44,24 @@ export function addBorrowedView(layout, keep, jar, wayOut) {
 	feet.scale.setScalar(1.6) // seen low across the floor, true to size they are only a glint
 	layout.add(feet)
 
+	// A bell that comes on throws out a crown of gold strokes, as wide as a doorway.
+	const spark = keep(new THREE.CircleGeometry(0.5, 4).scale(0.16, 1, 1))
+	const crowns = placed
+		.filter((d) => d.device === 'target')
+		.map((d) => {
+			const crown = new THREE.Group()
+			crown.position.set(d.x, d.centre, d.z)
+			const strokes = Array.from({ length: 12 }, (_, i) => {
+				const stroke = new THREE.Mesh(spark, gleam)
+				stroke.layers.set(FORWARD_LAYER)
+				stroke.rotation.z = (-i * Math.PI) / 6
+				crown.add(stroke)
+				return stroke
+			})
+			layout.add(crown)
+			return { crown, strokes }
+		})
+
 	// The way back to the World is the one lit opening in the wall.
 	if (wayOut) {
 		const { x, z, half } = wayOut
@@ -50,10 +74,24 @@ export function addBorrowedView(layout, keep, jar, wayOut) {
 	}
 
 	return {
-		draw(devices, t) {
+		reset: () => void rounds++,
+		draw(devices, t, eye) {
+			crowns.forEach(({ crown, strokes }, i) => {
+				const k = (t - (devices?.litAt?.[i] ?? -Infinity)) / burst
+				crown.visible = k >= 0 && k < 1
+				if (!crown.visible) return
+				crown.rotation.y = Math.atan2(eye.x - crown.position.x, eye.z - crown.position.z)
+				const out = 0.8 + 1.3 * (1 - (1 - k) ** 3)
+				strokes.forEach((stroke, n) => {
+					const a = (n * Math.PI) / 6
+					stroke.position.set(Math.sin(a) * out, Math.cos(a) * out, 0)
+					stroke.scale.setScalar((n % 2 ? 0.6 : 1) * (1 - k * k))
+				})
+			})
 			const waiting = devices && !devices.targets[side]
 			const last = Math.max(...(devices?.litAt ?? []))
-			const age = waiting && Number.isFinite(last) ? t - last - patience : -1
+			const late = Number.isFinite(last) ? t - last - patience : -1
+			const age = !waiting ? -1 : rounds > 2 ? t : late
 			feet.visible = age > 0
 			paint.opacity = easeOver(age, 0, 1.2) * (0.72 + 0.28 * Math.sin(age * 3))
 		},

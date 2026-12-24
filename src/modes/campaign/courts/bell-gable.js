@@ -3,6 +3,7 @@ import { glows, makeStyleMaterial, FORWARD_LAYER } from '../../../core/stylepass
 import { glowMaterial } from '../../../core/marks.js'
 import { hex } from '../../../core/style.js'
 import trial from '../playground-borrowed.json'
+import { flaredBell } from '../devices-view.js'
 import { bump } from '../creatures/motion.js'
 import { addTerrace } from './arch-route.js'
 
@@ -126,8 +127,8 @@ export function bellGable(scene, signal, memory, chime) {
 	const gold = keep(makeStyleMaterial('ammo'))
 	const clay = keep(makeStyleMaterial('terracotta'))
 	const halo = keep(glowMaterial(hex('ammo'), 0.5))
-	const ball = keep(new THREE.SphereGeometry(radius, 24, 16))
-	const band = keep(new THREE.TorusGeometry(radius * 1.02, 0.035, 8, 32).rotateX(Math.PI / 2))
+	const ball = keep(flaredBell(radius))
+	const band = keep(new THREE.TorusGeometry(radius * 0.63, 0.035, 8, 32).rotateX(Math.PI / 2))
 	const hook = keep(new THREE.CylinderGeometry(0.04, 0.04, 0.3, 8))
 	const hung = bells.map((b) => {
 		const swing = new THREE.Group()

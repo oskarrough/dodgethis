@@ -9,6 +9,9 @@
 // The next bell calls for you, since nothing here is written down: it sways and chimes a moment after the
 // last one rang, and again whenever she lands on the post whose throw suits it.
 //
+// The first bell stands in plain sight between the two of you, and until it has rung she throws at it rather
+// than at you, wherever you have wandered. Only out by the side bell does she throw at you from the start.
+//
 // With the last bell she sees what she has been doing. She throws no more, nothing already in the air can
 // hurt you, and you walk out past her. `encounter.borrowed.z` is the line beyond the gates that wins it.
 
@@ -40,7 +43,11 @@ export function createBorrowedRules(state, { player, jars, devices, z, emit, win
 		state.callAt = Infinity
 		devices.call(next, t, emit)
 	}
+	const bySideBell = () => player.x < -8 && player.z < 2.5
 	return {
+		// Time doesn't wait for your feet until the first bell has rung, so standing and watching shows you the trick.
+		hurried: () => !bells[0].on,
+		aim: () => (bells[0].on || bySideBell() ? null : bells[0]),
 		loft: (jar) => loft[postOf(jar)],
 		// Always for the other post, even if you stood in her way and she never left this one.
 		stride: (jar) => (postOf(jar) === 'flat' ? -1 : 1) * Math.abs(jar.stride),

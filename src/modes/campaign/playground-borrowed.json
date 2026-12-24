@@ -18,10 +18,10 @@
 	"devices": [
 		{
 			"device": "target",
-			"x": -6.5,
-			"z": 8,
+			"x": -7,
+			"z": 1,
 			"r": 0.6,
-			"centre": 0.7,
+			"centre": 0.95,
 			"stays": true,
 			"to": ["near"]
 		},

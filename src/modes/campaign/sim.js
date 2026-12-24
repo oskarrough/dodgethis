@@ -418,7 +418,8 @@ export function createSimulation(
 	const nido =
 		encounter.nido && !range ? createNido(sim, devices, fact, () => endRound('won')) : null
 	if (nido) sim.flyer = keep('flyer', nido.state)
-	sim.hurried = () => !sim.over && (nido?.hurried() || hurried(jars, balls, sim.t, player))
+	sim.hurried = () =>
+		!sim.over && (nido?.hurried() || loan?.hurried() || hurried(jars, balls, sim.t, player))
 	// One level lends you nothing but her aim (borrowed.js).
 	const borrowed = encounter.borrowed ? createBorrowed() : null
 	const loan =
@@ -963,6 +964,8 @@ export function createSimulation(
 			target = floors.ahead(player, Math.hypot(target.x - x, target.z - z) / T.ballSpeed, (p) => {
 				for (const o of obstacles) slide(p, o)
 			})
+		const bell = loan?.aim()
+		if (bell) target = bell
 		const dx = target.x - x,
 			dz = target.z - z
 		// A timed balcony lob leads the walk for its full hang time, once. Gabán's goes to where you stand.
@@ -972,6 +975,7 @@ export function createSimulation(
 		const flight = first?.flight
 		const lead =
 			!glide &&
+			!bell &&
 			!first?.gentle &&
 			(close ? track.steady > 0 : (jar.id === 'botijo' || (flight && !jar.coat)) && running) &&
 			Math.hypot(track.vx, track.vz) < T.ballSpeed
