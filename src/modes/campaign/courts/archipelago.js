@@ -1071,7 +1071,8 @@ export function buildArchipelago() {
 				yaw: -Math.PI / 2,
 				label: 'High Bastion',
 			},
-			b: { at: { x: 51.5, y: 5.4, z: 42.2 }, yaw: 0, label: 'Orchard' },
+			// Off the line from the south door to the north wall, beside the east stair.
+			b: { at: { x: 56, y: 5.4, z: 40.5 }, yaw: 0, label: 'Orchard' },
 		},
 		statuePortal(islands.find((i) => i.level === 2).offset),
 		...regions.portals,

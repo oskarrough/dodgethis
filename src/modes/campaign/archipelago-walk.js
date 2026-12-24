@@ -6,6 +6,7 @@ import { createCamera } from './camera.js'
 import { buildArchipelago, earns, nearestIsland, placeName } from './courts/archipelago.js'
 import { buildApproachCourt } from './courts/architecture.js'
 import { createArchipelagoView } from './courts/archipelago-view.js'
+import { bayCrossing } from './courts/bay-crossing.js'
 import { createAqueductCurrent } from './courts/aqueduct-current.js'
 import { createFerry, waterBerth } from './courts/aqueduct-ferry.js'
 import { aqueductSounds } from './courts/aqueduct-water.js'
@@ -534,6 +535,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let regionClock = 0
 
 	const portals = createArchipelagoPortals(app, walk, view, archipelago.portals, palette, earned)
+	bayCrossing(walk, archipelago.portals, run.signal)
 	run.signal.addEventListener(
 		'abort',
 		() => {
