@@ -467,7 +467,17 @@ export function createLevelView(
 			}),
 		)
 	}
+	// Where each ball was a frame ago, to tell where it is going.
+	const tracked = new Map()
 	function drawBench(slice) {
+		if (!seats.length) return
+		const flying = []
+		for (const [id, bx, , bz] of slice.balls) {
+			const was = tracked.get(id)
+			const dt = was ? slice.t - was.t : 0
+			if (dt > 1e-4) flying.push({ x: bx, z: bz, vx: (bx - was.x) / dt, vz: (bz - was.z) / dt })
+			tracked.set(id, { x: bx, z: bz, t: slice.t })
+		}
 		for (const seat of seats) {
 			const { figure, holder, fish, x, z, turn } = seat
 			const came = fish ? slice.jars.length : (slice.snappers?.length ?? 0)
@@ -497,9 +507,13 @@ export function createLevelView(
 					lookY: ball ? Math.max(-1, Math.min(1, (ball.y - 1.6) / 3)) : 0,
 				}
 				figure.draw(slice.t, 0, pufferPose(0), false, 0, face)
-				holder.position.y = seat.up * (peek({ x, z }, slice.t) + 0.62)
+				const lip = peek({ x, z }, slice.t)
+				holder.position.y = lip ? seat.up * (lip + 0.62) : 0
+				if (!lip) stepAside(seat, flying)
 			} else {
 				// Asleep on his haunches, mouth shut.
+				holder.rotation.y = Math.atan2(slice.p[0] - x, slice.p[2] - z)
+				stepAside(seat, flying)
 				const doze = 0.42 + 0.04 * Math.sin(1.3 * slice.t + x)
 				figure.draw(
 					{
@@ -510,6 +524,28 @@ export function createLevelView(
 				)
 			}
 		}
+	}
+	// With no stone to duck behind, a waiting creature hops out of a ball's way and back again,
+	// so none is ever seen to pass through him.
+	function stepAside(seat, flying) {
+		let tx = 0
+		let tz = 0
+		for (const b of flying) {
+			const speed = Math.hypot(b.vx, b.vz)
+			if (speed < 3) continue
+			const ux = b.vx / speed
+			const uz = b.vz / speed
+			const along = (seat.x - b.x) * ux + (seat.z - b.z) * uz
+			const off = (seat.x - b.x) * -uz + (seat.z - b.z) * ux
+			if (along < 0 || along > 9 || Math.abs(off) > 1.4) continue
+			const side = off >= 0 ? 1 : -1
+			tx = -uz * side * 1.7
+			tz = ux * side * 1.7
+		}
+		seat.dx = (seat.dx ?? 0) + (tx - (seat.dx ?? 0)) * (tx || tz ? 0.45 : 0.06)
+		seat.dz = (seat.dz ?? 0) + (tz - (seat.dz ?? 0)) * (tx || tz ? 0.45 : 0.06)
+		seat.holder.position.x = seat.x + seat.dx
+		seat.holder.position.z = seat.z + seat.dz
 	}
 	function peek(spec, t) {
 		let lift = 0

@@ -325,7 +325,8 @@ export function createSimulation(
 		...zone,
 		index: i,
 		// `afterJars` holds an arrival back until everyone who opened the level has fallen.
-		next: zone.afterJars ? Infinity : zone.firstAt,
+		// `after` holds it back until that other arrival's whole number has come and gone.
+		next: zone.afterJars || zone.after !== undefined ? Infinity : zone.firstAt,
 		remaining: zone.count,
 		random: rng(encounter.seed + 7919 * (i + 1)),
 	}))
@@ -1878,6 +1879,16 @@ export function createSimulation(
 		if (!zone && jars.every((j) => !j.alive || j.zoneIndex !== undefined))
 			for (const z of zones)
 				if (z.afterJars && z.next === Infinity && z.remaining) z.next = sim.t + z.firstAt
+		for (const z of zones) {
+			if (z.after === undefined || z.next !== Infinity || !z.remaining) continue
+			const from = (actor) => actor.zoneIndex === z.after
+			if (
+				!zones[z.after].remaining &&
+				!jars.some((j) => j.alive && from(j)) &&
+				!foes.some(([, actors]) => actors.some((a) => standing(a) && from(a)))
+			)
+				z.next = sim.t + z.firstAt
+		}
 		if (foes.some(([, actors]) => actors.some(standing))) return
 		if (jars.some((j) => j.alive && !j.aside) || zones.some((z) => z.remaining)) return
 		// His sitting down shakes the floor, and bounces whoever only watched back into your view.

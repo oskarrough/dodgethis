@@ -99,6 +99,40 @@ export default {
 					},
 				],
 			},
+			// Level 9: Tinaja in front of you, her first ball a gift; then the Snapper who dozed behind
+			// her; then the Puffer who watched from the other corner. Nobody comes from an alley.
+			9: {
+				first: { fireAt: 1, opening: { flight: 1.4, gentle: true, soft: true } },
+				arrivals: [
+					{
+						x: 26.25,
+						z: -13.2,
+						r: 1.6,
+						preset: 'snapper',
+						firstAt: 1.5,
+						interval: 1,
+						count: 1,
+						waitForDefeat: true,
+						afterJars: true,
+						bench: { opens: 0, seats: [[29.2, -15.1]] },
+					},
+					{
+						x: 26.25,
+						z: -13.6,
+						r: 1.8,
+						preset: 'small',
+						firstAt: 1.5,
+						interval: 1,
+						count: 1,
+						waitForDefeat: true,
+						after: 0,
+						shotDelay: 1.6,
+						opening: { flight: 1.3, gentle: true, soft: true },
+						holds: 2.5,
+						bench: { opens: 1, seats: [[23.4, -15.1]] },
+					},
+				],
+			},
 			7: {
 				arrivals: [
 					{
