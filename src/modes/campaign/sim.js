@@ -268,7 +268,10 @@ export function createSimulation(
 	// World counts your losses in the encounter, and this copy never changes (see `firstFight` in tune.js).
 	const firstFight = encounter.firstFight ? { losses: encounter.firstFight.losses ?? 0 } : null
 	let reachedAt = -Infinity
-	function makeShooter({ preset, x, y = 0, z, fireAt, opening, loft, wakes, waits, holds }, index) {
+	function makeShooter(
+		{ preset, x, y = 0, z, fireAt, opening, loft, wakes, waits, holds, put },
+		index,
+	) {
 		const j = T.shooters.find((spec) => spec.preset === preset)
 		// Tinaja's low drive just skims the parapet in the seventh court.
 		// Lift the whole pot there, not the ball or its flight path.
@@ -298,6 +301,7 @@ export function createSimulation(
 			home: encounter.borrowed ? x + borrowedStep.stride : x,
 			r: footprint(j),
 			...(encounter.borrowed && { step: borrowedStep }),
+			...(put && j.step && { step: { ...j.step, time: Infinity } }), // no hop is short enough for her
 			stride: (encounter.borrowed ? borrowedStep : j.step)?.stride,
 			alive: true,
 			cracked: false,
@@ -461,9 +465,16 @@ export function createSimulation(
 	// The least the world slows to while you stand still, and have stood for so many real seconds.
 	sim.pace = (still = 0) =>
 		sim.over ? 0 : Math.max(lesson(jars, balls, sim.hand(), sim.catchable), impatience(still))
+	// In a first fight nobody waits in slow motion for the next to arrive.
+	const between = () =>
+		!!firstFight &&
+		zones.some((z) => z.remaining) &&
+		!jars.some((j) => j.alive) &&
+		!balls.some((b) => b.owner === 'jar' && !b.bounced && !b.gone)
 	sim.hurried = () =>
 		!sim.over &&
-		(jars.some((j) => j.alive && j.aside && j.hop) ||
+		(between() ||
+			jars.some((j) => j.alive && j.aside && j.hop) ||
 			nido?.hurried() ||
 			loan?.hurried() ||
 			hurried(jars, balls, sim.t, player))
@@ -1360,7 +1371,7 @@ export function createSimulation(
 	const ground = { architecture, obstacles, bounds: navigation.bounds, onFloor }
 
 	function spawnFoe(
-		{ preset, x, y = 0, z, shotDelay = T.zoneShotDelay, leap, opening, holds },
+		{ preset, x, y = 0, z, shotDelay = T.zoneShotDelay, leap, opening, holds, put },
 		zoneIndex,
 	) {
 		const readyAt = sim.t + shotDelay
@@ -1369,7 +1380,7 @@ export function createSimulation(
 			actor = groups[preset].add({ x, z })
 			actor.readyAt = readyAt
 		} else {
-			actor = makeShooter({ preset, x, y, z, fireAt: readyAt, opening, holds }, jars.length)
+			actor = makeShooter({ preset, x, y, z, fireAt: readyAt, opening, holds, put }, jars.length)
 			jars.push(actor)
 		}
 		if (range) return
@@ -1390,7 +1401,9 @@ export function createSimulation(
 	function spawnArrivals() {
 		for (const zone of zones) {
 			if (sim.t + 1e-9 < zone.next) continue
-			const point = findArrival(zone, ground, sim, zone.random() * Math.PI * 2)
+			// `put`: at the very middle of the zone, or as near as there is room.
+			const angle = zone.put ? undefined : zone.random() * Math.PI * 2
+			const point = findArrival(zone, ground, sim, angle)
 			if (!point) {
 				zone.next = sim.t + 0.1
 				continue

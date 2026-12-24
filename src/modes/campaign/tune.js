@@ -47,6 +47,10 @@ export default {
 		// Level 4: one Snapper, and a wall at your back for him to bite; then two more, one at a time,
 		// from the far end of the same corridor, where they doze in view until their turn.
 		// Level 5: one Puffer, then two more, each after the last has burst.
+		// Level 6: Gabán, then the Puffer, then the jar, each after the last is beaten (`after`) and all on
+		// the terms of a `firstFight`. Those still to come look on over the back wall.
+		// The first ball of each drops into your empty hand by itself.
+		// They come in beside the seated Gabán, clear of him from where you start, and stay `put`.
 		// Level 7: one Snapper beyond the hurdle, a second when the first is beaten, the other jar later.
 		lessons: {
 			4: {
@@ -96,6 +100,45 @@ export default {
 						shotDelay: 1.6,
 						opening: { flight: 1.3, gentle: true, soft: true },
 						holds: 2,
+					},
+				],
+			},
+			6: {
+				firstFight: true,
+				first: {
+					opening: { flight: 1.4, loft: 0.15, lesson: true, patient: true, soft: true },
+				},
+				arrivals: [
+					{
+						x: 25.2,
+						z: -20.2,
+						r: 1.9,
+						put: true,
+						preset: 'small',
+						firstAt: 1.2,
+						interval: 1,
+						count: 1,
+						waitForDefeat: true,
+						afterJars: true,
+						bench: { opens: 1, over: 3.6, seats: [[25.2, -25.4]] },
+						shotDelay: 1.6,
+						opening: { flight: 1.4, loft: 0.15, gentle: true, soft: true },
+						holds: 3,
+					},
+					{
+						x: 25.2,
+						z: -20.2,
+						r: 2.2,
+						put: true,
+						preset: 'big',
+						firstAt: 1.2,
+						interval: 1,
+						count: 1,
+						waitForDefeat: true,
+						after: 0,
+						bench: { opens: 2, over: 3.6, seats: [[29.8, -25.4]] },
+						shotDelay: 1.6,
+						opening: { flight: 1.4, loft: 0.15, gentle: true, soft: true },
 					},
 				],
 			},

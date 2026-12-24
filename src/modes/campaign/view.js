@@ -456,14 +456,19 @@ export function createLevelView(
 		seats = zones.flatMap((zone) =>
 			(zone.bench?.seats ?? []).map(([x, z], i) => {
 				const fish = zone.preset === 'small'
+				const pot = zone.preset === 'big' && T.shooters.find((j) => j.preset === 'big')
 				const figure = fish
 					? pufferFigure(90 + i, null, pufferShade({ x, z }))
-					: snapperFigure(90 + i)
+					: pot
+						? jarFigure(pot.id)
+						: snapperFigure(90 + i)
 				// A figure may place its own root as it draws, so each sits in a holder.
 				const holder = new THREE.Group().add(figure.root)
 				holder.position.set(x, 0, z)
+				if (pot) holder.scale.setScalar(pot.scale)
 				bench.add(holder)
-				return { figure, holder, fish, x, z, turn: i + zone.bench.opens, up: 1 }
+				const { opens, over } = zone.bench
+				return { figure, holder, fish, pot, over, x, z, turn: i + opens, up: 1 }
 			}),
 		)
 	}
@@ -479,11 +484,11 @@ export function createLevelView(
 			tracked.set(id, { x: bx, z: bz, t: slice.t })
 		}
 		for (const seat of seats) {
-			const { figure, holder, fish, x, z, turn } = seat
-			const came = fish ? slice.jars.length : (slice.snappers?.length ?? 0)
+			const { figure, holder, fish, pot, over, x, z, turn } = seat
+			const came = fish || pot ? slice.jars.length : (slice.snappers?.length ?? 0)
 			holder.visible = came <= turn
 			if (!holder.visible) continue
-			if (fish) {
+			if (fish || pot) {
 				// His eyes over the lip, on you or on whatever ball is in the air. When one comes
 				// near he ducks behind the stone until it has gone, so none is seen to pass through him.
 				const [px, , pz] = slice.p
@@ -500,6 +505,16 @@ export function createLevelView(
 				const facing = Math.atan2(px - x, pz - z)
 				holder.rotation.y = facing
 				const aside = ball ? Math.atan2(ball.x - x, ball.z - z) - facing : 0
+				if (pot) {
+					// She stands on tiptoe behind the wall, wide-eyed, her face just clear of it.
+					const still = { lift: 0, droop: 0 }
+					const x = Math.max(-1, Math.min(1, 1.6 * Math.atan2(Math.sin(aside), Math.cos(aside))))
+					const eyes = { open: 2.3, pupil: 1.1, brow: 0.12, x, y: ball ? 0 : -0.3 }
+					figure.act({ lean: 0, toward: 0, spin: 0, hands: [still, still], ...eyes })
+					const top = over - 0.12 + 0.05 * Math.sin(1.6 * slice.t + holder.position.x)
+					holder.position.y = top - 2.2 * (1 - seat.up)
+					continue
+				}
 				const face = {
 					big: 0.7,
 					wide: 0.25,
@@ -508,8 +523,12 @@ export function createLevelView(
 				}
 				figure.draw(slice.t, 0, pufferPose(0), false, 0, face)
 				const lip = peek({ x, z }, slice.t)
-				holder.position.y = lip ? seat.up * (lip + 0.62) : 0
-				if (!lip) stepAside(seat, flying)
+				holder.position.y = over
+					? over - 0.35 + 0.05 * Math.sin(1.9 * slice.t + x) - 2 * (1 - seat.up)
+					: lip
+						? seat.up * (lip + 0.62)
+						: 0
+				if (!lip && !over) stepAside(seat, flying)
 			} else {
 				// Asleep on his haunches, mouth shut.
 				holder.rotation.y = Math.atan2(slice.p[0] - x, slice.p[2] - z)

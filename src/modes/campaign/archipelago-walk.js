@@ -3135,8 +3135,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		setPlace(start.king ? 'king' : island.name)
 		if (memory && !start.king) worldJourney(memory, 'started', island.name)
 		const handover = handoverOf(start)
+		// A first meeting in the World is taught a piece at a time (`post.lessons` in tune.js).
+		const taught = !start.king && !cleared.has(island.name) && T.post.lessons[island.level]
 		const firstFight =
-			!!handover || (island.level === 1 && !start.king && !cleared.has(island.name))
+			!!handover ||
+			!!(taught && taught.firstFight) ||
+			(island.level === 1 && !start.king && !cleared.has(island.name))
 		const terms = firstFight && { losses: start.losses ?? 0 }
 		const tally = (outcome) => {
 			if (terms && outcome === 'lost') terms.losses = start.losses = terms.losses + 1
@@ -3154,8 +3158,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		// From its own flagstone the level keeps the times it was written with.
 		// Where the creature has no post you are standing beside it, so its first ball also floats:
 		// it goes to where you stood and is in the air long enough to be seen and answered.
-		// A first meeting in the World is taught a piece at a time (`post.lessons` in tune.js).
-		const taught = !start.king && !cleared.has(island.name) && T.post.lessons[island.level]
 		// Only the creature that was resting here opens the fight; the rest arrive.
 		const alone = (list = []) => list.filter((one) => one === start.first)
 		const lesson = taught && { snappers: alone(encounter.snappers), zones: taught.arrivals }
