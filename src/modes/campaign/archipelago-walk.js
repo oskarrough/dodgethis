@@ -43,6 +43,7 @@ import { chairFigure } from './creatures/chair.js'
 import { doorkeeper } from './creatures/doorkeeper.js'
 import { copycatOn } from './creatures/copycat.js'
 import { repertoire } from './creatures/copycat-impressions.js'
+import { createBerths } from './creatures/berth.js'
 import { still, throwOf, yourBall } from './creatures/your-throw.js'
 import { restingHeron } from './creatures/resting-heron.js'
 import { restingPuffers } from './creatures/resting-puffer.js'
@@ -1347,12 +1348,21 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 	// On the levels without a post the fight opens where you stand. If that is inside the creature, or
 	// where the fight's own stone will be, it hops and you are eased to the nearest clear spot
-	// while the beckon runs out. Your view stays your own.
-	function giveRoom(to) {
+	// while the beckon runs out. Your view stays your own, unless it has a home away from its ring:
+	// then you are out of its way before it sets off, and your eye goes with it.
+	function giveRoom(to, ring) {
 		const { x, z } = sim.player
-		const dur = Math.max(0.45, Math.hypot(to.x - x, to.z - z) / T.post.stride)
-		return { from: { x, z }, to, dur, k: 0 }
+		const turn = ring ? angle(Math.atan2(to.x - ring.x, to.z - ring.z) - yaw) : 0
+		const dur = Math.max(
+			0.45,
+			Math.hypot(to.x - x, to.z - z) / T.post.stride,
+			Math.abs(turn) / T.post.turn,
+		)
+		return { from: { x, z }, to, dur, k: 0, yaw, turn, ring }
 	}
+	// It has hopped home, or never left.
+	const inRing = ({ ring }, { figure }) =>
+		!ring || Math.hypot(figure.root.position.x - ring.x, figure.root.position.z - ring.z) < 0.02
 	function stepRoom(room, dt) {
 		if (room.k >= 1) return
 		room.k = Math.min(1, room.k + dt / room.dur)
@@ -1363,6 +1373,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const z = from.z + (to.z - from.z) * v
 		walked += Math.hypot(x - p.x, z - p.z)
 		Object.assign(p, { x, z, vx: 0, vz: 0 })
+		if (room.turn) yaw = room.yaw + room.turn * v
 		if (room.k >= 1) p.y = to.y
 	}
 
@@ -1615,13 +1626,17 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 		const beforeX = p.x,
 			beforeZ = p.z
+		berths.settle()
 		let left = Math.min(dt, 1 / 30)
 		let first = true
 		while (left > 1e-6) {
 			const sub = Math.min(left, 1 / 120)
 			const foot = p.y
+			const stood = { x: p.x, z: p.z }
 			mirrorEcho.beforeSim(sim)
 			sim.step(sub, first ? input : { ...input, jump: false, dash: false })
+			if (!riding() && !falling && !ferry.sailing)
+				berths.step(p, stood, sub, led ? challenging.start : null)
 			mirrorEcho.afterSim(sim, sub, mirrorPortalOpen())
 			if (flung) feelThrow()
 			if (view.watchCrown(sim.balls, elapsed)) sim.court.offer(yourBall(sim.balls), sim.t)
@@ -1737,9 +1752,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				s.astray = false
 			}
 			const distance = Math.hypot(p.x - stands.x, p.z - stands.z)
-			// Nobody sees a creature from the inside, however stout.
-			figure.root.visible =
-				!closeEditor && distance > Math.max(scale * 0.6, s.bodies[0].r + T.radius)
+			figure.root.visible = !closeEditor && distance > scale * 0.6
 			// A hop or a step across the challenge line isn't a second visit.
 			if (s === nearby && cleared.has(s.island.name)) s.bowAge ??= 0
 			if (s.bowAge === 1 && distance > scale + T.challengeReach + 1.5) s.bowAge = null
@@ -1818,7 +1831,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			active && !flying && !closeEditor ? dt : 0,
 			sim,
 			app.camera.view,
-			challenging?.start,
+			challenging && awayFrom(challenging.start) && !(challenging.room?.k > 0.4)
+				? null
+				: challenging?.start,
 			beckon?.seen === null ? beckon.yard : null,
 		)
 		if (!closeEditor)
@@ -1991,14 +2006,19 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				c.nod = 0
 				c.offered = sim.player.held
 			}
-			if (c.nod !== null && !c.start.post && !c.room && sim.player.grounded) {
+			const ring = awayFrom(c.start)
+			if ((c.nod !== null || ring) && !c.start.post && !c.room && sim.player.grounded) {
 				// A throw only asks for room at arm's length. From elsewhere she hops until you come.
 				const asks = c.struck ? crowded(c.start) && !behindBack(c.start) : inReach(c.start)
 				const to = asks && openingSpot(c.start)
-				if (to && to !== HERE) c.room = giveRoom(to)
+				if (to && (to !== HERE || ring))
+					c.room = giveRoom(
+						to === HERE ? { x: sim.player.x, y: sim.player.y, z: sim.player.z } : to,
+						ring,
+					)
 			}
 			if (c.room && active && !flying) stepRoom(c.room, dt)
-			const ready = !c.room || c.room.k >= 1
+			const ready = !c.room || (c.room.k >= 1 && inRing(c.room, c.start))
 			if (c.struck && ready && c.age >= TAKEN) answerThrow(c)
 			if (
 				!c.posting &&
@@ -2230,6 +2250,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				? walkers.heron.height / 2
 				: (shooter?.scale ?? walkers.snapper.r)
 			let figure, bow, heron, gait
+			let berth // metres from its middle you are kept, where its limbs reach beyond its girth
 			let ahead = 0 // the share of the way to its post for which it looks where it is going
 			if (island.heltborg) {
 				heron = restingHeron(first, (first.y ?? 0) + island.offset.y, run.signal)
@@ -2264,6 +2285,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					const him = gabanFigure()
 					figure = { ...him, root: new THREE.Group().add(him.root) }
 					ahead = 0.7
+					berth = 1.9
 					// `restingGabans` draws him, on the same frame.
 					gait = (stride, passing, u = 0) =>
 						Object.assign(him.stroll, {
@@ -2301,8 +2323,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				figure,
 				at,
 				post: posted ? home : null,
+				ring: home.clone(),
 				gait,
 				ahead,
+				berth,
 				ground: ((posted ? spawn.y : first.y) ?? 0) + island.offset.y,
 				rest,
 				heed: 0,
@@ -2338,12 +2362,27 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// Where a fight without a post opens: HERE if your feet are clear of its cast and stone, else the
 	// nearest spot that is, leaning towards one that leaves the creature before your eyes.
 	const HERE = {}
+	// Once beaten it may live elsewhere on its island (homecoming.js), but it fights from its ring.
+	function awayFrom({ at, post, ring }) {
+		if (post || Math.hypot(at.x - ring.x, at.z - ring.z) < 0.02) return null
+		return ring
+	}
 	const ROOM = { reach: 2.2, step: 0.1, turns: 24, lean: 0.35 } // metres, metres, directions, metres
 	function openingSpot(s) {
 		const { island, at, clearOpening } = s
 		const { x, y, z } = sim.player
 		const feet = localFeet(island)
-		if (clearOpening(feet) && !crowded(s, feet)) return HERE
+		// On its way back to its ring it would come through you.
+		const ring = awayFrom(s)
+		const passed = (p) => {
+			if (!ring) return false
+			const dx = ring.x - at.x
+			const dz = ring.z - at.z
+			const k = ((p.x - at.x) * dx + (p.z - at.z) * dz) / (dx * dx + dz * dz)
+			const t = Math.min(1, Math.max(0, k))
+			return Math.hypot(p.x - at.x - t * dx, p.z - at.z - t * dz) < s.bodies[0].r + T.radius
+		}
+		if (clearOpening(feet) && !crowded(s, feet) && !passed({ x, z })) return HERE
 		const seen = s.room
 		if (seen && seen.x === x && seen.y === y && seen.z === z && seen.yaw === yaw) return seen.spot
 		let spot = null
@@ -2361,7 +2400,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				if (!(Math.abs(to.y - y) < 0.4)) continue
 				const { offset } = island
 				const local = { x: to.x - offset.x, y: to.y - offset.y, z: to.z - offset.z }
-				if (crowded(s, local) || !clearOpening(local) || !canWalk({ x, y, z }, to)) continue
+				if (passed(to) || crowded(s, local) || !clearOpening(local) || !canWalk({ x, y, z }, to))
+					continue
 				least = cost
 				spot = to
 			}
@@ -2431,6 +2471,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		return { start, behind: behindBack(start) }
 	}
 
+	const berths = createBerths(starts, {
+		floor: architecture.floor,
+		solids: () => architecture.stonework,
+		navigation: mesa.navigation,
+	})
 	const puffers = restingPuffers(starts, architecture, lineClear)
 	const homecoming = homecomings(walk, starts, cleared, run.signal, {
 		pool: view.basin,
