@@ -2647,6 +2647,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				}),
 			)
 		})
+		app.camera.update(0)
 	}
 
 	function startIslandRound(start, given) {

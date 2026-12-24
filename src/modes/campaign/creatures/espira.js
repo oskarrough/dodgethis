@@ -48,7 +48,7 @@ const D = {
 	rouse: 4, // seconds from then, or from your stepping off, until she goes
 	cruise: 8, // m/s
 	greeting: 2, // m/s as she passes a visitor on the balcony
-	stroke: 1.58, // metres from the walker's feet to the tip of the glove
+	stroke: 2.4, // metres from the walker’s feet, allowing a lean over the rail
 	late: 15, // m/s once the night wanes
 	gather: 1.3, // m/s gained each second
 	settle: 0.32, // of the metres left, her speed as she winds on again
@@ -434,6 +434,9 @@ export function espiraAsleep(scene, sun, signal, solids = [], stonework = []) {
 		if (!crept) lift()
 		crept = sky.enter + sky.lap - 30 - length
 		pace = D.cruise
+		figure.carry(crept, home, air(), 0)
+		figure.face(face)
+		draw()
 	}
 	update.asleep = () => {
 		const [was, turned, strayed] = [crept, home, stray]

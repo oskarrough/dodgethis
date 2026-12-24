@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass.js'
 import { SQUARE, along, head, headAt, length, lipAt, scutes, tower } from '../courts/espira-coil.js'
+import { balcony } from '../courts/nido-door.js'
 import { lamp } from '../courts/night.js'
 import { SKY_GLSL, STEP, TRAIL, bearing, sky, skyAt } from '../courts/espira-sky.js'
 
@@ -72,7 +73,9 @@ const creeping = /* glsl */ `
 		vec3 own = vec3(dot(d, o0), p.y - lay.y, dot(d, f0));
 		vec3 m = vec3(dot(n.xz, o0), n.y, dot(n.xz, f0));
 		#ifdef WINGED
-			float open = fold.w * room(along + way.x);
+			// Tuck each fin against her side before its tip could brush the rail.
+			float clear = smoothstep(9., 15., distance(now.xz, vec2(${balcony.x}, ${balcony.z})));
+			float open = fold.w * room(along + way.x) * clear;
 			vec3 spread = fold.xyz;
 			spread.y += .34 * abs(fold.x) * sin(beat - along * .07);
 			own = mix(own, spread, open);

@@ -9,7 +9,7 @@ import { night } from './night.js'
 const moon = { x: 13.35, y: 0.9, z: 81.25 }
 const stair = { ...moon, x: 17.5 }
 const back = { x: 10.6, y: 20.7, z: 86.9 }
-const balcony = { ...back, z: 84.9, yaw: 0.83, pitch: -0.07 }
+export const balcony = { ...back, z: 84.9, yaw: 0.83, pitch: -0.07 }
 const outside = (door) => ({ ...door, z: 84.5, yaw: Math.PI / 2, pitch: 0 })
 export const byBalcony = (p) =>
 	p.y >= back.y - 0.05 && Math.hypot(p.x - balcony.x, p.z - balcony.z) < 5
