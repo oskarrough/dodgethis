@@ -1694,10 +1694,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 		const p = sim.player
 		const { x: side, z: ahead } = input.move
-		ferry.step(held ? 0 : dt, p, {
+		const wish = {
 			x: side * Math.cos(yaw) + ahead * Math.sin(yaw),
 			z: ahead * Math.cos(yaw) - side * Math.sin(yaw),
-		})
+		}
+		ferry.step(held ? 0 : dt, p, wish)
 		// Barquero whistles for the quay and the beaten Aqueduct jar answers with a hop, once it's in sight.
 		if (ferry.hailed() && !beckon) {
 			const aqueduct = starts.find((s) => s.island.level === 2)
@@ -1721,7 +1722,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			mirrorEcho.beforeSim(sim)
 			sim.step(sub, first ? input : { ...input, jump: false, dash: false })
 			if (!riding() && !falling && !ferry.sailing)
-				berths.step(p, stood, sub, led ? challenging.start : null)
+				berths.step(p, stood, sub, wish, led ? challenging.start : null)
 			mirrorEcho.afterSim(sim, sub, mirrorPortalOpen())
 			if (flung) feelThrow()
 			if (view.watchCrown(sim.balls, elapsed)) sim.court.offer(yourBall(sim.balls), sim.t)
@@ -2340,7 +2341,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				: (shooter?.scale ?? walkers.snapper.r)
 			let figure, bow, heron, gait
 			let berth // metres from its middle you are kept, where its limbs reach beyond its girth
-			let slide // how far aslant you slide past it, where the usual (berth.js) holds you too long
 			let ahead = 0 // the share of the way to its post for which it looks where it is going
 			if (island.heltborg) {
 				heron = restingHeron(first, (first.y ?? 0) + island.offset.y, run.signal)
@@ -2376,8 +2376,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					figure = { ...him, root: new THREE.Group().add(him.root) }
 					ahead = 0.7
 					berth = 1.9
-					// He fills most of the yard stairs' head, and a slight slant must carry you past.
-					slide = [0.28, 0.5]
 					// `restingGabans` draws him, on the same frame.
 					gait = (stride, passing, u = 0) =>
 						Object.assign(him.stroll, {
@@ -2419,7 +2417,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				gait,
 				ahead,
 				berth,
-				slide,
 				ground: ((posted ? spawn.y : first.y) ?? 0) + island.offset.y,
 				rest,
 				heed: 0,
