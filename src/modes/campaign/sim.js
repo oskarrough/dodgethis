@@ -371,7 +371,8 @@ export function createSimulation(
 		return ahead > 0.64 * Math.hypot(dx, dz)
 	}
 	// Somewhere a Snapper can stand in front of you: straight ahead if there is room, else a little
-	// to one side. With your nose to a wall there is nowhere, and then he may come as he likes.
+	// to one side. Closer than two paces his teeth would fill your view, so with your nose to a
+	// wall there is nowhere, and he waits behind you.
 	const snapperWalls = walls('snapper')
 	let front = { t: -1, at: player }
 	function frontOf() {
@@ -379,15 +380,12 @@ export function createSimulation(
 		front = { t: sim.t, at: player }
 		for (const [turn, far] of [
 			[0, 3.2],
-			[0, 2.2],
+			[0, 2.4],
 			[0.5, 2.8],
 			[-0.5, 2.8],
-			[0, 1.5],
-			[0.75, 2],
-			[-0.75, 2],
-			[0, 1.2],
-			[0.75, 1.4],
-			[-0.75, 1.4],
+			[0.75, 2.2],
+			[-0.75, 2.2],
+			[0, 1.9],
 		]) {
 			const yaw = player.yaw + turn
 			const at = { x: player.x - far * Math.sin(yaw), z: player.z - far * Math.cos(yaw) }
@@ -405,8 +403,9 @@ export function createSimulation(
 		encounter.snappers?.length || hasZone('snapper')
 			? createSnappers(encounter.snappers ?? [], player, walls('snapper'), jars, {
 					...(ballHome && {
-						calm: (s) => player.held === null || (!inView(s) && frontOf() !== player),
-						goal: (s) => (inView(s) ? player : frontOf()),
+						calm: (s) => player.held === null || !inView(s),
+						// With no room before you he stays where he is until you look round.
+						goal: (s) => (inView(s) ? player : frontOf() === player ? s : frontOf()),
 					}),
 					emit: fact,
 					touches: playerContact,
@@ -530,10 +529,16 @@ export function createSimulation(
 		)
 			? 1
 			: 0
-	sim.pace = (still = 0) =>
+	sim.pace = (still = 0, idle = still) =>
 		sim.over
 			? 0
-			: Math.max(lesson(jars, balls, sim.hand(), sim.catchable), impatience(still), prowl(still))
+			: Math.max(lesson(jars, balls, sim.hand(), sim.catchable), impatience(still), prowl(idle))
+	// Whom your eye is drawn to after standing a while: a Snapper behind you with no way round.
+	if (ballHome)
+		sim.lookTo = (idle) =>
+			idle >= T.firstFight.patience && player.held !== null && frontOf() === player
+				? (snappers?.find((s) => s.downAt === null && !inView(s)) ?? null)
+				: null
 	// In a first fight nobody waits in slow motion for the next to arrive.
 	const between = () =>
 		!!firstFight &&

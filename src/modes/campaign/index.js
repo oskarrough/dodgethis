@@ -213,6 +213,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const arrows = new Set()
 			let turnAge = 0
 			let stillFor = 0 // real seconds stood still with an empty hand
+			let idleFor = 0 // and with or without one
 			const bob = () => Math.sin(walked * 2.2) * 0.035 + stairOffset
 			const locked = () => document.pointerLockElement === canvas
 			let mouseCaptured = locked()
@@ -234,7 +235,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			function resetTurn() {
 				holdingJump = false
 				arrows.clear()
-				turnAge = stillFor = 0
+				turnAge = stillFor = idleFor = 0
 				beckoning = false
 				callAt = null
 				turn = turnSpeed = 0
@@ -971,6 +972,15 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				body.player.pitch = pitch
 				const moving = body.moving(input) || input.jump || input.dash
 				stillFor = moving || sim.player.held !== null ? 0 : stillFor + dt
+				idleFor = moving ? 0 : idleFor + dt
+				// In a first meeting, somebody you have lost sight of and who has no room to come
+				// round draws your eye to himself: the head turns, gently, and the feet stay put.
+				const drawn = sim.lookTo?.(idleFor)
+				if (drawn) {
+					const want = Math.atan2(body.player.x - drawn.x, body.player.z - drawn.z)
+					const off = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw))
+					yaw += Math.sign(off) * Math.min(Math.abs(off), 1.5 * dt)
+				}
 				burst = Math.max(0, burst - dt)
 				// Average the camera's angular travel over real time before pricing a turn.
 				// The smoothstep leaves tiny aim corrections close to idle.
@@ -984,7 +994,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				let target =
 					moving || burst > 0 || (sim.king && swept(sim.king)) || sim.hurried?.()
 						? 1
-						: Math.max(look, sim.pace?.(stillFor) ?? 0)
+						: Math.max(look, sim.pace?.(stillFor, idleFor) ?? 0)
 				// Only the press that launched this jump can slow its crest.
 				const p = body.player
 				const jumpHeld = app.input.keyHeld('Space') || !!touch.held('jump')

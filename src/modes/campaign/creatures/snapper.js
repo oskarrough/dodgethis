@@ -128,7 +128,7 @@ export function createSnappers(
 				}
 				if (calm?.(s)) {
 					// Out of your sight he comes round to the front. In it, he waits where he is.
-					if (goal(s) !== player) chase(s, dt)
+					if (goal(s) !== player && goal(s) !== s) chase(s, dt)
 					else s.yaw = Math.atan2(player.x - s.x, player.z - s.z)
 					continue
 				}
