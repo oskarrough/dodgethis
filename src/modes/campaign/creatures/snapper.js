@@ -142,6 +142,12 @@ export function createSnappers(
 				continue
 			}
 			const age = t - s.attackAt - windup
+			// Told to be calm while he is still drawing back, he lets the bite go.
+			if (age <= 0 && calm?.(s)) {
+				s.attackAt = null
+				s.readyAt = t + 0.4
+				continue
+			}
 			if (age <= 0) continue
 			const distance = travel(age) - travel(age - dt)
 			const next = ahead(s, s.yaw, distance)
