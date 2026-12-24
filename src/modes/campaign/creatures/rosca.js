@@ -19,9 +19,13 @@ import { bump, clamp, ease, wrap } from './motion.js'
 // Inside the lid somebody has painted a moon. Wind Rosca up by night and the mochuelo is awake, and has
 // been hoping for company: it flutters about your head a while before it goes home and pulls the lid to.
 //
+// Throw a ball at its head and the head goes once right round, which brings it back to your face with the
+// stripes wrung. It thinks about that, whirls back the way it came and is dizzy. A ball on the belly turns
+// it a third as far. It keeps the thread you had already given it, and a ball alone never pops the lid.
+//
 // Hook: `const rosca = roscaFigure(scene, archipelago, signal)`; push `rosca.solid` into the walk's
 // collider; then `rosca(dt, player, camera, busy)` each frame, with `camera` null and `dt` 0 while paused
-// and `busy` when the mochuelo should go home, as for a Challenge.
+// and `busy` when the mochuelo should go home, as for a Challenge. `rosca.tell(fact)` hears what balls hit.
 
 const LEVEL = 9
 const AT = { x: 57.5, z: 53 } // world: the middle of the bay past the pier, clear of the jar's floor
@@ -36,6 +40,11 @@ const STRAIN = 0.65 // seconds it holds at the very end, before the lid goes
 const LET_DOWN = 4.5 // rad/s it unwinds by itself once you have gone
 const DIZZY = 1.5
 const SHAKE = 0.4
+// Struck by a ball, in seconds from the blow.
+const WHIRLED = 0.3 // round it has gone
+const THINKS = 0.75 // and only now lets go
+const BACK = 1.25
+const STEADY = 2.5
 // The mochuelo's morning, in seconds from the pop.
 const OUT = 0.12 // it starts up out of the pot
 const HOVER = 0.75 // it is up, and cannot see a thing
@@ -412,6 +421,8 @@ export function roscaFigure(scene, archipelago, signal) {
 	let attentive, noticed // when it last caught sight of you
 	let eased // 1 when you are letting it unwind, and for a moment after
 	let sighed
+	let blow // the last ball that struck it: how long ago, how far it turns the head, and from where
+	let spin // how far that has the head round just now, on top of `twist`
 	let face
 	const heard = { gain: 0, pan: 0 }
 	const eye = new THREE.Vector3()
@@ -421,7 +432,8 @@ export function roscaFigure(scene, archipelago, signal) {
 	function start() {
 		mode = 'watching' // or straining, popped, abroad, dizzy, shaking
 		friend = false
-		homing = null
+		homing = blow = null
+		spin = 0
 		age = t = twist = lag = sprung = pops = eased = aim = propped = ducked = 0
 		apex = 1
 		lastTick = poppedAt = noticed = -10
@@ -456,6 +468,38 @@ export function roscaFigure(scene, archipelago, signal) {
 		} else sound('tick', 0.28, 0.7 + 1.1 * k, 0)
 	}
 
+	function tell(fact) {
+		if (fact.kind !== 'wall' && fact.kind !== 'bounce') return
+		if (mode !== 'watching' || !(fact.speed > 2) || (blow && blow.age < WHIRLED)) return
+		const { x, y, z } = fact
+		const beside = Math.max(
+			Math.abs(x - solid.x) - solid.halfX,
+			Math.abs(z - solid.z) - solid.halfZ,
+		)
+		if (beside > 0.01 || y < solid.bottom + 0.1 || y > solid.height + 0.01) return
+		const far = y > floorY + bodyTop - 0.06 ? Math.PI * 2 : (Math.PI * 2) / 3
+		// The way it is wound already, unless there isn't the thread for it.
+		const way = twist < 0 ? -1 : 1
+		const to = Math.abs(twist) + far < LIMIT ? way * far : -way * far
+		blow = { age: 0, from: spin, to }
+		sound('clink', 0.8, 1.1)
+		sound('creak', 0.6, 1.2)
+	}
+	function reel(dt) {
+		if (!blow) return
+		blow.age += dt
+		const { age: a, from, to } = blow
+		if (a < WHIRLED) spin = from + (to - from) * (1 - (1 - a / WHIRLED) ** 2)
+		else if (a < BACK) spin = to * (1 - ease((a - THINKS) / (BACK - THINKS)))
+		else if (a < STEADY) {
+			const left = 1 - (a - BACK) / (STEADY - BACK)
+			spin = -Math.sign(to) * Math.sin((a - BACK) * 7.5) * 0.6 * left
+		} else {
+			spin = 0
+			blow = null
+		}
+	}
+
 	function step(dt, player, busy) {
 		t += dt
 		age += dt
@@ -475,8 +519,11 @@ export function roscaFigure(scene, archipelago, signal) {
 		const k = Math.abs(twist) / LIMIT
 		let easing = 0
 
+		if (!blow) spin *= Math.exp(-12 * dt)
 		if (mode === 'watching') {
 			const before = twist
+			const shown = twist + spin
+			reel(dt)
 			lag = 0
 			if (attentive) {
 				// Always the short way round to your face, from wherever the head is now, so every lap
@@ -496,9 +543,10 @@ export function roscaFigure(scene, archipelago, signal) {
 				breathe({ from: 1500, to: 420, attack: 0.05, dur: 0.5, gain: 0.3 })
 			}
 			if (slack < -0.6) sighed = false
-			ratchet(before, twist)
+			ratchet(shown, twist + spin)
 			if (Math.abs(twist) >= LIMIT) {
 				twist = Math.sign(twist) * LIMIT
+				blow = null // it has worse to think about
 				set('straining')
 				sound('strain', 1, 1, 0)
 			}
@@ -621,7 +669,23 @@ export function roscaFigure(scene, archipelago, signal) {
 	// How it takes all this. `open` is the eyes, `pupil` their size, `x` and `y` where they look, `lift` and
 	// `slope` the brows (slope up in the middle for worry, down for effort), `odd` one of each.
 	function expression() {
-		const k = Math.min(1, Math.abs(twist) / LIMIT)
+		const k = Math.min(1, Math.abs(twist + spin) / LIMIT)
+		if (blow) {
+			const swim = blow.age * 9
+			const dizzy = ease((blow.age - THINKS) / 0.2) * (1 - ease((blow.age - STEADY + 0.4) / 0.4))
+			const shock = 1 - ease((blow.age - THINKS) / 0.3)
+			return {
+				...plain,
+				open: 1 + 0.3 * shock,
+				pupil: 0.85 - 0.4 * shock,
+				x: Math.cos(swim) * dizzy,
+				y: Math.sin(swim) * dizzy,
+				lift: 0.3 + 0.7 * shock,
+				slope: 0.35,
+				odd: 0.7 * dizzy,
+				red: 0.5 * k,
+			}
+		}
 		if (mode === 'straining') {
 			const shut = ease(age / 0.18)
 			return {
@@ -756,9 +820,10 @@ export function roscaFigure(scene, archipelago, signal) {
 	}
 
 	function pose() {
-		const k = Math.min(1, Math.abs(twist) / LIMIT)
+		const turned = twist + spin
+		const k = Math.min(1, Math.abs(turned) / LIMIT)
 		// What the belly shows: its own twist, and how hard it is pressed (below zero, stretched).
-		let belly = twist
+		let belly = turned
 		let press = k
 		let shiver = ease((k - 0.35) / 0.65) * 0.02
 		let lift = 0
@@ -771,6 +836,14 @@ export function roscaFigure(scene, archipelago, signal) {
 			press = k + Math.sin(t * 2.1) * 0.03 - 0.3 * perk * (1 - k)
 			rock = attentive ? (0.09 + Math.sin(t * 0.8) * 0.05) * (1 - k) : 0
 			tilt = -0.1 - 0.12 * k - 0.1 * eased
+			if (blow) {
+				// The lid hops as it is struck, and rolls about once it is home.
+				lift = 0.13 * bump(blow.age / WHIRLED)
+				press += 0.35 * Math.exp(-9 * blow.age) * Math.cos(28 * blow.age)
+				if (blow.age > THINKS)
+					rock +=
+						Math.sin((blow.age - THINKS) * 9) * 0.2 * (1 - (blow.age - THINKS) / (STEADY - THINKS))
+			}
 		} else if (mode === 'straining') {
 			press = 1 + 0.3 * ease(age / STRAIN) + 0.05 * Math.sin(age * 60)
 			shiver = 0.02 + 0.025 * ease(age / STRAIN)
@@ -825,14 +898,14 @@ export function roscaFigure(scene, archipelago, signal) {
 		// Open, it hangs back from the hinge like the lid of a chest, away from you.
 		const back = RIM * (1 - Math.cos(ajar))
 		head.position.set(
-			sway.x - Math.sin(twist) * back,
+			sway.x - Math.sin(turned) * back,
 			top + RIM * Math.sin(ajar) + lift,
-			sway.z - Math.cos(twist) * back,
+			sway.z - Math.cos(turned) * back,
 		)
-		head.rotation.set(tilt * (ajar ? 1 - ajar / AJAR : 1) - ajar, twist, rock, 'YXZ')
+		head.rotation.set(tilt * (ajar ? 1 - ajar / AJAR : 1) - ajar, turned, rock, 'YXZ')
 		wake(top)
 
-		const blink = mode === 'watching' && k < 0.3 && t % 4.1 < 0.12 ? 0.1 : 1
+		const blink = mode === 'watching' && !blow && k < 0.3 && t % 4.1 < 0.12 ? 0.1 : 1
 		for (const { side, eye, pupil, brow } of eyes) {
 			const open = Math.max(0.1, (face.open + 0.25 * face.odd * side) * blink)
 			const big = 0.85 + 0.15 * Math.max(1, open)
@@ -890,11 +963,12 @@ export function roscaFigure(scene, archipelago, signal) {
 		pose()
 	}
 	update.solid = solid
+	update.tell = tell
 	update.dust = dust
 	update.reset = () => {
 		start()
 		pose()
 	}
-	update.state = () => ({ mode, twist, pops, face })
+	update.state = () => ({ mode, twist, spin, pops, face })
 	return update
 }

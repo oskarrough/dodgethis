@@ -1728,6 +1728,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (fact.kind === 'land') lastLand = fact.t
 			if (pot?.tell(fact)) saveProgress()
 			keeper.tell(fact)
+			rosca.tell(fact)
 			owl.tell(fact)
 			for (const room of rooms) room.tell(fact)
 			if (fact.kind === 'strike' && fact.target === bellTarget && fact.on && !bellOpened) {

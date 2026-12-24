@@ -1059,6 +1059,7 @@ function copycatBridge() {
 const windings = [
 	{ id: 'wind', name: 'Wind it up', from: 0, end: 10.5 },
 	{ id: 'unwind', name: 'Let it unwind', from: 0, end: 5, back: 2.6 },
+	{ id: 'struck', name: 'Struck on the head', from: 0, end: 3.4, hit: 0.6 },
 	{ id: 'wound', name: 'Wound', from: 3, end: 0.8 },
 	{ id: 'straining', name: 'Straining', from: 3.75, end: 0.8 },
 	{ id: 'popped', name: 'Popped', from: 4.55, end: 1.5 },
@@ -1091,7 +1092,12 @@ function rosca() {
 			let shown, frame, angle
 			return {
 				draw(t, action) {
-					const { from, back = Infinity, dark = false } = windings.find(({ id }) => id === action)
+					const {
+						from,
+						back = Infinity,
+						dark = false,
+						hit,
+					} = windings.find(({ id }) => id === action)
 					const want = Math.round((from + t) * 60)
 					if (shown !== action || want < frame) {
 						figure.reset()
@@ -1102,7 +1108,12 @@ function rosca() {
 					for (; frame < want; frame++) {
 						const walked = frame / 60
 						// You stop to look when the lid goes.
-						if (walked > 0.7 && !['popped', 'abroad'].includes(figure.state().mode))
+						if (frame === hit * 60) figure.tell({ kind: 'wall', x: x + 0.22, y: 0.7, z, speed: 20 })
+						if (
+							hit === undefined &&
+							walked > 0.7 &&
+							!['popped', 'abroad'].includes(figure.state().mode)
+						)
 							angle += (walked < back ? 2.4 : -2.4) / 60
 						const hour = night.value
 						night.value = dark ? 1 : 0
