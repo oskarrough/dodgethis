@@ -1691,7 +1691,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (posting) {
 				figure.root.position.x = stands.x
 				figure.root.position.z = stands.z
-				s.gait?.(2.4 * posting.trip * stands.u, stands.u < 1)
+				s.gait?.(2.4 * posting.trip * stands.u, stands.u < 1, stands.u)
 				s.astray = true
 			} else if (s.astray) {
 				figure.root.position.x = at.x
@@ -1728,8 +1728,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const far = pointing && beckon.start.at
 			const want = far
 				? Math.atan2(far.x - at.x, far.z - at.z)
-				: // A Heron going to his post does not look back until he is there.
-					posting && s.heron && stands.u < 1 && posting.heading !== undefined
+				: // A Heron going to his post does not look back until he is there, nor Gabán until he nearly is.
+					posting && stands.u < (s.heron ? 1 : s.ahead) && posting.heading !== undefined
 					? posting.heading
 					: heed
 						? Math.atan2(p.x - stands.x, p.z - stands.z)
@@ -2177,6 +2177,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				? walkers.heron.height / 2
 				: (shooter?.scale ?? walkers.snapper.r)
 			let figure, bow, heron, gait
+			let ahead = 0 // the share of the way to its post for which it looks where it is going
 			if (island.heltborg) {
 				heron = restingHeron(first, (first.y ?? 0) + island.offset.y, run.signal)
 				;({ figure, bow } = heron)
@@ -2209,6 +2210,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					// His figure squashes itself, so his size goes on a group round it.
 					const him = gabanFigure()
 					figure = { ...him, root: new THREE.Group().add(him.root) }
+					ahead = 0.7
+					// `restingGabans` draws him, on the same frame.
+					gait = (stride, passing, u = 0) =>
+						Object.assign(him.stroll, {
+							stride: 0.8 * stride, // a step for every metre and a half
+							much: passing ? smoother(u / 0.06) * smoother((1 - u) / 0.06) : 0,
+						})
 				} else figure = jarFigure(shooter.id)
 				figure.root.scale.setScalar(scale)
 				bow = (depth) => {
@@ -2241,6 +2249,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				at,
 				post: posted ? home : null,
 				gait,
+				ahead,
 				ground: ((posted ? spawn.y : first.y) ?? 0) + island.offset.y,
 				rest,
 				heed: 0,
@@ -2588,7 +2597,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 							if (!start.king) cleared.add(island.name)
 							if (memory && !start.king) worldJourney(memory, 'won', island.name)
 							if (island.level === 6 && !start.king) bell.goHome() // it heard the fight, and runs for its nook
-							settle({ ...spot, yaw: p.yaw, pitch: p.pitch })
+							// Win where the level opens and its creature is back on that very flagstone, round
+							// you. Stand where you beckoned from instead, and see it.
+							const inside =
+								start.post &&
+								Math.hypot(spot.x - start.at.x, spot.z - start.at.z) < start.bodies[0].r + T.radius
+							settle((inside && start.cameFrom) || { ...spot, yaw: p.yaw, pitch: p.pitch })
 						} else {
 							// Already standing on the walk. Keep the stride and dash, not the fight's ball.
 							Object.assign(sim.player, p, spot, { held: sim.player.held })

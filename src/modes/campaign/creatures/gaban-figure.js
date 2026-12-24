@@ -175,6 +175,15 @@ const clutch = [
 	twice(arm([0.36, 0.82, 1.34], [1, -0.3, 0.3], [-1, 0, 0], [0, 0, -1])),
 	twice(arm([0.44, 0.52, 1.2], [1, -0.2, 0], [-1, 0.2, 0], [0, 0, -1])),
 ]
+// Walking: two pairs hang and swing, and the lowest holds his belly up out of the way. Hands that low
+// must stay off the floor, or they look like more feet. Elbows point back and down: raised, they are a spider's.
+const strolling = [
+	twice(arm([1.36, 0.84, 0.46], [0.3, -0.4, -1], [0.05, -1, 0.3], [-0.8, 0, -0.4])),
+	twice(arm([1.36, 0.62, 0.2], [0.3, -0.4, -1], [0.05, -1, 0.2], [-0.8, 0, -0.4])),
+	twice(arm([0.5, 0.56, 1.22], [1, -0.2, 0], [-1, 0.1, 0], [0, 0, -1])),
+]
+const SWING = [0.42, 0.34, 0.05] // how far each pair swings
+const LATE = [0, 0.45, 0.9] // and how far behind the top one, in radians of a stride
 const turning = arm([0.3, 1.5, 1.42], [1, -0.6, 0.2], [-0.2, 0.9, 0.3], [-1, 0, 0])
 const lobbing = arm([0.42, 1.95, 1.5], [1, -0.4, 0], [0, 0.8, 0.7], [-0.4, 0.6, 0.5])
 // In his lap.
@@ -513,6 +522,8 @@ export function gabanFigure() {
 		return [sin(sore[0]) * r, sore[1] - 0.24, cos(sore[0]) * r]
 	}
 
+	// Out for a walk: `stride` in radians, a step for every half turn, and `much` from 0 to 1.
+	const stroll = { stride: 0, much: 0 }
 	function draw({ t, windup = 0, coat, cracked = false, blow, beaten = -1 }) {
 		const { mode = 'guard', was = 'guard', since = -9 } = coat ?? {}
 		const now = beaten >= 0 ? t - beaten : t
@@ -525,6 +536,23 @@ export function gabanFigure() {
 		}
 		if (beaten >= 0) pose = blend(pose, sat(beaten), easeOver(beaten, 0.05, 0.3))
 		const sit = beaten >= 0 ? easeOver(beaten, 0.12, 0.2) ** 2 : 0
+
+		const { stride, much } = stroll
+		const roll = sin(stride) * much // over the foot he stands on: his left, when it is positive
+		if (much) {
+			const swinging = strolling.map((pair, p) =>
+				pair.map((one, i) => {
+					const [x, y, z] = one.wrist
+					const swing = SWING[p] * sides[i] * cos(stride - LATE[p])
+					return { ...one, wrist: [x, y + 0.25 * abs(swing), z + swing] }
+				}),
+			)
+			pose = { ...pose, arms: blendArms(pose.arms, swinging, much) }
+			pose.lean += 0.09 * much
+			// He comes down on each foot, and all of him settles after it.
+			pose.lift += 0.09 * abs(roll)
+			pose.squash += 0.07 * much * bump(((stride / PI) % 1) / 0.4)
+		}
 
 		// One hand stays by the plaster, unless all of them are wanted elsewhere.
 		const holds =
@@ -542,8 +570,8 @@ export function gabanFigure() {
 		root.rotation.x = tilt
 		root.scale.set(width, height, width)
 		const { squash, lean, lift, nod } = pose
-		body.position.set(0, lift - LEGS * sit, 0)
-		body.rotation.x = lean
+		body.position.set(0.13 * roll, lift - LEGS * sit, 0)
+		body.rotation.set(lean, 0.12 * much * cos(stride), -0.13 * roll)
 		body.scale.set(1 + 0.6 * squash, 1 - squash, 1 + 0.6 * squash)
 		fringe.position.y = -0.03 * pose.lid + 0.04 * clamp(pose.open - 1)
 		look({ ...pose, bow: 0.4 * nod, open: 1.55 + 0.5 * (pose.open - 1) })
@@ -552,6 +580,13 @@ export function gabanFigure() {
 		for (const [i, leg] of legs.entries()) {
 			leg.position.set(sides[i] * (0.46 + 0.14 * sit), 0.2 + 0.1 * sit, 0.12 + 0.75 * sit)
 			leg.rotation.set(-1.1 * sit, sides[i] * 0.3 * sit, 0)
+			if (much) {
+				// Off the floor while it goes forward, flat while he stands on it.
+				const up = max(0, -sides[i] * sin(stride)) * much
+				leg.position.y += 0.26 * up
+				leg.position.z -= 0.36 * sides[i] * cos(stride) * much
+				leg.rotation.x -= 0.35 * up
+			}
 		}
 		const held = beaten < 0 && pose.ball
 		ball.visible = !!held
@@ -565,6 +600,7 @@ export function gabanFigure() {
 	return {
 		root,
 		draw,
+		stroll,
 		dispose() {
 			root.removeFromParent()
 			for (const thing of owned) thing.dispose()
