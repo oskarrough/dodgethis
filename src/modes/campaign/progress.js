@@ -1,4 +1,4 @@
-import { count, telemetryOn } from '../../core/telemetry.js'
+import { count, distribution, place, telemetryOn } from '../../core/telemetry.js'
 import levels from './levels.json'
 import { savedGames } from './saved-games.js'
 
@@ -136,8 +136,41 @@ export function worldJourney(memory, step, island) {
 	}
 }
 
-// Every World Challenge round, by island and how it went. Walking up to the challenger starts a round, a retry
-// starts another, and each ends once: won, lost, or abandoned by leaving before it was decided.
-export function challengeRound(island, outcome) {
-	count('challenge.round', { island, outcome })
+// A discovery counts once per walk, without making a new mark in the save.
+export function discoveries() {
+	const seen = new Set()
+	return (find) => {
+		if (!telemetryOn || seen.has(find)) return
+		seen.add(find)
+		count('world.find', { find })
+	}
+}
+
+// The round's clock advances during play, not while paused. A checkpoint restores
+// that clock too, so charge a retry only for the seconds played since its start.
+export function challengeRound(signal, clock) {
+	if (!telemetryOn) return
+	const island = place
+	let start = 0
+	let ended = false
+	count('challenge.round', { island, outcome: 'started' })
+	function tally(outcome, checkpoint = 0) {
+		if (!ended) distribution('challenge.duration', clock() - start, 'second', { island, outcome })
+		if (outcome === 'retried') {
+			start = checkpoint
+			ended = false
+		} else if (ended) return
+		else ended = true
+		count('challenge.round', { island, outcome })
+	}
+	const leave = () => tally('abandoned')
+	signal.addEventListener('abort', leave)
+	window.addEventListener(
+		'pagehide',
+		(event) => {
+			if (!event.persisted) leave()
+		},
+		{ signal },
+	)
+	return tally
 }

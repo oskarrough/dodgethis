@@ -48,6 +48,8 @@ const island = among(
 	'altamesa',
 	'water-stair',
 	'nido',
+	'wheel',
+	'borrowed',
 )
 const screen = among(
 	'boot',
@@ -72,6 +74,7 @@ export function setPlace(name, night = false) {
 
 const kept = {
 	place: knownPlace,
+	find: among('bell', 'kiln', 'doorkeeper', 'guacharo', 'nido', 'wheel', 'borrowed', 'glazier'),
 	light: among('day', 'night'),
 	device: among('mobile', 'desktop'),
 	step: among('entered', 'started', 'won', 'continued'),
@@ -184,6 +187,10 @@ export function initTelemetry() {
 				}),
 			)
 			sentry = Sentry
+			// An unfinished round ends on pagehide, after the SDK's visibilitychange flush.
+			addEventListener('pagehide', () => {
+				queueMicrotask(() => quietly(() => Sentry.flush(1000).catch(() => {})))
+			})
 			for (const send of waiting.splice(0)) quietly(send)
 		})
 		.catch(() => {
@@ -196,7 +203,9 @@ export function initTelemetry() {
 function atWork() {
 	if (location.pathname.startsWith('/studio')) return true
 	const query = new URLSearchParams(location.search)
-	return ['studio', 'editor', 'from', 'trial', 'start', 'at'].some((key) => query.has(key))
+	return ['studio', 'editor', 'from', 'trial', 'start', 'at', 'voyage', 'guest'].some((key) =>
+		query.has(key),
+	)
 }
 const openedAtWork = telemetryOn && atWork()
 const quiet = () => !agent && (openedAtWork || atWork())

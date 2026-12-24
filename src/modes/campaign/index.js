@@ -1,4 +1,4 @@
-import { setPlace } from '../../core/telemetry.js'
+import { count, setPlace } from '../../core/telemetry.js'
 import * as THREE from 'three'
 import { K, createReins, swept } from './creatures/king.js'
 import { createSimulation, forwardOf, previewEncounter } from './sim.js'
@@ -11,7 +11,7 @@ import { createSounds } from './sounds.js'
 import T from './tune.js'
 import { createCloseCall } from './close-call.js'
 import { workshopOpen } from '../../core/workshop.js'
-import { campaignLevel, rememberLevel, heltborgLevel } from './progress.js'
+import { campaignLevel, rememberLevel, heltborgLevel, challengeRound } from './progress.js'
 import { keptDraft, openEditor } from './editor/index.js'
 import { trials } from './playground-trials.js'
 import { createTouchControls } from './touch-controls.js'
@@ -202,6 +202,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let lockedAtTakeoff = false
 			let paused = false
 			let clock = 0
+			const measure = island && challengeRound(run.signal, () => clock)
 			let playedScale = 0
 			let terrainTime = 0
 			let holdingJump = false
@@ -263,6 +264,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				startPlay()
 			}
 			function retryRound() {
+				measure?.('retried', sim.over === 'lost' ? checkpoint?.clock : 0)
 				island?.tally('retried')
 				if (!checkpoint || sim.over !== 'lost') return beginRound()
 				sim.restore(checkpoint.sim)
@@ -1104,7 +1106,11 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					if (result === 'retreated')
 						return island.leave({ retreat: sim.player, walked, stairOffset, arrows, turnAge })
 					if (result) {
-						if (result === 'won' || result === 'lost') island?.tally(result)
+						if (result === 'won' || result === 'lost') {
+							if (measure && result === 'lost' && !knock) count('world.fall')
+							measure?.(result)
+							island?.tally(result)
+						}
 						if (flying) endFlight()
 						phase = 'beat'
 						beckoning = false

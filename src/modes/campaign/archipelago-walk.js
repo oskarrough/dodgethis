@@ -1,4 +1,4 @@
-import { setPlace } from '../../core/telemetry.js'
+import { count, setPlace } from '../../core/telemetry.js'
 import * as THREE from 'three'
 import { fontFamily, watchFont } from '../../core/fonts.js'
 import { createPortal } from '../../core/portal.js'
@@ -20,7 +20,7 @@ import { pufferFigure, pufferShade } from './creatures/puffer-figure.js'
 import { snapperFigure } from './creatures/snapper-figure.js'
 import { snapperPose } from './creatures/snapper.js'
 import { levelEncounter } from './level.js'
-import { challengeRound, worldJourney, worldMemory } from './progress.js'
+import { discoveries, worldJourney, worldMemory } from './progress.js'
 import { espiraAsleep } from './creatures/espira.js'
 import { scarfSnake } from './creatures/scarf-snake.js'
 import { littleBell } from './creatures/little-bell.js'
@@ -413,6 +413,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				)
 			})
 	setPlace('world')
+	const found = discoveries()
 	const cleared = memory?.cleared ?? new Set()
 	let kingBeaten = memory?.king ?? (preview && params.has('king'))
 	const reins = createReins()
@@ -517,7 +518,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		run.signal,
 		{
 			solved: memory?.doorkeeper,
-			onSolved: () => memory?.remember({ doorkeeper: true }),
+			onSolved: () => {
+				found('doorkeeper')
+				memory?.remember({ doorkeeper: true })
+			},
 		},
 	)
 	architecture.stonework.push(keeper.solid)
@@ -1673,6 +1677,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			for (const room of rooms) room.tell(fact)
 			if (fact.kind === 'strike' && fact.target === bellTarget && fact.on && !bellOpened) {
 				bellOpened = true
+				found('bell')
 				saveProgress()
 			}
 			if (
@@ -1807,6 +1812,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			}
 		const ground = !riding() && swoop.falls(p, input.move, yaw, lastSafe)
 		if (ground) {
+			count('world.fall')
 			const over = { ...p }
 			const look = { yaw, pitch }
 			cancelBeckon()
@@ -2643,6 +2649,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		opened: () => kilnOpen,
 		open() {
 			kilnOpen = true
+			found('kiln')
 			kilnBricks.visible = false
 			saveProgress()
 		},
@@ -2666,7 +2673,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	]
 	const flyer = nightFlyer(walk, run.signal, {
 		met: memory?.guacharo ?? false,
-		meet: () => memory?.remember({ guacharo: true }),
+		meet: () => {
+			found('guacharo')
+			memory?.remember({ guacharo: true })
+		},
 		clear: lineClear,
 	})
 	const pipe = jarPipe(starts)
@@ -2849,7 +2859,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// Nido borrows the walk's night but brings its own sky and floor. As in a
 	// Challenge, the clock outside (including the sundial) waits until we leave.
 	function startRoom(room) {
-		setPlace(room === nido ? 'nido' : 'glazier', moonlight.amount >= 0.5)
+		setPlace(room.id, moonlight.amount >= 0.5)
+		found(room.id)
 		pauseWalk()
 		view.root.visible = false
 		room.enter?.()
@@ -2880,13 +2891,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const { island, stone, encounter } = start
 		setPlace(start.king ? 'king' : island.name)
 		if (memory && !start.king) worldJourney(memory, 'started', island.name)
-		// A round ends won or lost the moment it is decided; leaving before then abandons it.
-		let ended = false
 		const tally = (outcome) => {
-			if (outcome === 'won' || outcome === 'lost') ended = true
-			else if (outcome === 'retried' || outcome === 'started') ended = false
-			else if (ended) return
-			if (memory) challengeRound(start.king ? 'king' : island.name, outcome)
 			// Written down before the replay, so closing the page during it can't lose the win.
 			if (outcome === 'won')
 				memory?.remember(
@@ -2895,7 +2900,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 						: { cleared: [...new Set([...cleared, island.name])], lanterns: ferry.lanterns },
 				)
 		}
-		tally('started')
 		const opening = given ?? { ...localFeet(island), yaw, pitch }
 		const layout = start.king ? null : challengeDevices(start)
 		// At arm's length even the quickest jar owes us its whole windup.
@@ -2935,7 +2939,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					view.focus(null)
 					walk.visible = true
 					const { won, retreat } = result
-					tally('abandoned')
 					if (!retreat) run.intents.cancel('local')
 					if (won || retreat) {
 						returnedAt = performance.now()

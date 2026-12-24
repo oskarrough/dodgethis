@@ -91,6 +91,7 @@ export function wheelDoor(scene, signal, memory) {
 		{ once: true },
 	)
 	return {
+		id: 'wheel',
 		tell() {},
 		draw(dt, player) {
 			const away = Math.hypot(player.x - pot.x, player.y - y, player.z - pot.z)

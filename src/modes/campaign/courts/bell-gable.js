@@ -147,6 +147,7 @@ export function bellGable(scene, signal, memory, chime) {
 	}
 
 	return {
+		id: 'borrowed',
 		// A ball against the gable sets the nearest bell going.
 		tell(fact) {
 			if (fact.kind !== 'wall' || Math.abs(fact.z - door.z) > 1) return

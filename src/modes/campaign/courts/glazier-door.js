@@ -132,6 +132,7 @@ export function glazierDoor(scene, signal, memory, light) {
 	show()
 
 	return {
+		id: 'glazier',
 		tell() {},
 		draw() {},
 		cross(p) {

@@ -148,6 +148,7 @@ export function nidoDoor(scene, signal, memory, hooks) {
 	const sleeping = new THREE.Color('#89c4c6')
 	const dark = new THREE.Color('#654358')
 	return {
+		id: 'nido',
 		...hooks,
 		tell(f) {
 			if (f.kind === 'wall' && Math.hypot(f.x - moon.x, f.y - moon.y - 1.62, f.z - moon.z) < 1.55)
