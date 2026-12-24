@@ -37,13 +37,42 @@
 		transform: translateX(calc(var(--side) * 48vw)) scaleX(var(--side));
 	}
 }
+/* The replay of a win runs between two edges of film, so nobody takes it for more of the fight. */
+.jars-film {
+	display: none;
+	--edge: clamp(30px, 8vh, 72px);
+	--hole: calc(var(--edge) * 0.42);
+	--holes: repeating-linear-gradient(
+		90deg,
+		#15101a 0 var(--hole),
+		var(--ui-cream) var(--hole) calc(var(--hole) * 2.5),
+		#15101a calc(var(--hole) * 2.5) calc(var(--hole) * 3)
+	);
+}
+.filming .jars-film {
+	display: block;
+}
+.jars-film::before,
+.jars-film::after {
+	content: '';
+	position: absolute;
+	inset: 0 0 auto;
+	box-sizing: border-box;
+	height: var(--edge);
+	border: solid #15101a;
+	border-width: calc(var(--edge) * 0.29) 0;
+	background: var(--holes);
+}
+.jars-film::after {
+	inset: auto 0 0;
+}
 /* The way out of a fight: the picture closes to a circle, as an old film ends its scene. */
 .jars-leaving {
 	--open: calc(2 * hypot(50vw, 50vh)); /* the circle that just clears the corners */
 	position: absolute;
 	top: 50%;
 	left: 50%;
-	width: calc(var(--open) * (1 - 0.62 * var(--way-out, 0)));
+	width: calc(var(--open) * (1 - 0.62 * var(--way-out, 0)) * (1 - var(--shut, 0)));
 	aspect-ratio: 1;
 	border-radius: 50%;
 	transform: translate(-50%, -50%);

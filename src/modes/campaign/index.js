@@ -217,6 +217,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const locked = () => document.pointerLockElement === canvas
 			let mouseCaptured = locked()
 			let unlockedAt = -Infinity
+			let wonAt = null // where you stood when the slow motion after a win was over
 			let usedMouse = !!island && mouseCaptured
 			// A key that starts play again takes the mouse back for a player who was using it.
 			const regainMouse = () => {
@@ -1039,15 +1040,35 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				})
 			}
 
+			// Seen from outside, you know it for a replay. With a wall at your back the lens has no room
+			// behind you, so it stands off to one side instead.
+			function frameWin() {
+				const slices = []
+				for (let i = 0; i <= 12; i++)
+					slices.push(timeline.at(replayTime + ((sim.endedAt - replayTime) * i) / 12))
+				return rig.frameSide(slices, sim)
+			}
+
+			// After a win the picture shuts to black on the beaten one and opens on the replay.
+			function irisShut() {
+				if (!active || sim.over !== 'won') return 0
+				const { iris } = T.won
+				if (phase === 'beat') return THREE.MathUtils.smoothstep(iris + 0.15 - beat, 0, iris)
+				if (phase !== 'replay') return 0
+				return 1 - THREE.MathUtils.smoothstep(replayTime - timeline.start, 0.05, iris)
+			}
+
 			function startReplay() {
 				phase = 'replay'
 				// The loss inscription is actionable from the first replay frame.
 				if (sim.over === 'lost') releaseMouse()
 				// Play the extra bounce through the usual replay tail instead of extending it.
-				replayEnd = (knock ? sim.endedAt + T.beat * 0.35 : sim.t) + T.replayTail
+				replayEnd =
+					(knock || sim.over === 'won' ? sim.endedAt + T.beat * 0.35 : sim.t) + T.replayTail
 				openReplay()
 				knock = null
 				tumble = null
+				if (sim.over === 'won' && !sim.king) framing = frameWin()
 				if (sim.over === 'won')
 					timeline.recallCloseShaves(sim.endedAt, (from, to) => sim.cameraReach(from, to) === 1)
 				told = 0
@@ -1118,7 +1139,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						if (flying) endFlight()
 						phase = 'beat'
 						beckoning = false
-						beat = T.beat
+						beat = result === 'won' ? T.won.beat : T.beat
+						wonAt = null
 						if (result === 'lost' && !knock) {
 							const { x, y, z, vx, vy, vz } = sim.player
 							tumble = { age: 0, x, y, z, vx, vy, vz }
@@ -1126,6 +1148,13 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					}
 				} else if (phase === 'beat') {
 					let seconds = dt * 0.35
+					if (sim.over === 'won') {
+						// Slow at first, as ever, then at full speed, so whoever you beat has time to go down.
+						const age = T.won.beat - beat
+						if (age >= T.beat) wonAt ??= { ...sim.player }
+						seconds =
+							dt * THREE.MathUtils.lerp(0.35, 1, THREE.MathUtils.smoothstep(age, T.beat, 1.6))
+					}
 					if (knock) {
 						const before = knock.age
 						knock.age += dt
@@ -1152,7 +1181,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					replayTime = Math.min(replayTime + dt, replayEnd)
 					tellFactsUpTo(replayTime, { silent: skipping })
 					if (replayTime >= replayEnd) {
-						if (island && sim.over === 'won') return island.leave({ won: sim.player })
+						if (island && sim.over === 'won') return island.leave({ won: wonAt ?? sim.player })
 						if (level && !range && sim.over === 'won') openPortal()
 						else {
 							phase = 'done'
@@ -1275,6 +1304,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					knocked: camera.lockedPov && !!(frame.knock || frame.tumble),
 					impact: camera.lockedPov && !frame.knock?.sat && frame.knock?.age < T.impact,
 					aim,
+					film: active && phase === 'replay' && sim.over === 'won',
+					shut: irisShut(),
 					replay: phase === 'done' || (phase === 'replay' && active),
 					canPause: active && !locked(),
 					waiting: !active,

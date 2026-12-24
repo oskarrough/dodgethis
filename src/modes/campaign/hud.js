@@ -80,6 +80,7 @@ export function createHud(
 	const el = document.createElement('div')
 	el.className = 'jars-hud'
 	el.innerHTML = `
+		<div class="jars-film"></div>
 		<div class="jars-leaving"></div>
 		<svg aria-hidden="true" class="jars-close-call" viewBox="0 0 100 100" preserveAspectRatio="none" fill="#fff7e6" stroke="#26445f" stroke-width="1.2" stroke-linejoin="round">
 			<path vector-effect="non-scaling-stroke" d="M104 33 52 38.5 104 35.5ZM104 44 20 49 104 47.5ZM104 53 40 53.6 104 55.5ZM104 63 62 60.5 104 65Z"/>
@@ -346,8 +347,12 @@ export function createHud(
 			canPause = false,
 			hideCross = false,
 			wayOut = 0,
+			film = false,
+			shut = 0,
 		}) {
 			set('wayOut', Math.round(wayOut * 50) / 50, (v) => leaving.style.setProperty('--way-out', v))
+			set('film', film, (v) => el.classList.toggle('filming', v))
+			set('shut', shut, (v) => leaving.style.setProperty('--shut', v))
 			set('completed', completed, (text) => {
 				completion.textContent = text ?? ''
 				completion.hidden = !text

@@ -412,7 +412,7 @@ export function createCamera(canvas, signal, pickScene, floorY = 0) {
 		const [px, py, pz] = slice.p
 		let { height, aim } = chase
 		let bearing = slice.chaseYaw
-		const turned = framing
+		const turned = framing?.ease
 			? THREE.MathUtils.smoothstep(slice.t, framing.from - framing.ease, framing.from)
 			: 0
 		if (turned) {
@@ -421,10 +421,12 @@ export function createCamera(canvas, signal, pickScene, floorY = 0) {
 			aim = THREE.MathUtils.lerp(aim, framing.aim, turned)
 		}
 		const f = forwardOf(bearing, 0)
-		eye.set(px - f.x * chase.back, py + height, pz - f.z * chase.back)
+		const from = framing?.side ? forwardOf(bearing + framing.side, 0) : f
+		const ahead = framing?.ahead ?? chase.ahead
+		eye.set(px - from.x * chase.back, py + height, pz - from.z * chase.back)
 		const shoulder = { x: px, y: py + T.eye, z: pz }
 		eye.lerp(shoulder, 1 - sim.cameraReach(shoulder, eye))
-		target.set(px + f.x * chase.ahead, py + aim, pz + f.z * chase.ahead)
+		target.set(px + f.x * ahead, py + aim, pz + f.z * ahead)
 	}
 
 	// Look from where the shot landed back to where it was released. `samples` pair each recorded
@@ -489,6 +491,41 @@ export function createCamera(canvas, signal, pickScene, floorY = 0) {
 				)
 			}).length
 		return clear(framing) > clear(null) ? framing : null
+	}
+
+	// The least step aside that keeps the traveller in the picture with the lens well back from them.
+	// Null when there is room behind for most of the round.
+	const SIDES = [0, 40, -40, 60, -60, 80, -80, 95, -95].map(THREE.MathUtils.degToRad)
+	function frameSide(slices, sim) {
+		const lens = new THREE.PerspectiveCamera(
+			chase.fov,
+			canvas.clientWidth / Math.max(1, canvas.clientHeight),
+		)
+		const look = new THREE.Vector3()
+		const point = new THREE.Vector3()
+		let best = null
+		let most = -1
+		for (const side of SIDES) {
+			const framing = side ? { side, ahead: 3.5 } : null
+			let good = 0
+			for (const slice of slices) {
+				placeChase(slice, sim, framing, lens.position, look)
+				lens.lookAt(look)
+				lens.updateMatrixWorld()
+				const [x, y, z] = slice.p
+				const room = Math.hypot(lens.position.x - x, lens.position.z - z) / chase.back
+				point.set(x, y + T.height / 2, z).project(lens)
+				if (Math.abs(point.x) < 0.9 && Math.abs(point.y) < 0.9 && point.z < 1)
+					good += Math.min(1, room / 0.7)
+			}
+			good /= slices.length
+			if (good > most + 0.1) {
+				most = good
+				best = framing
+			}
+			if (most > 0.85) break
+		}
+		return best
 	}
 
 	function evaluate(slice, { sim, realDt, inspecting = false }) {
@@ -693,6 +730,7 @@ export function createCamera(canvas, signal, pickScene, floorY = 0) {
 		},
 		startChase: (framing) => reset('chase', framing),
 		frameShot,
+		frameSide,
 		toggleMode,
 		evaluate,
 	}
