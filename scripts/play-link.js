@@ -259,6 +259,12 @@ const out = (await new Response(child.stdout).text()).trim()
 await child.exited
 await server?.close()
 
+// 255 is ssh's own failure, not the browser's.
+if (values.wsl && child.exitCode === 255) {
+	console.error('play: home-wsl is out of reach (asleep or off); run it here without --wsl')
+	process.exit(1)
+}
+
 let report
 try {
 	report = JSON.parse(out.split('\n').at(-1))
