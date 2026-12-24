@@ -21,7 +21,12 @@ let shards = 0
  * @typedef {{ source: string, about: string, play: (a: typeof audio, point: any, gain: number, how?: any) => void, bus: string }} Sound
  * @returns {Sound}
  */
-export const sound = (source, about, play, bus = 'world') => ({ source, about, play, bus })
+export const sound = (source, about, play, bus = 'world') => ({
+	source,
+	about,
+	play,
+	bus,
+})
 
 // One line per sound. Its id is `<what makes it>.<what happens>`, never a mode's name:
 // 'heron.hit': sound('Heron', 'A ball thumps into a Heron', (a, point, gain) => a.sfx.thud(point, 9, 3 * gain)),
@@ -82,7 +87,11 @@ export const sounds = {
 		(a, point, gain, { force = 1 }) => {
 			const level = (0.9 * gain) / (0.35 + 0.55 * force)
 			a.sfx.thud(null, 3 + 4 * force, (0.5 + 0.9 * force) * level)
-			a.playSample(WOOD, { gain: 0.9 * gain, rate: 0.85 + 0.15 * force, rateJitter: 0.05 })
+			a.playSample(WOOD, {
+				gain: 0.9 * gain,
+				rate: 0.85 + 0.15 * force,
+				rateJitter: 0.05,
+			})
 		},
 	),
 	'glove.call': sound('Glove', 'A ball you called back pats into the glove', (a, point, gain) => {
@@ -108,7 +117,12 @@ export const sounds = {
 		'Creatures',
 		'A jar, Heron or Snapper shoots at you: the moment to dodge',
 		(a, point, gain, { spatial, rate = 1 }) =>
-			a.playSample(WOOD_LIGHT, { spatial, gain: 0.68 * gain, rate, rateJitter: 0.025 }),
+			a.playSample(WOOD_LIGHT, {
+				spatial,
+				gain: 0.68 * gain,
+				rate,
+				rateJitter: 0.025,
+			}),
 	),
 	'jar.arrive': sound(
 		'Jars',
@@ -117,8 +131,20 @@ export const sounds = {
 			// The rim ticks first, then the hollow belly rings as the foot meets the floor.
 			const belly = { spatial, delay: 0.075 }
 			a.playSample(ARRIVE, { spatial, gain: 0.52 * gain, rate: 1.86 * rate })
-			a.blip({ ...belly, freq: 350 * rate, slideTo: 265 * rate, dur: 0.29, gain: 0.22 * gain })
-			a.blip({ ...belly, freq: 835 * rate, slideTo: 810 * rate, dur: 0.17, gain: 0.1 * gain })
+			a.blip({
+				...belly,
+				freq: 350 * rate,
+				slideTo: 265 * rate,
+				dur: 0.29,
+				gain: 0.22 * gain,
+			})
+			a.blip({
+				...belly,
+				freq: 835 * rate,
+				slideTo: 810 * rate,
+				dur: 0.17,
+				gain: 0.1 * gain,
+			})
 		},
 	),
 	'jar.crack': sound(
@@ -127,7 +153,10 @@ export const sounds = {
 		(a, point, gain, { square = 1 }) => {
 			// A graze ticks off the glaze; a square blow gets the hollow belly behind it.
 			const level = (0.6 * gain) / (0.35 + 0.25 * square)
-			a.playSample(GLASS_LIGHT, { gain: 0.6 * gain, rate: 1.15 - 0.5 * square })
+			a.playSample(GLASS_LIGHT, {
+				gain: 0.6 * gain,
+				rate: 1.15 - 0.5 * square,
+			})
 			a.sfx.thud(null, 2 + 4 * square, 1.15 * level)
 			a.blip({
 				freq: 262 - 70 * square,
@@ -140,23 +169,59 @@ export const sounds = {
 	),
 	'jar.shatter': sound('Jars', 'A jar bursts', (a, point, gain) => {
 		a.playSample(BREAK, { gain: 1.1 * gain, rateJitter: 0.08 })
-		a.playSample(SHARDS[shards++ % 2], { gain: 0.8 * gain, rate: 0.8, rateJitter: 0.1 })
+		a.playSample(SHARDS[shards++ % 2], {
+			gain: 0.8 * gain,
+			rate: 0.8,
+			rateJitter: 0.1,
+		})
 	}),
 	'gaban.hit': sound('Gabán', 'A ball thumps into his bare belly', (a, point, gain) => {
 		a.sfx.thud(null, 5, 0.9 * gain)
-		a.blip({ freq: 210, slideTo: 120, type: 'triangle', dur: 0.16, gain: 0.2 * gain })
+		a.blip({
+			freq: 210,
+			slideTo: 120,
+			type: 'triangle',
+			dur: 0.16,
+			gain: 0.2 * gain,
+		})
 	}),
 	'gaban.beaten': sound('Gabán', 'He sits down with a thump', (a, point, gain) => {
 		a.sfx.thud(null, 6, gain)
-		a.blip({ freq: 250, slideTo: 95, type: 'triangle', dur: 0.4, gain: 0.24 * gain })
-		a.noise({ from: 420, to: 90, dur: 0.24, gain: 0.5 * gain, q: 0.5, delay: 0.3 })
-		a.blip({ freq: 92, slideTo: 44, dur: 0.24, gain: 0.5 * gain, delay: 0.3 })
+		a.blip({
+			freq: 250,
+			slideTo: 95,
+			type: 'triangle',
+			dur: 0.4,
+			gain: 0.24 * gain,
+		})
+		a.noise({
+			from: 420,
+			to: 90,
+			dur: 0.24,
+			gain: 0.5 * gain,
+			q: 0.5,
+			delay: 0.3,
+		})
+		a.blip({
+			freq: 92,
+			slideTo: 44,
+			dur: 0.24,
+			gain: 0.5 * gain,
+			delay: 0.3,
+		})
 	}),
 	'gaban.heave': sound(
 		'Gabán',
 		'He heaves a ball up with every arm he has',
 		(a, point, gain, how) =>
-			a.blip({ ...how, type: 'triangle', freq: 95, slideTo: 230, dur: 0.6, gain: 0.34 * gain }),
+			a.blip({
+				...how,
+				type: 'triangle',
+				freq: 95,
+				slideTo: 230,
+				dur: 0.6,
+				gain: 0.34 * gain,
+			}),
 	),
 	'gaban.guard': sound('Gabán', 'He folds his arms again', (a, point, gain, how) =>
 		a.noise({ ...how, from: 500, to: 200, dur: 0.14, gain: 0.35 * gain }),
@@ -178,7 +243,14 @@ export const sounds = {
 		},
 	),
 	'gaban.lob': sound('Gabán', 'He hands your ball back', (a, point, gain, how) =>
-		a.blip({ ...how, type: 'triangle', freq: 180, slideTo: 270, dur: 0.24, gain: 0.26 * gain }),
+		a.blip({
+			...how,
+			type: 'triangle',
+			freq: 180,
+			slideTo: 270,
+			dur: 0.24,
+			gain: 0.26 * gain,
+		}),
 	),
 	'gaban.no': sound('Gabán', 'Not here: he pats his folded arms', (a, point, gain, how) => {
 		a.blip({ ...how, type: 'triangle', freq: 190, slideTo: 160, dur: 0.16, gain: 0.28 * gain })
@@ -195,7 +267,14 @@ export const sounds = {
 			a.noise({ ...how, from: 420, to: 180, dur: 0.08, gain: 0.5 * gain, delay })
 	}),
 	'gaban.startle': sound('Gabán', 'You have caught his ball', (a, point, gain, how) =>
-		a.blip({ ...how, type: 'triangle', freq: 230, slideTo: 410, dur: 0.12, gain: 0.3 * gain }),
+		a.blip({
+			...how,
+			type: 'triangle',
+			freq: 230,
+			slideTo: 410,
+			dur: 0.12,
+			gain: 0.3 * gain,
+		}),
 	),
 	'gaban.beg': sound('Gabán', 'He asks for it with all six hands', (a, point, gain, how) =>
 		[0, 0.2, 0.4].forEach((delay, i) =>
@@ -214,13 +293,27 @@ export const sounds = {
 	'level.lost': sound('Levels', 'You are knocked out', (a) => a.sfx.fall()),
 	'heron.hit': sound('Heron', 'A ball thumps into a Heron', (a, point, gain, how) => {
 		a.blip({ ...how, freq: 150, slideTo: 52, dur: 0.13, gain: 0.5 * gain })
-		a.noise({ ...how, from: 620, to: 180, dur: 0.1, gain: 0.25 * gain, q: 0.5 })
+		a.noise({
+			...how,
+			from: 620,
+			to: 180,
+			dur: 0.1,
+			gain: 0.25 * gain,
+			q: 0.5,
+		})
 	}),
 	'heron.feathers': sound(
 		'Heron',
 		'The feathers it knocks out of him: faint on a body blow, full on a precise one',
 		(a, point, gain, how) =>
-			a.noise({ ...how, from: 950, to: 260, dur: 0.12, gain: 0.3 * gain, q: 0.5 }),
+			a.noise({
+				...how,
+				from: 950,
+				to: 260,
+				dur: 0.12,
+				gain: 0.3 * gain,
+				q: 0.5,
+			}),
 	),
 	'heron.squawk': sound(
 		'Heron',
@@ -236,39 +329,112 @@ export const sounds = {
 			}),
 	),
 	'ball.near-miss': sound('Thrown ball', 'A shot just misses you', (a, point, gain, { spatial }) =>
-		a.noise({ spatial, from: 1900, to: 420, dur: 0.24, gain: 0.45 * gain, q: 0.9 }),
+		a.noise({
+			spatial,
+			from: 1900,
+			to: 420,
+			dur: 0.24,
+			gain: 0.45 * gain,
+			q: 0.9,
+		}),
 	),
 	'floor.glaze': sound('Floors', 'You step onto slippery glaze', (a, point, gain, how) => {
-		a.noise({ ...how, from: 2400, to: 900, attack: 0.03, dur: 0.38, gain: 0.16 * gain, q: 1.2 })
-		a.blip({ ...how, freq: 1180, slideTo: 1560, dur: 0.14, gain: 0.05 * gain })
+		a.noise({
+			...how,
+			from: 2400,
+			to: 900,
+			attack: 0.03,
+			dur: 0.38,
+			gain: 0.16 * gain,
+			q: 1.2,
+		})
+		a.blip({
+			...how,
+			freq: 1180,
+			slideTo: 1560,
+			dur: 0.14,
+			gain: 0.05 * gain,
+		})
 	}),
 	'floor.sand': sound('Floors', 'You step into slow sand', (a, point, gain, how) =>
-		a.noise({ ...how, from: 900, to: 260, attack: 0.02, dur: 0.3, gain: 0.3 * gain, q: 0.5 }),
+		a.noise({
+			...how,
+			from: 900,
+			to: 260,
+			attack: 0.02,
+			dur: 0.3,
+			gain: 0.3 * gain,
+			q: 0.5,
+		}),
 	),
 	'you.fall': sound('You', 'You go over the edge of a court', (a, point, gain, how) =>
 		a.blip({ ...how, freq: 180, slideTo: 35, dur: 0.5, gain: 0.3 * gain }),
 	),
 	'you.caught': sound('You', 'The wind under the World catches you', (a, point, gain, how) =>
-		a.noise({ ...how, from: 300, to: 900, attack: 0.05, dur: 0.5, gain: 0.4 * gain, q: 0.6 }),
+		a.noise({
+			...how,
+			from: 300,
+			to: 900,
+			attack: 0.05,
+			dur: 0.5,
+			gain: 0.4 * gain,
+			q: 0.6,
+		}),
 	),
 	'you.gust': sound('You', 'A gust carries you back up to the edge', (a, point, gain, how) =>
-		a.noise({ ...how, from: 400, to: 1600, attack: 0.2, dur: 1.1, gain: 0.35 * gain, q: 0.6 }),
+		a.noise({
+			...how,
+			from: 400,
+			to: 1600,
+			attack: 0.2,
+			dur: 1.1,
+			gain: 0.35 * gain,
+			q: 0.6,
+		}),
 	),
 	'snapper.hit': sound('Snapper', 'A ball smacks a Snapper', (a, point, gain, how) => {
 		a.blip({ ...how, freq: 190, slideTo: 60, dur: 0.09, gain: 0.45 * gain })
-		a.noise({ ...how, from: 1700, to: 420, dur: 0.08, gain: 0.2 * gain, q: 0.5 })
+		a.noise({
+			...how,
+			from: 1700,
+			to: 420,
+			dur: 0.08,
+			gain: 0.2 * gain,
+			q: 0.5,
+		})
 	}),
 	'rosca.tick': sound(
 		'Rosca',
 		'Rosca winds one notch tighter, higher every time',
 		(a, point, gain, how) =>
-			a.blip({ ...how, type: 'square', freq: 520 * (how?.rate ?? 1), dur: 0.03, gain: 0.2 * gain }),
+			a.blip({
+				...how,
+				type: 'square',
+				freq: 520 * (how?.rate ?? 1),
+				dur: 0.03,
+				gain: 0.2 * gain,
+			}),
 	),
 	'rosca.creak': sound('Rosca', 'The clay creaks as it winds', (a, point, gain, how) =>
-		a.noise({ ...how, from: 900, to: 1700, dur: 0.16, gain: 0.3 * gain, q: 6 }),
+		a.noise({
+			...how,
+			from: 900,
+			to: 1700,
+			dur: 0.16,
+			gain: 0.3 * gain,
+			q: 6,
+		}),
 	),
 	'rosca.strain': sound('Rosca', 'Wound as far as it goes, about to burst', (a, point, gain, how) =>
-		a.noise({ ...how, from: 500, to: 2200, attack: 0.1, dur: 0.6, gain: 0.4 * gain, q: 5 }),
+		a.noise({
+			...how,
+			from: 500,
+			to: 2200,
+			attack: 0.1,
+			dur: 0.6,
+			gain: 0.4 * gain,
+			q: 5,
+		}),
 	),
 	'rosca.pop': sound('Rosca', 'The lid flies off', (a, point, gain, how) =>
 		a.blip({ ...how, freq: 300, slideTo: 900, dur: 0.12, gain: 0.4 * gain }),
@@ -277,20 +443,48 @@ export const sounds = {
 		'Rosca',
 		'The little owl flutters up out of the pot',
 		(a, point, gain, how) =>
-			a.noise({ ...how, from: 900, to: 500, attack: 0.05, dur: 0.3, gain: 0.3 * gain }),
+			a.noise({
+				...how,
+				from: 900,
+				to: 500,
+				attack: 0.05,
+				dur: 0.3,
+				gain: 0.3 * gain,
+			}),
 	),
 	'rosca.offended': sound(
 		'Rosca',
 		'The owl, woken by day, tells you what it thinks',
 		(a, point, gain, how) =>
-			a.blip({ ...how, type: 'triangle', freq: 1000, slideTo: 640, dur: 0.3, gain: 0.3 * gain }),
+			a.blip({
+				...how,
+				type: 'triangle',
+				freq: 1000,
+				slideTo: 640,
+				dur: 0.3,
+				gain: 0.3 * gain,
+			}),
 	),
 	'rosca.delighted': sound(
 		'Rosca',
 		'The owl, awake at night, is overjoyed to have company',
 		(a, point, gain, how) => {
-			a.blip({ ...how, type: 'triangle', freq: 620, slideTo: 900, dur: 0.14, gain: 0.3 * gain })
-			a.blip({ ...how, type: 'triangle', freq: 800, slideTo: 1200, dur: 0.2, gain: 0.3 * gain })
+			a.blip({
+				...how,
+				type: 'triangle',
+				freq: 620,
+				slideTo: 900,
+				dur: 0.14,
+				gain: 0.3 * gain,
+			})
+			a.blip({
+				...how,
+				type: 'triangle',
+				freq: 800,
+				slideTo: 1200,
+				dur: 0.2,
+				gain: 0.3 * gain,
+			})
 		},
 	),
 	'rosca.shut': sound('Rosca', 'The lid lands, and is pulled shut', (a, point, gain, how) =>
@@ -312,7 +506,14 @@ export const sounds = {
 		a.playSample(OWL, { ...how, gain: 0.4 * gain, rate: 1.6 }),
 	),
 	'king.come': sound('The king', 'He sets off to sit on you', (a, point, gain, how) =>
-		a.blip({ ...how, type: 'triangle', freq: 140, slideTo: 210, dur: 0.5, gain: 0.3 * gain }),
+		a.blip({
+			...how,
+			type: 'triangle',
+			freq: 140,
+			slideTo: 210,
+			dur: 0.5,
+			gain: 0.3 * gain,
+		}),
 	),
 	'king.wiggle': sound(
 		'The king',
@@ -336,10 +537,24 @@ export const sounds = {
 		a.sfx.thud(point, 11, 1.4 * gain),
 	),
 	'king.tug': sound('The king', 'Your call jerks his crown', (a, point, gain, how) =>
-		a.blip({ ...how, type: 'square', freq: 240, slideTo: 620, dur: 0.12, gain: 0.2 * gain }),
+		a.blip({
+			...how,
+			type: 'square',
+			freq: 240,
+			slideTo: 620,
+			dur: 0.12,
+			gain: 0.2 * gain,
+		}),
 	),
 	'king.yank': sound('The king', 'The crown drags him out of the sky', (a, point, gain, how) =>
-		a.blip({ ...how, type: 'sawtooth', freq: 760, slideTo: 150, dur: 0.75, gain: 0.16 * gain }),
+		a.blip({
+			...how,
+			type: 'sawtooth',
+			freq: 760,
+			slideTo: 150,
+			dur: 0.75,
+			gain: 0.16 * gain,
+		}),
 	),
 	'king.flop': sound('The king', 'He lands on his back', (a, point, gain) =>
 		a.sfx.thud(point, 11, 1.4 * gain),
@@ -358,6 +573,92 @@ export const sounds = {
 	'king.grumble': sound('The king', 'He grumbles at having to carry you', (a, point, gain, how) =>
 		a.playSample(OWL, { ...how, gain: 0.5 * gain, rate: 0.72 }),
 	),
+	'barquero.hello': sound(
+		'The ferryman',
+		'He whistles for you to come over',
+		(a, point, gain, how) => {
+			a.blip({
+				...how,
+				freq: 1320,
+				slideTo: 1760,
+				dur: 0.16,
+				gain: 0.05 * gain,
+			})
+			a.blip({
+				...how,
+				delay: 0.2,
+				freq: 1480,
+				slideTo: 2093,
+				dur: 0.22,
+				gain: 0.05 * gain,
+			})
+		},
+	),
+	'barquero.no': sound(
+		'The ferryman',
+		'He shakes his head: she won’t float yet',
+		(a, point, gain, how) => {
+			for (const [i, freq] of [440, 349, 294].entries())
+				a.blip({
+					...how,
+					type: 'triangle',
+					delay: 0.04 + i * 0.4,
+					freq,
+					slideTo: freq * 0.86,
+					dur: 0.24,
+					gain: 0.13 * gain,
+				})
+		},
+	),
+	'barquero.unlit': sound(
+		'The ferryman',
+		'He counts a lantern still folded: dry paper and wood',
+		(a, point, gain, how) =>
+			a.playSample(WOOD_LIGHT, {
+				...how,
+				gain: 0.5 * gain,
+				rate: 1.5 * (how?.rate ?? 1),
+			}),
+	),
+	'barquero.lit': sound('The ferryman', 'He counts a lantern that burns', (a, point, gain, how) =>
+		a.playSample(GLASS_LIGHT, {
+			...how,
+			gain: 0.35 * gain,
+			rate: 1.6 * (how?.rate ?? 1),
+		}),
+	),
+	'barquero.throw': sound(
+		'The ferryman',
+		'He throws a ball that isn’t there, to show you',
+		(a, point, gain, how) => a.playSample(THROW, { ...how, gain: 0.4 * gain, rate: 1.25 }),
+	),
+	'barquero.glad': sound(
+		'The ferryman',
+		'A lantern opens and he hops for joy',
+		(a, point, gain, how) => {
+			for (const [i, freq] of [1175, 1480, 1976].entries())
+				a.blip({
+					...how,
+					delay: i * 0.1,
+					freq,
+					slideTo: freq * 1.15,
+					dur: 0.13,
+					gain: 0.045 * gain,
+				})
+		},
+	),
+	'barquero.leap': sound('The ferryman', 'She floats, and he leaps aboard', (a, point, gain, how) =>
+		a.blip({
+			...how,
+			freq: 988,
+			slideTo: 2349,
+			dur: 0.5,
+			gain: 0.055 * gain,
+		}),
+	),
+	'barquero.land': sound('The ferryman', 'He lands on the planks', (a, point, gain, how) =>
+		a.playSample(WOOD, { ...how, gain: 0.7 * gain, rate: 0.9 }),
+	),
 	'guacharo.click': sound(
 		'Guácharo',
 		'It clicks its way through the dark, in twos and threes',
@@ -370,7 +671,11 @@ export const sounds = {
 		a.playSample(POPUP, { ...how, gain: 0.9 * gain }),
 	),
 	'guacharo.glad': sound('Guácharo', 'You caught it, and it is delighted', (a, point, gain, how) =>
-		a.playSample(OWL, { ...how, gain: 0.7 * gain, rate: 1.5 * (how?.rate ?? 1) }),
+		a.playSample(OWL, {
+			...how,
+			gain: 0.7 * gain,
+			rate: 1.5 * (how?.rate ?? 1),
+		}),
 	),
 	'guacharo.shrug': sound('Guácharo', 'You missed, and it does not mind', (a, point, gain, how) =>
 		a.playSample(OWL, { ...how, gain: 0.5 * gain, rate: 0.75 }),
@@ -384,6 +689,9 @@ export function playSound(id, how = {}) {
 	audio.playUseOr(id, how, () => {
 		// The distance goes into the gain, so a built-in sound that can't pan still fades; `spatial` keeps the pan.
 		const { gain = 1, spatial = { pan: 0, gain: 1 } } = how
-		sounds[id].play(audio, null, gain * spatial.gain, { ...how, spatial: { ...spatial, gain: 1 } })
+		sounds[id].play(audio, null, gain * spatial.gain, {
+			...how,
+			spatial: { ...spatial, gain: 1 },
+		})
 	})
 }

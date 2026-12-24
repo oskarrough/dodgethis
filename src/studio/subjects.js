@@ -80,7 +80,11 @@ const exchanges = (() => {
 		// Only what has happened by now.
 		for (const [key, at] of Object.entries(facts)) if (t >= at) beat[key] = at
 		if (beat.missAt) beat.side = 1
-		return { windup: Math.max(0, winding(t)), beat: t < spitAt ? undefined : beat, ...more(t) }
+		return {
+			windup: Math.max(0, winding(t)),
+			beat: t < spitAt ? undefined : beat,
+			...more(t),
+		}
 	}
 	const spit = { t: spitAt, kind: 'spit' }
 	return [
@@ -94,7 +98,9 @@ const exchanges = (() => {
 		},
 		{
 			clip: clip('dodged', 'Dodged', next + 0.2, [spit, { t: told, kind: 'dash' }]),
-			scene: scene({ missAt: told }, (t) => ({ ball: [0.45 * smooth(t, spitAt, told + 0.2), 0] })),
+			scene: scene({ missAt: told }, (t) => ({
+				ball: [0.45 * smooth(t, spitAt, told + 0.2), 0],
+			})),
 		},
 		{
 			clip: clip('beside', 'Neighbour falls', told + 2.2, [spit, { t: told, kind: 'shatter' }]),
@@ -135,7 +141,12 @@ const exchangesOf = (id) =>
 		: exchanges
 				.filter((e) => !e.only)
 				.map((e) =>
-					e.pride ? { ...e, clip: { ...e.clip, markers: [...e.clip.markers, ...e.pride] } } : e,
+					e.pride
+						? {
+								...e,
+								clip: { ...e.clip, markers: [...e.clip.markers, ...e.pride] },
+							}
+						: e,
 				)
 
 // A plain dial like the one in Altamesa's hollow, with a shadow you can turn, and your ball.
@@ -341,7 +352,13 @@ function gaban() {
 					const coat = { mode, since, was: modes[i - 1]?.[1] ?? 'guard' }
 					const windup = action === 'throw' ? Math.max(0, windupAt(t, thrownAt)) : 0
 					const cracked = action === 'break' || (action === 'hit' && t >= lead)
-					figure.draw({ t, windup, coat, cracked, beaten: action === 'break' ? t - lead : -1 })
+					figure.draw({
+						t,
+						windup,
+						coat,
+						cracked,
+						beaten: action === 'break' ? t - lead : -1,
+					})
 				},
 				dispose: () => figure.dispose(),
 			}
@@ -420,7 +437,12 @@ const breathClips = [
 function playBreath({ from, end, aside = [0, 0], go = 1 }) {
 	const breath = pufferBreath(7)
 	let t = null
-	const you = { x: 0, z: 3.4, yaw: 0, watching: () => !(t >= aside[0] && t < aside[1]) }
+	const you = {
+		x: 0,
+		z: 3.4,
+		yaw: 0,
+		watching: () => !(t >= aside[0] && t < aside[1]),
+	}
 	const yard = { clear: () => true, floor: () => true }
 	const frames = []
 	while (frames.length <= end * 60) {
@@ -462,6 +484,8 @@ const hatClips = {
 	caught: { throws: [lead], eyed: [Infinity, 0] },
 	ready: { throws: [lead, 4.6], eyed: [3.6, 4.6] },
 	blind: { throws: [lead], eyed: [Infinity, 0], sailing: true },
+	notyet: { throws: [], eyed: [Infinity, 0], ashore: true },
+	glad: { throws: [], eyed: [Infinity, 0], ashore: true, glad: lead },
 }
 
 function ferryman() {
@@ -474,21 +498,39 @@ function ferryman() {
 			clip('caught', 'Loses his hat', 3.6, [{ t: lead, kind: 'knock' }]),
 			clip('ready', 'Holds on to it', 6.8, [{ t: 4.6, kind: 'knock' }]),
 			clip('blind', 'Poles on blind', 3.4, [{ t: lead, kind: 'knock' }]),
+			clip('notyet', 'Not yet', 9),
+			clip('glad', 'A lantern opens', lead + 1.4),
 		],
 		build(holder) {
 			const figure = createBarquero()
 			holder.add(figure.root)
 			const you = { x: -0.5, z: -0.96 }
+			const quay = {
+				boat: { x: -1.4, z: -2.8 },
+				lamps: { x: -1, z: -3.8 },
+				goal: { x: 3, z: -1 },
+			}
 			return {
 				// He remembers, so every moment is played from the start.
 				draw(t, action) {
-					const { throws, eyed, sailing = false } = hatClips[action]
+					const { throws, eyed, sailing = false, ashore, glad } = hatClips[action]
 					figure.rewind()
 					for (let i = 0; i <= Math.floor(t * 60 + 1e-6); i++) {
 						const now = i / 60
 						if (throws.some((at) => Math.round(at * 60) === i)) figure.knock(sailing)
-						figure.update(i ? 1 / 60 : 0, 1, true, sailing, you, now > eyed[0] && now < eyed[1])
+						if (glad && Math.round(glad * 60) === i) figure.glad()
+						figure.update(
+							i ? 1 / 60 : 0,
+							ashore ? 0 : 1,
+							!ashore,
+							sailing,
+							you,
+							now > eyed[0] && now < eyed[1],
+							ashore ? { ...quay, near: !glad } : null,
+						)
+						figure.cues()
 					}
+					figure.root.position.y = ashore ? figure.hop : 0
 				},
 				dispose: () => figure.dispose(),
 			}
@@ -612,7 +654,11 @@ function joinedJars() {
 			)
 			holder.add(floor, ball, ...figures.map(({ root }) => root))
 			const played = {}
-			const seen = { center: new THREE.Vector3(0, 1.3, 0), yaw: 0, pitch: 0.12 }
+			const seen = {
+				center: new THREE.Vector3(0, 1.3, 0),
+				yaw: 0,
+				pitch: 0.12,
+			}
 			return {
 				follow: () => seen,
 				draw(t, action) {
@@ -664,7 +710,13 @@ function heronBasin() {
 		east = bathsPool.east - x,
 		west = bathsPool.west - x,
 		south = bathsPool.south - z
-	const outline = { north, east, west, south, lip: { ...lip, x: lip.x - x, z: lip.z - z } }
+	const outline = {
+		north,
+		east,
+		west,
+		south,
+		lip: { ...lip, x: lip.x - x, z: lip.z - z },
+	}
 	const pool = stillWater(light, time, outline, 0, root.position)
 	const materials = ['sand', 'scenery'].map((role) => makeStyleMaterial(role, { flat: true }))
 	const stones = []
@@ -696,7 +748,11 @@ function heronBasin() {
 		draw(t, action) {
 			time.value = t
 			bird.wear(null)
-			const flings = { fling: studioFling, spot: studioSpot, lost: studioSpotLost }
+			const flings = {
+				fling: studioFling,
+				spot: studioSpot,
+				lost: studioSpotLost,
+			}
 			const at = flings[action]?.draw(bird, t)
 			if (action === 'admire') bird.draw(t, studioVisits.onlooker(t))
 			if (action === 'leave') studioExit.draw(bird, t)
@@ -886,7 +942,13 @@ function hero(definition) {
 						const total = Math.max(1, Math.round(cast.castTime / STEP))
 						const castTick = Math.round(lead / STEP)
 						const left = castTick + total - tick
-						if (left > 0) unit.cast = { ability: cast.ability.id, slot: cast.slot, left, total }
+						if (left > 0)
+							unit.cast = {
+								ability: cast.ability.id,
+								slot: cast.slot,
+								left,
+								total,
+							}
 						else body.releaseAbilityPose(cast.ability.effects.pose, castTick + total)
 					}
 					body.poseAbility(unit.cast, alpha, unit, tick)
@@ -1096,7 +1158,11 @@ const wingbeat = (t, rate) => 0.5 - 0.5 * Math.cos(t * rate)
 function guacharo() {
 	const poses = {
 		drawn: () => ({}),
-		fly: (t) => ({ beat: 0.8 * wingbeat(t, 9), gaze: [Math.sin(t * 1.5), 0], drift: [0.25, 0] }),
+		fly: (t) => ({
+			beat: 0.8 * wingbeat(t, 9),
+			gaze: [Math.sin(t * 1.5), 0],
+			drift: [0.25, 0],
+		}),
 		full: (t) => ({ beat: 0.8 * wingbeat(t, 11), full: 1 }),
 		gape: (t) => ({ beat: 0.8 * wingbeat(t, 9), gape: wingbeat(t, 3) }),
 		shrug: (t) => ({ beat: 0.1, shrug: wingbeat(t, 3), open: 0.5 }),

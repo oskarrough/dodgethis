@@ -2,14 +2,17 @@ import * as THREE from 'three'
 import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
 import { blip, noise, worldLoop } from '../../../core/audio.js'
 import { earshot } from './aqueduct-earshot.js'
+import { playSound } from '../sound-uses.js'
 import T from '../tune.js'
 import { createBarquero } from '../creatures/barquero.js'
+import { bump, clamp, ease } from '../creatures/motion.js'
 import { lookingAt } from '../creatures/resting-puffer.js'
 import { still, throwOf, yourBall } from '../creatures/your-throw.js'
 import { clayWorld, seatKerbs } from './architecture.js'
 import { clayGeometry, pigment } from './architecture-view.js'
 import { aqueductFlow } from './aqueduct-water.js'
 import { courtyardTree } from './courtyard.js'
+import { ferryLamps, yard } from './ferry-lamps.js'
 import { ferrySkips } from './ferry-skips.js'
 import { clayPalette, glaze } from './light.js'
 
@@ -26,6 +29,12 @@ const water = landingX + 5 + length / 2
 export const waterBerth = { x: water, y: quay, z: lane }
 export const ferryGap = [lane - 73.5, 1.25]
 
+// Until she floats Barquero waits on a post of his own on the south bank, for down in the dry dock nobody
+// would see him. He stays in sight from the quay right up to the rope. From there he leaps to his place on her rail.
+const post = { x: home - 0.3, y: 1.7, z: lane + 2.78 }
+const rail = { x: 0.5, z: 0.96 }
+const LEAP = 0.75 // seconds
+
 // The basin's own call: water slapping into the stone, then the little boat bell, one note
 // higher for every deed the ferry owes you. Heard faint across the islands when you earn it,
 // and again full at the quay as the water climbs past each mark.
@@ -34,14 +43,29 @@ const peal = [659, 784, 988]
 function whistle(pan) {
 	const spatial = { pan, gain: 1 }
 	blip({ freq: 1320, slideTo: 1760, dur: 0.22, gain: 0.05, spatial })
-	blip({ freq: 1760, slideTo: 1175, dur: 0.34, gain: 0.05, delay: 0.3, spatial })
+	blip({
+		freq: 1760,
+		slideTo: 1175,
+		dur: 0.34,
+		gain: 0.05,
+		delay: 0.3,
+		spatial,
+	})
 }
 
 function chime(marks, { gain, pan }) {
 	const spatial = { pan, gain: 1 }
 	noise({ spatial, from: 1500, to: 420, dur: 0.2, gain: 0.11 * gain, q: 2.2 })
 	setTimeout(
-		() => noise({ spatial, from: 1100, to: 330, dur: 0.18, gain: 0.07 * gain, q: 2.2 }),
+		() =>
+			noise({
+				spatial,
+				from: 1100,
+				to: 330,
+				dur: 0.18,
+				gain: 0.07 * gain,
+				q: 2.2,
+			}),
 		110,
 	)
 	for (let i = 0; i < marks; i++) {
@@ -56,7 +80,11 @@ function chime(marks, { gain, pan }) {
 
 // The first of Water's three spouts stands clear of the boat, on the outside of the bend.
 const bendSpout = { x: -22.25, z: lane + 4.65 }
-const landingSpouts = [-1, 1].map((side) => ({ side, x: landingX + 4.15, z: lane + side * 3.35 }))
+const landingSpouts = [-1, 1].map((side) => ({
+	side,
+	x: landingX + 4.15,
+	z: lane + side * 3.35,
+}))
 
 function spout({ block, vault, dome }, { x, z }) {
 	vault('porcelain', x, z, 2.5, 1.7, 3.22, 6.5, 0.83, 4.77, { side: true })
@@ -81,10 +109,14 @@ export function buildBasin(world, parts) {
 			block('sand', x, z, 0.72, 0.78, 1.28, 1.48, 0.05)
 		}
 	}
+	block('oxide', post.x, post.z, 0.66, 0.72, quay - 0.1, 1.54, 0.06)
+	block('sand', post.x, post.z, 0.78, 0.84, 1.5, post.y, 0.05)
 	block('biscuit', -12.65, 81.35, 2.8, 2.25, -16, 1.6)
 	courtyardTree(parts, -12.65, 81.35, 1.6, 0.76)
 	// A little branch of the high channel, its mouth over the north bank.
-	vault('porcelain', -15, 82.03, 2.1, 1.22, -9, 3.78, 0.56, 2.35, { rise: 0.9 })
+	vault('porcelain', -15, 82.03, 2.1, 1.22, -9, 3.78, 0.56, 2.35, {
+		rise: 0.9,
+	})
 	block('celadon', -15, 82.03, 2.28, 1.36, 3.7, 3.94, 0.07)
 	block('sand', -15, 82.31, 1.27, 1.7, 1.61, 1.83, 0.05)
 
@@ -101,7 +133,10 @@ export function buildBasin(world, parts) {
 export function buildWaterLanding(world, parts) {
 	const { block, vault } = world
 	block('slate', landingX, lane, 10, 10, -3.2, quay, 0.18)
-	vault('celadon', landingX, lane, 10, 9.6, -16, -3.1, 3.4, -8, { side: true, rise: 4 })
+	vault('celadon', landingX, lane, 10, 9.6, -16, -3.1, 3.4, -8, {
+		side: true,
+		rise: 4,
+	})
 	// Leave the north steps and the seaward end open. A pair of falls frames the arriving boat.
 	const kerbs = []
 	for (const mouth of landingSpouts) {
@@ -115,7 +150,10 @@ export function buildWaterLanding(world, parts) {
 		kerbs.push(block('celadon', landingX - 4.82, lane + side * 3.4, 0.36, 2.8, 0.62, 1.26, 0.06))
 	kerbs.push(block('celadon', landingX, lane + 4.82, 9.92, 0.36, 0.6, 1.26, 0.06))
 	seatKerbs(quay, kerbs)
-	vault('porcelain', landingX - 3.65, lane, 8, 1.33, 0.88, 8.3, 2.56, 4.58, { side: true, rise: 3 })
+	vault('porcelain', landingX - 3.65, lane, 8, 1.33, 0.88, 8.3, 2.56, 4.58, {
+		side: true,
+		rise: 3,
+	})
 	block('celadon', landingX - 3.65, lane, 1.64, 8.28, 8.22, 8.58, 0.1)
 	block('sand', landingX - 0.8, lane + 3.84, 2.6, 1.66, 0.8, 1.54, 0.14)
 	courtyardTree(parts, landingX - 0.8, lane + 3.84, 1.54, 1.17)
@@ -207,7 +245,8 @@ function ferryGeometry() {
 	return clayGeometry(geometry.forms, parts)
 }
 
-export function createFerry(root, architecture, signal, progress, at) {
+// `goal(from)` is where the nearest creature you have yet to beat stands, or null.
+export function createFerry(root, architecture, signal, progress, at, goal = () => null) {
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
 	const time = { value: 0 }
@@ -248,9 +287,8 @@ export function createFerry(root, architecture, signal, progress, at) {
 	mooring.position.set(quayEdge, quay, lane)
 	root.add(mooring)
 	const barquero = createBarquero()
-	barquero.root.position.set(0.5, 0, 0.96)
-	vessel.add(barquero.root)
-	root.add(vessel)
+	const lamps = ferryLamps(vessel, own, T.ferry.acts)
+	root.add(vessel, barquero.root)
 	const flow = aqueductFlow(root, coat.uniforms, time, own)
 	const basin = flow.surface({
 		cx: home,
@@ -308,8 +346,9 @@ export function createFerry(root, architecture, signal, progress, at) {
 		'abort',
 		() => {
 			barquero.dispose()
+			lamps.dispose()
 			skips.dispose()
-			root.remove(vessel, mooring, basin, inlet, current, falls)
+			root.remove(barquero.root, vessel, mooring, basin, inlet, current, falls)
 			for (const thing of owned) thing.dispose()
 		},
 		{ once: true },
@@ -317,12 +356,35 @@ export function createFerry(root, architecture, signal, progress, at) {
 
 	// The basin has the same firm water as the Aqueduct. The only other changing footing is
 	// the boat itself. Keep these boxes through editor rebuilds, like the stone follower.
-	const pool = { x: home, z: lane, halfX: 2.5, halfZ: 2.2, bottom: bed - 0.1, height: bed }
+	const pool = {
+		x: home,
+		z: lane,
+		halfX: 2.5,
+		halfZ: 2.2,
+		bottom: bed - 0.1,
+		height: bed,
+	}
 	const deck = { x: home, z: lane, halfX: length / 2, halfZ: 1.26 }
 	const rails = [-1, 1].map((side) => ({ side, halfX: 2.4, halfZ: 0.12 }))
 	const stop = { halfX: 0.045, halfZ: 1 }
-	const barrier = { x: quayEdge, z: lane, halfX: 0.045, halfZ: 1.22, bottom: quay, height: quay }
-	architecture.stonework.push(pool, deck, stop, barrier, ...rails)
+	const barrier = {
+		x: quayEdge,
+		z: lane,
+		halfX: 0.045,
+		halfZ: 1.22,
+		bottom: quay,
+		height: quay,
+	}
+	// Slighter than he looks, so that a ball reaches his hat before it meets stone.
+	const body = {
+		x: post.x,
+		z: post.z,
+		halfX: 0.17,
+		halfZ: 0.17,
+		bottom: post.y,
+		height: post.y,
+	}
+	architecture.stonework.push(pool, deck, stop, barrier, body, ...rails)
 	let stuck = 0 // seconds spent pushing at the side of the dry basin
 	const was = { x: 0, z: 0 }
 	// Anyone down in the basin before she floats can walk at its side and hop out, but not out to sea.
@@ -355,6 +417,8 @@ export function createFerry(root, architecture, signal, progress, at) {
 	let heard = rung // deeds already answered from afar
 	let owed = null
 	let voyage = null
+	let leap = level === 1 ? 1 : 0 // from the post to the rail
+	lamps.set(rung)
 	let berth = home
 	let homecoming = false
 	// The boat where you last saw it, which is where you aimed, and how fast it has gone since.
@@ -366,10 +430,29 @@ export function createFerry(root, architecture, signal, progress, at) {
 		const z = lane + bend(x)
 		vessel.position.set(x, y, z)
 		line.position.x = x < (water + home) / 2 ? 2.36 : -2.36
-		Object.assign(stop, { x: x + line.position.x, z, bottom: y, height: y + 0.48 })
+		Object.assign(stop, {
+			x: x + line.position.x,
+			z,
+			bottom: y,
+			height: y + 0.48,
+		})
 		Object.assign(deck, { x, z, bottom: y - 0.61, height: y })
 		for (const rail of rails)
-			Object.assign(rail, { x, z: z + rail.side * 1.17, bottom: y - 0.16, height: y + 0.34 })
+			Object.assign(rail, {
+				x,
+				z: z + rail.side * 1.17,
+				bottom: y - 0.16,
+				height: y + 0.34,
+			})
+	}
+	function stand() {
+		const k = ease(leap)
+		barquero.root.position.set(
+			post.x + (deck.x + rail.x - post.x) * k,
+			post.y + (deck.height - post.y) * k + 0.95 * bump(leap) + (leap ? 0 : barquero.hop),
+			post.z + (deck.z + rail.z - post.z) * k,
+		)
+		body.height = leap ? post.y : post.y + 0.58
 	}
 	function fill() {
 		pool.height = THREE.MathUtils.lerp(bed, quay - draught, level)
@@ -387,8 +470,10 @@ export function createFerry(root, architecture, signal, progress, at) {
 		homecoming = false
 		barquero.calm()
 		berth = level === 1 && point && Math.hypot(point.x - water, point.z - lane) < 14 ? water : home
+		leap = level === 1 ? 1 : 0
 		fill()
 		moor(berth)
+		stand()
 		rush()
 	}
 	reset(at)
@@ -399,10 +484,19 @@ export function createFerry(root, architecture, signal, progress, at) {
 			(0.6 * (Math.cos(yaw) * (home - p.x) - Math.sin(yaw) * (lane - p.z))) / Math.max(distance, 1)
 		)
 	}
+	function say(id, p, distance, how) {
+		const gain = clamp(1.2 - distance / 16)
+		if (gain)
+			playSound(id, {
+				gain,
+				spatial: { pan: towardQuay(p, distance), gain: 1 },
+				...how,
+			})
+	}
 	function aboard(p) {
 		return (
 			!voyage &&
-			level === 1 &&
+			leap === 1 &&
 			p.grounded &&
 			p.y === quay &&
 			Math.abs(p.x - berth) < length / 2 &&
@@ -428,9 +522,7 @@ export function createFerry(root, architecture, signal, progress, at) {
 			// A throw from the deck is judged by the boat you aimed from. It is too short for the eye to tell.
 			const own = voyage && t - ball.releasedAt < 0.12
 			const shift = own ? { x: deck.x - thrown.x, z: deck.z - thrown.z } : { x: 0, z: 0 }
-			const { x, y, z } = barquero.root.position
-			const at = { x: deck.x + x, y: deck.height + y, z: deck.z + z }
-			if (!barquero.touch(ball, dt, at, shift, drift, !!voyage)) return
+			if (!barquero.touch(ball, dt, barquero.root.position, shift, drift, !!voyage)) return
 			ball.turnedAt = t
 			facts.push({
 				kind: 'bounce',
@@ -453,9 +545,17 @@ export function createFerry(root, architecture, signal, progress, at) {
 			return aboard(p) && (berth === home ? 'Sail to Water' : 'Sail to the Aqueduct')
 		},
 		depart(p) {
-			if (!aboard(p)) return false
+			if (!aboard(p)) {
+				if (!leap && Math.hypot(p.x - home, p.z - lane) < T.ferry.approach) barquero.refuse()
+				return false
+			}
 			p.vx = p.vz = p.dash = 0
-			voyage = { age: 0, to: berth === home ? water : home, offset: p.x - berth, side: p.z - lane }
+			voyage = {
+				age: 0,
+				to: berth === home ? water : home,
+				offset: p.x - berth,
+				side: p.z - lane,
+			}
 			return true
 		},
 		// push is the way the walker leans, in the World's own axes.
@@ -466,13 +566,38 @@ export function createFerry(root, architecture, signal, progress, at) {
 			seen.x = deck.x
 			seen.z = deck.z
 			drift.x = drift.z = 0
-			const you = {
-				x: p.x - deck.x - barquero.root.position.x,
-				z: p.z - deck.z - barquero.root.position.z,
-			}
+			const him = barquero.root.position
+			const you = { x: p.x - him.x, z: p.z - him.z }
 			const eyed = p.held !== null && lookingAt(p, -you.x, -you.z, { reach: 9, cone: 0.3 })
-			barquero.update(dt, level, level === 1, !!voyage, you, eyed)
 			const distance = Math.hypot(p.x - home, p.z - lane)
+			if (level === 1 && leap < 1) {
+				if (!leap) say('barquero.leap', p, distance)
+				leap = Math.min(1, leap + dt / LEAP)
+				if (leap === 1) say('barquero.land', p, distance)
+			}
+			// Lean on the rope and he answers at once.
+			if (!leap && push?.x < -0.5 && p.y === quay && Math.abs(p.z - lane) < 1.2)
+				if (p.x > quayEdge && p.x - quayEdge < 0.6) barquero.refuse()
+			const from = (to) => ({ x: to.x - him.x, z: to.z - him.z })
+			const ashore = !leap && {
+				near: distance < T.ferry.approach && level === earned(),
+				boat: from(deck),
+				lamps: from({ x: deck.x + yard.x, z: deck.z + yard.z }),
+				goal: from(goal(him) ?? deck),
+			}
+			// The pole finds the water once he is on his rail.
+			barquero.update(dt, leap, leap === 1, !!voyage, you, eyed, ashore || null)
+			for (const cue of barquero.cues()) {
+				if (cue.startsWith('count')) {
+					const i = Number(cue.at(-1))
+					lamps.shake(i)
+					say(i < rung ? 'barquero.lit' : 'barquero.unlit', p, distance, {
+						rate: 1 + 0.12 * i,
+					})
+				} else say(`barquero.${cue}`, p, distance)
+			}
+			lamps.draw(dt)
+			stand()
 			const there = Math.hypot(p.x - water, p.z - lane)
 			// Save the sight of the rising water until the walker is back at the quay.
 			const filling = distance < T.ferry.approach && level < earned()
@@ -490,7 +615,8 @@ export function createFerry(root, architecture, signal, progress, at) {
 			if (filling) {
 				owed = null
 				if (level >= rung / T.ferry.acts && rung < due) {
-					rung++
+					lamps.open(rung++)
+					if (!leap) barquero.glad()
 					chime(rung, { gain: 1, pan: 0.8 * towardQuay(p, distance) })
 				}
 				level = Math.min(earned(), level + Math.min(dt, 0.06) / T.ferry.fill)
@@ -513,6 +639,7 @@ export function createFerry(root, architecture, signal, progress, at) {
 			voyage.age += dt
 			const k = THREE.MathUtils.smoothstep(voyage.age, 0, T.ferry.voyage)
 			moor(THREE.MathUtils.lerp(berth, voyage.to, k))
+			stand()
 			if (dt > 0) {
 				drift.x = (deck.x - seen.x) / dt
 				drift.z = (deck.z - seen.z) / dt

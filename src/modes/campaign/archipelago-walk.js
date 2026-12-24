@@ -435,7 +435,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const walk = new THREE.Group()
 	app.scene.add(walk)
 	const swoop = cloudSwoop(walk, architecture, fallY, run.signal)
-	const play = createLevelView(walk, null, false, { world: architecture, inkBall: view.inkBall })
+	const play = createLevelView(walk, null, false, {
+		world: architecture,
+		inkBall: view.inkBall,
+	})
 	const touch = createTouchControls(canvas, run)
 	let hud, rig
 	const sounds = createSounds()
@@ -472,6 +475,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		run.signal,
 		() => cleared.size + Number(bellOpened) + Number(reunited) + (aboard ? T.ferry.acts : 0),
 		aboard ? waterBerth : memory?.at,
+		(from) => nearestUnbeaten(from),
 	)
 	const captive = littleBell(walk, archipelago, run.signal, {
 		cage: sluiceCage,
@@ -493,7 +497,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				archipelago.devices.filter((d) => d.device === 'target').length - lodgeSpots.little.length,
 		},
 		run.signal,
-		{ solved: memory?.doorkeeper, onSolved: () => memory?.remember({ doorkeeper: true }) },
+		{
+			solved: memory?.doorkeeper,
+			onSolved: () => memory?.remember({ doorkeeper: true }),
+		},
 	)
 	architecture.stonework.push(keeper.solid)
 	const copycat = copycatOn(walk, run.signal, () => repertoire(starts, cleared))
@@ -574,7 +581,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			.map((d) => {
 				const stop = new AbortController()
 				const seat = { x: d.x + island.x, y: island.y, z: d.z + island.z }
-				const hide = { x: d.hide.x + island.x, y: island.y, z: d.hide.z + island.z }
+				const hide = {
+					x: d.hide.x + island.x,
+					y: island.y,
+					z: d.hide.z + island.z,
+				}
 				// Content, it watches the way it came from cover.
 				const rest = Math.atan2(seat.x - hide.x, seat.z - hide.z)
 				const c = chairFigure(
@@ -674,8 +685,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		play.hand,
 		run.signal,
 		[
-			bellTarget >= 0 && { at: raised(authored.targets[bellTarget], 1), found: () => bellOpened },
-			crackedKiln && { at: raised(crackedKiln.door, 1.2), found: () => kilnOpen },
+			bellTarget >= 0 && {
+				at: raised(authored.targets[bellTarget], 1),
+				found: () => bellOpened,
+			},
+			crackedKiln && {
+				at: raised(crackedKiln.door, 1.2),
+				found: () => kilnOpen,
+			},
 			cage && { at: raised(cage, 0.6), found: () => reunited },
 			...archipelago.portals
 				.filter((pair) => pair.earned)
@@ -1114,7 +1131,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		beckon.seen += dt
 		if (was < BECKON_HOP && beckon.seen >= BECKON_HOP) {
 			const creature = puffer ? 'puffer' : undefined
-			sounds.play({ kind: 'arrive' }, sim.player, { x: at.x, z: at.z, creature })
+			sounds.play({ kind: 'arrive' }, sim.player, {
+				x: at.x,
+				z: at.z,
+				creature,
+			})
 		}
 		if (nearby === beckon.start || beckon.seen > BECKON_HOP + BECKON_HOLD) beckon = null
 	}
@@ -1131,7 +1152,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const side = (0.8 * bodies[0].r) / distance
 		return [0, side, -side].some((w) =>
 			[0.8, 1.6].some((h) => {
-				const target = { x: at.x - dz * w, y: ground + h * scale, z: at.z + dx * w }
+				const target = {
+					x: at.x - dz * w,
+					y: ground + h * scale,
+					z: at.z + dx * w,
+				}
 				return lineClear(eye, target) && !behindYardJar(eye, target)
 			}),
 		)
@@ -1203,11 +1228,18 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		// It swings wide where the two of you will meet, a little short of where you stood.
 		const off = Math.abs(u * trip - 0.6 * beside) / 2.6
 		const side = bulge * smoother(2 * (1 - off))
-		return { x: at.x + dx * u - (dz / d) * side, z: at.z + dz * u + (dx / d) * side, u }
+		return {
+			x: at.x + dx * u - (dz / d) * side,
+			z: at.z + dz * u + (dx / d) * side,
+			u,
+		}
 	}
 	function postFeet({ from, start, aside }, k) {
 		const v = aside ? smoother((k - 0.16) / 0.4) : smoother((k - 0.15) / 0.7)
-		return { x: from.x + (start.start.x - from.x) * v, z: from.z + (start.start.z - from.z) * v }
+		return {
+			x: from.x + (start.start.x - from.x) * v,
+			z: from.z + (start.start.z - from.z) * v,
+		}
 	}
 	function takePost(start) {
 		const P = T.post
@@ -1247,7 +1279,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const girth = start.bodies[0].r
 		const away = (p.x - at.x) * -(post.z - at.z) + (p.z - at.z) * (post.x - at.x) > 0 ? -1 : 1
 		const room = Math.min(girth + T.radius + P.berth, Math.hypot(p.x - at.x, p.z - at.z))
-		const local = ({ x, z }) => ({ x: x - island.offset.x, y: 0, z: z - island.offset.z })
+		const local = ({ x, z }) => ({
+			x: x - island.offset.x,
+			y: 0,
+			z: z - island.offset.z,
+		})
 		let widest = -1
 		// Your eye must never be inside it. Brushing its side is forgiven.
 		const meet = Math.min(girth + 0.3, Math.hypot(p.x - at.x, p.z - at.z) - 0.05)
@@ -1333,7 +1369,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (k < 1) return
 		const { spawn } = start.encounter
 		// Leave the fight unfinished and you are back where you beckoned from, not inside it.
-		start.cameFrom = { x: q.from.x, y: p.y, z: q.from.z, yaw: q.yaw, pitch: q.pitch }
+		start.cameFrom = {
+			x: q.from.x,
+			y: p.y,
+			z: q.from.z,
+			yaw: q.yaw,
+			pitch: q.pitch,
+		}
 		Object.assign(p, { x: start.start.x, z: start.start.z })
 		yaw = q.toYaw
 		pitch = q.toPitch
@@ -1457,6 +1499,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (!mountable()) return false
 		sim.court.board(sim.t)
 		return true
+	}
+
+	// Whom the ferryman sends you to.
+	function nearestUnbeaten({ x, z }) {
+		const left = starts.filter((s) => !cleared.has(s.island.name))
+		const far = ({ at }) => Math.hypot(at.x - x, at.z - z)
+		return left.length ? left.reduce((a, b) => (far(b) < far(a) ? b : a)).at : null
 	}
 
 	function answerInvitation() {
@@ -1612,7 +1661,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const look = swoop.step(dt, { ...input, jump: called })
 			if (look.down) settle(swoop.ground)
 			else ({ yaw, pitch } = look)
-			Object.assign(input, { move: { x: 0, z: 0 }, jump: false, dash: false, yaw, pitch })
+			Object.assign(input, {
+				move: { x: 0, z: 0 },
+				jump: false,
+				dash: false,
+				yaw,
+				pitch,
+			})
 		}
 		const p = sim.player
 		const { x: side, z: ahead } = input.move
@@ -1624,7 +1679,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (ferry.hailed() && !beckon) {
 			const aqueduct = starts.find((s) => s.island.level === 2)
 			if (aqueduct && cleared.has(aqueduct.island.name))
-				beckon = { start: aqueduct, age: BECKON_POINT + 0.6, seen: null, until: BECKON_POINT + 9 }
+				beckon = {
+					start: aqueduct,
+					age: BECKON_POINT + 0.6,
+					seen: null,
+					until: BECKON_POINT + 9,
+				}
 		}
 		const beforeX = p.x,
 			beforeZ = p.z
@@ -2401,7 +2461,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				to.y = architecture.floor(to.x, y + 0.4, to.z)
 				if (!(Math.abs(to.y - y) < 0.4)) continue
 				const { offset } = island
-				const local = { x: to.x - offset.x, y: to.y - offset.y, z: to.z - offset.z }
+				const local = {
+					x: to.x - offset.x,
+					y: to.y - offset.y,
+					z: to.z - offset.z,
+				}
 				if (passed(to) || crowded(s, local) || !clearOpening(local) || !canWalk({ x, y, z }, to))
 					continue
 				least = cost
@@ -2647,13 +2711,22 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// He gloats over your ball in this court. Its own creature steps out while he has it.
 	function startKingRound({ level, x, z }) {
 		const { island } = starts.find((s) => s.island.level === level)
-		const king = { x: x - island.offset.x, z: z - island.offset.z, wears: true, world: true }
+		const king = {
+			x: x - island.offset.x,
+			z: z - island.offset.z,
+			wears: true,
+			world: true,
+		}
 		const { boxes, spawn } = levelEncounter(level)
 		// The World's doorways close for the fight. Wait until nothing would close on you.
 		const p = localFeet(island)
 		const walls = [...flat.obstacles, ...boxes]
 		if (!flat.onFloor(p) || mesa.navigation.sweepObstacles(p, p, T.radius, walls) !== null) return
-		startIslandRound({ island, king: true, encounter: { ...kingTrial, boxes, spawn, king } })
+		startIslandRound({
+			island,
+			king: true,
+			encounter: { ...kingTrial, boxes, spawn, king },
+		})
 	}
 
 	function pauseWalk() {
@@ -2773,7 +2846,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 							const inside =
 								start.post &&
 								Math.hypot(spot.x - start.at.x, spot.z - start.at.z) < start.bodies[0].r + T.radius
-							settle((inside && start.cameFrom) || { ...spot, yaw: p.yaw, pitch: p.pitch })
+							settle(
+								(inside && start.cameFrom) || {
+									...spot,
+									yaw: p.yaw,
+									pitch: p.pitch,
+								},
+							)
 						} else {
 							// Already standing on the walk. Keep the stride and dash, not the fight's ball.
 							Object.assign(sim.player, p, spot, { held: sim.player.held })

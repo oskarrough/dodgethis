@@ -1,0 +1,165 @@
+import { bump, easeOver as ease } from './motion.js'
+
+// What Barquero has to say while his boat lies dry. He is up on the quay's post, where you can see him. He
+// hails you, shows you his boat as if you were both off this minute, looks down into the empty dock and
+// remembers. No, no. Then he counts the lanterns on her rigging for you, turns to whoever is still waiting
+// to be beaten and throws a ball that isn't there. After that he looks at you: well, go on.
+//
+// Hook: `const plea = barqueroPlea()`, `plea.step(dt, near)` each frame, then `plea.pose`, which barquero.js
+// wears. `plea.cues()` hands over what he has just done, once each, for the ferry to sound and rattle.
+
+const { PI, sin } = Math
+
+const LENGTH = 8.4
+const REST = 5 // seconds back at his pole before he tries you again
+const NO = 2.5
+const COUNT = 3.9
+const TAP = 0.42 // seconds between lanterns
+const THROW = 6.25
+const JOY = 1.1
+
+const cues = [
+	[0.12, 'hello'],
+	[NO, 'no'],
+	[COUNT + 0.35, 'count0'],
+	[COUNT + 0.35 + TAP, 'count1'],
+	[COUNT + 0.35 + 2 * TAP, 'count2'],
+	[THROW, 'throw'],
+]
+
+const rest = {
+	busy: 0, // 1 while he leaves his pole alone
+	toward: 'boat', // whom his whole body faces: you, boat, lamps or goal
+	hop: 0, // metres off the post
+	turn: 0, // his face, from where his body points
+	chin: 0, // up when positive
+	tilt: 0, // the hat, left behind by the head
+	sag: 0, // knees and spirits
+	wide: 0,
+	arm: 0, // how far the free hand has left his side
+	hand: [-0.3, 0.6, -0.2],
+}
+
+const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k)
+const during = (t, from, to, soft = 0.22) => ease(t, from, soft) * (1 - ease(t, to - soft, soft))
+
+function shakes(t) {
+	const u = t / 1.3
+	return u > 0 && u < 1 ? sin(u * PI * 6) * Math.min(1, 4 * (1 - u)) : 0
+}
+
+function telling(t) {
+	const hello = during(t, 0, 1)
+	const come = during(t, 1, 1.9)
+	const sad = during(t, 1.8, NO + 0.1, 0.3)
+	const no = during(t, NO - 0.1, NO + 1.35)
+	const swing = shakes(t - NO)
+	const count = during(t, COUNT, COUNT + 1.65)
+	const tap = [0, 1, 2].reduce((sum, i) => sum + bump((t - COUNT - 0.2 - i * TAP) / 0.34), 0)
+	const wind = during(t, THROW - 0.7, THROW + 0.02, 0.1)
+	const fling = ease(t, THROW - 0.08, 0.12) * (1 - ease(t, THROW + 0.65, 0.3))
+	const urge = during(t, THROW + 0.9, LENGTH, 0.3)
+	const nod = bump((t - THROW - 1.15) / 0.32) + bump((t - THROW - 1.5) / 0.32)
+
+	let hand = rest.hand
+	hand = mix(hand, [-0.42 + 0.16 * sin(t * 17), 1.18, -0.1], hello)
+	hand = mix(hand, [-0.16, 0.74 + 0.08 * sin(t * 14), -0.52], come)
+	hand = mix(hand, [-0.26 + 0.2 * swing, 0.74, -0.42], no)
+	hand = mix(hand, [-0.1, 0.86 + 0.13 * tap, -0.5 - 0.07 * tap], count)
+	hand = mix(hand, [-0.4, 0.98, 0.36], wind)
+	hand = mix(hand, [-0.04, 0.8, -0.62], fling)
+	hand = mix(hand, [-0.2, 0.68, -0.5], urge)
+	return {
+		busy: during(t, 0, LENGTH, 0.3),
+		toward:
+			t < 0.95 || (t > 2.35 && t < COUNT - 0.1)
+				? 'you'
+				: t < 2.35
+					? 'boat'
+					: t < COUNT + 1.6
+						? 'lamps'
+						: t < THROW + 0.85
+							? 'goal'
+							: 'you',
+		hop: 0.17 * (bump((t - 0.1) / 0.3) + bump((t - 0.45) / 0.3) + 0.6 * bump((t - 1.3) / 0.28)),
+		turn: 0.72 * swing,
+		chin: 0.14 * hello - 0.62 * sad + 0.24 * count - 0.12 * wind + 0.1 * fling - 0.3 * nod,
+		tilt: -0.22 * swing,
+		sag: 0.1 * sad + 0.05 * no + 0.07 * wind,
+		wide: hello + come + fling,
+		arm: Math.max(hello, come, no, count, wind, fling, urge),
+		hand,
+	}
+}
+
+// A lantern has opened: two hops with his hand in the air.
+function gladly(t) {
+	const up = during(t, 0, JOY, 0.14)
+	return {
+		...rest,
+		busy: up,
+		toward: 'you',
+		hop: 0.28 * (bump(t / 0.42) + bump((t - 0.46) / 0.42)),
+		chin: 0.3 * up,
+		tilt: 0.14 * sin(t * 15) * up,
+		wide: up,
+		arm: up,
+		hand: [-0.3 + 0.1 * sin(t * 22), 1.24, -0.12],
+	}
+}
+
+export function barqueroPlea() {
+	let act = null // { kind, t }
+	let wait = 0
+	let told = []
+	const plea = {
+		pose: rest,
+		step,
+		glad,
+		refuse,
+		calm,
+		cues: () => told.splice(0),
+	}
+
+	function step(dt, near) {
+		if (!act) {
+			wait -= dt
+			// Walk off and he is ready to tell you afresh.
+			if (!near) wait = Math.min(wait, 0.25)
+			else if (wait <= 0) act = { kind: 'tell', t: 0 }
+		}
+		if (act) {
+			const was = act.t
+			act.t += dt
+			if (act.kind === 'tell')
+				for (const [at, cue] of cues) if (was <= at && act.t > at) told.push(cue)
+			if (act.t >= (act.kind === 'tell' ? LENGTH : JOY)) {
+				wait = act.kind === 'tell' ? REST : 0.6
+				act = null
+			}
+		}
+		plea.pose = act ? (act.kind === 'tell' ? telling : gladly)(act.t) : rest
+		if (!act && near) plea.pose = { ...rest, toward: 'you' }
+	}
+
+	function glad() {
+		act = { kind: 'glad', t: 0 }
+		told.push('glad')
+	}
+
+	// You try the rope or the boat itself: no.
+	function refuse() {
+		// Keep leaning and he still gets to the end of it.
+		if (act?.kind === 'glad' || act?.t >= NO - 0.15) return
+		act = { kind: 'tell', t: NO - 0.12 }
+	}
+
+	function calm() {
+		act = null
+		wait = 0
+		told = []
+		plea.pose = rest
+	}
+
+	return plea
+}
