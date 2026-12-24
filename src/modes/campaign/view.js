@@ -579,9 +579,37 @@ export function createLevelView(
 		const trail = new THREE.Mesh(trailGeometry, trailMaterials[0])
 		trail.layers.set(FORWARD_LAYER)
 		root.add(mesh, shadow, ring, trail)
-		b = { mesh, shadow, ring, trail, seen: 0 }
+		b = { mesh, shadow, ring, trail, seen: 0, lowFrom: null, crumbs: null }
 		balls.set(id, b)
 		return b
+	}
+
+	// A spent ball lying whole looks like yours for the taking, so in a fight it goes to pieces as it
+	// settles. This is only how it looks: until it is gone the rules still let you snatch it up.
+	const CRUMBS = 9
+	function crumble(id, b, { t, jars: foes, knock }, vy, bounced) {
+		if (!bounced || !foes.length || knock || range || Math.abs(vy) > 0.6) b.lowFrom = null
+		else if (b.lowFrom === null || t < b.lowFrom) b.lowFrom = t
+		// The top of a bounce is as slow, but not for so long.
+		const age = b.lowFrom === null ? -1 : t - b.lowFrom - 0.16
+		b.mesh.visible = age < 0
+		if (b.crumbs) b.crumbs.visible = age >= 0
+		if (age < 0) return
+		if (!b.crumbs) {
+			b.crumbs = new THREE.Group()
+			for (let i = 0; i < CRUMBS; i++) b.crumbs.add(new THREE.Mesh(shardGeometry, ballMaterial))
+			root.add(b.crumbs)
+		}
+		const spread = easeOut(Math.min(1, age / 0.18))
+		const size = 1 - THREE.MathUtils.smoothstep(age, 0.45, 0.95)
+		b.crumbs.position.copy(b.mesh.position)
+		b.crumbs.children.forEach((crumb, i) => {
+			const a = i * 2.4 + id
+			const r = T.ballRadius * (0.3 + 1.5 * Math.sqrt(i / CRUMBS)) * spread
+			crumb.position.set(Math.sin(a) * r, -T.ballRadius * 0.75 * spread, Math.cos(a) * r)
+			crumb.rotation.set(a * 3, a * 5, a * 2)
+			crumb.scale.setScalar(Math.max(0.001, (0.5 + 0.35 * Math.sin(a * 7)) * size))
+		})
 	}
 
 	const hand = createHand(root, own, heldGeometry, ballMaterial)
@@ -692,6 +720,15 @@ export function createLevelView(
 		mouthful.scale.setScalar(jar.swell / spec.scale)
 		mouthful.position.y = figure.mouth + ((jar.swell - 1) * T.ballRadius) / spec.scale
 		inkBall?.dress(mouthful)
+	}
+
+	// Before that first spit she holds her breath while you stand still. Every step you take tips her
+	// towards you and sets her hopping, and when you stop she sinks back.
+	function drawEager(slice, jar) {
+		const want = keeps(slice, jar) ? THREE.MathUtils.smoothstep(slice.scale, 0.1, 0.9) : 0
+		jar.eager = (jar.eager ?? 0) + (want - (jar.eager ?? 0)) * 0.16
+		jar.figure.root.rotation.x += 0.34 * jar.eager
+		jar.holder.position.y += 0.16 * jar.eager * Math.abs(Math.sin(slice.t * 9))
 	}
 
 	// Where the ball and your glove lie from her face. She breaks in the attitude she was struck in.
@@ -869,6 +906,7 @@ export function createLevelView(
 						...stance,
 						calm: 1 - THREE.MathUtils.smoothstep(windup, 0, 0.4),
 					})
+					if (jar.mouthful) drawEager(slice, jar)
 				} else {
 					const broke = Number.isFinite(brokeAt) ? parted(slice.t - brokeAt) : 1
 					// She parts in the attitude she was struck in, and it leaves the pieces as they fall.
@@ -927,8 +965,20 @@ export function createLevelView(
 		if (slice.held !== null) inkBall?.dress(hand.ball)
 		for (const b of balls.values()) b.seen = 0
 		for (const entry of slice.balls) {
-			const [id, x, y, z, mine, vx, vy, vz, , , releasedAt = -Infinity, wakeFrom = releasedAt] =
-				entry
+			const [
+				id,
+				x,
+				y,
+				z,
+				mine,
+				vx,
+				vy,
+				vz,
+				bounced,
+				,
+				releasedAt = -Infinity,
+				wakeFrom = releasedAt,
+			] = entry
 			if (
 				id === slice.held ||
 				id === slice.flyer?.ball ||
@@ -946,6 +996,7 @@ export function createLevelView(
 					: 0
 			b.mesh.scale.set(1 + 0.2 * squash, 1 - 0.3 * squash, 1 + 0.2 * squash)
 			b.mesh.position.set(x, y - T.ballRadius * 0.3 * squash, z)
+			crumble(id, b, slice, vy, bounced)
 			const speed = Math.hypot(vx, vy, vz)
 			b.trail.visible = !culprit && speed > 3
 			if (b.trail.visible) {
@@ -975,11 +1026,13 @@ export function createLevelView(
 		}
 		for (const [id, b] of balls) {
 			const visible = b.seen === 1
-			b.mesh.visible = b.shadow.visible = visible
+			b.shadow.visible = visible && !b.crumbs?.visible
+			if (!visible) b.mesh.visible = false
 			if (!visible) b.ring.visible = b.trail.visible = false
 			if (!visible) {
 				b.mesh.clear()
 				root.remove(b.mesh, b.shadow, b.ring, b.trail)
+				if (b.crumbs) root.remove(b.crumbs)
 				balls.delete(id)
 			}
 		}

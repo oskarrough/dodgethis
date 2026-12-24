@@ -459,10 +459,15 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 			}
 			// On open ground an opening is only how the first ball flies.
 			if (!architecture && p.opening !== undefined) {
-				const { flight, loft: float, gentle } = p.opening
+				const { flight, loft: float, gentle, soft } = p.opening
 				if (![flight, float].every((v) => Number.isFinite(v) && v > 0))
 					throw Error('Give a floating first throw a positive flight time and loft.')
-				jar.opening = { flight, loft: float, ...(gentle === true && { gentle }) }
+				jar.opening = {
+					flight,
+					loft: float,
+					...(gentle === true && { gentle }),
+					...(soft === true && { soft }),
+				}
 			}
 			return jar
 		}),

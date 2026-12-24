@@ -9,7 +9,7 @@
 				"x": -6,
 				"z": 0.5,
 				"fireAt": 1.5,
-				"opening": { "flight": 1.5, "loft": 0.15, "gentle": true }
+				"opening": { "flight": 1.5, "loft": 0.15, "gentle": true, "soft": true }
 			}
 		],
 		"boxes": [],

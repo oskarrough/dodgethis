@@ -1011,6 +1011,8 @@ export function createSimulation(
 			rest: 0,
 			gone: false,
 		}
+		// Walk into a soft first throw and it drops into your empty hand.
+		if (first?.soft) ball.soft = true
 		// Slowed down, a throw would lead a walker much further, perhaps into a wall. Lead by as much as clears it.
 		if (lead && flight === undefined && direct < least)
 			for (const share of [1, 0.75, 0.5, 0.25, 0]) {
@@ -1853,7 +1855,8 @@ export function createSimulation(
 					sim.firstHit ??= sim.t
 					ball.bounced = true
 					ball.rest = T.linger
-				} else reboundBall(ball)
+				} else if (ball.soft && player.held === null) catchBall(ball)
+				else reboundBall(ball)
 			}
 		}
 		// Forget spent balls, but keep the held one and anything still in the air.
