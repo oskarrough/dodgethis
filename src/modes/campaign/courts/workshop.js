@@ -85,6 +85,46 @@ export const furniture = [
 export const toWorld = ({ x, y = 0, z }) => ({ x: sill.x - z, y: sill.y + y, z: sill.z + x })
 export const toRoom = ({ x, y = 0, z }) => ({ x: z - sill.z, y: y - sill.y, z: sill.x - x })
 
+// Pots drying at every turn of the way here from Level 8, in World coordinates: a small one up on the
+// kerb, a tall one and a nest of bowls on the ground beside it, all clear of where you walk.
+const drop = (lamp, jar, bowls) => ({
+	lamp: { ...lamp, r: 0.13, h: 0.36 },
+	jar: { ...jar, r: 0.19, h: 0.5 },
+	bowls: { ...bowls, r: 0.2, h: 0.27 },
+})
+export const drops = [
+	// The foot of the ramp, where the way goes west.
+	drop(
+		{ x: -32.16, y: -0.54, z: 12.5 },
+		{ x: -31.76, y: -0.9, z: 12.34 },
+		{ x: -31.3, y: -0.9, z: 12.32 },
+	),
+	// The far corner, where it turns up the long stair.
+	drop(
+		{ x: -43.45, y: -0.54, z: 12.34 },
+		{ x: -43.27, y: -0.9, z: 12.76 },
+		{ x: -43.28, y: -0.9, z: 13.24 },
+	),
+	// Before the small arch: the one you can see from Level 8's door.
+	drop(
+		{ x: -39.05, y: 2.16, z: -1.74 },
+		{ x: -38.74, y: 1.8, z: -2.14 },
+		{ x: -38.72, y: 1.8, z: -2.62 },
+	),
+	// The landing, where it turns east.
+	drop(
+		{ x: -38.94, y: 2.16, z: -22.24 },
+		{ x: -39.34, y: 1.8, z: -22.27 },
+		{ x: -39.82, y: 1.8, z: -22.27 },
+	),
+	// Beside the potter's door.
+	drop(
+		{ x: -26.16, y: 3.06, z: -21.15 },
+		{ x: -26.52, y: 2.7, z: -21.5 },
+		{ x: -26.52, y: 2.7, z: -21.98 },
+	),
+]
+
 export function buildWorkshop(collision) {
 	const solid = (x0, x1, z0, z1, low, top) =>
 		collision.block(
@@ -104,6 +144,9 @@ export function buildWorkshop(collision) {
 	}
 	round(wheel, wheel.radius, bench.top, wheel.top)
 	round(wheel, pot.radius, wheel.top, wheel.top + pot.height)
+	for (const pots of drops)
+		for (const { x, y, z, r, h } of Object.values(pots))
+			round(toRoom({ x, y, z }), r, y - sill.y, y - sill.y + h)
 	// These two move with the chair (workshop-chair.js).
 	const chairSolids = {
 		seat: Object.assign(round(chair, 0.3, 0, 0.43), { turns: true }),

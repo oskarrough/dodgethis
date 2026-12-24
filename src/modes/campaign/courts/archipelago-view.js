@@ -225,6 +225,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 				for (const mesh of meshes) mesh.visible = !hide
 			}
 			room.root.visible = !island
+			workshop.beckon(!island)
 			if (soles) {
 				soles.root.visible = !island
 				if (island) soles.settle()

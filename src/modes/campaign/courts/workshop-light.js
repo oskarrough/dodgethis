@@ -36,6 +36,7 @@ export const KIND = {
 	ember: 11,
 	bulb: 12,
 	spyhole: 13,
+	coal: 14,
 }
 
 // The shades hang from a looped cable. The first is over the wheel.
@@ -265,6 +266,7 @@ export function roomLight(time) {
 						// Embers glow in patches that breathe; a spyhole is fire from edge to edge.
 						float live = smoothstep(.36, .5, soft(p.xz * 15. + 3.) * .7 + soft(p.xz * 41.) * .3 + .06 * sin(time * 5. + p.x * 9.));
 						if (is(11.)) col = mix(col, mix(vec3(.8, .13, .04), vec3(1.5, .62, .12), live) * lamp, embers);
+						if (is(14.)) col = mix(clay, vec3(1.5, .7, .2) * lamp, dark);
 						if (is(13.)) col = mix(col, vec3(1.5, .66, .14) * lamp, embers);
 						col += clay * vec3(1.6, .42, .08) * embers * lamp * smoothstep(-.1, .5, dot(N, normalize(fire))) / (1. + 3. * dot(fire, fire));
 					}

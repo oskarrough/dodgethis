@@ -8,6 +8,7 @@ import { buildKiln } from './workshop-kiln.js'
 import { birdShape, hangWoods, perches, plantClimber, plantTree } from './workshop-garden.js'
 import { lineRoom } from './workshop-shell.js'
 import { chimneySmoke } from './workshop-smoke.js'
+import { layTrail } from './workshop-trail.js'
 import { furnish } from './workshop-furniture.js'
 import { rollingChair } from './workshop-chair.js'
 import { buildBench, turningWheel } from './workshop-wheel.js'
@@ -35,7 +36,8 @@ export function addWorkshop(parent, time, { chairSolids, draught }) {
 	const wheel = turningWheel(root, light)
 	const chair = rollingChair(root, light, chairSolids)
 	const moving = [...wheel.pieces, ...chair.pieces]
-	const smoke = chimneySmoke(root)
+	const smoke = chimneySmoke(root, light.shared)
+	const trail = layTrail(root, light)
 	let fed = draught.fed
 	let fire = 0 // seconds of glow left
 	const ear = { gain: 0, pan: 0 }
@@ -56,6 +58,11 @@ export function addWorkshop(parent, time, { chairSolids, draught }) {
 
 	return {
 		root,
+		// What calls you here is for the World. A Challenge keeps its own sky.
+		beckon(on) {
+			smoke.root.visible = on
+			trail.show(on)
+		},
 		// A ball met something. If it was the wheel or the chair, they answer.
 		tell(fact, balls) {
 			if ((fact.kind !== 'wall' && fact.kind !== 'bounce') || !inside.visible) return
@@ -86,7 +93,8 @@ export function addWorkshop(parent, time, { chairSolids, draught }) {
 			const { embers } = light.shared
 			const heat = Math.min(1, fire / 9) * (0.9 + 0.1 * Math.sin(t * 7.3) * Math.sin(t * 3.1))
 			embers.value += (heat - embers.value) * (1 - Math.exp(-6 * dt))
-			smoke.draw(dt, heat)
+			smoke.draw(t, dt, heat)
+			trail.draw(t)
 			for (const [i, bird] of birds.entries()) {
 				const { at, turn } = perches[i]
 				// Mostly they sit. Now and then one looks round, or hops.
@@ -104,6 +112,7 @@ export function addWorkshop(parent, time, { chairSolids, draught }) {
 			for (const thing of good.owned) thing.dispose()
 			woods.dispose()
 			smoke.dispose()
+			trail.dispose()
 		},
 	}
 }
