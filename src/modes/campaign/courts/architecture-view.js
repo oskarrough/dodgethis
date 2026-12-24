@@ -20,8 +20,8 @@ function vault({ feet, openings, bend, side, bevel, d }) {
 		if (i) path.moveTo(cx + r, sill)
 		else path.lineTo(cx + r, sill)
 		for (const [, y, dx] of feet) if (sill < y && y < spring) path.lineTo(cx + r + dx, y)
-		for (let j = 0; j <= 24; j++) {
-			const t = (Math.PI * j) / 24
+		for (let j = 0; j <= 18; j++) {
+			const t = (Math.PI * j) / 18
 			const y = spring + rise * Math.sin(t)
 			path.lineTo(cx + r * Math.cos(t) + bend(y), y)
 		}
@@ -35,7 +35,7 @@ function vault({ feet, openings, bend, side, bevel, d }) {
 		bevelThickness: bevel,
 		bevelSize: bevel,
 		bevelOffset: -bevel,
-		bevelSegments: 3,
+		bevelSegments: bevel <= 0.14 ? 1 : 2,
 	}).translate(0, 0, bevel - d / 2)
 	if (side) g.rotateY(-Math.PI / 2)
 	return g
@@ -62,14 +62,11 @@ function shape(form) {
 	if (form.outline) return slab(form)
 	if (form.feet) return vault(form)
 	if (radius)
-		return new THREE.SphereGeometry(radius, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2)
+		return new THREE.SphereGeometry(radius, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2)
 			.toNonIndexed()
 			.translate(0, low, 0)
-	return new RoundedBoxGeometry(w, top - low, d, form.segments ?? 2, bevel).translate(
-		0,
-		(top + low) / 2,
-		0,
-	)
+	const segments = form.segments ?? (bevel <= 0.14 ? 1 : 2)
+	return new RoundedBoxGeometry(w, top - low, d, segments, bevel).translate(0, (top + low) / 2, 0)
 }
 
 // Cut away the inward bottom bevel, then turn the actual wall contour out
