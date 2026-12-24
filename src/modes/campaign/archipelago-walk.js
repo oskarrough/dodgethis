@@ -1935,15 +1935,16 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (mountable()) hud.invite('Climb on', keys)
 		else if (passage) hud.invite(passage, keys)
 		else if (challenging?.nod != null) hud.invite('Challenge accepted')
-		else
-			hud.invite(
+		else {
+			const offer =
 				nearby &&
-					!behind &&
-					!challenging &&
-					(cleared.has(nearby.island.name) ? 'Challenge again' : 'Challenge'),
-				keys,
-				hinting !== null && !touch.shown(),
-			)
+				!behind &&
+				!challenging &&
+				(cleared.has(nearby.island.name) ? 'Challenge again' : 'Challenge')
+			// A picture of a mouse beside a creature reads as "click", and a click throws the ball
+			// at it. The right button still beckons; only Enter is shown.
+			hud.invite(offer, offer ? 'enter' : keys, hinting !== null && !touch.shown())
+		}
 		stepBeckon(dt, nearby)
 		// A resting creature is the invitation: in reach it turns to face you and rises a little.
 		for (const s of starts) {
