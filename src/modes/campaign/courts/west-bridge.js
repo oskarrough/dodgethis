@@ -42,6 +42,44 @@ export function buildWestRails(world) {
 	rail(world, [bank, south], [bank, 83.95])
 }
 
+// Past Level 3 the road runs flat again, and the Copycat races you along it. It walks the south kerb, so
+// here the rail stands outside the kerbs on a ledge of its own, and higher by as much as a kerb lifts a hop.
+// The course between the kerbs is as it was.
+const race = { from: -50.8, to: -34.75, north: 74.38, south: 78.62 }
+
+export function buildRaceRails({ block }) {
+	const long = race.to - race.from
+	const x = (race.from + race.to) / 2
+	for (const z of [race.north, race.south]) {
+		const inward = z < 76.5 ? 0.1 : -0.1
+		block('biscuit', x, z + inward, long, 0.4, deck - 0.4, deck - 0.04, 0.05)
+		// Two thin bars and few posts: from the start you see the gable's lit doorway between them.
+		// Neither gap lets a walker through (T.height).
+		block('sand', x, z, long, 0.07, deck + 1.24, deck + 1.32, 0.02)
+		block('oxide', x, z, long, 0.12, deck + 2.24, deck + 2.38, 0.03)
+		for (let i = 0; i <= 4; i++)
+			block(
+				'biscuit',
+				race.from + 0.1 + ((long - 0.2) * i) / 4,
+				z,
+				0.14,
+				0.14,
+				deck - 0.1,
+				deck + 2.26,
+				0.03,
+			)
+	}
+}
+
+// Over the side all the same, and you stand where you left the course, facing the way you were heading.
+export function backOnRaceBridge(last, at) {
+	const ran = { x0: race.from + 0.2, x1: race.to + 0.4, z0: race.north, z1: race.south }
+	const beside = { x0: race.from - 6, x1: race.to + 6, z0: 66, z1: 87 }
+	if (Math.abs(last.y - deck) > 0.6 || !inside(ran, last) || !inside(beside, at)) return null
+	const x = Math.max(race.from + 1, Math.min(race.to - 1, last.x))
+	return { x, y: deck, z: 76.5, yaw: (Math.sin(last.yaw) >= 0 ? 1 : -1) * (Math.PI / 2), pitch: 0 }
+}
+
 // A fall from the bridge or from either end of it ends on the bridge again, before the Puffer's door if
 // you were heading west and before the Aqueduct if you were heading home. Until the Puffer is first
 // beaten that goes for the ferryman's quay as well, where a child who missed the bridge ends up.
