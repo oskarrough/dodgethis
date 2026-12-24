@@ -117,7 +117,12 @@ export default {
 					},
 				],
 			},
+			// Level 4: step aside and he bites the wall. He never pulls up short of it, he leaves his teeth there
+			// and sits down dizzy, and the next waits until you have seen him. Seconds: his wind-up on your
+			// first try and after a loss, when his shadow also runs ahead of him along his path; how long you
+			// must have had the beaten one before you, and the longest anyone waits for that.
 			4: {
+				bitesStone: { windup: 0.55, again: 0.9, seen: 0.9, wait: 3.5 },
 				arrivals: [
 					{
 						x: -10.5,

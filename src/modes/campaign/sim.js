@@ -375,6 +375,8 @@ export function createSimulation(
 	// your hand; until it has, nobody arrives and nobody attacks; and a Snapper bites only from in
 	// front of you, coming round into view by himself if you have lost sight of him.
 	const ballHome = !!encounter.ballHome
+	// `bitesStone`, in a first meeting with Snappers (tune.js): he comes round into view and bites only from there.
+	const bitesStone = encounter.bitesStone && { ...encounter.bitesStone }
 	let everHeld = false
 	const inView = (s) => {
 		const dx = s.x - player.x
@@ -418,6 +420,12 @@ export function createSimulation(
 						calm: (s) => player.held === null || !inView(s),
 						// With no room before you he stays where he is until you look round.
 						goal: (s) => (inView(s) ? player : frontOf() === player ? s : frontOf()),
+					}),
+					...(bitesStone && {
+						lesson: bitesStone,
+						calm: (s) => !inView(s),
+						goal: (s) => (inView(s) ? player : frontOf() === player ? s : frontOf()),
+						watched: (s) => gazeAt({ x: s.x, y: 0.8, z: s.z }, eyeOf()) > GAZE,
 					}),
 					emit: fact,
 					touches: playerContact,
@@ -532,7 +540,7 @@ export function createSimulation(
 	// The least the world slows to while you stand still, and have stood for so many real seconds.
 	// Nor does a Snapper you cannot see wait in slow motion: stand still and he comes round to you.
 	const prowl = (still) =>
-		ballHome &&
+		(ballHome || bitesStone) &&
 		still >= T.firstFight.patience &&
 		!!snappers?.some(
 			(s) =>
@@ -552,6 +560,28 @@ export function createSimulation(
 			idle >= T.firstFight.patience && player.held !== null && frontOf() === player
 				? (snappers?.find((s) => s.downAt === null && !inView(s)) ?? null)
 				: null
+	// Or the Snapper who has just bitten the wall, though your feet are still going; then the next one,
+	// if he comes from behind you. Neither pulls against a hand that is turning the view.
+	else if (bitesStone) {
+		let turning = false
+		sim.lookTo = (idle, rested, settled = 0) => {
+			const rest = settled >= GLANCE.after ? settled : rested // a hand that only fidgets is at rest
+			const beaten = snappers.find((s) => s.stuck && s.leavesAt === null)
+			const next = snappers.find((s) => s.downAt === null)
+			const s = beaten ?? next
+			const face = s && { x: s.x, y: beaten ? 0.8 : 1.2, z: s.z, tilt: true, speed: 2.6 }
+			const free = beaten ? rest >= 0.2 : Math.min(idle, rest) >= GLANCE.after
+			turning =
+				!!s &&
+				free &&
+				(turning
+					? gazeAt(face, eyeOf()) < GLANCE.done
+					: beaten
+						? gazeAt(face, eyeOf()) < GLANCE.off
+						: !inView(s))
+			return turning ? face : null
+		}
+	}
 	// Or, with your hand empty and nothing in the air, whoever throws only at someone who sees him. Stand
 	// there and leave the mouse alone (`rested`, in real seconds) and your head turns to where his face
 	// will be once he has swollen. If he has no room to hop into view, a hand that only fidgets
@@ -576,6 +606,9 @@ export function createSimulation(
 		zones.some((z) => z.remaining) &&
 		!jars.some((j) => j.alive) &&
 		!balls.some((b) => b.owner === 'jar' && !b.bounced && !b.gone)
+	// Nor while the one who bit the wall sits there, or the next has yet to come.
+	const sitting = () =>
+		bitesStone && snappers.length > 0 && !snappers.some((s) => s.downAt === null)
 	// Nor while he shakes his head at you, unless a ball is on its way.
 	const scolding = () =>
 		jars.some((j) => !j.alive && sim.t - j.coat?.noAt < GABAN.shake) &&
@@ -584,6 +617,7 @@ export function createSimulation(
 		!sim.over &&
 		(between() ||
 			scolding() ||
+			sitting() ||
 			jars.some((j) => j.alive && j.aside && j.hop) ||
 			nido?.hurried() ||
 			loan?.hurried() ||
@@ -858,6 +892,8 @@ export function createSimulation(
 		const incoming = sim.catchable(bob, true)
 		if (firstFight) reachedAt = sim.t
 		if (incoming) closing = { ball: incoming, until: now + T.grace }
+		// Reach for a Snapper with nothing to throw, and his next charge shows where it is going.
+		if (bitesStone) bitesStone.asked = true
 		fact('grab', { x: player.x, z: player.z })
 		return 'grab'
 	}
@@ -2105,14 +2141,15 @@ export function createSimulation(
 			)
 				z.next = sim.t + z.firstAt
 		}
-		if (foes.some(([, actors]) => actors.some(standing))) return
-		if (jars.some((j) => j.alive && !j.aside) || zones.some((z) => z.remaining)) return
+		if (foes.some(([, actors]) => actors.some(standing))) return false
+		if (jars.some((j) => j.alive && !j.aside) || zones.some((z) => z.remaining)) return false
 		for (const jar of jars) if (jar.yields !== undefined) jar.coat.doneAt = sim.t
 		// His sitting down shakes the floor, and bounces whoever only watched back into your view.
 		for (const jar of jars)
 			if (jar.alive)
 				jar.hop = { at: sim.t + 0.04, from: jar.x, to: clearOf(jar, enemy), lift: 0.8, time: 0.32 }
 		endRound('won')
+		return true
 	}
 
 	// Past your reach or on the paving: the one who spat it can see that it missed, and on

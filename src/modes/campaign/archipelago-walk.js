@@ -3332,7 +3332,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			...(island.level === 1 && T.firstFight.yard),
 			losses: start.losses ?? 0,
 		}
+		const bitesStone = taught?.bitesStone && { ...taught.bitesStone, losses: start.losses ?? 0 }
 		const tally = (outcome) => {
+			if (bitesStone && outcome === 'lost') start.losses = ++bitesStone.losses
 			if (terms && outcome === 'lost') terms.losses = start.losses = terms.losses + 1
 			// Written down before the replay, so closing the page during it can't lose the win.
 			if (outcome === 'won')
@@ -3354,6 +3356,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			snappers: alone(encounter.snappers),
 			zones: taught.arrivals,
 			ballHome: taught.ballHome,
+			bitesStone,
 		}
 		const opens = taught
 			? alone(encounter.jars).map((jar) => ({ ...jar, ...taught.first }))

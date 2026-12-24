@@ -3,7 +3,7 @@ import { clamp } from './motion.js'
 export const snapperRadius = 0.69,
 	snapperHeight = 1.85,
 	toothRadius = 0.4
-const windup = 0.43,
+const usual = 0.43, // seconds he draws back
 	rush = 0.35,
 	slide = 0.55
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -11,8 +11,10 @@ const ahead = (p, yaw, d) => ({ x: p.x + Math.sin(yaw) * d, z: p.z + Math.cos(ya
 
 // The figure, thrown balls and bite all use the same height and jaw extension.
 export function snapperPose(s, t) {
+	if (s.stuck) return dizzyPose(s, t)
 	const age = s.attackAt === null ? -1 : (s.downAt ?? t) - s.attackAt
-	const skid = Math.max(0, age - windup - rush)
+	const windup = s.windup ?? usual
+	const skid = s.windup ? 0 : Math.max(0, age - windup - rush)
 	const launch = clamp((age - windup) / 0.14)
 	const coil = clamp(age / windup) * (1 - launch)
 	const chomp = launch * (1 - clamp(skid / 0.06))
@@ -20,7 +22,27 @@ export function snapperPose(s, t) {
 	const hop = Math.abs(Math.sin(stride)) * (1 - coil) * (1 - chomp)
 	const center = 0.96 + 0.24 * hop - 0.24 * coil + 0.12 * chomp
 	const deathAge = s.downAt === null ? null : t - s.downAt
-	return { stride, center, coil, chomp, skid, hurt: s.hurt, deathAge }
+	const lane = s.lane && { length: s.lane, dark: clamp(age / 0.25) }
+	return { stride, center, coil, chomp, skid, hurt: s.hurt, deathAge, lane }
+}
+
+// He has bitten the wall. His jaws stay shut on it a moment, then he drops back without his front teeth
+// and sits. `leavesAt` is when he tumbles away, once you have seen him.
+function dizzyPose(s, t) {
+	const dizzy = t - s.downAt
+	const chomp = 1 - clamp((dizzy - 0.32) / 0.12)
+	const stride = Math.round(s.stride / Math.PI) * Math.PI
+	const deathAge = s.leavesAt == null ? null : Math.max(0, t - s.leavesAt)
+	return {
+		stride,
+		center: 0.96 + 0.12 * chomp,
+		coil: 0,
+		chomp,
+		skid: 0,
+		hurt: false,
+		deathAge,
+		dizzy,
+	}
 }
 
 export function teeth(s, pose) {
@@ -67,7 +89,9 @@ export function createSnappers(
 	jars,
 	// `struck`, when given, answers for a bite on stone, and he lives. Without it a wall is his end.
 	// `calm` says he may not bite just now, and `goal` where he should be going meanwhile.
-	{ emit, touches, miss, defeat, supported, navigation, struck, calm, goal },
+	// `lesson`, in a first meeting: he charges on until he meets stone, and stays there, beaten, until
+	// `watched` says you have him before you (`bitesStone` in tune.js).
+	{ emit, touches, miss, defeat, supported, navigation, struck, calm, goal, lesson, watched },
 ) {
 	const snappers = []
 	function add({ x, z }) {
@@ -80,6 +104,7 @@ export function createSnappers(
 			attackAt: null,
 			hurt: false,
 			downAt: null,
+			...(lesson && { windup: lesson.losses ? lesson.again : lesson.windup, seen: 0 }),
 		}
 		snappers.push(s)
 		return s
@@ -117,8 +142,20 @@ export function createSnappers(
 		}
 	}
 
+	// How far he will go before he meets stone, for the shadow that runs ahead of him.
+	function trace(s) {
+		const far = 18
+		s.lane = far * (sweepObstacles(s, ahead(s, s.yaw, far), toothRadius, obstacles) ?? 1)
+	}
+
 	function step(t, dt) {
 		for (const s of snappers) {
+			if (s.stuck && s.leavesAt === null) {
+				if (watched(s)) s.seen += dt
+				if (s.seen >= lesson.seen || t - s.downAt >= lesson.wait) {
+					s.leavesAt = defeat(s) ? Infinity : t
+				}
+			}
 			if (s.downAt !== null) continue
 			if (s.attackAt === null) {
 				const distance = gap(s, player)
@@ -138,18 +175,22 @@ export function createSnappers(
 					continue
 				}
 				s.attackAt = t
+				if (lesson?.losses || lesson?.asked) trace(s)
 				emit('ratchet', { x: s.x, z: s.z })
 				continue
 			}
-			const age = t - s.attackAt - windup
-			// Told to be calm while he is still drawing back, he lets the bite go.
-			if (age <= 0 && calm?.(s)) {
+			const age = t - s.attackAt - (s.windup ?? usual)
+			// Told to be calm while he is still drawing back, he lets the bite go. In the `lesson` he goes
+			// through with it: the step that takes him out of your view is the very one that beats him.
+			if (age <= 0 && !lesson && calm?.(s)) {
 				s.attackAt = null
 				s.readyAt = t + 0.4
 				continue
 			}
 			if (age <= 0) continue
-			const distance = travel(age) - travel(age - dt)
+			const distance = lesson
+				? (3.65 * (age - Math.max(0, age - dt))) / rush
+				: travel(age) - travel(age - dt)
 			const next = ahead(s, s.yaw, distance)
 			const from = teeth(s, snapperPose(s, t - dt))
 			const pose = snapperPose(s, t)
@@ -159,7 +200,7 @@ export function createSnappers(
 				sweepObstacles(s, next, snapperRadius, obstacles) ?? Infinity,
 				sweepObstacles(from, to, toothRadius, obstacles) ?? Infinity,
 			)
-			const bite = age - dt < rush ? touches(from, to, toothRadius) : null
+			const bite = lesson || age - dt < rush ? touches(from, to, toothRadius) : null
 			if (bite !== null && bite < wall) {
 				Object.assign(s, ahead(s, s.yaw, distance * bite))
 				return { ...teeth(s, pose), shooter: { x: s.x, y: pose.center, z: s.z } }
@@ -174,11 +215,13 @@ export function createSnappers(
 			}
 			if (wall <= 1) {
 				s.downAt = t
-				if (age - dt < rush) emit('clack', { x: s.x, z: s.z })
+				if (lesson || age - dt < rush) emit('clack', { x: s.x, z: s.z })
 				emit('pop', teeth(s, pose))
-				defeat(s)
+				if (lesson) Object.assign(s, { stuck: true, leavesAt: null })
+				else defeat(s)
 				continue
 			}
+			if (lesson) continue
 			if (age >= rush && age - dt < rush) {
 				emit('clack', { x: s.x, z: s.z })
 				miss()

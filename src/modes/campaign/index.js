@@ -989,7 +989,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				if (drawn) {
 					const want = Math.atan2(body.player.x - drawn.x, body.player.z - drawn.z)
 					const off = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw))
-					yaw += Math.sign(off) * Math.min(Math.abs(off), 1.5 * dt)
+					yaw += Math.sign(off) * Math.min(Math.abs(off), (drawn.speed ?? 1.5) * dt)
 					if (drawn.tilt) {
 						const far = Math.hypot(drawn.x - body.player.x, drawn.z - body.player.z)
 						const rise = Math.atan2(drawn.y - body.player.y - T.eye, far) - pitch

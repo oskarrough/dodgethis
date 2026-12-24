@@ -485,6 +485,7 @@ export function createLevelView(
 			}),
 		)
 	}
+	const turnTo = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 	// Where each ball was a frame ago, to tell where it is going.
 	const tracked = new Map()
 	function drawBench(slice) {
@@ -999,7 +1000,9 @@ export function createLevelView(
 			if (!s) continue
 			figure.root.position.set(s.x, 0, s.z)
 			figure.root.rotation.y = s.yaw
-			figure.draw(recoil(snapperPose(s, slice.t), s, slice.t), slice.t)
+			const pose = recoil(snapperPose(s, slice.t), s, slice.t)
+			if (s.stuck) pose.turn = turnTo(Math.atan2(slice.p[0] - s.x, slice.p[2] - s.z) - s.yaw)
+			figure.draw(pose, slice.t)
 		}
 
 		// A backward seek can cross several waves, not just the next arrival.
