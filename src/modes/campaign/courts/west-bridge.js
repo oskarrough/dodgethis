@@ -8,29 +8,20 @@ const south = 78.23
 const bank = -10.75 // the middle of the court's west wall
 const far = -19.25
 
-export function rail({ block }, [x0, z0], [x1, z1]) {
+export function rail({ block }, [x0, z0], [x1, z1], y = deck) {
 	const alongX = z0 === z1
 	const x = (x0 + x1) / 2
 	const z = (z0 + z1) / 2
 	const long = alongX ? x1 - x0 : z1 - z0
 	const bar = (clay, thick, low, high, bevel) =>
-		block(clay, x, z, alongX ? long : thick, alongX ? thick : long, deck + low, deck + high, bevel)
+		block(clay, x, z, alongX ? long : thick, alongX ? thick : long, y + low, y + high, bevel)
 	bar('biscuit', 0.28, -0.1, 0.64, 0.05)
 	bar('sand', 0.12, 1.2, 1.32, 0.03)
 	bar('oxide', 0.24, 2.06, 2.26, 0.05)
 	const bays = Math.max(1, Math.round(long / 2))
 	for (let i = 0; i <= bays; i++) {
 		const t = 0.1 + ((long - 0.2) * i) / bays
-		block(
-			'biscuit',
-			alongX ? x0 + t : x,
-			alongX ? z : z0 + t,
-			0.2,
-			0.2,
-			deck + 0.5,
-			deck + 2.1,
-			0.04,
-		)
+		block('biscuit', alongX ? x0 + t : x, alongX ? z : z0 + t, 0.2, 0.2, y + 0.5, y + 2.1, 0.04)
 	}
 }
 

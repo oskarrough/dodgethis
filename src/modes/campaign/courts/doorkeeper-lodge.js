@@ -1,4 +1,5 @@
 import { plateHalf } from '../devices.js'
+import { flightRail } from './route-rails.js'
 import { rail } from './west-bridge.js'
 
 // The doorkeeper's lodge, at the end of the west bridge where the road turns down to the Snapper.
@@ -19,7 +20,7 @@ const gate = { x: -61.7, half: 0.9, height: 2.2 }
 const slab = { x: -57.3, y, z: 77.45 }
 const sill = y + 0.42 // the little ones' floor
 const nook = { half: 0.38, tall: 0.72 }
-const flight = { tread: 11.3 / 12, fall: 2.7 / 12 } // the stairs, as archipelago.js builds them
+const flight = { foot: [-1.8, 63], steps: 12 } // the stairs, as archipelago.js builds them
 const beds = [75.15, middle, 77.85]
 
 export const lodgeSpots = {
@@ -65,19 +66,17 @@ export function buildDoorkeeperLodge({ block, dome }) {
 		dome('biscuit', gate.x, middle + s * 1.95, top + 0.14, 0.34)
 	}
 	const { lamp } = lodgeSpots
-	// Past the stairs' head it closes the landing's corner, and goes down the first steps on either side,
-	// where a hop off the landing would clear their cheeks.
+	// Past the stairs' head it closes the landing's corner, and goes down the steps on either side
+	// as far as the Snapper's court.
 	const corner = 2 * lodgeSpots.stairs.x - lamp.x
 	rail({ block }, [corner - 0.1, lamp.z], [-50.7, lamp.z])
-	const { tread, fall } = flight
-	for (const px of [lamp.x, corner])
-		for (let i = 0; i < 4; i++) {
-			const pz = middle - half - tread * (i + 0.5)
-			const step = y - fall * (i + 1)
-			block('sand', px, pz, 0.12, tread + 0.08, step + 1.2, step + 1.44, 0.03)
-			block('oxide', px, pz, 0.24, tread + 0.08, step + 2.06, step + 2.36, 0.05)
-			if (i % 2) block('biscuit', px, pz - tread / 2 + 0.1, 0.2, 0.2, step, step + 2.1, 0.04)
-		}
+	const [low, last] = flight.foot
+	for (const px of [lamp.x, corner]) {
+		flightRail({ block }, px, [y, middle - half], flight.foot, flight.steps)
+		// The court's wall ends beside the lowest step. A tall post keeps anyone up there off the bars.
+		block('biscuit', px, last + 0.2, 0.34, 0.34, low, low + 5.4, 0.05)
+		block('celadon', px, last + 0.2, 0.46, 0.46, low + 5.4, low + 5.5, 0.03)
+	}
 	block('biscuit', lamp.x, lamp.z, 0.3, 0.3, y, lamp.y - 0.3, 0.05)
 	block('celadon', lamp.x, lamp.z, 0.42, 0.42, lamp.y - 0.36, lamp.y - 0.26, 0.03)
 	block('oxide', gate.x, middle, 0.6, half * 2 + 0.5, y + gate.height, top, 0.06)

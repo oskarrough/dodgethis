@@ -37,6 +37,7 @@ import { buildArchRoute } from './arch-route.js'
 import { buildBellGable } from './bell-gable.js'
 import { buildWorkshop } from './workshop.js'
 import { buildWheelTerrace } from './wheel-door.js'
+import { buildGableRails, buildYardRails } from './route-rails.js'
 import { buildRaceRails, buildWestRails } from './west-bridge.js'
 import { buildEspiraTower, espiraGap } from './espira-tower.js'
 import { buildRegions, regionGaps, regionNames, sunLouvres } from './regions.js'
@@ -904,6 +905,7 @@ export function buildArchipelago() {
 					clay: 'sand',
 					kerb: 'oxide',
 				})
+				buildYardRails(mirrorWorld(local, collision, { x: 0, y: 0, z: 0 }))
 			},
 		},
 		{
@@ -956,6 +958,7 @@ export function buildArchipelago() {
 					open: ['east', 'north', 'west', 'south'],
 				})
 				buildBellGable(local, collision)
+				buildGableRails(mirrorWorld(local, collision, { x: 0, y: 0, z: 0 }))
 				addBridge(local, collision, {
 					from: [-53, 0.9, 74.3],
 					to: [-53, -1.8, 63],
