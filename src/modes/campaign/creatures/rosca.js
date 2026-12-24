@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { noise, onBus } from '../../../core/audio.js'
 import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
 import { playSound } from '../sound-uses.js'
@@ -192,10 +193,29 @@ export function roscaFigure(scene, archipelago, signal) {
 		'driftwood',
 		root,
 	)
-	for (const side of [-1, 1]) {
-		part(new THREE.BoxGeometry(0.1, 0.05, 0.17), 'ink', root, side * 0.1, 0.025, 0.2)
-		part(new THREE.BoxGeometry(0.108, 0.02, 0.035), 'ammoShaft', root, side * 0.1, 0.046, 0.21)
+	const merge = (parts) => {
+		const whole = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))
+		for (const g of parts) g.dispose()
+		return whole
 	}
+	part(
+		merge(
+			[-1, 1].map((side) =>
+				new THREE.BoxGeometry(0.1, 0.05, 0.17).translate(side * 0.1, 0.025, 0.2),
+			),
+		),
+		'ink',
+		root,
+	)
+	part(
+		merge(
+			[-1, 1].map((side) =>
+				new THREE.BoxGeometry(0.108, 0.02, 0.035).translate(side * 0.1, 0.046, 0.21),
+			),
+		),
+		'ammoShaft',
+		root,
+	)
 	const shadow = part(new THREE.CircleGeometry(0.34, 16), 'courtShade', root, 0, 0.022, 0, true)
 	shadow.rotation.x = -Math.PI / 2
 
@@ -279,19 +299,16 @@ export function roscaFigure(scene, archipelago, signal) {
 	const head = new THREE.Group()
 	head.scale.setScalar(BIG)
 	root.add(head)
-	part(new THREE.CylinderGeometry(0.15, 0.15, 0.022, 12), 'ammoShaft', head, 0, 0.004, 0)
+	const ratchetParts = [new THREE.CylinderGeometry(0.15, 0.15, 0.022, 12).translate(0, 0.004, 0)]
 	for (let i = 0; i < 12; i++) {
 		const a = (i / 12) * Math.PI * 2
-		const tooth = part(
-			new THREE.BoxGeometry(0.022, 0.022, 0.03),
-			'ammoShaft',
-			head,
-			Math.sin(a) * 0.158,
-			0.004,
-			Math.cos(a) * 0.158,
+		ratchetParts.push(
+			new THREE.BoxGeometry(0.022, 0.022, 0.03)
+				.rotateY(a + 0.5)
+				.translate(Math.sin(a) * 0.158, 0.004, Math.cos(a) * 0.158),
 		)
-		tooth.rotation.y = a + 0.5
 	}
+	part(merge(ratchetParts), 'ammoShaft', head)
 	glazed(
 		thrown([
 			[0, 0.015],

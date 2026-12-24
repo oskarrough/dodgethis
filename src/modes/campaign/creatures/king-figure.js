@@ -50,13 +50,30 @@ export function kingFigure(jewel) {
 
 	// A lump is a green ball under a darker cap, with a ringed spot on each flank.
 	const spots = (r, parent, list) => {
+		const inks = []
+		const straws = []
+		const rot = new THREE.Euler(0, 0, 0, 'YXZ')
+		const mat = new THREE.Matrix4()
 		for (const [a, b, size] of list) {
-			const spot = group(parent)
-			spot.rotation.order = 'YXZ'
-			spot.rotation.set(-b, a, 0)
-			part(disc(size, 0.05), 'ink', spot, 0, 0, r - 0.012, true)
-			part(disc(size * 0.76, 0.02), 'pufferStraw', spot, 0, 0, r + 0.022, true)
+			rot.set(-b, a, 0)
+			mat.makeRotationFromEuler(rot)
+			inks.push(
+				disc(size, 0.05)
+					.translate(0, 0, r - 0.012)
+					.applyMatrix4(mat),
+			)
+			straws.push(
+				disc(size * 0.76, 0.02)
+					.translate(0, 0, r + 0.022)
+					.applyMatrix4(mat),
+			)
 		}
+		const inkGeo = mergeGeometries(inks)
+		const strawGeo = mergeGeometries(straws)
+		for (const g of inks) g.dispose()
+		for (const g of straws) g.dispose()
+		part(inkGeo, 'ink', parent, 0, 0, 0, true)
+		part(strawGeo, 'pufferStraw', parent, 0, 0, 0, true)
 	}
 	const cap = (r) => sphere(r * 1.025, 0, Math.PI * 2, 0, Math.PI * 0.36)
 	const lumps = LUMPS.map(([z, y, r], i) => {
@@ -130,13 +147,13 @@ export function kingFigure(jewel) {
 	// The crown. Its three tall points are what a child counts.
 	const seat = group(head, 0, 0.6, 0.02)
 	const crown = group(seat)
-	const band = new THREE.CylinderGeometry(0.33, 0.28, 0.17, 18, 1, true)
+	const band = new THREE.CylinderGeometry(0.33, 0.28, 0.17, 18, 1, true).translate(0, 0.07, 0)
 	const inner = new THREE.CylinderGeometry(0.3, 0.26, 0.17, 18, 1, true).scale(-1, 1, 1)
-	part(band, 'pufferAmber', crown, 0, 0.07, 0, true)
 	part(inner, 'ammoShaft', crown, 0, 0.07, 0, true)
 	part(new THREE.TorusGeometry(0.285, 0.03, 6, 20).rotateX(Math.PI / 2), 'ink', crown, 0, -0.01, 0)
-	const small = mergeGeometries(
-		[0, 1, 2].map((i) => {
+	const amberParts = [
+		band,
+		...[0, 1, 2].map((i) => {
 			const a = ((i * 2 + 1) / 6) * Math.PI * 2
 			return new THREE.ConeGeometry(0.09, 0.17, 4).translate(
 				Math.sin(a) * 0.3,
@@ -144,8 +161,10 @@ export function kingFigure(jewel) {
 				Math.cos(a) * 0.3,
 			)
 		}),
-	)
-	part(small, 'pufferAmber', crown, 0, 0, 0, true)
+	]
+	const crownAmber = mergeGeometries(amberParts.map((g) => (g.index ? g.toNonIndexed() : g)))
+	for (const g of amberParts) g.dispose()
+	part(crownAmber, 'pufferAmber', crown, 0, 0, 0, true)
 	const points = Array.from({ length: POINTS }, (_, i) => {
 		const a = (i / POINTS) * Math.PI * 2 + 0.5
 		const point = group(crown, Math.sin(a) * 0.3, 0.13, Math.cos(a) * 0.3)
@@ -157,17 +176,21 @@ export function kingFigure(jewel) {
 	jewel.position.y = 0.5
 	crown.add(jewel)
 
-	// The fringe hangs from both flanks, tooth by tooth.
+	// The fringe hangs from both flanks, tooth by tooth, drawn in one instanced call.
+	const toothGeo = own(new THREE.ConeGeometry(0.155, 1, 4).rotateX(Math.PI).translate(0, -0.5, 0))
+	const fringeMesh = own(
+		new THREE.InstancedMesh(toothGeo, material('ammoFletch', true), sides.length * TEETH),
+	)
+	fringeMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+	fringeMesh.frustumCulled = false
+	body.add(fringeMesh)
+	const fringeDummy = new THREE.Object3D()
 	const fringe = sides.flatMap((side) =>
 		Array.from({ length: TEETH }, (_, i) => {
 			const z = -1.12 + (i * 1.95) / (TEETH - 1)
-			const hinge = group(body, side * (0.36 + 0.06 * Math.sin(i * 1.9)), -0.22, z)
-			hinge.scale.x = side
+			const x = side * (0.36 + 0.06 * Math.sin(i * 1.9))
 			const length = 0.4 + 0.13 * (i % 2) + 0.06 * Math.sin(i * 4)
-			const tooth = new THREE.ConeGeometry(0.155, length, 4).rotateX(Math.PI)
-			tooth.scale(0.4, 1, 1).translate(0, -length / 2 + 0.05, 0)
-			part(tooth, 'ammoFletch', hinge, 0, 0, 0, true)
-			return { side, i, hinge }
+			return { side, i, x, z, length }
 		}),
 	)
 
@@ -240,13 +263,21 @@ export function kingFigure(jewel) {
 				point.rotation.set(snapped * 15, 0, snapped * 9)
 			})
 			jewel.visible = jewelled
-			for (const { side, i, hinge } of fringe) {
+			for (let idx = 0; idx < fringe.length; idx++) {
+				const { side, i, x, z, length } = fringe[idx]
 				const wave = Math.sin(t * 7 - i * 0.95)
 				const thrash = Math.sin(t * 21 + i * 2.4 + side)
-				hinge.rotation.z =
+				const rz =
 					side * (0.95 * splay + 0.42 * wave * splay * (1 - kick) + kick * (0.5 + 0.7 * thrash))
-				hinge.rotation.x = kick * 0.4 * Math.cos(t * 19 + i * 1.7)
+				const rx = kick * 0.4 * Math.cos(t * 19 + i * 1.7)
+				fringeDummy.position.set(x, -0.22, z)
+				fringeDummy.rotation.set(rx, 0, rz)
+				fringeDummy.scale.set(side * 0.4, length, 1)
+				fringeDummy.translateY(0.05)
+				fringeDummy.updateMatrix()
+				fringeMesh.setMatrixAt(idx, fringeDummy.matrix)
 			}
+			fringeMesh.instanceMatrix.needsUpdate = true
 		},
 		dispose: () => {
 			for (const thing of owned) thing.dispose()

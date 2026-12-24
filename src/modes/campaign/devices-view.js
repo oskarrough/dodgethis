@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { glows, makeStyleMaterial } from '../../core/stylepass.js'
 import { glowMaterial } from '../../core/marks.js'
 import { hex } from '../../core/style.js'
@@ -63,23 +64,27 @@ export function createDeviceView(parent, keep, shotMesh) {
 			new THREE.RingGeometry(plateHalf * 0.62, plateHalf * 0.78, 32).rotateX(-Math.PI / 2),
 		)
 		const postHeight = target.y - target.r * 0.6
-		const post = keep(
-			sandstone(target.post * 2, postHeight, target.post * 2).translate(0, postHeight / 2, 0),
-		)
 		const bell = keep(new THREE.SphereGeometry(target.r, 24, 16))
 		const band = keep(new THREE.TorusGeometry(target.r * 1.02, 0.03, 8, 32))
-		const flat = keep(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
+		const staticClay = []
+		const staticSand = []
+		const staticTeal = []
+		const staticSlots = []
+		const pushMerged = (parts, material) => {
+			if (!parts.length) return
+			const geo = keep(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))))
+			for (const g of parts) g.dispose()
+			group.add(new THREE.Mesh(geo, material))
+		}
 
 		// Both fittings rise from a cut stone foot. The upper work turns about the pin or the ball.
 		function stand(d, spec, height) {
+			const y0 = d.y ?? 0
 			const head = new THREE.Group()
-			head.position.set(d.x, (d.y ?? 0) + spec.y, d.z)
+			head.position.set(d.x, y0 + spec.y, d.z)
 			const width = spec.post * 2
-			const stem = new THREE.Mesh(keep(sandstone(width, height, width)), sand)
-			stem.position.y = height / 2 - spec.y
-			const foot = new THREE.Mesh(keep(sandstone(0.52, 0.14, 0.52)), clay)
-			foot.position.y = 0.07 - spec.y
-			head.add(stem, foot)
+			staticSand.push(sandstone(width, height, width).translate(d.x, y0 + height / 2, d.z))
+			staticClay.push(sandstone(0.52, 0.14, 0.52).translate(d.x, y0 + 0.07, d.z))
 			group.add(head)
 			return head
 		}
@@ -117,22 +122,29 @@ export function createDeviceView(parent, keep, shotMesh) {
 				lit.scale.setScalar(1.35 * size)
 				glows(lit, hex('ammo'))
 				bronze.add(head, girdle, lit)
-				const stand = new THREE.Mesh(post, clay)
-				stand.scale.y = stem / postHeight
-				root.add(stand, bronze)
+				staticClay.push(
+					sandstone(target.post * 2, postHeight, target.post * 2)
+						.translate(0, postHeight / 2, 0)
+						.scale(1, stem / postHeight, 1)
+						.translate(d.x, d.y ?? 0, d.z),
+				)
+				root.add(bronze)
 				group.add(root)
 				bells.push({ bronze, head, lit, cream, gold })
 			} else if (d.device === 'lever') {
 				const pivot = stand(d, lever, lever.y)
-				const pin = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.13, 0.13, 0.43, 12)), teal)
-				pin.rotation.x = Math.PI / 2
+				staticTeal.push(
+					new THREE.CylinderGeometry(0.13, 0.13, 0.43, 12)
+						.rotateX(Math.PI / 2)
+						.translate(d.x, (d.y ?? 0) + lever.y, d.z),
+				)
 				const arm = new THREE.Group()
 				const rod = new THREE.Mesh(keep(sandstone(0.11, lever.length, 0.11)), teal)
 				rod.position.y = lever.length / 2
 				const grip = new THREE.Mesh(keep(sandstone(0.23, 0.21, 0.45)), clay)
 				grip.position.y = lever.length
 				arm.add(rod, grip)
-				pivot.add(pin, arm)
+				pivot.add(arm)
 				levers.push({ arm, grip, clay, gold })
 			} else if (d.device === 'socket') {
 				const seat = stand(d, socket, socket.stem)
@@ -160,13 +172,19 @@ export function createDeviceView(parent, keep, shotMesh) {
 					continue
 				}
 				const shutter = new THREE.Mesh(keep(sandstone(d.halfX * 2, d.height, d.halfZ * 2)), teal)
-				const mouth = new THREE.Mesh(flat, slot)
-				mouth.scale.set(d.halfX * 2, 1, d.halfZ * 2)
-				mouth.position.set(d.x, (d.y ?? 0) + 0.012, d.z)
-				group.add(shutter, mouth)
+				staticSlots.push(
+					new THREE.PlaneGeometry(d.halfX * 2, d.halfZ * 2)
+						.rotateX(-Math.PI / 2)
+						.translate(d.x, (d.y ?? 0) + 0.012, d.z),
+				)
+				group.add(shutter)
 				doors.push({ shutter, d })
 			}
 		}
+		pushMerged(staticClay, clay)
+		pushMerged(staticSand, sand)
+		pushMerged(staticTeal, teal)
+		pushMerged(staticSlots, slot)
 		draw()
 	}
 
