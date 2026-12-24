@@ -5,6 +5,7 @@ import { easeOver } from '../creatures/motion.js'
 import { createWheel } from '../wheel.js'
 import { addWheel } from '../wheel-view.js'
 import { addTerrace, makeSegment } from './arch-route.js'
+import { crown, lodger, paintedClay, tall, throwPot } from './wheel-pot.js'
 
 // The Wheel's home: a terrace west of the last turn before the potter's workshop. A pot as tall as
 // a doorway goes round on it. Come near and it slows, and stops with its doorway to the path.
@@ -71,10 +72,14 @@ export function wheelDoor(scene, signal, memory) {
 	const raw = new THREE.Group()
 	const fired = new THREE.Group()
 	root.add(raw, fired)
+	// Only the drawing has a belly and a neck. The stone stays the plain ring it was.
+	const thrown = { ...pot, height: tall, bend: throwPot }
 	const turns = [
-		addWheel(raw, keep, { ...pot, coat: 'terracotta' }),
-		addWheel(fired, keep, { ...pot, coat: 'seaTeal' }),
+		// Lamplight on the inside of it, while there is somebody in.
+		addWheel(raw, keep, { ...thrown, coat: paintedClay('terracotta', 'cream', 'ink', 'ammo') }),
+		addWheel(fired, keep, { ...thrown, coat: paintedClay('seaTeal', 'cream', 'ink', 'seaTeal') }),
 	]
+	const jar = keep(lodger(root, pot))
 	// A lamp in the middle of it shines out of the doorway and the windows as they go by.
 	const lamp = new THREE.Mesh(
 		keep(new THREE.SphereGeometry(0.2, 20, 14)),
@@ -103,7 +108,9 @@ export function wheelDoor(scene, signal, memory) {
 			for (const turn of turns) turn(angle)
 			raw.visible = !won
 			fired.visible = won
-			lamp.position.y = 1.1 + 0.05 * Math.sin(angle * 2)
+			// The lamp floats over her head and goes up with her. Once you have won it hangs there alone.
+			const up = jar.draw(dt, player, !won)
+			lamp.position.y = (won ? 1.1 : crown + 0.4 + up) + 0.05 * Math.sin(angle * 2)
 		},
 		cross(p) {
 			if (Math.abs(p.y - y) < 0.45 && Math.hypot(p.x - pot.x, p.z - pot.z) < 1) return 'enter'

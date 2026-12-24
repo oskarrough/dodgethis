@@ -8,7 +8,7 @@ const rad = Math.PI / 180
 const arcAt = (bearing) => bearing * rad - Math.PI / 2
 
 // A curved stretch with rounded ends, exactly as wide as the posts that stand in for it.
-function curvedWall({ from, to, bottom, height }, ring, thick) {
+function curvedWall({ from, to, bottom, height }, ring, thick, cuts = { curveSegments: 40 }) {
 	const half = thick / 2
 	const shape = new THREE.Shape()
 	const a = arcAt(from),
@@ -20,7 +20,7 @@ function curvedWall({ from, to, bottom, height }, ring, thick) {
 	return new THREE.ExtrudeGeometry(shape, {
 		depth: height - bottom,
 		bevelEnabled: false,
-		curveSegments: 40,
+		...cuts,
 	})
 		.rotateX(-Math.PI / 2)
 		.translate(0, bottom, 0)
@@ -29,7 +29,7 @@ function curvedWall({ from, to, bottom, height }, ring, thick) {
 // The turning floor and the pot on it. A pale path runs out through each window, so you can see
 // how far it still has to travel before it points at somebody.
 export function addWheel(parent, keep, wheel) {
-	const { x, z, r, ring, thick, windows, coat } = wheel
+	const { x, z, r, ring, thick, windows, coat, bend } = wheel
 	const group = new THREE.Group()
 	group.name = 'wheel'
 	group.position.set(x, 0, z)
@@ -54,9 +54,13 @@ export function addWheel(parent, keep, wheel) {
 		)
 
 	const wash = coat ? null : keep(wallGlaze(clay.uniforms.uLightDir))
-	const body = coat ? keep(makeStyleMaterial(coat)) : pale // a coat of glaze, or bare clay
+	const body = coat ? keep(coat) : pale // its own paint, or bare clay
 	for (const wall of wheelWalls(wheel)) {
-		const geometry = keep(curvedWall(wall, ring, thick))
+		// A pot with an outline of its own (`bend`) needs rows to bend at.
+		const rows = { curveSegments: 14, steps: Math.ceil((wall.height - wall.bottom) / 0.12) }
+		const geometry = keep(
+			bend ? bend(curvedWall(wall, ring, thick, rows), wall, ring) : curvedWall(wall, ring, thick),
+		)
 		group.add(new THREE.Mesh(geometry, body))
 		if (!wash) continue
 		const glaze = new THREE.Mesh(geometry, wash)
