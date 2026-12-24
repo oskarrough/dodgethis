@@ -201,6 +201,11 @@ export function previewEncounter(draft, obstacles, onFloor, navigation) {
 	return frames
 }
 
+// On the wheel, someone with a Tinaja more than 30 degrees off the crosshair is looking elsewhere.
+// Then she leaps first, and that warning holds for `lasts` seconds.
+const WHEEL_GAZE = Math.cos((30 * Math.PI) / 180)
+const WHEEL_CALL = { lift: 4.2, time: 0.9, lasts: 3 }
+
 export function createSimulation(
 	encounter,
 	stonework,
@@ -1150,13 +1155,34 @@ export function createSimulation(
 			}
 		}
 		// Round the potter's wheel she waits for a window to show you to her, and they take turns.
+		// If you are looking elsewhere she leaps first, to land as the window comes round.
 		if (wheel) {
-			const mouth = { x: jar.x, y: jar.y + jar.mouth, z: jar.z }
+			const mouth = { x: jar.x, y: jar.base + jar.hover + jar.mouth, z: jar.z }
 			const eye = { x: player.x, y: player.y + T.eye, z: player.z }
-			if (
-				jars.some((other) => other.alive && other.windup > 0) ||
-				obstacles.some((o) => crossing(mouth, eye, o, 0) !== null)
-			) {
+			const sees = (at) => !obstacles.some((o) => crossing(mouth, at, o, 0) !== null)
+			const flat = Math.cos(player.pitch)
+			const facing =
+				(-Math.sin(player.yaw) * flat * (mouth.x - eye.x) +
+					Math.sin(player.pitch) * (mouth.y - eye.y) -
+					Math.cos(player.yaw) * flat * (mouth.z - eye.z)) /
+				distanceTo(mouth, eye)
+			const { lift, time, lasts } = WHEEL_CALL
+			const busy =
+				(jar.hop && sim.t >= jar.hop.at) || jars.some((other) => other.alive && other.windup > 0)
+			const told = facing >= WHEEL_GAZE || sim.t - jar.called < lasts
+			if (!busy && !told) {
+				wheel.set(sim.t + time)
+				const soon = sees({ ...eye, ...wheel.ahead(player, time, track) })
+				wheel.set(sim.t)
+				if (soon) {
+					jar.called = sim.t
+					jar.hop = { at: sim.t, from: jar.x, to: jar.x, lift, time }
+					jar.next = sim.t + time
+					fact('leap', { jar: jar.index, x: jar.x, z: jar.z })
+					return
+				}
+			}
+			if (busy || !told || !sees(eye)) {
 				jar.next = sim.t + 0.1
 				return
 			}
@@ -1965,6 +1991,7 @@ export function createSimulation(
 		'next',
 		'windup',
 		'released',
+		'called',
 		'yaw',
 		'zoneIndex',
 	]

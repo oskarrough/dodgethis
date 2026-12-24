@@ -422,6 +422,9 @@ export function createSounds() {
 				return onBus('world', () => playSound('tinaja.gulp', { spatial }))
 			}
 			if (kind === 'coil') return creatureCue('windup', listener, source)
+			// The knock of her foot comes from her side, for someone looking elsewhere.
+			if (kind === 'leap')
+				return onBus('world', () => creatureCue('arrive', listener, source ?? fact))
 			if (kind === 'pin') return sfx.thud(null, 8, 0.8)
 			if (kind === 'shatter' && fact.precision && source?.creature !== 'puffer') {
 				// A precision shot rings out above the clay.
