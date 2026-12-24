@@ -39,9 +39,63 @@ const HELP = `bun run play [options] <link> [step…]
   --time 90        whole-run limit in seconds, at most 110
   --size 1280x720  viewport, under 2000 px a side
   --settle 2       seconds to wait after the page loads
+Two or more shots also make one sheet, HHMMSS-sheet.jpg, at most 2000 px a side, each labelled with its name.
 Prints pictures, script errors and frame times. Exit 200: no slot free here; use --wsl or come back.`
 
 const root = join(import.meta.dir, '..')
+
+// One labelled grid of the run's shots, fitted under 2000 px a side with their proportions intact.
+function makeSheet(entries, out) {
+	const identify = (file) => {
+		const p = Bun.spawnSync(['magick', 'identify', '-format', '%w %h', file], { stderr: 'pipe' })
+		if (p.exitCode !== 0)
+			throw new Error(p.stderr.toString().trim().split('\n')[0] || `could not read ${file}`)
+		const [w, h] = p.stdout.toString().trim().split(/\s+/).map(Number)
+		if (!(w > 0 && h > 0)) throw new Error(`could not read ${file}`)
+		return [w, h]
+	}
+	const [firstW, firstH] = identify(entries[0].file)
+	const aspect = firstW / firstH
+	const gap = 4
+	const limit = 2000
+	let point = 14
+	let cols = Math.ceil(Math.sqrt(entries.length * aspect))
+	let cellW = 0
+	let cellH = 0
+	for (let attempt = 0; attempt < 4; attempt++) {
+		const rows = Math.ceil(entries.length / cols)
+		const label = Math.ceil(point * 2) + 2
+		// montage puts +gap+gap around every tile, so each column and row carries two gaps.
+		const across = Math.floor((limit - 2 * gap * cols) / cols)
+		const down = Math.floor((limit - 2 * gap * rows) / rows) - label
+		cellW = Math.max(1, Math.min(across, Math.floor(Math.max(1, down) * aspect)))
+		cellH = Math.max(1, Math.floor(cellW / aspect))
+		const args = [
+			'montage',
+			'-background',
+			'#1a1a1a',
+			'-fill',
+			'white',
+			'-pointsize',
+			String(point),
+			'-tile',
+			`${cols}x`,
+			'-geometry',
+			`${cellW}x${cellH}+${gap}+${gap}`,
+		]
+		for (const { name, file } of entries) args.push('-label', name.replace(/[%@\\]/g, '_'), file)
+		const made = Bun.spawnSync(['magick', ...args, out], { stderr: 'pipe' })
+		if (made.exitCode !== 0)
+			throw new Error(made.stderr.toString().trim().split('\n')[0] || 'magick montage failed')
+		const [w, h] = identify(out)
+		if (Math.max(w, h) <= limit) return
+		// Labels can widen a tile; shrink the whole grid to fit and try again.
+		const scale = limit / Math.max(w, h)
+		cols = Math.max(1, Math.round(cols * Math.sqrt(scale)))
+		point = Math.max(6, Math.floor(point * scale))
+	}
+	throw new Error('the sheet came out over 2000 px')
+}
 
 function warnIfPlayIsBehind() {
 	const jj = Bun.which('jj')
@@ -215,6 +269,7 @@ try {
 const shots = join(root, 'runs/screenshots/play')
 await mkdir(shots, { recursive: true })
 const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '')
+const taken = []
 for (const { name, data } of report.shots) {
 	const safe = name.replace(/[^\w-]/g, '-')
 	const stamped = `${stamp}-${safe}.jpg`
@@ -231,7 +286,19 @@ for (const { name, data } of report.shots) {
 		if (error.code !== 'ENOENT') throw error
 	}
 	if (!blocked) await symlink(stamped, alias)
+	taken.push({ name, file })
 	console.log(file)
+}
+if (taken.length >= 2) {
+	let sheet = join(shots, `${stamp}-sheet.jpg`)
+	for (let n = 2; existsSync(sheet); n++) sheet = join(shots, `${stamp}-sheet-${n}.jpg`)
+	try {
+		makeSheet(taken, sheet)
+		console.log(sheet)
+	} catch (error) {
+		await unlink(sheet).catch(() => {})
+		console.error(`play: no contact sheet: ${error.message.split('\n')[0]}`)
+	}
 }
 for (const [js, result] of report.evals)
 	console.log(`${js.split('\n')[0].slice(0, 60)} → ${JSON.stringify(result)}`)
