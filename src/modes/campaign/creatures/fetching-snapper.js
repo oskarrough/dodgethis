@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { snapperHeight } from './snapper.js'
 import { floorOf, F, snapperFetch } from './snapper-fetch.js'
 import { yourBall } from './your-throw.js'
+import { clamp } from './motion.js'
 import T from '../tune.js'
 
 // The Snapper of Level 4, once you have beaten him, at home in his ring. Throw your ball on his floor and
@@ -9,11 +10,16 @@ import T from '../tune.js'
 // you, and the ball stays yours in the simulation all the while: a call brings it home from between his teeth
 // as it would from anywhere else.
 //
+// He never gets his five front teeth back, and until Level 5 is won too he sits by the stairs that lead up to
+// it, looking from you to them. Challenge him and he puts his teeth in.
+//
 // Hook: `const fetching = fetchingSnapper(starts, cleared, cue)`, then `fetching(dt, sim, call, challenged)`
 // each frame once the walk has posed its creatures, with `call` the seconds until a call is answered, or
 // null. A `dt` of 0 holds him.
 
 const LEVEL = 4
+const ONWARD = 5
+const GLANCE = { every: 3.2, long: 1.7 } // seconds from one look at the stairs to the next
 // His court and the arm of it that runs south, from the middle of the level.
 export const rooms = [
 	{ west: -14, east: 3, north: -5.5, south: 1 },
@@ -33,13 +39,63 @@ export function fetchingSnapper(starts, cleared, cue) {
 			south: r.south + island.offset.z,
 		})),
 	)
-	const him = snapperFetch(4, { x: at.x, z: at.z, yaw: rest }, floor)
+	const ring = { x: at.x, z: at.z, yaw: rest }
+	const home = { ...ring }
+	const him = snapperFetch(4, home, floor)
+	const onward = starts.find((s) => s.island.level === ONWARD)?.island.name // not in Studio
+	const way = T.post.wayOn[LEVEL]
+	const spot = { x: way.at.x + island.offset.x, z: way.at.z + island.offset.z, yaw: rest }
+	const door = { x: way.look.x + island.offset.x, z: way.look.z + island.offset.z }
 	const { me } = him
 	const teeth = new THREE.Vector3()
 	const was = new THREE.Vector3()
 	let held = 0 // seconds the ball has been in his mouth
 	let out = false
 	let clock = 0
+	let gums = false
+	let moved = false // by the stairs, not in his ring
+
+	// To the foot of the stairs, or back to his ring.
+	function live(place) {
+		Object.assign(home, place)
+		Object.assign(at, { x: place.x, z: place.z })
+		start.rest = place.yaw
+		moved = place === spot
+		figure.root.position.x = at.x
+		figure.root.position.z = at.z
+		him.reset()
+		start.bow(0)
+	}
+	// He sits and sways, then hops up and looks through the door, and at you again.
+	function sit(dt, p) {
+		clock += dt
+		const beat = clock % GLANCE.every
+		const shows = beat < GLANCE.long
+		const to = shows ? door : p
+		start.rest = Math.atan2(to.x - at.x, to.z - at.z)
+		const up = shows ? clamp(beat / 0.25) * clamp((GLANCE.long - beat) / 0.25) : 0
+		const hop = up * Math.abs(Math.sin((beat / 0.5) * Math.PI))
+		const sway = (1 - up) * Math.sin(4 * clock)
+		figure.root.position.y = ground + 0.3 * hop
+		figure.draw(
+			{
+				...him.pose(),
+				center: 0.96,
+				whip: {
+					x: 0.5 * sway,
+					z: 1,
+					bend: 0.5 * (1 - up),
+					late: 0.12 * sway,
+					askew: 0.3 * sway,
+					wince: 0,
+					daze: 1 - 0.6 * up,
+					gape: 0.5,
+					turn: 0.12 * sway,
+				},
+			},
+			clock,
+		)
+	}
 
 	const stand = (sim) => {
 		figure.root.position.set(me.x, ground + me.hop, me.z)
@@ -112,6 +168,13 @@ export function fetchingSnapper(starts, cleared, cue) {
 
 	const frame = (dt, sim, call, challenged) => {
 		if (!cleared.has(island.name)) return
+		const bare = challenged !== start
+		if (bare !== gums) {
+			figure.gums((gums = bare))
+			if (him.mode === 'rest') start.bow(0)
+		}
+		const aside = !!onward && !cleared.has(onward)
+		if (aside !== moved && him.mode === 'rest' && !challenged) live(aside ? spot : ring)
 		if (challenged) him.recall()
 		const p = sim.player
 		const ball = yourBall(sim.balls)
@@ -131,7 +194,10 @@ export function fetchingSnapper(starts, cleared, cue) {
 			for (const kind of him.cues.splice(0)) cue(kind, { x: me.x, y: ground, z: me.z })
 		}
 		if (him.mode === 'rest') {
-			if (!out) return
+			if (!out) {
+				if (aside && !challenged) sit(dt, p)
+				return
+			}
 			out = false
 			held = 0
 			figure.root.position.x = at.x

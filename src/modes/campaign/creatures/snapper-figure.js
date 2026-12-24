@@ -439,8 +439,13 @@ export function snapperFigure(index = 0) {
 		}
 	}
 	const phase = index * 2.39
+	let gummy = false
 	return {
 		root,
+		// His front teeth are gone for good.
+		gums(on) {
+			gummy = on
+		},
 		// The world place between his front teeth, as last drawn.
 		bite(at) {
 			fruit.updateWorldMatrix(true, false)
@@ -475,9 +480,9 @@ export function snapperFigure(index = 0) {
 			if (!runner.visible) return
 			// The first body blow plucks one leaf and bruises the skin beneath it.
 			leaves[1].visible = !hurt
-			bare.visible = dizzy > 0.3
+			bare.visible = gummy || dizzy > 0.3
 			whole.visible = !hurt && !bare.visible
-			gapped.visible = hurt
+			gapped.visible = hurt && !gummy
 			face.uniforms.hurt.value = hurt
 			// A plucked fruit folds, rebounds once and tumbles out of the court.
 			const u = age / 0.64,

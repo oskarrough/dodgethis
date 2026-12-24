@@ -19,8 +19,9 @@ import { bump, clamp, ease, easeOver, wrap } from './motion.js'
 // swallows it, sits down hard, and the door goes down and stays. He gives the ball back, and holds
 // the door for you ever after, beaming. He will never know.
 //
-// With all three little ones awake there is nothing more to do in their room. He hops and calls you from
-// the door, they look from you to him, and once you are out he points you to the stairs.
+// With all three little ones awake there is nothing more to do in their room. They look past you at the
+// door, jump down and hop out by you on either side, and the biggest waits in the doorway until you come.
+// He calls you from out there, and they all wait at the head of the stairs and show you down.
 // A lamp in the bells' gold burns at the head of them from then on, and none of the three sleeps again.
 //
 // Hook: `const keeper = doorkeeper(scene, lodgeSpots, signal, { solved, onSolved, woken, onWoken })`; push
@@ -35,6 +36,11 @@ const FAR = 36 // metres: he hops and waves at whoever comes along the bridge
 const HAIL = 2.6 // seconds from one wave to the next
 const CALLS = 4 // times he calls you out of the room aloud; after that he only waves
 const CALL = 14 // metres his knocking carries at half strength; all else fades from 4
+// Seconds from the last bell until each little one jumps down, the biggest last.
+const AWAY = [1.3, 2.6, 1.9]
+const PACE = 3.3 // m/s, and a hop for every STRIDE metres
+const STRIDE = 0.72
+const COME = 1.7 // metres from the door at which the one waiting there goes on
 const NEAR = 15 // metres: he only performs for company
 const TRY = { rest: 1.7, heave: 0.75, strain: 1.15, crushed: 2.9 } // seconds of each act
 const DIP = 0.13 // how far down the door goes for him, of the whole way
@@ -311,10 +317,12 @@ export function doorkeeper(
 	const little = spots.little.map((spot, i) => {
 		const one = buildPot(owned)
 		one.root.scale.setScalar([0.56, 0.66, 0.5][i])
-		one.root.position.set(spot.x, spot.y, spot.z)
+		const { x, y, z } = woken ? spots.queue[i] : spot
+		one.root.position.set(x, y, z)
 		one.root.rotation.y = Math.PI / 2
 		scene.add(one.root)
-		return { ...one, up: woken, age: 9, i }
+		// `way` is his road out of the room and `gone` how far along it he is, in metres.
+		return { ...one, up: woken, age: 9, i, way: null, gone: 0, out: woken }
 	})
 	const lamp = stairLamp(owned)
 	lamp.root.position.set(spots.lamp.x, spots.lamp.y, spots.lamp.z)
@@ -524,6 +532,76 @@ export function doorkeeper(
 		}
 	}
 
+	// His road out, by the wall that you are not at.
+	function wayOut({ i }, player) {
+		const { down, walls, turn, door, side } = spots.exit
+		const from = spots.little[i]
+		const middle = (walls[0] + walls[1]) / 2
+		const s = i === 1 ? (player.z > middle ? 0 : 1) : i / 2
+		const z = gate.z + (s ? side : -side)
+		return [
+			from,
+			{ x: down, z: from.z },
+			{ x: turn, z: walls[s] },
+			...door.map((x) => ({ x, z })),
+			spots.queue[i],
+		]
+	}
+	const HALT = 3 // the point of that road where the biggest waits for you
+	function hopOut(one, dt, player) {
+		const { way, i } = one
+		const legs = way.slice(1).map((p, n) => Math.hypot(p.x - way[n].x, p.z - way[n].z))
+		const halt = legs.slice(0, HALT).reduce((a, b) => a + b)
+		const near = Math.hypot(player.x - gate.x, player.z - gate.z) < COME
+		const waits =
+			i === 1 && one.gone >= halt && one.gone < halt + 0.1 && !near && spots.within(player)
+		if (!waits) one.gone += PACE * dt
+		let left = one.gone
+		let n = 0
+		while (n < legs.length && left > legs[n]) left -= legs[n++]
+		if (n === legs.length) {
+			one.out = true
+			one.age = 9
+			return
+		}
+		const [a, b] = [way[n], way[n + 1]]
+		const k = left / legs[n]
+		let x = a.x + (b.x - a.x) * k
+		let z = a.z + (b.z - a.z) * k
+		// Round you, if you are in his road.
+		const dx = x - player.x
+		const dz = z - player.z
+		const off = Math.hypot(dx, dz)
+		if (off < 0.6 && !waits) z = player.z + (dz < 0 ? -1 : 1) * Math.sqrt(0.36 - dx * dx)
+		const { floor } = spots.exit
+		const fall = n ? 0 : (spots.little[i].y - floor) * (1 - k * k) + 0.25 * bump(k)
+		const hop = waits
+			? 0.22 * Math.abs(Math.sin(age * 7))
+			: n
+				? 0.24 * Math.abs(Math.sin((Math.PI * one.gone) / STRIDE))
+				: 0
+		one.root.position.set(x, floor + fall + hop, z)
+		const want = waits ? Math.atan2(player.x - x, player.z - z) : Math.atan2(b.x - a.x, b.z - a.z)
+		one.root.rotation.y += wrap(want - one.root.rotation.y) * (1 - Math.exp(-dt * 12))
+		wear(one, moods.hailing, 1 - Math.exp(-dt * 11), { y: waits ? 0.8 : 0 })
+		const beat = Math.sin(age * 16)
+		for (const { side, hinge } of one.arms) hinge.rotation.z += side * 0.4 * beat
+	}
+	// At the head of the stairs: at you, then down the way on, and they hop at it.
+	function queue(one, k, player) {
+		const spot = spots.queue[one.i]
+		const beat = (age + 0.12 * one.i) % HAIL
+		const above = player.y > spot.y - 0.3
+		const shows = above && beat < 1.5
+		const aim = shows ? spots.stairs : player
+		const want = Math.atan2(aim.x - spot.x, aim.z - spot.z)
+		one.root.rotation.y += wrap(want - one.root.rotation.y) * k
+		wear(one, shows ? moods.hailing : moods.beaming, k, { y: above ? 0.5 : -0.6 })
+		if (shows) one.body.rotation.x += 0.3
+		const hop = shows ? 0.2 * Math.abs(Math.sin((beat / 0.5) * Math.PI)) : 0
+		one.root.position.set(spot.x, spot.y + hop, spot.z)
+	}
+
 	function draw(dt, sim) {
 		const { player } = sim
 		const k = 1 - Math.exp(-dt * (swallowed ? 26 : 11))
@@ -637,10 +715,22 @@ export function doorkeeper(
 				}
 			}
 			one.age += dt
+			if (one.out) {
+				queue(one, k, player)
+				continue
+			}
+			if (!one.way && up && family > AWAY[one.i]) {
+				one.way = wayOut(one, player)
+				sound(HOP, 0.35, 1.6 + 0.15 * one.i, CALL)
+			}
+			if (one.way) {
+				hopOut(one, dt, player)
+				continue
+			}
 			const asleep = { ...moods.crushed, open: 0.05, mouth: 0.2, brow: 0, bend: 0 }
 			const since = one.age - 0.3
-			// Now at you, now past you to their father in the doorway, all together.
-			const toFather = family > 1.2 && (family - 1.2) % HAIL < 1.5
+			// Then past you, all together, at the door.
+			const toFather = family > 0.8
 			const spot = spots.little[one.i]
 			const aim = toFather ? at : player
 			const turn = up

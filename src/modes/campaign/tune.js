@@ -289,6 +289,9 @@ export default {
 		wayOn: {
 			// Walk at the Puffer from here and you cross the middle of the west bridge.
 			2: { from: { x: -7, z: 5.6 }, at: { x: -13, z: 8.1 } },
+			// The stairs up to Level 5 straight ahead. Its Puffers only come into view on the way up, so you
+			// look at the doorway instead. The Snapper sits beside it until Level 5 is won too.
+			4: { from: { x: -10, z: 2.6 }, at: { x: -6.6, z: -4.2 }, look: { x: -10, y: 2.4, z: -6 } },
 		},
 		// Until Level 8 is first won in the World, the jar you challenge hands you over: she leads you to
 		// `at`, right in front of Gabán, and leaps aside from there to her own post. He fights alone, his

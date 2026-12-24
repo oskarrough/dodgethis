@@ -3424,7 +3424,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 						const p = won ?? retreat
 						const spot = new THREE.Vector3().copy(p).add(island.offset)
 						if (won) {
-							const onward = !start.king && { 1: 2, 2: 3 }[island.level]
+							const onward = !start.king && { 1: 2, 2: 3, 4: 5 }[island.level]
 							const next = onward && starts.find((s) => s.island.level === onward)
 							const wayOn = !start.king && !cleared.has(island.name) && T.post.wayOn[island.level]
 							// Busy pointing out the way on, the beaten one has no eyes for the next creature.
@@ -3457,15 +3457,18 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 							}
 							if (wayOn) {
 								// You come back far enough off to see him and the way on together.
-								const { from, at } = wayOn
+								const { from, at, look } = wayOn
 								const onto = ({ x, y = 0, z }) => new THREE.Vector3(x, y, z).add(island.offset)
-								const [here, there] = [onto(from), next.at]
+								const [here, there] = [onto(from), look ? onto(look) : next.at]
 								const far = Math.hypot(there.x - here.x, there.z - here.z)
 								settle({
 									...here,
 									yaw: Math.atan2(here.x - there.x, here.z - there.z),
 									// Over his head, so that the dot does not cover him.
-									pitch: Math.atan2(next.ground + next.scale + 1.8 - here.y - T.eye, far),
+									pitch: Math.atan2(
+										(look ? there.y : next.ground + next.scale + 1.8) - here.y - T.eye,
+										far,
+									),
 								})
 								gabans.sitAside(start, onto(at), there, sim.player)
 							}

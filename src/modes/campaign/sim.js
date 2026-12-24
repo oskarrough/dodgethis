@@ -560,8 +560,9 @@ export function createSimulation(
 			idle >= T.firstFight.patience && player.held !== null && frontOf() === player
 				? (snappers?.find((s) => s.downAt === null && !inView(s)) ?? null)
 				: null
-	// Or the Snapper who has just bitten the wall, though your feet are still going; then the next one,
-	// if he comes from behind you. Neither pulls against a hand that is turning the view.
+	// Or the Snapper who has just bitten the wall, then the next one, if he comes from behind you. Both
+	// though your feet are still going, or you would run along a blank wall. Neither pulls against a hand
+	// that is turning the view.
 	else if (bitesStone) {
 		let turning = false
 		sim.lookTo = (idle, rested, settled = 0) => {
@@ -570,7 +571,7 @@ export function createSimulation(
 			const next = snappers.find((s) => s.downAt === null)
 			const s = beaten ?? next
 			const face = s && { x: s.x, y: beaten ? 0.8 : 1.2, z: s.z, tilt: true, speed: 2.6 }
-			const free = beaten ? rest >= 0.2 : Math.min(idle, rest) >= GLANCE.after
+			const free = rest >= (beaten ? 0.2 : GLANCE.after)
 			turning =
 				!!s &&
 				free &&

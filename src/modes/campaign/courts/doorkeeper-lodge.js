@@ -30,6 +30,17 @@ export const lodgeSpots = {
 	gate: { x: gate.x, y, z: middle, height: gate.height },
 	little: beds.map((z) => ({ x: room.west - 0.42, y: sill, z })),
 	stairs: { x: -53, z: 73 }, // the way on, down to the Snapper
+	// How the little ones leave their room once all three are up: by the walls, round whoever stands in the
+	// middle, out of the door and along the rail to the head of the stairs, where they wait.
+	exit: {
+		floor: y,
+		down: room.west + 0.7,
+		walls: [75.05, 77.95],
+		turn: -64,
+		door: [-62.5, -60.9],
+		side: 0.45, // either side of the door's middle
+	},
+	queue: [-57.2, -55.5, -56.35].map((x) => ({ x, y, z: 74.95 })),
 	// On the post at the head of those stairs, over the rail, where the room's door frames it.
 	lamp: { x: -54.73, y: y + 2.98, z: middle - half + 0.14 },
 	// Past the door, with the whole of the walker clear of it.
