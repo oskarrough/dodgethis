@@ -94,7 +94,7 @@ function mothParts() {
 	return [body, eyes, feelers, wing].map((parts) => mergeGeometries(parts))
 }
 
-export function addLampMoths(head, cup) {
+export function addLampMoths(head, cup, wick, wall) {
 	const root = new THREE.Group()
 	root.name = 'lamp-moths'
 	root.visible = false
@@ -124,6 +124,22 @@ export function addLampMoths(head, cup) {
 		shelf.z += [0, 0.17, -0.15, -0.62][i]
 		return { body, eyes, feelers, left, right, size, shelf, way: i ? 0 : 1 }
 	})
+	// The little one has seen how large she can make herself in the lamplight.
+	// Print her on the plaster, with the same wing beat and the same blink.
+	const light = wick.clone().sub(head.position)
+	light.y += 0.21
+	const shadow = riders[3].body.clone()
+	const shade = new THREE.MeshBasicMaterial({ color: ink, side: THREE.DoubleSide })
+	shadow.traverse((part) => {
+		part.material = shade
+	})
+	const [eyes, feelers, left, right] = shadow.children
+	eyes.material = cloth
+	shadow.rotation.y = Math.PI / 2
+	shadow.position.set(wall - head.position.x + 0.036, 0.052, light.z + 0.24)
+	root.add(shadow)
+	let crossing = 0
+	let depart = Infinity
 	let aboard = 0
 	let age = 0
 	let stopped = 0
@@ -138,60 +154,89 @@ export function addLampMoths(head, cup) {
 			aboard--
 			leaveAt++
 		}
+		// One lap together before she flies across. If the ball hits the
+		// shadow, she races back to the pot for the ride the other way.
+		if (aboard === 3) crossing = clamp(crossing + (age > depart ? dt : -dt) / 0.8)
+		else if (!riders[3].way) crossing = 0
 		const rush = easeOver(speed, 1, 5)
 		for (const [i, rider] of riders.entries()) {
 			const { body, eyes, feelers, left, right, size, shelf } = rider
 			rider.way = clamp(rider.way + (i <= aboard ? dt : -dt) / 0.9)
 			const seat = ease(rider.way)
-			const flight = bump(rider.way)
+			const lamp = i === 3 ? ease(crossing) : 0
+			const flight = Math.max(bump(rider.way), i === 3 ? bump(crossing) * seat : 0)
 			const turn = head.rotation.y + [0, 2.1, -2.1, 0][i]
-			const t = age + i * 0.45
-			const dizzy = bump(stopped / 1.65) * sin(stopped * 10 + i) * seat
+			// Caught on the wheel, she holds quite still behind her wings.
+			// Only when you give her a push does she admit to being dizzy.
+			const dizzy = caught ? 0 : bump(stopped / 1.65) * sin(stopped * 10 + i) * seat * (1 - lamp)
 			const shy =
 				!i && caught ? (1 - easeOver(speed, 0, 1.5)) * (1 - easeOver(stopped, 0.55, 0.6)) : 0
+			const t = age + i * 0.45 - shy * stopped
 			const ask = !i && stopped > 2 ? bump(((stopped - 2) % 2.8) / 0.38) : 0
 			const leap = ask * 0.075 + flight * 0.5
 			if (i === 3) {
 				body.position.set(0.05 * cos(turn), 0.216 + rush * 0.035, -0.05 * sin(turn))
+				body.position.lerp(light, lamp)
+				body.position.y += lamp * 0.028 * sin(t * 9)
 			} else body.position.set(0.318 * sin(turn), 0.008, 0.318 * cos(turn))
 			body.position.lerp(shelf, 1 - seat)
 			body.position.y += leap
 			const look = 0.95 * sin(bearing - turn) * (1 - rush)
-			const facing = seat < 0.6 ? 1.95 : turn + look
+			const facing = seat < 0.6 || lamp > 0.4 ? 1.95 : turn + look
 			body.rotation.y += wrap(facing - body.rotation.y) * (1 - flight * Math.exp(-10 * dt))
 			body.rotation.z = dizzy * 0.48 + 0.04 * sin(t * 3) - rush * seat * 0.21
 			body.rotation.x = shy * 0.17 - (rush * seat * 0.24 + ask * 0.23) - 0.08
 			body.scale.setScalar(size / 1000)
 			body.scale.y *= 1 + sin(t * 4) * 0.035 - shy * 0.27 + ask * 0.1
-			eyes.scale.y = 1 - 0.87 * bump((t % 3.6) / 0.16) + shy * 0.3
+			eyes.scale.y = 1 - 0.87 * (1 - shy) * bump((t % 3.6) / 0.16) + shy * 0.3
 			feelers.rotation.x = 0.17 * sin(t * 7) - rush * seat * 0.85 + shy
 			feelers.rotation.z = -dizzy * 0.48
-			const joy = rush * seat + ask
+			const joy = rush * seat * (1 - lamp) + ask + lamp * 0.62
 			const spread = -0.28 + joy * (0.87 + 0.16 * sin(t * 17)) + flight * 0.69 + shy * 0.08
-			const fold = 0.52 * (1 - joy) + flight * sin(t * 44) - shy * 2.55
+			const fold = 0.52 * (1 - joy) + flight * sin(t * 44) - shy * 2.55 + lamp * 0.68 * sin(t * 12)
 			// She covers her collar with both wings and peeps over them.
 			left.position.x = -(right.position.x = 64 + shy * 32)
 			left.position.z = right.position.z = -38 + shy * 85
 			left.rotation.set(0, -fold, -spread)
 			right.rotation.set(0, fold, spread)
 		}
+		const small = riders[3]
+		const size = easeOver(crossing * small.way, 0.65, 0.35)
+		shadow.visible = size > 0
+		shadow.scale.set(size * 0.0024, size * 0.00176, 0.00006)
+		eyes.scale.copy(small.eyes.scale)
+		feelers.rotation.copy(small.feelers.rotation)
+		left.rotation.copy(small.left.rotation)
+		right.rotation.copy(small.right.rotation)
 	}
 	return {
 		draw,
+		hitsShadow(x, y, z) {
+			return (
+				aboard === 3 &&
+				shadow.visible &&
+				Math.abs(x - wall) < 0.16 &&
+				y > 0.7 &&
+				y < 1.52 &&
+				Math.abs(z - head.position.z - shadow.position.z) < 0.73
+			)
+		},
 		notice() {
 			caught = true
 		},
 		invite() {
 			caught = false
 			leaveAt = 9
+			depart = age + 2.15
 			aboard = Math.min(3, aboard + 1)
 		},
 		reset() {
-			aboard = 0
+			aboard = crossing = 0
 			for (const rider of riders.slice(1)) rider.way = 0
 		},
 		dispose() {
 			root.removeFromParent()
+			shade.dispose()
 			cloth.dispose()
 			for (const part of parts) part.dispose()
 		},

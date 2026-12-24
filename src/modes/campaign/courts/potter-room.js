@@ -323,12 +323,13 @@ function steam(time) {
 // facing whoever came in, or whoever just gave her a push.
 function pottersWheel(head, offset, room, moths) {
 	const fast = 8.5 // radians per second
+	let direction = 1
 	let speed = 5
 	let brake = 0
 	let bearing = 2.64 // the door
 	let pushed = false
 	function coast(turns) {
-		const end = bearing - head.rotation.y
+		const end = direction * (bearing - head.rotation.y)
 		const distance = turns * 2 * Math.PI + Math.atan2(Math.sin(end), Math.cos(end))
 		brake = (speed * speed) / (2 * distance)
 	}
@@ -339,10 +340,12 @@ function pottersWheel(head, offset, room, moths) {
 		if (fact.kind === 'throw') pushed = false
 		if (pushed || (fact.kind !== 'wall' && fact.kind !== 'bounce')) return
 		const y = fact.y - offset.y - room.floor
-		if (y < 0.001 || y > wheel.height + 0.27) return
-		const dx = fact.x - offset.x - wheel.x
-		const dz = fact.z - offset.z - wheel.z
-		if (Math.max(Math.abs(dx), Math.abs(dz)) > wheel.radius + 0.001) return
+		const x = fact.x - offset.x
+		const z = fact.z - offset.z
+		const rim = Math.max(Math.abs(x - wheel.x), Math.abs(z - wheel.z))
+		const hit = y > 0.001 && y <= wheel.height + 0.27 && rim <= wheel.radius + 0.001
+		if (!hit && !moths.hitsShadow(x, y, z)) return
+		direction = hit ? 1 : -1
 		pushed = true
 		moths.invite()
 		speed = fast
@@ -356,6 +359,7 @@ function pottersWheel(head, offset, room, moths) {
 		const below = room.floor + offset.y - visitor.y
 		if (brake && visitor.grounded && below > 3.6) {
 			brake = 0
+			direction = 1
 			speed = 5
 			moths.reset()
 		}
@@ -377,12 +381,13 @@ function pottersWheel(head, offset, room, moths) {
 		const before = head.rotation.y
 		const previous = speed
 		speed = Math.max(0, speed - brake * dt)
-		head.rotation.y = (before + (dt * (previous + speed)) / 2) % (2 * Math.PI)
+		const after = before + (direction * dt * (previous + speed)) / 2
+		head.rotation.y = (after + 2 * Math.PI) % (2 * Math.PI)
 		moths.draw(dt, speed, bearing, distance < 10)
 
 		// One worn spot on the axle, then a lighter brush a third of a turn later.
-		const rub = head.rotation.y < before
-		const brush = before < 2.1 && head.rotation.y >= 2.1
+		const rub = after < 0 || after >= 2 * Math.PI
+		const brush = Math.min(before, after) < 2.1 && Math.max(before, after) >= 2.1
 		if (!speed || (!rub && !brush)) return
 		// The last flight rises a quarter metre per tread. Keep the sound out
 		// of the parallel flight and the arches directly underneath.
@@ -420,7 +425,7 @@ export function addPotterRoom(group, room, time) {
 	const clay = wetClay(wick.clone().add(group.position))
 	const head = add(wheelHead(), clay)
 	head.position.set(wheel.x, room.floor + wheel.height, wheel.z)
-	const moths = addLampMoths(head, cup)
+	const moths = addLampMoths(head, cup, wick, room.x0)
 	const spin = pottersWheel(head, group.position, room, moths)
 	add(shelfWare(cup, lamp), clay)
 	const breath = add(new THREE.PlaneGeometry(0.16, 0.29).translate(0, 0.145, 0), steam(time))
