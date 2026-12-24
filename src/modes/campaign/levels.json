@@ -150,7 +150,7 @@
 				"r": 1.5,
 				"preset": "small",
 				"firstAt": 14,
-				"shotDelay": 0.65,
+				"shotDelay": 3,
 				"interval": 1,
 				"count": 1,
 				"waitForDefeat": false
