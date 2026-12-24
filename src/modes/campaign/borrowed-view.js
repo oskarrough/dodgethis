@@ -2,13 +2,13 @@ import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../core/stylepass.js'
 import { easeOver } from './creatures/motion.js'
 
-// The side bell is the hard one: only her flat throw rings it, and only past a few flagstones.
-// If it still hangs dull this long after the last bell rang, two footprints come up in the paving
-// where you want to be standing. By then she has had about two flat throws at you.
-// Lose twice and they are there from the start.
-const patience = 13 // seconds of world time
+// If the side bell still hangs dull this long after the last bell rang, two footprints come up in the paving
+// behind it, where you want to be standing. Lose twice, even with a walk outside between, and they
+// are there from the start.
+let rounds = 0
+const patience = 6 // seconds of world time
 const burst = 0.9 // seconds of world time a ringing bell sparkles
-const stand = { x: -8.9, z: 0.9 }
+const stand = { x: -9.3, z: 3.4 }
 const side = 1 // the side bell, in the encounter's order
 
 function sole(mirror) {
@@ -20,7 +20,6 @@ function sole(mirror) {
 }
 
 export function addBorrowedView(layout, keep, jar, placed, wayOut) {
-	let rounds = 0
 	const paint = keep(
 		new THREE.MeshBasicMaterial({
 			color: new THREE.Color(3.4, 2.1, 0.5),
@@ -41,7 +40,7 @@ export function addBorrowedView(layout, keep, jar, placed, wayOut) {
 		foot.rotation.y = -0.16 * s
 		feet.add(foot)
 	}
-	feet.scale.setScalar(1.6) // seen low across the floor, true to size they are only a glint
+	feet.scale.setScalar(2.4) // seen low across the floor, true to size they are only a glint
 	layout.add(feet)
 
 	// A bell that comes on throws out a crown of gold strokes, as wide as a doorway.

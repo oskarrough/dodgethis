@@ -427,6 +427,7 @@ export function createSimulation(
 		createBorrowedRules(borrowed, {
 			player,
 			jars,
+			balls,
 			devices,
 			z: encounter.borrowed.z,
 			emit: fact,
@@ -1836,6 +1837,10 @@ export function createSimulation(
 			}
 			if (ball.owner === 'jar' && !ball.missed && !sim.over) tellMiss(ball)
 			const carried = currents?.step(ball, dt, T.ballGravity)
+			if (loan && ball.bounced && !sim.over) {
+				ball.gone = true // it bursts
+				continue
+			}
 			if (ball.bounced) {
 				if (!carried) ball.rest += dt
 				if (ball.rest > T.linger) ball.gone = true
