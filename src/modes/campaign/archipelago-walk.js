@@ -3081,9 +3081,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const layout = start.king ? null : challengeDevices(start)
 		// At arm's length even the quickest jar owes us its whole windup.
 		// From its own flagstone the level keeps the times it was written with.
-		const jars = encounter.jars.map((jar) => ({
+		// Where the creature has no post you are standing beside it, so its first ball also floats:
+		// it goes to where you stood and is in the air long enough to be seen and answered.
+		const jars = encounter.jars.map((jar, i) => ({
 			...jar,
 			fireAt: start.post ? jar.fireAt : Math.max(T.windup, jar.fireAt),
+			...(!start.post &&
+				i === 0 &&
+				!jar.opening && { opening: { flight: T.post.answer, gentle: true } }),
 		}))
 		pauseWalk()
 		nightfall.challenge()

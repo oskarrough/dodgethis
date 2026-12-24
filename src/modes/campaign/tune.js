@@ -40,6 +40,7 @@ export default {
 		levels: [2, 4, 5, 6, 8, 9, 10, 11],
 		pace: 4.2,
 		stalk: 2.7, // a Heron does not hurry
+		answer: 1.1, // game seconds the first ball is aloft when a fight opens beside a creature with no post
 		stride: 2.6,
 		turn: 2.2,
 		least: 1.1,
