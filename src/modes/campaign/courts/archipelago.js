@@ -33,6 +33,7 @@ import { buildGlazierPorch, glazierGap } from './glazier-door.js'
 import { buildCrackedKiln, crackedKilnSpots, shaftMouth } from './cracked-kiln.js'
 import { clayColors, clayPalette } from './light.js'
 import { buildArchRoute } from './arch-route.js'
+import { buildBellGable } from './bell-gable.js'
 import { buildWorkshop } from './workshop.js'
 import { buildWheelTerrace } from './wheel-door.js'
 import { buildEspiraTower, espiraGap } from './espira-tower.js'
@@ -947,8 +948,9 @@ export function buildArchipelago() {
 					d: 4.4,
 					clay: 'sand',
 					kerb: 'biscuit',
-					open: ['east', 'north', 'west'],
+					open: ['east', 'north', 'west', 'south'],
 				})
+				buildBellGable(local, collision)
 				addBridge(local, collision, {
 					from: [-53, 0.9, 74.3],
 					to: [-53, -1.8, 63],

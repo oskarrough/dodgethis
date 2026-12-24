@@ -32,6 +32,7 @@ import { wallGlaze } from './courts/light.js'
 import { createShotMarks } from './range-view.js'
 import { createRisingClay } from './rising-clay.js'
 import { createStoneMarks } from './stone-marks.js'
+import { addBorrowedView } from './borrowed-view.js'
 import { createDeviceView } from './devices-view.js'
 import { addNido } from './nido-view.js'
 import { addWheel } from './wheel-view.js'
@@ -430,6 +431,7 @@ export function createLevelView(
 	let risingClay
 	let turnWheel
 	let nido
+	let borrowed
 	let scarfWalls = []
 	const devices = createDeviceView(layout, keep, shotMesh)
 	function clearLayout() {
@@ -450,13 +452,23 @@ export function createLevelView(
 		}
 		return lift && lift + 0.05 * Math.sin(1.9 * t + spec.x)
 	}
-	function setLayout({ boxes, zones = [], devices: placed = [], wheel, footing, nido: night }) {
+	function setLayout({
+		boxes,
+		zones = [],
+		devices: placed = [],
+		wheel,
+		footing,
+		nido: night,
+		borrowed: loan,
+		jars,
+	}) {
 		clearLayout()
 		nido = night && !range ? addNido(layout, keep, sky, sunDisc, placed, island) : null
 		turnWheel = wheel && addWheel(layout, keep, wheel)
 		if (footing) createFloorsView(layout, keep, footing, light)
 		island?.dress?.(layout, keep)
 		devices.set(placed)
+		borrowed = loan && addBorrowedView(layout, keep, jars[0], island?.wayOut)
 		scarfWalls = architecture ? [...architecture.stonework, ...boxes] : boxes
 		lips = boxes.filter((o) => o.height > 1.2 && o.height < 1.7)
 		if (!court && boxes.length && hasCourtyard(level)) {
@@ -840,6 +852,7 @@ export function createLevelView(
 		const knock = slice.knock
 		risingClay?.draw(slice, knock)
 		devices.draw(slice.devices, slice.t)
+		borrowed?.draw(slice.devices, slice.t)
 		turnWheel?.(slice.t)
 		shots?.setMarks(slice.marks ?? [])
 		// Inspection already posed the cast to resolve the orbit centre.

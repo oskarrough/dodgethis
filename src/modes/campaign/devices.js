@@ -44,6 +44,7 @@ export function createDevices(list = []) {
 			r,
 			stays,
 			struckAt: -Infinity,
+			litAt: -Infinity, // when it last came on; another blow to a bell that stays rung leaves this alone
 			calledAt: -Infinity,
 		}),
 	)
@@ -130,6 +131,7 @@ export function createDevices(list = []) {
 		strike(index, now, emit) {
 			const t = targets[index]
 			if (!t) return
+			if (!t.on) t.litAt = now
 			t.on = t.stays || !t.on
 			t.struckAt = now
 			emit('strike', { target: index, on: t.on, x: t.x, y: t.y, z: t.z })
@@ -166,6 +168,7 @@ export function createDevices(list = []) {
 		frame: () => ({
 			...state(),
 			struckAt: targets.map((t) => t.struckAt),
+			litAt: targets.map((t) => t.litAt),
 			calledAt: targets.map((t) => t.calledAt),
 		}),
 		snapshot() {
@@ -175,6 +178,7 @@ export function createDevices(list = []) {
 			for (const kind in switches) switches[kind].forEach((t, i) => (t.on = !!s[kind]?.[i]))
 			targets.forEach((t, i) => {
 				t.struckAt = s.struckAt?.[i] ?? -Infinity
+				t.litAt = s.litAt?.[i] ?? -Infinity
 				t.calledAt = s.calledAt?.[i] ?? -Infinity
 			})
 			doors.forEach((d, i) => {

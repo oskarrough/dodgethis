@@ -78,6 +78,8 @@ export function worldMemory(onFailure) {
 		glazier: world?.glazier === true,
 		// The pot by the workshop has been fired: you have won at the Wheel.
 		wheel: world?.wheel === true,
+		// The three bells of the borrowed shot, rung.
+		borrowed: world?.borrowed === true,
 		// The king has lost his crown to you, and carries you about.
 		king: world?.king === true,
 		// Each end of the bay crossing remembers its own visit.

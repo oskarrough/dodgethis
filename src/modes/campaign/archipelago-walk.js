@@ -34,6 +34,7 @@ import { fetchingSnapper } from './creatures/fetching-snapper.js'
 import { kingAtHome } from './creatures/king-home.js'
 import { carried, createReins } from './creatures/king.js'
 import kingTrial from './playground-king.json'
+import { bellGable } from './courts/bell-gable.js'
 import { glazierDoor, pouredGlaze } from './courts/glazier-door.js'
 import { nidoDoor } from './courts/nido-door.js'
 import { wheelDoor } from './courts/wheel-door.js'
@@ -2655,7 +2656,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		enter: () => flyer.visited(),
 		home: (won) => won && espira.visit(),
 	})
-	const rooms = [nido, glazierDoor(walk, run.signal, memory), wheelDoor(walk, run.signal, memory)]
+	const rooms = [
+		nido,
+		glazierDoor(walk, run.signal, memory),
+		wheelDoor(walk, run.signal, memory),
+		bellGable(walk, run.signal, memory, (at) =>
+			sounds.play({ kind: 'chime', ...at }, sim.player, at),
+		),
+	]
 	const flyer = nightFlyer(walk, run.signal, {
 		met: memory?.guacharo ?? false,
 		meet: () => memory?.remember({ guacharo: true }),
