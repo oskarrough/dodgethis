@@ -311,7 +311,7 @@ export function createSimulation(
 				x: waits.from,
 				next: Infinity,
 				aside: true,
-				peek: waits.peek,
+				beside: waits.beside,
 				hop: { at: 0.25, from: waits.from, to: x, lift: waits.lift, time: waits.time },
 			}),
 		}
@@ -1862,6 +1862,16 @@ export function createSimulation(
 		defeat(jar)
 	}
 
+	// Beside your line to the beaten one, never on it: wherever you stand, you see them both.
+	function clearOf(jar, enemy) {
+		const along = (jar.z - player.z) / (enemy.z - player.z)
+		if (!(along > 0.15 && along < 1)) return jar.x
+		const line = player.x + (enemy.x - player.x) * along
+		const near = jar.x > line ? 1 : -1
+		const spots = [near, -near].map((side) => line + side * jar.beside)
+		return spots.find((x) => onFloor({ x, z: jar.z })) ?? jar.x
+	}
+
 	function defeat(enemy) {
 		const zone = zones[enemy.zoneIndex]
 		if (zone?.waitForDefeat && zone.remaining) zone.next = sim.t + zone.interval
@@ -1873,7 +1883,7 @@ export function createSimulation(
 		// His sitting down shakes the floor, and bounces whoever only watched back into your view.
 		for (const jar of jars)
 			if (jar.alive)
-				jar.hop = { at: sim.t + 0.04, from: jar.x, to: jar.peek, lift: 0.8, time: 0.32 }
+				jar.hop = { at: sim.t + 0.04, from: jar.x, to: clearOf(jar, enemy), lift: 0.8, time: 0.32 }
 		endRound('won')
 	}
 
@@ -2179,7 +2189,7 @@ export function createSimulation(
 		'yaw',
 		'zoneIndex',
 		'aside',
-		'peek',
+		'beside',
 	]
 	function storedShooter(j) {
 		const s = {}

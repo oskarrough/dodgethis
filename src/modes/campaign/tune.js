@@ -133,7 +133,7 @@ export default {
 			8: {
 				at: { x: -5.3, z: -17 },
 				leap: { lift: 1.2, time: 0.8 },
-				peek: -7.7, // where his fall bounces her to, beside him as you see it
+				beside: 2.4, // his fall bounces her this far to the side of your line to him
 				openings: {
 					gaban: { flight: 1.4, loft: 0.15, lesson: true, patient: true, soft: 'mercy' },
 				},

@@ -515,7 +515,7 @@ export function createCamera(canvas, signal, pickScene, floorY = 0) {
 				const [x, y, z] = slice.p
 				const room = Math.hypot(lens.position.x - x, lens.position.z - z) / chase.back
 				point.set(x, y + T.height / 2, z).project(lens)
-				if (Math.abs(point.x) < 0.9 && Math.abs(point.y) < 0.9 && point.z < 1)
+				if (Math.abs(point.x) < 0.85 && Math.abs(point.y) < 0.7 && point.z < 1)
 					good += Math.min(1, room / 0.7)
 			}
 			good /= slices.length
