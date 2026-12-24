@@ -1137,6 +1137,8 @@ export function buildArchipelago() {
 		},
 	]
 
+	collision.freezeStatic()
+
 	return {
 		spawn: { x: 0, y: -3.6, z: 110, yaw: 0, pitch: 0.08 },
 		fallY: -12,

@@ -221,6 +221,15 @@ export function createSimulation(
 	const wheel = encounter.wheel ? createWheel(encounter.wheel) : null
 	const obstacles = [...stonework, ...encounter.boxes, ...devices.solids, ...(wheel?.solids ?? [])]
 	const architecture = encounter.walk ? encounter : null
+	const frozen = architecture?.frozenCount ?? 0
+	const stoneGrid =
+		frozen && stonework.length >= frozen && stonework[0] === architecture.stonework[0]
+			? architecture.nearStatic
+			: null
+	const dynamicObstacles = stoneGrid
+		? [...stonework.slice(frozen), ...encounter.boxes, ...devices.solids, ...(wheel?.solids ?? [])]
+		: null
+	const stoneScratch = []
 	// The archipelago includes even the zero-height slabs in its stonework. Below
 	// them a throw can still meet another deck, and the walk handles the fall.
 	const ballLimit = encounter.fallY ?? T.ballRadius
@@ -711,17 +720,32 @@ export function createSimulation(
 			const center = along(a, d, time)
 			if (onFloor(center)) hit = { time, normal: up, point: { ...center, y: 0 } }
 		}
-		for (const o of obstacles) {
-			if (o.ballsPass) continue // whoever stands there meets the ball itself
+		const checkObstacle = (o) => {
+			if (o.ballsPass) return // whoever stands there meets the ball itself
 			if (
 				Math.abs(b.x - o.x) > (o.r ?? o.halfX) + radius + Math.abs(d.x) ||
 				Math.abs(b.z - o.z) > (o.r ?? o.halfZ) + radius + Math.abs(d.z)
 			)
-				continue
+				return
 			const t = crossing(a, b, o, radius)
-			if (t === null || (hit && t >= hit.time)) continue
+			if (t === null || (hit && t >= hit.time)) return
 			const touch = wallHit(a, d, o, t, thrown ? radius : 0)
 			if (touch && (!hit || touch.time < hit.time)) hit = { ...touch, stone: o }
+		}
+		if (stoneGrid) {
+			stoneScratch.length = 0
+			const pad = radius + 0.05
+			const hits = stoneGrid(
+				Math.min(a.x, b.x) - pad,
+				Math.max(a.x, b.x) + pad,
+				Math.min(a.z, b.z) - pad,
+				Math.max(a.z, b.z) + pad,
+				stoneScratch,
+			)
+			for (let i = 0; i < hits.length; i++) checkObstacle(hits[i])
+			for (let i = 0; i < dynamicObstacles.length; i++) checkObstacle(dynamicObstacles[i])
+		} else {
+			for (const o of obstacles) checkObstacle(o)
 		}
 		devices.bells.forEach((bell, index) => {
 			const touch = roundHit(a, b, radius, [bell, bell.r])

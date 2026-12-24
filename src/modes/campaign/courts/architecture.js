@@ -98,10 +98,112 @@ export function clayWorld() {
 		}
 	}
 
+	const CELL = 6
+	let grid = null
+	let frozenCount = 0
+	let stamp = 0
+	const marks = new WeakMap()
+
+	function cellKey(ix, iz) {
+		return (ix + 32768) * 65536 + (iz + 32768)
+	}
+
+	// Freeze the static stonework built so far into a 2D spatial grid. Anything pushed after stays in the
+	// dynamic tail (checked directly), so moving solids like the ferry or statue never go stale.
+	function freezeStatic() {
+		frozenCount = stonework.length
+		if (frozenCount <= 64) {
+			grid = null
+			return
+		}
+		grid = new Map()
+		for (let i = 0; i < frozenCount; i++) {
+			const o = stonework[i]
+			const hx = o.r ?? o.halfX
+			const hz = o.r ?? o.halfZ
+			const ix0 = Math.floor((o.x - hx) / CELL)
+			const ix1 = Math.floor((o.x + hx) / CELL)
+			const iz0 = Math.floor((o.z - hz) / CELL)
+			const iz1 = Math.floor((o.z + hz) / CELL)
+			for (let iz = iz0; iz <= iz1; iz++) {
+				for (let ix = ix0; ix <= ix1; ix++) {
+					const k = cellKey(ix, iz)
+					let list = grid.get(k)
+					if (!list) {
+						list = []
+						grid.set(k, list)
+					}
+					list.push(o)
+				}
+			}
+		}
+	}
+
+	function nearStatic(x0, x1, z0, z1, out = []) {
+		if (!grid) return stonework
+		const ix0 = Math.floor(x0 / CELL)
+		const ix1 = Math.floor(x1 / CELL)
+		const iz0 = Math.floor(z0 / CELL)
+		const iz1 = Math.floor(z1 / CELL)
+		if (ix0 === ix1 && iz0 === iz1) return grid.get(cellKey(ix0, iz0)) ?? out
+		const tag = ++stamp
+		for (let iz = iz0; iz <= iz1; iz++) {
+			for (let ix = ix0; ix <= ix1; ix++) {
+				const list = grid.get(cellKey(ix, iz))
+				if (!list) continue
+				for (let i = 0; i < list.length; i++) {
+					const o = list[i]
+					if (marks.get(o) === tag) continue
+					marks.set(o, tag)
+					out.push(o)
+				}
+			}
+		}
+		return out
+	}
+
+	function near(x0, x1, z0, z1) {
+		if (!grid) return stonework
+		const out = []
+		const tag = ++stamp
+		const ix0 = Math.floor(x0 / CELL)
+		const ix1 = Math.floor(x1 / CELL)
+		const iz0 = Math.floor(z0 / CELL)
+		const iz1 = Math.floor(z1 / CELL)
+		for (let iz = iz0; iz <= iz1; iz++) {
+			for (let ix = ix0; ix <= ix1; ix++) {
+				const list = grid.get(cellKey(ix, iz))
+				if (!list) continue
+				for (let i = 0; i < list.length; i++) {
+					const o = list[i]
+					if (marks.get(o) === tag) continue
+					marks.set(o, tag)
+					out.push(o)
+				}
+			}
+		}
+		for (let i = frozenCount; i < stonework.length; i++) out.push(stonework[i])
+		return out
+	}
+
 	const onFloor = ({ x, z }) => base.some((o) => inside(o, x, z))
 	function floor(x, y, z) {
 		let ground = onFloor({ x, z }) ? 0 : -Infinity
-		for (const o of stonework) {
+		if (!grid) {
+			for (const o of stonework) {
+				if (o.height <= y && o.height > ground && inside(o, x, z)) ground = o.height
+			}
+			return ground
+		}
+		const cell = grid.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)))
+		if (cell) {
+			for (let i = 0; i < cell.length; i++) {
+				const o = cell[i]
+				if (o.height <= y && o.height > ground && inside(o, x, z)) ground = o.height
+			}
+		}
+		for (let i = frozenCount; i < stonework.length; i++) {
+			const o = stonework[i]
 			if (o.height <= y && o.height > ground && inside(o, x, z)) ground = o.height
 		}
 		return ground
@@ -109,18 +211,48 @@ export function clayWorld() {
 
 	// Use the centre of the foot to choose a tread. Resolve the sides after choosing
 	// the step so a fast dash doesn't snag the following riser. A ledge is not a stair.
+	const walkScratch = []
 	function walk(p, wasY, slide) {
 		const step = 0.255
 		const standing = p.grounded
 		const reach = wasY + (standing ? step : 1e-5)
 		const foot = floor(p.x, reach, p.z)
 		const y = Math.max(p.y, foot)
-		for (const o of stonework) {
-			if (o.height <= y + (standing ? step : 0) || o.bottom >= p.y + T.height) continue
-			if (wasY + T.height <= o.bottom && inside(o, p.x, p.z)) {
-				p.y = o.bottom - T.height
-				p.vy = 0
-			} else slide(p, o)
+		const minTop = y + (standing ? step : 0)
+		const maxBot = p.y + T.height
+		if (!grid) {
+			for (const o of stonework) {
+				if (o.height <= minTop || o.bottom >= maxBot) continue
+				if (wasY + T.height <= o.bottom && inside(o, p.x, p.z)) {
+					p.y = o.bottom - T.height
+					p.vy = 0
+				} else slide(p, o)
+			}
+		} else {
+			walkScratch.length = 0
+			const hits = nearStatic(
+				p.x - T.radius - 0.1,
+				p.x + T.radius + 0.1,
+				p.z - T.radius - 0.1,
+				p.z + T.radius + 0.1,
+				walkScratch,
+			)
+			for (let i = 0; i < hits.length; i++) {
+				const o = hits[i]
+				if (o.height <= minTop || o.bottom >= maxBot) continue
+				if (wasY + T.height <= o.bottom && inside(o, p.x, p.z)) {
+					p.y = o.bottom - T.height
+					p.vy = 0
+				} else slide(p, o)
+			}
+			for (let i = frozenCount; i < stonework.length; i++) {
+				const o = stonework[i]
+				if (o.height <= minTop || o.bottom >= maxBot) continue
+				if (wasY + T.height <= o.bottom && inside(o, p.x, p.z)) {
+					p.y = o.bottom - T.height
+					p.vy = 0
+				} else slide(p, o)
+			}
 		}
 		const ground = floor(p.x, reach, p.z)
 		p.grounded = p.y <= ground + (standing ? step : 0)
@@ -135,10 +267,23 @@ export function clayWorld() {
 		block,
 		dome,
 		vault,
+		freezeStatic,
 		backdrop(on = true) {
 			scenery = on
 		},
-		geometry: { base, forms, stonework, onFloor, floor, walk },
+		geometry: {
+			base,
+			forms,
+			stonework,
+			onFloor,
+			floor,
+			walk,
+			near,
+			nearStatic,
+			get frozenCount() {
+				return frozenCount
+			},
+		},
 	}
 }
 

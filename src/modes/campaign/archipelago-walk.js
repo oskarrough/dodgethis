@@ -2499,7 +2499,16 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// The World's own floor must carry you the whole way with no wall across it, so nobody is
 	// drawn over a kerb. It reaches further than a fight's paving does: you may come in from beyond.
 	function canWalk(p, to) {
-		const raised = architecture.stonework.filter(
+		const pad = T.radius + 0.05
+		const pool = architecture.near
+			? architecture.near(
+					Math.min(p.x, to.x) - pad,
+					Math.max(p.x, to.x) + pad,
+					Math.min(p.z, to.z) - pad,
+					Math.max(p.z, to.z) + pad,
+				)
+			: architecture.stonework
+		const raised = pool.filter(
 			(o) => o.height > p.y + 0.3 && (o.bottom ?? -Infinity) < p.y + T.height,
 		)
 		if (mesa.navigation.sweepObstacles(p, to, T.radius - 1e-3, raised) !== null) return false
@@ -2576,30 +2585,81 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		// A posted creature gives up its own flagstone, so the way there must be yours to walk,
 		// through a World doorway if need be.
 		if (post) {
-			if (!canWalk(p, start)) return false
-			if (!takePost(s).ok) return false
+			const seen = s.postCheck
+			const count = architecture.stonework.length
+			if (seen && seen.x === p.x && seen.y === p.y && seen.z === p.z && seen.count === count) {
+				if (!seen.ok) return false
+			} else {
+				const ok = canWalk(p, start) && takePost(s).ok
+				s.postCheck = { x: p.x, y: p.y, z: p.z, count, ok }
+				if (!ok) return false
+			}
 		} else if (!openingSpot(s)) return false
 		return lineClear({ x: p.x, y: p.y + T.eye, z: p.z }, { x: at.x, y: ground + scale, z: at.z })
 	}
 	function lineClear(a, b) {
-		for (const o of architecture.stonework) {
+		const dx = b.x - a.x,
+			dy = b.y - a.y,
+			dz = b.z - a.z
+		const pool = architecture.near
+			? architecture.near(
+					Math.min(a.x, b.x),
+					Math.max(a.x, b.x),
+					Math.min(a.z, b.z),
+					Math.max(a.z, b.z),
+				)
+			: architecture.stonework
+		for (let i = 0; i < pool.length; i++) {
+			const o = pool[i]
 			let t0 = 0,
 				t1 = 1
-			for (const [from, d, lo, hi] of [
-				[a.x, b.x - a.x, o.x - o.halfX, o.x + o.halfX],
-				[a.y, b.y - a.y, o.bottom ?? -Infinity, o.height],
-				[a.z, b.z - a.z, o.z - o.halfZ, o.z + o.halfZ],
-			]) {
-				if (Math.abs(d) < 1e-9) {
-					if (from <= lo || from >= hi) t1 = -1
-				} else {
-					let u = (lo - from) / d,
-						v = (hi - from) / d
-					if (u > v) [u, v] = [v, u]
-					t0 = Math.max(t0, u)
-					t1 = Math.min(t1, v)
+			const xLo = o.x - o.halfX,
+				xHi = o.x + o.halfX
+			if (Math.abs(dx) < 1e-9) {
+				if (a.x <= xLo || a.x >= xHi) continue
+			} else {
+				let u = (xLo - a.x) / dx,
+					v = (xHi - a.x) / dx
+				if (u > v) {
+					const tmp = u
+					u = v
+					v = tmp
 				}
-				if (t0 > t1) break
+				if (u > t0) t0 = u
+				if (v < t1) t1 = v
+				if (t0 > t1) continue
+			}
+			const yLo = o.bottom ?? -Infinity,
+				yHi = o.height
+			if (Math.abs(dy) < 1e-9) {
+				if (a.y <= yLo || a.y >= yHi) continue
+			} else {
+				let u = (yLo - a.y) / dy,
+					v = (yHi - a.y) / dy
+				if (u > v) {
+					const tmp = u
+					u = v
+					v = tmp
+				}
+				if (u > t0) t0 = u
+				if (v < t1) t1 = v
+				if (t0 > t1) continue
+			}
+			const zLo = o.z - o.halfZ,
+				zHi = o.z + o.halfZ
+			if (Math.abs(dz) < 1e-9) {
+				if (a.z <= zLo || a.z >= zHi) continue
+			} else {
+				let u = (zLo - a.z) / dz,
+					v = (zHi - a.z) / dz
+				if (u > v) {
+					const tmp = u
+					u = v
+					v = tmp
+				}
+				if (u > t0) t0 = u
+				if (v < t1) t1 = v
+				if (t0 > t1) continue
 			}
 			if (t1 - t0 > 1e-4) return false
 		}

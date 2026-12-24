@@ -60,6 +60,7 @@ export function jarFace(
 	}))
 	const brows = (browed ? [-1, 1] : []).map((side) => ({ side, stroke: paint(ink, 0.06) }))
 
+	let last = null
 	return function look({
 		bow = 0,
 		brow = 0,
@@ -73,6 +74,22 @@ export function jarFace(
 		x = 0,
 		y = 0,
 	}) {
+		if (
+			last &&
+			Math.abs(last[0] - bow) < 1e-5 &&
+			Math.abs(last[1] - brow) < 1e-5 &&
+			Math.abs(last[2] - bend) < 1e-5 &&
+			Math.abs(last[3] - cock) < 1e-5 &&
+			Math.abs(last[4] - open) < 1e-5 &&
+			Math.abs(last[5] - lid) < 1e-5 &&
+			Math.abs(last[6] - cheek) < 1e-5 &&
+			Math.abs(last[7] - wink) < 1e-5 &&
+			Math.abs(last[8] - pupil) < 1e-5 &&
+			Math.abs(last[9] - x) < 1e-5 &&
+			Math.abs(last[10] - y) < 1e-5
+		)
+			return
+		last = [bow, brow, bend, cock, open, lid, cheek, wink, pupil, x, y]
 		for (const { side, white, pupil: dot } of eyes) {
 			const tall = lerp(open, 0.14, max(0, -side * wink))
 			const wide = clamp(tall - 1, 0, 2.4)
