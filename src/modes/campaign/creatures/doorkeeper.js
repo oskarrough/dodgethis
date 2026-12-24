@@ -1,8 +1,7 @@
 import * as THREE from 'three'
 import { playSample } from '../../../core/audio.js'
 import { glowMaterial } from '../../../core/marks.js'
-import { hex } from '../../../core/style.js'
-import { glows, makeStyleMaterial } from '../../../core/stylepass.js'
+import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass.js'
 import { onSlab } from '../courts/doorkeeper-lodge.js'
 import T from '../tune.js'
 import { jarFace } from './jar-face.js'
@@ -280,19 +279,19 @@ function wear(pot, mood, k, { x = 0, y = 0, blink = 0 } = {}) {
 function stairLamp(owned) {
 	const root = new THREE.Group()
 	const own = (o) => (owned.push(o), o)
-	const globe = own(new THREE.SphereGeometry(0.29, 20, 14))
-	const cold = own(makeStyleMaterial('seaTeal'))
-	const gold = own(makeStyleMaterial('ammo'))
-	const glow = own(glowMaterial(hex('ammo'), 0.5))
-	const glass = new THREE.Mesh(globe, cold)
-	const halo = new THREE.Mesh(globe, glow)
-	glows(halo, hex('ammo'))
-	root.add(glass, halo)
+	const globe = own(new THREE.SphereGeometry(0.33, 20, 14))
+	const cold = new THREE.Mesh(globe, own(makeStyleMaterial('seaTeal')))
+	// Painted over the finished frame, or the sun it stands in bleaches the gold to cream.
+	const gold = new THREE.Mesh(globe, own(new THREE.MeshBasicMaterial({ color: '#ffc02e' })))
+	const halo = new THREE.Mesh(globe, own(glowMaterial('#ffb52e', 0.4)))
+	for (const m of [gold, halo]) m.layers.set(FORWARD_LAYER)
+	glows(halo, '#c97a10')
+	root.add(cold, gold, halo)
 	return {
 		root,
 		burn(on, t = 0) {
-			glass.material = on ? gold : cold
-			halo.visible = on
+			cold.visible = !on
+			gold.visible = halo.visible = on
 			halo.scale.setScalar(1.45 + 0.12 * Math.sin(t * 2.4))
 		},
 	}
