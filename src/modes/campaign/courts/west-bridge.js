@@ -51,9 +51,10 @@ const quay = { x0: -17, x1: -6.4, z0: 81.5, z1: 89 }
 const inside = (box, { x, z }) => x > box.x0 && x < box.x1 && z > box.z0 && z < box.z1
 
 export function backOnWestBridge(last, at, beaten) {
-	if (Math.abs(last.y - deck) > 1) return null
-	const strayed = !beaten && inside(quay, last) && at.x < -10.9
-	if (!strayed && !(inside(stood, last) && inside(over, at))) return null
+	// The quay's empty dock lies two metres down.
+	const strayed = !beaten && inside(quay, last) && at.x < -10.9 && Math.abs(last.y) < 2
+	const slipped = inside(stood, last) && inside(over, at) && Math.abs(last.y - deck) < 1
+	if (!strayed && !slipped) return null
 	const west = Math.sin(last.yaw) >= 0
 	return { x: -14, y: deck, z: 76.5, yaw: west ? 1.37 : -Math.PI / 2, pitch: 0 }
 }
