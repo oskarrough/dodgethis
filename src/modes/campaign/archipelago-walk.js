@@ -1344,6 +1344,27 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		})
 	}
 
+	// On the levels without a post the fight opens where you stand. If that is inside the creature, or
+	// where the fight's own stone will be, it hops and you are eased to the nearest clear spot
+	// while the beckon runs out. Your view stays your own.
+	function giveRoom(to) {
+		const { x, z } = sim.player
+		const dur = Math.max(0.45, Math.hypot(to.x - x, to.z - z) / T.post.stride)
+		return { from: { x, z }, to, dur, k: 0 }
+	}
+	function stepRoom(room, dt) {
+		if (room.k >= 1) return
+		room.k = Math.min(1, room.k + dt / room.dur)
+		const { from, to } = room
+		const p = sim.player
+		const v = smoother(room.k)
+		const x = from.x + (to.x - from.x) * v
+		const z = from.z + (to.z - from.z) * v
+		walked += Math.hypot(x - p.x, z - p.z)
+		Object.assign(p, { x, z, vx: 0, vz: 0 })
+		if (room.k >= 1) p.y = to.y
+	}
+
 	// Only a clean throw is meant for her. One that rolls up or comes off a wall is an accident.
 	function feelThrow() {
 		const ball = flung && yourBall(sim.balls)
@@ -1546,6 +1567,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function stepWalk(dt) {
 		const intent = app.intents.drain('local')
 		const posting = !!challenging?.posting
+		const led = posting || !!challenging?.room
 		if (arrows.size === 1 && !posting) {
 			const dir = arrows.has('ArrowLeft') ? 1 : -1
 			const speed = T.arrow.speed * THREE.MathUtils.smoothstep(turnAge + dt / 2, 0, T.arrow.ramp)
@@ -1553,7 +1575,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			turnAge += dt
 		}
 		const pressed = (action) => intent.pressed.some((p) => p.action === action)
-		const sailing = ferry.sailing || posting
+		const sailing = ferry.sailing || led
 		const input = {
 			move: sailing ? { x: 0, z: 0 } : (touch.move ?? intent.move),
 			jump: !sailing && pressed('jump'),
@@ -1665,8 +1687,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (active) slowSun.step(dt)
 		nightfall.step(active ? dt : 0)
 		hud.setEdit(Boolean(currentIsland()) && !flying && !closeEditor)
-		const { start: nearby, behind, hint } = nearbyChallenger()
-		if (challenging && !challenging.struck && !challenging.posting && nearby !== challenging.start)
+		const { start: nearby, behind } = nearbyChallenger()
+		const led = challenging?.posting || challenging?.room
+		if (challenging && !challenging.struck && !led && nearby !== challenging.start)
 			challenging = null
 		if (eager && walking) eager.age += dt
 		if (eager && (nearby === eager.start || eager.age > 2 * EAGER)) eager = null
@@ -1675,7 +1698,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const keys = sim.player.held === null ? 'enter' : 'all'
 		if (mountable()) hud.invite('Climb on', keys)
 		else if (passage) hud.invite(passage, keys)
-		else if (hint) hud.invite(hint)
 		else if (challenging?.nod != null) hud.invite('Challenge accepted')
 		else
 			hud.invite(
@@ -1757,6 +1779,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				aloft = posting.rise * smoother(u / 0.12) * smoother((1 - u) / 0.12)
 			} else if (posting && !s.gait && !s.heron)
 				hop = 0.5 * Math.abs(Math.sin(Math.PI * Math.round(posting.trip / 1.5) * stands.u))
+			else if (answering && challenging.room) hop = 0.5 * Math.sin(Math.PI * challenging.room.k)
 			figure.root.position.y = at.y + scale * (0.06 * s.heed - 0.04 * nod + 0.55 * hop) + aloft
 			if (s.bowAge !== null && s.bowAge < 1) {
 				// Meet the player's eye, bow, hold, then rise. A beckon cuts the courtesy short.
@@ -1950,16 +1973,29 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				if (active && !flying) stepPost(c, dt)
 			} else if (c.struck) {
 				c.nod += dt
-				if (c.age >= TAKEN) answerThrow(c)
 			} else if (c.nod !== null) c.nod += dt
 			else if (shown ? hand.snapshot().owed < 0.12 : c.age >= T.beckonBeat) {
 				c.nod = 0
 				c.offered = sim.player.held
 			}
-			if (!c.posting && !c.struck && (shown ? !hand.animating() : c.age >= 2 * T.beckonBeat)) {
+			if (c.nod !== null && !c.start.post && !c.room && sim.player.grounded) {
+				// A throw only asks for room at arm's length. From elsewhere she hops until you come.
+				const asks = c.struck ? crowded(c.start) && !behindBack(c.start) : inReach(c.start)
+				const to = asks && openingSpot(c.start)
+				if (to && to !== HERE) c.room = giveRoom(to)
+			}
+			if (c.room && active && !flying) stepRoom(c.room, dt)
+			const ready = !c.room || c.room.k >= 1
+			if (c.struck && ready && c.age >= TAKEN) answerThrow(c)
+			if (
+				!c.posting &&
+				!c.struck &&
+				ready &&
+				(shown ? !hand.animating() : c.age >= 2 * T.beckonBeat)
+			) {
 				// A portal can move the player after the prompt was drawn. Never search for
 				// a different place to stand.
-				if (nearbyChallenger().start !== c.start) cancelBeckon()
+				if (!c.room && nearbyChallenger().start !== c.start) cancelBeckon()
 				else if (c.start.post) c.posting = takePost(c.start)
 				else startIslandRound(c.start)
 			}
@@ -2270,30 +2306,69 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		return { x: x - offset.x, y: y - offset.y, z: z - offset.z }
 	}
 
+	// The World's own floor must carry you the whole way with no wall across it, so nobody is
+	// drawn over a kerb. It reaches further than a fight's paving does: you may come in from beyond.
+	function canWalk(p, to) {
+		const raised = architecture.stonework.filter(
+			(o) => o.height > p.y + 0.3 && (o.bottom ?? -Infinity) < p.y + T.height,
+		)
+		if (mesa.navigation.sweepObstacles(p, to, T.radius - 1e-3, raised) !== null) return false
+		const far = Math.hypot(to.x - p.x, to.z - p.z)
+		for (let i = 1, n = Math.ceil(far / 0.25); i < n; i++) {
+			const x = p.x + ((to.x - p.x) * i) / n
+			const z = p.z + ((to.z - p.z) * i) / n
+			if (!(Math.abs(architecture.floor(x, p.y + 0.4, z) - p.y) < 0.4)) return false
+		}
+		return true
+	}
+
+	// Where a fight without a post opens: HERE if your feet are clear of its cast and stone, else the
+	// nearest spot that is, leaning towards one that leaves the creature before your eyes.
+	const HERE = {}
+	const ROOM = { reach: 2.2, step: 0.1, turns: 24, lean: 0.35 } // metres, metres, directions, metres
+	function openingSpot(s) {
+		const { island, at, clearOpening } = s
+		const { x, y, z } = sim.player
+		const feet = localFeet(island)
+		if (clearOpening(feet) && !crowded(s, feet)) return HERE
+		const seen = s.room
+		if (seen && seen.x === x && seen.y === y && seen.z === z && seen.yaw === yaw) return seen.spot
+		let spot = null
+		let least = Infinity
+		for (let r = ROOM.step; r <= ROOM.reach && r < least; r += ROOM.step)
+			for (let i = 0; i < ROOM.turns; i++) {
+				const a = yaw + (2 * Math.PI * i) / ROOM.turns
+				const to = { x: x + r * Math.sin(a), z: z + r * Math.cos(a) }
+				const dx = at.x - to.x
+				const dz = at.z - to.z
+				const facing = -(dx * Math.sin(yaw) + dz * Math.cos(yaw)) / (Math.hypot(dx, dz) || 1)
+				const cost = r + ROOM.lean * (1 - facing)
+				if (cost >= least) continue
+				to.y = architecture.floor(to.x, y + 0.4, to.z)
+				if (!(Math.abs(to.y - y) < 0.4)) continue
+				const { offset } = island
+				const local = { x: to.x - offset.x, y: to.y - offset.y, z: to.z - offset.z }
+				if (crowded(s, local) || !clearOpening(local) || !canWalk({ x, y, z }, to)) continue
+				least = cost
+				spot = to
+			}
+		s.room = { x, y, z, yaw, spot }
+		return spot
+	}
+
 	// The resting creature itself is the challenge, cleared or not: walk up to it on its floor,
 	// a few strides away, with no stone between your eye and its body.
 	function inReach(s) {
-		const { island, at, ground, scale, clearOpening, post, start } = s
+		const { at, ground, scale, post, start } = s
 		const p = sim.player
 		if (!p.grounded || Math.abs(p.y - ground) > 0.75) return false
 		if (Math.hypot(p.x - at.x, p.z - at.z) > scale + T.challengeReach) return false
 		// A posted creature gives up its own flagstone, so the way there must be yours to walk,
 		// through a World doorway if need be.
 		if (post) {
-			const raised = architecture.stonework.filter(
-				(o) => o.height > p.y + 0.3 && (o.bottom ?? -Infinity) < p.y + T.height,
-			)
-			if (mesa.navigation.sweepObstacles(p, start, T.radius - 1e-3, raised) !== null) return false
-			// The World's own floor must carry you the whole way, so nobody is drawn over a kerb.
-			// It reaches further than the fight's paving does: you may come in from beyond it.
-			const far = Math.hypot(start.x - p.x, start.z - p.z)
-			for (let i = 1, n = Math.ceil(far / 0.25); i < n; i++) {
-				const x = p.x + ((start.x - p.x) * i) / n
-				const z = p.z + ((start.z - p.z) * i) / n
-				if (!(Math.abs(architecture.floor(x, p.y + 0.4, z) - p.y) < 0.4)) return false
-			}
+			if (!canWalk(p, start)) return false
 			if (!takePost(s).ok) return false
-		} else if (!clearOpening(localFeet(island))) return false
+		} else if (!openingSpot(s)) return false
 		return lineClear({ x: p.x, y: p.y + T.eye, z: p.z }, { x: at.x, y: ground + scale, z: at.z })
 	}
 	function lineClear(a, b) {
@@ -2327,8 +2402,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		return ahead < -Math.max(scale, bodies[0].r)
 	}
 	// The one of its opening cast you would be standing in.
-	function crowded({ island, bodies }) {
-		const { x, y, z } = localFeet(island)
+	function crowded({ island, bodies }, { x, y, z } = localFeet(island)) {
 		return bodies.find(
 			(b) => y < b.top && y + T.height > b.y && Math.hypot(x - b.x, z - b.z) < T.radius + b.r,
 		)
@@ -2341,13 +2415,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (!active || flying || swoop.active || closeEditor || !p.grounded) return {}
 		const start = starts.find(inReach)
 		if (!start) return {}
-		const blocked = !start.post && crowded(start)
-		const behind = behindBack(start)
-		if (!blocked) return { start, behind }
-		if (behind) return {}
-		return {
-			hint: blocked === start.bodies[0] ? 'Step back to challenge' : 'Step aside to challenge',
-		}
+		return { start, behind: behindBack(start) }
 	}
 
 	const puffers = restingPuffers(starts, architecture, lineClear)
