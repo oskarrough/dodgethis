@@ -8,6 +8,7 @@ import { createCamera } from './camera.js'
 import { buildArchipelago, earns, nearestIsland, placeName } from './courts/archipelago.js'
 import { buildApproachCourt } from './courts/architecture.js'
 import { createArchipelagoView } from './courts/archipelago-view.js'
+import { upEspira, walkOnEspira } from './courts/espira-walk.js'
 import { bayCrossing } from './courts/bay-crossing.js'
 import { createAqueductCurrent } from './courts/aqueduct-current.js'
 import { createFerry, waterBerth } from './courts/aqueduct-ferry.js'
@@ -461,6 +462,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let hud, rig
 	const sounds = createSounds()
 	const altamesa = archipelago.islands.find((island) => island.name === 'altamesa')
+	const espiraStones = archipelago.islands.find((island) => island.name === 'espira').solids
 	const slowSun = createSlowSun(altamesa.print.pin, places.hollow)
 	const nightfall = createNight(slowSun)
 	const dial = createGnomonDial(places.gnomon, slowSun)
@@ -482,7 +484,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		view.root,
 		new THREE.Vector3(...clayPalette.light.dir),
 		run.signal,
-		archipelago.islands.find((island) => island.name === 'espira').solids,
+		espiraStones,
 		[...architecture.stonework, ...architecture.base],
 	)
 	// The smaller bell caged on the Sluice's lookout, and whether an ordinary walk has freed it.
@@ -796,6 +798,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const next = createSimulation(
 			{
 				...architecture,
+				walk: walkOnEspira(architecture, espiraStones),
 				fallY,
 				currents,
 				ballPassage: portals.ballPassage,
@@ -1994,7 +1997,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				: (upTowerStair(lastSafe) ??
 					backOnWestBridge(lastSafe, p, cleared.has('island-level-3')) ??
 					backOnRaceBridge(lastSafe, p) ??
-					backOnPorch(lastSafe, p))
+					backOnPorch(lastSafe, p) ??
+					upEspira(espiraStones, ground))
 			if (back) Object.assign(ground, back)
 			const look = { yaw, pitch }
 			cancelBeckon()
