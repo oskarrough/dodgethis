@@ -16,7 +16,8 @@
 // than at you, wherever you have wandered, unless you are already hiding behind the side bell.
 //
 // With the last bell she sees what she has been doing. She throws no more, nothing already in the air can
-// hurt you, and you walk out past her. `encounter.borrowed.z` is the line beyond the gates that wins it.
+// hurt you, and you walk out past her. `encounter.borrowed.z` is the line that wins it. In the World that is
+// the gateway's mouth, so whoever stops there has won once the gates are down; the trial link's lies beyond them.
 
 // One hop after every throw, between posts `stride` metres either side of the middle. She starts in the open.
 export const step = { stride: -1.5, lift: 0.24, time: 0.88, afterSpit: 0.5 }
@@ -36,6 +37,7 @@ export const createBorrowed = ({ first = false }) => ({
 
 export function createBorrowedRules(state, { player, jars, balls, devices, z, emit, win }) {
 	const bells = devices.bells
+	const gates = bells.map((bell) => devices.doorNamed(bell.to[0]))
 	const postOf = (jar) => (jar.x > jar.home ? 'flat' : 'lob')
 	function call(t) {
 		const next = bells.findIndex((bell) => !bell.on)
@@ -75,11 +77,13 @@ export function createBorrowedRules(state, { player, jars, balls, devices, z, em
 	return {
 		// Waiting always brings her next throw. Time slows for your feet only once she draws breath, and not even
 		// then while she is throwing at a bell instead of you.
+		// Once every bell has rung, the gates sink at full speed even if you stand and watch.
 		hurried: () =>
-			state.realisedAt === null &&
-			(!bells[0].on ||
-				!!shelter() ||
-				(balls.every((ball) => ball.bounced) && jars.every((jar) => !jar.windup))),
+			state.realisedAt !== null
+				? gates.some((gate) => gate.lift < 1)
+				: !bells[0].on ||
+					!!shelter() ||
+					(balls.every((ball) => ball.bounced) && jars.every((jar) => !jar.windup)),
 		// A bell to throw at in your stead: the first until it rings, or the one you hide behind.
 		aim: () => shelter() ?? (bells[0].on ? null : bells[0]),
 		// Thrown at the last bell for your sake, it clears the low wall from either post.
@@ -108,7 +112,9 @@ export function createBorrowedRules(state, { player, jars, balls, devices, z, em
 				const gate = { x: solid.x, y: 1, z: solid.z }
 				emit('realise', { jar: jars[0].index, ...at(last), gate })
 			}
-			if (player.z < z) win()
+			const clear = (gate) => gate.lift === 1 || player.z < gate.solid.z
+			const { x, halfX } = gates[0].solid
+			if (player.z < z && Math.abs(player.x - x) < halfX && gates.every(clear)) win()
 		},
 	}
 }

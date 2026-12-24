@@ -14,6 +14,9 @@ const y = 0.9 // the west landing's deck
 // It stands along the west edge and faces east, so the doorway looks straight down the bridge at you.
 const door = { x: -54.3, z: 80.72, r: 1.1, spring: y + 1.85 }
 const outside = { x: -52.2, y, z: door.z, yaw: -Math.PI / 2, pitch: 0 }
+// After a win you stand back on the bridge, looking up at all three gold bells.
+const admiring = { x: -49.08, y, z: 77.47, yaw: 2.13, pitch: 0.25 }
+const gateway = -5.3 // where you stand leaning on the trial's first gate
 const bells = [
 	{ z: door.z + 1.35, y: y + 4.35 },
 	{ z: door.z, y: y + 5.05 },
@@ -196,6 +199,10 @@ export function bellGable(scene, signal, memory, chime) {
 				dot.position.x = 0.05 * look
 			}
 		},
+		// Back from a win, they ring once more, in gold.
+		home(passed) {
+			if (passed) calling = called = 0
+		},
 		cross(p) {
 			if (p.grounded && Math.abs(p.z - door.z) < door.r && Math.abs(p.y - y) < 0.45)
 				if (p.x < door.x + 0.75 && p.x > door.x - 1) return 'enter'
@@ -225,7 +232,7 @@ export function bellGable(scene, signal, memory, chime) {
 				wayOut: out,
 				encounter: {
 					...trial,
-					borrowed: { ...trial.borrowed, first: !won },
+					borrowed: { ...trial.borrowed, z: gateway, first: !won },
 					boxes,
 					leftIsland: (p) => p.z > out.z - 0.2,
 				},
@@ -233,10 +240,10 @@ export function bellGable(scene, signal, memory, chime) {
 					passed = outcome === 'won'
 					if (!passed) return
 					won = true
-					memory?.remember({ borrowed: true, at: outside })
+					memory?.remember({ borrowed: true, at: admiring })
 				},
 				leave() {
-					leave(outside, passed)
+					leave(passed ? admiring : outside, passed)
 				},
 			}
 		},
