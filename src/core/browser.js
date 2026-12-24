@@ -6,7 +6,7 @@ import { direct, pointClick, POINT_CLICK, PRESETS } from './intents.js'
 import { createOverlay } from './overlay.js'
 import { createPerformanceMonitor } from './performance.js'
 import { framePlayed } from './play-metrics.js'
-import { telemetryOn } from './telemetry.js'
+import { setPlace, telemetryOn } from './telemetry.js'
 import { applyCssVariables } from './style.js'
 import { log, createCombatLog, createDebugPanel } from './debug.js'
 import { createProofApi } from './proof.js'
@@ -235,7 +235,7 @@ export function createBrowserApp() {
 			window: `${innerWidth}×${innerHeight}`,
 			// The deployed commit (vite.config.js `define`).
 			// oxlint-disable-next-line no-undef
-			version: typeof __COMMIT__ === 'string' ? __COMMIT__ : 'dev',
+			version: typeof __COMMIT__ === 'string' ? __COMMIT__.slice(0, 7) : 'dev',
 		}),
 	})
 
@@ -285,6 +285,7 @@ export function createBrowserApp() {
 	}
 	setDiagnostics(diagnostics)
 	app.on('mode', (id) => {
+		setPlace(id)
 		const shut = tunerShut(id)
 		if (shut && diagnostics) setDiagnostics(false)
 		panel.ignoreSaved(shut)

@@ -414,7 +414,7 @@ export default defineConfig({
 	define: {
 		__BUILD__: String(Date.now()),
 		// The commit Workers Builds deploys, so player feedback names the version it came from.
-		__COMMIT__: JSON.stringify(process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7) || 'dev'),
+		__COMMIT__: JSON.stringify(process.env.WORKERS_CI_COMMIT_SHA || 'dev'),
 	},
 	server: {
 		// Vite rejects Host headers it does not recognise. Two dev setups need

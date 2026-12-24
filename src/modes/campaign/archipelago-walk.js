@@ -1,3 +1,4 @@
+import { setPlace } from '../../core/telemetry.js'
 import * as THREE from 'three'
 import { fontFamily, watchFont } from '../../core/fonts.js'
 import { createPortal } from '../../core/portal.js'
@@ -410,7 +411,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 						: 'This browser can’t save this walk.',
 				)
 			})
-	if (memory) worldJourney(memory, 'entered')
+	setPlace('world')
 	const cleared = memory?.cleared ?? new Set()
 	let kingBeaten = memory?.king ?? (preview && params.has('king'))
 	const reins = createReins()
@@ -2103,10 +2104,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		// A region's score follows where you stand, a few times a second; pause leaves the music alone.
 		if (active && !closeEditor && !round && (regionClock += dt) >= 0.25) {
 			const p = sim.player
-			regionMusic.tick(
-				regionClock,
-				p.grounded ? nearestIsland(archipelago, { x: p.x, y: p.y, z: p.z }) : null,
-			)
+			const here = p.grounded ? nearestIsland(archipelago, p) : null
+			if (here) setPlace(here.name, moonlight.amount >= 0.5)
+			regionMusic.tick(regionClock, here)
 			regionClock = 0
 		}
 		hud.update({
@@ -2677,7 +2677,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	settle(aboard ? { ...waterBerth, yaw: ahead, pitch: above } : (memory?.at ?? spawn))
 	if (held && ferry.depart(sim.player)) ferry.step(held, sim.player)
 	// Open on the score of the place you start in (the synth lobby only where no region has one).
-	if (!regionMusic.sync(nearestIsland(archipelago, sim.player))) app.audio.setMusicScene('lobby')
+	function walkIsland() {
+		const here = nearestIsland(archipelago, sim.player)
+		setPlace(here?.name, moonlight.amount >= 0.5)
+		return here
+	}
+	if (!regionMusic.sync(walkIsland())) app.audio.setMusicScene('lobby')
+	if (memory) worldJourney(memory, 'entered')
 
 	function showStartNote(text) {
 		const note = document.createElement('p')
@@ -2835,6 +2841,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// Nido borrows the walk's night but brings its own sky and floor. As in a
 	// Challenge, the clock outside (including the sundial) waits until we leave.
 	function startRoom(room) {
+		setPlace(room === nido ? 'nido' : 'glazier', moonlight.amount >= 0.5)
 		pauseWalk()
 		view.root.visible = false
 		room.enter?.()
@@ -2851,7 +2858,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					settle(spot)
 					saveProgress()
 					returnedAt = performance.now()
-					regionMusic.sync(nearestIsland(archipelago, sim.player))
+					regionMusic.sync(walkIsland())
 					stopWalk = run.use(controlWalk)
 					presentWalk({ dt: 0 })
 				}),
@@ -2863,6 +2870,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function startIslandRound(start, given) {
 		// The last frame of the greeting opens every retry.
 		const { island, stone, encounter } = start
+		setPlace(start.king ? 'king' : island.name)
 		if (memory && !start.king) worldJourney(memory, 'started', island.name)
 		// A round ends won or lost the moment it is decided; leaving before then abandons it.
 		let ended = false
@@ -2964,7 +2972,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 						if (won) kingBeaten = true
 					}
 					// Back from a challenge, whatever played there gives way to the region's score at once.
-					regionMusic.sync(nearestIsland(archipelago, sim.player))
+					regionMusic.sync(walkIsland())
 					stopWalk = run.use(controlWalk)
 					if (retreat) {
 						hud.walkedOut()

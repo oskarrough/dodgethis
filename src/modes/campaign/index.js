@@ -1,3 +1,4 @@
+import { setPlace } from '../../core/telemetry.js'
 import * as THREE from 'three'
 import { K, createReins, swept } from './creatures/king.js'
 import { createSimulation, forwardOf, previewEncounter } from './sim.js'
@@ -154,6 +155,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			function mountLevel(prepared) {
 				activeLevel = prepared
 				level = activeLevel.level
+				if (!island) setPlace(level ? `level-${level}` : 'playground')
 				architecture = activeLevel.architecture
 				onFloor = activeLevel.onFloor
 				obstacles = activeLevel.obstacles

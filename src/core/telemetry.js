@@ -7,6 +7,16 @@ export const telemetryOn = Boolean(import.meta.env?.PROD && dsn && ourHost)
 // Start a clean series: the old production environment mixed both kinds of play.
 const agent = telemetryOn && (navigator.webdriver || /HeadlessChrome/i.test(navigator.userAgent))
 const environment = agent ? 'agent' : 'player'
+// oxlint-disable-next-line no-undef
+const release = typeof __COMMIT__ === 'string' ? __COMMIT__ : 'dev'
+export let place = 'boot'
+export let light = 'day'
+const device = !telemetryOn
+	? null
+	: /Mobi|Android|Tablet/i.test(navigator.userAgent) ||
+		  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+		? 'mobile'
+		: 'desktop'
 
 // Metrics carry only these attributes, each with only the values listed (the environment keeps test builds
 // out of the numbers); whatever else the SDK adds is dropped before sending.
@@ -14,11 +24,60 @@ const among =
 	(...words) =>
 	(value) =>
 		words.includes(value)
+const island = among(
+	...Array.from({ length: 10 }, (_, i) => `island-level-${i + 1}`),
+	'heltborg',
+	'king',
+	'basin',
+	'water',
+	'drain',
+	'bridge-approach',
+	'forecourt',
+	'aqueduct-spans',
+	'bridges-west',
+	'doorkeeper',
+	'glazier',
+	'bridges-east',
+	'arch-route-approach',
+	'arch-route-passage',
+	'arch-route-belvedere',
+	'espira',
+	'espira-bridge',
+	'workshop',
+	'mirrors',
+	'altamesa',
+	'water-stair',
+	'nido',
+)
+const screen = among(
+	'boot',
+	'home',
+	'world',
+	'campaign',
+	'dodgeball',
+	'moba',
+	'moba-lobby',
+	'moba-replay',
+	'studio',
+	'playground',
+	...Array.from({ length: 11 }, (_, i) => `level-${i + 1}`),
+)
+const knownPlace = (name) => screen(name) || island(name)
+
+export function setPlace(name, night = false) {
+	if (!telemetryOn) return
+	place = knownPlace(name) ? name : 'world'
+	light = night ? 'night' : 'day'
+}
+
 const kept = {
+	place: knownPlace,
+	light: among('day', 'night'),
+	device: among('mobile', 'desktop'),
 	step: among('entered', 'started', 'won', 'continued'),
 	cohort: (value) => /^\d{4}-W\d{2}$/.test(value),
 	mode: among('home', 'world', 'campaign', 'dodgeball', 'moba', 'moba-lobby', 'moba-replay'),
-	island: (value) => /^(heltborg|island-level-\d{1,2})$/.test(value),
+	island,
 	outcome: among('started', 'won', 'lost', 'retried', 'abandoned', 'created', 'joined', 'failed'),
 	reason: among(
 		'unavailable-id',
@@ -33,6 +92,7 @@ const kept = {
 		'old-room',
 	),
 	'sentry.environment': among(environment),
+	'sentry.release': among(release),
 }
 // Breadcrumbs and console capture record what the player did; sessions are a ping we don't read.
 const dropped = new Set(['Breadcrumbs', 'Console', 'BrowserSession'])
@@ -41,42 +101,46 @@ let sentry = null
 let loading = null
 const waiting = []
 
-// A room link is the bare code as the path and a host's peer id is `dodgethis-` + code, so any
-// address but an asset's shrinks to its origin, and peer ids lose their code.
-function scrub(text) {
-	if (typeof text !== 'string') return text
-	return text
-		.replace(/https?:\/\/[^\s'"()<>]+/g, (url) => {
-			const asset = url.match(/^(https?:\/\/[^/]+\/assets\/[^?#]*)/)
-			return asset ? asset[1] : (url.match(/^https?:\/\/[^/?#]+/)?.[0] ?? '')
-		})
-		.replace(/dodgethis-[A-Za-z0-9-]+/g, 'dodgethis-…')
-}
-
+// Messages can quote a player's text. Keep the fault and the line in our own bundle,
+// never the offending value, the page address (a room code) or a script's source.
+const faults = [
+	'Cannot read properties of undefined',
+	'Cannot read properties of null',
+	'Cannot set properties of undefined',
+	'Cannot set properties of null',
+	'Failed to fetch dynamically imported module',
+	'Failed to fetch',
+	"Failed to execute 'setPointerCapture'",
+	"Failed to execute 'setTargetAtTime'",
+	'Maximum call stack size exceeded',
+	'WebGL context lost',
+]
 function scrubEvent(event) {
 	delete event.user
 	delete event.breadcrumbs
 	delete event.extra
 	delete event.transaction
-	if (event.tags) delete event.tags.url
-	if (event.request) {
-		const agent = event.request.headers?.['User-Agent']
-		event.request = agent ? { headers: { 'User-Agent': agent } } : {}
-	}
-	if (event.message) event.message = scrub(event.message)
-	if (event.logentry) {
-		event.logentry.message = scrub(event.logentry.message)
-		delete event.logentry.params
-	}
+	delete event.request
+	delete event.contexts
+	delete event.message
+	delete event.logentry
+	event.tags = { place, light, device }
 	for (const value of event.exception?.values ?? []) {
-		value.value = scrub(value.value)
+		if (
+			!/^(?:Error|TypeError|RangeError|SyntaxError|ReferenceError|URIError|NotFoundError|InvalidStateError|SecurityError|AbortError|DOMException|UnhandledRejection)$/.test(
+				value.type,
+			)
+		)
+			value.type = 'Error'
+		value.value = faults.find((fault) => value.value?.startsWith(fault)) ?? 'Game error'
 		if (value.mechanism) delete value.mechanism.data
-		for (const frame of value.stacktrace?.frames ?? []) {
-			frame.filename = scrub(frame.filename)
-			frame.abs_path = scrub(frame.abs_path)
+		if (value.stacktrace) {
+			value.stacktrace.frames = value.stacktrace.frames.filter((frame) =>
+				/^https:\/\/dodgethis\.0sk\.ar\/assets\/[\w.-]+\.js$/.test(frame.filename),
+			)
 		}
 	}
-	return event
+	return event.exception?.values?.length ? event : null
 }
 
 // The SDK must never take the game down with it.
@@ -97,7 +161,14 @@ export function initTelemetry() {
 				Sentry.init({
 					dsn,
 					environment,
-					sendDefaultPii: false,
+					release,
+					dataCollection: {
+						userInfo: false,
+						cookies: false,
+						httpHeaders: false,
+						httpBodies: [],
+						urlQueryParams: false,
+					},
 					maxBreadcrumbs: 0,
 					integrations: (defaults) => defaults.filter((i) => !dropped.has(i.name)),
 					beforeBreadcrumb: () => null,
@@ -142,11 +213,13 @@ function send(work) {
 
 // One tally of `name`.
 export function count(name, attributes) {
-	send((Sentry) => Sentry.metrics.count(name, 1, { attributes }))
+	const tags = { place, ...attributes }
+	send((Sentry) => Sentry.metrics.count(name, 1, { attributes: tags }))
 }
 
 // One sample of a measured `value` in `unit` ('millisecond', 'ratio').
 export function distribution(name, value, unit, attributes) {
 	if (!Number.isFinite(value)) return
-	send((Sentry) => Sentry.metrics.distribution(name, value, { unit, attributes }))
+	const tags = { place, device, ...attributes }
+	send((Sentry) => Sentry.metrics.distribution(name, value, { unit, attributes: tags }))
 }
