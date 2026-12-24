@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { paperDepth } from '../../../core/lens.js'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
 import { REACH, SHEET, SUNSET, TILE } from './crayon-sky-sheet.js'
-import { dark, moonlight } from './night.js'
+import { dark, moonlight, night } from './night.js'
 import { nightHorizon } from './skyline.js'
 
 // A trial, only at `&sky=crayon`: as the day goes, the World's sky is drawn over in crayon, stroke by
@@ -179,6 +179,8 @@ export function addCrayonSky(sky, sunDisc, own) {
 	const corner = new THREE.Vector2()
 	let whole = false
 	let since = 0 // when the last piece went up
+	let hour = night.value
+	let dawn = false
 	const hand = new Worker(new URL('./crayon-sky-worker.js', import.meta.url), { type: 'module' })
 	hand.onmessage = ({ data }) => pieces.push(data)
 	hand.onerror = ({ message }) => console.warn('The crayon sky was not drawn:', message)
@@ -201,11 +203,16 @@ export function addCrayonSky(sky, sunDisc, own) {
 			// Drawn late, it still comes in stroke by stroke.
 			const ready = whole ? smoothstep(performance.now() - since, 0, 2500) : 0
 			arrive.value = Math.min(ready, smoothstep(k, 0.05, 0.31))
-			leave.value = smoothstep(k, 0.7, 0.96)
+			// It belongs to the dusk. The sun only goes forward, so a night that fades is a morning; `night`
+			// keeps that hour through a Challenge.
+			if (night.value !== hour) dawn = night.value < hour
+			hour = night.value
+			leave.value = dawn ? Math.min(1, leave.value + 0.02) : smoothstep(k, 0.7, 0.96)
 			dome.visible = arrive.value > 0 && leave.value < 1
 			paperDepth.value = dome.visible ? 0.999999 : 2
 			// The painted glow stays when the sun has gone under.
-			glow.material.uniforms.shine.value = arrive.value * (1 - smoothstep(k, 0.4, 0.58))
+			glow.material.uniforms.shine.value =
+				arrive.value * (1 - leave.value) * (1 - smoothstep(k, 0.4, 0.58))
 			glow.visible = glow.material.uniforms.shine.value > 0
 		},
 		dispose() {
