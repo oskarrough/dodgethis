@@ -45,6 +45,7 @@ export default {
 		// resting creature alone (with `first` laid over it), then these `arrivals` once it has
 		// fallen (`afterJars`), in place of the rest of the level's cast.
 		// Level 4: one Snapper, and a wall at your back for him to bite; then two more, one at a time.
+		// Level 5: one Puffer, then three more, each after the last has burst.
 		// Level 7: one Snapper beyond the hurdle, a second when the first is beaten, the other jar later.
 		lessons: {
 			4: {
@@ -59,6 +60,26 @@ export default {
 						count: 2,
 						waitForDefeat: true,
 						afterJars: true,
+					},
+				],
+			},
+			5: {
+				// His first ball floats into your empty hand, and he stays swollen while you throw it back.
+				first: { fireAt: 1.2, opening: { flight: 1.5, gentle: true, soft: true }, holds: 3 },
+				arrivals: [
+					{
+						x: -10,
+						z: -24.6,
+						r: 1.7,
+						preset: 'small',
+						firstAt: 1.5,
+						interval: 1.5,
+						count: 3,
+						waitForDefeat: true,
+						afterJars: true,
+						shotDelay: 1.6,
+						opening: { flight: 1.3, gentle: true, soft: true },
+						holds: 2,
 					},
 				],
 			},

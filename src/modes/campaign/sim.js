@@ -268,7 +268,7 @@ export function createSimulation(
 	// World counts your losses in the encounter, and this copy never changes (see `firstFight` in tune.js).
 	const firstFight = encounter.firstFight ? { losses: encounter.firstFight.losses ?? 0 } : null
 	let reachedAt = -Infinity
-	function makeShooter({ preset, x, y = 0, z, fireAt, opening, loft, wakes, waits }, index) {
+	function makeShooter({ preset, x, y = 0, z, fireAt, opening, loft, wakes, waits, holds }, index) {
 		const j = T.shooters.find((spec) => spec.preset === preset)
 		// Tinaja's low drive just skims the parapet in the seventh court.
 		// Lift the whole pot there, not the ball or its flight path.
@@ -291,6 +291,7 @@ export function createSimulation(
 			opening,
 			loft: loft ?? j.loft,
 			wakes, // asleep until the player is this far north
+			holds, // a Puffer being taught stays swollen this long after he spits
 			hover,
 			y: y + hover,
 			base: y,
@@ -493,10 +494,11 @@ export function createSimulation(
 			return exhale(elapsed - T.windup)
 		}
 		if (jar.windup || jar.released === undefined) return jar.windup
-		return exhale(sim.t - jar.released)
+		return exhale(sim.t - jar.released - (jar.holds ?? 0))
 	}
 
 	function exhale(age) {
+		if (age < 0) return -0.001 // held at his fullest
 		return age < linger + sink ? -Math.max(0.001, age) : 0
 	}
 
@@ -1355,7 +1357,7 @@ export function createSimulation(
 	const ground = { architecture, obstacles, bounds: navigation.bounds, onFloor }
 
 	function spawnFoe(
-		{ preset, x, y = 0, z, shotDelay = T.zoneShotDelay, leap, opening },
+		{ preset, x, y = 0, z, shotDelay = T.zoneShotDelay, leap, opening, holds },
 		zoneIndex,
 	) {
 		const readyAt = sim.t + shotDelay
@@ -1364,7 +1366,7 @@ export function createSimulation(
 			actor = groups[preset].add({ x, z })
 			actor.readyAt = readyAt
 		} else {
-			actor = makeShooter({ preset, x, y, z, fireAt: readyAt, opening }, jars.length)
+			actor = makeShooter({ preset, x, y, z, fireAt: readyAt, opening, holds }, jars.length)
 			jars.push(actor)
 		}
 		if (range) return
