@@ -6,7 +6,7 @@ import { direct, pointClick, POINT_CLICK, PRESETS } from './intents.js'
 import { createOverlay } from './overlay.js'
 import { createPerformanceMonitor } from './performance.js'
 import { framePlayed } from './play-metrics.js'
-import { setPlace, telemetryOn } from './telemetry.js'
+import { captureBootError, setPlace, telemetryOn } from './telemetry.js'
 import { applyCssVariables } from './style.js'
 import { log, createCombatLog, createDebugPanel } from './debug.js'
 import { createProofApi } from './proof.js'
@@ -396,14 +396,14 @@ export function createBrowserApp() {
 		if (telemetryOn) framePlayed(app.modes.active, interval, drawn, app.clock.paused)
 
 		frames++
-		fpsTimer += interval / 1000
+		fpsTimer += Number.isFinite(interval) ? interval / 1000 : 0
 		if (fpsTimer >= 0.5) {
 			stats.fps = Math.round(frames / fpsTimer)
 			stats.perf = perf.enabled ? perf.report() : null
 			frames = 0
 			fpsTimer = 0
 		}
-		if (perf.enabled)
+		if (perf.enabled && Number.isFinite(interval))
 			perf.record({
 				frame: interval,
 				simulation: simulationEnd - frameStart,
@@ -429,6 +429,7 @@ export function createBrowserApp() {
 }
 
 export function reportBootError(err) {
+	captureBootError(err)
 	console.error(err)
 	log.error('boot failed', String(err))
 	const hud = document.querySelector('.hud')

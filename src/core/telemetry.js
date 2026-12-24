@@ -117,6 +117,7 @@ const faults = [
 	"Failed to execute 'setTargetAtTime'",
 	'Maximum call stack size exceeded',
 	'WebGL context lost',
+	'Invalid benchmark duration',
 ]
 function scrubEvent(event) {
 	delete event.user
@@ -127,6 +128,7 @@ function scrubEvent(event) {
 	delete event.contexts
 	delete event.message
 	delete event.logentry
+	const fallback = event.tags?.boot === true ? 'Boot failed' : 'Game error'
 	event.tags = { place, light, device }
 	for (const value of event.exception?.values ?? []) {
 		if (
@@ -135,7 +137,7 @@ function scrubEvent(event) {
 			)
 		)
 			value.type = 'Error'
-		value.value = faults.find((fault) => value.value?.startsWith(fault)) ?? 'Game error'
+		value.value = faults.find((fault) => value.value?.startsWith(fault)) ?? fallback
 		if (value.mechanism) delete value.mechanism.data
 		if (value.stacktrace) {
 			value.stacktrace.frames = value.stacktrace.frames.filter((frame) =>
@@ -210,7 +212,7 @@ function atWork() {
 const openedAtWork = telemetryOn && atWork()
 const quiet = () => !agent && (openedAtWork || atWork())
 
-// Metrics wait in a short queue until the SDK arrives; a page that never loads it drops them.
+// Reports wait in a short queue until the SDK arrives; a page that never loads it drops them.
 // Each goes out under a trace of its own, so no two can be joined to each other or to an error report.
 function send(work) {
 	if (!telemetryOn || quiet()) return
@@ -220,13 +222,18 @@ function send(work) {
 	initTelemetry()
 }
 
+// The boot screen catches its own errors, so the global handler never sees them.
+export function captureBootError(error) {
+	send((Sentry) => Sentry.captureException(error, { tags: { boot: true } }))
+}
+
 // One tally of `name`.
 export function count(name, attributes) {
 	const tags = { place, ...attributes }
 	send((Sentry) => Sentry.metrics.count(name, 1, { attributes: tags }))
 }
 
-// One sample of a measured `value` in `unit` ('millisecond', 'ratio').
+// One sample of a measured `value` in `unit` ('millisecond', 'second', 'ratio').
 export function distribution(name, value, unit, attributes) {
 	if (!Number.isFinite(value)) return
 	const tags = { place, device, ...attributes }
