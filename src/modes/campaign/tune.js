@@ -80,6 +80,42 @@ export default {
 					},
 				],
 			},
+			// Level 3: the near Puffer, then the other, who waits in view beside the bell's screen and fights
+			// from there. Their balls come low and slow, and only at someone who can see who throws (`seen`).
+			3: {
+				firstFight: { mercy: 1, reaches: true, rolls: 2.6 },
+				hit: true, // a ball in his belly is a Challenge, as it is for the Yard's jar
+				first: {
+					fireAt: 1.2,
+					opening: { flight: 1.4, loft: 0.15, gentle: true, patient: true, soft: true, seen: true },
+					holds: 3,
+				},
+				arrivals: [
+					{
+						x: -7.2,
+						z: 1.1,
+						r: 1.5,
+						put: true,
+						preset: 'small',
+						firstAt: 1.7,
+						interval: 1,
+						count: 1,
+						waitForDefeat: true,
+						afterJars: true,
+						bench: { opens: 1, seats: [[-7.2, 1.1]] },
+						shotDelay: 2.6,
+						opening: {
+							flight: 1.4,
+							loft: 0.15,
+							gentle: true,
+							patient: true,
+							soft: true,
+							seen: true,
+						},
+						holds: 3,
+					},
+				],
+			},
 			4: {
 				arrivals: [
 					{

@@ -1406,6 +1406,15 @@ export function createSimulation(
 			jar.next = sim.t + 0.1
 			return
 		}
+		// `seen` in a first fight: nobody throws from behind you, or from behind a wall.
+		if (firstFight && !sentries && jar.opening?.seen) {
+			const eye = { x: player.x, y: player.y + T.eye, z: player.z }
+			const him = { x: jar.x, y: jar.y + 1.2, z: jar.z }
+			if (gazeAt(him, eye) < GAZE || obstacles.some((o) => crossing(eye, him, o, 0) !== null)) {
+				jar.next = sim.t + 0.1
+				return
+			}
+		}
 		// Check sight even for a sentry set to fire at zero. Once the jar draws
 		// breath a dash behind the reveal still sends its shot into the clay.
 		if (sentries) {

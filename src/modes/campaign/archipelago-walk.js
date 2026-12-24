@@ -1636,6 +1636,18 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		})
 	}
 
+	// Until you have beaten him, a ball in the belly of Level 3's Puffer is a Challenge too. From the
+	// doorway it brings you the last step in. From farther off he hops until you come over.
+	function hitPuffer(start) {
+		if (cleared.has(start.island.name) || !T.post.lessons[start.island.level]?.hit) return false
+		if (challenging) return challenging.start === start
+		if (opensFrom(start) || (!behindBack(start) && sim.player.grounded && openingSpot(start))) {
+			challenge(start)
+			challenging.hit = true
+		} else eager = { start, age: 0, hit: true }
+		return true
+	}
+
 	// A foot in the air decides nothing yet.
 	function answerThrow({ start }) {
 		if (!sim.player.grounded) return
@@ -2034,7 +2046,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		stepCallHint(walking ? dt : 0)
 		const { start: nearby, behind } = nearbyChallenger()
 		const led = challenging?.posting || challenging?.room
-		if (challenging && !challenging.struck && !led && nearby !== challenging.start)
+		if (
+			challenging &&
+			!challenging.struck &&
+			!challenging.hit &&
+			!led &&
+			nearby !== challenging.start
+		)
 			challenging = null
 		if (eager && walking) eager.age += dt
 		if (eager && (nearby === eager.start || eager.age > 2 * EAGER)) eager = null
@@ -2117,7 +2135,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const hopAge = called ? beckon.seen - BECKON_HOP + 0.42 : -1
 			let hop = hopAge > 0 && hopAge < 0.42 ? Math.sin((Math.PI * hopAge) / 0.42) : 0
 			if (waiting && eager.age < EAGER)
-				hop = 0.6 * Math.abs(Math.sin((Math.PI * eager.age) / EAGER_HOP))
+				// A Puffer is small and may be a whole bridge away, so he hops higher than she does.
+				hop = (eager.hit ? 2 : 0.6) * Math.abs(Math.sin((Math.PI * eager.age) / EAGER_HOP))
 			// Up to knock the ball off its line, down again to be under it.
 			if (answering && challenging.skimmed && challenging.age < SKIM.hop)
 				hop = 0.8 * Math.sin((Math.PI * challenging.age) / SKIM.hop)
@@ -2268,7 +2287,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			active ? camera : null,
 			challenging?.start,
 		)
-		if (!closeEditor) puffers(active && !flying ? dt : 0, sim, camera, challenging?.start)
+		// While he hops for you he has no breath to hold.
+		if (!closeEditor)
+			puffers(active && !flying ? dt : 0, sim, camera, (challenging ?? eager)?.start)
 		washing.update(active ? dt : 0, sim.player)
 		chair(
 			active && !flying && !closeEditor ? dt : 0,
@@ -2348,7 +2369,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const ring = awayFrom(c.start)
 			if ((c.nod !== null || ring) && !c.start.post && !c.room && sim.player.grounded) {
 				// A throw only asks for room at arm's length. From elsewhere she hops until you come.
-				const asks = c.struck ? crowded(c.start) && !behindBack(c.start) : inReach(c.start)
+				const asks = c.struck ? crowded(c.start) && !behindBack(c.start) : c.hit || inReach(c.start)
 				const far = c.start.island.level === 1 && !behindBack(c.start) && (c.struck || asks)
 				const back = far && stage(c.start)
 				const to = !back && asks && openingSpot(c.start)
@@ -2370,9 +2391,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			) {
 				// A portal can move the player after the prompt was drawn. Never search for
 				// a different place to stand.
-				if (!c.room && nearbyChallenger().start !== c.start) cancelBeckon()
-				else if (c.start.post) c.posting = takePost(c.start)
-				else startIslandRound(c.start)
+				if (!c.room && nearbyChallenger().start !== c.start && !(c.hit && opensFrom(c.start))) {
+					cancelBeckon()
+					if (c.hit) eager = { start: c.start, age: 0, hit: true }
+				} else if (c.start.post) c.posting = takePost(c.start)
+				else {
+					startIslandRound(c.start)
+					// However you leave the fight, the ball you hit him with is back in your hand.
+					if (c.hit) sim.callHome()
+				}
 			}
 		}
 		const free = active && !flying && !closeEditor && !round && !challenging
@@ -3014,7 +3041,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		solids: () => architecture.stonework,
 		navigation: mesa.navigation,
 	})
-	const puffers = restingPuffers(starts, architecture, lineClear)
+	const puffers = restingPuffers(starts, architecture, lineClear, hitPuffer)
 	const homecoming = homecomings(walk, starts, cleared, run.signal, {
 		pool: view.basin,
 		inkBall: view.inkBall,

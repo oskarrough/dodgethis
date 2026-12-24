@@ -7,7 +7,9 @@ import { still, throwOf } from './your-throw.js'
 // The Puffers who rest in the World, on Levels 3 and 5, hold their breath at you: puffer-breath.js
 // decides, puffer-figure.js draws, and this puts the two in the World and lets your ball touch them.
 //
-// Hook: `const puffers = restingPuffers(starts, architecture, lineClear)` once the walk's `starts` exist,
+// `answers(start)` hears of a ball that hits him, and says whether he takes it for a Challenge.
+//
+// Hook: `const puffers = restingPuffers(starts, architecture, lineClear, answers)` once the walk's `starts` exist,
 // then `puffers(dt, sim, camera, challenged)` each frame after they are posed, with `dt` 0 while paused and
 // `challenged` the start now being accepted; `puffers.reset()` on a restart. He belongs to this only while
 // you are within EARSHOT of him. Beyond it he is exactly as the walk built him, and anyone may borrow him.
@@ -121,7 +123,7 @@ export function drawBreath({ root, draw }, pose, { x, y, z }) {
 	root.scale.set(pose.wide, pose.tall, pose.wide)
 }
 
-function restingPuffer(start, seed, { stonework, floor }, lineClear) {
+function restingPuffer(start, seed, { stonework, floor }, lineClear, answers) {
 	const { figure, at, ground } = start
 	const { root } = figure
 	const breath = pufferBreath(seed)
@@ -182,6 +184,8 @@ function restingPuffer(start, seed, { stonework, floor }, lineClear) {
 			const reach = pose.radius + T.ballRadius
 			if (d > reach) continue
 			touched = throwOf(ball)
+			// Taken for a Challenge, it brings him back to his place instead of sending him flying.
+			if (answers(start)) breath.recall(you)
 			breath.bop(you)
 			// He is a bag of air. It comes off him softly, up and back the way it came.
 			ball.x = x0 + (nx * reach) / d
@@ -228,7 +232,7 @@ function restingPuffer(start, seed, { stonework, floor }, lineClear) {
 			if (hypot(p.x - at.x, p.z - at.z) > EARSHOT) return leave()
 			near = true
 			// The walk has just posed him in his place: a nod, a bow, a turn towards you.
-			const { x: nod } = root.rotation
+			const { x: nod, y: turned } = root.rotation
 			const lift = root.position.y - at.y
 			if (dt > 0) {
 				regard(sim)
@@ -241,6 +245,8 @@ function restingPuffer(start, seed, { stonework, floor }, lineClear) {
 			// Going to his post he is wherever the walk has just put him.
 			const where = start.astray ? { x: root.position.x, y: ground, z: root.position.z } : mine
 			drawBreath(figure, breath.pose, where)
+			// Drawing him squares him up. While he answers you he keeps his eyes on you.
+			if (challenged === start && breath.pose.yaw === null) root.rotation.y = turned
 			if (breath.mode !== 'rest') root.visible = true
 			if (!breath.out) {
 				root.rotation.x += nod
@@ -250,10 +256,10 @@ function restingPuffer(start, seed, { stonework, floor }, lineClear) {
 	}
 }
 
-export function restingPuffers(starts, architecture, lineClear) {
+export function restingPuffers(starts, architecture, lineClear, answers = () => false) {
 	const puffers = starts
 		.filter(({ encounter }) => encounter.jars[0]?.preset === 'small')
-		.map((start) => restingPuffer(start, Math.random() * 2 ** 32, architecture, lineClear))
+		.map((start) => restingPuffer(start, Math.random() * 2 ** 32, architecture, lineClear, answers))
 	function step(dt, sim, camera, challenged) {
 		for (const puffer of puffers) puffer.step(dt, sim, camera, challenged)
 	}
