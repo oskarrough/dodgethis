@@ -1323,7 +1323,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const walk = Math.hypot(start.start.x - p.x, start.start.z - p.z)
 		const q = {
 			start,
-			from: { x: p.x, z: p.z },
+			from: { x: p.x, y: p.y, z: p.z },
 			dur: Math.max(
 				P.least,
 				trip / (start.heron ? P.stalk : P.pace) + P.settle,
@@ -1443,7 +1443,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		// Leave the fight unfinished and you are back where you beckoned from, not inside it.
 		start.cameFrom = {
 			x: q.from.x,
-			y: p.y,
+			y: q.from.y, // a tread of the stair is not at the height of the post
 			z: q.from.z,
 			yaw: q.yaw,
 			pitch: q.pitch,
