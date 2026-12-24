@@ -52,7 +52,7 @@ const waiting = (jars, balls, { x, z }) =>
 		(b) => b.gone || (b.bounced && b.owner !== 'held' && Math.hypot(b.x - x, b.z - z) > NEAR),
 	) &&
 	jars.some((j) => j.alive) &&
-	jars.every((j) => !j.alive || j.coat || j.wokeAt === Infinity)
+	jars.every((j) => !j.alive || j.coat || j.aside)
 
 // Standing still slows the world, but never while his hands are on their way.
 export const hurried = (jars, balls, t, player) =>
@@ -77,10 +77,12 @@ export const hurried = (jars, balls, t, player) =>
 // and time is your own again, so a catch you walk to is as slow as ever.
 const COMING = 0.6
 const IN_REACH = 0.3
-export function arriving(ball, hand, catchable) {
+const UNHURRIED = 0.12 // in reach, from a `patient` one: about four seconds to find the click
+export function arriving(ball, hand, catchable, patient) {
 	const away = Math.hypot(ball.x - hand.x, ball.y - hand.y, ball.z - hand.z)
 	if (away > T.reach) return COMING
-	return catchable() === ball ? IN_REACH : 0
+	if (catchable() !== ball) return 0
+	return patient ? UNHURRIED : IN_REACH
 }
 export function createLesson(player) {
 	let watched = null // the ball, and where you stood when it was thrown
@@ -92,7 +94,7 @@ export function createLesson(player) {
 		const { x, y, z } = watched
 		if (Math.hypot(player.x - x, player.y - y, player.z - z) > 0.05) watched.x = Infinity
 		if (watched.x === Infinity) return 0
-		return arriving(ball, hand, catchable)
+		return arriving(ball, hand, catchable, jar.opening?.patient)
 	}
 }
 

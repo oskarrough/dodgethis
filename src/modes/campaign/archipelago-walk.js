@@ -3148,7 +3148,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				!jar.opening && { opening: { flight: T.post.answer, gentle: true } }),
 			...(handover && {
 				opening: handover.openings[jar.preset],
-				...(i === 0 && { waits: { from: handover.at.x, ...handover.leap } }),
+				...(i === 0 && { waits: { from: handover.at.x, peek: handover.peek, ...handover.leap } }),
 			}),
 		}))
 		pauseWalk()

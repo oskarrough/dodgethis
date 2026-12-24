@@ -306,11 +306,12 @@ export function createSimulation(
 			yaw: Math.atan2(player.x - x, player.z - z),
 			...(j.id === 'gaban' && { coat: createCoat() }),
 			...(firstFight && { firstFight: true, spits: [] }),
-			// She leaps aside from `waits.from` to her own post, and stays out of it until the others are down.
+			// She leaps aside from `waits.from` to her own post and only watches: beat the others and you have won.
 			...(waits && {
 				x: waits.from,
 				next: Infinity,
-				wokeAt: Infinity,
+				aside: true,
+				peek: waits.peek,
 				hop: { at: 0.25, from: waits.from, to: x, lift: waits.lift, time: waits.time },
 			}),
 		}
@@ -453,14 +454,15 @@ export function createSimulation(
 	function impatience(still) {
 		if (!firstFight || player.held !== null || still < T.firstFight.patience) return 0
 		const ball = balls.find((b) => b.owner === 'jar' && !b.gone && !b.bounced)
-		return ball ? arriving(ball, sim.hand(), sim.catchable) : 1
+		if (!ball) return 1
+		return arriving(ball, sim.hand(), sim.catchable, jars[ball.from].opening?.patient)
 	}
 	// The least the world slows to while you stand still, and have stood for so many real seconds.
 	sim.pace = (still = 0) =>
 		sim.over ? 0 : Math.max(lesson(jars, balls, sim.hand(), sim.catchable), impatience(still))
 	sim.hurried = () =>
 		!sim.over &&
-		(jars.some((j) => j.alive && j.wokeAt === Infinity && j.hop) ||
+		(jars.some((j) => j.alive && j.aside && j.hop) ||
 			nido?.hurried() ||
 			loan?.hurried() ||
 			hurried(jars, balls, sim.t, player))
@@ -1253,7 +1255,7 @@ export function createSimulation(
 		jar.y = y
 		if (sim.t >= hop.at + (hop.time ?? jar.step.time)) {
 			if (!hop.time) jar.stride = loan ? loan.stride(jar) : -jar.stride
-			if (jar.wokeAt === Infinity) jar.hop = null
+			if (jar.aside) jar.hop = null
 			else if (jar.step.rest != null) planHop(jar, sim.t + jar.step.rest)
 			else jar.hop = null
 		}
@@ -1351,7 +1353,7 @@ export function createSimulation(
 	// at the mouth, in the first frame of play, the editor and the replay alike.
 	for (const jar of jars) {
 		if (jar.next < 0) startWindup(jar, jars.length)
-		else if (jar.step?.rest != null && jar.wokeAt === undefined) planHop(jar, jar.step.rest)
+		else if (jar.step?.rest != null && !jar.aside) planHop(jar, jar.step.rest)
 	}
 
 	const ground = { architecture, obstacles, bounds: navigation.bounds, onFloor }
@@ -1866,16 +1868,13 @@ export function createSimulation(
 		if (!zone && jars.every((j) => !j.alive || j.zoneIndex !== undefined))
 			for (const z of zones)
 				if (z.afterJars && z.next === Infinity && z.remaining) z.next = sim.t + z.firstAt
-		const idle = jars.filter((j) => j.alive && j.wokeAt === Infinity)
-		if (idle.length && jars.every((j) => !j.alive || idle.includes(j)))
-			for (const jar of idle) {
-				// Now it is her turn, and she leaps on the spot to say so.
-				jar.wokeAt = sim.t
-				jar.next = sim.t + 2.4
-				jar.hop = { at: sim.t + 0.9, from: jar.x, to: jar.x, lift: 0.9, time: 0.7 }
-			}
 		if (foes.some(([, actors]) => actors.some(standing))) return
-		if (jars.every((j) => !j.alive) && zones.every((z) => !z.remaining)) endRound('won')
+		if (jars.some((j) => j.alive && !j.aside) || zones.some((z) => z.remaining)) return
+		// His sitting down shakes the floor, and bounces whoever only watched back into your view.
+		for (const jar of jars)
+			if (jar.alive)
+				jar.hop = { at: sim.t + 0.04, from: jar.x, to: jar.peek, lift: 0.8, time: 0.32 }
+		endRound('won')
 	}
 
 	// Past your reach or on the paving: the one who spat it can see that it missed, and on
@@ -2063,6 +2062,7 @@ export function createSimulation(
 				}
 			}
 		}
+		if (sim.over === 'won') for (const jar of jars) if (jar.aside) stepHop(jar)
 		stepBalls(dt)
 		if (devices.any) stepDevices(dt)
 		if (loan && !sim.over) loan.step(sim.t)
@@ -2178,7 +2178,8 @@ export function createSimulation(
 		'called',
 		'yaw',
 		'zoneIndex',
-		'wokeAt',
+		'aside',
+		'peek',
 	]
 	function storedShooter(j) {
 		const s = {}

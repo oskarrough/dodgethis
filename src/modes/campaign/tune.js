@@ -112,14 +112,14 @@ export default {
 		},
 		// Until Level 8 is first won in the World, the jar you challenge hands you over: she leads you to
 		// `at`, right in front of Gabán, and leaps aside from there to her own post. He fights alone, his
-		// every ball slow and his belly bare for as long as you hold one, and she joins in once he is down.
+		// every ball slow and his belly bare for as long as you hold one, and when he sits down you have won.
 		handover: {
 			8: {
 				at: { x: -5.3, z: -17 },
 				leap: { lift: 1.2, time: 0.8 },
+				peek: -7.7, // where his fall bounces her to, beside him as you see it
 				openings: {
 					gaban: { flight: 1.4, loft: 0.15, lesson: true, patient: true, soft: 'mercy' },
-					big: { flight: 1.5, loft: 0.15, gentle: true, soft: 'mercy' },
 				},
 			},
 		},
