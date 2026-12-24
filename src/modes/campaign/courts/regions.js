@@ -35,6 +35,18 @@ export const places = {
 		over: { x0: -2.4, x1: 2.4, z0: 43.5, z1: 59.4 },
 		to: { x: -7.3, y: 0, z: 54.6, yaw: -0.11, pitch: 0 },
 	},
+	// Any other fall from that stair ends on it again, on the landing below, facing the way up.
+	towerStair: {
+		x0: -1.8,
+		x1: 4.6,
+		z0: 59,
+		z1: 70.2,
+		landings: [
+			{ from: 1, to: { x: -0.3, y: 2.105, z: 66.6, yaw: 0, pitch: 0 } },
+			{ from: 4.2, to: { x: -0.45, y: 4.274, z: 60.3, yaw: -Math.PI / 2, pitch: 0 } },
+		],
+		top: 5.8,
+	},
 	// Altamesa: rock walls 3 m thick round a hollow, its rim at 7.2, its floor at 1.8.
 	altamesa: { x0: 64, x1: 82, z0: 58, z1: 76, rim: 7.2, floor: 1.8 },
 	hollow: { x0: 67, x1: 79, z0: 61, z1: 73 },

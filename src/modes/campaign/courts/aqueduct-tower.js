@@ -5,6 +5,9 @@ import { buildPotterRoom } from './potter-room.js'
 // The narrow bank between the two falls. Local to the Aqueduct in the World.
 export const towerGap = [-3.57, 0.9]
 
+// An orange tree above the turn, where the steps go on to the right: x, z, y and size.
+export const towerTree = [-2.05, -14.5, 0.9 * AQUEDUCT_TOWER.lipY + 0.48, 0.32]
+
 export function buildTowerStair({ block, vault }) {
 	const lip = AQUEDUCT_TOWER.lipY
 	const step = lip / 20
@@ -30,6 +33,23 @@ export function buildTowerStair({ block, vault }) {
 	}
 	block('sand', -5.45, -13.45, 2.1, 1.9, upper, 14 * step, 0.065)
 
+	// Cheeks climb with both flights and close the first landing, so a careless step meets a wall.
+	// All of them are low enough to hop over.
+	const cheek = (x, z, w, d, foot) => block('biscuit', x, z, w, d, foot - 0.35, foot + 0.48, 0.045)
+	for (const side of [-1, 1]) {
+		const x = bank + side * (half + 0.11)
+		cheek(x, -3.87, 0.22, 0.26, step) // from the back of the kerb
+		for (let i = 1; i < 5; i++) cheek(x, -3.75 - i / 2, 0.22, 0.5, (i + 1) * step)
+	}
+	cheek(-5.57, -5.89, 1.76, 0.22, 5 * step)
+	cheek(bank + half + 0.11, -7.05, 0.22, 2.1, 5 * step)
+	for (let i = 0; i < 9; i++) {
+		cheek(-6.34, -8.25 - i / 2, 0.22, 0.5, (i + 6) * step)
+		// On the right the tower's own jamb is wall enough until here.
+		if (i > 4) cheek(-4.09, -8.25 - i / 2, 0.22, 0.5, (i + 6) * step)
+	}
+	for (let i = 0; i < 4; i++) cheek(-4.15 + i / 2, -12.39, 0.5, 0.22, (i + 15) * step)
+
 	// Turn east above Mirrors. Low cheeks catch the ends of the long runs without
 	// closing the view down to the glass or the way north to Heltborg.
 	block('biscuit', -6.34, -7, 0.22, 1.92, 5 * step, 5 * step + 0.48, 0.045)
@@ -44,6 +64,8 @@ export function buildTowerStair({ block, vault }) {
 	block('sand', -1.45, -13.45, 1.9, 1.9, upper, 18 * step, 0.065)
 	// As far as the flight to the lit room.
 	block('biscuit', -2.05, -14.26, 0.7, 0.24, 18 * step, 18 * step + 0.48, 0.045)
+	// The pot for `towerTree`.
+	block('oxide', -2.05, -14.6, 0.66, 0.46, 18 * step - 0.5, 18 * step + 0.52, 0.06)
 	block('biscuit', -0.64, -13.45, 0.24, 1.86, 18 * step, 18 * step + 0.48, 0.045)
 
 	// The last two steps face home. A thinner, lower arch just inside the white one

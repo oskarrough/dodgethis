@@ -14,6 +14,7 @@ import {
 	buildTowerStair,
 	towerGap,
 	towerRoom,
+	towerTree,
 } from './aqueduct-tower.js'
 import { addWheelCollision } from './potter-room.js'
 import { aqueduct, buildHeltborg, clayWorld, pottersYard, seatKerbs } from './architecture.js'
@@ -723,6 +724,7 @@ export function buildArchipelago() {
 			footedTower: true,
 		})
 		buildTowerStair(mirrorWorld(local, collision, offset))
+		courtyardTree(parts, ...towerTree)
 		buildTowerRoom(mirrorWorld(local, collision, offset))
 		addWheelCollision(collision.geometry, offset, towerRoom.floor)
 		buildRoomStair(mirrorWorld(local, collision, offset))

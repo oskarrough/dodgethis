@@ -1970,7 +1970,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (ground) {
 			count('world.fall')
 			const over = { ...p }
-			if (leaptAtHeron(lastSafe, p)) Object.assign(ground, places.heronLeap.to)
+			const stair = leaptAtHeron(lastSafe, p) ? places.heronLeap.to : upTowerStair(lastSafe)
+			if (stair) Object.assign(ground, stair)
 			const look = { yaw, pitch }
 			cancelBeckon()
 			settle(ground)
@@ -1978,6 +1979,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			;({ yaw, pitch } = look)
 		}
 		if (sailing && !ferry.sailing) saveProgress()
+	}
+
+	function upTowerStair({ x, y, z }) {
+		const { x0, x1, z0, z1, landings, top } = places.towerStair
+		if (x < x0 || x > x1 || z < z0 || z > z1 || y > top) return null
+		return landings.findLast(({ from }) => y > from)?.to
 	}
 
 	// Only a leap from the Aqueduct's tower stair, out between the two Glasses, counts.
