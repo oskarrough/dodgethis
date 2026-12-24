@@ -22,7 +22,7 @@ Go straight to the state you changed. Start from `/` when the route itself matte
 
 `bun run new:trial <name>` writes `src/modes/campaign/playground-<name>.json`, registers it and adds a feature-map line. It opens at `/?mode=jars&trial=<name>` with one jar ahead: catch what it throws and throw it back to win.
 
-In the layout, `x` and `z` are metres on the Playground floor and `-z` is ahead of the spawn. A jar takes `preset` (`big`, `tall`, `small` and the rest in `T.shooters`, `tune.js`) and `fireAt` in seconds. A box takes `halfX`, `halfZ` and `height`. With no enemies you are handed a ball; `"oneBall": true` makes it the only one. For `devices` see `playground-lock.json`. Breaking the last enemy wins. Level time crawls while you stand still, so a scripted play has to keep moving.
+In the layout, `x` and `z` are metres on the Playground floor and `-z` is ahead of the spawn. A jar takes `preset` (`big`, `tall`, `small` and the rest in `T.shooters`, `tune.js`) and `fireAt` in seconds. A box takes `halfX`, `halfZ` and `height`. A level's `aloft` is the least time in seconds a thrown ball spends in the air, so that one thrown from close by can still be caught (Levels 6 and 8 use 0.8). With no enemies you are handed a ball; `"oneBall": true` makes it the only one. For `devices` see `playground-lock.json`. Breaking the last enemy wins. Level time crawls while you stand still, so a scripted play has to keep moving.
 
 A new rule or creature needs more: its own file (`creatures/king.js` is the pattern) and hooks in `sim.js` (including `frame`, `snapshot` and `restore`, or replay and retry go wrong), `view.js`, `replay/timeline.js`, `sounds.js` and `sound-uses.js`.
 

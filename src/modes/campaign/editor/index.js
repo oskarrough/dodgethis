@@ -153,6 +153,7 @@ const json = (draft) =>
 		[
 			'title',
 			'seed',
+			'aloft',
 			'oneBall',
 			'nido',
 			'king',
@@ -376,6 +377,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 	const {
 		title,
 		seed,
+		aloft,
 		oneBall,
 		nido,
 		king,
@@ -424,6 +426,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 	const draft = {
 		title,
 		seed,
+		...(aloft > 0 && Number.isFinite(aloft) && { aloft }),
 		...(oneBall === true && { oneBall }),
 		...(nido === true && { nido }),
 		...(king && { king: point(king) }),
