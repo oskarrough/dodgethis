@@ -1,12 +1,14 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
-// Three little clay houses, each with a chimney and a hole for a door, on quiet kerbs beside the World's
-// roads, clear of every Challenge. Nobody is in. Their owner is the stick owl (creatures/stick-owl.js), who is seldom met. What he
+// Three little clay houses, each with a chimney and a small wooden door, on quiet kerbs beside the World's
+// roads, clear of every Challenge. The door is shut, and only rattles if you knock. Their owner is the stick owl (creatures/stick-owl.js), who is seldom met. What he
 // leaves behind stands by his door for good: up to three sticks, which take root and flower.
 
 // `face` is the way the door looks: along the kerb, towards whoever comes down the road.
 export const burrows = [
-	{ name: 'quay', x: 15.6, y: 0.9, z: 85.25, face: -Math.PI / 2 }, // the Aqueduct's east quay
+	// The bridge south of the Aqueduct's east quay, well off the sparks that lead to Nido's door.
+	{ name: 'quay', x: 18.2, y: 0.9, z: 91, face: Math.PI },
 	{ name: 'landing', x: -6.9, y: 0, z: 58.25, face: Math.PI }, // west landing, south of Heltborg's forecourt
 	{ name: 'terrace', x: -36, y: -0.9, z: 15.2, face: Math.PI / 2 }, // below the potter's workshop
 ]
@@ -66,4 +68,75 @@ export function buildBurrow(part, root) {
 	)
 	part(new THREE.CylinderGeometry(0.1, 0.13, 0.42, 8), 'seaTeal', root, chimney.x, 1.1, chimney.z)
 	part(new THREE.CylinderGeometry(0.135, 0.135, 0.07, 8), 'cream', root, chimney.x, 1.33, chimney.z)
+}
+
+const flat = (geometry, x, y, z) => {
+	const g = geometry.index ? geometry.toNonIndexed() : geometry
+	if (g !== geometry) geometry.dispose()
+	return g.translate(x, y, z)
+}
+const together = (list) => {
+	const g = mergeGeometries(list)
+	for (const o of list) o.dispose()
+	return g
+}
+const SLOT = { half: 0.2, high: 0.17, y: 0.56 }
+
+// The door in the arch, hung on its left, with a letter flap at an owl's height.
+export function buildDoor(part, root) {
+	const { half, high } = HOLE
+	const door = new THREE.Group()
+	door.position.set(-half, 0, DOOR)
+	root.add(door)
+	const face = 0.04
+	const panel = new THREE.ExtrudeGeometry(arch(half - 0.012, high - 0.012), {
+		depth: 0.03,
+		bevelEnabled: false,
+		curveSegments: 9,
+	})
+	part(panel, 'driftwood', door, half, 0, 0.01)
+	const plank = (x) => flat(new THREE.PlaneGeometry(0.016, 0.8), x, 0.41, face + 0.004)
+	const slot = flat(new THREE.PlaneGeometry(2 * SLOT.half, SLOT.high), half, SLOT.y, face + 0.016)
+	part(together([plank(half - 0.11), plank(half + 0.11), slot]), 'hole', door, 0, 0, 0, true)
+	const rim = new THREE.PlaneGeometry(2 * SLOT.half + 0.06, SLOT.high + 0.06)
+	const knob = new THREE.SphereGeometry(0.036, 8, 6)
+	const trim = [flat(rim, half, SLOT.y, face + 0.01), flat(knob, half + 0.22, 0.33, face + 0.03)]
+	part(together(trim), 'cream', door)
+	const flap = part(
+		new THREE.BoxGeometry(2 * SLOT.half, SLOT.high, 0.014).translate(0, -SLOT.high / 2, 0),
+		'terracotta',
+		door,
+		half,
+		SLOT.y + SLOT.high / 2,
+		face + 0.032,
+	)
+	return {
+		// `shut` from 0, out of sight indoors, to 1; `rattle` how far it jumps from its frame; `lift` the flap.
+		draw(shut, rattle, lift) {
+			door.visible = shut > 0
+			door.scale.x = Math.max(1e-3, Math.sin((shut * Math.PI) / 2))
+			door.rotation.y = -rattle
+			flap.rotation.x = -2.3 * lift
+		},
+		seat: (eyes) => {
+			door.add(eyes)
+			eyes.position.set(half, SLOT.y, face + 0.018)
+		},
+	}
+}
+
+// Two eyes at the flap, crossed, and not pleased to be woken.
+export function buildEyes(part) {
+	const eyes = new THREE.Group()
+	const pair = (make) => together([-1, 1].map((side) => make(side)))
+	const disc = (radius, x, y, z) => flat(new THREE.CircleGeometry(radius, 14), x, y, z)
+	const whites = pair((side) => disc(0.08, side * 0.095, 0, 0))
+	part(whites, 'ammo', eyes, 0, 0, 0, true)
+	const pupils = pair((side) => disc(0.036, side * 0.052, -0.02, 0.003))
+	const brows = pair((side) =>
+		flat(new THREE.PlaneGeometry(0.2, 0.07).rotateZ(side * 0.42), side * 0.1, 0.066, 0.005),
+	)
+	part(together([pupils, brows]), 'hole', eyes, 0, 0, 0, true)
+	eyes.visible = false
+	return eyes
 }

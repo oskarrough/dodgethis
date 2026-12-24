@@ -697,6 +697,27 @@ export const sounds = {
 		(a, point, gain, how) =>
 			a.playSample(OWL, { ...how, gain: 0.6 * gain, rate: 1.7 * (how?.rate ?? 1) }),
 	),
+	'stickOwl.knock': sound(
+		'Stick owl',
+		'You knock at his shut door, and it rattles',
+		(a, point, gain, how) => {
+			a.playSample(WOOD_LIGHT, { ...how, gain: 0.8 * gain, rate: 1.1 * (how?.rate ?? 1) })
+			a.playSample(WOOD_LIGHT, {
+				...how,
+				delay: 0.11,
+				gain: 0.4 * gain,
+				rate: 1.35 * (how?.rate ?? 1),
+			})
+		},
+	),
+	'stickOwl.peep': sound(
+		'Stick owl',
+		'He looks out at the flap, woken and cross',
+		(a, point, gain, how) => a.playSample(OWL, { ...how, gain: 0.4 * gain, rate: 0.8 }),
+	),
+	'stickOwl.shut': sound('Stick owl', 'His door shuts behind him', (a, point, gain, how) =>
+		a.playSample(WOOD_LIGHT, { ...how, gain: 0.6 * gain, rate: 0.8 }),
+	),
 	'stickOwl.flower': sound('Stick owl', 'A flower opens on the stick', (a, point, gain, how) =>
 		a.blip({
 			...how,

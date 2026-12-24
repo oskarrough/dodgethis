@@ -1,7 +1,15 @@
 import * as THREE from 'three'
 import { onBus } from '../../../core/audio.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
-import { beds, buildBurrow, burrows, chimney, DOOR } from '../courts/stick-burrows.js'
+import {
+	beds,
+	buildBurrow,
+	buildDoor,
+	buildEyes,
+	burrows,
+	chimney,
+	DOOR,
+} from '../courts/stick-burrows.js'
 import { playSound } from '../sound-uses.js'
 import T from '../tune.js'
 import { bump, clamp, ease, easeOver, wrap } from './motion.js'
@@ -18,8 +26,11 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // three houses you are near, and only while you can't see it. Leave him and he is gone once you
 // are out of sight. He has no collider, waits if you stand in his way, and never holds your ball.
 //
+// While he is out his doors are shut. Knock with the ball, or walk into one, and it rattles. Only the
+// house where you last helped him to bed has somebody in: two cross eyes at the flap.
+//
 // Hook: `const owl = stickOwl(scene, signal, saved, { now, clear, keep })`; `owl.ball(sim, dt)` after each step
-// of the sim; `owl(dt, sim, taken)` each frame, `dt` 0 while paused; `owl.wait(dt)` during a Challenge; `owl.memory()` for the save.
+// of the sim; `owl(dt, sim, taken)` each frame, `dt` 0 while paused; `owl.wait(dt)` during a Challenge; `owl.tell(fact)` for what your ball strikes; `owl.memory()` for the save.
 
 const FIRST = [5, 11] // minutes played in a game, walks and Challenges alike, before he is first about
 const LATER = [14, 28] // and between visits, once you have helped him
@@ -36,6 +47,8 @@ const SAT = 1.35 // where he comes to rest
 const INSIDE = -0.55
 const FLIGHT = 0.95 // seconds the long piece is in the air
 const GROWS = 4.5
+const PEEP = [0.45, 2.3] // seconds after a knock that the eyes come to the flap, and go
+const ANSWER = 2.8 // and until the door is still again
 
 // What he does, in order, and for how long. Everything he does at a moment follows from the act and `u`.
 const round = [
@@ -61,7 +74,7 @@ const ending = [
 	['thank', 2.6],
 	['bed', 0.7],
 ]
-const { PI, hypot, sin, cos, atan2, exp, floor, min, max, random } = Math
+const { PI, abs, hypot, sin, cos, atan2, exp, floor, min, max, random } = Math
 const between = ([a, b]) => 60 * (a + (b - a) * random())
 const whole = (n) => (Number.isInteger(n) ? clamp(n, 0, beds.length) : 0)
 
@@ -83,8 +96,20 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		root.rotation.y = spot.face
 		scene.add(root)
 		buildBurrow(part, root)
-		return { ...spot, root, count: whole(saved?.sticks?.[i]), rooted: [] }
+		return {
+			...spot,
+			root,
+			count: whole(saved?.sticks?.[i]),
+			rooted: [],
+			door: buildDoor(part, root),
+			shut: 1,
+			knock: Infinity, // seconds since it was last knocked at
+			leant: false,
+		}
 	})
+	const eyes = buildEyes(part)
+	// Where he is asleep when he isn't about. Older saves only know where his sticks are.
+	let abed = houses[saved?.home]?.count ? houses[saved.home] : houses.find((h) => h.count)
 	// A stick in its bed, from the piece that landed there or out of the save.
 	function plant(house, i, grown) {
 		const stick = stickFigure(part)
@@ -131,6 +156,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 	let growing = null // and once it has landed
 	let unseenFor = 0
 	let unkept = 0
+	let player = null
 
 	const eye = new THREE.Vector3()
 	const probe = new THREE.Vector3()
@@ -154,11 +180,14 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		)
 	}
 
-	function say(what, how = {}) {
-		if (!house) return
+	const say = (what, how) => house && sayAt(house, what, how)
+	function sayAt(h, what, how = {}) {
+		if (!player) return
 		const { carry = 6, ...rest } = how
-		const d = max(you.far, 1)
-		const right = you.dx * cos(you.yaw) - you.dz * sin(you.yaw)
+		const dx = h.x - player.x
+		const dz = h.z - player.z
+		const d = max(hypot(dx, dz, h.y - player.y), 1)
+		const right = dx * cos(player.yaw) - dz * sin(player.yaw)
 		const spatial = { gain: 1 / (1 + (d / carry) ** 2), pan: clamp((0.9 * right) / d, -0.85, 0.85) }
 		onBus('world', () => playSound(`stickOwl.${what}`, { rateJitter: 0.05, ...rest, spatial }))
 	}
@@ -186,6 +215,10 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 	}
 	function arrive(h) {
 		house = h
+		h.shut = 0
+		h.knock = Infinity
+		h.door.draw(0, 0, 0)
+		eyes.visible = false
 		h.root.add(figure.root, stick.root)
 		start(round, 0)
 		seen = clock = unseenFor = side = hop = t = 0
@@ -199,12 +232,19 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		stick.short.visible = stick.long.visible = figure.root.visible = true
 		stick.bend(0)
 	}
-	const memory = () => ({ due, sticks: houses.map((h) => h.count) })
+	const memory = () => ({
+		due,
+		sticks: houses.map((h) => h.count),
+		home: houses.indexOf(abed),
+	})
 	function leave() {
 		if (!house) return
 		if (met && !helped) due = between(SOON)
+		if (acts === ending) say('shut')
+		else house.shut = 1
 		figure.root.removeFromParent()
 		stick.root.removeFromParent()
+		house.door.draw(house.shut, 0, 0)
 		house = null
 		if (met) keep(memory(), false)
 	}
@@ -217,12 +257,19 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 	function snap() {
 		helped = true
 		met = true
-		const bed = house.count
+		const free = house.count
+		abed = house
 		stick.long.updateWorldMatrix(true, false)
 		house.root.updateWorldMatrix(true, false)
 		inverse.copy(house.root.matrixWorld).invert()
 		matrix.multiplyMatrices(inverse, stick.long.matrixWorld)
-		flying = { age: 0, bed, from: new THREE.Vector3(), turn: new THREE.Quaternion(), home: house }
+		flying = {
+			age: 0,
+			bed: free,
+			from: new THREE.Vector3(),
+			turn: new THREE.Quaternion(),
+			home: house,
+		}
 		matrix.decompose(flying.from, flying.turn, size)
 		// It is his for good from the moment it breaks, whatever you do next.
 		house.count = min(house.count + 1, beds.length)
@@ -282,6 +329,56 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		})
 	}
 
+	// Your ball at a shut door, or you.
+	function knock(h, how) {
+		if (h === house) return
+		// While the eyes are out they only glare the harder.
+		if (h.knock > PEEP[1]) h.knock = 0
+		sayAt(h, 'knock', how)
+	}
+	function tell(fact) {
+		if (fact.kind !== 'wall') return
+		for (const h of houses) {
+			const { out, off } = before(h, fact)
+			if (out > 0.5 && out < 1 && abs(off) < 0.5 && fact.y > h.y && fact.y < h.y + 1.15) knock(h)
+		}
+	}
+	// How far out from the middle of a house, and how far off to the side.
+	const before = (h, { x, z }) => ({
+		out: (x - h.x) * sin(h.face) + (z - h.z) * cos(h.face),
+		off: (x - h.x) * cos(h.face) - (z - h.z) * sin(h.face),
+	})
+	function drawDoors(dt, p) {
+		for (const h of houses) {
+			if (h !== house) {
+				const { out, off } = before(h, p)
+				const leans = out > 0 && out < 1.1 && abs(off) < 0.4 && abs(p.y - h.y) < 0.5
+				if (leans && !h.leant) knock(h, { rate: 0.85 })
+				if (leans || out > 1.5 || abs(off) > 1) h.leant = leans
+			}
+			const was = h.knock
+			if (h.shut === (h === house ? 0 : 1) && was > ANSWER) continue
+			h.shut = h === house ? 0 : min(1, h.shut + dt / 0.22)
+			h.knock += dt
+			const k = h.knock
+			const jump = k < ANSWER ? 0.09 * abs(sin(k * 24)) * exp(-k * 7) : 0
+			let lift = 5 * jump
+			if (h === abed && !house) {
+				const [from, to] = PEEP
+				if (was < from && k >= from) {
+					h.door.seat(eyes)
+					sayAt(h, 'peep')
+				}
+				const up = easeOver(k, from, from + 0.16) * (1 - easeOver(k, to, to + 0.12))
+				lift = max(lift, up)
+				eyes.visible = up > 0
+				// One slow blink.
+				eyes.scale.y = k > 1.45 && k < 1.6 ? 0.1 : 1
+			}
+			h.door.draw(h.shut, jump, k < ANSWER ? lift : 0)
+		}
+	}
+
 	// The sounds and turns that fall between one act and the next.
 	function next() {
 		act++
@@ -305,7 +402,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		blocked =
 			acts === round &&
 			what === 'measure' &&
-			Math.abs(you.side) < 0.9 &&
+			abs(you.side) < 0.9 &&
 			you.along > -0.6 &&
 			you.along < LANE + 0.7
 		if (!blocked || u < 0.3) u += dt
@@ -415,7 +512,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		} else if (what === 'show') {
 			along = SAT
 			facing = close ? toYou : 0
-			hop = 0.2 * Math.abs(sin(k * PI * 3))
+			hop = 0.2 * abs(sin(k * PI * 3))
 			Object.assign(want, { spread: 1, heavy: 0, open: 1.15, y: 0.5 })
 			laid = 1
 		} else if (what === 'back') {
@@ -457,7 +554,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 			// Out again without it, up and down on his own doorstep.
 			along = INSIDE + (0.45 - INSIDE) * easeOver(u, 0, 0.4)
 			facing = close ? toYou : 0
-			hop = u > 0.4 ? 0.26 * Math.abs(sin((u - 0.4) * 7.2)) * (1 - ease(k * 4 - 3)) : 0
+			hop = u > 0.4 ? 0.26 * abs(sin((u - 0.4) * 7.2)) * (1 - ease(k * 4 - 3)) : 0
 			Object.assign(want, {
 				spread: 1,
 				heavy: k > 0.75 ? 0.75 : 0,
@@ -600,7 +697,8 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 	const owl = (dt, sim, taken) => {
 		if (!(dt > 0)) return
 		dt = min(dt, 1 / 15)
-		const p = sim.player
+		const p = (player = sim.player)
+		drawDoors(dt, p)
 		eye.set(p.x, p.y + T.eye, p.z)
 		if (!house) {
 			drawFlight(dt)
@@ -624,6 +722,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 	}
 	owl.wait = wait
 	owl.ball = ball
+	owl.tell = tell
 	owl.memory = memory
 	owl.reset = leave
 	owl.state = () => ({
