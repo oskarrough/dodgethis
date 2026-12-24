@@ -1132,14 +1132,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	}
 	function behindYardJar(a, b) {
 		if (!beckon.yard) return false // Barquero's whistle has nobody leaning in the way
-		const { island, bodies } = beckon.yard
+		const { island, bodies, at } = beckon.yard
 		const { offset } = island
 		const dx = b.x - a.x
 		const dz = b.z - a.z
-		// Only the first of the cast rests here between fights.
+		// Only the first of the cast rests here between fights, wherever it rests.
 		return bodies.slice(0, 1).some((body) => {
-			const cx = body.x + offset.x - a.x
-			const cz = body.z + offset.z - a.z
+			const cx = at.x - a.x
+			const cz = at.z - a.z
 			const t = Math.max(0, Math.min(1, (cx * dx + cz * dz) / (dx * dx + dz * dz || 1)))
 			const y = a.y + t * (b.y - a.y)
 			return (
@@ -2163,7 +2163,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					const k = n ? i / n : 0
 					const x = a.x + (b.x - a.x) * k
 					const z = a.z + (b.z - a.z) * k
-					// Real stone answers for its own footing, kerbs and all.
+					// Real stone answers for its own footing, kerbs and all. A creature's own post
+					// may have stone of its own to sit against, as Gabán's has.
+					if (stone && over && (1 - k) * d < 0.8) continue
 					if (stone ? !fitsArchitecture(stone, { x, y: 0, z }) : !flat.onFloor({ x, y: 0, z }))
 						return false
 				}
