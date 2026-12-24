@@ -1681,8 +1681,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function answerInvitation() {
 		if (swoop.active || climbOn()) return
 		if (ferry.depart(sim.player)) return
-		const { start } = nearbyChallenger()
-		if (start) challenge(start)
+		// Enter answers only the invitation that is showing. A creature behind your shoulders
+		// shows none, so it is not challenged by a key pressed for something else.
+		const { start, behind } = nearbyChallenger()
+		if (start && !behind) challenge(start)
 	}
 
 	const onDown = (e) => {
@@ -1728,7 +1730,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (arrows.size === 1) yaw += e.code === 'ArrowLeft' ? T.arrow.tap : -T.arrow.tap
 		} else if (e.key === 'Enter') {
 			if (!active) confirmCard(false)
-			else if (!flying) answerInvitation()
+			// A press meant to hurry the replay along mustn't start the next fight.
+			else if (!flying && e.timeStamp - returnedAt >= T.resetGuard * 1000) answerInvitation()
 		} else if (e.code === 'KeyC') {
 			throwBall()
 		} else if (!fromStudio) {
