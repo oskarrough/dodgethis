@@ -215,6 +215,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let stillFor = 0 // real seconds stood still with an empty hand
 			let idleFor = 0 // and with or without one
 			let restedFor = 0 // and since you last turned your head
+			let settledFor = 0 // and since the hand last turned the view by more than a fidget
+			const strayed = { yaw: 0, pitch: 0, fromYaw: 0, fromPitch: 0 }
 			const bob = () => Math.sin(walked * 2.2) * 0.035 + stairOffset
 			const locked = () => document.pointerLockElement === canvas
 			let mouseCaptured = locked()
@@ -236,7 +238,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			function resetTurn() {
 				holdingJump = false
 				arrows.clear()
-				turnAge = stillFor = idleFor = restedFor = 0
+				turnAge = stillFor = idleFor = restedFor = settledFor = 0
 				beckoning = false
 				callAt = null
 				turn = turnSpeed = 0
@@ -975,9 +977,15 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				stillFor = moving || sim.player.held !== null ? 0 : stillFor + dt
 				idleFor = moving ? 0 : idleFor + dt
 				restedFor = turn > 0 ? 0 : restedFor + dt
+				// Nudged to and fro, the mouse gets nowhere; a turn of some six degrees is meant.
+				strayed.yaw += yaw - strayed.fromYaw
+				strayed.pitch += pitch - strayed.fromPitch
+				settledFor += dt
+				if (Math.hypot(strayed.yaw, strayed.pitch) > 0.1)
+					settledFor = strayed.yaw = strayed.pitch = 0
 				// In a first meeting, somebody you have lost sight of and who has no room to come
 				// round draws your eye to himself: the head turns, gently, and the feet stay put.
-				const drawn = sim.lookTo?.(idleFor, restedFor)
+				const drawn = sim.lookTo?.(idleFor, restedFor, settledFor)
 				if (drawn) {
 					const want = Math.atan2(body.player.x - drawn.x, body.player.z - drawn.z)
 					const off = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw))
@@ -988,6 +996,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						pitch += Math.sign(rise) * Math.min(Math.abs(rise), 1.5 * dt)
 					}
 				}
+				strayed.fromYaw = yaw
+				strayed.fromPitch = pitch
 				burst = Math.max(0, burst - dt)
 				// Average the camera's angular travel over real time before pricing a turn.
 				// The smoothstep leaves tiny aim corrections close to idle.

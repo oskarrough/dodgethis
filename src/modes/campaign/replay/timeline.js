@@ -652,6 +652,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 				alive ? (cracked ? info.crack : undefined) : info.break,
 				realised?.jar === idx && realised.t <= t ? realised : undefined,
 				gulps.get(idx),
+				mix(ja[8], jb[8]),
 			]
 		})
 

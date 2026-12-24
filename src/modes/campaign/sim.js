@@ -213,6 +213,9 @@ export function previewEncounter(draft, obstacles, onFloor, navigation) {
 // Someone with a creature more than 30 degrees off the crosshair is looking elsewhere.
 // Then she leaps first, and that warning holds for `lasts` seconds.
 const GAZE = Math.cos((30 * Math.PI) / 180)
+// Kept waiting this long by someone whose hand never leaves the mouse, he hops round into view instead.
+// Seconds, metres. `room` is his distance from you, `clear` from whoever waits his turn.
+const ROUND = { after: 1, rest: 0.15, lift: 0.9, time: 0.6, room: [3.2, 4.2, 5.4], clear: 1.8 }
 // Real seconds, metres over his feet, and how far off the crosshair the turn begins and ends.
 const GLANCE = {
 	after: 0.4,
@@ -551,15 +554,16 @@ export function createSimulation(
 				: null
 	// Or, with your hand empty and nothing in the air, whoever throws only at someone who sees him. Stand
 	// there and leave the mouse alone (`rested`, in real seconds) and your head turns to where his face
-	// will be once he has swollen.
+	// will be once he has swollen. If he has no room to hop into view, a hand that only fidgets
+	// (`settled`, real seconds without getting anywhere) counts as leaving the mouse alone.
 	else if (firstFight && !sentries) {
 		let turning = false
-		sim.lookTo = (idle, rested) => {
+		sim.lookTo = (idle, rested, settled = 0) => {
 			const jar = jars.find((j) => j.alive && j.opening?.seen)
 			const waits =
 				jar &&
 				player.held === null &&
-				Math.min(idle, rested) >= GLANCE.after &&
+				Math.min(idle, jar.cramped ? Math.max(rested, settled) : rested) >= GLANCE.after &&
 				!balls.some((b) => b.owner === 'jar' && !b.gone && !b.bounced)
 			const face = waits && { x: jar.x, y: jar.y + GLANCE.up, z: jar.z, tilt: true }
 			turning = waits && gazeAt(face, eyeOf()) < (turning ? GLANCE.done : GLANCE.off)
@@ -1353,10 +1357,11 @@ export function createSimulation(
 	}
 
 	function hopAt(jar, t) {
-		const { at, from, to, lift = jar.step.lift, time = jar.step.time } = jar.hop
+		const { at, from, to, fromZ, toZ, lift = jar.step.lift, time = jar.step.time } = jar.hop
 		const k = Math.min(1, (t - at) / time)
 		return {
 			x: from + (to - from) * k * k * (3 - 2 * k),
+			z: toZ === undefined ? jar.z : fromZ + (toZ - fromZ) * k * k * (3 - 2 * k),
 			y: jar.base + jar.hover + lift * 4 * k * (1 - k),
 		}
 	}
@@ -1364,19 +1369,21 @@ export function createSimulation(
 	function stepHop(jar) {
 		const hop = jar.hop
 		if (!hop || sim.t < hop.at) return
-		const { x, y } = hopAt(jar, sim.t)
+		const { x, y, z } = hopAt(jar, sim.t)
 		// If the player steps into the path, land here rather than push them along.
 		if (
-			Math.hypot(player.x - x, player.z - jar.z) < T.radius + jar.r ||
+			Math.hypot(player.x - x, player.z - z) < T.radius + jar.r ||
 			jars.some(
 				(other) =>
-					other !== jar &&
-					other.alive &&
-					Math.hypot(other.x - x, other.z - jar.z) < other.r + jar.r,
+					other !== jar && other.alive && Math.hypot(other.x - x, other.z - z) < other.r + jar.r,
 			)
 		) {
 			hop.from = hop.to = jar.x
-		} else jar.x = x
+			if (hop.toZ !== undefined) hop.fromZ = hop.toZ = jar.z
+		} else {
+			jar.x = x
+			jar.z = z
+		}
 		jar.y = y
 		if (sim.t >= hop.at + (hop.time ?? jar.step.time)) {
 			if (!hop.time) jar.stride = loan ? loan.stride(jar) : -jar.stride
@@ -1410,6 +1417,35 @@ export function createSimulation(
 		)
 	}
 
+	// The nearest he can come to the middle of your view in one hop, clear of walls, of you and of
+	// whoever waits his turn. Facing away from him takes two or three.
+	function hopRound(jar) {
+		const eye = eyeOf()
+		const r = footprint(jar)
+		const walls = [...obstacles, { x: player.x, z: player.z, r: T.radius + 0.35 }]
+		const waiting = zones.flatMap((z) => (z.remaining && z.bench?.seats) || [])
+		const off = (at) => Math.acos(Math.max(-1, Math.min(1, gazeAt(chestOf(at), eye))))
+		let best = null
+		let least = off(jar) - 0.15 // no hop for less than this many radians
+		for (let i = -11; i <= 12; i++)
+			for (const room of ROUND.room) {
+				const a = player.yaw + (i * Math.PI) / 12
+				const to = { x: player.x - Math.sin(a) * room, y: jar.y, z: player.z - Math.cos(a) * room }
+				const far = off(to) + 0.03 * distanceTo(jar, to)
+				if (far >= least || !onFloor(to)) continue
+				if (waiting.some(([x, z]) => Math.hypot(to.x - x, to.z - z) < ROUND.clear)) continue
+				if (sweepObstacles(jar, to, r - 1e-5, walls) !== null) continue
+				if (obstacles.some((o) => crossing(eye, chestOf(to), o, 0) !== null)) continue
+				best = to
+				least = far
+			}
+		if (!best) return false
+		const { lift, time } = ROUND
+		jar.hop = { at: sim.t, from: jar.x, to: best.x, fromZ: jar.z, toZ: best.z, lift, time }
+		fact('leap', { jar: jar.index, x: jar.x, z: jar.z })
+		return true
+	}
+
 	function startWindup(jar, live) {
 		if (player.z > jar.wakes) {
 			jar.next = sim.t + 0.1
@@ -1433,6 +1469,8 @@ export function createSimulation(
 		}
 		// While you are learning she never throws at a full hand. Take your time and aim.
 		if (firstFight && player.held !== null) {
+			jar.unseen = undefined
+			jar.cramped = false
 			jar.next = sim.t + 0.1
 			return
 		}
@@ -1441,9 +1479,18 @@ export function createSimulation(
 			const eye = eyeOf()
 			const him = chestOf(jar)
 			if (gazeAt(him, eye) < GAZE || obstacles.some((o) => crossing(eye, him, o, 0) !== null)) {
+				jar.unseen ??= sim.t
 				jar.next = sim.t + 0.1
+				if (sim.t - jar.unseen >= ROUND.after) {
+					jar.cramped = !hopRound(jar)
+					if (!jar.cramped) {
+						jar.unseen = sim.t
+						jar.next = sim.t + ROUND.time + ROUND.rest
+					}
+				}
 				return
 			}
+			jar.unseen = undefined
 		}
 		// Check sight even for a sentry set to fire at zero. Once the jar draws
 		// breath a dash behind the reveal still sends its shot into the clay.
@@ -2354,6 +2401,7 @@ export function createSimulation(
 			crouchAt(j),
 			j.cracked,
 			j.base,
+			j.z,
 		]),
 		...(jars.some((j) => j.coat) && { coats: jars.map((j) => j.coat && { ...j.coat }) }),
 	})
@@ -2394,6 +2442,8 @@ export function createSimulation(
 		'aside',
 		'beside',
 		'yields',
+		'unseen',
+		'cramped',
 	]
 	function storedShooter(j) {
 		const s = {}

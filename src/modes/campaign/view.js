@@ -1026,15 +1026,17 @@ export function createLevelView(
 			) => {
 				if (!specs[i]) return
 				const jar = jarAt(i)
+				const depth = told[2] ?? jar.spec.z
 				jar.holder.visible = true
 				jar.holder.rotation.y = jarYaw
 				jar.shadow.visible = !!alive
 				const base = ground ?? jar.spec.base
-				jar.shadow.position.set(x, base + 0.03, jar.spec.z)
+				jar.shadow.position.set(x, base + 0.03, depth)
 				if (jar.spec.id === 'puffer') {
 					const pose = pufferPose(windup)
 					jar.highlight?.(pose)
-					jar.holder.position.set(x, y + (1 - pose.puff) * peek(jar.spec, slice.t), jar.spec.z)
+					const rise = (1 - pose.puff) * peek({ x, z: depth }, slice.t)
+					jar.holder.position.set(x, y + rise, depth)
 					jar.shadow.scale.setScalar(pose.radius * (1 - 0.22 * (y - base + pose.center)))
 					const flight = alive ? 0 : Math.max(0, slice.t - brokeAt)
 					jar.figure.draw(slice.t, windup, pose, cracked, flight)
