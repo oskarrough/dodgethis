@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { playSample } from '../../../core/audio.js'
 import { FORWARD_LAYER, glows } from '../../../core/stylepass.js'
+import { addLampMoths } from './lamp-moths.js'
 
 // Coming through the north door you see the turning pot just to the left of the
 // deep sill. The walk back past the lamp is the wider way round.
@@ -318,23 +319,46 @@ function steam(time) {
 	})
 }
 
-// The wheel is already turning when you arrive. Even a quick look in through
-// the door leaves it coasting. The lip can still be seen from the turn, so
-// wait for a foot on the flight below it before the potter sets to work.
-function pottersWheel(head, offset, room) {
-	const fast = 7.2 // radians per second
-	let speed = 4.5
-	let coasting = false
-	return (dt, visitor) => {
+// The rider brakes with both feet. On the last turn she comes to rest
+// facing whoever came in, or whoever just gave her a push.
+function pottersWheel(head, offset, room, moths) {
+	const fast = 8.5 // radians per second
+	let speed = 5
+	let brake = 0
+	let bearing = 2.64 // the door
+	let pushed = false
+	function coast(turns) {
+		const end = bearing - head.rotation.y
+		const distance = turns * 2 * Math.PI + Math.atan2(Math.sin(end), Math.cos(end))
+		brake = (speed * speed) / (2 * distance)
+	}
+
+	// The pot, rim and pedestal already turn a throw aside. Let even a low
+	// throw count, but not a second knock from the same bouncing ball.
+	function tell(fact) {
+		if (fact.kind === 'throw') pushed = false
+		if (pushed || (fact.kind !== 'wall' && fact.kind !== 'bounce')) return
+		const y = fact.y - offset.y - room.floor
+		if (y < 0.001 || y > wheel.height + 0.27) return
+		const dx = fact.x - offset.x - wheel.x
+		const dz = fact.z - offset.z - wheel.z
+		if (Math.max(Math.abs(dx), Math.abs(dz)) > wheel.radius + 0.001) return
+		pushed = true
+		moths.invite()
+		speed = fast
+		coast(3)
+	}
+
+	function draw(dt, visitor) {
 		if (!visitor || !dt) return
 		const x = visitor.x - offset.x
 		const z = visitor.z - offset.z
 		const below = room.floor + offset.y - visitor.y
-		if (coasting && visitor.grounded && below > 3.6) {
-			coasting = false
-			speed = fast
+		if (brake && visitor.grounded && below > 3.6) {
+			brake = 0
+			speed = 5
+			moths.reset()
 		}
-		if (!speed) return
 		const inside =
 			x > room.x0 &&
 			x < room.x1 &&
@@ -342,11 +366,19 @@ function pottersWheel(head, offset, room) {
 			z < room.south &&
 			below < 0.25 &&
 			below > -1.05
-		if (inside) coasting = true
+		const dx = wheel.x - x,
+			dz = wheel.z - z
+		const distance = Math.hypot(dx, dz, below)
+		bearing = Math.atan2(-dx, -dz)
+		if (inside && !brake) {
+			moths.notice()
+			coast(1)
+		}
 		const before = head.rotation.y
 		const previous = speed
-		if (coasting) speed = Math.max(0, speed - 0.86 * dt)
+		speed = Math.max(0, speed - brake * dt)
 		head.rotation.y = (before + (dt * (previous + speed)) / 2) % (2 * Math.PI)
+		moths.draw(dt, speed, bearing, distance < 10)
 
 		// One worn spot on the axle, then a lighter brush a third of a turn later.
 		const rub = head.rotation.y < before
@@ -358,9 +390,6 @@ function pottersWheel(head, offset, room) {
 		const climbing =
 			x > -0.15 && x < 1.25 && back > 0 && back < 6.7 && below < 0.4 + back * 0.5 && below > -1.05
 		if (!inside && !climbing) return
-		const dx = wheel.x - x,
-			dz = wheel.z - z
-		const distance = Math.hypot(dx, dz, below)
 		const right = dx * Math.cos(visitor.yaw) - dz * Math.sin(visitor.yaw)
 		const strength = speed / fast
 		playSample('/sfx/kept/warden.gnomon.arrival--slide-rock.ogg', {
@@ -371,6 +400,7 @@ function pottersWheel(head, offset, room) {
 			},
 		})
 	}
+	return { draw, tell }
 }
 
 export function addPotterRoom(group, room, time) {
@@ -390,7 +420,8 @@ export function addPotterRoom(group, room, time) {
 	const clay = wetClay(wick.clone().add(group.position))
 	const head = add(wheelHead(), clay)
 	head.position.set(wheel.x, room.floor + wheel.height, wheel.z)
-	const spin = pottersWheel(head, group.position, room)
+	const moths = addLampMoths(head, cup)
+	const spin = pottersWheel(head, group.position, room, moths)
 	add(shelfWare(cup, lamp), clay)
 	const breath = add(new THREE.PlaneGeometry(0.16, 0.29).translate(0, 0.145, 0), steam(time))
 	breath.position.copy(cup)
@@ -419,14 +450,16 @@ export function addPotterRoom(group, room, time) {
 	glows(flame, '#ff912a')
 	return {
 		root,
+		tell: spin.tell,
 		draw(t, dt, visitor) {
-			spin(dt, visitor)
+			spin.draw(dt, visitor)
 			const flicker = 0.06 * Math.sin(7 * t) + 0.04 * Math.sin(16 * t)
 			flame.scale.y = 1 + flicker
 			flame.rotation.x = 0.14 * Math.sin(4.3 * t)
 			wash.material.opacity = 0.89 + flicker
 		},
 		dispose() {
+			moths.dispose()
 			flame.clear()
 			root.removeFromParent()
 			for (const mesh of root.children) mesh.geometry.dispose()
