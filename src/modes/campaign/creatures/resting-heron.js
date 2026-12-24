@@ -258,6 +258,24 @@ export function restingHeron(bird, floor, signal) {
 			} else if (scene && dt > 0) act(dt)
 			if (inked || fall) drawDrop(dt)
 		},
+		// Going to his post he carries his head high and does not hurry. `stride` is in radians of his
+		// own gait. Call it after `step`, which he is told to yield to for the whole trip. A drop that
+		// was falling from his bill stays where it fell, not under his feet.
+		walk(stride) {
+			const gait = heronPose({ ...bird, stride }, 0)
+			scene = leaving = fall = null
+			drop.visible = inked
+			pose = {
+				...pleased,
+				stride,
+				body: {
+					...pleased.body,
+					x: pleased.body.x + gait.body.x - rest.body.x,
+					y: pleased.body.y + gait.body.y - rest.body.y,
+				},
+			}
+			show()
+		},
 		reset() {
 			scene = leaving = known = fall = null
 			inked = drop.visible = false

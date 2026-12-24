@@ -1213,7 +1213,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			from: { x: p.x, z: p.z },
 			dur: Math.max(
 				P.least,
-				trip / P.pace + P.settle,
+				trip / (start.heron ? P.stalk : P.pace) + P.settle,
 				walk / P.stride + 0.3,
 				Math.abs(angle(toYaw - yaw)) / P.turn + 0.3,
 			),
@@ -1257,7 +1257,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 							a: { x: at.x - uz * off, z: at.z + ux * off },
 							via: { x: at.x + ux * along, z: at.z + uz * along },
 						},
-						dur: 0.9 + walk / P.stride + trip / P.pace,
+						dur: 0.9 + walk / P.stride + trip / (start.heron ? P.stalk : P.pace),
 					})
 				}
 		for (const plan of plans) {
@@ -1295,7 +1295,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		q.age += dt
 		c.nod += dt
 		const k = Math.min(1, q.age / q.dur)
+		const was = q.figure
 		const f = (q.figure = postFigure(q, k))
+		if (Math.hypot(f.x - was.x, f.z - was.z) > 1e-4)
+			q.heading = Math.atan2(f.x - was.x, f.z - was.z)
 		const g = postFeet(q, k)
 		const p = sim.player
 		walked += Math.hypot(g.x - p.x, g.z - p.z)
@@ -1719,9 +1722,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const far = pointing && beckon.start.at
 			const want = far
 				? Math.atan2(far.x - at.x, far.z - at.z)
-				: heed
-					? Math.atan2(p.x - stands.x, p.z - stands.z)
-					: rest
+				: // A Heron going to his post does not look back until he is there.
+					posting && s.heron && stands.u < 1 && posting.heading !== undefined
+					? posting.heading
+					: heed
+						? Math.atan2(p.x - stands.x, p.z - stands.z)
+						: rest
 			let turn = want - figure.root.rotation.y
 			turn = Math.atan2(Math.sin(turn), Math.cos(turn))
 			figure.root.rotation.y += turn * k
@@ -1739,7 +1745,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (posting?.rise) {
 				const u = stands.u
 				aloft = posting.rise * smoother(u / 0.12) * smoother((1 - u) / 0.12)
-			} else if (posting && !s.gait)
+			} else if (posting && !s.gait && !s.heron)
 				hop = 0.5 * Math.abs(Math.sin(Math.PI * Math.round(posting.trip / 1.5) * stands.u))
 			figure.root.position.y = at.y + scale * (0.06 * s.heed - 0.04 * nod + 0.55 * hop) + aloft
 			if (s.bowAge !== null && s.bowAge < 1) {
@@ -1757,6 +1763,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				answering || (s.bowAge !== null && s.bowAge < 1),
 				lineClear,
 			)
+			if (posting && s.heron) {
+				if (stands.u < 1) s.heron.walk(1.5 * posting.trip * stands.u)
+				else s.heron.reset()
+			}
 		}
 		homecoming(
 			active && !flying && !closeEditor ? dt : 0,
@@ -2128,24 +2138,29 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			// Whoever can rise goes over a low wall, and `rise` is how high the way asks them to.
 			const tall = walls.filter((o) => o.height > T.post.vault)
 			const rise = (a, b, r) =>
-				walls.reduce(
-					(top, o) =>
-						o.height > top &&
-						o.height <= T.post.vault &&
-						mesa.navigation.sweepObstacles(a, b, r, [o]) !== null
-							? o.height
-							: top,
-					0,
-				)
+				stone
+					? 0
+					: walls.reduce(
+							(top, o) =>
+								o.height > top &&
+								o.height <= T.post.vault &&
+								mesa.navigation.sweepObstacles(a, b, r, [o]) !== null
+									? o.height
+									: top,
+							0,
+						)
 			function clearWay(a, b, r, over = false) {
-				if (stone || (a.y ?? 0) !== 0) return false
+				if ((a.y ?? 0) !== 0) return false
 				const d = Math.hypot(b.x - a.x, b.z - a.z)
 				for (let i = 0, n = Math.ceil(d / 0.25); i <= n; i++) {
 					const k = n ? i / n : 0
 					const x = a.x + (b.x - a.x) * k
 					const z = a.z + (b.z - a.z) * k
-					if (!flat.onFloor({ x, y: 0, z })) return false
+					// Real stone answers for its own footing, kerbs and all.
+					if (stone ? !fitsArchitecture(stone, { x, y: 0, z }) : !flat.onFloor({ x, y: 0, z }))
+						return false
 				}
+				if (stone) return true
 				return mesa.navigation.sweepObstacles(a, b, r, over ? tall : walls) === null
 			}
 			const shooter = T.shooters.find((spec) => spec.preset === first.preset)
@@ -2243,6 +2258,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				(o) => o.height > p.y + 0.3 && (o.bottom ?? -Infinity) < p.y + T.height,
 			)
 			if (mesa.navigation.sweepObstacles(p, start, T.radius - 1e-3, raised) !== null) return false
+			// On real stone your own way in is checked too, so nobody is drawn over a kerb.
+			if (s.stone && !s.clearWay(localFeet(island), s.encounter.spawn, T.radius)) return false
 			if (!takePost(s).ok) return false
 		} else if (!clearOpening(localFeet(island))) return false
 		return lineClear({ x: p.x, y: p.y + T.eye, z: p.z }, { x: at.x, y: ground + scale, z: at.z })

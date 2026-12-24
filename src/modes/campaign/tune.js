@@ -37,8 +37,9 @@ export default {
 	// `stride` m/s, turning at `turn` rad/s. It passes no nearer than `berth` m to your skin.
 	// A wall no higher than `vault` m is gone over, with `clearance` m to spare.
 	post: {
-		levels: [4, 5, 6, 8, 9, 10],
+		levels: [4, 5, 6, 8, 9, 10, 11],
 		pace: 4.2,
+		stalk: 2.7, // a Heron does not hurry
 		stride: 2.6,
 		turn: 2.2,
 		least: 1.1,
