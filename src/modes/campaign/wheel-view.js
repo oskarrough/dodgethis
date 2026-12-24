@@ -29,7 +29,7 @@ function curvedWall({ from, to, bottom, height }, ring, thick) {
 // The turning floor and the pot on it. A pale path runs out through each window, so you can see
 // how far it still has to travel before it points at somebody.
 export function addWheel(parent, keep, wheel) {
-	const { x, z, r, ring, thick, windows } = wheel
+	const { x, z, r, ring, thick, windows, coat } = wheel
 	const group = new THREE.Group()
 	group.name = 'wheel'
 	group.position.set(x, 0, z)
@@ -44,7 +44,7 @@ export function addWheel(parent, keep, wheel) {
 		group.add(mesh)
 	}
 	paint(new THREE.CircleGeometry(r, 96), clay, 0.02)
-	for (const at of [1.2, 2.4, r - 0.12])
+	for (const at of [1.2, 2.4, r - 0.12].filter((at) => at < r))
 		paint(new THREE.RingGeometry(at - 0.03, at + 0.03, 96), groove, 0.028)
 	for (const { at, wide } of windows)
 		paint(
@@ -53,13 +53,16 @@ export function addWheel(parent, keep, wheel) {
 			0.034,
 		)
 
-	const wash = keep(wallGlaze(clay.uniforms.uLightDir))
+	const wash = coat ? null : keep(wallGlaze(clay.uniforms.uLightDir))
+	const body = coat ? keep(makeStyleMaterial(coat)) : pale // a coat of glaze, or bare clay
 	for (const wall of wheelWalls(wheel)) {
 		const geometry = keep(curvedWall(wall, ring, thick))
+		group.add(new THREE.Mesh(geometry, body))
+		if (!wash) continue
 		const glaze = new THREE.Mesh(geometry, wash)
 		glaze.layers.set(FORWARD_LAYER)
 		glaze.renderOrder = -5
-		group.add(new THREE.Mesh(geometry, pale), glaze)
+		group.add(glaze)
 	}
 
 	return (t) => {

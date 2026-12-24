@@ -12,12 +12,16 @@ export const wheelAngle = (wheel, t) => wheel.rate * t
 
 // The stretches of clay round the wheel: full height between the windows, a sill and a lintel at each.
 export function wheelWalls({ height, sill, lintel, windows }) {
-	const sorted = windows.map(({ at, wide }) => ({ from: at - wide / 2, to: at + wide / 2 }))
+	const sorted = windows.map(({ at, wide, sill: own = sill }) => ({
+		from: at - wide / 2,
+		to: at + wide / 2,
+		sill: own, // none at all makes a doorway of it
+	}))
 	sorted.sort((a, b) => a.from - b.from)
-	return sorted.flatMap(({ from, to }, i) => {
+	return sorted.flatMap(({ from, to, sill }, i) => {
 		const next = sorted[i + 1]?.from ?? sorted[0].from + 360
 		return [
-			{ from, to, bottom: 0, height: sill },
+			...(sill ? [{ from, to, bottom: 0, height: sill }] : []),
 			{ from, to, bottom: lintel, height },
 			{ from: to, to: next, bottom: 0, height },
 		]

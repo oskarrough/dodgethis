@@ -34,6 +34,7 @@ import { buildCrackedKiln, crackedKilnSpots, shaftMouth } from './cracked-kiln.j
 import { clayColors, clayPalette } from './light.js'
 import { buildArchRoute } from './arch-route.js'
 import { buildWorkshop } from './workshop.js'
+import { buildWheelTerrace } from './wheel-door.js'
 import { buildEspiraTower, espiraGap } from './espira-tower.js'
 import { buildRegions, regionGaps, regionNames, sunLouvres } from './regions.js'
 
@@ -544,6 +545,7 @@ const BETWEEN = {
 	drain: 'Drowned Stair',
 	espira: 'The snake’s tower',
 	workshop: 'The potter’s workshop',
+	wheel: 'The potter’s wheel',
 	'aqueduct-spans': 'Aqueduct bridges',
 	'bridges-west': 'West bridges',
 	doorkeeper: 'The doorkeeper’s lodge',
@@ -1053,6 +1055,7 @@ export function buildArchipelago() {
 		...buildArchRoute(collision),
 		...buildEspiraTower(collision),
 		buildWorkshop(collision),
+		buildWheelTerrace(collision),
 	)
 	const regions = buildRegions(collision, retreat)
 	islands.push(...regions.islands)
