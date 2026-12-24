@@ -379,8 +379,10 @@ export function createBrowserApp() {
 		if (app.signal.aborted) return
 		const frameStart = perf.enabled ? performance.now() : 0
 		const interval = now - last
-		const dt = Math.min(interval / 1000, 0.1)
-		last = now
+		// A frame callback can arrive without a timestamp (some embedded or automated browsers do this).
+		// Treat such a frame as no time passed, so no clock or position turns into NaN.
+		const dt = Number.isFinite(interval) ? Math.min(Math.max(interval, 0) / 1000, 0.1) : 0
+		if (Number.isFinite(now)) last = now
 		app.frame(dt)
 		stage?.drawColliders(activeWorld())
 		const renderStart = perf.enabled ? performance.now() : 0

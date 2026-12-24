@@ -365,6 +365,8 @@ export function worldLoop(url, signal) {
 			)
 		}
 		const now = ctx.currentTime
+		// A camera that isn't placed yet would hand over NaN, which the browser refuses with an error.
+		if (![gain, pan, cutoff, now].every(Number.isFinite)) return
 		level.gain.setTargetAtTime(gain * tune.output.volume, now, gain ? 0.06 : 0.015)
 		panner.pan.setTargetAtTime(pan, now, 0.035)
 		filter.frequency.setTargetAtTime(cutoff, now, 0.06)

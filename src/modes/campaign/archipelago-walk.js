@@ -1735,6 +1735,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			first = false
 		}
 		stairOffset *= Math.exp(-16 * dt)
+		// A NaN here would stay forever and put the eye, and the water sounds, at NaN.
+		if (!Number.isFinite(stairOffset)) stairOffset = 0
 		if (!riding()) slowSun.walk(beforeX, beforeZ, p)
 		tellFacts()
 		if (p.grounded) {

@@ -156,7 +156,8 @@ canvas.addEventListener('pointerdown', (e) => {
 	try {
 		if (document.pointerLockElement !== canvas) canvas.setPointerCapture(e.pointerId)
 	} catch (error) {
-		if (error.name !== 'InvalidStateError') throw error
+		// NotFoundError: a made-up pointer (sent by a script, not a hand) was never pressed, so there's nothing to capture.
+		if (error.name !== 'InvalidStateError' && error.name !== 'NotFoundError') throw error
 	}
 	pointerHeld = true
 	if (!wasHeld) pressQueued = true
