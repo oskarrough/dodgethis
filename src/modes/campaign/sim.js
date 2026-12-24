@@ -213,6 +213,13 @@ export function previewEncounter(draft, obstacles, onFloor, navigation) {
 // Someone with a creature more than 30 degrees off the crosshair is looking elsewhere.
 // Then she leaps first, and that warning holds for `lasts` seconds.
 const GAZE = Math.cos((30 * Math.PI) / 180)
+// Real seconds, metres over his feet, and how far off the crosshair the turn begins and ends.
+const GLANCE = {
+	after: 0.4,
+	up: 1.9,
+	off: Math.cos((16 * Math.PI) / 180),
+	done: Math.cos((2 * Math.PI) / 180),
+}
 const WHEEL_CALL = { lift: 4.2, time: 0.9, lasts: 3 }
 
 export function createSimulation(
@@ -542,6 +549,23 @@ export function createSimulation(
 			idle >= T.firstFight.patience && player.held !== null && frontOf() === player
 				? (snappers?.find((s) => s.downAt === null && !inView(s)) ?? null)
 				: null
+	// Or, with your hand empty and nothing in the air, whoever throws only at someone who sees him. Stand
+	// there and leave the mouse alone (`rested`, in real seconds) and your head turns to where his face
+	// will be once he has swollen.
+	else if (firstFight && !sentries) {
+		let turning = false
+		sim.lookTo = (idle, rested) => {
+			const jar = jars.find((j) => j.alive && j.opening?.seen)
+			const waits =
+				jar &&
+				player.held === null &&
+				Math.min(idle, rested) >= GLANCE.after &&
+				!balls.some((b) => b.owner === 'jar' && !b.gone && !b.bounced)
+			const face = waits && { x: jar.x, y: jar.y + GLANCE.up, z: jar.z, tilt: true }
+			turning = waits && gazeAt(face, eyeOf()) < (turning ? GLANCE.done : GLANCE.off)
+			return turning ? face : null
+		}
+	}
 	// In a first fight nobody waits in slow motion for the next to arrive.
 	const between = () =>
 		!!firstFight &&
@@ -1369,6 +1393,12 @@ export function createSimulation(
 		else jar.released = sim.t
 	}
 
+	function eyeOf() {
+		return { x: player.x, y: player.y + T.eye, z: player.z }
+	}
+	function chestOf(jar) {
+		return { x: jar.x, y: jar.y + 1.2, z: jar.z }
+	}
 	// How squarely you look at something: the cosine of its angle off the crosshair.
 	function gazeAt(at, eye) {
 		const flat = Math.cos(player.pitch)
@@ -1408,8 +1438,8 @@ export function createSimulation(
 		}
 		// `seen` in a first fight: nobody throws from behind you, or from behind a wall.
 		if (firstFight && !sentries && jar.opening?.seen) {
-			const eye = { x: player.x, y: player.y + T.eye, z: player.z }
-			const him = { x: jar.x, y: jar.y + 1.2, z: jar.z }
+			const eye = eyeOf()
+			const him = chestOf(jar)
 			if (gazeAt(him, eye) < GAZE || obstacles.some((o) => crossing(eye, him, o, 0) !== null)) {
 				jar.next = sim.t + 0.1
 				return

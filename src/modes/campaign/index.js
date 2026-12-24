@@ -214,6 +214,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let turnAge = 0
 			let stillFor = 0 // real seconds stood still with an empty hand
 			let idleFor = 0 // and with or without one
+			let restedFor = 0 // and since you last turned your head
 			const bob = () => Math.sin(walked * 2.2) * 0.035 + stairOffset
 			const locked = () => document.pointerLockElement === canvas
 			let mouseCaptured = locked()
@@ -235,7 +236,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			function resetTurn() {
 				holdingJump = false
 				arrows.clear()
-				turnAge = stillFor = idleFor = 0
+				turnAge = stillFor = idleFor = restedFor = 0
 				beckoning = false
 				callAt = null
 				turn = turnSpeed = 0
@@ -973,13 +974,19 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				const moving = body.moving(input) || input.jump || input.dash
 				stillFor = moving || sim.player.held !== null ? 0 : stillFor + dt
 				idleFor = moving ? 0 : idleFor + dt
+				restedFor = turn > 0 ? 0 : restedFor + dt
 				// In a first meeting, somebody you have lost sight of and who has no room to come
 				// round draws your eye to himself: the head turns, gently, and the feet stay put.
-				const drawn = sim.lookTo?.(idleFor)
+				const drawn = sim.lookTo?.(idleFor, restedFor)
 				if (drawn) {
 					const want = Math.atan2(body.player.x - drawn.x, body.player.z - drawn.z)
 					const off = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw))
 					yaw += Math.sign(off) * Math.min(Math.abs(off), 1.5 * dt)
+					if (drawn.tilt) {
+						const far = Math.hypot(drawn.x - body.player.x, drawn.z - body.player.z)
+						const rise = Math.atan2(drawn.y - body.player.y - T.eye, far) - pitch
+						pitch += Math.sign(rise) * Math.min(Math.abs(rise), 1.5 * dt)
+					}
 				}
 				burst = Math.max(0, burst - dt)
 				// Average the camera's angular travel over real time before pricing a turn.

@@ -83,7 +83,8 @@ export default {
 			// Level 3: the near Puffer, then the other, who waits in view beside the bell's screen and fights
 			// from there. Their balls come low and slow, and only at someone who can see who throws (`seen`).
 			3: {
-				firstFight: { mercy: 1, reaches: true, rolls: 2.6 },
+				// Stand still and he throws after `patience` real seconds, not the usual three.
+				firstFight: { mercy: 1, reaches: true, rolls: 2.6, patience: 1 },
 				hit: true, // a ball in his belly is a Challenge, as it is for the Yard's jar
 				first: {
 					fireAt: 1.2,
