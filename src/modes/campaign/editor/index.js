@@ -190,6 +190,7 @@ const json = (draft) =>
 			'range',
 			'flight',
 			'above',
+			'seen',
 			'halfX',
 			'halfZ',
 			'round',
@@ -437,7 +438,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 			const jar = { preset, ...point(p), fireAt, ...(loft && { loft }) }
 			if (wakes !== undefined) jar.wakes = wakes
 			if (architecture && p.opening !== undefined) {
-				const { range, z, flight, above } = p.opening
+				const { range, z, flight, above, seen } = p.opening
 				const gated = range !== undefined
 				const crossing = z !== undefined || flight !== undefined
 				if (
@@ -450,6 +451,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 					...(gated ? { range } : {}),
 					...(crossing ? { z, flight } : {}),
 					...(Number.isFinite(above) && { above }),
+					...(seen === true && { seen }),
 				}
 			}
 			// On open ground an opening is only how the first ball flies.

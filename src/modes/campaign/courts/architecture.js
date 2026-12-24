@@ -360,7 +360,8 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 			{ preset: 'small', x: 5.6, y: east, z: 6.65, fireAt: 7.5, opening: { range: 5.2 } },
 			{ preset: 'tall', x: 12.35, y: east, z: 7.45, fireAt: 8.6, opening: { range: 7.2 } },
 			// Return fire across the well, over the gate and from the west turn. The first holds
-			// his fire until you are off the east stair, which has its back to him.
+			// his fire until you are off the east stair, which has its back to him. The second
+			// is behind you on every flight, so he waits until you look his way.
 			{
 				preset: 'tall',
 				x: -2.65,
@@ -375,7 +376,7 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 				y: west,
 				z: 12.22,
 				fireAt: 10.8,
-				opening: { range: 7.2 },
+				opening: { range: 7.2, seen: true },
 			},
 			{ preset: 'small', x: -7.85, y: west, z: 7.75, fireAt: 11.9, opening: { range: 5.5 } },
 			// Above the bridge the gallery and eastern end of the span are occupied.

@@ -202,9 +202,9 @@ export function previewEncounter(draft, obstacles, onFloor, navigation) {
 	return frames
 }
 
-// On the wheel, someone with a Tinaja more than 30 degrees off the crosshair is looking elsewhere.
+// Someone with a creature more than 30 degrees off the crosshair is looking elsewhere.
 // Then she leaps first, and that warning holds for `lasts` seconds.
-const WHEEL_GAZE = Math.cos((30 * Math.PI) / 180)
+const GAZE = Math.cos((30 * Math.PI) / 180)
 const WHEEL_CALL = { lift: 4.2, time: 0.9, lasts: 3 }
 
 export function createSimulation(
@@ -1134,6 +1134,17 @@ export function createSimulation(
 		else jar.released = sim.t
 	}
 
+	// How squarely you look at something: the cosine of its angle off the crosshair.
+	function gazeAt(at, eye) {
+		const flat = Math.cos(player.pitch)
+		return (
+			(-Math.sin(player.yaw) * flat * (at.x - eye.x) +
+				Math.sin(player.pitch) * (at.y - eye.y) -
+				Math.cos(player.yaw) * flat * (at.z - eye.z)) /
+			distanceTo(at, eye)
+		)
+	}
+
 	function startWindup(jar, live) {
 		if (player.z > jar.wakes) {
 			jar.next = sim.t + 0.1
@@ -1149,8 +1160,11 @@ export function createSimulation(
 			const opening = jar.shots === 0 ? jar.opening : null
 			// `above` lasts the whole fight: nobody lower than this is worth his ball.
 			const above = jar.opening?.above ?? -Infinity
+			// So does `seen`: he only draws breath for someone looking his way.
+			const unseen = jar.opening?.seen && gazeAt(mouth, eye) < GAZE
 			// Finale sentries take turns even when two sight lines open together.
 			if (
+				unseen ||
 				player.y < above - 1e-5 ||
 				player.z > (opening?.z ?? Infinity) ||
 				distanceTo(mouth, eye) > (opening?.range ?? 17) ||
@@ -1167,16 +1181,10 @@ export function createSimulation(
 			const mouth = { x: jar.x, y: jar.base + jar.hover + jar.mouth, z: jar.z }
 			const eye = { x: player.x, y: player.y + T.eye, z: player.z }
 			const sees = (at) => !obstacles.some((o) => crossing(mouth, at, o, 0) !== null)
-			const flat = Math.cos(player.pitch)
-			const facing =
-				(-Math.sin(player.yaw) * flat * (mouth.x - eye.x) +
-					Math.sin(player.pitch) * (mouth.y - eye.y) -
-					Math.cos(player.yaw) * flat * (mouth.z - eye.z)) /
-				distanceTo(mouth, eye)
 			const { lift, time, lasts } = WHEEL_CALL
 			const busy =
 				(jar.hop && sim.t >= jar.hop.at) || jars.some((other) => other.alive && other.windup > 0)
-			const told = facing >= WHEEL_GAZE || sim.t - jar.called < lasts
+			const told = gazeAt(mouth, eye) >= GAZE || sim.t - jar.called < lasts
 			if (!busy && !told) {
 				wheel.set(sim.t + time)
 				const soon = sees({ ...eye, ...wheel.ahead(player, time, track) })
