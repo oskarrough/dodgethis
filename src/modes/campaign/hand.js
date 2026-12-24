@@ -114,6 +114,16 @@ for (const cheer of cheers.ball) {
 	cheer.keys.push(key(cheer.at + 0.2, moved(cradle, 0.11)), key(2.3, moved(cradle, 0.11)))
 	cheer.keys.push(key(2.6, cradle, 'settle'))
 }
+// New clothes: the forearm comes up across you, turns its sleeve one way and the other, and goes down.
+const vest = [0.1, 0.0, -0.66, 1.15, 0.2, 0.5, 0.75, 0.1, 0.6]
+const turnedVest = [0.1, 0.015, -0.66, 1.15, -0.25, 1.3, 0.3, 0.6, 0.2]
+const admire = [
+	key(0.3, vest, 'snap', 0.05),
+	key(0.75, turnedVest),
+	key(1.2, vest),
+	key(1.7, vest),
+	key(2.05, ready, 'settle'),
+]
 // Each win takes the next one, so the same gesture never comes twice running.
 const cheered = { empty: 0, ball: 0 }
 const fingerDrag = 0.016 // seconds the thrown-open fingers trail the wrist
@@ -354,7 +364,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	const lower = (on) => void (idle = on ? lowered : ready)
 	function reset() {
 		sway.position.set(0, 0, 0)
-		relaxing = false
+		relaxing = dressed = false
 		bonkAge = null
 		keys = null
 		action = null
@@ -386,6 +396,10 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		}
 		if (action === 'cheer') {
 			keys = cheering.keys
+			return
+		}
+		if (action === 'admire') {
+			keys = admire
 			return
 		}
 		if (action === 'call') {
@@ -470,6 +484,9 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		start({ kind: 'cheer' })
 		return cheering.at
 	}
+	// Waits for the throw that won you the clothes to finish.
+	let dressed = false
+	const admireSleeve = () => void (dressed = true)
 	function bonk() {
 		bonkAge = 0
 	}
@@ -570,6 +587,10 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		age += dt
 		const beckons = action !== 'knock' && (beckoning || owed > 0 || lift > 0)
 		if (bonkAge !== null) stepBonk(dt, held || beckons || action === 'knock')
+		if (dressed && !keys && !beckons) {
+			dressed = false
+			start({ kind: 'admire' })
+		}
 		const folding = stepClasp(dt, held)
 		const playing = !!keys
 		const flinching = playing && action === 'flinch'
@@ -752,6 +773,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		beckon,
 		bonk,
 		cheer,
+		admireSleeve,
 		draw,
 		reset,
 		lower,

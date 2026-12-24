@@ -550,7 +550,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const { crackedKiln } = archipelago
 	const pot = crackedKiln && softPot(walk, crackedKiln.pot, run.signal, memory?.softClay)
 	if (kilnOpen && memory?.softClay?.fired === true) pot?.fire(aqueductOffset)
-	const washing = washingLine(view.root, run.signal, memory?.outfit, () => saveProgress())
+	const washing = washingLine(view.root, run.signal, memory?.outfit, () => {
+		play.hand.admireSleeve()
+		saveProgress()
+	})
 	const sleeper = sleeperSolid()
 	architecture.stonework.push(sleeper)
 	const sundial = sundialStone()
@@ -2305,7 +2308,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		// While he hops for you he has no breath to hold.
 		if (!closeEditor)
 			puffers(active && !flying ? dt : 0, sim, camera, (challenging ?? eager)?.start)
-		washing.update(active ? dt : 0, sim.player)
+		washing.update(active ? dt : 0, sim.player, !walking || !!challenging || swoop.active)
 		chair(
 			active && !flying && !closeEditor ? dt : 0,
 			sim.player,
