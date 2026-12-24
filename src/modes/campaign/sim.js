@@ -301,6 +301,15 @@ export function createSimulation(
 	}))
 	const balls = []
 	const facts = []
+	// A creature's state, kept under one name (creatures/roster.js): frames, replays and rewinds
+	// carry it with no further wiring.
+	const kept = {}
+	const names = []
+	const keep = (name, state) => {
+		names.push(name)
+		return (kept[name] = state)
+	}
+	const copyKept = () => Object.fromEntries(names.map((name) => [name, { ...kept[name] }]))
 	let nextId = 1
 	const fact = (kind, data = {}) => facts.push({ kind, t: sim.t, ...data })
 	// Do not turn a bridge overhead into a wall across the approach below.
@@ -369,7 +378,7 @@ export function createSimulation(
 			},
 		})
 	if (king) {
-		sim.king = king
+		sim.king = keep('king', king)
 		// The press comes before the ball: his crown must jerk under your finger.
 		sim.tug = () => !sim.over && player.held === null && court.tug(sim.t)
 		sim.court = court
@@ -399,7 +408,7 @@ export function createSimulation(
 	})
 	const nido =
 		encounter.nido && !range ? createNido(sim, devices, fact, () => endRound('won')) : null
-	if (nido) sim.flyer = nido.state
+	if (nido) sim.flyer = keep('flyer', nido.state)
 	sim.hurried = () => !sim.over && (nido?.hurried() || hurried(jars, balls, sim.t))
 	// One level lends you nothing but her aim (borrowed.js).
 	const borrowed = encounter.borrowed ? createBorrowed() : null
@@ -1976,8 +1985,7 @@ export function createSimulation(
 		t: sim.t,
 		p: [player.x, player.y, player.z, player.yaw, player.pitch],
 		...copyWalkers(),
-		...(king ? { king: { ...king } } : {}),
-		...(nido && { flyer: { ...sim.flyer } }),
+		...copyKept(),
 		held: player.held,
 		dash:
 			player.dash > 0 ? { age: T.dash.time - player.dash, x: player.dashX, z: player.dashZ } : null,
@@ -2011,6 +2019,8 @@ export function createSimulation(
 		]),
 		...(jars.some((j) => j.coat) && { coats: jars.map((j) => j.coat && { ...j.coat }) }),
 	})
+
+	sim.kept = names
 
 	// Keep the authoritative fact log bounded in long playground or practice sessions.
 	sim.trimFactsBefore = (minT, limit) => {
@@ -2069,8 +2079,7 @@ export function createSimulation(
 		track: { ...track },
 		player: { ...player },
 		...copyWalkers(),
-		...(king ? { king: { ...king } } : {}),
-		...(nido && { flyer: { ...sim.flyer } }),
+		...copyKept(),
 		...(borrowed ? { borrowed: { ...borrowed } } : {}),
 		zones: zones.map((zone) => ({
 			next: zone.next,
@@ -2091,8 +2100,7 @@ export function createSimulation(
 		random.restore(snap.rng)
 		Object.assign(track, snap.track)
 		Object.assign(player, snap.player)
-		if (king) Object.assign(king, snap.king)
-		if (nido) Object.assign(sim.flyer, snap.flyer)
+		for (const name of names) Object.assign(kept[name], snap[name])
 		if (borrowed) Object.assign(borrowed, snap.borrowed)
 		for (const [{ list }, actors] of foes) actors.splice(0, actors.length, ...copy(snap[list]))
 		for (let i = 0; i < zones.length; i++) {

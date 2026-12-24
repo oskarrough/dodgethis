@@ -18,7 +18,7 @@ import { gabanFigure } from './creatures/gaban-figure.js'
 import { jarActs } from './creatures/jar-acting.js'
 import { pufferFigure, pufferShade } from './creatures/puffer-figure.js'
 import { createFloorsView } from './floors-view.js'
-import { createKingView } from './creatures/king-view.js'
+import { roster } from './creatures/roster.js'
 import { createFlock } from './creatures/heron-view.js'
 import { snapperPose } from './creatures/snapper.js'
 import { BREAK_HOLD, parted, recoil, rockPot, turned } from './creatures/blow.js'
@@ -400,7 +400,7 @@ export function createLevelView(
 	const clearArchitecture = stone && addArchitecture(root, stone, architectureTime, island)
 	const shots = range ? createShotMarks(root, own) : null
 	const snappers = []
-	let king
+	const creatures = new Map()
 	let flock
 	const timeEffects = createTimeEffects(root, own)
 	const stoneMarks = createStoneMarks(root, own)
@@ -717,8 +717,11 @@ export function createLevelView(
 		}
 		if (slice.herons?.length) flock ??= createFlock(root, own, shots)
 		flock?.draw(slice)
-		if (slice.king) king ??= createKingView(root, own, shotMesh())
-		king?.draw(slice)
+		for (const [name, { view }] of Object.entries(roster)) {
+			if (view && slice[name] && !creatures.has(name))
+				creatures.set(name, view(root, own, shotMesh()))
+			creatures.get(name)?.draw(slice)
+		}
 		nido?.draw(slice)
 		const count = slice.snappers?.length ?? 0
 		while (snappers.length < count) {
@@ -1002,7 +1005,7 @@ export function createLevelView(
 			clearLayout()
 			timeEffects.clearSprites()
 			flock?.dispose()
-			king?.dispose()
+			for (const creature of creatures.values()) creature.dispose()
 			for (const figure of snappers) figure.dispose()
 			clearArchitecture?.()
 			sunDisc.clear()

@@ -343,6 +343,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		const chaseYaw = prev ? lerpAngle(prev.chaseYaw, raw.p[3], 1 - Math.exp(-3 * dt)) : raw.p[3]
 		const frame = {
 			...raw,
+			kept: sim.kept,
 			bob,
 			scale,
 			chaseYaw,
@@ -620,15 +621,14 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 				}
 			})
 		}
-		const kingBetween = (from, to) => ({
-			...from,
-			x: mix(from.x, to.x),
-			y: mix(from.y, to.y),
-			z: mix(from.z, to.z),
-			yaw: lerpAngle(from.yaw, to.yaw, k),
-			pitch: mix(from.pitch, to.pitch),
-			bank: mix(from.bank, to.bank),
-		})
+		// A creature glides between samples by whichever of these its state has.
+		function glide(from, to) {
+			const pose = { ...from }
+			for (const key of ['x', 'y', 'z', 'pitch', 'bank'])
+				if (key in from) pose[key] = mix(from[key], to[key])
+			if ('yaw' in from) pose.yaw = lerpAngle(from.yaw, to.yaw, k)
+			return pose
+		}
 		const beats = beatsAt(t)
 		const gulps = gulpsAt(t)
 		const jars = a.jars.map((ja, idx) => {
@@ -728,15 +728,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 			zones,
 			jars,
 			...walkerLists((list) => actors(a[list], b[list])),
-			...(a.king ? { king: kingBetween(a.king, b.king) } : {}),
-			...(a.flyer && {
-				flyer: {
-					...a.flyer,
-					x: mix(a.flyer.x, b.flyer.x),
-					y: mix(a.flyer.y, b.flyer.y),
-					z: mix(a.flyer.z, b.flyer.z),
-				},
-			}),
+			...Object.fromEntries(a.kept.map((name) => [name, glide(a[name], b[name])])),
 			...(a.coats && { coats: a.coats }),
 			balls,
 			hand: interpolateHand(a.hand, b.hand, k),

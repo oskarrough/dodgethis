@@ -3,6 +3,7 @@ import { blip, noise, onBus, playSample, sfx } from '../../core/audio.js'
 import { catchForce } from './catch-force.js'
 import { playSound } from './sound-uses.js'
 import T from './tune.js'
+import { roster } from './creatures/roster.js'
 
 // The court's sounds come from the shipped library: the twins' own breaking glaze for a shattered jar,
 // a wooden knock for a catch, the throw from the lane. Facts in, sounds out.
@@ -28,6 +29,8 @@ const force = (speed = 12) => Math.max(0, Math.min(1, speed / 24))
 // Where a blow lands for this listener: real 3D distance (ears at the eye), pan from the facing, and
 // a gain that falls to true silence at BALL_REACH metres. Null when it is too far to hear.
 const BALL_REACH = 36
+const voices = new Map(Object.values(roster).map((creature) => [creature.voice, creature]))
+
 function heard(fact, listener) {
 	if (!listener || fact.x === undefined) return { pan: 0, gain: 1 }
 	const dx = fact.x - listener.x
@@ -409,18 +412,12 @@ export function createSounds() {
 			const { kind } = fact
 			if (kind === 'tick' || kind === 'ratchet' || kind === 'clack')
 				return onBus('world', () => creatureCue(kind, listener, source))
-			if (kind === 'guacharo') {
-				const spatial = heard(fact, listener)
-				if (spatial) onBus('world', () => playSound(`guacharo.${fact.act}`, { spatial }))
-				return
-			}
-			if (kind === 'king') {
-				const spatial = { pan: heard(fact, listener)?.pan ?? 0, gain: 1 }
-				return onBus('world', () => playSound(`king.${fact.act}`, { spatial, rateJitter: 0.04 }))
-			}
-			if (kind === 'gaban') {
-				const spatial = { pan: heard(fact, listener)?.pan ?? 0, gain: 1 }
-				return onBus('world', () => playSound(`gaban.${fact.act}`, { spatial }))
+			const creature = voices.get(kind)
+			if (creature) {
+				const from = heard(fact, listener)
+				if (creature.distant && !from) return
+				const spatial = creature.distant ? from : { pan: from?.pan ?? 0, gain: 1 }
+				return onBus('world', () => playSound(`${kind}.${fact.act}`, { spatial, ...creature.how }))
 			}
 			if (kind === 'gulp') {
 				const spatial = { pan: heard(source ?? fact, listener)?.pan ?? 0, gain: 1 }
