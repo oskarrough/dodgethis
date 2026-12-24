@@ -1118,17 +1118,21 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	}
 
 	// Roughly ahead of the eye, with no stone and no Yard jar in the way of its body or its lid.
-	function inSight({ at, ground, scale }) {
+	// Either side of it showing past a screen will do.
+	function inSight({ at, ground, scale, bodies }) {
 		const p = sim.player
 		const eye = { x: p.x, y: p.y + T.eye, z: p.z }
 		const dx = at.x - eye.x
 		const dz = at.z - eye.z
 		const distance = Math.hypot(dx, dz) || 1
 		if ((-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / distance < BECKON_SIGHT) return false
-		return [0.8, 1.6].some((h) => {
-			const target = { x: at.x, y: ground + h * scale, z: at.z }
-			return lineClear(eye, target) && !behindYardJar(eye, target)
-		})
+		const side = (0.8 * bodies[0].r) / distance
+		return [0, side, -side].some((w) =>
+			[0.8, 1.6].some((h) => {
+				const target = { x: at.x - dz * w, y: ground + h * scale, z: at.z + dx * w }
+				return lineClear(eye, target) && !behindYardJar(eye, target)
+			}),
+		)
 	}
 	function behindYardJar(a, b) {
 		if (!beckon.yard) return false // Barquero's whistle has nobody leaning in the way
