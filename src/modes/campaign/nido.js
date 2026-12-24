@@ -18,6 +18,7 @@ export function createNido(sim, devices, emit, win) {
 	const f = {
 		mode: 'watch',
 		since: 0,
+		laugh: 0,
 		ball: null,
 		returned: null,
 		x,
@@ -67,7 +68,7 @@ export function createNido(sim, devices, emit, win) {
 		go('spit', 'spit')
 	}
 
-	function step() {
+	function step(dt, input) {
 		const age = sim.t - f.since
 		const ball = yourBall(balls)
 		if (f.mode === 'lap') {
@@ -93,8 +94,10 @@ export function createNido(sim, devices, emit, win) {
 			return
 		}
 		if (f.mode === 'spit') {
-			if (player.held === f.returned) go('glad', 'glad')
-			else if (player.held !== null) go('puzzled')
+			if (player.held === f.returned) {
+				f.laugh = 0
+				go('glad', 'glad')
+			} else if (player.held !== null) go('puzzled')
 			else if (!ball || ball.bounced) go('shrug', 'shrug')
 			return
 		}
@@ -110,7 +113,12 @@ export function createNido(sim, devices, emit, win) {
 			if (!seat.on) go('watch')
 			return
 		}
-		if (f.mode !== 'watch' && age > (f.mode === 'shrug' ? 0.85 : 1.55)) go('watch')
+		// It laughs twice as long if you run about with the ball. Standing still
+		// already gives you plenty of time to line up your throw.
+		if (f.mode === 'glad') {
+			f.laugh += dt / (sim.moving(input) ? 3 : 1.55)
+			if (f.laugh >= 1) go('watch')
+		} else if (f.mode !== 'watch' && age > (f.mode === 'shrug' ? 0.85 : 1.55)) go('watch')
 		if (f.mode === 'watch') {
 			const k = easeOver(sim.t, f.since, 0.55)
 			f.x = x + (f.fromX - x) * (1 - k)

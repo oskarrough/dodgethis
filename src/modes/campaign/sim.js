@@ -1908,7 +1908,7 @@ export function createSimulation(
 		stepBalls(dt)
 		if (devices.any) stepDevices(dt)
 		if (loan && !sim.over) loan.step(sim.t)
-		if (nido && !sim.over) nido.step()
+		if (nido && !sim.over) nido.step(dt, input)
 	}
 
 	// Feet press plates. Bodies and balls standing in a door's slot keep it from rising.

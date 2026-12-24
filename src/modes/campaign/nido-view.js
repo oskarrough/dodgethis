@@ -99,6 +99,9 @@ export function addNido(layout, keep, sky, sun, placed) {
 		const shrug = f.mode === 'shrug' ? bump(age / 0.85) : 0
 		const puzzled = f.mode === 'puzzled'
 		const joy = f.mode === 'glad' || f.mode === 'cheer'
+		// It peeks before it makes a grab for the next ball. Don't blink through the warning.
+		const laugh = f.mode === 'glad' ? 1 - easeOver(f.laugh, 0.8, 0.06) : 0
+		const blink = f.mode !== 'glad' && age > 0.5 && t % 3.7 > 3.56
 		const bank = full * (0.32 * Math.sin(age * 4) + 0.4 * bump((age - 0.15) / 0.8))
 		const roll = joy ? Math.PI * 2 * easeOver(age, 0, 1) : 0
 		const search = puzzled ? Math.sin(age * 9) : 0
@@ -115,7 +118,7 @@ export function addNido(layout, keep, sky, sun, placed) {
 		root.worldToLocal(look).normalize()
 		figure.draw({
 			t,
-			open: (t % 3.7 > 3.56 ? 0.06 : 1) * (1 - 0.45 * shrug - 0.25 * full),
+			open: blink ? 0.06 : 1 - 0.94 * laugh - 0.45 * shrug - 0.25 * full,
 			gaze: puzzled ? [search, -0.6] : [clamp(look.x * 2, -1, 1), clamp(look.y * 2, -1, 1)],
 			gape:
 				f.mode === 'watch'
@@ -125,7 +128,7 @@ export function addNido(layout, keep, sky, sun, placed) {
 					: Math.max(snap, joy ? 1 : 0),
 			full,
 			beat: beat * (1 - shrug),
-			shrug,
+			shrug: shrug + laugh * (0.5 + 0.5 * Math.sin(age * 19)),
 			drift: [0.2 * full, bank],
 		})
 		pool.position.set(f.x, 0.025, f.z)
