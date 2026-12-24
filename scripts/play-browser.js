@@ -61,6 +61,53 @@ async function shoot(name) {
 	report.shots.push({ name, data: (await readFile(file)).toString('base64') })
 }
 
+// A real finger, sent as the browser's own touch input. It may slide to a second point, then rests.
+async function touch(text) {
+	const [path, seconds = 0.08] = text.split(':')
+	const [from, to = from] = path.split('>').map((at) => at.split(',').map(Number))
+	const pages = await fetch(`http://${new URL(await agent(['get', 'cdp-url'])).host}/json/list`)
+	const page = (await pages.json()).find((p) => p.type === 'page' && p.url.startsWith('http'))
+	const socket = new WebSocket(page.webSocketDebuggerUrl)
+	await new Promise((resolve, reject) => {
+		socket.onopen = resolve
+		socket.onerror = () => reject(new Error('touch: no browser connection'))
+	})
+	let id = 0
+	const send = (type, at) =>
+		new Promise((resolve, reject) => {
+			const call = ++id
+			socket.addEventListener('message', ({ data }) => {
+				const reply = JSON.parse(data)
+				if (reply.id !== call) return
+				if (reply.error) reject(new Error(`touch: ${reply.error.message}`))
+				else resolve()
+			})
+			const touchPoints = at ? [{ x: at[0], y: at[1] }] : []
+			socket.send(
+				JSON.stringify({
+					id: call,
+					method: 'Input.dispatchTouchEvent',
+					params: { type, touchPoints },
+				}),
+			)
+		})
+	try {
+		await send('touchStart', from)
+		if (to !== from)
+			for (let i = 1; i <= 10; i++) {
+				await send(
+					'touchMove',
+					from.map((v, k) => v + ((to[k] - v) * i) / 10),
+				)
+				await sleep(0.016)
+			}
+		await sleep(Number(seconds))
+		await send('touchEnd')
+	} finally {
+		socket.close()
+	}
+}
+
 const point = (text) => text.split(',').map((n) => String(Math.round(Number(n))))
 const button = (name) => name || 'left'
 
@@ -82,6 +129,7 @@ async function step(text) {
 		for (const half of ['down', 'up'])
 			await agent(['mouse', half, verb === 'right' ? 'right' : 'left'])
 	} else if (verb === 'down' || verb === 'up') await agent(['mouse', verb, button(rest)])
+	else if (verb === 'touch') await touch(rest)
 	else if (verb === 'shot') await shoot(rest || `shot${report.shots.length + 1}`)
 	else throw new Error(`unknown step "${text}"`)
 }

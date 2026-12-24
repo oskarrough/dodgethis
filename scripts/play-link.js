@@ -12,6 +12,7 @@ const HELP = `bun run play [options] <link> [step…]
          until:<js>        wait until true, e.g. until:dt.screen()==='match'
          key:KeyW[:1.5]    press, or hold for seconds; KeyW+ShiftLeft together
          move:640,360  click:640,360  right:640,360  down:right  up:right
+         touch:200,600>200,500[:1.5]   one finger: tap, or slide and hold for seconds
          shot[:name]       a JPEG in runs/screenshots/play/ (the default step)
          eval:<js>         print the result
   --wsl            draw on home-wsl: 60 fps, needs no slot
