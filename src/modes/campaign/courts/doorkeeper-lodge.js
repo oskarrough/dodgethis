@@ -26,6 +26,7 @@ export const lodgeSpots = {
 	keeper: { x: slab.x - 0.3, y, z: slab.z + 0.3 },
 	gate: { x: gate.x, y, z: middle, height: gate.height },
 	little: beds.map((z) => ({ x: room.west - 0.42, y: sill, z })),
+	stairs: { x: -53, z: 73 }, // the way on, down to the Snapper
 	// Past the door, with the whole of the walker clear of it.
 	within: ({ x, y: at, z }) =>
 		x < room.east && x > back && Math.abs(z - middle) < half && at > y - 0.5 && at < y + 2.6,
@@ -76,6 +77,14 @@ export function buildDoorkeeperLodge({ block, dome }) {
 	]
 	for (let i = 0; i < edges.length; i += 2)
 		block('oxide', x, mid(edges[i], edges[i + 1]), deep, edges[i + 1] - edges[i], sill, head, 0.02)
+
+	// A window over the shelf, with the sky behind the bells. A hop clears the shelf alone, so the walls'
+	// coping runs on across it; the glazing bars stand behind the bells, out of the way of a throw.
+	// Any further back and the front of the shelf is a step to hop again from.
+	const pane = room.west - 0.49
+	block('celadon', pane, middle, 0.16, half * 2, y + 2.1, y + 2.26, 0.05)
+	for (const z of [middle - half + 0.2, 75.825, 77.175, middle + half - 0.2])
+		block('porcelain', pane, z, 0.12, 0.16, head + 0.2, y + 2.14, 0.03)
 }
 
 // Append after every other world device so earlier ones keep their slots in saved frames.
@@ -113,6 +122,7 @@ export function doorkeeperDevices() {
 				z,
 				r: 0.25,
 				centre: 0.34,
+				stays: true, // once awake, a second ball does not send them back to sleep
 				to: [shutter(i)],
 			},
 		]),

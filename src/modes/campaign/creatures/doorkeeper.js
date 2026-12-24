@@ -18,6 +18,9 @@ import { bump, clamp, ease, easeOver, wrap } from './motion.js'
 // swallows it, sits down hard, and the door goes down and stays. He gives the ball back, and holds
 // the door for you ever after, beaming. He will never know.
 //
+// With all three little ones awake there is nothing more to do in their room. He hops and calls you from
+// the door, they look from you to him, and once you are out he points you to the stairs.
+//
 // Hook: `const keeper = doorkeeper(scene, lodgeSpots, signal, { solved, onSolved })`; push
 // `keeper.solid` into the walk's collider; give `keeper.weights(player)` to the sim; `keeper.ball(sim)`
 // after each step of it; `keeper.tell(fact)`; `keeper.shake(devices, door)` on the frame's devices
@@ -28,6 +31,7 @@ const TALL = 0.82
 const HALF = 0.22 // half his footprint, for the collider
 const FAR = 36 // metres: he hops and waves at whoever comes along the bridge
 const HAIL = 2.6 // seconds from one wave to the next
+const CALLS = 4 // times he calls you out of the room aloud; after that he only waves
 const CALL = 14 // metres his knocking carries at half strength; all else fades from 4
 const NEAR = 15 // metres: he only performs for company
 const TRY = { rest: 1.7, heave: 0.75, strain: 1.15, crushed: 2.9 } // seconds of each act
@@ -307,6 +311,7 @@ export function doorkeeper(
 		yaw = outward
 	}
 	reset()
+	let family = 0 // seconds since all three were up, while they are
 
 	const ear = { far: Infinity, pan: 0 }
 	const eye = new THREE.Vector3()
@@ -435,6 +440,14 @@ export function doorkeeper(
 		if (swallowed) swallowed.age += dt
 		const away = Math.hypot(player.x - at.x, player.z - at.z)
 		if (spots.within(player)) solve()
+		const all = little.every((one) => one.up)
+		const before = family
+		family = all ? family + dt : 0
+		const call = Math.floor((family - 1.2) / HAIL)
+		if (all && call > Math.floor((before - 1.2) / HAIL) && call < CALLS && spots.within(player)) {
+			sound(CHEER, 0.6, 1.2, CALL)
+			sound(HOP, 0.4, 1.4, CALL)
+		}
 		if (solved) return
 		const beside = onSlab(player) && player.y < at.y + TALL + 0.2 && player.y > at.y - 0.1
 		if (beside !== helped) {
@@ -546,6 +559,20 @@ export function doorkeeper(
 			rock = 0.3 * left * left * Math.sin(blow * 21)
 			if (!solved) dip = Math.max(dip, 0.42 * bump(blow / 0.6))
 		}
+		// The whole family is up: he waves you out of the room, then turns to show you the stairs.
+		const { stairs } = spots
+		const inside = spots.within(player)
+		const calling = family > 1.2 && !swallowed && inside
+		const showing = family > 1.2 && !swallowed && !inside && close && player.y > at.y - 0.3
+		if (calling) {
+			const beat = (family - 1.2) % HAIL
+			if (beat < 1.5) {
+				mood = moods.hailing
+				hop = 0.6 * Math.abs(Math.sin((beat / 0.5) * Math.PI))
+				wave = Math.sin(age * 16)
+			}
+		}
+		if (showing) want = Math.atan2(stairs.x - at.x, stairs.z - at.z) + 0.6
 		const beat = age % 4.3
 		wear(pot, mood, k, { y, blink: bump((beat - 4) / 0.22) })
 		for (const { side, hinge } of pot.arms) hinge.rotation.z += side * 0.55 * wave
@@ -557,7 +584,9 @@ export function doorkeeper(
 			at.z,
 		)
 		// Once the door is his he holds it: the arm on that side stays out towards it.
-		if (solved && !swallowed && cheer > 1.5) {
+		if (showing) {
+			for (const arm of pot.arms) arm.hinge.rotation.z = arm.side * (arm.side > 0 ? 1.05 : -0.25)
+		} else if (solved && !swallowed && !calling && cheer > 1.5) {
 			const side = Math.sin(toGate - yaw) > 0 ? 1 : -1
 			for (const arm of pot.arms)
 				arm.hinge.rotation.z = arm.side * (arm.side === side ? 1.05 : -0.25)
@@ -577,9 +606,18 @@ export function doorkeeper(
 			one.age += dt
 			const asleep = { ...moods.crushed, open: 0.05, mouth: 0.2, brow: 0, bend: 0 }
 			const since = one.age - 0.3
-			wear(one, up ? (since < 0.5 ? moods.startled : moods.beaming) : asleep, k, {})
+			// Now at you, now past you to their father in the doorway, all together.
+			const toFather = family > 1.2 && (family - 1.2) % HAIL < 1.5
+			const spot = spots.little[one.i]
+			const aim = toFather ? at : player
+			const turn = up
+				? clamp(wrap(Math.atan2(aim.x - spot.x, aim.z - spot.z) - outward), -0.8, 0.8)
+				: 0
+			one.root.rotation.y += (outward + turn - one.root.rotation.y) * k
+			const awake = since < 0.5 ? moods.startled : toFather ? moods.hailing : moods.beaming
+			wear(one, up ? awake : asleep, k, { y: up && toFather ? 0.8 : 0 })
 			const jump = up && since > 0.5 ? 0.07 * Math.abs(Math.sin((since + one.i * 0.13) * 6)) : 0
-			one.root.position.y = spots.little[one.i].y + jump * (since < 3 ? 1 : 0.25)
+			one.root.position.y = spot.y + jump * (since < 3 ? 1 : 0.25)
 		}
 	}
 
