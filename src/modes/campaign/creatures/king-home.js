@@ -15,6 +15,9 @@ const HOME = {
 	turn: 0.35, // radians a second
 	pace: 17,
 	reach: 2.2, // a throw this near him is as good as one through the hoops
+	aloft: 13, // metres over the court he circles until you come: clear of its walls, so you can find him
+	wheel: 2.6, // how wide
+	call: 4, // seconds between his calls from up there
 	bored: 90, // seconds he waits in a court before he throws your ball back
 }
 // The courts whose walls suit his fight.
@@ -111,7 +114,13 @@ export function createKingHome(king, { decks, beaten }, env) {
 		go('visit', 'grumble')
 	}
 
+	// You have come to his court, or stand at its edge.
+	const here = () =>
+		on(court.deck, player, -2) && player.y > court.deck.y - 1 && player.y < court.deck.y + 3
+
 	return {
+		boards: rules.boards,
+		board: rules.board,
 		tug: () => false,
 		called(t) {
 			now = t
@@ -142,6 +151,7 @@ export function createKingHome(king, { decks, beaten }, env) {
 		// The court he waits in, once you have walked into it.
 		fight() {
 			if (king.mode !== 'gloat' || !jewel() || !player.grounded) return null
+			if (king.y > king.foot + K.gloatAt + 0.4) return null // still on his way down to you
 			const { deck } = court
 			return on(deck, player, 1) && Math.abs(player.y - deck.y) < 0.01
 				? { level: deck.level, x: king.x, z: king.z }
@@ -192,9 +202,23 @@ export function createKingHome(king, { decks, beaten }, env) {
 					face(Math.atan2(player.x - x, player.z - z), dt)
 				}
 			} else if (king.mode === 'bring') {
-				if (swim(king.toX, king.foot + K.gloatAt, king.toZ, dt) || age > 20) go('gloat', 'gloat')
+				const y = king.foot + (here() ? K.gloatAt : HOME.aloft)
+				if (swim(king.toX, y, king.toZ, dt) || age > 20) go('gloat', 'gloat')
 			} else if (king.mode === 'gloat') {
-				face(Math.atan2(player.x - king.x, player.z - king.z) + 0.6, dt)
+				if (here()) {
+					swim(king.toX, king.foot + K.gloatAt, king.toZ, dt)
+					face(Math.atan2(player.x - king.x, player.z - king.z) + 0.6, dt)
+				} else {
+					const a = age * 1.6
+					swim(
+						king.toX + Math.sin(a) * HOME.wheel,
+						king.foot + HOME.aloft,
+						king.toZ + Math.cos(a) * HOME.wheel,
+						dt,
+					)
+					if (Math.floor(age / HOME.call) > Math.floor((age - dt) / HOME.call))
+						emit('king', { act: 'gloat', x: king.x, y: king.y, z: king.z })
+				}
 				if (age > HOME.bored) {
 					jewel().gone = true
 					king.ball = null

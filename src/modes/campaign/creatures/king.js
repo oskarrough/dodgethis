@@ -39,6 +39,7 @@ export const K = {
 	sulk: 12, // seconds he lies there for you to climb on, before the level is won
 	patience: 30, // and at most, while you stand near and wonder
 	aboard: 1.15, // walk this near and you are on his back
+	hop: 4, // and from this near the button puts you there
 	seatUp: 0.42, // your feet above his middle
 	// The ride: a dive gathers speed and a climb spends it, as in the long fall.
 	ride: {
@@ -251,6 +252,14 @@ export function createKingRules(
 		if ((input?.jump && age > 0.3) || age > R.longest) bringDown()
 	}
 
+	const reach = (r) => near() < r && Math.abs(player.y - king.foot) < 1.6
+	function climb() {
+		king.homeX = player.x
+		king.homeZ = player.z
+		king.homeY = player.grounded ? player.y : king.foot
+		go('climb', 'grumble')
+	}
+
 	const spot = () => ({ x: king.fromX, z: king.fromZ })
 	function aside(k) {
 		const dx = king.fromX - player.x
@@ -301,6 +310,12 @@ export function createKingRules(
 	}
 
 	return {
+		// He lies near enough to climb on at the press of a button.
+		boards: () => king.mode === 'sulk' && player.grounded && reach(K.hop),
+		board(t) {
+			now = t
+			climb()
+		},
 		// The press itself: the crown jerks at once, wherever he is with your ball. False without it.
 		tug(t) {
 			if (king.ball === null || king.mode === 'tug') return king.mode === 'tug'
@@ -469,12 +484,8 @@ export function createKingRules(
 					king.z += (king.toZ - king.z) * k
 					king.y += (king.foot + K.lies - king.y) * k
 					king.mounts ||= near() > K.aboard + 0.5
-					if (king.mounts && near() < K.aboard && Math.abs(player.y - king.foot) < 1.6) {
-						king.homeX = player.x
-						king.homeZ = player.z
-						king.homeY = player.grounded ? player.y : king.foot
-						go('climb', 'grumble')
-					} else if (age > (near() < 4 ? K.patience : K.sulk)) win()
+					if (king.mounts && reach(K.aboard)) climb()
+					else if (age > (near() < 4 ? K.patience : K.sulk)) win()
 					break
 				}
 				case 'climb': {

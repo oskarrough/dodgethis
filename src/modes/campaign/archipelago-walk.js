@@ -1393,7 +1393,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		// An empty hand only ever beckons the ball. With the ball in it, the beckon is for the ferryman
 		// or a creature, unless you look right away from the creature.
 		if (sim.player.held !== null) {
-			if (ferry.depart(sim.player)) return
+			if (climbOn() || ferry.depart(sim.player)) return
 			const { start, behind } = nearbyChallenger()
 			if (start && !behind) return challenge(start)
 		}
@@ -1403,8 +1403,16 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (sim.player.held === null) calling ??= { left: T.beckonBeat }
 	}
 
+	// The beaten king lies beside you: he comes before anyone's Challenge.
+	const mountable = () => active && !flying && !challenging && !swoop.active && sim.court.boards()
+	function climbOn() {
+		if (!mountable()) return false
+		sim.court.board(sim.t)
+		return true
+	}
+
 	function answerInvitation() {
-		if (swoop.active) return
+		if (swoop.active || climbOn()) return
 		if (ferry.depart(sim.player)) return
 		const { start } = nearbyChallenger()
 		if (start) challenge(start)
@@ -1651,7 +1659,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const passage = active && !flying && !swoop.active && ferry.invite(sim.player)
 		// An empty hand's right-click calls the ball, so only Enter is offered then.
 		const keys = sim.player.held === null ? 'enter' : 'all'
-		if (passage) hud.invite(passage, keys)
+		if (mountable()) hud.invite('Climb on', keys)
+		else if (passage) hud.invite(passage, keys)
 		else if (hint) hud.invite(hint)
 		else if (challenging?.nod != null) hud.invite('Challenge accepted')
 		else
