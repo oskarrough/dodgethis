@@ -240,6 +240,8 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	const roll = { x: 0, z: 0, vx: 0, vz: 0 }
 	const lastFacing = new THREE.Quaternion(),
 		turned = new THREE.Quaternion()
+	let out = 0, // how far the glove has gone out to a ball it will catch by itself
+		clutch = 0 // seconds it has been out there
 	let force = 0 // how hard the last catch struck, 0 for a drop and 1 for a full shove
 	const source = new THREE.Vector3(),
 		meeting = new THREE.Vector3(),
@@ -295,6 +297,31 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		}
 		poseFingers()
 	}
+	// Out to meet the ball, palm open and beside its line, so the ball and its rings stay in view. The
+	// fingers close on the air twice, as a click would close them, wait wide open, and try again.
+	const meet = [0, 0, -0.72, 0.62, 0.62, 0.7, -0.05, 1, 0]
+	function stepReach(dt, ball) {
+		const { clamp, smoothstep, lerp } = THREE.MathUtils
+		out = clamp(out + (ball ? dt / 0.24 : -dt / 0.2), 0, 1)
+		clutch = out === 0 ? 0 : clutch + dt
+		if (ball) {
+			toEye.copy(rig.quaternion).invert()
+			source.copy(ball).sub(rig.position).applyQuaternion(toEye)
+			const project = 0.74 / Math.max(0.1, -source.z)
+			meet[0] = clamp(-source.x * project + 0.15, -0.1, 0.4)
+			meet[1] = clamp(source.y * project - 0.13, -0.3, 0.1)
+		}
+		const k = smoothstep(out, 0, 1)
+		const beat = ((clutch - 0.3) / 0.42) % 3.4
+		const shut = beat > 0 && beat < 2 ? Math.sin(Math.PI * (beat % 1)) ** 2 : 0
+		for (let i = 0; i < ready.length; i++) pose[i] = lerp(home[i], meet[i], k)
+		pose[2] -= 0.03 * shut * k
+		pose[6] += 0.8 * shut * k
+		pose[7] -= 0.8 * shut * k
+		pose[8] += 0.7 * shut * k
+		pose[9] = pose[10] = pose[11] = 0
+		poseFingers()
+	}
 	function stillBall() {
 		roll.x = roll.z = roll.vx = roll.vz = 0
 		lastFacing.identity()
@@ -331,7 +358,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		bonkAge = null
 		keys = null
 		action = null
-		lift = beat = owed = grip = 0
+		lift = beat = owed = grip = out = 0
 		pose.fill(0)
 		age = 0
 		stillBall()
@@ -345,7 +372,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	function start(fact) {
 		// An interruption starts at the last drawing, never at the rest pose.
 		from = drawn.slice()
-		lift = beat = owed = 0
+		lift = beat = owed = out = 0
 		age = 0
 		bonkAge = null
 		action = fact.toss ? 'toss' : fact.kind
@@ -536,7 +563,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		arm.quaternion.setFromUnitVectors(axis, direction.normalize())
 	}
 	let relaxing = false
-	function draw(eye, facing, dt, bob, held, beckoning, slice) {
+	function draw(eye, facing, dt, bob, held, beckoning, slice, helped = null) {
 		rig.position.copy(eye)
 		rig.quaternion.copy(facing)
 		const dropAge = held ? slice?.dropAge : null
@@ -561,6 +588,9 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			// A beckon never waits for a flinch. It rises out of it while the flinch plays out below.
 			for (let i = 0; i < rest.length; i++) rest[i] = flinching ? pose[i] : home[i]
 			stepBeckon(dt, beckoning, held, dropAge)
+		} else if (!playing && !held && (helped || out > 0)) {
+			scrubbed = false
+			stepReach(dt, helped)
 		} else if (!playing && (scrubbed || folding)) {
 			scrubbed = false
 			if (action !== 'knock') for (let i = 0; i < pose.length; i++) pose[i] = home[i]

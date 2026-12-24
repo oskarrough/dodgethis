@@ -339,6 +339,8 @@ export default {
 		daze: 1.8, // s she reels from her first crack
 		patience: 3, // real seconds you may stand still with an empty hand before she stops waiting
 		mercy: 2, // losses in a row before her throws land in an empty hand by themselves
+		// In the Yard one loss is enough, and the glove goes out to meet a ball it will catch for you.
+		yard: { mercy: 1, reaches: true },
 	},
 	shooters: [
 		{

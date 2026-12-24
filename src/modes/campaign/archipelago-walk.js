@@ -918,6 +918,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const bob = () => Math.sin(walked * 2.2) * 0.035 + stairOffset
 	const locked = () => document.pointerLockElement === canvas
 	let mouseCaptured = locked()
+	let fresh = !mouseCaptured // until the first pause or the first capture of the mouse, a click also throws
 	let unlockedAt = -Infinity
 	let returnedAt = -Infinity
 
@@ -1053,7 +1054,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		hud.setTally(starts.filter((s) => cleared.has(s.island.name)).length, starts.length)
 		water()
 		ferry.quiet()
-		active = false
+		active = fresh = false
 		rig.freeze()
 		arrows.clear()
 		turnAge = 0
@@ -1739,7 +1740,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (e.button !== 0) return
 		if (!locked() && canvas.requestPointerLock) {
 			canvas.requestPointerLock()?.catch?.(() => {})
-			return
+			// Nobody expects the first click of a new game to be spent on the mouse. After a pause it
+			// only takes the mouse back.
+			if (!fresh) return
 		}
 		throwBall()
 	}
@@ -1805,6 +1808,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			pause()
 		}
 		mouseCaptured = now
+		if (now) fresh = false
 	}
 	const onBlur = () => {
 		arrows.clear()
@@ -3268,7 +3272,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			!!handover ||
 			!!(taught && taught.firstFight) ||
 			(island.level === 1 && !start.king && !cleared.has(island.name))
-		const terms = firstFight && { ...taught?.firstFight, losses: start.losses ?? 0 }
+		const terms = firstFight && {
+			...taught?.firstFight,
+			...(island.level === 1 && T.firstFight.yard),
+			losses: start.losses ?? 0,
+		}
 		const tally = (outcome) => {
 			if (terms && outcome === 'lost') terms.losses = start.losses = terms.losses + 1
 			// Written down before the replay, so closing the page during it can't lose the win.

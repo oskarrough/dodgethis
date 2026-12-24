@@ -1218,7 +1218,7 @@ export function createLevelView(
 		stoneMarks.draw(slice.effects ?? [], slice.devices)
 	}
 
-	function stepLiveHand(slice, camera, realDt, beckoning) {
+	function stepLiveHand(slice, camera, realDt, beckoning, helped = null) {
 		const { knock, bob } = slice
 		stared += realDt
 		if (reload > 0) reload -= realDt
@@ -1230,6 +1230,7 @@ export function createLevelView(
 			!knock && slice.held !== null && reload <= 0,
 			beckoning,
 			slice,
+			helped,
 		)
 		if (camera.roll) hand.rig.rotateOnAxis(rollAxis, camera.roll)
 	}

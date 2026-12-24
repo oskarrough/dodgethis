@@ -1100,7 +1100,13 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				const slice = timeline.at(sim.t, { liveKnock: knock })
 				slice.tumble = tumble
 				camera = rig.evaluate(slice, { sim, realDt, inspecting: flying })
-				view.stepLiveHand(slice, camera, realDt, beckoning)
+				// It does what your click would do, where you can see it, so you know when to click the next.
+				const helped =
+					encounter.firstFight?.reaches &&
+					phase === 'play' &&
+					slice.catchable != null &&
+					sim.balls.find((b) => b.id === slice.catchable && b.soft)
+				view.stepLiveHand(slice, camera, realDt, beckoning, helped || null)
 				timeline.recordHand(view.hand, knock ? 0 : slice.bob)
 				return slice
 			}
