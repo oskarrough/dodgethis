@@ -467,18 +467,21 @@ export function createLevelView(
 			(zone.bench?.seats ?? []).map(([x, z], i) => {
 				const fish = zone.preset === 'small'
 				const pot = zone.preset === 'big' && T.shooters.find((j) => j.preset === 'big')
-				const figure = fish
-					? pufferFigure(90 + i, null, pufferShade({ x, z }))
-					: pot
-						? jarFigure(pot.id)
-						: snapperFigure(90 + i)
+				const shaggy = zone.preset === 'gaban' && T.shooters.find((j) => j.preset === 'gaban')
+				const figure = shaggy
+					? gabanFigure()
+					: fish
+						? pufferFigure(90 + i, null, pufferShade({ x, z }))
+						: pot
+							? jarFigure(pot.id)
+							: snapperFigure(90 + i)
 				// A figure may place its own root as it draws, so each sits in a holder.
 				const holder = new THREE.Group().add(figure.root)
 				holder.position.set(x, 0, z)
-				if (pot) holder.scale.setScalar(pot.scale)
+				if (pot || shaggy) holder.scale.setScalar((pot || shaggy).scale)
 				bench.add(holder)
 				const { opens, over } = zone.bench
-				return { figure, holder, fish, pot, over, x, z, turn: i + opens, up: 1 }
+				return { figure, holder, fish, pot, shaggy, over, x, z, turn: i + opens, up: 1 }
 			}),
 		)
 	}
@@ -494,10 +497,17 @@ export function createLevelView(
 			tracked.set(id, { x: bx, z: bz, t: slice.t })
 		}
 		for (const seat of seats) {
-			const { figure, holder, fish, pot, over, x, z, turn } = seat
-			const came = fish || pot ? slice.jars.length : (slice.snappers?.length ?? 0)
+			const { figure, holder, fish, pot, shaggy, over, x, z, turn } = seat
+			const came = fish || pot || shaggy ? slice.jars.length : (slice.snappers?.length ?? 0)
 			holder.visible = came <= turn
 			if (!holder.visible) continue
+			if (shaggy) {
+				// Arms folded, he looks on from where he is going to fight.
+				holder.rotation.y = Math.atan2(slice.p[0] - x, slice.p[2] - z)
+				stepAside(seat, flying)
+				figure.draw({ t: slice.t })
+				continue
+			}
 			if (fish || pot) {
 				// His eyes over the lip, on you or on whatever ball is in the air. When one comes
 				// near he ducks behind the stone until it has gone, so none is seen to pass through him.

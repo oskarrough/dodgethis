@@ -3359,6 +3359,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					walk.visible = true
 					const { won, retreat } = result
 					if (!retreat) run.intents.cancel('local')
+					gabans.rise()
 					if (won || retreat) {
 						returnedAt = performance.now()
 						const p = won ?? retreat
@@ -3366,8 +3367,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 						if (won) {
 							const onward = !start.king && { 1: 2, 2: 3 }[island.level]
 							const next = onward && starts.find((s) => s.island.level === onward)
+							const wayOn = !start.king && !cleared.has(island.name) && T.post.wayOn[island.level]
+							// Busy pointing out the way on, the beaten one has no eyes for the next creature.
 							if (next && !cleared.has(island.name) && !cleared.has(next.island.name))
-								beckon = { yard: start, start: next, age: 0, seen: null }
+								beckon = { yard: wayOn ? null : start, start: next, age: 0, seen: null }
 							const first = island.level === 1 && !start.king && !cleared.has(island.name)
 							if (!start.king) cleared.add(island.name)
 							if (memory && !start.king) worldJourney(memory, 'won', island.name)
@@ -3392,6 +3395,19 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 								Object.assign(lastSafe, { yaw, pitch })
 								const aside = asideOf(start, next)
 								homecoming.stepAside(start, aside, next.at)
+							}
+							if (wayOn) {
+								// You come back far enough off to see him and the way on together.
+								const { from, at, look } = wayOn
+								const onto = ({ x, y = 0, z }) => new THREE.Vector3(x, y, z).add(island.offset)
+								const [here, there] = [onto(from), onto(look)]
+								const far = Math.hypot(there.x - here.x, there.z - here.z)
+								settle({
+									...here,
+									yaw: Math.atan2(here.x - there.x, here.z - there.z),
+									pitch: Math.atan2(there.y - here.y - T.eye, far),
+								})
+								gabans.sitAside(start, onto(at), there, sim.player)
 							}
 						} else {
 							// Already standing on the walk. Keep the stride and dash, not the fight's ball.

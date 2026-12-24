@@ -53,6 +53,32 @@ export default {
 		// Each drops down where Gabán stood, in the middle of the view you began with, and stays `put`.
 		// Level 7: one Snapper beyond the hurdle, a second when the first is beaten, the other jar later.
 		lessons: {
+			// Level 2: one Gabán, while the other waits his turn in the arch behind him. Every ball comes low
+			// and floats, so you see it all the way.
+			2: {
+				firstFight: { mercy: 1, reaches: true }, // as in the Yard
+				first: {
+					yields: -10.1, // beaten, he makes room and points at the other
+					opening: { flight: 1.4, loft: 0.15, lesson: true, patient: true, soft: true },
+				},
+				arrivals: [
+					{
+						x: -5.5,
+						z: -1.2,
+						r: 1.5,
+						put: true,
+						preset: 'gaban',
+						firstAt: 1.7,
+						interval: 1,
+						count: 1,
+						waitForDefeat: true,
+						afterJars: true,
+						bench: { opens: 1, seats: [[-5.5, -1.2]] }, // he fights from where he waited
+						shotDelay: 2.6,
+						opening: { flight: 1.4, loft: 0.15, lesson: true, patient: true, soft: true },
+					},
+				],
+			},
 			4: {
 				arrivals: [
 					{
@@ -210,6 +236,15 @@ export default {
 						afterJars: true,
 					},
 				],
+			},
+		},
+		// Win one of these for the first time and you come back at `from`, looking at `look`, the way on, with
+		// the beaten one sitting at `at` and pointing there. On the island's own plan, in metres.
+		wayOn: {
+			2: {
+				from: { x: -7, z: 10.5 },
+				at: { x: -9.3, z: 4.6 },
+				look: { x: -3.57, y: 1.2, z: -4 }, // the stair by the tower's fall, straight through the arch
 			},
 		},
 		// Until Level 8 is first won in the World, the jar you challenge hands you over: she leads you to

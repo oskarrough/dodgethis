@@ -12,8 +12,15 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // Hook: `const gabans = restingGabans(starts, say)`, then `gabans(dt, sim, challenged)` each frame once the
 // walk has posed its creatures. A `dt` of 0 holds everything, and `challenged` is the start now being
 // accepted. `gabans.reset()` on a restart.
+//
+// Just beaten for the first time he may sit out of your way instead and point where you go next:
+// `gabans.sitAside(start, spot, onward)`, both in the World. Challenge him or throw him a ball and he gets
+// up. Leave him behind and he is back at his place.
 
 const EARSHOT = 30 // metres: further off he only stands there
+const LEFT_BEHIND = 14 // metres from where he sits, before he goes back to his place
+const RISING = 0.35 // seconds to get up again
+const SEATED = 5 // seconds since he sat down, as far as the drawing cares
 
 function restingGaban(start, say) {
 	const { figure, at, scale, ground, bodies } = start
@@ -22,6 +29,30 @@ function restingGaban(start, say) {
 	let known = null // the throw he has had, or has made himself
 	let held = null // the ball in his hands
 	let lobbed = null // the ball on its way back to you
+
+	let aside = null // where he rests otherwise, and which way he points
+
+	function rise() {
+		if (!aside) return
+		const { home, rest } = aside
+		aside = null
+		start.aside = false
+		at.copy(home)
+		start.rest = rest
+		figure.root.position.copy(home)
+		figure.root.rotation.y = rest
+	}
+	function sitAside(spot, onward, player) {
+		rise()
+		const facing = Math.atan2(player.x - spot.x, player.z - spot.z)
+		aside = { home: at.clone(), rest: start.rest, onward, up: 0 }
+		Object.assign(at, { x: spot.x, z: spot.z })
+		start.rest = facing
+		start.aside = true
+		start.bowAge = 1 // no bow: he is in no state to
+		figure.root.position.copy(at)
+		figure.root.rotation.y = facing
+	}
 
 	const go = (mode, sim) => {
 		Object.assign(coat, { was: coat.mode, mode, since: t })
@@ -78,9 +109,32 @@ function restingGaban(start, say) {
 			if (!held && Math.hypot(player.x - at.x, player.z - at.z) > EARSHOT) return
 			t += dt
 			mind(dt, sim, challenged)
+			if (aside) {
+				const dx = at.x - player.x
+				const dz = at.z - player.z
+				const behind = dx * Math.sin(player.yaw) + dz * Math.cos(player.yaw) > 0
+				const busy = challenged || held || coat.mode !== 'guard'
+				if (!busy && behind && Math.hypot(dx, dz) > LEFT_BEHIND) rise()
+				else {
+					// He gets up for a Challenge or a game of catch, and sits down again after the game.
+					aside.up = Math.max(0, Math.min(RISING, aside.up + (busy ? dt : -dt)))
+					// He keeps his eyes on you, so the way on may come to be at his other hand.
+					const { y: turn } = figure.root.rotation
+					const { onward, up } = aside
+					const side =
+						(onward.x - at.x) * Math.cos(turn) - (onward.z - at.z) * Math.sin(turn) < 0 ? -1 : 1
+					if (up === 0) figure.draw({ t, coat: { ...coat, side, downAt: -9 }, beaten: SEATED })
+					else figure.draw({ t, coat, beaten: up < RISING ? RISING - up : -1 })
+					return
+				}
+			}
 			figure.draw({ t, coat })
 		},
+		start,
+		sitAside,
+		rise,
 		reset() {
+			rise()
 			known = held = lobbed = null
 			Object.assign(coat, createCoat())
 			figure.draw({ t, coat })
@@ -95,6 +149,8 @@ export function restingGabans(starts, say) {
 	const frame = (dt, sim, challenged) => {
 		if (dt > 0) for (const one of all) one.step(Math.min(dt, 1 / 20), sim, !!challenged)
 	}
+	frame.sitAside = (start, ...where) => all.find((one) => one.start === start)?.sitAside(...where)
+	frame.rise = () => all.forEach((one) => one.rise())
 	frame.reset = () => all.forEach((one) => one.reset())
 	return frame
 }
