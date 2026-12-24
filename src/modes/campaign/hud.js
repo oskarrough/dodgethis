@@ -247,10 +247,12 @@ export function createHud(
 		lens,
 		scrubber,
 		// `keys` is what answers it: 'all' for the mouse or Enter, 'enter' for Enter alone, 'none' for a plain line.
-		invite(label, keys = 'none') {
-			set('invitation', label && `${keys}:${label}`, () => {
-				const text = label
-				if (!text) {
+		// `call` shows the mouse button that calls the ball, without a word, when there is nothing else to say.
+		invite(label, keys = 'none', call = false) {
+			if (!label && call) keys = 'call'
+			const text = label || ''
+			set('invitation', (label || call) && `${keys}:${text}`, () => {
+				if (!text && !call) {
 					if (invitation) invitation.hidden = true
 					return
 				}

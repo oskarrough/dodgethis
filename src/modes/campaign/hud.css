@@ -433,6 +433,7 @@
 	display: block;
 }
 .jars-invitation[data-keys='none'] .key-cap,
+.jars-invitation[data-keys='call'] :is(span:empty, .key-cap:last-child),
 .jars-invitation[data-keys='enter'] .key-cap:not(:last-child) {
 	display: none;
 }

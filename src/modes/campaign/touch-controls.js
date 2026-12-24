@@ -296,14 +296,16 @@ export function createTouchControls(canvas, run) {
 			return move
 		},
 		held,
+		shown: () => shown,
 		// Phones follow a tap with mouse events of their own. We have already answered those.
 		answered: () => using && (played || live()),
 		// Once a frame: a pause, a blow or the end of a round takes the controls away.
-		frame(aim) {
+		frame(aim, calling = false) {
 			const on = live()
 			if (!on && pointers.size) cancel()
 			if (layer.hidden !== (!shown || !on)) layer.hidden = !shown || !on
 			if (nodes.act.dataset.aim !== aim) nodes.act.dataset.aim = aim
+			nodes.beckon.toggleAttribute('data-calling', calling)
 		},
 	}
 }

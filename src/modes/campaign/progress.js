@@ -61,6 +61,8 @@ export function worldMemory(onFailure) {
 		at: valid ? { x, y, z, yaw: yaw % (Math.PI * 2), pitch } : null,
 		cleared,
 		bell: world?.bell === true,
+		// How often you have called the ball home, until the hand has no more need to show you.
+		called: Number.isInteger(world?.called) ? world.called : 0,
 		// The Water shortcut's lever, as the player last left it.
 		water: world?.water === true,
 		// The East Glass bell, as the player last rang it. Socket and ball power are never kept.

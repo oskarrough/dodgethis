@@ -157,7 +157,9 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	let lift = 0,
 		beat = 0,
 		owed = 0, // beat a fresh press still owes, so a tap finishes one whole beckon
-		grip = 0 // eases the dare between the empty glove and the one holding an orb
+		grip = 0, // eases the dare between the empty glove and the one holding an orb
+		toward = 0, // how far right of the sight an unprompted beckon points, in radians
+		turnedTo = 0
 	// Where the hand rests: open and ready, or folded round a ball. Every action but a
 	// knock ends here, so a ball that turns up along the way is cradled without a jump.
 	const home = [...ready, 0, 0, 0]
@@ -184,8 +186,9 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		return THREE.MathUtils.smoothstep(t, 0.06, 0.32) - THREE.MathUtils.smoothstep(t, 0.43, 0.86)
 	}
 	// A press owes the rest of the current beckon; holding keeps beckoning.
-	function beckon(on = true) {
+	function beckon(on = true, bearing = 0) {
 		if (!on) return void (owed = 0)
+		toward = THREE.MathUtils.clamp(bearing, -0.5, 0.5)
 		const left = beckonEnd - beat
 		owed = Math.max(owed, left > 0.02 ? left : left + beckonPeriod)
 	}
@@ -194,7 +197,9 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		const going = down || owed > 0
 		if (lift === 0) {
 			grip = held ? 1 : 0
+			turnedTo = toward
 		}
+		turnedTo += (toward - turnedTo) * Math.min(1, 9 * dt)
 		// Releasing freezes the beat and reverses the lift from wherever it got to.
 		lift = clamp(lift + (going ? dt / 0.29 : -dt / 0.24), 0, 1)
 		if (lift === 0) beat = owed = 0
@@ -208,6 +213,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		const tug = pull(beat - 0.09) * hook
 		for (let i = 0; i < ready.length; i++) pose[i] = lerp(rest[i], lerp(dare[i], offer[i], grip), k)
 		pose[2] += 0.035 * tug
+		pose[4] += turnedTo * k
 		pose[3] += lerp(0.11, 0.07, grip) * tug
 		// Over an orb the long fingers stay nearer the curl and hook less far.
 		pose[9] = lerp(-0.51, -0.3, grip) * k + lerp(0.85, 0.6, grip) * pull(beat) * hook

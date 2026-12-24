@@ -74,6 +74,17 @@
 	right: calc(var(--right) + 16px);
 	bottom: calc(var(--bottom) + 148px);
 }
+/* The empty hand is showing that it can call the ball: this is the button for it. */
+.touch-beckon[data-calling] {
+	animation: touch-calling 0.8s ease-in-out infinite alternate;
+}
+@keyframes touch-calling {
+	to {
+		background: #ffd35d;
+		opacity: 1;
+		scale: 1.18;
+	}
+}
 /* Beside Pause and away from both thumbs. */
 .touch-controls .touch-retry {
 	--size: 44px;

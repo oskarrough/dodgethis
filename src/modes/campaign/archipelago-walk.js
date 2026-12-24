@@ -853,6 +853,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const EAGER = 6 * EAGER_HOP
 	// An empty hand's beckon calls the ball home at the same curl.
 	let calling = null
+	// Until you have called it home a few times, the empty hand beckons to a ball left lying, unasked.
+	// A loose ball comes back by itself about two seconds after it lands, so the hand can't wait longer.
+	const HINT_AFTER = 1.6 // seconds since the ball left the glove
+	const HINT_EVERY = 3.2
+	const HINT_LESSONS = 3
+	let calls = memory?.called ?? 0
+	let astray = 0
+	let hinting = null // seconds until the next beckon
 	// After the first win in Potter's Yard, the beaten jar finishes its bow and leans towards the
 	// Aqueduct. The jar up there turns and hops once only when you can see it, then watches you a while.
 	// The jar up there, beaten in its turn, does the same for the near Puffer across the west bridge.
@@ -959,7 +967,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 		rig.resetToPov()
 		rightHeld = false
-		challenging = calling = beckon = eager = flung = null
+		challenging = calling = beckon = eager = flung = hinting = null
+		astray = 0
 		statue.reset()
 		rosca.reset()
 		chair.reset()
@@ -1514,6 +1523,23 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		tellFacts()
 	}
 
+	function stepCallHint(dt) {
+		const p = sim.player
+		const away = p.held === null && !challenging && !swoop.active && !riding()
+		astray = away ? astray + dt : 0
+		const ball = yourBall(sim.balls)
+		const flying = ball && !ball.bounced && Math.hypot(ball.vx, ball.vz) > 0.5
+		const answers = locked() || touch.shown()
+		if (calls >= HINT_LESSONS || astray < HINT_AFTER || flying || calling || !answers) {
+			if (hinting !== null && !calling && !challenging) play.hand.beckon(false)
+			return (hinting = null)
+		}
+		hinting = (hinting ?? 0) - dt
+		if (hinting > 0) return
+		hinting = HINT_EVERY
+		play.hand.beckon(true, ball ? angle(yaw - Math.atan2(p.x - ball.x, p.z - ball.z)) : 0)
+	}
+
 	// A held call goes on until its release. Without the mouse a right-click can only answer
 	// the ferryman or a creature.
 	function beckonPress(canCall) {
@@ -1820,6 +1846,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			}
 		}
 		hud.setEdit(Boolean(currentIsland()) && !flying && !closeEditor)
+		stepCallHint(walking ? dt : 0)
 		const { start: nearby, behind } = nearbyChallenger()
 		const led = challenging?.posting || challenging?.room
 		if (challenging && !challenging.struck && !led && nearby !== challenging.start)
@@ -1839,6 +1866,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					!challenging &&
 					(cleared.has(nearby.island.name) ? 'Challenge again' : 'Challenge'),
 				keys,
+				hinting !== null && !touch.shown(),
 			)
 		stepBeckon(dt, nearby)
 		// A resting creature is the invitation: in reach it turns to face you and rises a little.
@@ -2097,6 +2125,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				: sim.player.held !== null
 					? 'held'
 					: 'idle',
+			hinting !== null,
 		)
 		if (challenging) {
 			// Read the real glove: the nod starts as the last beckon runs out, the fight once the
@@ -2148,6 +2177,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (calling && (calling.left -= dt) <= 0) {
 			calling = null
 			if (sim.callHome()) {
+				if (calls < HINT_LESSONS) {
+					calls++
+					memory?.remember({ called: calls })
+				}
 				mirrorEcho.afterSim(sim, 0, mirrorPortalOpen())
 				tellFacts()
 			}
