@@ -67,7 +67,7 @@ function crescent() {
 	return new THREE.ShapeGeometry(shape)
 }
 
-export function nidoDoor(scene, signal, memory) {
+export function nidoDoor(scene, signal, memory, hooks) {
 	let won = memory?.nido ?? false
 	let age = Infinity
 	let trailTime = 0
@@ -148,6 +148,7 @@ export function nidoDoor(scene, signal, memory) {
 	const sleeping = new THREE.Color('#89c4c6')
 	const dark = new THREE.Color('#654358')
 	return {
+		...hooks,
 		tell(f) {
 			if (f.kind === 'wall' && Math.hypot(f.x - moon.x, f.y - moon.y - 1.62, f.z - moon.z) < 1.55)
 				age = 0
@@ -196,12 +197,13 @@ export function nidoDoor(scene, signal, memory) {
 				Math.abs(p.z - door.z) < 0.92
 			if (near(back)) return outside(stair)
 			if (near(stair) && won) return balcony
-			if (near(moon) && night.value > 0.8) return 'nido'
+			if (near(moon) && night.value > 0.8) return 'enter'
 		},
 		round(touch, leave) {
 			let passed = false
 			return {
 				level: 0,
+				ownSky: true,
 				touch,
 				returnDoor,
 				encounter: {

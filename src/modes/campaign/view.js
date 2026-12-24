@@ -600,7 +600,7 @@ export function createLevelView(
 	sunDisc.lookAt(0, 0, 0)
 	sky.add(sunDisc)
 	// The walk supplies its own stone and sky.
-	if (!world && (!island || island.encounter.nido)) root.add(sky)
+	if (!world && (!island || island.ownSky)) root.add(sky)
 
 	const traveller = createReplaySalvia()
 	root.add(traveller.root)

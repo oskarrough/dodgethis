@@ -60,9 +60,9 @@ export function buildLevel(
 	{ level, range = false, draft = null, sharedTerrain = null, visible = true, island },
 ) {
 	const architecture = island ? island.architecture : buildArchitecture(level, draft, range)
-	// World keeps its own paving and skyline, but the flat encounters still walk
+	// World keeps its own paving and skyline, unless a room brings its own (`ownSky`). The flat encounters still walk
 	// the numbered mesa, right down to its pillars and Snapper navigation.
-	const showMesa = (!island || island.encounter.nido) && !architecture
+	const showMesa = (!island || island.ownSky) && !architecture
 	const palette = showMesa ? mesa.palette() : clayPalette
 	const ownsTerrain = showMesa && !sharedTerrain
 	const terrain = showMesa ? (sharedTerrain ?? mesa.buildTerrain(scene)) : null

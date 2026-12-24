@@ -1639,7 +1639,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (fact.kind === 'land') lastLand = fact.t
 			if (pot?.tell(fact)) saveProgress()
 			keeper.tell(fact)
-			nido.tell(fact)
+			for (const room of rooms) room.tell(fact)
 			if (fact.kind === 'strike' && fact.target === bellTarget && fact.on && !bellOpened) {
 				bellOpened = true
 				saveProgress()
@@ -1808,13 +1808,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		view.setTime(elapsed, dt, walking ? sim.player : null)
 		if (active) slowSun.step(dt)
 		nightfall.step(active ? dt : 0)
-		nido.draw(active ? dt : 0, sim.player)
+		for (const room of rooms) room.draw(active ? dt : 0, sim.player)
 		if (walking && !challenging && !swoop.active && !ferry.sailing && !riding()) {
-			const door = nido.cross(sim.player)
-			if (door === 'nido') return startNido()
-			if (door) {
-				settle(door)
-				saveProgress()
+			for (const room of rooms) {
+				const door = room.cross(sim.player)
+				if (door === 'enter') return startRoom(room)
+				if (door) {
+					settle(door)
+					saveProgress()
+				}
 			}
 		}
 		hud.setEdit(Boolean(currentIsland()) && !flying && !closeEditor)
@@ -2609,7 +2611,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const fetching = fetchingSnapper(starts, cleared, (kind, at) =>
 		sounds.play({ kind, x: at.x, z: at.z }, sim.player, at),
 	)
-	const nido = nidoDoor(walk, run.signal, memory)
+	// Doors in the World onto a place of their own (`startRoom`). Each one has `tell`, `draw`, `cross`
+	// (says 'enter' on its threshold, or where another door of its own puts you) and `round`.
+	const nido = nidoDoor(walk, run.signal, memory, {
+		enter: () => flyer.visited(),
+		home: (won) => won && espira.visit(),
+	})
+	const rooms = [nido]
 	const flyer = nightFlyer(walk, run.signal, {
 		met: memory?.guacharo ?? false,
 		meet: () => memory?.remember({ guacharo: true }),
@@ -2788,18 +2796,18 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 	// Nido borrows the walk's night but brings its own sky and floor. As in a
 	// Challenge, the clock outside (including the sundial) waits until we leave.
-	function startNido() {
+	function startRoom(room) {
 		pauseWalk()
 		view.root.visible = false
-		flyer.visited()
+		room.enter?.()
 		sim.callHome()
 		const stop = run.use((scope) => {
 			round = playRound(
 				scope,
-				nido.round(touch, (spot, won) => {
+				room.round(touch, (spot, won) => {
 					stop()
 					round = null
-					if (won) espira.visit()
+					room.home?.(won)
 					view.root.visible = walk.visible = true
 					run.intents.cancel('local')
 					settle(spot)
