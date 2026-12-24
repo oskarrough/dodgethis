@@ -61,6 +61,8 @@ export function fetchingSnapper(starts, cleared, cue) {
 		Object.assign(at, { x: place.x, z: place.z })
 		start.rest = place.yaw
 		moved = place === spot
+		// You pass close by him on your way up, so only walking right up to him asks for a rematch.
+		start.aside = moved
 		figure.root.position.x = at.x
 		figure.root.position.z = at.z
 		him.reset()
