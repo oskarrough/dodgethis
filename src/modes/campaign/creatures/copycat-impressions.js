@@ -295,8 +295,8 @@ export const hopefulPose = (age, look) => {
 	}
 }
 
-// Whose they are, by the level you beat. It is whoever keeps the ring, except on Level 2, which is the
-// Botijo's whoever stands at the front of it.
+// Whose they are, by the level you beat. It is whoever keeps the ring, except on Level 2, whose win
+// brings the Botijo to Altamesa. It hasn't learnt Gabán.
 function creatureOf({ island, heron: bird, encounter: { jars, snappers } }) {
 	if (bird) return 'heron'
 	if (island.level === 2) return 'botijo'

@@ -904,11 +904,11 @@ export function createSimulation(
 			})
 		const dx = target.x - x,
 			dz = target.z - z
-		// A timed balcony lob leads the walk for its full hang time, once.
+		// A timed balcony lob leads the walk for its full hang time, once. Gabán's goes to where you stand.
 		const flight = jar.shots === 0 ? jar.opening?.flight : undefined
 		const lead =
 			!glide &&
-			(close ? track.steady > 0 : (jar.id === 'botijo' || flight) && running) &&
+			(close ? track.steady > 0 : (jar.id === 'botijo' || (flight && !jar.coat)) && running) &&
 			Math.hypot(track.vx, track.vz) < T.ballSpeed
 		const vx = lead ? track.vx : 0,
 			vz = lead ? track.vz : 0
@@ -918,7 +918,10 @@ export function createSimulation(
 		const c = dx * dx + dz * dz
 		const time = flight ?? Math.max(0.001, (b + Math.sqrt(b * b + a * c)) / a)
 		const ty = player.y + T.eye - 0.35
-		const loft = jar.loft[jar.shots++ % jar.loft.length]
+		// A first throw may float: slow, yet flat enough to come straight down your line of sight.
+		const float = jar.shots === 0 ? jar.opening?.loft : undefined
+		const loft = float ?? jar.loft[jar.shots % jar.loft.length]
+		jar.shots++
 		const gravity = T.ballGravity * (loan?.loft(jar) ?? loft)
 		const ball = {
 			gravity,

@@ -18,7 +18,7 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // `borrowed` the figures belong to somebody else (rail-welcome.js). `pipe.reset()` on a restart.
 
 const JOINED = [7, 8]
-const RINGS = [2, 6, ...JOINED, 9, 10]
+const RINGS = [6, ...JOINED, 9, 10]
 export const GAP = { x: -24.5, z: 41 } // the doorway, which is as near as either can see to the other
 const RISE = 5.7 // metres: over the wall between them, so that it is seen from the lower level too
 const SWALLOW = { over: 0.17, in: 0.12 } // seconds up to her lip, and down
@@ -163,7 +163,7 @@ function restingJar(start, id) {
 }
 
 // The nearest the ball came to her since the last frame, if it touched her.
-function touch(ball, jar, dt) {
+export function touch(ball, jar, dt) {
 	const speed = hypot(ball.vx, ball.vz)
 	if (hypot(speed, ball.vy) < 0.8) return null
 	const x = ball.x - jar.x

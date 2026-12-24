@@ -35,6 +35,8 @@ import kingTrial from './playground-king.json'
 import { nightFlyer } from './creatures/guacharo.js'
 import { jarPipe } from './creatures/jar-pipe.js'
 import { railWelcome } from './creatures/rail-welcome.js'
+import { gabanFigure } from './creatures/gaban-figure.js'
+import { restingGabans } from './creatures/resting-gaban.js'
 import { mirrorTwins } from './creatures/mirror-twins.js'
 import { chairFigure } from './creatures/chair.js'
 import { doorkeeper } from './creatures/doorkeeper.js'
@@ -910,6 +912,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		fetching.reset()
 		flyer.reset()
 		pipe.reset()
+		gabans.reset()
 		ferry.reset(spawn)
 		sim = makeSim()
 		settle(spawn)
@@ -1779,6 +1782,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			fetching(active && !flying ? dt : 0, sim, calling && calling.left, challenging?.start)
 		if (!closeEditor)
 			pipe(active && !flying ? dt : 0, sim, challenging?.start, ferry.homeward !== null)
+		if (!closeEditor) gabans(active && !flying ? dt : 0, sim, challenging?.start)
 		flyer(
 			active && !flying && !closeEditor ? dt : 0,
 			sim,
@@ -2196,7 +2200,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					figure.root.position.y -= 0.16 * depth
 				}
 			} else {
-				figure = jarFigure(shooter.id)
+				if (shooter.id === 'gaban') {
+					// His figure squashes itself, so his size goes on a group round it.
+					const him = gabanFigure()
+					figure = { ...him, root: new THREE.Group().add(him.root) }
+				} else figure = jarFigure(shooter.id)
 				figure.root.scale.setScalar(scale)
 				bow = (depth) => {
 					figure.root.rotation.x += 0.48 * depth
@@ -2347,6 +2355,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		clear: lineClear,
 	})
 	const pipe = jarPipe(starts)
+	const gabans = restingGabans(starts, (fact, player) => sounds.play(fact, player))
 	const rail = railWelcome(starts, cleared)
 	const friends = params.get('friends') ?? (aboard ? '5,6,10' : null)
 	if (preview && friends)

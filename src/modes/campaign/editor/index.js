@@ -444,6 +444,13 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 					throw Error('Use a range or a crossing point and flight time for the opening.')
 				jar.opening = { ...(gated ? { range } : {}), ...(crossing ? { z, flight } : {}) }
 			}
+			// On open ground an opening is only how the first ball flies.
+			if (!architecture && p.opening !== undefined) {
+				const { flight, loft: float } = p.opening
+				if (![flight, float].every((v) => Number.isFinite(v) && v > 0))
+					throw Error('Give a floating first throw a positive flight time and loft.')
+				jar.opening = { flight, loft: float }
+			}
 			return jar
 		}),
 		boxes: boxes.map(({ id, halfX, halfZ, height, finish, ...p }) => {
