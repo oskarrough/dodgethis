@@ -60,6 +60,7 @@ export function createHud(
 		onPause,
 		onConfirm,
 		onEdit,
+		editKey = true, // false keeps the pencil and drops its key
 		editLabel = 'Edit map',
 		inWorld = false,
 		range,
@@ -73,7 +74,7 @@ export function createHud(
 ) {
 	const keys = [
 		...(onPlace ? walkControls(onFly) : controls(onFly, inWorld)), // only the World walk can copy a place
-		...(onEdit ? [['E', editLabel]] : []),
+		...(onEdit && editKey ? [['E', editLabel]] : []),
 		...(onFly ? [['F', 'Fly / land during play']] : []),
 	]
 	const el = document.createElement('div')
@@ -166,7 +167,7 @@ export function createHud(
 			'<path fill="var(--ui-wash)" d="M4 28 6 20 23 3Q27 3 29 9L12 26Z"/><path d="M6 20 12 26 M20 6 26 12 M9 23 23 9"/><path fill="currentColor" d="M4 28 5 24 8 27Z"/>',
 			onEdit,
 		)
-		pencil.setAttribute('aria-keyshortcuts', 'E')
+		if (editKey) pencil.setAttribute('aria-keyshortcuts', 'E')
 	}
 	// World pause: names the nearest place and copies a link that restores this view.
 	let place = null

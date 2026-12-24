@@ -1,4 +1,5 @@
 import * as input from './input.js'
+import { workshopOpen } from './workshop.js'
 import * as audio from './audio.js'
 import { createApp, STEP } from './app.js'
 import { direct, pointClick, POINT_CLICK, PRESETS } from './intents.js'
@@ -286,7 +287,10 @@ export function createBrowserApp() {
 	window.addEventListener(
 		'keydown',
 		(e) => {
-			if (!e.defaultPrevented && !e.repeat && e.code === 'Backquote') setDiagnostics(!diagnostics)
+			if (e.defaultPrevented || e.repeat || e.code !== 'Backquote') return
+			// The key may always close what was opened elsewhere.
+			if (!diagnostics && app.modes.active === 'campaign' && !workshopOpen()) return
+			setDiagnostics(!diagnostics)
 		},
 		{ signal: app.signal },
 	)

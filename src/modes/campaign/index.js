@@ -9,6 +9,7 @@ import { createHud } from './hud.js'
 import { createSounds } from './sounds.js'
 import T from './tune.js'
 import { createCloseCall } from './close-call.js'
+import { workshopOpen } from '../../core/workshop.js'
 import { campaignLevel, rememberLevel, heltborgLevel } from './progress.js'
 import { keptDraft, openEditor } from './editor/index.js'
 import { trials } from './playground-trials.js'
@@ -115,6 +116,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let draftKey = level ? requested : 0
 			const range = !island && params.has('range')
 			const fromStudio = params.get('from') === 'studio'
+			// The Playground is for building, so its E and F are the player's; a level's or trial's are ours.
+			const workshop = workshopOpen() || (!level && !params.has('trial'))
 			const toLevels = () => location.assign('/studio/levels/')
 			function toggleRange() {
 				// Use a fresh run in both directions: targets, marks and the held ball all belong to it.
@@ -138,10 +141,11 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				onPause: pause,
 				onToggleCamera: rig.toggleMode,
 				onEdit: range || island ? null : () => openLevelEditor(),
+				editKey: workshop,
 				inWorld: !!island,
 				range: island ? undefined : range,
 				onRange: toggleRange,
-				onFly: level === 0 ? toggleFly : null,
+				onFly: level === 0 && workshop ? toggleFly : null,
 				sounds,
 			})
 			run.signal.addEventListener('abort', () => app.setPalette({}))
@@ -733,7 +737,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					arrows.add(e.code)
 					turnAge = 0
 					if (arrows.size === 1) turnBy(e.code === 'ArrowLeft' ? T.arrow.tap : -T.arrow.tap)
-				} else if (e.code === 'KeyE') return openLevelEditor()
+				} else if (e.code === 'KeyE' && workshop) return openLevelEditor()
 				if (e.key === 'Enter' && !active) confirmCard(false)
 				else if (e.code === 'KeyC' && (phase === 'replay' || (phase === 'play' && active)))
 					clickAction()
