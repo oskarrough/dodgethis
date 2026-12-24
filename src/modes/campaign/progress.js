@@ -56,6 +56,8 @@ export function worldMemory(onFailure) {
 		},
 		journey: world?.journey,
 		reunited: world?.reunited === true,
+		// The ferry's lanterns you have seen open. Games from before this was kept have seen all they earned.
+		lanterns: world?.lanterns,
 		at: valid ? { x, y, z, yaw: yaw % (Math.PI * 2), pitch } : null,
 		cleared,
 		bell: world?.bell === true,

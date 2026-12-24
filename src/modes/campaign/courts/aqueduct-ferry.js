@@ -246,7 +246,16 @@ function ferryGeometry() {
 }
 
 // `goal(from)` is where the nearest creature you have yet to beat stands, or null.
-export function createFerry(root, architecture, signal, progress, at, goal = () => null) {
+// `lanterns` is how many this game has already seen open, if it was ever written down, and `onLantern`
+// is told each time another does.
+export function createFerry(
+	root,
+	architecture,
+	signal,
+	progress,
+	at,
+	{ goal = () => null, lanterns, onLantern = () => {} } = {},
+) {
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
 	const time = { value: 0 }
@@ -411,10 +420,13 @@ export function createFerry(root, architecture, signal, progress, at, goal = () 
 		p.grounded = false
 	}
 	const earned = () => Math.min(1, progress() / T.ferry.acts)
-	let level = earned()
 	const marks = () => Math.round(earned() * T.ferry.acts)
-	let rung = Math.round(level * T.ferry.acts) // marks the water has climbed past in sight
-	let heard = rung // deeds already answered from afar
+	// Lanterns you have seen open, each with its mark of water. What you left unseen waits for you, but
+	// once she has earned her water she floats at once, and only the lanterns are still to come.
+	let rung = Number.isInteger(lanterns) ? clamp(lanterns, 0, marks()) : marks()
+	let level = earned() === 1 ? 1 : rung / T.ferry.acts
+	let heard = marks() // deeds already answered from afar
+	let next = 0.6 // seconds until a floating ferry opens the next lantern she owes you
 	let owed = null
 	let voyage = null
 	let leap = level === 1 ? 1 : 0 // from the post to the rail
@@ -493,6 +505,13 @@ export function createFerry(root, architecture, signal, progress, at, goal = () 
 				...how,
 			})
 	}
+	function openLantern(p, distance) {
+		lamps.open(rung++)
+		if (leap) barquero.hail()
+		else barquero.glad()
+		chime(rung, { gain: 1, pan: 0.8 * towardQuay(p, distance) })
+		onLantern(rung)
+	}
 	function aboard(p) {
 		return (
 			!voyage &&
@@ -505,6 +524,9 @@ export function createFerry(root, architecture, signal, progress, at, goal = () 
 	}
 	return {
 		reset,
+		get lanterns() {
+			return rung
+		},
 		get sailing() {
 			return !!voyage
 		},
@@ -614,14 +636,15 @@ export function createFerry(root, architecture, signal, progress, at, goal = () 
 			}
 			if (filling) {
 				owed = null
-				if (level >= rung / T.ferry.acts && rung < due) {
-					lamps.open(rung++)
-					if (!leap) barquero.glad()
-					chime(rung, { gain: 1, pan: 0.8 * towardQuay(p, distance) })
-				}
+				if (level >= rung / T.ferry.acts && rung < due) openLantern(p, distance)
 				level = Math.min(earned(), level + Math.min(dt, 0.06) / T.ferry.fill)
 				fill()
 				moor(berth)
+			} else if (level === 1 && rung < due && Math.hypot(you.x, you.z) < T.ferry.approach) {
+				if ((next -= dt) <= 0) {
+					next = 1.1
+					openLantern(p, distance)
+				}
 			}
 			rush(
 				voyage || filling ? 0.5 : earshot(distance, 5, earned() ? 0.3 : 0) + earshot(there, 7, 0.4),

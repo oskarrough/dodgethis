@@ -475,7 +475,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		run.signal,
 		() => cleared.size + Number(bellOpened) + Number(reunited) + (aboard ? T.ferry.acts : 0),
 		aboard ? waterBerth : memory?.at,
-		(from) => nearestUnbeaten(from),
+		{
+			goal: (from) => nearestUnbeaten(from),
+			lanterns: memory?.lanterns,
+			onLantern: (lanterns) => memory?.remember({ lanterns }),
+		},
 	)
 	const captive = littleBell(walk, archipelago, run.signal, {
 		cage: sluiceCage,
@@ -908,6 +912,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			softClay: pot?.memory(),
 			outfit: washing.order,
 			reunited,
+			lanterns: ferry.lanterns,
 			doorkeeper: keeper.solved(),
 			...earned,
 		})
@@ -2014,7 +2019,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		captive(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		if (sim.deviceState().plates[cagePlate] && captive.release()) {
 			reunited = true
-			memory?.remember({ reunited })
+			memory?.remember({ reunited, lanterns: ferry.lanterns })
 		}
 		statue.step(
 			active && !flying && !closeEditor ? dt : 0,
@@ -2784,7 +2789,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			// Written down before the replay, so closing the page during it can't lose the win.
 			if (outcome === 'won')
 				memory?.remember(
-					start.king ? { king: true } : { cleared: [...new Set([...cleared, island.name])] },
+					start.king
+						? { king: true }
+						: { cleared: [...new Set([...cleared, island.name])], lanterns: ferry.lanterns },
 				)
 		}
 		tally('started')
