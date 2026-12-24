@@ -480,8 +480,9 @@ export function createLevelView(
 		borrowed = loan && addBorrowedView(layout, keep, jars[0], placed, island?.wayOut)
 		scarfWalls = architecture ? [...architecture.stonework, ...boxes] : boxes
 		lips = boxes.filter((o) => o.height > 1.2 && o.height < 1.7)
-		if (!court && boxes.length && (footing || hasCourtyard(level))) {
-			addCourtyard(layout, keep, footing ? 'glazier' : level, boxes, light)
+		const dressed = footing ? 'glazier' : loan ? 'borrowed' : hasCourtyard(level) && level
+		if (!court && boxes.length && dressed) {
+			addCourtyard(layout, keep, dressed, boxes, light)
 		} else if (!court && boxes.length) {
 			const walls = boxes.map(({ x, z, halfX, halfZ, height }) =>
 				sandstone(2 * halfX, height, 2 * halfZ).translate(x, height / 2, z),

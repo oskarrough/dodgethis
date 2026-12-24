@@ -209,7 +209,13 @@ export function bellGable(scene, signal, memory, chime) {
 				return [
 					[x0, out.x - out.half],
 					[out.x + out.half, x1],
-				].map(([a, c]) => ({ ...b, x: (a + c) / 2, halfX: (c - a) / 2 }))
+				].map(([a, c]) => ({
+					...b,
+					finish: 'oxide',
+					trim: { cap: 'celadon' },
+					x: (a + c) / 2,
+					halfX: (c - a) / 2,
+				}))
 			})
 			let passed = false
 			return {

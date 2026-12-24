@@ -32,7 +32,7 @@ export function addBorrowedView(layout, keep, jar, placed, wayOut) {
 		new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.1, 0.5), side: THREE.DoubleSide }),
 	)
 	const feet = new THREE.Group()
-	feet.position.set(stand.x, 0.015, stand.z)
+	feet.position.set(stand.x, 0.03, stand.z) // the paving is a sheet at 0.018
 	feet.rotation.y = Math.atan2(stand.x - jar.x, stand.z - jar.z) // toes towards her open post
 	for (const s of [-1, 1]) {
 		const foot = new THREE.Mesh(keep(sole(s)), paint)

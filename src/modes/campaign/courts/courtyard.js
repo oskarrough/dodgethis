@@ -6,10 +6,12 @@ import { clayColors, glaze } from './light.js'
 import { lowerCourts } from './lower-courts.js'
 import { upperCourts } from './upper-courts.js'
 import { glazierYard, yardPaving } from './glazier-yard.js'
+import { bellRoom, roomPaving } from './bell-room.js'
+import borrowed from '../playground-borrowed.json'
 import floors from '../playground-floors.json'
 import levels from '../levels.json'
 
-const paving = { 5: '#eddcc8', glazier: yardPaving }
+const paving = { 5: '#eddcc8', glazier: yardPaving, borrowed: roomPaving }
 
 export const hasCourtyard = (level) => level >= 3 && level <= 8
 
@@ -46,8 +48,9 @@ const courts = new Map(
 			: []
 	}),
 )
-// A trial has no number, so the glazier's yard goes by its name.
+// A trial has no number, so these go by name.
 courts.set('glazier', registerCourt(floors.boxes, glazierYard))
+courts.set('borrowed', registerCourt(borrowed.boxes, bellRoom))
 
 const registered = (level, box) => {
 	const walls = courts.get(level)?.walls
@@ -165,7 +168,7 @@ export function addCourtyard(layout, keep, level, boxes, light) {
 	const find = (authored) => standing.get(authored.id) ?? standing.get(anchor(authored))
 	const first = order.map(find).filter(Boolean)
 	for (const box of new Set([...first, ...boxes])) {
-		courtyardWall(block, box, wallFinish(level, box), registered(level, box)?.options)
+		courtyardWall(block, box, wallFinish(level, box), registered(level, box)?.options ?? box.trim)
 	}
 	for (const { supports, draw } of elevations) {
 		const shift = riding(find, supports)
