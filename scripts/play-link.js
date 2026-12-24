@@ -41,6 +41,33 @@ const HELP = `bun run play [options] <link> [step…]
 Prints pictures, script errors and frame times. Exit 200: no slot free here; use --wsl or come back.`
 
 const root = join(import.meta.dir, '..')
+
+function warnIfPlayIsBehind() {
+	const jj = Bun.which('jj')
+	if (!jj) return
+	const log = (revisions, template, ...options) =>
+		Bun.spawnSync(
+			[jj, 'log', '--quiet', '--no-graph', '-r', revisions, '-T', template, ...options],
+			{
+				cwd: root,
+				stderr: 'ignore',
+			},
+		)
+	const scripts = 'files(scripts/play-link.js | scripts/play-browser.js)'
+	const newer = log(`latest((@..main@origin) & ${scripts})`, 'commit_id', '--ignore-working-copy')
+	if (newer.exitCode !== 0 || !newer.stdout.length) return
+
+	// Look for local edits only if main has newer scripts; otherwise skip snapshotting the checkout.
+	const local = `(main@origin..@) & ${scripts}`
+	const state = `if(!revset("${local}"), if(revset("(main@origin..@) ~ empty()"), "rebase", "new"))`
+	const { stdout, exitCode } = log('@', state)
+	if (exitCode !== 0 || !stdout.length) return
+	const update = stdout.toString() === 'new' ? 'jj new main' : 'jj rebase -d main'
+	console.warn(
+		`play: this checkout has older play scripts than main; run \`${update}\` to catch up.`,
+	)
+}
+
 const { values, positionals } = parseArgs({
 	allowPositionals: true,
 	options: {
@@ -73,6 +100,8 @@ if (!values.wsl && process.env.DT_CAPTURE_LOCKED !== '1') {
 	const code = runLocked([process.execPath, import.meta.path, ...Bun.argv.slice(2)])
 	process.exit(code)
 }
+
+warnIfPlayIsBehind()
 
 if (!existsSync(join(root, 'node_modules')))
 	Bun.spawnSync(['bun', 'install', '--silent'], {
