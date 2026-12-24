@@ -1,12 +1,12 @@
 // Error reports and a handful of counters, sent to Sentry from the deployed game only.
 // Development builds and builds without a DSN never load the SDK or remember anything for it.
-// Only our own host reports; a build named for some other environment (a local verify) reports from anywhere.
 const dsn = import.meta.env?.VITE_SENTRY_DSN
-const named = import.meta.env?.VITE_SENTRY_ENVIRONMENT
-const ourHost = globalThis.location?.hostname === 'dodgethis.0sk.ar'
-export const telemetryOn = Boolean(
-	import.meta.env?.PROD && dsn && (ourHost || (named && named !== 'production')),
-)
+const ourHost = globalThis.location?.origin === 'https://dodgethis.0sk.ar'
+export const telemetryOn = Boolean(import.meta.env?.PROD && dsn && ourHost)
+
+// Start a clean series: the old production environment mixed both kinds of play.
+const agent = telemetryOn && (navigator.webdriver || /HeadlessChrome/i.test(navigator.userAgent))
+const environment = agent ? 'agent' : 'player'
 
 // Metrics carry only these attributes, each with only the values listed (the environment keeps test builds
 // out of the numbers); whatever else the SDK adds is dropped before sending.
@@ -32,7 +32,7 @@ const kept = {
 		'stale-build',
 		'old-room',
 	),
-	'sentry.environment': () => true,
+	'sentry.environment': among(environment),
 }
 // Breadcrumbs and console capture record what the player did; sessions are a ping we don't read.
 const dropped = new Set(['Breadcrumbs', 'Console', 'BrowserSession'])
@@ -96,7 +96,7 @@ export function initTelemetry() {
 			quietly(() =>
 				Sentry.init({
 					dsn,
-					environment: named || 'production',
+					environment,
 					sendDefaultPii: false,
 					maxBreadcrumbs: 0,
 					integrations: (defaults) => defaults.filter((i) => !dropped.has(i.name)),
@@ -121,14 +121,14 @@ export function initTelemetry() {
 }
 
 // Studio, editors and preview links (a trial, a start or a World location) are us at work, not players.
-// A page that opened as one stays quiet after its address changes.
+// Keep those out of player totals even after the address changes. Agents can measure previews.
 function atWork() {
 	if (location.pathname.startsWith('/studio')) return true
 	const query = new URLSearchParams(location.search)
 	return ['studio', 'editor', 'from', 'trial', 'start', 'at'].some((key) => query.has(key))
 }
 const openedAtWork = telemetryOn && atWork()
-const quiet = () => openedAtWork || atWork()
+const quiet = () => !agent && (openedAtWork || atWork())
 
 // Metrics wait in a short queue until the SDK arrives; a page that never loads it drops them.
 // Each goes out under a trace of its own, so no two can be joined to each other or to an error report.
