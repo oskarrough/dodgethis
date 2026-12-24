@@ -107,11 +107,12 @@ export function doorkeeperDevices() {
 			},
 			{
 				device: 'target',
-				x: room.west - 0.4,
+				// At the very front of the shelf, or its edge stops a ball thrown from close below.
+				x: room.west - 0.12,
 				y: sill + nook.tall + 0.24,
 				z,
 				r: 0.25,
-				centre: 0.42,
+				centre: 0.34,
 				to: [shutter(i)],
 			},
 		]),
