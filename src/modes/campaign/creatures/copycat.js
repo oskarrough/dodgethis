@@ -3,12 +3,13 @@ import { playSample } from '../../../core/audio.js'
 import T from '../tune.js'
 import { copycatFigure } from './copycat-figure.js'
 import { bridge, copycatMind } from './copycat-mind.js'
+import { raceBanners } from './copycat-race.js'
 import { still, throwOf } from './your-throw.js'
 
 // The Copycat on its bridge west of Level 3: copycat-mind.js decides, copycat-figure.js draws, and
 // this puts the two in the World and lets your ball touch it.
 //
-// Hook: `const copycat = copycatOn(scene, signal, repertoire)`, then `copycat(dt, sim, camera, challenged)`
+// Hook: `const copycat = copycatOn(scene, signal, repertoire, { won, onWin })`, then `copycat(dt, sim, camera, challenged)`
 // each frame, with `camera` null and `dt` 0 while paused. `repertoire()` is whom you have beaten
 // (copycat-impressions.js) and `challenged` the start now being accepted; `copycat.reset()` on a restart. It has no collider and no
 // weight, so it can neither stop you nor press a plate.
@@ -35,10 +36,11 @@ const sounds = {
 	bop: [WOOD, 0.6, 1.6],
 }
 
-export function copycatOn(scene, signal, repertoire) {
+export function copycatOn(scene, signal, repertoire, { won, onWin }) {
 	const figure = copycatFigure()
 	const mind = copycatMind(repertoire)
 	scene.add(figure.root)
+	const banners = raceBanners(scene, signal, !!won)
 	const right = new THREE.Vector3()
 	let touched = null // the last throw to have hit it, which won't do so twice
 
@@ -114,12 +116,21 @@ export function copycatOn(scene, signal, repertoire) {
 	function copycat(dt, sim, camera, challenged) {
 		if (!(dt > 0)) return
 		feel(min(dt, 1 / 30), sim)
+		const before = mind.mode
 		mind.step(dt, sim.player, () => unseen(sim), !!challenged)
+		const youWon = mind.mode === 'lost' && before !== 'lost'
+		banners(dt, youWon && mind.dir)
+		if (youWon) {
+			playSample('/sfx/kept/ball-hit--impact-bell-heavy-004.ogg', { gain: 0.4, rate: 1.25 })
+			if (!won) onWin()
+			won = true
+		}
 		for (const kind of mind.cues.splice(0)) play(kind, camera)
 		draw()
 	}
 	copycat.reset = () => {
 		mind.reset()
+		banners(Infinity)
 		touched = null
 		draw()
 	}

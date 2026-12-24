@@ -32,7 +32,7 @@ export const C = {
 	settled: 30, // seconds on the kerb before the sight of you has it off again
 	lateral: 1.2, // metres to the side of you
 	margin: 0.4, // from the kerb to its middle
-	line: 2.7, // where it waits, metres past the start
+	line: 1.65, // both chequered lines are this far in from the ends
 	lead: 2.7, // metres it likes to be ahead
 	accel: 13,
 	top: 6.3, // m/s, with you in front
@@ -44,10 +44,10 @@ export const C = {
 	moving: 0.11,
 	step: 0.36, // metres and seconds to a tiptoe step
 	stepTime: 0.23,
-	beam: 2.3, // metres from the finish at which it looks back and forgets to run
+	beam: 2.65, // metres from the finish at which it looks back and forgets to run
 	beamSpeed: 1.6,
-	tempted: 2.6, // seconds you must stand near the finish
-	temptation: 5, // metres from the finish
+	tempted: 1.3, // seconds you must stand near the finish
+	temptation: 4.2, // metres from the finish
 	watched: 0.8, // radians off the middle of your view: you needn't turn to it, only have it there
 	attend: 1.5, // seconds you must stand there looking at it before it performs
 	encore: 2.6, // and from the end of one impression to the next
@@ -58,6 +58,9 @@ export const C = {
 	splat: 0.42,
 	hurry: 25, // times its kerb pace, or 5 m/s, back to your end while you can't see it
 }
+
+const finishLine = L - C.line
+const inRace = ['race', 'skid', 'scramble', 'mimic', 'act', 'tiptoe', 'teeter', 'tempt']
 
 const mixPose = (from, to, k) => {
 	const out = {}
@@ -90,7 +93,7 @@ export function copycatMind(repertoire = () => []) {
 		if (next !== 'race' && next !== 'skid') hop = null
 	}
 	function reset() {
-		u = 2.6
+		u = C.line
 		z = bridge.kerb
 		y = bridge.kerbTop
 		v = stride = steps = 0
@@ -111,12 +114,12 @@ export function copycatMind(repertoire = () => []) {
 		enter('kerb')
 	}
 
-	// Along the race: 0 at the start, L at the finish.
+	// Along the bridge: 0 at the near end, L at the far end.
 	const along = (n) => (dir > 0 ? n : L - n)
 	const setAlong = (a) => (u = dir > 0 ? a : L - a)
 	const heading = () => (-dir * PI) / 2
 	// The far landing is 4.4 m deep, and Level 3's floor is clear a little way in at its door.
-	const furthest = () => (dir > 0 ? L + 3.75 : L + 3.6)
+	const skidLimit = finishLine - 0.25
 	const rest = () => (dir > 0 ? L + 2 : L + 2.1)
 
 	function sees(p, d) {
@@ -155,6 +158,11 @@ export function copycatMind(repertoire = () => []) {
 		dt = min(dt, 1 / 30) // as the walk itself does
 		age += dt
 		const pu = bridge.x - p.x
+		// On a return visit you may wake on the west landing, the bridge already in sight.
+		if (!last && pu > L / 2) {
+			u = L - C.line
+			yaw = PI / 2
+		}
 		const x = bridge.x - u
 		const d = hypot(p.x - x, p.z - z)
 		// How you are moving, by where you have been. A portal or a fall is no running.
@@ -207,22 +215,18 @@ export function copycatMind(repertoire = () => []) {
 			target = P.runPose(stride, pace, clamp(wrap(bearing - want), -2.5, 2.5))
 			return far - go < 0.05
 		}
-		const inTheRace = () => mode === 'race' || mode === 'skid' || mode === 'scramble'
+		const racing = inRace.includes(mode)
 
-		// Setting off over the bridge with it anywhere about is a race, whoever says so.
-		const setsOff = () => {
-			for (const way of [1, -1]) {
-				const a = way > 0 ? pu : L - pu
-				if (onBridge && pv * way > 2 && a > -1.2 && a < L - 3) return way
-			}
-			return 0
-		}
+		// Only from the near line. Turning back halfway is not a win at the other end.
+		const nearEnd = pu > L / 2 ? -1 : 1
+		const approach = min(pu, L - pu)
+		const setsOff =
+			onBridge && !busy && pv * nearEnd > 1 && approach > -0.6 && approach < C.line + 0.6
 		switch (mode) {
 			case 'kerb': {
 				kerbFor += dt
 				// It keeps to the end you would come from, and runs there while you can't see it.
-				const near = pu > L / 2 ? -1 : 1
-				const mid = near > 0 ? 2.6 : L - 2.6
+				const mid = nearEnd > 0 ? C.line : finishLine
 				const far = abs(u - mid) > 1.2
 				const facing = abs(wrap(yaw + PI / 2)) < PI / 2 ? 1 : -1 // +1 walks west
 				const goal = far ? sign(mid - u) : abs(u - mid) > 0.5 ? sign(mid - u) : facing
@@ -242,7 +246,7 @@ export function copycatMind(repertoire = () => []) {
 				const fresh = !visits || kerbFor > C.settled || d < 6
 				if (seen && fresh && ((d < C.notice && watched) || d < C.close)) {
 					visits++
-					dir = pu > L / 2 ? -1 : 1
+					dir = nearEnd
 					enter('spot')
 					cue('spot')
 				}
@@ -251,7 +255,7 @@ export function copycatMind(repertoire = () => []) {
 			case 'spot':
 				target = P.spotPose(age, look)
 				blend = 34
-				if (age > 0.5) enter('fall')
+				if (age > 0.32) enter('fall')
 				break
 			case 'fall': {
 				// Always inwards, on to the bridge.
@@ -269,7 +273,7 @@ export function copycatMind(repertoire = () => []) {
 			}
 			case 'lying':
 				target = P.lyingPose(age, look, inward())
-				if (age > 0.5) {
+				if (age > 0.25) {
 					side = 1
 					enter('adore')
 				}
@@ -277,11 +281,13 @@ export function copycatMind(repertoire = () => []) {
 			case 'adore':
 				want = bearing
 				target = P.adorePose(age, look)
-				if (age > 1.1) enter('mark')
+				if (age > 0.45) enter('mark')
 				break
 			case 'mark': {
-				dir = pu > L / 2 ? -1 : 1
-				const lineU = dir > 0 ? C.line : L - C.line
+				dir = nearEnd
+				// Come up on your right, clear of the glove, if there is room.
+				if (abs(off) < 0.4) side = -dir
+				const lineU = dir > 0 ? C.line : finishLine
 				// With you in the way, it goes round by whichever side of you has the room.
 				const way = sign(lineU - u)
 				const ahead = (pu - u) * way
@@ -302,7 +308,7 @@ export function copycatMind(repertoire = () => []) {
 				stride += dt * 15
 				// The feet find the bridge a little at a time.
 				v = me() - you() > 1.8 ? 0 : min(3.2, v + 9 * dt)
-				if (age > 0.13) setAlong(min(furthest(), me() + v * dt))
+				if (age > 0.13) setAlong(min(skidLimit, me() + v * dt))
 				target = age < 0.13 ? P.caughtPose(age, look) : P.scramblePose(stride, look)
 				blend = 34
 				if (age > 0.32) enter('race')
@@ -310,7 +316,7 @@ export function copycatMind(repertoire = () => []) {
 			case 'race': {
 				want = heading()
 				const lead = me() - you()
-				const near = L - me()
+				const near = finishLine - me()
 				const beaming = near < C.beam && lead > 0 && lead < 5
 				// It is quick to hear you quicken, and slow to hear you slow down.
 				const now = max(0, pv * dir)
@@ -319,28 +325,25 @@ export function copycatMind(repertoire = () => []) {
 				let pace = beaming ? C.beamSpeed : clamp(eager, lead > 4 ? 0 : 1.4, C.top)
 				if (hop?.down) pace = min(pace, 1.6)
 				v += clamp(pace - v, -14 * dt, C.accel * dt)
-				setAlong(min(furthest(), me() + v * dt))
+				setAlong(min(finishLine, me() + v * dt))
 				drift(lane(), 2.4)
 				stride += (v * dt) / 0.36
 				target = beaming ? P.beamPose(stride, v, look) : P.runPose(stride, v, 0)
-				if (you() >= L) lose()
-				// It hasn't won while you may yet be stopping.
-				else if (me() >= L && p.grounded && speed > 3) win()
+				if (me() >= finishLine && you() < finishLine && p.grounded && speed > 3) win()
 				else if (stillFor > C.stopped) enter('skid')
-				else turnBack()
 				break
 			}
 			case 'skid': {
 				// Off you stop. It hears of it late, and it was going rather fast.
 				want = heading()
 				const past = me() - you()
-				const room = furthest() - me()
+				const room = skidLimit - me()
 				const stopping = (v * v) / (2 * C.brake)
 				const braking =
 					(age > C.react || past > 4) && (past + stopping >= C.overshoot || room < stopping + 0.3)
 				if (braking) v = max(0, v - max(C.brake, (v * v) / (2 * max(room, 0.05))) * dt)
 				else v = min(C.top, v + C.accel * dt)
-				setAlong(min(furthest(), me() + v * dt))
+				setAlong(min(skidLimit, me() + v * dt))
 				drift(lane(), 2.4)
 				stride += (v * dt) / 0.36
 				target = braking ? P.brakePose(age, look) : P.runPose(stride, v, 0)
@@ -392,12 +395,12 @@ export function copycatMind(repertoire = () => []) {
 				turn = 7
 				const peep = age % 2.4 > 1.2 && age % 2.4 < 1.75
 				if (hopDue === null && !hop) target = P.mimicPose(age, look, p.pitch ?? 0, peep)
-				const near = L - me()
+				const near = finishLine - me()
 				if (goingFor > C.moving) resume()
 				else if (near < C.temptation && min(age, idleFor) > C.tempted) {
 					steps = 0
 					enter('tempt')
-				} else if (abs(you() + C.beside - me()) > 1.2) enter('tiptoe')
+				} else if (abs(clampAlong(you() + C.beside) - u) > 1.2) enter('tiptoe')
 				else if (near >= C.temptation && !hop && hopDue === null && !jumped) {
 					if (min(age, watchedFor) > patience && nextAct()) perform()
 				}
@@ -423,7 +426,7 @@ export function copycatMind(repertoire = () => []) {
 				else if (jumped || threw || busy) {
 					patience = C.attend
 					enter('mimic')
-				} else if (abs(you() + C.beside - me()) > 1.2) enter('tiptoe')
+				} else if (abs(clampAlong(you() + C.beside) - u) > 1.2) enter('tiptoe')
 				else if (t > time + C.encore) {
 					done++
 					wobble = -wobble
@@ -448,15 +451,16 @@ export function copycatMind(repertoire = () => []) {
 				target.gaze = [0, 0.1]
 				target.open = 1.2
 				if (goingFor > C.moving) resume()
-				else if (me() > L + 0.15 && age > 1.2) win()
+				else if (me() >= finishLine) win()
 				break
 			}
 			case 'won':
 			case 'lost': {
 				const wonIt = mode === 'won'
 				// It runs itself out on the far side before it can take it in.
-				const goal = dir > 0 ? rest() : L - rest()
-				const place = bridge.z + 1
+				const stop = wonIt ? finishLine + 0.6 : rest()
+				const goal = dir > 0 ? stop : L - stop
+				const place = bridge.z - dir
 				if (finish.at === null) {
 					if (trot(goal, place, finish.pace)) {
 						finish.at = age
@@ -533,33 +537,28 @@ export function copycatMind(repertoire = () => []) {
 					bopped.sat = true
 					cue('thump')
 				}
-				if (age > P.boppedTime) enter(onBridge && stillFor ? 'mimic' : 'mark')
+				if (age > P.boppedTime) enter(onBridge && stillFor && bopped.racing ? 'mimic' : 'mark')
 				break
 			}
 		}
 
-		// Off you go: from its marks, or from the middle of whatever it was feeling.
-		if (['lying', 'adore', 'mark', 'puff', 'won', 'lost', 'home'].includes(mode)) {
-			const way = setsOff()
-			const settling = (mode === 'won' || mode === 'lost') && way === dir
-			if (way && !settling) {
-				// On its marks it was only waiting for this. Anything else has to be scrambled out of.
-				const ready = mode === 'mark' && way === dir
+		// Count the whole crossing even if you dash past it in the middle of an impression.
+		if (racing) {
+			if (jumpCut || busy || !onBridge || pv * dir < -1) {
 				v = 0
-				dir = way
-				finish = null
-				enter(ready ? 'race' : 'scramble')
-			}
-		}
-		// Left behind for good.
-		if (!onBridge && inTheRace() && you() < L) {
-			if (awayFor > 0.5 || abs(p.z - bridge.z) > 2.2 || you() < -1.3) {
-				v = 0
-				enter('home')
-			}
-		} else if (!onBridge && ['mimic', 'act', 'tiptoe', 'teeter', 'tempt'].includes(mode))
-			enter('mark')
-		else if (awayFor > 3 && ['adore', 'puff'].includes(mode)) enter('home')
+				enter('mark')
+			} else if (you() >= finishLine) lose()
+		} else if (
+			setsOff &&
+			['lying', 'adore', 'mark', 'puff', 'won', 'lost', 'home'].includes(mode)
+		) {
+			const ready = mode === 'mark' && nearEnd === dir
+			v = heard = 0
+			if (abs(off) < 0.4) side = -nearEnd
+			dir = nearEnd
+			finish = null
+			enter(ready ? 'race' : 'scramble')
+		} else if (awayFor > 3 && ['adore', 'puff'].includes(mode)) enter('home')
 
 		// Your jump, a beat late.
 		if (jumped && hopDue === null && !hop && (mode === 'race' || mode === 'mimic')) hopDue = C.late
@@ -616,21 +615,11 @@ export function copycatMind(repertoire = () => []) {
 			return cos(yaw - PI / 2) > 0 ? -1 : 1
 		}
 		function clampAlong(a) {
-			const kept = clamp(a, -1, furthest())
+			const kept = clamp(a, -1, skidLimit)
 			return dir > 0 ? kept : L - kept
 		}
 		function resume() {
-			const way = setsOff() || (abs(pv) > 0.8 ? sign(pv) : dir)
-			if (mode === 'skid' && way === dir && v > 1) return enter('race')
-			dir = way
-			enter('scramble')
-		}
-		function turnBack() {
-			if (goingFor > 0.35 && pv * dir < -2 && you() > 1.5) {
-				dir = -dir
-				v = 0
-				enter('scramble')
-			}
+			enter(mode === 'skid' && v > 1 ? 'race' : 'scramble')
 		}
 		function win() {
 			finish = { at: null, pace: max(3, v), sat: false }
@@ -666,7 +655,14 @@ export function copycatMind(repertoire = () => []) {
 		if (mode === 'bopped') return
 		const speed = hypot(vx, vz) || 1
 		const from = ['kerb', 'spot', 'climb'].includes(mode) ? 'kerb' : 'floor'
-		bopped = { from, u: -vx / speed, z: vz / speed, way: vx * cos(yaw) > 0 ? 1 : -1, sat: false }
+		bopped = {
+			from,
+			racing: inRace.includes(mode),
+			u: -vx / speed,
+			z: vz / speed,
+			way: vx * cos(yaw) > 0 ? 1 : -1,
+			sat: false,
+		}
 		v = 0
 		hopDue = null
 		enter('bopped')

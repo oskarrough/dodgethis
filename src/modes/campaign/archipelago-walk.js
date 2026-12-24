@@ -538,7 +538,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			memory?.remember({ stickOwl })
 		},
 	})
-	const copycat = copycatOn(walk, run.signal, () => repertoire(starts, cleared))
+	const copycat = copycatOn(walk, run.signal, () => repertoire(starts, cleared), {
+		won: memory?.copycat,
+		onWin: () => memory?.remember({ copycat: true }),
+	})
 	const { crackedKiln } = archipelago
 	const pot = crackedKiln && softPot(walk, crackedKiln.pot, run.signal, memory?.softClay)
 	if (kilnOpen && memory?.softClay?.fired === true) pot?.fire(aqueductOffset)

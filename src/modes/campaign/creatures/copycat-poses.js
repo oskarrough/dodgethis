@@ -102,20 +102,27 @@ export const lyingPose = (age, look, side) => ({
 	],
 })
 
-// On its marks, and looking back to see that you are coming.
-export const markPose = (age, look) => ({
-	...adoring,
-	look,
-	lean: 0.3 + 0.05 * sin(age * 9),
-	roll: 0.1 * sin(age * 9),
-	crest: 0.25,
-	arms: [1, 0.9],
-	swing: [0.8, -0.9],
-	feet: [
-		[0.13, 0, 0],
-		[-0.13, 0.02, 0.5],
-	],
-})
+// A look over the shoulder, then down into a sprinter's crouch. Only the feet keep still.
+export function markPose(age, look) {
+	const beat = age % 1.85
+	const set = easeOver(beat, 0.55, 0.22) * (1 - easeOver(beat, 1.5, 0.26))
+	const wiggle = set * sin(age * 21)
+	return {
+		...adoring,
+		look: look * (1 - set),
+		gaze: [0, 0.45],
+		lean: 0.08 + 0.5 * set,
+		squash: 1.06 - 0.22 * set,
+		roll: 0.22 * wiggle,
+		crest: 0.05 + 0.95 * set + 0.2 * wiggle,
+		arms: [0.85, 0.65],
+		swing: [1.35 * set, -1.55 * set],
+		feet: [
+			[0.16, 0, 0],
+			[-0.16, 0.02, 0.5],
+		],
+	}
+}
 
 // Flat out it is mostly arms. `speed` in m/s; the feet go far faster than it does.
 export function runPose(stride, speed, look) {

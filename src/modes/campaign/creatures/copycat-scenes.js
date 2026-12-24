@@ -58,7 +58,7 @@ export const copycatScenes = [
 		from: 'tempt',
 		before: 0.6,
 		end: 8,
-		go: (t, u) => ({ west: u < 14 ? 1 : 0 }),
+		go: (t, u) => ({ west: u < 12 ? 1 : 0 }),
 	},
 	{
 		id: 'lose',
