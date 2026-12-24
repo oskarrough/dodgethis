@@ -140,7 +140,10 @@ export const head = (() => {
 		dz: p.outX,
 		size,
 		nod: 0.42, // radians her nose hangs below level
-		crown: { on: [0.1, 1.27, 0.85], roll: -0.16 },
+		crown: { on: [0.1, 1.27, 0.85], roll: -0.16 }, // on her brow, in the sky
+		// In bed it sits cocked on her nape, on the side of the roof, where whoever threw can see it:
+		// metres along her, across her as a share of her width, and which way it leans.
+		nape: { s: 114.1, across: -0.5, tip: -0.28, roll: 0.22 },
 	}
 })()
 const HEAD = [

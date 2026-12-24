@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { blip, noise, playSample } from '../../../core/audio.js'
-import { along, length, tower } from '../courts/espira-coil.js'
+import { along, head, length, tower } from '../courts/espira-coil.js'
 import { CATCH, espiraCatch, surveyStone } from '../courts/espira-catch.js'
 import { STRAY, sky, skyAt, underfoot } from '../courts/espira-sky.js'
 import { crownPost } from '../courts/espira-tower.js'
@@ -13,7 +13,8 @@ import { yourBall } from './your-throw.js'
 // She breathes once every six or seven seconds. Step onto her or touch her with the ball and one eye
 // opens a crack, finds you, and shuts again; at the tail, where you can't see her face, the tip lifts
 // instead. By her head on the roof her crown hangs on a post. Knock it off with the ball and it lands
-// on her: both eyes open, the smile widens and her breath glows. Knock it again and it flies home.
+// on her nape, where the roof can see it: her head swings round towards you, both eyes open, the smile
+// widens and her breath glows. Knock it again and it flies home.
 //
 // At nightfall she creeps up her own coils and off the roof to swim round the World (the way is
 // courts/espira-sky.js), lap upon lap until the night wanes, then comes home over the Yard and winds
@@ -37,6 +38,8 @@ const D = {
 	near: 7.5, // metres from her head at which she looks at you once
 	wide: 0.62, // both eyes, when she is crowned
 	proud: 5.5, // seconds of that
+	turn: 1.1, // radians she turns her head, at most, to look round at you: more would sweep the roof
+	preen: 0.09, // radians she sways it as she does
 	reach: 0.95, // metres from the crown's middle that count as knocking it
 	flight: 0.95, // seconds the crown is in the air
 	arc: 1.5, // metres it rises on the way
@@ -216,6 +219,8 @@ export function espiraAsleep(scene, sun, signal, solids = [], stonework = []) {
 		close = false
 	let exhaled = 0
 	let eyeSide = 0
+	let turn = 0,
+		toward = 0 // how far her head has turned, and how far she means to
 
 	// Where along her a point touches her skin, or -1.
 	function touching(p, slack) {
@@ -240,6 +245,15 @@ export function espiraAsleep(scene, sun, signal, solids = [], stonework = []) {
 		eyeSide = side > 0 ? 0 : 1
 		if (crept) tongueAt = t
 		if (s < 30) flickAt = t
+	}
+
+	// Radians from the way she lies to you, unless you are standing on her head.
+	function lookRound(p) {
+		if (Math.hypot(p.x - face.x, p.z - face.z) < 3.6 && p.y > face.y) return 0
+		const to = Math.atan2(p.x - head.x, p.z - head.z) - Math.atan2(head.dx, head.dz)
+		const a = Math.atan2(Math.sin(to), Math.cos(to))
+		// From behind her she comes round by the open side of the roof, past the crown's post.
+		return a > 2.2 ? -D.turn : clamp(a, -D.turn, D.turn)
 	}
 
 	const spatial = (at, camera, gain, heard = D.heard) => {
@@ -294,7 +308,11 @@ export function espiraAsleep(scene, sun, signal, solids = [], stonework = []) {
 		const fetched = fetch(dt, camera, swoop)
 		if (!fetched) journey(dt, player)
 		const lift = 0.05 * (0.5 + 0.5 * Math.sin((t / D.breath) * 2 * Math.PI))
-		figure.carry(crept, home, air(), lift, stray ? hunt.behind : undefined)
+		const showing = t < proudUntil && !crept && !stray
+		const sway = D.preen * Math.sin(4.5 * t)
+		turn = damp(turn, showing ? toward + sway : 0, 3, dt)
+		if (!showing && Math.abs(turn) < 1e-3) turn = 0
+		figure.carry(crept, home, air(), lift, stray ? hunt.behind : undefined, turn)
 		if (fetched === 'caught' && camera)
 			playSample(CHIME, { rate: 0.8, spatial: spatial(camera.eye, camera, 0.6) })
 		figure.face(face)
@@ -350,6 +368,7 @@ export function espiraAsleep(scene, sun, signal, solids = [], stonework = []) {
 			flown = Math.min(1, flown + dt / D.flight)
 			if (flown === 1 && to === brow) {
 				proudUntil = t + D.proud
+				toward = player ? lookRound(player) : 0
 				tongueAt = t + 2.4
 				if (camera) {
 					const at = spatial(face, camera, 0.24)

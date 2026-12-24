@@ -737,10 +737,13 @@ export function espiraFigure(sun) {
 	const seat = head.y - (end.y - end.deep) // her jaw's hinge over the line under her
 	const turned = new THREE.Quaternion()
 	const crownRest = { at: new THREE.Vector3(), tip: 0, yaw: 0, roll: head.crown.roll }
+	const napeSpot = new THREE.Vector3()
+	let napeAt = null // her nape in her head's own space
 	const point = (at, [x, y, z]) => at.set(x, y, z).applyMatrix4(skullGroup.matrix)
 	// Puts her head `crept` metres on from its bed. `air` is 0 there and 1 in the open sky.
 	// Off her round she follows `trail`, which gives the place so many metres behind her nose.
-	function carry(crept, home, air, lift, trail) {
+	// `turn` is how many radians she has turned her head to look round at you.
+	function carry(crept, home, air, lift, trail, turn = 0) {
 		let at = [head.x, head.y - seat, head.z]
 		let way = { yaw: restYaw, climb: 0 }
 		if (trail) {
@@ -765,8 +768,26 @@ export function espiraFigure(sun) {
 				.copy(sun)
 				.applyQuaternion(turned.copy(skullGroup.quaternion).multiply(eye.quaternion).invert())
 		point(crownRest.at, head.crown.on)
-		crownRest.tip = skullGroup.rotation.x
+		if (!napeAt) {
+			const { s, across } = head.nape
+			const p = along(s)
+			const { top } = scutes.find((c) => s < c.to)
+			napeAt = new THREE.Vector3(
+				p.x + across * p.wide * p.outX,
+				top,
+				p.z + across * p.wide * p.outZ,
+			).applyMatrix4(skullGroup.matrix.clone().invert())
+		}
+		crownRest.at.lerp(napeSpot.copy(napeAt).applyMatrix4(skullGroup.matrix), 1 - air)
+		crownRest.tip = lerp(head.nape.tip, skullGroup.rotation.x, air)
 		crownRest.yaw = way.yaw
+		crownRest.roll = lerp(head.nape.roll, head.crown.roll, air)
+		// Only her head looks round: the crown on her nape stays where it is.
+		if (turn) {
+			skullGroup.rotation.y += turn
+			skullGroup.rotation.x -= 0.4 * Math.min(1, abs(turn)) // chin up, clear of the parapet
+			skullGroup.updateMatrix()
+		}
 	}
 	carry(0, Infinity, 0, 0)
 
