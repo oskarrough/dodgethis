@@ -58,6 +58,8 @@ The [browser smoke](../scripts/verify-moba-playability.mjs) (`bun run verify:bro
 
 ## Check and headless tools
 
+- Before tuning the World or chasing a live error, run `bun run report` for the last seven days of [How it plays](https://oskarrough.sentry.io/dashboard/11160787/). The tables count players only; a frame sample covers at least 60 frames in one place, not one person.
+
 - `bun test <file>` runs an existing test. `bun run test:slow` includes the long agent session. `bun run build` runs the fast checks, not the tests.
 - `bun run play:headless --help` drives one match ([protocol](../src/modes/moba/agents.js)). Use a fresh session name. Detached sessions freeze between calls; reply to every `act <seat>` before time advances. For a one-off, use `bootMoba()` from [the harness](../tests/moba-harness.js), step with `h.step(60)` and call `h.dispose()` in `finally`.
 - `bun run refs [--new N]` prints contact sheets of Oskar’s private references. Read the sheets, not the originals.

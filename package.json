@@ -31,6 +31,7 @@
 		"sound:check": "bun scripts/sound-check.js",
 		"sound:sync": "bun scripts/sound-library.js",
 		"where": "bun scripts/where.js",
+		"report": "bun scripts/how-it-plays.js",
 		"collect-mods": "bun scripts/collect-mods.js",
 		"sync-jukebox": "bun scripts/sync-jukebox.js",
 		"play:headless": "bun scripts/play.js",
