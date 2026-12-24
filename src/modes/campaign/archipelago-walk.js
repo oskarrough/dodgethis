@@ -3011,7 +3011,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				tally,
 				present(camera, dt, playing) {
 					view.skyAt(camera.eye)
-					if (playing) elapsed += dt
+					if (playing) {
+						elapsed += dt
+						owl.wait(dt)
+					}
 					view.setTime(elapsed)
 					eye.copy(camera.eye).add(island.offset)
 					water(playing ? { eye, quaternion: camera.quaternion } : null)

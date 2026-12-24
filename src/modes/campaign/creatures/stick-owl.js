@@ -14,19 +14,21 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // it out. Throw your ball at him or the stick and it breaks: the short piece goes in at the door, and
 // the long one lands beside it, takes root and flowers, and stands there for good.
 //
-// He comes unannounced, after some minutes of walking (`FIRST`, then `LATER` or `SOON`), to whichever of his
+// He comes unannounced, after some minutes of play (`FIRST`, then `LATER` or `SOON`), to whichever of his
 // three houses you are near, and only while you can't see it. Leave him and he is gone once you
 // are out of sight. He has no collider, waits if you stand in his way, and never holds your ball.
 //
 // Hook: `const owl = stickOwl(scene, signal, saved, { now, clear, keep })`; `owl.ball(sim, dt)` after each step
-// of the sim; `owl(dt, sim, taken)` each frame, `dt` 0 while paused; `owl.memory()` for the save.
+// of the sim; `owl(dt, sim, taken)` each frame, `dt` 0 while paused; `owl.wait(dt)` during a Challenge; `owl.memory()` for the save.
 
-const FIRST = [5, 11] // minutes walked in a game before he is first about
+const FIRST = [5, 11] // minutes played in a game, walks and Challenges alike, before he is first about
 const LATER = [14, 28] // and between visits, once you have helped him
 const SOON = [8, 16] // or if you left him to it
 const NEAR = 45 // metres from a house at which he may turn up there
 const APART = 13 // but no nearer to you than this
-const LOST = 60 // he gives up a house you have left this far behind before you ever saw him
+const ASIDE = 24 // if you haven't come this near, nor had him in sight,
+const PATIENCE = 15 // for this many seconds, he tries whichever house is nearer you now
+const KEEP = 20 // seconds of play between notes of his wait in the save, in case the tab is killed
 const MET = 14 // metres within which seeing him counts
 const LANE = 2.75 // from the threshold to where he starts his run
 const POSTS = 0.36 // from the threshold to his middle when the stick strikes
@@ -128,6 +130,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 	let flying = null // the long piece in the air
 	let growing = null // and once it has landed
 	let unseenFor = 0
+	let unkept = 0
 
 	const eye = new THREE.Vector3()
 	const probe = new THREE.Vector3()
@@ -199,7 +202,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 	const memory = () => ({ due, sticks: houses.map((h) => h.count) })
 	function leave() {
 		if (!house) return
-		if (met) due = between(helped ? LATER : SOON)
+		if (met && !helped) due = between(SOON)
 		figure.root.removeFromParent()
 		stick.root.removeFromParent()
 		house = null
@@ -585,6 +588,15 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		you.side = -(you.dx * cos(face) - you.dz * sin(face))
 	}
 
+	// His wait goes on through a Challenge, though he never comes out in one.
+	function wait(dt) {
+		if (house || due === 0) return
+		due = max(0, due - dt)
+		if ((unkept += dt) < KEEP && due > 0) return
+		unkept = 0
+		keep(memory(), false)
+	}
+
 	const owl = (dt, sim, taken) => {
 		if (!(dt > 0)) return
 		dt = min(dt, 1 / 15)
@@ -592,7 +604,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		eye.set(p.x, p.y + T.eye, p.z)
 		if (!house) {
 			drawFlight(dt)
-			due = max(0, due - dt)
+			wait(dt)
 			if (due > 0 || taken || (clock = (clock ?? 0) + dt) < 0.5) return
 			clock = 0
 			const h = findHouse(p)
@@ -606,12 +618,11 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		if (!house) return
 		draw(dt)
 		drawFlight(dt)
-		// He slips away while you are not looking: once you have met him, or if you went another way.
-		if (acts === round && you.far > (met ? 18 : LOST)) {
-			unseenFor = inSight(house, p) ? 0 : unseenFor + dt
-			if (unseenFor > 3) leave()
-		}
+		// He slips away while you are not looking: once you have met him, or if you never came by.
+		if (acts !== round || you.far < (met ? 18 : ASIDE) || inSight(house, p)) unseenFor = 0
+		else if ((unseenFor += dt) > (met ? 3 : PATIENCE)) leave()
 	}
+	owl.wait = wait
 	owl.ball = ball
 	owl.memory = memory
 	owl.reset = leave
