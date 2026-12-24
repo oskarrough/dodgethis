@@ -907,9 +907,25 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 	// A door may now stand at the gate or where the player last stood. Check the actual
 	// footing again, even after a fall. A completely covered yard leaves only its rooftops.
+	// Ground you could have walked to and stopped on. `sim.landing` wants it level all round, which no
+	// stair is: beside the next tread it would send you down to the coil below.
+	function footing({ x, y, z }) {
+		const ground = architecture.floor(x, y + 0.02, z)
+		if (!(Math.abs(ground - y) < 0.05)) return null
+		const reach = T.radius - 0.02 // as near as you come by leaning on a wall
+		const shut = architecture.stonework.some(
+			(o) =>
+				o.height > ground + 0.255 && // the step you can walk up
+				o.bottom < ground + T.height &&
+				Math.abs(x - o.x) < o.halfX + reach &&
+				Math.abs(z - o.z) < o.halfZ + reach,
+		)
+		return shut ? null : { x, y: ground, z }
+	}
+
 	function settle(at) {
 		at = outOfKiln(at)
-		let spot = sim.landing(at)
+		let spot = footing(at) ?? sim.landing(at)
 		if (!spot || spot.y <= fallY + 2) {
 			at = spawn
 			spot = sim.landing(spawn) ?? sim.landing(home) ?? sim.landing({ ...home, y: Infinity })
