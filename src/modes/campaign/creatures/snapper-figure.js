@@ -139,28 +139,30 @@ function blade(top) {
 	return geo
 }
 
-function teeth(top) {
+function teeth(top, lost = []) {
 	// The two broad front teeth close between smaller, offset ones below.
 	const angles = top
 		? [-1.53, -1.23, -0.94, -0.6, -0.2, 0.22, 0.59, 0.9, 1.2, 1.56]
 		: [-1.39, -1.07, -0.74, -0.37, 0.025, 0.42, 0.8, 1.14, 1.45]
 	return mergeGeometries(
-		angles.map((a, i) => {
-			const { x, y, z } = rim(a, top)
-			const size = 1 - (0.45 * Math.abs(a)) / 1.6
-			const w = (top ? 0.247 : 0.216) * size
-			const h = Math.abs(y) + 0.026 + 0.03 * sin(i * 2.7)
-			const g = new RoundedBoxGeometry(w, h, 0.116, 1, 0.028)
-			const p = g.attributes.position
-			for (let j = 0; j < p.count; j++) {
-				const tip = 0.5 - ((top ? 1 : -1) * p.getY(j)) / h
-				p.setX(j, p.getX(j) * (1 - tip * (0.43 - 0.29 * size)))
-			}
-			return g
-				.rotateZ(0.123 * sin(i * 2 + 0.3))
-				.rotateY(a)
-				.translate(0.943 * x, y + (top ? 1 : -1) * (0.055 - h / 2), 0.966 * z)
-		}),
+		angles
+			.map((a, i) => {
+				const { x, y, z } = rim(a, top)
+				const size = 1 - (0.45 * Math.abs(a)) / 1.6
+				const w = (top ? 0.247 : 0.216) * size
+				const h = Math.abs(y) + 0.026 + 0.03 * sin(i * 2.7)
+				const g = new RoundedBoxGeometry(w, h, 0.116, 1, 0.028)
+				const p = g.attributes.position
+				for (let j = 0; j < p.count; j++) {
+					const tip = 0.5 - ((top ? 1 : -1) * p.getY(j)) / h
+					p.setX(j, p.getX(j) * (1 - tip * (0.43 - 0.29 * size)))
+				}
+				return g
+					.rotateZ(0.123 * sin(i * 2 + 0.3))
+					.rotateY(a)
+					.translate(0.943 * x, y + (top ? 1 : -1) * (0.055 - h / 2), 0.966 * z)
+			})
+			.filter((_, i) => !lost.includes(i)),
 	)
 }
 
@@ -363,11 +365,19 @@ export function snapperFigure(index = 0) {
 	)
 	shadow.layers.set(FORWARD_LAYER)
 	shadow.position.y = 0.024
+	let whole, gapped
 	const [crown, chin] = [true, false].map((top) => {
 		const jaw = new THREE.Group()
 		fruit.add(jaw)
 		painted(jaw, blade(top), orange, top ? face : wash)
-		add(jaw, teeth(top), ivory)
+		const row = add(jaw, teeth(top), ivory)
+		// The first blow that does not finish him costs him his two front teeth, so that he is
+		// plainly the same Snapper, hurt, and not yet beaten.
+		if (top) {
+			whole = row
+			gapped = add(jaw, teeth(true, [4, 5]), ivory)
+			gapped.visible = false
+		}
 		return jaw
 	})
 	const open = throat(painted, fruit, dark)
@@ -409,6 +419,8 @@ export function snapperFigure(index = 0) {
 			if (!runner.visible) return
 			// The first body blow plucks one leaf and bruises the skin beneath it.
 			leaves[1].visible = !hurt
+			whole.visible = !hurt
+			gapped.visible = hurt
 			face.uniforms.hurt.value = hurt
 			// A plucked fruit folds, rebounds once and tumbles out of the court.
 			const u = age / 0.64,

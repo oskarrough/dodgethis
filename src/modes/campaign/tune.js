@@ -42,34 +42,52 @@ export default {
 		stalk: 2.7, // a Heron does not hurry
 		answer: 1.1, // game seconds the first ball is aloft when a fight opens beside a creature with no post
 		// Until a level here is first won in the World, its fight comes one lesson at a time: the
-		// resting creature alone, then these arrivals once it has fallen (`afterJars`), in place of
-		// the level's own Snappers and arrivals. Level 7: one Snapper beyond the hurdle, a second
-		// when the first is beaten, and the other jar a while later.
+		// resting creature alone (with `first` laid over it), then these `arrivals` once it has
+		// fallen (`afterJars`), in place of the rest of the level's cast.
+		// Level 4: one Snapper, and a wall at your back for him to bite; then two more, one at a time.
+		// Level 7: one Snapper beyond the hurdle, a second when the first is beaten, the other jar later.
 		lessons: {
-			7: [
-				{
-					x: -10.5,
-					z: 22.4,
-					r: 1.2,
-					preset: 'snapper',
-					firstAt: 1.5,
-					interval: 1.5,
-					count: 2,
-					waitForDefeat: true,
-					afterJars: true,
-				},
-				{
-					x: -2.25,
-					z: 19.25,
-					r: 1.75,
-					preset: 'big',
-					firstAt: 9,
-					interval: 1,
-					count: 1,
-					waitForDefeat: false,
-					afterJars: true,
-				},
-			],
+			4: {
+				arrivals: [
+					{
+						x: -0.75,
+						z: -2.25,
+						r: 1.2,
+						preset: 'snapper',
+						firstAt: 1.5,
+						interval: 1.5,
+						count: 2,
+						waitForDefeat: true,
+						afterJars: true,
+					},
+				],
+			},
+			7: {
+				arrivals: [
+					{
+						x: -10.5,
+						z: 22.4,
+						r: 1.2,
+						preset: 'snapper',
+						firstAt: 1.5,
+						interval: 1.5,
+						count: 2,
+						waitForDefeat: true,
+						afterJars: true,
+					},
+					{
+						x: -2.25,
+						z: 19.25,
+						r: 1.75,
+						preset: 'big',
+						firstAt: 9,
+						interval: 1,
+						count: 1,
+						waitForDefeat: false,
+						afterJars: true,
+					},
+				],
+			},
 		},
 		stride: 2.6,
 		turn: 2.2,

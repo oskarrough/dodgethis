@@ -2571,6 +2571,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				stone,
 				encounter,
 				bodies,
+				first,
 				clearOpening,
 				clearWay,
 				rise,
@@ -3116,9 +3117,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		// Where the creature has no post you are standing beside it, so its first ball also floats:
 		// it goes to where you stood and is in the air long enough to be seen and answered.
 		// A first meeting in the World is taught a piece at a time (`post.lessons` in tune.js).
-		const arrivals = !start.king && !cleared.has(island.name) && T.post.lessons[island.level]
-		const lesson = arrivals && { snappers: [], zones: arrivals }
-		const jars = encounter.jars.map((jar, i) => ({
+		const taught = !start.king && !cleared.has(island.name) && T.post.lessons[island.level]
+		// Only the creature that was resting here opens the fight; the rest arrive.
+		const alone = (list = []) => list.filter((one) => one === start.first)
+		const lesson = taught && { snappers: alone(encounter.snappers), zones: taught.arrivals }
+		const opens = taught
+			? alone(encounter.jars).map((jar) => ({ ...jar, ...taught.first }))
+			: encounter.jars
+		const jars = opens.map((jar, i) => ({
 			...jar,
 			fireAt: start.post ? jar.fireAt : Math.max(T.windup, jar.fireAt),
 			...(!start.post &&
