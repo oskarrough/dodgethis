@@ -23,32 +23,72 @@ const towerPrint = { n: 1536, width: 80, x: -32, z: -40, sun }
 function sunPlate(geometry, { n, width, x, z, sun, pin }) {
 	const scale = n / width
 	const heights = new Float32Array(n * n).fill(-40)
-	const p = geometry.attributes.position
-	const corner = (i) => {
-		const y = p.getY(i)
-		return [(p.getX(i) - y * sun.x - x) * scale - 0.5, (p.getZ(i) - y * sun.z - z) * scale - 0.5, y]
-	}
+	const arr = geometry.attributes.position.array
+	const sunX = sun.x
+	const sunZ = sun.z
+	const pinX = pin ? pin.box.x : 0
+	const pinZ = pin ? pin.box.y : 0
+	const pinR = pin ? pin.box.z + 1e-4 : 0
+	const maxIdx = n - 1
 	// A pin with a slow sun casts its own shadow (slow-sun.js), so it stays out of the print.
-	const ofPin = (i) =>
-		Math.max(Math.abs(p.getX(i) - pin.box.x), Math.abs(p.getZ(i) - pin.box.y)) < pin.box.z + 1e-4
-	for (let i = 0; i < p.count; i += 3) {
-		if (pin && ofPin(i) && ofPin(i + 1) && ofPin(i + 2)) continue
-		const [ax, az, a] = corner(i),
-			[bx, bz, b] = corner(i + 1),
-			[cx, cz, c] = corner(i + 2)
-		const det = (bx - ax) * (cz - az) - (bz - az) * (cx - ax)
-		if (Math.abs(det) < 1e-6) continue
-		const x0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx))),
-			x1 = Math.min(n - 1, Math.max(ax, bx, cx))
-		const z0 = Math.max(0, Math.ceil(Math.min(az, bz, cz))),
-			z1 = Math.min(n - 1, Math.max(az, bz, cz))
-		for (let z = z0; z <= z1; z++) {
-			for (let x = x0; x <= x1; x++) {
-				const u = ((x - ax) * (cz - az) - (z - az) * (cx - ax)) / det
-				const v = ((z - az) * (bx - ax) - (x - ax) * (bz - az)) / det
-				if (u < 0 || v < 0 || u + v > 1) continue
-				const k = z * n + x
-				heights[k] = Math.max(heights[k], a + (b - a) * u + (c - a) * v)
+	for (let i = 0, len = arr.length; i < len; i += 9) {
+		const px0 = arr[i],
+			py0 = arr[i + 1],
+			pz0 = arr[i + 2]
+		const px1 = arr[i + 3],
+			py1 = arr[i + 4],
+			pz1 = arr[i + 5]
+		const px2 = arr[i + 6],
+			py2 = arr[i + 7],
+			pz2 = arr[i + 8]
+		if (
+			pin &&
+			Math.abs(px0 - pinX) < pinR &&
+			Math.abs(pz0 - pinZ) < pinR &&
+			Math.abs(px1 - pinX) < pinR &&
+			Math.abs(pz1 - pinZ) < pinR &&
+			Math.abs(px2 - pinX) < pinR &&
+			Math.abs(pz2 - pinZ) < pinR
+		)
+			continue
+		const ax = (px0 - py0 * sunX - x) * scale - 0.5
+		const az = (pz0 - py0 * sunZ - z) * scale - 0.5
+		const bx = (px1 - py1 * sunX - x) * scale - 0.5
+		const bz = (pz1 - py1 * sunZ - z) * scale - 0.5
+		const cx = (px2 - py2 * sunX - x) * scale - 0.5
+		const cz = (pz2 - py2 * sunZ - z) * scale - 0.5
+		const bax = bx - ax
+		const baz = bz - az
+		const cax = cx - ax
+		const caz = cz - az
+		const det = bax * caz - baz * cax
+		if (det > -1e-6 && det < 1e-6) continue
+		const minX = ax < bx ? (ax < cx ? ax : cx) : bx < cx ? bx : cx
+		const maxX = ax > bx ? (ax > cx ? ax : cx) : bx > cx ? bx : cx
+		const x0 = minX > 0 ? Math.ceil(minX) : 0
+		const x1 = maxX < maxIdx ? Math.floor(maxX) : maxIdx
+		if (x0 > x1) continue
+		const minZ = az < bz ? (az < cz ? az : cz) : bz < cz ? bz : cz
+		const maxZ = az > bz ? (az > cz ? az : cz) : bz > cz ? bz : cz
+		const z0 = minZ > 0 ? Math.ceil(minZ) : 0
+		const z1 = maxZ < maxIdx ? Math.floor(maxZ) : maxIdx
+		if (z0 > z1) continue
+		const invDet = 1 / det
+		const duDx = caz * invDet
+		const dvDx = -baz * invDet
+		const dya = py1 - py0
+		const dyb = py2 - py0
+		const dx0 = x0 - ax
+		for (let gz = z0; gz <= z1; gz++) {
+			const dz = gz - az
+			let u = (dx0 * caz - dz * cax) * invDet
+			let v = (dz * bax - dx0 * baz) * invDet
+			let k = gz * n + x0
+			for (let gx = x0; gx <= x1; gx++, u += duDx, v += dvDx, k++) {
+				if (u >= 0 && v >= 0 && u + v <= 1) {
+					const h = py0 + dya * u + dyb * v
+					if (h > heights[k]) heights[k] = h
+				}
 			}
 		}
 	}
@@ -59,7 +99,10 @@ function sunPlate(geometry, { n, width, x, z, sun, pin }) {
 
 // One 32 KiB field through the clay: a patch can turn a corner or creep from a riser
 // onto the next tread. Hardware filtering keeps the fine growth still in the distance.
+// Shared across all clay materials so each island and Challenge avoids re-uploading a 3D texture.
+let sharedWeather = null
 function weatherField() {
+	if (sharedWeather) return sharedWeather
 	let seed = 319
 	const data = new Uint8Array(32 ** 3)
 	for (let i = 0; i < data.length; i++) {
@@ -73,6 +116,7 @@ function weatherField() {
 	field.minFilter = THREE.LinearMipmapLinearFilter
 	field.generateMipmaps = true
 	field.needsUpdate = true
+	sharedWeather = field
 	return field
 }
 
@@ -113,7 +157,6 @@ export function wallGlaze(uLightDir) {
 				gl_FragColor = vec4(col, .66);
 			}`,
 	})
-	material.addEventListener('dispose', () => field.dispose())
 	return material
 }
 
@@ -330,7 +373,6 @@ export function glaze(geometry, print = towerPrint, surface) {
 	material.addEventListener('dispose', () => {
 		plate.dispose()
 		sunlitPaving?.dispose()
-		field.dispose()
 	})
 	return material
 }

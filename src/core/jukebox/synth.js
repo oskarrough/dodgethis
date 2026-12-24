@@ -1539,7 +1539,7 @@ function createSynth(ctx, dest, opts = {}) {
 		},
 		// a session bus lets "stop" silence everything already scheduled
 		// build plucked-string buffers ahead of time, a few at a time
-		warm(song, budgetMs = 12) {
+		warm(song, budgetMs = 4) {
 			const todo = []
 			song.voices.forEach((v, vi) => {
 				const cfg = PLUCK[v.inst]
@@ -1562,9 +1562,9 @@ function createSynth(ctx, dest, opts = {}) {
 					ks(S, todo[i][0], todo[i][1])
 					i++
 				}
-				if (i < todo.length) setTimeout(step, 15)
+				if (i < todo.length) setTimeout(step, 20)
 			}
-			step()
+			if (todo.length) setTimeout(step, 0)
 		},
 		session(song, dry = master, wet = verbIn) {
 			if (Object.keys(S.ks).length > 160) S.ks = {}

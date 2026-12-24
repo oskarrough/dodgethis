@@ -75,68 +75,100 @@ function shape(form) {
 // Cut away the inward bottom bevel, then turn the actual wall contour out
 // into the paving. Each grounded jamb gets its own loop, including the reveal.
 function pressIntoFloor(g, bevel) {
-	const { position, normal } = g.attributes
+	const pos = g.attributes.position.array
+	const nrm = g.attributes.normal.array
 	const cut = bevel + 0.003
-	const positions = [],
-		normals = [],
-		edges = []
+	const positions = []
+	const normals = []
+	const edges = []
 	const directions = new Map()
-	const emit = ({ p, n }) => {
-		positions.push(p.x, p.y, p.z)
-		normals.push(n.x, n.y, n.z)
+	const above = []
+	const emit = (px, py, pz, nx, ny, nz) => {
+		positions.push(px, py, pz)
+		normals.push(nx, ny, nz)
 	}
-	const vertex = (i) => ({
-		p: new THREE.Vector3().fromBufferAttribute(position, i),
-		n: new THREE.Vector3().fromBufferAttribute(normal, i),
-	})
-	for (let i = 0; i < position.count; i += 3) {
-		const face = [vertex(i), vertex(i + 1), vertex(i + 2)]
-		const above = []
-		let left, right
+	for (let i = 0, len = pos.length; i < len; i += 9) {
+		const y0 = pos[i + 1],
+			y1 = pos[i + 4],
+			y2 = pos[i + 7]
+		// Fast path: triangles wholly above the cut copy straight through.
+		if (y0 >= cut && y1 >= cut && y2 >= cut) {
+			positions.push(pos[i], y0, pos[i + 2], pos[i + 3], y1, pos[i + 5], pos[i + 6], y2, pos[i + 8])
+			normals.push(
+				nrm[i],
+				nrm[i + 1],
+				nrm[i + 2],
+				nrm[i + 3],
+				nrm[i + 4],
+				nrm[i + 5],
+				nrm[i + 6],
+				nrm[i + 7],
+				nrm[i + 8],
+			)
+			continue
+		}
+		if (y0 < cut && y1 < cut && y2 < cut) continue
+		above.length = 0
+		let left = null,
+			right = null
 		for (let j = 0; j < 3; j++) {
-			const a = face[j],
-				b = face[(j + 1) % 3]
-			const keep = a.p.y >= cut
-			if (keep) above.push(a)
-			const nextAbove = b.p.y >= cut
-			if (keep === nextAbove) continue
-			const t = (cut - a.p.y) / (b.p.y - a.p.y)
-			const p = a.p.clone().lerp(b.p, t)
-			const n = a.n.clone().lerp(b.n, t).normalize()
+			const ai = i + j * 3
+			const bi = i + ((j + 1) % 3) * 3
+			const ay = pos[ai + 1],
+				by = pos[bi + 1]
+			const keep = ay >= cut
+			if (keep) above.push([pos[ai], ay, pos[ai + 2], nrm[ai], nrm[ai + 1], nrm[ai + 2]])
+			if (keep === by >= cut) continue
+			const t = (cut - ay) / (by - ay)
+			const px = pos[ai] + (pos[bi] - pos[ai]) * t
+			const pz = pos[ai + 2] + (pos[bi + 2] - pos[ai + 2]) * t
+			let nx = nrm[ai] + (nrm[bi] - nrm[ai]) * t
+			let ny = nrm[ai + 1] + (nrm[bi + 1] - nrm[ai + 1]) * t
+			let nz = nrm[ai + 2] + (nrm[bi + 2] - nrm[ai + 2]) * t
+			const nl = Math.hypot(nx, ny, nz) || 1
+			nx /= nl
+			ny /= nl
+			nz /= nl
 			// Adjacent facets must move their common corner in the same direction.
-			const key = `${Math.round(p.x * 1e5)},${Math.round(p.z * 1e5)}`
-			const out = directions.get(key) ?? new THREE.Vector3()
-			directions.set(key, out.add(n))
-			const point = { p, n, out }
+			const key = `${Math.round(px * 1e5)},${Math.round(pz * 1e5)}`
+			let out = directions.get(key)
+			if (!out) {
+				out = [0, 0, 0]
+				directions.set(key, out)
+			}
+			out[0] += nx
+			out[1] += ny
+			out[2] += nz
+			const point = [px, cut, pz, nx, ny, nz, out]
 			above.push(point)
 			if (keep) left = point
 			else right = point
 		}
+		const a0 = above[0]
 		for (let j = 2; j < above.length; j++) {
-			emit(above[0])
-			emit(above[j - 1])
-			emit(above[j])
+			const a1 = above[j - 1],
+				a2 = above[j]
+			emit(a0[0], a0[1], a0[2], a0[3], a0[4], a0[5])
+			emit(a1[0], a1[1], a1[2], a1[3], a1[4], a1[5])
+			emit(a2[0], a2[1], a2[2], a2[3], a2[4], a2[5])
 		}
 		if (left) edges.push([left, right])
 	}
 	// Quadratic sweep: tangent to the wall at the start, then into the
 	// floor by 3 mm so there's no coplanar edge. At most 6 cm wider.
 	const spread = Math.min(0.06, bevel * 0.5)
-	const turn = ({ p, n, out }, t) => {
+	const turn = (pt, t) => {
+		const out = pt[6]
 		const y = cut * (1 - t) ** 2 - 0.003 * t
-		const width = Math.max(1e-6, Math.hypot(out.x, out.z))
-		// Continue the lean of a flared foot before adding the small outward curve.
-		const lean = THREE.MathUtils.clamp(((cut - y) * out.y) / width, -0.035, 0.035)
-		const reach = lean + spread * t * t
-		const normal = n.clone().multiplyScalar(cut * (1 - t))
-		normal.y += spread * t
-		return {
-			p: p
-				.clone()
-				.addScaledVector(out, reach / width)
-				.setY(y),
-			n: normal.normalize(),
-		}
+		const width = Math.max(1e-6, Math.hypot(out[0], out[2]))
+		const lean = THREE.MathUtils.clamp(((cut - y) * out[1]) / width, -0.035, 0.035)
+		const reach = (lean + spread * t * t) / width
+		const s = cut * (1 - t)
+		let nx = pt[3] * s,
+			ny = pt[4] * s + spread * t,
+			nz = pt[5] * s
+		const nl = Math.hypot(nx, ny, nz) || 1
+		return [pt[0] + out[0] * reach, y, pt[2] + out[2] * reach, nx / nl, ny / nl, nz / nl]
 	}
 	for (const [left, right] of edges) {
 		let a = left,
@@ -144,7 +176,12 @@ function pressIntoFloor(g, bevel) {
 		for (const t of [0.4, 0.68, 0.86, 1]) {
 			const c = turn(left, t),
 				d = turn(right, t)
-			for (const v of [a, c, d, a, d, b]) emit(v)
+			emit(a[0], a[1], a[2], a[3], a[4], a[5])
+			emit(c[0], c[1], c[2], c[3], c[4], c[5])
+			emit(d[0], d[1], d[2], d[3], d[4], d[5])
+			emit(a[0], a[1], a[2], a[3], a[4], a[5])
+			emit(d[0], d[1], d[2], d[3], d[4], d[5])
+			emit(b[0], b[1], b[2], b[3], b[4], b[5])
 			a = c
 			b = d
 		}

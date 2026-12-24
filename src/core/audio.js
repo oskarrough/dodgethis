@@ -260,7 +260,7 @@ let preloaded = false
 function preload() {
 	if (preloaded) return
 	preloaded = true
-	for (const url of [
+	const urls = [
 		menuOpenUrl,
 		menuCloseUrl,
 		clickUrl,
@@ -276,8 +276,16 @@ function preload() {
 			.flatMap((swap) => swap.shuffle ?? [swap])
 			.filter((swap) => swap.kept)
 			.map((swap) => keptUrl(swap.kept)),
-	])
-		load(url).catch((error) => console.warn('audio: preload failed:', error))
+	]
+	// Stagger background fetches so the first key or click never stalls on dozens of decodes at once.
+	let index = 0
+	function step() {
+		const end = Math.min(index + 4, urls.length)
+		for (; index < end; index++)
+			load(urls[index]).catch((error) => console.warn('audio: preload failed:', error))
+		if (index < urls.length) setTimeout(step, 40)
+	}
+	setTimeout(step, 0)
 }
 
 // gain is relative (× tune.output.volume); rate sets base playback speed/pitch; rateJitter detunes by ±frac so repeats don't sound mechanical.

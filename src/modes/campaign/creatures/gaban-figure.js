@@ -361,6 +361,84 @@ function sat(age) {
 	}
 }
 
+let sharedParts = null
+function gabanParts() {
+	if (sharedParts) return sharedParts
+	const first = -FACET / 2
+	const coat = [
+		[1.82, 0.5, 0.2, 0.95, 9],
+		[1.42, 0.55, 0.26, 1.05, 11],
+		[0.92, 0.6, 0.24, 1.0, 12],
+	]
+	const hideParts = [
+		new THREE.LatheGeometry(outline, SIDES, first),
+		...sides.map((side) =>
+			new THREE.SphereGeometry(0.17, 9, 7).scale(1, 1.05, 0.6).translate(side * 0.58, 2.16, -0.02),
+		),
+		...pairs.flatMap((pair) =>
+			sides.map((side) =>
+				new THREE.IcosahedronGeometry(THICK * 1.35, 1).translate(
+					pair.shoulder[0] * side,
+					pair.shoulder[1],
+					pair.shoulder[2],
+				),
+			),
+		),
+	]
+	const bareParts = [
+		patch((u) => {
+			const round = sqrt(max(0, 1 - u ** 4))
+			return [0.78 * u, 0.84 - 0.5 * round, 0.84 + 0.52 * round]
+		}, 0.07),
+		patch((u) => {
+			const round = sqrt(max(0, 1 - abs(u) ** 4))
+			return [0.62 * u, 1.72 - 0.1 * round, 1.76 + 0.13 * round]
+		}, 0.13),
+	]
+	const innerEars = merged(
+		sides.map((side) =>
+			new THREE.SphereGeometry(0.1, 8, 6).scale(1, 1.05, 0.5).translate(side * 0.58, 2.16, 0.05),
+		),
+	)
+	const handGeo = (side) =>
+		merged([
+			new THREE.SphereGeometry(0.25, 11, 9).scale(1, 1.1, 0.62).translate(0, 0.2, 0),
+			new THREE.SphereGeometry(0.1, 8, 6)
+				.scale(1, 1.6, 0.9)
+				.rotateZ(0.6 * side)
+				.translate(-0.23 * side, 0.16, 0.07),
+		])
+	sharedParts = {
+		bodyHide: merged(hideParts),
+		coatHair: merged(coat.map((t) => tier(...t))),
+		coatShaded: merged(
+			coat.map(([y, drop, out, from, n]) => tier(y - 0.03, drop * 1.25, out, from, n, 0.45)),
+		),
+		bodyBare: merged(bareParts),
+		innerEars,
+		nose: new THREE.SphereGeometry(0.085, 8, 6).scale(1.35, 0.8, 0.7).translate(0, 1.86, 0.71),
+		fringe: merged(
+			[-0.85, -0.5, -0.16, 0.18, 0.52, 0.86].map((a, i) =>
+				new THREE.ConeGeometry(0.15, 0.26 + 0.06 * (i % 2), 4, 1)
+					.toNonIndexed()
+					.scale(1, 1, 0.45)
+					.rotateX(PI - 0.55)
+					.rotateZ(0.2 - 0.08 * i)
+					.translate(0, 2.27, 0.47)
+					.rotateY(a),
+			),
+		),
+		legCyl: new THREE.CylinderGeometry(0.36, 0.34, 0.34, 10),
+		foot: new THREE.SphereGeometry(0.3, 10, 7).scale(1, 0.55, 1.4).translate(0, -0.06, 0.3),
+		limb: limb(THICK),
+		tufts: tufts(THICK),
+		elbow: new THREE.IcosahedronGeometry(THICK * 1.05, 1),
+		hands: [handGeo(1), handGeo(-1)],
+		band: new THREE.CylinderGeometry(0.265, 0.265, 0.15, 12).translate(0, -0.08, 0),
+	}
+	return sharedParts
+}
+
 export function gabanFigure() {
 	const root = new THREE.Group()
 	const body = new THREE.Group()
@@ -375,67 +453,28 @@ export function gabanFigure() {
 		parent.add(mesh)
 		return mesh
 	}
+	const addShared = (geometry, mat, parent = body) => {
+		const mesh = new THREE.Mesh(geometry, mat)
+		parent.add(mesh)
+		return mesh
+	}
 	const hide = material('gabanHide')
 	const deep = material('gabanDeep')
 	const bare = material('gabanBelly')
 	const paw = material('gabanPaw')
 	const ink = material('ink', true)
+	const parts = gabanParts()
 
 	const first = -FACET / 2
-	add(new THREE.LatheGeometry(outline, SIDES, first), hide)
-	// Each tier of the coat has a longer one in shadow under it, which shows between its points.
-	const coat = [
-		[1.82, 0.5, 0.2, 0.95, 9],
-		[1.42, 0.55, 0.26, 1.05, 11],
-		[0.92, 0.6, 0.24, 1.0, 12],
-	]
+	addShared(parts.bodyHide, hide)
 	const hair = own(makeStyleMaterial('gabanHide', { side: THREE.DoubleSide }))
 	const shaded = own(makeStyleMaterial('gabanDeep', { side: THREE.DoubleSide }))
-	add(merged(coat.map((t) => tier(...t))), hair)
-	add(
-		merged(coat.map(([y, drop, out, from, n]) => tier(y - 0.03, drop * 1.25, out, from, n, 0.45))),
-		shaded,
-	)
-
-	// The bare belly you are after: the largest pale thing on him.
-	add(
-		patch((u) => {
-			const round = sqrt(max(0, 1 - u ** 4))
-			return [0.78 * u, 0.84 - 0.5 * round, 0.84 + 0.52 * round]
-		}, 0.07),
-		bare,
-	)
-	// A blunt bear's muzzle, and a nose.
-	add(
-		patch((u) => {
-			const round = sqrt(max(0, 1 - abs(u) ** 4))
-			return [0.62 * u, 1.72 - 0.1 * round, 1.76 + 0.13 * round]
-		}, 0.13),
-		bare,
-	)
-	const nose = add(new THREE.SphereGeometry(0.085, 8, 6).scale(1.35, 0.8, 0.7), ink)
-	nose.position.set(0, 1.86, 0.71)
-	// Ears, low on the sides of his head.
-	for (const side of sides) {
-		const ear = add(new THREE.SphereGeometry(0.17, 9, 7).scale(1, 1.05, 0.6), hide)
-		ear.position.set(side * 0.58, 2.16, -0.02)
-		add(new THREE.SphereGeometry(0.1, 8, 6).scale(1, 1.05, 0.5), paw, ear).position.z = 0.07
-	}
-	// A ragged fringe that stops short of his eyes.
-	const fringe = add(
-		merged(
-			[-0.85, -0.5, -0.16, 0.18, 0.52, 0.86].map((a, i) =>
-				new THREE.ConeGeometry(0.15, 0.26 + 0.06 * (i % 2), 4, 1)
-					.toNonIndexed()
-					.scale(1, 1, 0.45)
-					.rotateX(PI - 0.55)
-					.rotateZ(0.2 - 0.08 * i)
-					.translate(0, 2.27, 0.47)
-					.rotateY(a),
-			),
-		),
-		deep,
-	)
+	addShared(parts.coatHair, hair)
+	addShared(parts.coatShaded, shaded)
+	addShared(parts.bodyBare, bare)
+	addShared(parts.nose, ink)
+	addShared(parts.innerEars, paw)
+	const fringe = addShared(parts.fringe, deep)
 	const look = jarFace(body, {
 		body: outline,
 		first,
@@ -453,37 +492,23 @@ export function gabanFigure() {
 		const leg = new THREE.Group()
 		leg.position.set(side * 0.46, 0.2, 0.12)
 		root.add(leg)
-		add(new THREE.CylinderGeometry(0.36, 0.34, 0.34, 10).translate(0, 0, 0), hide, leg)
-		add(new THREE.SphereGeometry(0.3, 10, 7).scale(1, 0.55, 1.4), paw, leg).position.set(
-			0,
-			-0.06,
-			0.3,
-		)
+		addShared(parts.legCyl, hide, leg)
+		addShared(parts.foot, paw, leg)
 		return leg
 	})
 
 	const arms = pairs.flatMap((pair, p) =>
-		sides.map((side) => {
-			const shoulder = add(new THREE.IcosahedronGeometry(THICK * 1.35, 1), hide)
-			shoulder.position.set(pair.shoulder[0] * side, pair.shoulder[1], pair.shoulder[2])
-			const upper = add(limb(THICK), hide)
-			add(tufts(THICK), deep, upper)
-			const elbow = add(new THREE.IcosahedronGeometry(THICK * 1.05, 1), hide)
-			const fore = add(limb(THICK), hide)
-			add(tufts(THICK), deep, fore)
+		sides.map((side, si) => {
+			const upper = addShared(parts.limb, hide)
+			addShared(parts.tufts, deep, upper)
+			const elbow = addShared(parts.elbow, hide)
+			const fore = addShared(parts.limb, hide)
+			addShared(parts.tufts, deep, fore)
 			// A mitten: one soft lump and a thumb.
 			const hand = new THREE.Group()
 			body.add(hand)
-			add(new THREE.SphereGeometry(0.25, 11, 9).scale(1, 1.1, 0.62), paw, hand).position.y = 0.2
-			const thumb = add(new THREE.SphereGeometry(0.1, 8, 6).scale(1, 1.6, 0.9), paw, hand)
-			thumb.position.set(-0.23 * side, 0.16, 0.07)
-			thumb.rotation.z = 0.6 * side
-			if (p === 2)
-				add(
-					new THREE.CylinderGeometry(0.265, 0.265, 0.15, 12),
-					material('gabanBand'),
-					hand,
-				).position.y = -0.08
+			addShared(parts.hands[si], paw, hand)
+			if (p === 2) addShared(parts.band, material('gabanBand'), hand)
 			return { pair, side, upper, elbow, fore, hand }
 		}),
 	)
