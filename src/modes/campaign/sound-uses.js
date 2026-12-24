@@ -663,6 +663,50 @@ export const sounds = {
 	'barquero.land': sound('The ferryman', 'He lands on the planks', (a, point, gain, how) =>
 		a.playSample(WOOD, { ...how, gain: 0.7 * gain, rate: 0.9 }),
 	),
+	'stickOwl.step': sound('Stick owl', 'His feet patter on the paving', (a, point, gain, how) =>
+		a.playSample(TICK, { ...how, gain: 0.35 * gain, rate: 1.7 * (how?.rate ?? 1) }),
+	),
+	'stickOwl.bonk': sound(
+		'Stick owl',
+		'His stick strikes both doorposts at once',
+		(a, point, gain, how) => {
+			a.playSample(WOOD, { ...how, gain: 0.9 * gain, rate: 1.35 })
+			a.playSample(WOOD_LIGHT, { ...how, delay: 0.05, gain: 0.6 * gain, rate: 0.8 })
+		},
+	),
+	'stickOwl.sit': sound('Stick owl', 'He lands on his bottom', (a, point, gain, how) =>
+		a.playSample(WOOD_LIGHT, { ...how, gain: 0.5 * gain, rate: 0.65 }),
+	),
+	'stickOwl.ask': sound(
+		'Stick owl',
+		'He shows you the stick, and does not understand it',
+		(a, point, gain, how) => a.playSample(OWL, { ...how, gain: 0.4 * gain, rate: 1.15 }),
+	),
+	'stickOwl.snap': sound('Stick owl', 'Your ball breaks his stick', (a, point, gain, how) => {
+		a.playSample(WOOD_LIGHT, { ...how, gain: gain, rate: 1.9 })
+		a.noise({ ...how, from: 3200, to: 900, dur: 0.07, gain: 0.4 * gain, q: 0.7 })
+	}),
+	'stickOwl.root': sound(
+		'Stick owl',
+		'The other half sticks in the ground',
+		(a, point, gain, how) => a.playSample(WOOD, { ...how, gain: 0.7 * gain, rate: 0.75 }),
+	),
+	'stickOwl.glad': sound(
+		'Stick owl',
+		'He sees that he can get in, or that you helped him',
+		(a, point, gain, how) =>
+			a.playSample(OWL, { ...how, gain: 0.6 * gain, rate: 1.7 * (how?.rate ?? 1) }),
+	),
+	'stickOwl.flower': sound('Stick owl', 'A flower opens on the stick', (a, point, gain, how) =>
+		a.blip({
+			...how,
+			type: 'triangle',
+			freq: 660 * (how?.rate ?? 1),
+			slideTo: 990 * (how?.rate ?? 1),
+			dur: 0.16,
+			gain: 0.12 * gain,
+		}),
+	),
 	'guacharo.click': sound(
 		'Guácharo',
 		'It clicks its way through the dark, in twos and threes',

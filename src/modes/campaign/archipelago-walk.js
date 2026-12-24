@@ -53,6 +53,8 @@ import { still, throwOf, yourBall } from './creatures/your-throw.js'
 import { restingHeron } from './creatures/resting-heron.js'
 import { restingPuffers } from './creatures/resting-puffer.js'
 import { pufferSeesaw } from './creatures/puffer-seesaw.js'
+import { stickOwl } from './creatures/stick-owl.js'
+import { burrowSolids } from './courts/stick-burrows.js'
 import { chairSpots } from './courts/chair-terrace.js'
 import { LODGE_GATE, lodgeSpots } from './courts/doorkeeper-lodge.js'
 import { statueRoom } from './courts/statue-room.js'
@@ -526,6 +528,16 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	)
 	architecture.stonework.push(keeper.solid)
 	const seesaw = pufferSeesaw(walk, run.signal)
+	architecture.stonework.push(...burrowSolids)
+	// ?owl has the stick owl about at once, at the nearest of his houses.
+	const owl = stickOwl(walk, run.signal, memory?.stickOwl, {
+		now: params.has('owl'),
+		clear: lineClear,
+		keep: (stickOwl, helped) => {
+			if (helped) found('stick-owl')
+			memory?.remember({ stickOwl })
+		},
+	})
 	const copycat = copycatOn(walk, run.signal, () => repertoire(starts, cleared))
 	const { crackedKiln } = archipelago
 	const pot = crackedKiln && softPot(walk, crackedKiln.pot, run.signal, memory?.softClay)
@@ -962,6 +974,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			kiln: kilnOpen,
 			softClay: pot?.memory(),
 			outfit: washing.order,
+			stickOwl: owl.memory(),
 			reunited,
 			lanterns: ferry.lanterns,
 			doorkeeper: keeper.solved(),
@@ -983,6 +996,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		chair.reset()
 		keeper.reset()
 		copycat.reset()
+		owl.reset()
 		puffers.reset()
 		for (const { heron } of starts) heron?.reset()
 		fetching.reset()
@@ -1781,6 +1795,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			washing.watch(sim.balls)
 			keeper.ball(sim)
 			seesaw.ball(sim)
+			owl.ball(sim, sub)
 			ferry.skim(sim, sub)
 			dial.hold(sim, Math.hypot(input.move.x, input.move.z) > 0.01 || input.jump || input.dash)
 			if (p.grounded) stairOffset = THREE.MathUtils.clamp(stairOffset + foot - p.y, -0.4, 0.4)
@@ -2088,6 +2103,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		)
 		keeper(active && !flying && !closeEditor ? dt : 0, sim, active ? camera : null)
 		seesaw.draw(walking ? dt : 0, sim.player)
+		owl(walking ? dt : 0, sim, !!challenging || ferry.sailing || swoop.active)
 		eachChair((c) =>
 			c(
 				active && !flying && !closeEditor ? dt : 0,
@@ -2325,6 +2341,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				espira: espira.state,
 				fall: () => swoop.flight,
 				flyer,
+				owl,
 			},
 		})
 	}
