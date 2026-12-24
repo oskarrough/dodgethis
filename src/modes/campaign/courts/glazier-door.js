@@ -160,7 +160,12 @@ export function glazierDoor(scene, signal, memory, light) {
 					// The wall behind you opens here: walk back through it to leave.
 					boxes: [
 						...boxes.filter((b) => b !== behind),
-						...[-1, 1].map((s) => ({ ...behind, x: back.x + s * (half + jamb), halfX: jamb })),
+						...[-1, 1].map((s) => ({
+							...behind,
+							finish: 'oxide',
+							x: back.x + s * (half + jamb),
+							halfX: jamb,
+						})),
 					],
 					leftIsland: (p) => p.z > back.z - 0.3 && Math.abs(p.x - back.x) < half + 0.1,
 				},

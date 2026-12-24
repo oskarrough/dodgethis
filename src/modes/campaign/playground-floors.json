@@ -1,6 +1,8 @@
 {
 	"title": "The glazier's yard",
 	"seed": 1312,
+	"armed": true,
+	"oneBall": true,
 	"spawn": { "x": 37, "z": 11.5 },
 	"footing": [
 		{
@@ -36,7 +38,7 @@
 			"z": -20.5,
 			"fireAt": 1,
 			"loft": [1.6, 1.3],
-			"wakes": -1.5
+			"wakes": 1
 		}
 	],
 	"boxes": [

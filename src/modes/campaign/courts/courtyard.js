@@ -5,7 +5,11 @@ import { clayGeometry, pigment } from './architecture-view.js'
 import { clayColors, glaze } from './light.js'
 import { lowerCourts } from './lower-courts.js'
 import { upperCourts } from './upper-courts.js'
+import { glazierYard, yardPaving } from './glazier-yard.js'
+import floors from '../playground-floors.json'
 import levels from '../levels.json'
+
+const paving = { 5: '#eddcc8', glazier: yardPaving }
 
 export const hasCourtyard = (level) => level >= 3 && level <= 8
 
@@ -18,14 +22,11 @@ const sameSize = (a, b) => a.halfX === b.halfX && a.halfZ === b.halfZ && a.heigh
 const near = (a, b) => Math.abs(a - b) < 1e-6
 
 // Register the authored finishes once for both the plan and the 3D view.
-const courts = levels.map(({ boxes }, i) => {
-	const level = i + 1
-	if (!hasCourtyard(level)) return
+function registerCourt(boxes, build) {
 	const walls = new Map()
 	const order = []
 	const elevations = []
-	const build = level <= 5 ? lowerCourts : upperCourts
-	build(level, boxes, {
+	build(boxes, {
 		wall(box, clay, options) {
 			for (const key of keysOf(box)) walls.set(key, { clay, options })
 			order.push(box)
@@ -35,10 +36,21 @@ const courts = levels.map(({ boxes }, i) => {
 		},
 	})
 	return { walls, order, elevations }
-})
+}
+const courts = new Map(
+	levels.flatMap(({ boxes }, i) => {
+		const level = i + 1
+		const build = level <= 5 ? lowerCourts : upperCourts
+		return hasCourtyard(level)
+			? [[level, registerCourt(boxes, (walls, kit) => build(level, walls, kit))]]
+			: []
+	}),
+)
+// A trial has no number, so the glazier's yard goes by its name.
+courts.set('glazier', registerCourt(floors.boxes, glazierYard))
 
 const registered = (level, box) => {
-	const walls = courts[level - 1]?.walls
+	const walls = courts.get(level)?.walls
 	return walls && keysOf(box).reduce((found, key) => found ?? walls.get(key), undefined)
 }
 
@@ -143,7 +155,7 @@ export function addCourtyard(layout, keep, level, boxes, light) {
 	backdrop() // The editable encounter remains the sole owner of collision.
 	const parts = []
 
-	const { order, elevations } = courts[level - 1]
+	const { order, elevations } = courts.get(level)
 	// The first wall to claim an id or footprint keeps it; a copy is just a wall.
 	const standing = new Map()
 	for (const box of boxes) {
@@ -178,7 +190,7 @@ export function addCourtyard(layout, keep, level, boxes, light) {
 	const size = bounds.getSize(new THREE.Vector2())
 	const floor = new THREE.PlaneGeometry(size.x, size.y).toNonIndexed()
 	floor.rotateX(-Math.PI / 2).translate(centre.x, 0.018, centre.y)
-	parts.push(pigment(floor, level === 5 ? '#eddcc8' : '#f1cc9e', -2))
+	parts.push(pigment(floor, paving[level] ?? '#f1cc9e', -2))
 
 	const geometry = keep(clayGeometry(forms, parts))
 	const sun = new THREE.Vector3(...light).divideScalar(light[1])
