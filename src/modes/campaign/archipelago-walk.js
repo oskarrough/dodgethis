@@ -1,3 +1,4 @@
+import { backOnWestBridge } from './courts/west-bridge.js'
 import { count, setPlace } from '../../core/telemetry.js'
 import * as THREE from 'three'
 import { fontFamily, watchFont } from '../../core/fonts.js'
@@ -1970,8 +1971,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (ground) {
 			count('world.fall')
 			const over = { ...p }
-			const stair = leaptAtHeron(lastSafe, p) ? places.heronLeap.to : upTowerStair(lastSafe)
-			if (stair) Object.assign(ground, stair)
+			const back = leaptAtHeron(lastSafe, p)
+				? places.heronLeap.to
+				: (upTowerStair(lastSafe) ?? backOnWestBridge(lastSafe, p))
+			if (back) Object.assign(ground, back)
 			const look = { yaw, pitch }
 			cancelBeckon()
 			settle(ground)
