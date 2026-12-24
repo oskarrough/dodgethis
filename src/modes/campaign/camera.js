@@ -650,6 +650,10 @@ export function createCamera(canvas, signal, pickScene, floorY = 0) {
 		if (mode === 'orbit' || mode === 'fly')
 			state.hideBody =
 				Math.hypot(eye.x - px, eye.z - pz) < 0.47 && Math.abs(eye.y - py - 0.55) < 0.8
+		// With a wall at your back the lens after a loss is pressed up behind your own pointed hood,
+		// which then fills the view. So near, leave the body out.
+		else if (!lockedPov)
+			state.hideBody = Math.hypot(eye.x - px, eye.z - pz) < 1.1 && Math.abs(eye.y - py - 0.55) < 1.7
 		return state
 	}
 
