@@ -5,6 +5,7 @@ import { easeOver } from '../creatures/motion.js'
 import { createWheel } from '../wheel.js'
 import { addWheel } from '../wheel-view.js'
 import { addTerrace, makeSegment } from './arch-route.js'
+import { potClay } from './wheel-clay.js'
 import { crown, lodger, paintedClay, tall, throwPot } from './wheel-pot.js'
 
 // The Wheel's home: a terrace west of the last turn before the potter's workshop. A pot as tall as
@@ -36,8 +37,10 @@ const heed = { near: 6.5, far: 12 } // metres: still by the first, at full speed
 
 export function buildWheelTerrace(collision) {
 	// The stone never turns. By the time you can touch the pot, its doorway has come round to match.
+	// It is only for you: a ball meets the round clay as it is drawn (wheel-clay.js).
 	for (const { x, z, r, bottom, height } of createWheel(pot).solids)
 		collision.geometry.stonework.push({
+			ballsPass: true,
 			x,
 			z,
 			r,
@@ -60,7 +63,7 @@ export function buildWheelTerrace(collision) {
 	)
 }
 
-export function wheelDoor(scene, signal, memory) {
+export function wheelDoor(scene, signal, memory, pots) {
 	let won = memory?.wheel ?? false
 	let angle = 0
 	const owned = []
@@ -79,7 +82,9 @@ export function wheelDoor(scene, signal, memory) {
 		addWheel(raw, keep, { ...thrown, coat: paintedClay('terracotta', 'cream', 'ink', 'ammo') }),
 		addWheel(fired, keep, { ...thrown, coat: paintedClay('seaTeal', 'cream', 'ink', 'seaTeal') }),
 	]
-	const jar = keep(lodger(root, pot))
+	const jar = keep(lodger(root, { ...pot, y }))
+	const clay = potClay({ ...thrown, y }, jar.body)
+	pots.push(clay)
 	// A lamp in the middle of it shines out of the doorway and the windows as they go by.
 	const lamp = new THREE.Mesh(
 		keep(new THREE.SphereGeometry(0.2, 20, 14)),
@@ -97,8 +102,10 @@ export function wheelDoor(scene, signal, memory) {
 	)
 	return {
 		id: 'wheel',
-		tell() {},
-		draw(dt, player) {
+		tell(fact) {
+			if (fact.kind === 'pot' && fact.pot === jar.body.id) jar.struck()
+		},
+		draw(dt, player, sim) {
 			const away = Math.hypot(player.x - pot.x, player.y - y, player.z - pot.z)
 			const pace = easeOver(away - heed.near, 0, heed.far - heed.near)
 			const left = (2 * Math.PI - angle) % (2 * Math.PI) // to the doorway's place
@@ -106,10 +113,12 @@ export function wheelDoor(scene, signal, memory) {
 			angle += pace > 0 ? spin * pace * dt : Math.min(left, (0.6 + 4 * left) * dt)
 			angle %= 2 * Math.PI
 			for (const turn of turns) turn(angle)
+			clay.angle = angle
+			clay.fired = won
 			raw.visible = !won
 			fired.visible = won
 			// The lamp floats over her head and goes up with her. Once you have won it hangs there alone.
-			const up = jar.draw(dt, player, !won)
+			const up = jar.draw(dt, player, !won, sim)
 			lamp.position.y = (won ? 1.1 : crown + 0.4 + up) + 0.05 * Math.sin(angle * 2)
 		},
 		cross(p) {

@@ -2,7 +2,11 @@ import * as THREE from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeStyleMaterial, styleId } from '../../../core/stylepass.js'
 import { jarFigure } from '../creatures/jar-figure.js'
-import { easeOver } from '../creatures/motion.js'
+import { politely } from '../creatures/gaban.js'
+import { GULP, SPIT, jarVoice } from '../creatures/jar-voice.js'
+import { bump, easeOver } from '../creatures/motion.js'
+import { yourBall } from '../creatures/your-throw.js'
+import T from '../tune.js'
 
 // What you see of the Wheel's home from the path: the pot's outline and paint, and who is in it.
 export const tall = 3.6
@@ -23,7 +27,7 @@ const outline = new THREE.CatmullRomCurve3(
 	].map((p) => new THREE.Vector3(...p)),
 ).getPoints(90)
 
-function wallAt(h) {
+export function wallAt(h) {
 	const i = Math.max(
 		1,
 		outline.findIndex((p) => p.x >= h),
@@ -78,32 +82,107 @@ export const paintedClay = (...roles) =>
 		print: { glsl, uniforms: { uRoles: { value: new THREE.Vector4(...roles.map(styleId)) } } },
 	})
 
-// One of the jars waits in the pot, and every so often she jumps to see who is on the path.
+// One of the jars waits in the pot, and every so often she jumps to see who is on the path. Hit her in the
+// air and she spins round with her eyes wide. Drop a ball in on her and she keeps it for a moment, then
+// jumps and lobs it back to you. It stays your ball throughout, so a call brings it home from her too.
 const leap = { every: 4.6, crouch: 0.35, air: 1.8, rise: 4.1 }
 const size = 0.55
+const dazed = 1.3 // seconds
+const keeps = 0.6 // seconds she has your ball before she crouches to jump
+const calm = { lift: 0, droop: 0 }
+const rested = { lean: 0, toward: 0, spin: 0, hands: [calm, calm] }
 export const crown = 2 * size // the top of her head, standing
 
-export function lodger(parent, { x, z }) {
+export function lodger(parent, { x, y: ground, z }) {
 	const figure = jarFigure('tinaja')
 	figure.fracture.visible = false
 	figure.root.position.set(x, 0, z)
 	parent.add(figure.root)
 	let clock = 0
+	let since = Infinity // since a ball struck her in the air
+	let had = Infinity // since she took one
+	let ball = null // the one she has
+	let hit = false
+	let acting = false
+	const body = { id: 'wheel-lodger', fired: true, home: true, up: 0, size }
+
+	// Loose inside the pot, wherever it came in.
+	const inside = (b) =>
+		b.bounced && Math.hypot(b.x - x, b.z - z) < 1.25 && b.y > ground && b.y < ground + 1.6
+
+	function take(b, player) {
+		ball = b
+		had = 0
+		clock = leap.every - keeps
+		jarVoice(GULP, { x, z }, player, 0.9, 0.8)
+	}
+	function lob({ player, t }) {
+		const from = politely({ x, y: ground + body.up, z, scale: size }, player)
+		Object.assign(ball, from, {
+			gravity: T.ballGravity,
+			releasedAt: t,
+			toss: true,
+			bounced: false,
+			rest: 0,
+		})
+		ball = null
+		jarVoice(SPIT, { x, z }, player, 0.9, 0.8)
+	}
+	function mind(sim, standing, falling) {
+		const yours = yourBall(sim.balls)
+		if (ball !== yours) ball = null // called home, or gone
+		if (ball) {
+			if (falling) return lob(sim)
+			// Out of sight inside her.
+			const y = ground + body.up + 0.8 * size
+			Object.assign(ball, { x, y, z, vx: 0, vy: 0, vz: 0, rest: 0 })
+		} else if (hit && !standing) {
+			since = 0
+			jarVoice(SPIT, { x, z }, sim.player, 0.7, 1.5)
+		} else if (yours && standing && (hit || inside(yours))) take(yours, sim.player)
+	}
+
 	return {
+		body,
+		struck() {
+			hit = true
+		},
 		// How high she is off the wheel.
-		draw(dt, player, home) {
-			figure.root.visible = home
+		draw(dt, player, home, sim) {
+			figure.root.visible = body.home = home
 			if (!home) return 0
 			clock = (clock + dt) % leap.every
+			since += dt
+			had += dt
 			const up = (clock - leap.crouch) / leap.air
 			const y = up > 0 && up < 1 ? 4 * leap.rise * up * (1 - up) : 0
+			body.up = y
+			if (dt) {
+				mind(sim, y < 0.2, up > 0.5 && up < 1)
+				hit = false
+			}
+			body.full = ball !== null
 			const down = clock - leap.crouch - leap.air
 			const squash =
 				0.22 * easeOver(clock, 0, leap.crouch) * (1 - easeOver(up, 0, 0.08)) +
-				(down > 0 ? 0.2 * (1 - easeOver(down, 0, 0.4)) : 0)
+				(down > 0 ? 0.2 * (1 - easeOver(down, 0, 0.4)) : 0) +
+				0.2 * bump(had / 0.35)
 			figure.root.position.y = y
 			figure.root.rotation.y = Math.atan2(player.x - x, player.z - z)
 			figure.root.scale.set(size * (1 + squash / 2), size * (1 - squash), size * (1 + squash / 2))
+			const shock = 1 - easeOver(since, 0.8, dazed - 0.8)
+			if (shock > 0) {
+				const hand = { lift: 0.16 * shock, droop: -0.4 * shock }
+				figure.act({
+					...rested,
+					spin: 4 * Math.PI * easeOver(since, 0, 0.9),
+					hands: [hand, hand],
+					open: 1 + 1.6 * shock,
+					pupil: shock,
+					brow: 0.12 * shock,
+				})
+			} else if (acting) figure.act(rested)
+			acting = shock > 0
 			return y
 		},
 		dispose: figure.dispose,

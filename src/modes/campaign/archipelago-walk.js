@@ -1845,7 +1845,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		view.setTime(elapsed, dt, walking ? sim.player : null)
 		if (active) slowSun.step(dt)
 		nightfall.step(active ? dt : 0)
-		for (const room of rooms) room.draw(active ? dt : 0, sim.player)
+		for (const room of rooms) room.draw(active ? dt : 0, sim.player, sim)
 		if (walking && !challenging && !swoop.active && !ferry.sailing && !riding()) {
 			for (const room of rooms) {
 				const door = room.cross(sim.player)
@@ -2666,7 +2666,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const rooms = [
 		nido,
 		glazierDoor(walk, run.signal, memory),
-		wheelDoor(walk, run.signal, memory),
+		wheelDoor(walk, run.signal, memory, architecture.pots),
 		bellGable(walk, run.signal, memory, (at) =>
 			sounds.play({ kind: 'chime', ...at }, sim.player, at),
 		),

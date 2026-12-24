@@ -741,8 +741,11 @@ export function createSimulation(
 		})
 		for (const pot of encounter.pots ?? []) {
 			const { belly, neck } = pot
-			const touch = roundHit(a, b, radius, [belly, belly.r], [neck, neck.r, true])
-			if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, pot }
+			// A pot with openings in it knows its own shape.
+			const touch = pot.touch
+				? pot.touch(a, b, radius)
+				: roundHit(a, b, radius, [belly, belly.r], [neck, neck.r, true])
+			if (touch && touch.time < (hit?.time ?? Infinity)) hit = { pot, ...touch }
 		}
 		return hit
 	}
