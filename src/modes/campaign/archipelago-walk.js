@@ -2602,15 +2602,21 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		// A posted creature gives up its own flagstone, so the way there must be yours to walk,
 		// through a World doorway if need be.
 		if (post) {
+			// A door may move while you stand still. Only the creature's route on its
+			// own paving can be reused, and the time you need to turn affects that route.
+			if (!canWalk(p, start)) return false
 			const seen = s.postCheck
-			const count = architecture.stonework.length
-			if (seen && seen.x === p.x && seen.y === p.y && seen.z === p.z && seen.count === count) {
-				if (!seen.ok) return false
-			} else {
-				const ok = canWalk(p, start) && takePost(s).ok
-				s.postCheck = { x: p.x, y: p.y, z: p.z, count, ok }
-				if (!ok) return false
+			if (
+				!seen ||
+				seen.x !== p.x ||
+				seen.z !== p.z ||
+				seen.yaw !== yaw ||
+				seen.ax !== at.x ||
+				seen.az !== at.z
+			) {
+				s.postCheck = { x: p.x, z: p.z, yaw, ax: at.x, az: at.z, ok: takePost(s).ok }
 			}
+			if (!s.postCheck.ok) return false
 		} else if (!openingSpot(s)) return false
 		return lineClear({ x: p.x, y: p.y + T.eye, z: p.z }, { x: at.x, y: ground + scale, z: at.z })
 	}

@@ -1053,12 +1053,9 @@ export function buildArchipelago() {
 			print: localPrint(local.geometry.forms, 512),
 		})
 	}
-	islands.push(
-		...buildArchRoute(collision),
-		...buildEspiraTower(collision),
-		buildWorkshop(collision),
-		buildWheelTerrace(collision),
-	)
+	islands.push(...buildArchRoute(collision), ...buildEspiraTower(collision))
+	const workshop = buildWorkshop(collision)
+	islands.push(workshop, buildWheelTerrace(collision))
 	const regions = buildRegions(collision, retreat)
 	islands.push(...regions.islands)
 	devices.push(...regions.devices)
@@ -1137,7 +1134,7 @@ export function buildArchipelago() {
 		},
 	]
 
-	collision.freezeStatic()
+	collision.freezeStatic([crackedKiln?.pot.solid, ...Object.values(workshop.chairSolids)])
 
 	return {
 		spawn: { x: 0, y: -3.6, z: 110, yaw: 0, pitch: 0.08 },

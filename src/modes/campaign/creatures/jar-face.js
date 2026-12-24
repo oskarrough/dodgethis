@@ -76,17 +76,17 @@ export function jarFace(
 	}) {
 		if (
 			last &&
-			Math.abs(last[0] - bow) < 1e-5 &&
-			Math.abs(last[1] - brow) < 1e-5 &&
-			Math.abs(last[2] - bend) < 1e-5 &&
-			Math.abs(last[3] - cock) < 1e-5 &&
-			Math.abs(last[4] - open) < 1e-5 &&
-			Math.abs(last[5] - lid) < 1e-5 &&
-			Math.abs(last[6] - cheek) < 1e-5 &&
-			Math.abs(last[7] - wink) < 1e-5 &&
-			Math.abs(last[8] - pupil) < 1e-5 &&
-			Math.abs(last[9] - x) < 1e-5 &&
-			Math.abs(last[10] - y) < 1e-5
+			last[0] === bow &&
+			last[1] === brow &&
+			last[2] === bend &&
+			last[3] === cock &&
+			last[4] === open &&
+			last[5] === lid &&
+			last[6] === cheek &&
+			last[7] === wink &&
+			last[8] === pupil &&
+			last[9] === x &&
+			last[10] === y
 		)
 			return
 		last = [bow, brow, bend, cock, open, lid, cheek, wink, pupil, x, y]
