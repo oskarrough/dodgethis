@@ -54,14 +54,16 @@ export function statueRoomDevices({ x, y, z }) {
 export function statuePortal({ x, y, z }) {
 	return {
 		name: 'statue-door',
-		earned: {
-			flag: 'porchPortal',
-			x: porchPlate.x + x,
-			y,
-			z: porchPlate.z + z,
-			halfX: plateHalf,
-			halfZ: plateHalf,
-		},
+		earned: [
+			{
+				flag: 'porchPortal',
+				x: porchPlate.x + x,
+				y,
+				z: porchPlate.z + z,
+				halfX: plateHalf,
+				halfZ: plateHalf,
+			},
+		],
 		a: { at: { x: portal.x + x, y, z: portal.z + z }, yaw: 0, label: 'Forecourt' },
 		b: { at: { x: 4, y: 0, z: 43 }, yaw: Math.PI, label: 'Bell Stair' }, // kerb face at 43.72
 	}

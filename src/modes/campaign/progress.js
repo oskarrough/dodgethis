@@ -42,7 +42,7 @@ export function worldMemory(onFailure) {
 	const { x, y, z, yaw, pitch } = world?.at ?? {}
 	const valid = [x, y, z, yaw, pitch].every(Number.isFinite) && Math.abs(pitch) <= Math.PI / 2
 	const cleared = new Set(Array.isArray(world?.cleared) ? world.cleared : [])
-	// Saves from before portals were earned have used them freely, so they keep both.
+	// A walk begun before a portal had to be earned keeps it open.
 	const played = valid || cleared.size > 0
 	const earned = (flag) => (typeof flag === 'boolean' ? flag : played)
 	return {
@@ -74,9 +74,11 @@ export function worldMemory(onFailure) {
 		nido: world?.nido === true,
 		// The king has lost his crown to you, and carries you about.
 		king: world?.king === true,
-		// The two portals that sleep until you have walked there.
+		// Each end of the bay crossing remembers its own visit.
 		roofPortal: earned(world?.roofPortal),
 		porchPortal: earned(world?.porchPortal),
+		orchardPortal: earned(world?.orchardPortal),
+		bastionPortal: earned(world?.bastionPortal),
 		outfit: world?.outfit, // the washing line checks it against the tunics there are
 		softClay: world?.softClay, // the pot checks these points against its own profile
 	}

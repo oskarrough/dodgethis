@@ -111,7 +111,7 @@ function portalLabel(text) {
 	return label
 }
 
-function createArchipelagoPortals(app, scene, view, pairs, palette, earned) {
+function createArchipelagoPortals(app, scene, view, pairs, palette, earned, signal) {
 	const mouths = []
 	const eye = new THREE.Vector3()
 	const farForward = new THREE.Vector3()
@@ -132,7 +132,7 @@ function createArchipelagoPortals(app, scene, view, pairs, palette, earned) {
 		}
 	}
 
-	function addMouth(near, far, powered, awake) {
+	function addMouth(near, far, powered, awake, inlay) {
 		const centre = new THREE.Vector3(near.at.x, near.at.y + PORTAL_RADIUS, near.at.z)
 		const normal = new THREE.Vector3(Math.sin(near.yaw), 0, Math.cos(near.yaw))
 		const exitCentre = new THREE.Vector3(far.at.x, far.at.y + PORTAL_RADIUS, far.at.z)
@@ -158,6 +158,7 @@ function createArchipelagoPortals(app, scene, view, pairs, palette, earned) {
 			portal,
 			powered,
 			awake,
+			inlay,
 			label,
 			centre,
 			normal,
@@ -170,9 +171,10 @@ function createArchipelagoPortals(app, scene, view, pairs, palette, earned) {
 	}
 
 	for (const pair of pairs) {
-		const awake = pair.earned && (() => earned[pair.earned.flag])
-		addMouth(pair.a, pair.b, null, awake)
-		addMouth(pair.b, pair.a, null, awake)
+		const awake = pair.earned && (() => pair.earned.every(({ flag }) => earned[flag]))
+		const inlay = pair.name === 'bay-crossing' && bayCrossing(scene, pair, signal)
+		addMouth(pair.a, pair.b, null, awake, inlay)
+		addMouth(pair.b, pair.a, null, awake, inlay)
 	}
 	const fixed = mouths.length
 
@@ -289,6 +291,10 @@ function createArchipelagoPortals(app, scene, view, pairs, palette, earned) {
 					faceExit(m, approaching)
 				}
 				m.portal.update(dt, camera, { far: dist < 70 })
+				if (m.inlay) {
+					m.inlay.visible = m.portal.openness > 0
+					m.inlay.opacity = m.portal.openness
+				}
 				if (m.label) {
 					m.label.visible = m.portal.openness > 0
 					m.label.material.opacity =
@@ -411,10 +417,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let glassLatched = memory?.glass ?? false // the East Glass bell stands rung
 	let kilnOpen = memory?.kiln ?? false // Potter's Yard's bricked doorway is down
 	let waterOpen = memory?.water ?? false // the lever by the Water stair stands pulled
-	// The two portals you earn by walking there. A preview starts with both asleep and forgets them after.
+	// A preview starts with the travel portals asleep and forgets the walk after.
 	const earned = {
 		roofPortal: memory?.roofPortal ?? false,
 		porchPortal: memory?.porchPortal ?? false,
+		orchardPortal: memory?.orchardPortal ?? false,
+		bastionPortal: memory?.bastionPortal ?? false,
 	}
 	const toLevels = () => location.assign('/studio/levels/')
 	const back = () => (fromStudio ? toLevels() : app.modes.start('home'))
@@ -536,8 +544,16 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const regionMusic = createRegionMusic((scene) => app.audio.setMusicScene(scene))
 	let regionClock = 0
 
-	const portals = createArchipelagoPortals(app, walk, view, archipelago.portals, palette, earned)
-	bayCrossing(walk, archipelago.portals, run.signal)
+	const portals = createArchipelagoPortals(
+		app,
+		walk,
+		view,
+		archipelago.portals,
+		palette,
+		earned,
+		run.signal,
+	)
+	const portalSpots = archipelago.portals.flatMap((pair) => pair.earned ?? [])
 	run.signal.addEventListener(
 		'abort',
 		() => {
@@ -702,13 +718,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				found: () => kilnOpen,
 			},
 			cage && { at: raised(cage, 0.6), found: () => reunited },
-			...archipelago.portals
-				.filter((pair) => pair.earned)
-				.map(({ earned: spot }) => ({
-					at: raised(spot, 1),
-					found: () => earned[spot.flag],
-					after: spot.flag === 'porchPortal' ? () => bellOpened : null,
-				})),
+			...portalSpots.map((spot) => ({
+				at: raised(spot, 1),
+				found: () => earned[spot.flag],
+				after: spot.flag === 'porchPortal' ? () => bellOpened : null,
+			})),
 		].filter(Boolean),
 	)
 	// The walk forgets its facts every frame. Keep the last few knocks on stone and catches, long enough
@@ -1736,9 +1750,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				if (p.z < aqueductOffset.z + 12 && kilnOpen && pot?.fire(aqueductOffset)) saveProgress()
 			}
 		}
-		for (const pair of archipelago.portals)
-			if (!riding() && pair.earned && !earned[pair.earned.flag] && earns(pair, p)) {
-				earned[pair.earned.flag] = true
+		for (const spot of portalSpots)
+			if (!riding() && !falling && !earned[spot.flag] && earns(spot, p)) {
+				earned[spot.flag] = true
 				saveProgress()
 			}
 		const ground = !riding() && swoop.falls(p, input.move, yaw, lastSafe)

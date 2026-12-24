@@ -580,7 +580,7 @@ export function nearestIsland(archipelago, at) {
 }
 
 // Whether the player is standing where a sleeping portal is earned.
-export const earns = ({ earned }, p) =>
+export const earns = (earned, p) =>
 	p.grounded &&
 	Math.abs(p.y - earned.y) < 0.1 &&
 	Math.abs(p.x - earned.x) <= earned.halfX &&
@@ -1055,24 +1055,31 @@ export function buildArchipelago() {
 	// 1) Heltborg's summit roof arch ↔ L2 Aqueduct north overlook (closes the grand loop)
 	// 2) L7 Orchard east garden ↔ L9 High Bastion north gallery (cross-bay elevation leap)
 	// 3) The statue room's porch, behind its door ↔ the forecourt at Heltborg's foot
-	// One with `earned` sleeps until you first stand in its box, then stays open for good. The roof's box
+	// A pair sleeps until you have stood in each of its `earned` boxes, then stays open. The roof's box
 	// starts where you turn off the stair's landing, with the arch ahead of you.
+	const orchard = { x: -15.5, y: -1.8, z: 57 }
+	const bastion = { x: 56, y: 5.4, z: 40.5 }
 	const portals = [
 		{
 			name: 'summit-loop',
-			earned: { flag: 'roofPortal', x: -7.875, y: 21.6, z: 2.5, halfX: 3.625, halfZ: 3 },
+			earned: [{ flag: 'roofPortal', x: -7.875, y: 21.6, z: 2.5, halfX: 3.625, halfZ: 3 }],
 			a: { at: { x: -7.625, y: 21.6, z: -0.6 }, yaw: 0, label: 'Aqueduct' },
 			b: { at: { x: -6.8, y: 0.9, z: 71.4 }, yaw: 0, label: 'Heltborg Roof' },
 		},
 		{
 			name: 'bay-crossing',
+			// Close enough to see the tear open, but short of either through road.
+			earned: [
+				{ flag: 'orchardPortal', ...orchard, halfX: 3.4, halfZ: 3.2 },
+				{ flag: 'bastionPortal', ...bastion, halfX: 3.4, halfZ: 3.2 },
+			],
 			a: {
-				at: { x: -15.5, y: -1.8, z: 57 },
+				at: orchard,
 				yaw: -Math.PI / 2,
 				label: 'High Bastion',
 			},
 			// Face the bend so the path through the glass leads along the return inlay, clear of the Orchard pillar.
-			b: { at: { x: 56, y: 5.4, z: 40.5 }, yaw: -Math.PI / 6, label: 'Orchard' },
+			b: { at: bastion, yaw: -Math.PI / 6, label: 'Orchard' },
 		},
 		statuePortal(islands.find((i) => i.level === 2).offset),
 		...regions.portals,

@@ -3,8 +3,7 @@ import { FORWARD_LAYER } from '../../../core/stylepass.js'
 
 // The same two ribbons of glaze run through both mouths of the bay crossing. Walk out
 // on the blue, follow the bend back on the pink. Leave the traveller's view in their hands.
-export function bayCrossing(walk, portals, signal) {
-	const { a, b } = portals.find((pair) => pair.name === 'bay-crossing')
+export function bayCrossing(walk, { a, b }, signal) {
 	const tile = document.createElement('canvas')
 	tile.width = 256
 	tile.height = 512
@@ -42,6 +41,7 @@ export function bayCrossing(walk, portals, signal) {
 	const map = new THREE.CanvasTexture(tile)
 	map.colorSpace = THREE.SRGBColorSpace
 	const material = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false })
+	material.visible = false
 	const geometry = new THREE.PlaneGeometry(2, 4)
 	geometry.rotateX(-Math.PI / 2).translate(0, 0.022, 2) // just above the paving at 0.018
 	for (const { at, yaw } of [a, b]) {
@@ -56,4 +56,5 @@ export function bayCrossing(walk, portals, signal) {
 		material.dispose()
 		map.dispose()
 	})
+	return material
 }
