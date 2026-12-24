@@ -19,8 +19,9 @@ export const AQUEDUCT_CHANNEL = {
 	speed: 2.35, // m/s northward (-Z), matching the visual current
 }
 
-// North kerb weir notch matching the channel width, passed to aqueduct(..., { northGaps }).
-export const channelOutletGap = [AQUEDUCT_CHANNEL.cx, AQUEDUCT_CHANNEL.width / 2 + 0.02]
+// The slot in the north kerb where the channel runs out, passed to aqueduct(..., { northGaps }).
+// Wide enough for a drifting ball, too narrow for a traveller who follows the water.
+export const channelOutletGap = [AQUEDUCT_CHANNEL.cx, 0.25]
 
 export const AQUEDUCT_TOWER = {
 	cx: -1.66,

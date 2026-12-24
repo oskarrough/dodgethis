@@ -34,10 +34,16 @@ export function buildTowerStair({ block, vault }) {
 	// closing the view down to the glass or the way north to Heltborg.
 	block('biscuit', -6.34, -7, 0.22, 1.92, 5 * step, 5 * step + 0.48, 0.045)
 	block('biscuit', -5.45, -14.26, 2.06, 0.24, 14 * step, 14 * step + 0.48, 0.045)
+	block('biscuit', -6.38, -13.33, 0.22, 1.62, 14 * step, 14 * step + 0.48, 0.045)
 	for (let i = 0; i < 4; i++) {
 		block('sand', -4.15 + i / 2, -13.45, 0.5, 1.9, upper, (i + 15) * step, 0.035)
+		// The cheek climbs with them, so walking at the Heron on the causeway leads you up the steps.
+		const top = (i + 15) * step
+		block('biscuit', -4.15 + i / 2, -14.26, 0.5, 0.24, top, top + 0.48, 0.045)
 	}
 	block('sand', -1.45, -13.45, 1.9, 1.9, upper, 18 * step, 0.065)
+	// As far as the flight to the lit room.
+	block('biscuit', -2.05, -14.26, 0.7, 0.24, 18 * step, 18 * step + 0.48, 0.045)
 	block('biscuit', -0.64, -13.45, 0.24, 1.86, 18 * step, 18 * step + 0.48, 0.045)
 
 	// The last two steps face home. A thinner, lower arch just inside the white one
