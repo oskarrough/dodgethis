@@ -1244,8 +1244,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}))
 		// With no way round you it stands aside, a body's width off its flagstone, and follows you in.
 		for (const side of [away, -away])
-			for (const wide of [0.15, 0.5])
-				for (const far of [0.5, 1, 1.5]) {
+			for (const wide of [0.15, 0.5, 1])
+				for (const far of [0.5, 1, 1.5, 2]) {
 					const off = side * (girth + T.radius + wide)
 					const along = Math.min(0.6 * trip, girth + T.radius + far)
 					plans.push({
@@ -1257,7 +1257,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					})
 				}
 		for (const plan of plans) {
-			if (plan.aside && widest >= meet) break
+			if (plan.aside && !q.aside && widest >= meet) break
 			const path = { ...q, ...plan, rise: 0 }
 			let gap = Infinity
 			let clear = true
@@ -1296,9 +1296,18 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const p = sim.player
 		walked += Math.hypot(g.x - p.x, g.z - p.z)
 		Object.assign(p, { x: g.x, z: g.z, vx: 0, vz: 0 })
-		if (Math.hypot(f.x - g.x, f.z - g.z) > 0.6)
-			q.eye += angle(Math.atan2(g.x - f.x, g.z - f.z) - q.eye) * (1 - Math.exp(-7 * dt))
-		yaw = q.eye + angle(q.toYaw - q.eye) * smoother((k - 0.45) / 0.55)
+		// The eye follows it only from a little way off: close by, it would fill the view.
+		const bearing = Math.atan2(g.x - f.x, g.z - f.z)
+		const far = THREE.MathUtils.smoothstep(Math.hypot(f.x - g.x, f.z - g.z), 1.8, 3)
+		if (q.swing === undefined) q.eye += angle(bearing - q.eye) * (1 - Math.exp(-7 * far * dt))
+		const turning = q.aside ? 0.74 : 0.45
+		if (q.aside && k > turning && q.swing === undefined) {
+			// Having let you in it is behind you. Turn to the level the other way about.
+			q.swing = angle(q.toYaw - q.eye)
+			if (Math.abs(q.swing) > 2 && Math.sign(angle(bearing - q.eye)) === Math.sign(q.swing))
+				q.swing -= Math.sign(q.swing) * 2 * Math.PI
+		}
+		yaw = q.eye + (q.swing ?? angle(q.toYaw - q.eye)) * smoother((k - turning) / (1 - turning))
 		pitch = q.pitch + (q.toPitch - q.pitch) * smoother(k)
 		if (f.u >= 1 && !q.arrived) {
 			q.arrived = true
