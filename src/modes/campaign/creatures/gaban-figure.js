@@ -299,19 +299,21 @@ const acts = {
 			ball: [0, 1.74, 1.46],
 		}
 	},
-	// Not here: he shakes himself from side to side, eyes half shut, and pats his folded arms twice.
+	// Not here: eyes wide and on you, he wags one great hand from side to side, and slaps his folded arms
+	// with another. The rest stay where they are, over his belly.
 	no(age) {
-		const shake = sin(age * 11) * bump(age / 0.95)
-		const pat = age > 0.35 ? abs(sin((age - 0.35) * 7.4)) : 0
-		const [left, right] = folded[0]
-		const [x, y, z] = left.wrist
+		const wag = sin(age * 9)
+		const slap = abs(sin(age * 9))
+		const [, right] = folded[0]
+		const [x, y, z] = right.wrist
+		const raised = arm([1.3 + 0.3 * wag, 2.3, 0.95], [1, -0.7, 0], [0.45 * wag, 1, 0], [0, 0, 1])
 		return {
 			...calm,
-			twist: 0.34 * shake,
-			nod: 0.1,
-			open: 1.05,
-			lid: 0.5,
-			arms: withPair(folded, 0, [{ ...left, wrist: [x, y + 0.1 * pat, z + 0.3 * pat] }, right], 1),
+			twist: -0.16 * wag,
+			squash: 0.03 * slap,
+			open: 2.1,
+			pupil: 0.8,
+			arms: withPair(folded, 0, [raised, { ...right, wrist: [x, y, z + 0.28 * slap] }], 1),
 		}
 	},
 	hurt(age) {

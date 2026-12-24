@@ -377,6 +377,10 @@ export function createSimulation(
 	const gaban = createGabanRules({
 		player,
 		emit: fact,
+		returning: (jar) =>
+			balls.some(
+				(b) => b.toss && b.owner === 'you' && b.from === jar.index && !b.bounced && !b.gone,
+			),
 		toss(jar, t) {
 			const ball = {
 				id: nextId++,
