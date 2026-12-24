@@ -463,20 +463,41 @@ export function createLevelView(
 				const holder = new THREE.Group().add(figure.root)
 				holder.position.set(x, 0, z)
 				bench.add(holder)
-				return { figure, holder, fish, x, z, turn: i + zone.bench.opens }
+				return { figure, holder, fish, x, z, turn: i + zone.bench.opens, up: 1 }
 			}),
 		)
 	}
 	function drawBench(slice) {
-		for (const { figure, holder, fish, x, z, turn } of seats) {
+		for (const seat of seats) {
+			const { figure, holder, fish, x, z, turn } = seat
 			const came = fish ? slice.jars.length : (slice.snappers?.length ?? 0)
 			holder.visible = came <= turn
 			if (!holder.visible) continue
 			if (fish) {
-				// Only his prickles over the lip, like any Puffer at rest behind it.
-				const pose = pufferPose(0)
-				figure.draw(slice.t, 0, pose, false, 0)
-				holder.position.y = peek({ x, z }, slice.t)
+				// His eyes over the lip, on you or on whatever ball is in the air. When one comes
+				// near he ducks behind the stone until it has gone, so none is seen to pass through him.
+				const [px, , pz] = slice.p
+				let ball = null
+				let near = Infinity
+				for (const [, bx, by, bz] of slice.balls) {
+					const d = Math.hypot(bx - x, bz - z)
+					if (Math.hypot(bx - px, bz - pz) > 1.2 && d < near) {
+						near = d
+						ball = { x: bx, y: by, z: bz }
+					}
+				}
+				seat.up += ((near < 6.5 ? 0 : 1) - seat.up) * 0.3
+				const facing = Math.atan2(px - x, pz - z)
+				holder.rotation.y = facing
+				const aside = ball ? Math.atan2(ball.x - x, ball.z - z) - facing : 0
+				const face = {
+					big: 0.7,
+					wide: 0.25,
+					lookX: Math.max(-1, Math.min(1, -1.6 * Math.atan2(Math.sin(aside), Math.cos(aside)))),
+					lookY: ball ? Math.max(-1, Math.min(1, (ball.y - 1.6) / 3)) : 0,
+				}
+				figure.draw(slice.t, 0, pufferPose(0), false, 0, face)
+				holder.position.y = seat.up * (peek({ x, z }, slice.t) + 0.62)
 			} else {
 				// Asleep on his haunches, mouth shut.
 				const doze = 0.42 + 0.04 * Math.sin(1.3 * slice.t + x)
