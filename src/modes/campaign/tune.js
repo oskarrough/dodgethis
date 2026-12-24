@@ -148,11 +148,13 @@ export default {
 			// Level 9: Tinaja in front of you, her first ball a gift; then the Snapper who dozed behind
 			// her; then the Puffer who watched from the other corner. Nobody comes from an alley.
 			9: {
-				firstFight: { mercy: 1 }, // one loss, and from then on every ball drops into your empty hand
+				// One loss, and from then on every ball drops into your empty hand. Stand still for
+				// `patience` real seconds and she throws all the same.
+				firstFight: { mercy: 1, patience: 0.8 },
 				// Once you have had a ball it is yours: spent, it comes home; until it has, nobody
 				// arrives or attacks; and the Snapper bites only from in front of you.
 				ballHome: true,
-				first: { fireAt: 1, opening: { flight: 1.4, gentle: true, soft: true } },
+				first: { fireAt: 0.6, opening: { flight: 1.25, gentle: true, soft: true } },
 				arrivals: [
 					{
 						x: 26.25,

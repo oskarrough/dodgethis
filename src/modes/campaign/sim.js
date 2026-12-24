@@ -271,6 +271,7 @@ export function createSimulation(
 		? {
 				losses: encounter.firstFight.losses ?? 0,
 				...(encounter.firstFight.mercy && { mercy: encounter.firstFight.mercy }),
+				...(encounter.firstFight.patience && { patience: encounter.firstFight.patience }),
 			}
 		: null
 	let reachedAt = -Infinity
@@ -511,7 +512,8 @@ export function createSimulation(
 	// In your first fight Tinaja loses patience once you have stood empty-handed for long enough: the
 	// world wakes until she has thrown, and brings her ball to you. Move, and time is your own again.
 	function impatience(still) {
-		if (!firstFight || player.held !== null || still < T.firstFight.patience) return 0
+		if (!firstFight || player.held !== null) return 0
+		if (still < (firstFight.patience ?? T.firstFight.patience)) return 0
 		const ball = balls.find((b) => b.owner === 'jar' && !b.gone && !b.bounced)
 		if (!ball) return 1
 		return arriving(ball, sim.hand(), sim.catchable, jars[ball.from].opening?.patient)
@@ -1387,6 +1389,14 @@ export function createSimulation(
 		if (ballHome && everHeld) {
 			if (jar.holds && (jar.released === undefined || sim.t - jar.released > jar.holds + 1.3))
 				jar.released = sim.t
+			// A ball thrown at him while he was swollen finds him swollen still.
+			else if (
+				jar.holds &&
+				sim.t - jar.released > jar.holds - 0.2 &&
+				sim.t - jar.released < jar.holds + 0.15 &&
+				balls.some((b) => b.owner === 'you' && !b.bounced && !b.gone)
+			)
+				jar.released = sim.t - jar.holds + 0.25
 			jar.next = sim.t + 0.1
 			return
 		}
