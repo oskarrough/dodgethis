@@ -10,7 +10,7 @@ import {
 	teeth,
 	toothRadius,
 } from './creatures/snapper.js'
-import { createCoat, createGabanRules, hurried, politely } from './creatures/gaban.js'
+import { createCoat, createGabanRules, createLesson, hurried, politely } from './creatures/gaban.js'
 import { K, carried, createKing, createKingRules } from './creatures/king.js'
 import { createKingHome } from './creatures/king-home.js'
 import { createNido } from './nido.js'
@@ -418,6 +418,9 @@ export function createSimulation(
 	const nido =
 		encounter.nido && !range ? createNido(sim, devices, fact, () => endRound('won')) : null
 	if (nido) sim.flyer = keep('flyer', nido.state)
+	const lesson = createLesson(player)
+	// The least the world slows to while you stand still.
+	sim.pace = () => (sim.over ? 0 : lesson(jars, balls, sim.hand()))
 	sim.hurried = () =>
 		!sim.over && (nido?.hurried() || loan?.hurried() || hurried(jars, balls, sim.t, player))
 	// One level lends you nothing but her aim (borrowed.js).

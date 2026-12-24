@@ -170,6 +170,9 @@ const asking = [
 	twice(arm([0.96, 1.0, 1.46], [0.5, -1, 0], [-0.12, 0.25, 1], [-0.25, 1, -0.2])),
 	twice(arm([0.92, 0.58, 1.3], [0.5, -1, 0], [-0.12, 0.2, 1], [-0.25, 1, -0.2])),
 ]
+// Catch! Two hands wide open beside his head, and then shut on a ball that isn't there.
+const wide = twice(arm([1.5, 2.15, 0.8], [1, -0.7, 0], [0.35, 1, 0], [0, 0, 1]))
+const shut = twice(arm([0.3, 1.3, 1.65], [1, -0.6, 0], [-0.2, 0.9, 0.3], [-1, 0, 0]))
 const clutch = [
 	twice(arm([0.36, 1.12, 1.3], [1, 0, 0.3], [-1, -0.3, 0], [0, 0, -1])),
 	twice(arm([0.36, 0.82, 1.34], [1, -0.3, 0.3], [-1, 0, 0], [0, 0, -1])),
@@ -236,10 +239,24 @@ const acts = {
 			ball: age > 0.18 ? [0, lerp(1.7, 2.74, up), lerp(-0.7, 0.24 - 0.12 * strain, up)] : null,
 		}
 	},
-	open(age) {
+	open(age, { lesson }) {
 		const down = easeOver(age, 0.16, 0.3)
 		const puff = sin(age * 9) * down
 		const back = easeOver(age, G.open - 0.3, 0.3)
+		if (lesson) {
+			// This one is for you: he shows you how to catch it, and nods at each clap.
+			const show = easeOver(age, 0.08, 0.16) * (1 - back)
+			const clap = ease(1.6 * sin((age - 0.3) * 9) - 0.3)
+			const mime = withPair(spent, 0, blendArms([wide], [shut], clap)[0], show)
+			return {
+				...calm,
+				lean: 0.2 - 0.1 * down - 0.1 * back,
+				nod: 0.3 * clap * show,
+				open: 2,
+				pupil: 0.9,
+				arms: blendArms(blendArms(swung, mime, down), folded, 0.35 * back),
+			}
+		}
 		return {
 			...calm,
 			lean: (0.2 - 0.12 * down) * (1 - back),
@@ -580,10 +597,10 @@ export function gabanFigure() {
 	// Out for a walk: `stride` in radians, a step for every half turn, and `much` from 0 to 1.
 	const stroll = { stride: 0, much: 0 }
 	function draw({ t, windup = 0, coat, cracked = false, blow, beaten = -1 }) {
-		const { mode = 'guard', was = 'guard', since = -9, slow = false } = coat ?? {}
+		const { mode = 'guard', was = 'guard', since = -9, slow = false, lesson = false } = coat ?? {}
 		const now = beaten >= 0 ? t - beaten : t
 		const age = max(0, now - since)
-		const told = { t: now, was, slow }
+		const told = { t: now, was, slow, lesson }
 		const takes = slow ? 0.8 : TAKES[mode]
 		let pose = blend(acts[was](9, told), acts[mode](age, told), ease(age / takes))
 		if (blow) {

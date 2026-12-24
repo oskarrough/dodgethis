@@ -976,7 +976,9 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				const look =
 					T.idle + (T.sweep - T.idle) * THREE.MathUtils.smoothstep(turnSpeed, 0, T.sweepSpeed)
 				let target =
-					moving || burst > 0 || (sim.king && swept(sim.king)) || sim.hurried?.() ? 1 : look
+					moving || burst > 0 || (sim.king && swept(sim.king)) || sim.hurried?.()
+						? 1
+						: Math.max(look, sim.pace?.() ?? 0)
 				// Only the press that launched this jump can slow its crest.
 				const p = body.player
 				const jumpHeld = app.input.keyHeld('Space') || !!touch.held('jump')

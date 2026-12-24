@@ -30,7 +30,7 @@
 				"x": -9.5,
 				"z": 4,
 				"fireAt": 2.6,
-				"opening": { "flight": 1.4, "loft": 0.15 }
+				"opening": { "flight": 1.4, "loft": 0.15, "lesson": true }
 			}
 		],
 		"boxes": [],

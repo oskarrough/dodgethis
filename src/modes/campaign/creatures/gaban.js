@@ -38,6 +38,7 @@ export const createCoat = () => ({
 	tries: 0,
 	hint: 0, // he means to show you, and has waited for you since then
 	slow: false,
+	lesson: false, // that was his first ball to someone who may never have caught one
 })
 
 const BARE = ['heave', 'open', 'startle', 'beg']
@@ -70,13 +71,33 @@ export const hurried = (jars, balls, t, player) =>
 			)
 		}))
 
+// How fast the world runs, at least, while you stand and watch the first ball of a `lesson` come: soon
+// here, and slower once it is in reach, with time to see the rings and click. Take a step while it flies
+// and time is your own again, so a catch you walk to is as slow as ever.
+const COMING = 0.6
+const IN_REACH = 0.3
+export function createLesson(player) {
+	let watched = null // the ball, and where you stood when it was thrown
+	return (jars, balls, hand) => {
+		const ball = balls.find((b) => b.owner === 'jar' && !b.gone && !b.bounced)
+		const jar = ball && jars[ball.from]
+		if (!jar?.coat?.lesson || player.held !== null) return 0
+		if (watched?.id !== ball.id) watched = { id: ball.id, x: player.x, y: player.y, z: player.z }
+		const { x, y, z } = watched
+		if (Math.hypot(player.x - x, player.y - y, player.z - z) > 0.05) watched.x = Infinity
+		if (watched.x === Infinity) return 0
+		const away = Math.hypot(ball.x - hand.x, ball.y - hand.y, ball.z - hand.z)
+		return away > T.reach ? COMING : IN_REACH
+	}
+}
+
 export function createGabanRules({ player, emit, toss, returning }) {
 	const go = (jar, mode, t, tell = mode) => {
 		const { coat } = jar
 		coat.was = coat.mode
 		coat.mode = mode
 		coat.since = t
-		coat.slow = false
+		coat.slow = coat.lesson = false
 		if (tell) emit('gaban', { act: tell, jar: jar.index, x: jar.x, y: jar.y, z: jar.z })
 	}
 	const wait = (jar, until) => (jar.next = Math.max(jar.next, until))
@@ -105,6 +126,7 @@ export function createGabanRules({ player, emit, toss, returning }) {
 					coat.shots = jar.shots
 					jar.next = t + G.every
 					go(jar, 'open', t, null)
+					coat.lesson = jar.shots === 1 && !!jar.opening?.lesson
 					break
 				case 'open':
 					if (age > G.open) go(jar, 'guard', t)
