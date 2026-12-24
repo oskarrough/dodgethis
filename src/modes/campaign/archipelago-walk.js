@@ -2318,6 +2318,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				: (shooter?.scale ?? walkers.snapper.r)
 			let figure, bow, heron, gait
 			let berth // metres from its middle you are kept, where its limbs reach beyond its girth
+			let slide // how far aslant you slide past it, where the usual (berth.js) holds you too long
 			let ahead = 0 // the share of the way to its post for which it looks where it is going
 			if (island.heltborg) {
 				heron = restingHeron(first, (first.y ?? 0) + island.offset.y, run.signal)
@@ -2353,6 +2354,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					figure = { ...him, root: new THREE.Group().add(him.root) }
 					ahead = 0.7
 					berth = 1.9
+					// He fills most of the yard stairs' head, and a slight slant must carry you past.
+					slide = [0.28, 0.5]
 					// `restingGabans` draws him, on the same frame.
 					gait = (stride, passing, u = 0) =>
 						Object.assign(him.stroll, {
@@ -2394,6 +2397,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				gait,
 				ahead,
 				berth,
+				slide,
 				ground: ((posted ? spawn.y : first.y) ?? 0) + island.offset.y,
 				rest,
 				heed: 0,

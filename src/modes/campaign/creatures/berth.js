@@ -17,6 +17,7 @@ const EASE = 2.4 // m/s at which you are let out
 const GAP = 0.01 // clear of `crowded`, so that a fight can open where you stop
 const SQUEEZE = 0.2 // metres from its girth to your eye, when stone presses you to it
 const STILL = 0.02 // metres a frame
+const AHEAD = 0.1 // metres you look round its side for stone
 // Walk nearly straight at one and it holds you before it. The more of your step goes past it,
 // the more you slide: this share of a step begins to, and this share slides whole.
 const SLIDE = [0.5, 0.85]
@@ -26,6 +27,7 @@ export function createBerths(starts, { floor, solids, navigation }) {
 		start,
 		full: Math.max(start.bodies[0].r + T.radius, start.berth ?? 0) + GAP,
 		least: start.bodies[0].r + SQUEEZE,
+		slide: start.slide ?? SLIDE,
 		at: null, // where it stands
 		moving: false,
 		squeezing: false, // you are nearer than its full berth, and got there by its side
@@ -56,7 +58,8 @@ export function createBerths(starts, { floor, solids, navigation }) {
 			// Against its side: keep only what carries you round it.
 			const sx = player.x - before.x
 			const sz = player.z - before.z
-			const past = Math.abs(sx * uz - sz * ux) / (Math.hypot(sx, sz) || 1)
+			const pace = Math.hypot(sx, sz) || 1
+			const past = Math.abs(sx * uz - sz * ux) / pace
 			const round = (share, r) => {
 				const nx = before.x - at.x + sx * share
 				const nz = before.z - at.z + sz * share
@@ -64,14 +67,15 @@ export function createBerths(starts, { floor, solids, navigation }) {
 				return { x: at.x + nx * n, z: at.z + nz * n }
 			}
 			// Stone beside it leaves you no way round but close by, so it doesn't hold you there.
-			slip = b.squeezing || !fits(round(1, full)) ? 1 : smoothstep(past, ...SLIDE)
+			const pinched = b.squeezing || !fits(round(AHEAD / pace, full))
+			slip = pinched ? 1 : smoothstep(past, ...b.slide)
 			let to = null
 			for (let r = Math.min(full, was + EASE * dt); !to && r >= least; r -= 0.02) {
 				const p = round(slip, r)
 				if (fits(p)) to = p
 			}
 			Object.assign(player, to ?? { x: before.x, z: before.z })
-			b.squeezing = Math.hypot(player.x - at.x, player.z - at.z) < full - 1e-3
+			b.squeezing = pinched
 		} else {
 			// Inside it already. Going deeper is half as quick, and never forbidden.
 			const out = Math.min(full - d, Math.max(0, was - d) / 2 + EASE * dt)
@@ -87,6 +91,8 @@ export function createBerths(starts, { floor, solids, navigation }) {
 				break
 			}
 		}
+		// Pressed between it and stone, you keep your pace or you would never come through.
+		if (b.squeezing) return
 		const inward = Math.min(0, player.vx * ux + player.vz * uz)
 		player.vx = (player.vx - ux * inward) * slip
 		player.vz = (player.vz - uz * inward) * slip
