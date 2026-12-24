@@ -445,7 +445,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const moonflowers = createMoonflowers(places.gnomon, dialStone.material.uniforms, slowSun)
 	walk.add(moonflowers.group)
 	const water = aqueductSounds(archipelago, run.signal)
-	const currents = createAqueductCurrent(archipelago, T.ballRadius)
+	const stream = createAqueductCurrent(archipelago, T.ballRadius)
+	const { draught } = archipelago.islands.find((island) => island.name === 'workshop')
+	const currents = {
+		step: (ball, dt, gravity) => stream?.step(ball, dt, gravity) || draught.step(ball, dt),
+	}
 	const aqueductOffset = archipelago.islands.find((island) => island.level === 2).offset
 	const toll = bellCall(aqueductOffset)
 	const bell = littleBell(walk, archipelago, run.signal)

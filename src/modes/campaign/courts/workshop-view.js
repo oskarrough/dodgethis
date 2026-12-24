@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { playSample } from '../../../core/audio.js'
 import { teaBowl } from '../creatures/tea-bowl.js'
 import { ledge, room, sill, toRoom } from './workshop.js'
 import { roomLight } from './workshop-light.js'
@@ -6,12 +7,15 @@ import { workbench } from './workshop-parts.js'
 import { buildKiln } from './workshop-kiln.js'
 import { birdShape, hangWoods, perches, plantClimber, plantTree } from './workshop-garden.js'
 import { lineRoom } from './workshop-shell.js'
+import { chimneySmoke } from './workshop-smoke.js'
 import { furnish } from './workshop-furniture.js'
 import { rollingChair } from './workshop-chair.js'
 import { buildBench, turningWheel } from './workshop-wheel.js'
 
+const drawUrl = '/sfx/kept/you.gust--upwards-003.ogg'
+
 // The potter's workshop, seen from inside. Its clay shell is drawn with the rest of the World.
-export function addWorkshop(parent, time, chairSolids) {
+export function addWorkshop(parent, time, { chairSolids, draught }) {
 	const root = new THREE.Group()
 	root.name = 'potter-workshop'
 	root.position.set(sill.x, sill.y, sill.z)
@@ -31,6 +35,9 @@ export function addWorkshop(parent, time, chairSolids) {
 	const wheel = turningWheel(root, light)
 	const chair = rollingChair(root, light, chairSolids)
 	const moving = [...wheel.pieces, ...chair.pieces]
+	const smoke = chimneySmoke(root)
+	let fed = draught.fed
+	let fire = 0 // seconds of glow left
 	const ear = { gain: 0, pan: 0 }
 
 	const good = teaBowl() // the pale one, kept where the light is
@@ -69,6 +76,17 @@ export function addWorkshop(parent, time, chairSolids) {
 			woods.cloth.visible = good.root.visible = inside.visible
 			for (const piece of moving) piece.visible = inside.visible
 			if (inside.visible) wheel.draw(dt)
+			if (draught.fed !== fed) {
+				fed = draught.fed
+				fire = 16
+				playSample(drawUrl, { gain: 0.45, rate: 0.6, rateJitter: 0.06, spatial: ear })
+			}
+			fire = Math.max(0, fire - dt)
+			// Up at once, then slowly down.
+			const { embers } = light.shared
+			const heat = Math.min(1, fire / 9) * (0.9 + 0.1 * Math.sin(t * 7.3) * Math.sin(t * 3.1))
+			embers.value += (heat - embers.value) * (1 - Math.exp(-6 * dt))
+			smoke.draw(dt, heat)
 			for (const [i, bird] of birds.entries()) {
 				const { at, turn } = perches[i]
 				// Mostly they sit. Now and then one looks round, or hops.
@@ -85,6 +103,7 @@ export function addWorkshop(parent, time, chairSolids) {
 			light.dispose()
 			for (const thing of good.owned) thing.dispose()
 			woods.dispose()
+			smoke.dispose()
 		},
 	}
 }

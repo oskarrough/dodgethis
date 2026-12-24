@@ -1,4 +1,6 @@
+import T from '../tune.js'
 import { makeSegment } from './arch-route.js'
+import { createDraught } from './workshop-draught.js'
 
 // The potter's workshop hangs off the east edge of the terrace before the Great Gate. Everything in
 // it is planned from the door sill: x runs to your right as you walk in, z is negative ahead of you
@@ -24,7 +26,10 @@ export const kiln = {
 	front: -1.9,
 	top: 2.85,
 	hearth: { x0: 1.35, x1: 2.4, front: -2.2, top: 0.2 },
+	mouth: { half: 0.38, low: 0.2, top: 0.7 }, // of the firebox, in the middle of the front
+	deep: 0.62,
 }
+const kilnMiddle = (kiln.x0 + kiln.x1) / 2
 export const logs = { x0: kiln.x1, x1: room.x1, front: -2.25, top: 0.6 }
 
 export const bench = { x0: -0.1, x1: room.x1, front: -4.75, top: 0.5 }
@@ -57,8 +62,12 @@ export const chair = {
 // Furniture you bump into. What you can stand on leaves room for your head, the rest reaches the
 // ceiling, and every gap narrower than you are is filled.
 export const furniture = [
-	// x0, x1, z0, z1, top
-	[kiln.x0, kiln.x1, kiln.front, room.south, room.ceiling],
+	// x0, x1, z0, z1, top, and where it starts if not at the floor
+	[kiln.x0, kiln.x1, kiln.front, room.south, room.ceiling, kiln.mouth.top],
+	[kiln.x0, kilnMiddle - kiln.mouth.half, kiln.front, room.south, kiln.mouth.top],
+	[kilnMiddle + kiln.mouth.half, kiln.x1, kiln.front, room.south, kiln.mouth.top],
+	[kiln.x0, kiln.x1, kiln.front, room.south, kiln.mouth.low],
+	[kiln.x0, kiln.x1, kiln.front + kiln.deep, room.south, kiln.mouth.top],
 	[kiln.hearth.x0, kiln.hearth.x1, kiln.hearth.front, kiln.front, kiln.hearth.top],
 	[logs.x0, logs.x1, logs.front, room.south, logs.top],
 	[bench.x0, bench.x1, room.north, bench.front, bench.top],
@@ -151,7 +160,7 @@ export function buildWorkshop(collision) {
 		const turf = garden.y - 0.03
 		draw('biscuit', -garden.half, garden.half, garden.north, back, -0.7, turf, 0.08)
 		solid(-garden.half, garden.half, garden.north, back, -0.7, garden.y)
-		for (const [a, b, c, d, top] of furniture) solid(a, b, c, d, 0, top)
+		for (const [a, b, c, d, top, low = 0] of furniture) solid(a, b, c, d, low, top)
 		const deep = -14
 		for (const [near, far] of [
 			[0, back],
@@ -172,5 +181,5 @@ export function buildWorkshop(collision) {
 			)
 		}
 	})
-	return Object.assign(segment, { chairSolids })
+	return Object.assign(segment, { chairSolids, draught: createDraught(T.ballRadius) })
 }

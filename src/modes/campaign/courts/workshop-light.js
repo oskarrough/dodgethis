@@ -35,6 +35,7 @@ export const KIND = {
 	leaves: 10,
 	ember: 11,
 	bulb: 12,
+	spyhole: 13,
 }
 
 // The shades hang from a looped cable. The first is over the wheel.
@@ -201,7 +202,7 @@ export function roomLight(time) {
 						if (N.z < -.5) {
 							// Smoke has been getting out over the arch for years.
 							float soot = smoothstep(.62, .1, length((p.xy - vec2(1.87, 2.5)) * vec2(.85, 1.9)) + .3 * soft(q * 7.));
-							soot = max(soot, smoothstep(.5, .15, length((p.xy - vec2(1.87, .53)) * vec2(.8, 3.4)) + .25 * soft(q * 9.)));
+							soot = max(soot, smoothstep(.5, .15, length((p.xy - vec2(1.87, .7)) * vec2(.8, 3.4)) + .25 * soft(q * 9.)));
 							clay = mix(clay, vec3(.035, .022, .035), .82 * soot);
 						}
 					} else if (is(6.)) clay = bricks(q, vec2(.27, .105), clay, .16);
@@ -261,7 +262,10 @@ export function roomLight(time) {
 						vec3 night = lamplit(clay * vec3(1.08, .78, .5) * (.10 + 1.05 * pool), pool);
 						col = mix(day, night, dark);
 						if (is(12.)) col = mix(day, vec3(1.25, 1.05, .7) * lamp, dark);
-						if (is(11.)) col = mix(col, vec3(1.5, .5, .1) * lamp, embers);
+						// Embers glow in patches that breathe; a spyhole is fire from edge to edge.
+						float live = smoothstep(.36, .5, soft(p.xz * 15. + 3.) * .7 + soft(p.xz * 41.) * .3 + .06 * sin(time * 5. + p.x * 9.));
+						if (is(11.)) col = mix(col, mix(vec3(.8, .13, .04), vec3(1.5, .62, .12), live) * lamp, embers);
+						if (is(13.)) col = mix(col, vec3(1.5, .66, .14) * lamp, embers);
 						col += clay * vec3(1.6, .42, .08) * embers * lamp * smoothstep(-.1, .5, dot(N, normalize(fire))) / (1. + 3. * dot(fire, fire));
 					}
 					float haze = smoothstep(24., 72., length(cameraPosition - wp)) * .43;

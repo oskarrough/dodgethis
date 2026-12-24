@@ -9,14 +9,12 @@ const iron = '#4a4150'
 // A wood-fired kiln, nearly as tall as the room. The coat lays its bricks; the arch, the irons and
 // the fire's mouth are cut for real.
 export function buildKiln({ put, box, rod }) {
-	const { x0, x1, front, top } = kiln
+	const { x0, x1, front, top, mouth, deep } = kiln
 	const back = room.south
 	const middle = (x0 + x1) / 2
 	const { brick, firebrick, plain, wood } = KIND
 	const roll = dice(41)
 	const door = { half: 0.58, low: 0.78, spring: 1.65 }
-	const mouth = { half: 0.33, low: 0.2, top: 0.53 }
-	const deep = 0.34
 
 	// The face, with the door's arch and the firebox left open.
 	const face = new THREE.Shape()
@@ -82,7 +80,7 @@ export function buildKiln({ put, box, rod }) {
 		put(
 			new THREE.CylinderGeometry(0.03, 0.03, 0.02, 12),
 			'#2d2230',
-			plain,
+			KIND.spyhole,
 			[x, y, shut],
 			[Math.PI / 2, 0, 0],
 		)
@@ -104,27 +102,12 @@ export function buildKiln({ put, box, rod }) {
 		front + deep - 0.005,
 		'#2a1f2c',
 	)
-	box(
-		middle - 0.3,
-		middle + 0.3,
-		mouth.low,
-		mouth.low + 0.035,
-		front + 0.05,
-		front + 0.3,
-		'#8a7479',
-		KIND.ember,
-	)
+	const [ash0, ash1] = [front + 0.05, front + deep - 0.04]
+	box(middle - 0.34, middle + 0.34, mouth.low, mouth.low + 0.03, ash0, ash1, '#8a7479', KIND.ember)
+	rod([middle - 0.33, 0.25, ash1], [middle - 0.12, 0.27, ash1 - 0.16], 0.035, '#a9744a', wood, 8)
 	rod(
-		[middle - 0.2, 0.27, front + 0.2],
-		[middle + 0.08, 0.3, front + 0.07],
-		0.035,
-		'#a9744a',
-		wood,
-		8,
-	)
-	rod(
-		[middle + 0.2, 0.27, front + 0.22],
-		[middle - 0.02, 0.27, front + 0.06],
+		[middle + 0.34, 0.25, ash1 - 0.2],
+		[middle + 0.1, 0.26, ash1 - 0.03],
 		0.035,
 		'#94603f',
 		wood,

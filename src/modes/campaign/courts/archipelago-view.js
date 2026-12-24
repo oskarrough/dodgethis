@@ -174,7 +174,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 			clearers.push(drain.dispose)
 		}
 		if (island.name === 'workshop') {
-			workshop = addWorkshop(group, time, island.chairSolids)
+			workshop = addWorkshop(group, time, island)
 			clearers.push(workshop.dispose)
 		}
 		// The plant hides with its island's stone while a Challenge has the floor.
