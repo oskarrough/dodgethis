@@ -33,6 +33,8 @@ const HELP = `bun run play [options] <link> [step…]
   --fps            turn off vsync to measure real frame cost, draw calls and triangles
   --world-fps      tour fixed World spots (day, night and L2 Challenge) with vsync off and print a table
   --shots          with --world-fps, save a still at each spot before looking around
+  --cpu 4          throttle browser CPU by this factor through CDP
+  --dpr 2          override devicePixelRatio through CDP (game caps at 1.5)
   --time 90        whole-run limit in seconds, at most 110
   --size 1280x720  viewport, under 2000 px a side
   --settle 2       seconds to wait after the page loads
@@ -47,6 +49,8 @@ const { values, positionals } = parseArgs({
 		fps: { type: 'boolean' },
 		'world-fps': { type: 'boolean' },
 		shots: { type: 'boolean' },
+		cpu: { type: 'string' },
+		dpr: { type: 'string' },
 		time: { type: 'string', default: '90' },
 		size: { type: 'string', default: '1280x720' },
 		settle: { type: 'string', default: '2' },
@@ -83,7 +87,8 @@ const given = /^https?:/.test(targetLink)
 let url = given.href
 let origin = given.origin
 let server
-if (['127.0.0.1', 'localhost'].includes(given.hostname)) {
+const external = /^https?:/.test(link || '')
+if (!external && ['127.0.0.1', 'localhost'].includes(given.hostname)) {
 	// A server of our own, inside this process: it cannot outlive the run or be anyone else's.
 	Bun.spawnSync(['bun', 'run', 'collect-mods'], {
 		cwd: root,
@@ -113,6 +118,8 @@ const job = {
 	origin,
 	seconds,
 	size,
+	cpu: Number(values.cpu) || 0,
+	dpr: Number(values.dpr) || 0,
 	settle: Number(values.settle),
 	steps: steps.length ? steps : ['shot'],
 	tour: worldFps
@@ -184,6 +191,7 @@ if (report.tour?.length) {
 		pad('p50 ms', 8, true),
 		pad('p95 ms', 8, true),
 		pad('max ms', 8, true),
+		pad('cpu ms', 8, true),
 		pad('calls', 7, true),
 		pad('tris', 10, true),
 	].join('  ')
@@ -196,6 +204,7 @@ if (report.tour?.length) {
 				pad(r.median?.toFixed(1) ?? '-', 8, true),
 				pad(r.p95?.toFixed(1) ?? '-', 8, true),
 				pad(r.max?.toFixed(1) ?? '-', 8, true),
+				pad(r.cpu?.toFixed(1) ?? '-', 8, true),
 				pad(r.calls ?? '-', 7, true),
 				pad(r.triangles != null ? r.triangles.toLocaleString('en-US') : '-', 10, true),
 			].join('  '),

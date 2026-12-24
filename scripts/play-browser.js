@@ -92,7 +92,43 @@ async function until(js, pace = 0.2) {
 	}
 }
 
-function summarize(ms, calls, tris) {
+let cdpSocket = null
+async function applyEmulation() {
+	const [width, height] = job.size
+	const calls = []
+	if (job.cpu > 1) calls.push(['Emulation.setCPUThrottlingRate', { rate: job.cpu }])
+	if (job.dpr > 0)
+		calls.push([
+			'Emulation.setDeviceMetricsOverride',
+			{ width, height, deviceScaleFactor: job.dpr, mobile: false },
+		])
+	if (!calls.length) return
+	const pages = await fetch(`http://${new URL(await agent(['get', 'cdp-url'])).host}/json/list`)
+	const page = (await pages.json()).find((p) => p.type === 'page')
+	const socket = new WebSocket(page.webSocketDebuggerUrl)
+	await new Promise((resolve, reject) => {
+		socket.onopen = resolve
+		socket.onerror = () => reject(new Error('cdp: no browser connection'))
+	})
+	cdpSocket = socket
+	let id = 0
+	const send = (method, params = {}) =>
+		new Promise((resolve, reject) => {
+			const call = ++id
+			const onMessage = ({ data }) => {
+				const reply = JSON.parse(data)
+				if (reply.id !== call) return
+				socket.removeEventListener('message', onMessage)
+				if (reply.error) reject(new Error(`cdp ${method}: ${reply.error.message}`))
+				else resolve(reply.result)
+			}
+			socket.addEventListener('message', onMessage)
+			socket.send(JSON.stringify({ id: call, method, params }))
+		})
+	for (const [method, params] of calls) await send(method, params)
+}
+
+function summarize(ms, calls, tris, cpu = null) {
 	const sorted = [...ms].sort((a, b) => a - b)
 	const at = (arr, q) =>
 		arr.length ? Math.round(arr[Math.floor((arr.length - 1) * q)] * 10) / 10 : null
@@ -105,6 +141,7 @@ function summarize(ms, calls, tris) {
 		median: at(sorted, 0.5),
 		p95: at(sorted, 0.95),
 		max: at(sorted, 1),
+		cpu: cpu != null ? Math.round(cpu * 10) / 10 : null,
 		calls: medInt(calls),
 		triangles: medInt(tris),
 	}
@@ -115,6 +152,8 @@ async function sampleFrames({ seconds = 2, sweep = null } = {}) {
 		const ms = [], calls = [], tris = []
 		const sweep = ${JSON.stringify(sweep)}
 		const duration = ${seconds * 1000}
+		const perf = window.game?.perf
+		if (perf) { perf.enabled = true; perf.reset() }
 		const t0 = performance.now()
 		let last = 0
 		const tick = (now) => {
@@ -139,11 +178,15 @@ async function sampleFrames({ seconds = 2, sweep = null } = {}) {
 				)
 			}
 			if (elapsed < duration) requestAnimationFrame(tick)
-			else resolve({ ms, calls, tris })
+			else {
+				const cpu = perf ? perf.report().ms.cpu?.mean ?? null : null
+				if (perf) perf.enabled = false
+				resolve({ ms, calls, tris, cpu })
+			}
 		}
 		requestAnimationFrame(tick)
 	})`)
-	return summarize(result.ms, result.calls, result.tris)
+	return summarize(result.ms, result.calls, result.tris, result.cpu)
 }
 
 async function runTour(tour) {
@@ -184,8 +227,10 @@ async function runTour(tour) {
 	await evaluate('window.game.jars.play()')
 	await sleep(0.6)
 	await evaluate(`(() => {
-		window.__tourChallenge = { ms: [], calls: [], tris: [], done: false }
+		window.__tourChallenge = { ms: [], calls: [], tris: [], cpu: null, done: false }
 		const c = window.__tourChallenge
+		const perf = window.game?.perf
+		if (perf) { perf.enabled = true; perf.reset() }
 		const t0 = performance.now()
 		let last = 0
 		const tick = (now) => {
@@ -199,7 +244,11 @@ async function runTour(tour) {
 			}
 			last = now
 			if (now - t0 < 4500) requestAnimationFrame(tick)
-			else c.done = true
+			else {
+				c.cpu = perf ? perf.report().ms.cpu?.mean ?? null : null
+				if (perf) perf.enabled = false
+				c.done = true
+			}
 		}
 		requestAnimationFrame(tick)
 	})()`)
@@ -210,7 +259,7 @@ async function runTour(tour) {
 	const level = await evaluate('window.game?.jars?.level')
 	if (level !== 2) throw new Error(`Challenge did not start (level=${level})`)
 	const ch = await evaluate('window.__tourChallenge')
-	rows.push({ name: tour.challenge.name, ...summarize(ch.ms, ch.calls, ch.tris) })
+	rows.push({ name: tour.challenge.name, ...summarize(ch.ms, ch.calls, ch.tris, ch.cpu) })
 	report.tour = rows
 }
 
@@ -317,6 +366,7 @@ try {
 	// The idle timeout reaps the browser even if this process is killed before it can.
 	await agent(['--idle-timeout', '2m', '--args', job.args, 'open', 'about:blank'])
 	await agent(['set', 'viewport', String(width), String(height)])
+	await applyEmulation()
 	if (job.tour) {
 		await runTour(job.tour)
 	} else {
@@ -363,6 +413,7 @@ try {
 	} catch (error) {
 		report.failed ??= error.message
 	}
+	if (cdpSocket) cdpSocket.close()
 	await agent(['close'], last).catch(() => {})
 	if (dir) await rm(dir, { recursive: true, force: true })
 }
