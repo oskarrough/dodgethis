@@ -7,7 +7,16 @@ import { join } from 'node:path'
 const job = JSON.parse(Buffer.from(process.argv.at(-1), 'base64').toString())
 const session = `play-${process.pid}`
 const end = Date.now() + job.seconds * 1000
-const report = { shots: [], evals: [], errors: [], frames: null, renderer: null, failed: null }
+const report = {
+	shots: [],
+	evals: [],
+	errors: [],
+	frames: null,
+	render: null,
+	tour: null,
+	renderer: null,
+	failed: null,
+}
 
 async function agent(args, { limit = end - Date.now() } = {}) {
 	if (limit <= 0) throw new Error(`out of time after ${job.seconds}s`)
@@ -38,8 +47,130 @@ const sleep = (seconds) => {
 	return Bun.sleep(seconds * 1000)
 }
 
-async function until(js) {
-	while (!(await evaluate(`Boolean(${js})`).catch(() => false))) await sleep(0.2)
+async function until(js, pace = 0.2) {
+	while (!(await evaluate(`Boolean(${js})`).catch(() => false))) await sleep(pace)
+}
+
+function summarize(ms, calls, tris) {
+	const sorted = [...ms].sort((a, b) => a - b)
+	const at = (arr, q) =>
+		arr.length ? Math.round(arr[Math.floor((arr.length - 1) * q)] * 10) / 10 : null
+	const medInt = (arr) =>
+		arr.length
+			? Math.round([...arr].sort((a, b) => a - b)[Math.floor((arr.length - 1) * 0.5)])
+			: null
+	return {
+		count: sorted.length,
+		median: at(sorted, 0.5),
+		p95: at(sorted, 0.95),
+		max: at(sorted, 1),
+		calls: medInt(calls),
+		triangles: medInt(tris),
+	}
+}
+
+async function sampleFrames({ seconds = 2, sweep = null } = {}) {
+	const result = await evaluate(`new Promise((resolve) => {
+		const ms = [], calls = [], tris = []
+		const sweep = ${JSON.stringify(sweep)}
+		const duration = ${seconds * 1000}
+		const t0 = performance.now()
+		let last = 0
+		const tick = (now) => {
+			if (last) {
+				ms.push(now - last)
+				const info = window.game?.renderer?.info?.render
+				if (info) {
+					calls.push(info.calls)
+					tris.push(info.triangles)
+				}
+			}
+			last = now
+			const elapsed = now - t0
+			if (sweep && window.game?.jars?.aimAt) {
+				const p = window.game.jars.sim.player
+				const angle = sweep.yaw + (elapsed / duration) * Math.PI * 2
+				const eye = p.y + 1.62
+				window.game.jars.aimAt(
+					p.x - Math.sin(angle) * 10,
+					eye + Math.tan(sweep.pitch) * 10,
+					p.z - Math.cos(angle) * 10,
+				)
+			}
+			if (elapsed < duration) requestAnimationFrame(tick)
+			else resolve({ ms, calls, tris })
+		}
+		requestAnimationFrame(tick)
+	})`)
+	return summarize(result.ms, result.calls, result.tris)
+}
+
+async function runTour(tour) {
+	const parseAt = (link) => new URL(link, job.origin).searchParams.get('at').split(',').map(Number)
+	const rows = []
+	const visit = async (suffix, extraQuery, captureBoot) => {
+		await agent(['open', `${job.origin}${tour.spots[0].link}${extraQuery}`])
+		await until('window.game?.jars?.world', 0.05)
+		if (!report.renderer) {
+			report.renderer = await evaluate(`(() => {
+				const gl = window.game?.renderer?.getContext() ?? document.createElement('canvas').getContext('webgl2')
+				return gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)
+			})()`)
+		}
+		if (captureBoot) {
+			await evaluate('window.game.jars.play()')
+			const boot = await sampleFrames({ seconds: 1.5 })
+			rows.push({ name: 'World boot (first 1.5s)', ...boot })
+		} else {
+			await evaluate('window.game.jars.play()')
+			await sleep(0.4)
+		}
+		for (const spot of tour.spots) {
+			const [x, y, z, yaw, pitch] = parseAt(spot.link)
+			await evaluate(`window.game.jars.teleport(${x}, ${y}, ${z}, ${yaw}, ${pitch})`)
+			await sleep(0.3)
+			if (tour.shots)
+				await shoot(`${spot.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${suffix}`)
+			const stats = await sampleFrames({ seconds: 2, sweep: { yaw, pitch } })
+			rows.push({ name: `${spot.name} (${suffix})`, ...stats })
+		}
+	}
+	await visit('day', '', true)
+	await visit('night', '&night', false)
+	// Opening of a Challenge: stand before Gabán on Level 2 and press Enter.
+	await agent(['open', `${job.origin}${tour.challenge.link}`])
+	await until('window.game?.jars?.world', 0.1)
+	await evaluate('window.game.jars.play()')
+	await sleep(0.6)
+	await evaluate(`(() => {
+		window.__tourChallenge = { ms: [], calls: [], tris: [], done: false }
+		const c = window.__tourChallenge
+		const t0 = performance.now()
+		let last = 0
+		const tick = (now) => {
+			if (last) {
+				c.ms.push(now - last)
+				const info = window.game?.renderer?.info?.render
+				if (info) {
+					c.calls.push(info.calls)
+					c.tris.push(info.triangles)
+				}
+			}
+			last = now
+			if (now - t0 < 4500) requestAnimationFrame(tick)
+			else c.done = true
+		}
+		requestAnimationFrame(tick)
+	})()`)
+	await agent(['keydown', 'Enter'])
+	await sleep(0.1)
+	await agent(['keyup', 'Enter'])
+	await until('window.__tourChallenge?.done', 0.15)
+	const level = await evaluate('window.game?.jars?.level')
+	if (level !== 2) throw new Error(`Challenge did not start (level=${level})`)
+	const ch = await evaluate('window.__tourChallenge')
+	rows.push({ name: tour.challenge.name, ...summarize(ch.ms, ch.calls, ch.tris) })
+	report.tour = rows
 }
 
 let dir
@@ -140,28 +271,37 @@ try {
 	// The idle timeout reaps the browser even if this process is killed before it can.
 	await agent(['--idle-timeout', '2m', '--args', job.args, 'open', 'about:blank'])
 	await agent(['set', 'viewport', String(width), String(height)])
-	await agent(['open', job.url])
-	await until('window.dt && document.readyState === "complete"')
-	await sleep(job.settle)
-	report.renderer = await evaluate(`(() => {
-		const gl = document.createElement('canvas').getContext('webgl2')
-		return gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)
-	})()`)
-	await evaluate(`(() => {
-		window.__play = { on: true, last: 0, ms: [] }
-		const tick = (now) => {
-			if (__play.on && __play.last && __play.ms.length < 20000) __play.ms.push(now - __play.last)
-			__play.last = __play.on ? now : 0
+	if (job.tour) {
+		await runTour(job.tour)
+	} else {
+		await agent(['open', job.url])
+		await until(
+			'(window.dt || location.hostname === "dodgethis.0sk.ar") && document.readyState === "complete"',
+		)
+		await sleep(job.settle)
+		report.renderer = await evaluate(`(() => {
+			const gl = window.game?.renderer?.getContext() ?? document.createElement('canvas').getContext('webgl2')
+			return gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)
+		})()`)
+		await evaluate(`(() => {
+			window.__play = { on: true, last: 0, ms: [] }
+			const tick = (now) => {
+				if (__play.on && __play.last && __play.ms.length < 20000) __play.ms.push(now - __play.last)
+				__play.last = __play.on ? now : 0
+				requestAnimationFrame(tick)
+			}
 			requestAnimationFrame(tick)
+		})()`)
+		for (const text of job.steps) {
+			try {
+				await step(text)
+			} catch (error) {
+				throw new Error(`step "${text.slice(0, 60)}": ${error.message}`)
+			}
 		}
-		requestAnimationFrame(tick)
-	})()`)
-	for (const text of job.steps) {
-		try {
-			await step(text)
-		} catch (error) {
-			throw new Error(`step "${text.slice(0, 60)}": ${error.message}`)
-		}
+		report.render = await evaluate(
+			'window.game?.renderer ? { calls: window.game.renderer.info.render.calls, triangles: window.game.renderer.info.render.triangles } : null',
+		)
 	}
 } catch (error) {
 	report.failed = error.message

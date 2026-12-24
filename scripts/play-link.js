@@ -3,8 +3,22 @@ import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { GPU_ARGS, runLocked } from './capture.js'
+import { GPU_ARGS, runLocked, UNCAPPED_ARGS } from './capture.js'
 import { lanHost } from './dev-agent-lan.js'
+
+const WORLD_SPOTS = [
+	{ name: 'Start yard', link: '/?mode=jars&world&at=0,-3.6,110,0,0.08' },
+	{ name: 'Aqueduct', link: '/?mode=jars&world&at=0,0.9,84,0,0.08' },
+	{ name: 'The Baths', link: '/?mode=jars&world&at=-48,1.8,32.4,-0.78,-0.04' },
+	{ name: 'Altamesa', link: '/?mode=jars&world&at=73,1.8,69,0.45,0.08' },
+	{ name: 'Heltborg', link: '/?mode=jars&world&at=0,0,38,0,0.15' },
+	{ name: "Potter's workshop", link: '/?mode=jars&world&at=-26.3,2.7,-21.2,0,0' },
+	{ name: "Snake's tower", link: '/?mode=jars&world&at=19.5,0.9,98.5,-2.5,0.25' },
+]
+const WORLD_CHALLENGE = {
+	name: 'Challenge: L2 Gabán',
+	link: '/?mode=jars&world&at=-0.5,0.9,85.5,0,0.05',
+}
 
 const HELP = `bun run play [options] <link> [step…]
   link   "?mode=jars&level=1", a path, or a full URL (a localhost one is served from this checkout)
@@ -16,6 +30,9 @@ const HELP = `bun run play [options] <link> [step…]
          shot[:name]       a JPEG in runs/screenshots/play/ (the default step)
          eval:<js>         print the result
   --wsl            draw on home-wsl: 60 fps, needs no slot
+  --fps            turn off vsync to measure real frame cost, draw calls and triangles
+  --world-fps      tour fixed World spots (day, night and L2 Challenge) with vsync off and print a table
+  --shots          with --world-fps, save a still at each spot before looking around
   --time 90        whole-run limit in seconds, at most 110
   --size 1280x720  viewport, under 2000 px a side
   --settle 2       seconds to wait after the page loads
@@ -27,13 +44,18 @@ const { values, positionals } = parseArgs({
 	options: {
 		help: { type: 'boolean' },
 		wsl: { type: 'boolean' },
+		fps: { type: 'boolean' },
+		'world-fps': { type: 'boolean' },
+		shots: { type: 'boolean' },
 		time: { type: 'string', default: '90' },
 		size: { type: 'string', default: '1280x720' },
 		settle: { type: 'string', default: '2' },
 	},
 })
+const worldFps = Boolean(values['world-fps'])
+const uncapped = Boolean(values.fps || worldFps)
 const [link, ...steps] = positionals
-if (values.help || !link) {
+if (values.help || (!link && !worldFps)) {
 	console.log(HELP)
 	process.exit(values.help ? 0 : 1)
 }
@@ -54,10 +76,12 @@ if (!existsSync(join(root, 'node_modules')))
 		stdio: ['ignore', 'inherit', 'inherit'],
 	})
 
-const given = /^https?:/.test(link)
-	? new URL(link)
-	: new URL(link.startsWith('?') ? `/${link}` : link, 'http://127.0.0.1')
+const targetLink = link || WORLD_SPOTS[0].link
+const given = /^https?:/.test(targetLink)
+	? new URL(targetLink)
+	: new URL(targetLink.startsWith('?') ? `/${targetLink}` : targetLink, 'http://127.0.0.1')
 let url = given.href
+let origin = given.origin
 let server
 if (['127.0.0.1', 'localhost'].includes(given.hostname)) {
 	// A server of our own, inside this process: it cannot outlive the run or be anyone else's.
@@ -78,18 +102,33 @@ if (['127.0.0.1', 'localhost'].includes(given.hostname)) {
 	})
 	await server.listen()
 	const host = values.wsl ? lanHost() : '127.0.0.1'
-	url = `http://${host}:${server.httpServer.address().port}${given.pathname}${given.search}`
+	origin = `http://${host}:${server.httpServer.address().port}`
+	url = `${origin}${given.pathname}${given.search}`
 }
 
+const WSL_ARGS =
+	'--enable-gpu,--use-angle=gl,--ignore-gpu-blocklist,--disable-gpu-sandbox,--disable-gpu-watchdog,--disable-gpu-compositing'
 const job = {
 	url,
+	origin,
 	seconds,
 	size,
 	settle: Number(values.settle),
 	steps: steps.length ? steps : ['shot'],
+	tour: worldFps
+		? {
+				spots: WORLD_SPOTS,
+				challenge: WORLD_CHALLENGE,
+				shots: Boolean(values.shots),
+			}
+		: null,
 	args: values.wsl
-		? '--enable-gpu,--use-angle=gl,--ignore-gpu-blocklist,--disable-gpu-sandbox,--disable-gpu-watchdog,--disable-gpu-compositing'
-		: GPU_ARGS,
+		? uncapped
+			? `${WSL_ARGS},--disable-gpu-vsync,--disable-frame-rate-limit`
+			: WSL_ARGS
+		: uncapped
+			? UNCAPPED_ARGS
+			: GPU_ARGS,
 }
 const encoded = Buffer.from(JSON.stringify(job)).toString('base64')
 const driver = join(import.meta.dir, 'play-browser.js')
@@ -136,8 +175,42 @@ for (const [js, result] of report.evals)
 console.log(
 	report.errors.length ? `script errors:\n${report.errors.join('\n')}` : 'no script errors',
 )
+if (report.renderer) console.log(`renderer: ${report.renderer}`)
+if (report.tour?.length) {
+	const rows = [...report.tour].sort((a, b) => (b.p95 ?? 0) - (a.p95 ?? 0))
+	const pad = (s, n, right) => (right ? String(s).padStart(n) : String(s).padEnd(n))
+	const head = [
+		pad('Place', 28),
+		pad('p50 ms', 8, true),
+		pad('p95 ms', 8, true),
+		pad('max ms', 8, true),
+		pad('calls', 7, true),
+		pad('tris', 10, true),
+	].join('  ')
+	console.log(head)
+	console.log('-'.repeat(head.length))
+	for (const r of rows) {
+		console.log(
+			[
+				pad(r.name, 28),
+				pad(r.median?.toFixed(1) ?? '-', 8, true),
+				pad(r.p95?.toFixed(1) ?? '-', 8, true),
+				pad(r.max?.toFixed(1) ?? '-', 8, true),
+				pad(r.calls ?? '-', 7, true),
+				pad(r.triangles != null ? r.triangles.toLocaleString('en-US') : '-', 10, true),
+			].join('  '),
+		)
+	}
+}
 const f = report.frames
-if (f) console.log(`frames ${f.count}: median ${f.median} ms, p95 ${f.p95} ms, worst ${f.max} ms`)
+if (f) {
+	const extra = report.render
+		? `, calls ${report.render.calls}, tris ${report.render.triangles.toLocaleString('en-US')}`
+		: ''
+	console.log(
+		`frames ${f.count}: median ${f.median} ms, p95 ${f.p95} ms, worst ${f.max} ms${extra}`,
+	)
+}
 if (/swiftshader/i.test(report.renderer)) console.log('drawn in software: frame times mean nothing')
 if (report.failed) console.error(`play: ${report.failed}`)
 process.exit(report.failed ? 1 : 0)
