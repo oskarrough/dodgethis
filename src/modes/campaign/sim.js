@@ -268,7 +268,7 @@ export function createSimulation(
 	// World counts your losses in the encounter, and this copy never changes (see `firstFight` in tune.js).
 	const firstFight = encounter.firstFight ? { losses: encounter.firstFight.losses ?? 0 } : null
 	let reachedAt = -Infinity
-	function makeShooter({ preset, x, y = 0, z, fireAt, opening, loft, wakes }, index) {
+	function makeShooter({ preset, x, y = 0, z, fireAt, opening, loft, wakes, waits }, index) {
 		const j = T.shooters.find((spec) => spec.preset === preset)
 		// Tinaja's low drive just skims the parapet in the seventh court.
 		// Lift the whole pot there, not the ball or its flight path.
@@ -305,6 +305,13 @@ export function createSimulation(
 			yaw: Math.atan2(player.x - x, player.z - z),
 			...(j.id === 'gaban' && { coat: createCoat() }),
 			...(firstFight && { firstFight: true, spits: [] }),
+			// She leaps aside from `waits.from` to her own post, and stays out of it until the others are down.
+			...(waits && {
+				x: waits.from,
+				next: Infinity,
+				wokeAt: Infinity,
+				hop: { at: 0.25, from: waits.from, to: x, lift: waits.lift, time: waits.time },
+			}),
 		}
 	}
 	const jars = encounter.jars.map(makeShooter)
@@ -451,7 +458,11 @@ export function createSimulation(
 	sim.pace = (still = 0) =>
 		sim.over ? 0 : Math.max(lesson(jars, balls, sim.hand(), sim.catchable), impatience(still))
 	sim.hurried = () =>
-		!sim.over && (nido?.hurried() || loan?.hurried() || hurried(jars, balls, sim.t, player))
+		!sim.over &&
+		(jars.some((j) => j.alive && j.wokeAt === Infinity && j.hop) ||
+			nido?.hurried() ||
+			loan?.hurried() ||
+			hurried(jars, balls, sim.t, player))
 	// One level lends you nothing but her aim (borrowed.js).
 	const borrowed = encounter.borrowed ? createBorrowed() : null
 	const loan =
@@ -1009,7 +1020,10 @@ export function createSimulation(
 		// A timed balcony lob leads the walk for its full hang time, once. Gabán's goes to where you stand.
 		// A gentle one also goes to where you stood, and is never quicker than her ordinary throw.
 		const first = jar.shots === 0 || firstFight ? jar.opening : undefined
-		const soft = first?.soft && (jar.shots === 0 || firstFight?.losses >= T.firstFight.mercy)
+		// `mercy`: not even the first drops into your hand by itself until you have lost a few.
+		const soft =
+			first?.soft &&
+			((jar.shots === 0 && first.soft !== 'mercy') || firstFight?.losses >= T.firstFight.mercy)
 		jar.spits?.push(sim.t)
 		if (jar.shots === 0) jar.firstSpitAt = sim.t
 		const flight = first?.flight
@@ -1237,7 +1251,8 @@ export function createSimulation(
 		jar.y = y
 		if (sim.t >= hop.at + (hop.time ?? jar.step.time)) {
 			if (!hop.time) jar.stride = loan ? loan.stride(jar) : -jar.stride
-			if (jar.step.rest != null) planHop(jar, sim.t + jar.step.rest)
+			if (jar.wokeAt === Infinity) jar.hop = null
+			else if (jar.step.rest != null) planHop(jar, sim.t + jar.step.rest)
 			else jar.hop = null
 		}
 	}
@@ -1334,7 +1349,7 @@ export function createSimulation(
 	// at the mouth, in the first frame of play, the editor and the replay alike.
 	for (const jar of jars) {
 		if (jar.next < 0) startWindup(jar, jars.length)
-		else if (jar.step?.rest != null) planHop(jar, jar.step.rest)
+		else if (jar.step?.rest != null && jar.wokeAt === undefined) planHop(jar, jar.step.rest)
 	}
 
 	const ground = { architecture, obstacles, bounds: navigation.bounds, onFloor }
@@ -1849,6 +1864,14 @@ export function createSimulation(
 		if (!zone && jars.every((j) => !j.alive || j.zoneIndex !== undefined))
 			for (const z of zones)
 				if (z.afterJars && z.next === Infinity && z.remaining) z.next = sim.t + z.firstAt
+		const idle = jars.filter((j) => j.alive && j.wokeAt === Infinity)
+		if (idle.length && jars.every((j) => !j.alive || idle.includes(j)))
+			for (const jar of idle) {
+				// Now it is her turn, and she leaps on the spot to say so.
+				jar.wokeAt = sim.t
+				jar.next = sim.t + 2.4
+				jar.hop = { at: sim.t + 0.9, from: jar.x, to: jar.x, lift: 0.9, time: 0.7 }
+			}
 		if (foes.some(([, actors]) => actors.some(standing))) return
 		if (jars.every((j) => !j.alive) && zones.every((z) => !z.remaining)) endRound('won')
 	}
@@ -2153,6 +2176,7 @@ export function createSimulation(
 		'called',
 		'yaw',
 		'zoneIndex',
+		'wokeAt',
 	]
 	function storedShooter(j) {
 		const s = {}

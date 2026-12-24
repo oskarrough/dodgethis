@@ -1273,8 +1273,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const t = Math.min(1, Math.max(0, k))
 		return t * t * t * (t * (t * 6 - 15) + 10)
 	}
-	function postFigure({ start, dur, bulge, trip, beside, aside }, k) {
-		const { at, post } = start
+	function postFigure({ start, post, dur, bulge, trip, beside, aside }, k) {
+		const { at } = start
 		const last = 1 - T.post.settle / dur
 		if (aside) {
 			// "After you": it steps off its flagstone, lets you by, and only then goes.
@@ -1316,16 +1316,27 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			z: from.z + (start.start.z - from.z) * v,
 		}
 	}
+	// The first meeting in which one creature hands you over to another (`post.handover` in tune.js).
+	const handoverOf = ({ island, king }) =>
+		!king && !cleared.has(island.name) ? T.post.handover[island.level] : undefined
 	function takePost(start) {
 		const P = T.post
 		const p = sim.player
 		const { spawn } = start.encounter
-		const { at, post, island } = start
-		const toYaw = spawn.yaw ?? 0
+		const { at, island } = start
+		const handover = handoverOf(start)
+		const post = handover
+			? { x: handover.at.x + island.offset.x, z: handover.at.z + island.offset.z }
+			: start.post
+		// Handed over, you end up looking past her at the one you are to fight.
+		const toYaw = handover
+			? Math.atan2(spawn.x - handover.at.x, spawn.z - handover.at.z)
+			: (spawn.yaw ?? 0)
 		const trip = Math.hypot(post.x - at.x, post.z - at.z)
 		const walk = Math.hypot(start.start.x - p.x, start.start.z - p.z)
 		const q = {
 			start,
+			post,
 			from: { x: p.x, y: p.y, z: p.z },
 			dur: Math.max(
 				P.least,
@@ -3098,7 +3109,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const { island, stone, encounter } = start
 		setPlace(start.king ? 'king' : island.name)
 		if (memory && !start.king) worldJourney(memory, 'started', island.name)
-		const firstFight = island.level === 1 && !start.king && !cleared.has(island.name)
+		const handover = handoverOf(start)
+		const firstFight =
+			!!handover || (island.level === 1 && !start.king && !cleared.has(island.name))
 		const terms = firstFight && { losses: start.losses ?? 0 }
 		const tally = (outcome) => {
 			if (terms && outcome === 'lost') terms.losses = start.losses = terms.losses + 1
@@ -3130,6 +3143,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			...(!start.post &&
 				i === 0 &&
 				!jar.opening && { opening: { flight: T.post.answer, gentle: true } }),
+			...(handover && {
+				opening: handover.openings[jar.preset],
+				...(i === 0 && { waits: { from: handover.at.x, ...handover.leap } }),
+			}),
 		}))
 		pauseWalk()
 		nightfall.challenge()

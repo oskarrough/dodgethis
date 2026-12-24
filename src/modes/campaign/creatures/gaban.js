@@ -52,7 +52,7 @@ const waiting = (jars, balls, { x, z }) =>
 		(b) => b.gone || (b.bounced && b.owner !== 'held' && Math.hypot(b.x - x, b.z - z) > NEAR),
 	) &&
 	jars.some((j) => j.alive) &&
-	jars.every((j) => !j.alive || j.coat)
+	jars.every((j) => !j.alive || j.coat || j.wokeAt === Infinity)
 
 // Standing still slows the world, but never while his hands are on their way.
 export const hurried = (jars, balls, t, player) =>
@@ -131,7 +131,7 @@ export function createGabanRules({ player, emit, toss, returning }) {
 					coat.shots = jar.shots
 					jar.next = t + G.every
 					go(jar, 'open', t, null)
-					coat.lesson = jar.shots === 1 && !!jar.opening?.lesson
+					coat.lesson = !!jar.opening?.lesson && (jar.shots === 1 || !!jar.opening.patient)
 					break
 				case 'open':
 					if (age > G.open) go(jar, 'guard', t)
@@ -144,7 +144,11 @@ export function createGabanRules({ player, emit, toss, returning }) {
 					wait(jar, t + G.calm)
 					if (player.held !== null) coat.lostAt = null
 					else coat.lostAt ??= t
-					if (age > G.beg || (coat.lostAt !== null && t - coat.lostAt > G.missed))
+					// `patient`: he holds his hands out for as long as you have the ball.
+					if (
+						(age > G.beg && !(jar.opening?.patient && player.held !== null)) ||
+						(coat.lostAt !== null && t - coat.lostAt > G.missed)
+					)
 						go(jar, 'guard', t)
 					break
 				case 'inspect':

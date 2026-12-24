@@ -707,6 +707,7 @@ export function createLevelView(
 	const keeps = (slice, { mouthful, spec }) =>
 		!!mouthful &&
 		!!spec.opening?.gentle &&
+		slice.t >= (spec.wokeAt ?? 0) &&
 		(slice.t < (spec.firstSpitAt ?? Infinity) || dueIn(slice, spec) < 1.3)
 	// While you are learning, each of her throws shows in her mouth before it comes.
 	function dueIn(slice, spec) {

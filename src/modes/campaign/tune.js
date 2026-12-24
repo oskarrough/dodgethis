@@ -89,6 +89,19 @@ export default {
 				],
 			},
 		},
+		// Until Level 8 is first won in the World, the jar you challenge hands you over: she leads you to
+		// `at`, right in front of Gabán, and leaps aside from there to her own post. He fights alone, his
+		// every ball slow and his belly bare for as long as you hold one, and she joins in once he is down.
+		handover: {
+			8: {
+				at: { x: -5.3, z: -17 },
+				leap: { lift: 1.2, time: 0.8 },
+				openings: {
+					gaban: { flight: 1.4, loft: 0.15, lesson: true, patient: true, soft: 'mercy' },
+					big: { flight: 1.5, loft: 0.15, gentle: true, soft: 'mercy' },
+				},
+			},
+		},
 		stride: 2.6,
 		turn: 2.2,
 		least: 1.1,
@@ -197,7 +210,7 @@ export default {
 	// Tinaja wanders between throws. Botijo leaps clear of the return once per spit.
 	// The signed stride runs from home to the first end, then hops cross the whole path.
 	// Presets are the keys used by saved encounters. Use the creature's id in play.
-	// Tinaja's first fight in the World, until you have won it once.
+	// Tinaja's first fight in the World, until you have won it once, and Gabán's on Level 8.
 	firstFight: {
 		cone: (55 * Math.PI) / 180, // the glove finds her ball anywhere in view, not just at the reticle
 		early: 0.5, // s of the round that a press too soon still counts
