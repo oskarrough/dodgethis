@@ -606,6 +606,15 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				if (!active) resume()
 				replayTime = Infinity
 			}
+			// After a win, setting off again leaves the replay: a walking key pressed since it began, or a push
+			// of the thumb. It opens on the winning throw for a moment first; a key still down then counts.
+			let setOff = null
+			const opened = () => sim.over === 'won' && replayTime - timeline.start > 1.2
+			function walkOn(key = null) {
+				if (phase !== 'replay' || !active) return
+				if (opened()) skipReplay()
+				else setOff = key
+			}
 			const release = () => {
 				beckoning = false
 			}
@@ -689,6 +698,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				beckon: beckonPress,
 				release,
 				retry: retryRound,
+				push: () => walkOn(),
 				lensFree: () => inspecting,
 				tap() {
 					if (closeEditor) return null
@@ -763,6 +773,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					} else if (phase === 'replay') active = true
 					retryRound()
 				} else if (e.code === 'Space' && phase === 'replay') skipReplay()
+				else if (/^(Key[WASD]|Arrow(Up|Down))$/.test(e.code)) walkOn(e.code)
 				else if (e.code === 'Space' && phase === 'done') {
 					regainMouse()
 					retryRound()
@@ -773,6 +784,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				'keyup',
 				(e) => {
 					arrows.delete(e.code)
+					if (e.code === setOff) setOff = null
 					if (e.code === 'Escape') unlockedAt = -Infinity
 				},
 				{ capture: true, signal: run.signal },
@@ -1091,6 +1103,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 
 			function startReplay() {
 				phase = 'replay'
+				setOff = null
 				// The loss inscription is actionable from the first replay frame.
 				if (sim.over === 'lost') releaseMouse()
 				// Play the extra bounce through the usual replay tail instead of extending it.
@@ -1223,6 +1236,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					}
 				}
 				if (phase === 'replay') {
+					if (setOff && opened()) skipReplay()
 					const skipping = replayTime === Infinity
 					replayTime = Math.min(replayTime + dt, replayEnd)
 					tellFactsUpTo(replayTime, { silent: skipping })

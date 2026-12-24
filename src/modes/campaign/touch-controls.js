@@ -178,8 +178,11 @@ export function createTouchControls(canvas, run) {
 	function wander(e) {
 		const tap = taps.get(e.pointerId)
 		if (!tap || Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < TAP.wander) return
+		// A thumb pushed where the stick would be, and not one that was down already, sets off walking.
+		const pushed = tap.still && taps.size === 1 && tap.x < window.innerWidth / 2
 		tap.still = false
 		spoilTaps()
+		if (pushed && e.type === 'pointermove') owner.push?.()
 	}
 
 	function endTap(e) {
@@ -281,7 +284,8 @@ export function createTouchControls(canvas, run) {
 	return {
 		// `next`: live(), look(dx, dy) in radians, act(), beckon(), release(), pause() and, in a fight, retry()
 		// and tap(), which returns what a tap on the scene would do now, if anything,
-		// with lensFree(), whether fingers turn the replay camera.
+		// with push(), a thumb set off on the left while no stick is up,
+		// and lensFree(), whether fingers turn the replay camera.
 		own(scope, next) {
 			owner = next
 			nodes.retry.hidden = !next.retry
