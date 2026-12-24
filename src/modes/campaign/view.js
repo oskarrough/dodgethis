@@ -443,6 +443,53 @@ export function createLevelView(
 	// A Puffer at rest behind a low wall floats just high enough to show his prickles over it, and
 	// bobs there, so you can tell where he is before he swells. Drawing only: he is no easier to hit.
 	let lips = []
+	// A first meeting sends its creatures one at a time (`post.lessons` in tune.js). Those still to
+	// come wait in view on the bench its arrival names, and one leaves it each time one arrives, so
+	// you can see that the next is another and how many are left. They are drawings only: nothing
+	// can touch them and they are in nobody's way.
+	const bench = new THREE.Group()
+	root.add(bench)
+	let seats = []
+	function seatBench(zones) {
+		for (const seat of seats) seat.figure.dispose?.()
+		bench.clear()
+		seats = zones.flatMap((zone) =>
+			(zone.bench?.seats ?? []).map(([x, z], i) => {
+				const fish = zone.preset === 'small'
+				const figure = fish
+					? pufferFigure(90 + i, null, pufferShade({ x, z }))
+					: snapperFigure(90 + i)
+				// A figure may place its own root as it draws, so each sits in a holder.
+				const holder = new THREE.Group().add(figure.root)
+				holder.position.set(x, 0, z)
+				bench.add(holder)
+				return { figure, holder, fish, x, z, turn: i + zone.bench.opens }
+			}),
+		)
+	}
+	function drawBench(slice) {
+		for (const { figure, holder, fish, x, z, turn } of seats) {
+			const came = fish ? slice.jars.length : (slice.snappers?.length ?? 0)
+			holder.visible = came <= turn
+			if (!holder.visible) continue
+			if (fish) {
+				// Only his prickles over the lip, like any Puffer at rest behind it.
+				const pose = pufferPose(0)
+				figure.draw(slice.t, 0, pose, false, 0)
+				holder.position.y = peek({ x, z }, slice.t)
+			} else {
+				// Asleep on his haunches, mouth shut.
+				const doze = 0.42 + 0.04 * Math.sin(1.3 * slice.t + x)
+				figure.draw(
+					{
+						...snapperPose({ stride: 0, attackAt: null, downAt: null }, 0),
+						whip: { x: 0, z: 1, bend: doze, askew: 0.25, gape: 0, scowl: 0 },
+					},
+					slice.t,
+				)
+			}
+		}
+	}
 	function peek(spec, t) {
 		let lift = 0
 		for (const o of lips) {
@@ -480,6 +527,7 @@ export function createLevelView(
 		borrowed = loan && addBorrowedView(layout, keep, jars[0], placed, island?.wayOut)
 		scarfWalls = architecture ? [...architecture.stonework, ...boxes] : boxes
 		lips = boxes.filter((o) => o.height > 1.2 && o.height < 1.7)
+		seatBench(zones)
 		const dressed = footing ? 'glazier' : loan ? 'borrowed' : hasCourtyard(level) && level
 		if (!court && boxes.length && dressed) {
 			addCourtyard(layout, keep, dressed, boxes, light)
@@ -1074,6 +1122,7 @@ export function createLevelView(
 		traveller.root.visible = !preview && !cameraState.showHand && !cameraState.hideBody
 
 		drawShards(slice.shards ?? [])
+		drawBench(slice)
 		timeEffects.draw(slice.effects ?? [], specs, catchForces)
 		stoneMarks.draw(slice.effects ?? [], slice.devices)
 	}
