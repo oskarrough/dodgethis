@@ -189,7 +189,12 @@ export function buildRoomStair({ block, vault }) {
 	const tread = (x0, x1, z, riser) =>
 		block('sand', (x0 + x1) / 2, z, x1 - x0, 0.5, at(riser) - 0.7, at(riser), 0.035)
 	const landing = at(out + 1)
-	for (let i = 0; i < out; i++) tread(west, inner, start - 0.25 - i / 2, i + 1)
+	for (let i = 0; i < out; i++) {
+		const z = start - 0.25 - i / 2
+		tread(west, inner, z, i + 1)
+		// The ledges beyond this edge look like more steps, with a drop behind them.
+		block('biscuit', inner - 0.1, z, 0.18, 0.5, at(i + 1), at(i + 1) + 0.48, 0.035)
+	}
 	block(
 		'sand',
 		(west + east) / 2,
@@ -212,6 +217,7 @@ export function buildRoomStair({ block, vault }) {
 		landing + 0.3,
 		0.045,
 	)
+	block('biscuit', east - 0.1, (turn + end) / 2, 0.18, turn - end, landing, landing + 0.48, 0.045)
 	for (let i = 0; i < home; i++) {
 		const z = turn + 0.25 + i / 2
 		const riser = out + 2 + i
