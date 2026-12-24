@@ -7,8 +7,8 @@ import { clamp, ease, wrap } from './motion.js'
 import { still, throwOf, yourBall } from './your-throw.js'
 
 // The jars at rest in the World feel your ball. Two of them, on Levels 7 and 8, are joined underneath: put it
-// into either and the other brings it up. From Level 8's south doorway you have one at your side and the other
-// framed at the foot of the stair. A ball that strikes any of the rest comes off her, and she minds.
+// into either and the other brings it up. From beside the one on Level 7 you see the other framed in
+// Level 8's south doorway, at the head of the stair. A ball that strikes any of the rest comes off her, and she minds.
 //
 // The ball is yours in the simulation throughout, even between the two, so a call brings it home from there as
 // from anywhere else. Nobody has to be beaten first, and nothing here opens a fight.
