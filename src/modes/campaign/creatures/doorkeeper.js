@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { playSample } from '../../../core/audio.js'
-import { makeStyleMaterial } from '../../../core/stylepass.js'
+import { glowMaterial } from '../../../core/marks.js'
+import { hex } from '../../../core/style.js'
+import { glows, makeStyleMaterial } from '../../../core/stylepass.js'
 import { onSlab } from '../courts/doorkeeper-lodge.js'
 import T from '../tune.js'
 import { jarFace } from './jar-face.js'
@@ -20,8 +22,9 @@ import { bump, clamp, ease, easeOver, wrap } from './motion.js'
 //
 // With all three little ones awake there is nothing more to do in their room. He hops and calls you from
 // the door, they look from you to him, and once you are out he points you to the stairs.
+// A lamp in the bells' gold burns at the head of them from then on, and none of the three sleeps again.
 //
-// Hook: `const keeper = doorkeeper(scene, lodgeSpots, signal, { solved, onSolved })`; push
+// Hook: `const keeper = doorkeeper(scene, lodgeSpots, signal, { solved, onSolved, woken, onWoken })`; push
 // `keeper.solid` into the walk's collider; give `keeper.weights(player)` to the sim; `keeper.ball(sim)`
 // after each step of it; `keeper.tell(fact)`; `keeper.shake(devices, door)` on the frame's devices
 // before they are drawn; then `keeper(dt, sim, camera)` each frame, with `camera` null and `dt` 0
@@ -273,11 +276,33 @@ function wear(pot, mood, k, { x = 0, y = 0, blink = 0 } = {}) {
 	pot.body.scale.set(wide, pose.tall, wide)
 }
 
+// The lamp at the head of the stairs: cold glass until all three are up, then their gold.
+function stairLamp(owned) {
+	const root = new THREE.Group()
+	const own = (o) => (owned.push(o), o)
+	const globe = own(new THREE.SphereGeometry(0.29, 20, 14))
+	const cold = own(makeStyleMaterial('seaTeal'))
+	const gold = own(makeStyleMaterial('ammo'))
+	const glow = own(glowMaterial(hex('ammo'), 0.5))
+	const glass = new THREE.Mesh(globe, cold)
+	const halo = new THREE.Mesh(globe, glow)
+	glows(halo, hex('ammo'))
+	root.add(glass, halo)
+	return {
+		root,
+		burn(on, t = 0) {
+			glass.material = on ? gold : cold
+			halo.visible = on
+			halo.scale.setScalar(1.45 + 0.12 * Math.sin(t * 2.4))
+		},
+	}
+}
+
 export function doorkeeper(
 	scene,
 	spots,
 	signal,
-	{ solved: open = false, onSolved = () => {} } = {},
+	{ solved: open = false, onSolved = () => {}, woken = false, onWoken = () => {} } = {},
 ) {
 	const { keeper: at, gate, slab } = spots
 	const owned = []
@@ -290,8 +315,12 @@ export function doorkeeper(
 		one.root.position.set(spot.x, spot.y, spot.z)
 		one.root.rotation.y = Math.PI / 2
 		scene.add(one.root)
-		return { ...one, up: false, age: 9, i }
+		return { ...one, up: woken, age: 9, i }
 	})
+	const lamp = stairLamp(owned)
+	lamp.root.position.set(spots.lamp.x, spots.lamp.y, spots.lamp.z)
+	scene.add(lamp.root)
+	lamp.burn(woken)
 
 	const solid = { x: at.x, z: at.z, halfX: HALF, halfZ: HALF, bottom: at.y, height: at.y + TALL }
 	const outward = Math.PI / 2 // facing the bridge
@@ -443,6 +472,11 @@ export function doorkeeper(
 		const all = little.every((one) => one.up)
 		const before = family
 		family = all ? family + dt : 0
+		if (all && !woken) {
+			woken = true
+			onWoken()
+		}
+		lamp.burn(woken, age)
 		const call = Math.floor((family - 1.2) / HAIL)
 		if (all && call > Math.floor((before - 1.2) / HAIL) && call < CALLS && spots.within(player)) {
 			sound(CHEER, 0.6, 1.2, CALL)
@@ -624,7 +658,7 @@ export function doorkeeper(
 	signal.addEventListener(
 		'abort',
 		() => {
-			for (const { root } of [pot, ...little]) root.removeFromParent()
+			for (const { root } of [pot, lamp, ...little]) root.removeFromParent()
 			for (const o of owned) o.dispose()
 		},
 		{ once: true },
@@ -644,6 +678,12 @@ export function doorkeeper(
 		weights,
 		reset,
 		solved: () => solved,
+		woken: () => woken,
+		// Once they have all been up, a new sim starts with their bells lit and their shutters down.
+		wake(state, bed) {
+			if (woken)
+				spots.little.forEach((_, i) => (state.targets[spots.bells + i] = state.doors[bed + i] = 1))
+		},
 		// The door gives a little under him. Only the drawing: its stone stays shut.
 		shake(devices, door) {
 			if (devices && dip > devices.doors[door]) devices.doors[door] = dip

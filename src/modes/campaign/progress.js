@@ -71,6 +71,8 @@ export function worldMemory(onFailure) {
 		kiln: world?.kiln === true,
 		// The small pot past the west bridge has his door open.
 		doorkeeper: world?.doorkeeper === true,
+		// His three little ones are up, and the lamp by the stairs burns.
+		little: world?.little === true,
 		// The guácharo has shown itself. Until then it comes on the first night you bring.
 		guacharo: world?.guacharo === true,
 		// The stick owl's sticks by his doors, and how long until he is next about (stick-owl.js).

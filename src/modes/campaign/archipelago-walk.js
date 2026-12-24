@@ -57,7 +57,7 @@ import { pufferSeesaw } from './creatures/puffer-seesaw.js'
 import { stickOwl } from './creatures/stick-owl.js'
 import { burrowSolids } from './courts/stick-burrows.js'
 import { chairSpots } from './courts/chair-terrace.js'
-import { LODGE_GATE, lodgeSpots } from './courts/doorkeeper-lodge.js'
+import { backOnPorch, LODGE_GATE, lodgeSpots } from './courts/doorkeeper-lodge.js'
 import { statueRoom } from './courts/statue-room.js'
 import { sluiceCage } from './courts/upper-courts.js'
 import { createGnomonDial } from './courts/gnomon-hint.js'
@@ -521,6 +521,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		run.signal,
 		{
 			solved: memory?.doorkeeper,
+			woken: memory?.little,
+			onWoken: () => memory?.remember({ little: true }),
 			onSolved: () => {
 				found('doorkeeper')
 				memory?.remember({ doorkeeper: true })
@@ -840,7 +842,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				})
 			}
 			next.restoreDevices(state)
-		} else if (bellOpened || waterOpen || glassLatched || keeper.solved()) {
+		} else if (bellOpened || waterOpen || glassLatched || keeper.solved() || keeper.woken()) {
 			// Lower the open doors before checking the walker's footing. Other devices start afresh.
 			const state = next.deviceState()
 			if (bellOpened) state.targets[bellTarget] = state.doors[bellDoor] = 1
@@ -848,6 +850,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (waterOpen && waterLever >= 0 && waterDoor >= 0)
 				state.levers[waterLever] = state.doors[waterDoor] = 1
 			if (keeper.solved()) state.plates[lodgePlate] = state.doors[lodgeDoor] = 1
+			keeper.wake(state, lodgeDoor + 1)
 			next.restoreDevices(state)
 		}
 		editableIslands.forEach((island, i) => {
@@ -989,6 +992,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			reunited,
 			lanterns: ferry.lanterns,
 			doorkeeper: keeper.solved(),
+			little: keeper.woken(),
 			...earned,
 		})
 	}
@@ -1987,7 +1991,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const over = { ...p }
 			const back = leaptAtHeron(lastSafe, p)
 				? places.heronLeap.to
-				: (upTowerStair(lastSafe) ?? backOnWestBridge(lastSafe, p, cleared.has('island-level-3')))
+				: (upTowerStair(lastSafe) ??
+					backOnWestBridge(lastSafe, p, cleared.has('island-level-3')) ??
+					backOnPorch(lastSafe, p))
 			if (back) Object.assign(ground, back)
 			const look = { yaw, pitch }
 			cancelBeckon()

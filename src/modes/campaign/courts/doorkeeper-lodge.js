@@ -1,4 +1,5 @@
 import { plateHalf } from '../devices.js'
+import { rail } from './west-bridge.js'
 
 // The doorkeeper's lodge, at the end of the west bridge where the road turns down to the Snapper.
 // Walk straight on instead and you come to a porch, a teal door and a small pot standing on the
@@ -18,6 +19,7 @@ const gate = { x: -61.7, half: 0.9, height: 2.2 }
 const slab = { x: -57.3, y, z: 77.45 }
 const sill = y + 0.42 // the little ones' floor
 const nook = { half: 0.38, tall: 0.72 }
+const flight = { tread: 11.3 / 12, fall: 2.7 / 12 } // the stairs, as archipelago.js builds them
 const beds = [75.15, middle, 77.85]
 
 export const lodgeSpots = {
@@ -27,6 +29,8 @@ export const lodgeSpots = {
 	gate: { x: gate.x, y, z: middle, height: gate.height },
 	little: beds.map((z) => ({ x: room.west - 0.42, y: sill, z })),
 	stairs: { x: -53, z: 73 }, // the way on, down to the Snapper
+	// On the post at the head of those stairs, over the rail, where the room's door frames it.
+	lamp: { x: -54.73, y: y + 2.98, z: middle - half + 0.14 },
 	// Past the door, with the whole of the walker clear of it.
 	within: ({ x, y: at, z }) =>
 		x < room.east && x > back && Math.abs(z - middle) < half && at > y - 0.5 && at < y + 2.6,
@@ -34,24 +38,24 @@ export const lodgeSpots = {
 
 const shutter = (i) => `doorkeeper:bed-${i}`
 
+// A fall from the porch or the landing ends on the porch again, facing the stairs.
+const stood = { x0: porch.west, x1: -50.6, z0: 71, z1: 83 }
+const over = { x0: -64, x1: -46, z0: 66, z1: 87 }
+const inside = (box, { x, z }) => x > box.x0 && x < box.x1 && z > box.z0 && z < box.z1
+export const backOnPorch = (last, at) =>
+	inside(stood, last) && inside(over, at) && Math.abs(last.y - y) < 1
+		? { x: -56.6, y, z: 76.4, yaw: -0.8, pitch: 0 }
+		: null
+
 export function buildDoorkeeperLodge({ block, dome }) {
 	const mid = (a, b) => (a + b) / 2
 	const top = y + 3
 	block('sand', mid(porch.east, back), middle, porch.east - back, half * 2, y - 2.4, y, 0.08)
 	block('porcelain', -61.6, middle, 5.6, 3.2, y - 12, y - 2.3, 0.2)
 	for (const s of [-1, 1]) {
-		// The porch's kerbs run on from the landing's; the lodge's walls stand taller behind them.
+		// The west bridge's rail runs along the porch, on the stairs' side as far as their head.
 		const kerb = middle + s * (half - 0.14)
-		block(
-			'biscuit',
-			mid(porch.east, porch.west),
-			kerb,
-			porch.east - porch.west,
-			0.28,
-			y,
-			y + 0.35,
-			0.05,
-		)
+		rail({ block }, [porch.west, kerb], [s < 0 ? lodgeSpots.lamp.x + 0.1 : porch.east, kerb])
 		block('porcelain', mid(porch.west, back), kerb, porch.west - back, 0.28, y, y + 2.1, 0.05)
 		block('celadon', mid(room.east, back), kerb, room.east - back, 0.44, y + 2.1, y + 2.26, 0.05)
 		// Either side of the door, a pier with a little cap.
@@ -60,6 +64,22 @@ export function buildDoorkeeperLodge({ block, dome }) {
 		block('porcelain', gate.x, z, 0.6, pier, y, y + gate.height, 0.05)
 		dome('biscuit', gate.x, middle + s * 1.95, top + 0.14, 0.34)
 	}
+	const { lamp } = lodgeSpots
+	// Past the stairs' head it closes the landing's corner, and goes down the first steps on either side,
+	// where a hop off the landing would clear their cheeks.
+	const corner = 2 * lodgeSpots.stairs.x - lamp.x
+	rail({ block }, [corner - 0.1, lamp.z], [-50.7, lamp.z])
+	const { tread, fall } = flight
+	for (const px of [lamp.x, corner])
+		for (let i = 0; i < 4; i++) {
+			const pz = middle - half - tread * (i + 0.5)
+			const step = y - fall * (i + 1)
+			block('sand', px, pz, 0.12, tread + 0.08, step + 1.2, step + 1.44, 0.03)
+			block('oxide', px, pz, 0.24, tread + 0.08, step + 2.06, step + 2.36, 0.05)
+			if (i % 2) block('biscuit', px, pz - tread / 2 + 0.1, 0.2, 0.2, step, step + 2.1, 0.04)
+		}
+	block('biscuit', lamp.x, lamp.z, 0.3, 0.3, y, lamp.y - 0.3, 0.05)
+	block('celadon', lamp.x, lamp.z, 0.42, 0.42, lamp.y - 0.36, lamp.y - 0.26, 0.03)
 	block('oxide', gate.x, middle, 0.6, half * 2 + 0.5, y + gate.height, top, 0.06)
 	block('celadon', gate.x, middle, 0.86, half * 2 + 0.76, top, top + 0.14, 0.05)
 

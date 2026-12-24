@@ -8,7 +8,7 @@ const south = 78.23
 const bank = -10.75 // the middle of the court's west wall
 const far = -19.25
 
-function rail({ block }, [x0, z0], [x1, z1]) {
+export function rail({ block }, [x0, z0], [x1, z1]) {
 	const alongX = z0 === z1
 	const x = (x0 + x1) / 2
 	const z = (z0 + z1) / 2
