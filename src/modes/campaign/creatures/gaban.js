@@ -3,7 +3,8 @@ import T from '../tune.js'
 // Gabán: a great shaggy creature with six arms, like three people in one coat. Four of the arms are
 // folded over his belly, and whatever you throw at them he catches, looks over and politely lobs back.
 // But his own throw takes every arm he has, and leaves the belly bare until they are folded again. And
-// if you catch a ball of his he forgets his dignity: he starts, and then all six hands come out for it.
+// if you catch a ball of his he forgets his dignity: up go his arms in surprise, and then all six hands
+// come out for it. His belly is bare from the moment you have the ball, so a quick throw is a good one.
 // Two balls in the belly and he sits down.
 //
 // What he is about is one plain flat object, `jar.coat`, so a snapshot and a replay can copy it. `was` is
@@ -13,7 +14,7 @@ export const G = {
 	heave: 0.65, // seconds that the ball goes up before the ordinary windup
 	open: 1.5, // after the throw, until the arms are folded again
 	every: 4.4, // from one throw to the next
-	startle: 0.55, // arms clapped shut when you catch his throw, before the hands come out
+	startle: 0.4, // arms thrown up when you catch his throw, before the hands come out
 	soft: 0.12, // the same after a polite lob, which he half hoped you would catch
 	beg: 4, // how long the hands stay out
 	missed: 0.9, // and how long after you have thrown the ball somewhere else
@@ -25,7 +26,8 @@ export const G = {
 
 export const createCoat = () => ({ mode: 'guard', was: 'guard', since: -9, shots: 0, soft: false })
 
-export const bare = ({ mode }) => mode === 'heave' || mode === 'open' || mode === 'beg'
+const BARE = ['heave', 'open', 'startle', 'beg']
+export const bare = ({ mode }) => BARE.includes(mode)
 
 // Standing still slows the world, but never while his hands are on their way.
 export const hurried = (jars, balls, t) =>
@@ -97,18 +99,16 @@ export function createGabanRules({ player, emit, toss }) {
 		// A ball of yours reached him. False if it did him no harm.
 		struck(jar, ball, t) {
 			const { mode, was, since } = jar.coat
-			// You let go while the belly was bare: that throw is yours, even if you have since caught his.
+			// You let go while the belly was bare: that throw is yours, even if his arms are now closing.
 			const beaten =
-				bare({ mode: was }) &&
-				ball.releasedAt < since &&
-				(mode === 'startle' || (mode === 'guard' && t - since < G.fold))
+				bare({ mode: was }) && ball.releasedAt < since && mode === 'guard' && t - since < G.fold
 			if (bare(jar.coat) || beaten) {
 				// The ball over his head is forgotten.
 				jar.windup = 0
 				if (!jar.cracked) go(jar, 'hurt', t, null)
 				return true
 			}
-			if (mode === 'guard' || mode === 'startle') {
+			if (mode === 'guard') {
 				ball.gone = true
 				go(jar, 'inspect', t)
 			}
