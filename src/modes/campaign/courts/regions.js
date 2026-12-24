@@ -27,6 +27,14 @@ export const places = {
 		{ x: -6.7, z: 49, top: 0.55 },
 		{ x: -4.3, z: 46.8, top: 1.1 },
 	],
+	// From the Aqueduct's tower stair the Heron stands straight ahead over the gap, and the west arch
+	// hides these stones. Leap at him from the stair (y above `high`) and the wind sets you down before
+	// them instead, with the stones and the Heron in view.
+	heronLeap: {
+		from: { x0: -2, x1: 6.5, z0: 52, z1: 66, high: 2.5 },
+		over: { x0: -2.4, x1: 2.4, z0: 43.5, z1: 59.4 },
+		to: { x: -7.3, y: 0, z: 54.6, yaw: -0.11, pitch: 0 },
+	},
 	// Altamesa: rock walls 3 m thick round a hollow, its rim at 7.2, its floor at 1.8.
 	altamesa: { x0: 64, x1: 82, z0: 58, z1: 76, rim: 7.2, floor: 1.8 },
 	hollow: { x0: 67, x1: 79, z0: 61, z1: 73 },
