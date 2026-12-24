@@ -25,6 +25,7 @@
 		"cast": "bun scripts/cast.js",
 		"capture": "bun scripts/capture.js",
 		"land": "bun scripts/land.js",
+		"live": "bun scripts/live.js",
 		"play": "bun scripts/play-link.js",
 		"new:trial": "bun scripts/new-trial.js",
 		"decal-sheet": "bun scripts/decal-sheet.js",

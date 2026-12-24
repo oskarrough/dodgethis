@@ -145,7 +145,9 @@ function land(args) {
 		// An empty @ elsewhere moves up to the landed result.
 		if (!log(`${tip}::@`).length && log('@ & empty() & description(exact:"")').length)
 			sh(['jj', 'new', 'main@origin'])
-		console.log(`Landed ${tip.slice(0, 8)} on main:\n${list}`)
+		console.log(
+			`Landed ${tip.slice(0, 8)} on main:\n${list}\nTo test it on the live site: bun run live ${tip.slice(0, 8)}`,
+		)
 		return
 	}
 	throw new Error('main moved three times while testing; nothing landed. Run it again.')
