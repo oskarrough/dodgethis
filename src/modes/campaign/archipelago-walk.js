@@ -2179,11 +2179,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (round) return
 		if (calling && (calling.left -= dt) <= 0) {
 			calling = null
-			if (sim.callHome()) {
-				if (calls < HINT_LESSONS) {
-					calls++
-					memory?.remember({ called: calls })
-				}
+			const home = sim.callHome()
+			// A ball that rolled home by itself while the fingers curled was called all the same.
+			if (calls < HINT_LESSONS && (home || sim.player.held !== null)) {
+				calls++
+				memory?.remember({ called: calls })
+			}
+			if (home) {
 				mirrorEcho.afterSim(sim, 0, mirrorPortalOpen())
 				tellFacts()
 			}
