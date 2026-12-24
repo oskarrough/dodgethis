@@ -33,7 +33,14 @@ export const bellDoorId = 'aqueduct:bell-stair'
 export function bellStairDevices({ x, y, z }) {
 	return [
 		{ device: 'door', id: bellDoorId, ...door, x: door.x + x, y, z: door.z + z },
-		{ device: 'target', x: bell.x + x, y: plinth + y, z: bell.z + z, to: [bellDoorId] },
+		{
+			device: 'target',
+			x: bell.x + x,
+			y: plinth + y,
+			z: bell.z + z,
+			to: [bellDoorId],
+			stays: true, // another blow only rings it
+		},
 		{ device: 'plate', x: plate.x + x, y, z: plate.z + z, to: [bellDoorId] },
 	]
 }
