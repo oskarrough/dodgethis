@@ -313,7 +313,7 @@ export function espiraAsleep(scene, sun, signal, solids = [], stonework = []) {
 		if (!tickle.event) return
 		if (tickle.event === 'laugh') {
 			// Awake and smiling for as long as it lasts, with her head where it lies.
-			proudUntil = Math.max(proudUntil, t + 3.2)
+			proudUntil = Math.max(proudUntil, t + 4)
 			toward = 0
 			flickAt = t
 			pitch = 0

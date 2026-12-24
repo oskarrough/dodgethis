@@ -22,9 +22,11 @@ export const TICKLE = {
 	air: 0.2, // seconds off the ground that make a hop of a step
 	near: 9, // metres at which it starts to quiver
 	reach: [-9, 5], // metres below and above the spot where a laugh picks you up
-	far: 10.5, // metres it carries you
-	ride: 2.1, // seconds that takes
-	bounces: 3,
+	// Metres along her where it sets you down. Lower than 68 her next coil hangs so near that a hop
+	// shoves you sideways, up to 3 m and off her.
+	to: 69,
+	pace: 5.5, // m/s it carries you, on average
+	bounce: 3.6, // metres to a bounce, about
 	high: 0.42, // metres to a bounce
 	clear: 0.22, // metres over the line of her back, so that no stair is in the way
 	hump: 0.6, // metres the hump lifts her stairs
@@ -88,19 +90,28 @@ export function espiraTickle() {
 		crest.s = s ?? middle
 		crest.high = 0.01
 		rest = Infinity
-		if (s !== null && s !== undefined)
-			ride = { t: 0, s, from: { x: player.x, y: player.y, z: player.z } }
+		if (s !== null && s !== undefined) {
+			const far = TICKLE.to - s
+			ride = {
+				t: 0,
+				s,
+				far,
+				time: far / TICKLE.pace,
+				bounces: Math.round(far / TICKLE.bounce),
+				from: { x: player.x, y: player.y, z: player.z },
+			}
+		}
 	}
 
 	function carry(dt, p) {
-		const before = ride.s + TICKLE.far * smoothstep(ride.t, 0, 1)
-		const beat = Math.floor(ride.t * TICKLE.bounces)
-		ride.t = Math.min(1, ride.t + dt / TICKLE.ride)
-		const s = ride.s + TICKLE.far * smoothstep(ride.t, 0, 1)
+		const before = ride.s + ride.far * smoothstep(ride.t, 0, 1)
+		const beat = Math.floor(ride.t * ride.bounces)
+		ride.t = Math.min(1, ride.t + dt / ride.time)
+		const s = ride.s + ride.far * smoothstep(ride.t, 0, 1)
 		const q = along(s)
-		const up = TICKLE.high * Math.abs(Math.sin(Math.PI * TICKLE.bounces * ride.t))
+		const up = TICKLE.high * Math.abs(Math.sin(Math.PI * ride.bounces * ride.t))
 		const k = smoothstep(ride.t, 0, 0.14)
-		if (ride.t < 1 && Math.floor(ride.t * TICKLE.bounces) > beat) tickle.event = 'bounce'
+		if (ride.t < 1 && Math.floor(ride.t * ride.bounces) > beat) tickle.event = 'bounce'
 		p.x = lerp(ride.from.x, q.x, k)
 		p.y = lerp(ride.from.y, q.y + TICKLE.clear, k) + up
 		p.z = lerp(ride.from.z, q.z, k)
