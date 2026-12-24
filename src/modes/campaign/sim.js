@@ -359,9 +359,30 @@ export function createSimulation(
 		architecture
 			? obstacles.filter((o) => o.bottom < walkers[kind].height && o.height > 0)
 			: obstacles
+	// `ballHome`, in a first meeting: once you have had a ball it is yours. Spent, it comes back to
+	// your hand; until it has, nobody arrives and nobody attacks; and a Snapper bites only from in
+	// front of you, coming round into view by himself if you have lost sight of him.
+	const ballHome = !!encounter.ballHome
+	let everHeld = false
+	const inView = (s) => {
+		const dx = s.x - player.x
+		const dz = s.z - player.z
+		const ahead = -dx * Math.sin(player.yaw) - dz * Math.cos(player.yaw)
+		return ahead > 0.64 * Math.hypot(dx, dz)
+	}
 	const pack =
 		encounter.snappers?.length || hasZone('snapper')
 			? createSnappers(encounter.snappers ?? [], player, walls('snapper'), jars, {
+					...(ballHome && {
+						calm: (s) => player.held === null || !inView(s),
+						goal: (s) =>
+							inView(s)
+								? player
+								: {
+										x: player.x - 3.2 * Math.sin(player.yaw),
+										z: player.z - 3.2 * Math.cos(player.yaw),
+									},
+					}),
 					emit: fact,
 					touches: playerContact,
 					supported: onFloor,
@@ -472,8 +493,22 @@ export function createSimulation(
 		return arriving(ball, sim.hand(), sim.catchable, jars[ball.from].opening?.patient)
 	}
 	// The least the world slows to while you stand still, and have stood for so many real seconds.
+	// Nor does a Snapper you cannot see wait in slow motion: stand still and he comes round to you.
+	const prowl = (still) =>
+		ballHome &&
+		still >= T.firstFight.patience &&
+		!!snappers?.some(
+			(s) =>
+				s.downAt === null &&
+				s.attackAt === null &&
+				(!inView(s) || Math.hypot(s.x - player.x, s.z - player.z) > 3.55),
+		)
+			? 1
+			: 0
 	sim.pace = (still = 0) =>
-		sim.over ? 0 : Math.max(lesson(jars, balls, sim.hand(), sim.catchable), impatience(still))
+		sim.over
+			? 0
+			: Math.max(lesson(jars, balls, sim.hand(), sim.catchable), impatience(still), prowl(still))
 	// In a first fight nobody waits in slow motion for the next to arrive.
 	const between = () =>
 		!!firstFight &&
@@ -1318,6 +1353,13 @@ export function createSimulation(
 			return
 		}
 		jar.wakes = undefined
+		// Once the ball is yours nobody throws another. A Puffer still swells to show where it goes.
+		if (ballHome && everHeld) {
+			if (jar.holds && (jar.released === undefined || sim.t - jar.released > jar.holds + 1.3))
+				jar.released = sim.t
+			jar.next = sim.t + 0.1
+			return
+		}
 		// While you are learning she never throws at a full hand. Take your time and aim.
 		if (firstFight && player.held !== null) {
 			jar.next = sim.t + 0.1
@@ -1427,6 +1469,7 @@ export function createSimulation(
 	function spawnArrivals() {
 		for (const zone of zones) {
 			if (sim.t + 1e-9 < zone.next) continue
+			if (ballHome && everHeld && player.held === null) continue
 			// `put`: at the very middle of the zone, or as near as there is room.
 			const angle = zone.put ? undefined : zone.random() * Math.PI * 2
 			const point = findArrival(zone, ground, sim, angle)
@@ -1867,6 +1910,11 @@ export function createSimulation(
 			if (staggered) {
 				foe.hurt = true
 				foe.blow = { t: sim.t, ...contact, ...blow }
+				// In a first meeting a ball in the face stops the bite he had begun.
+				if (ballHome && foe.attackAt !== undefined) {
+					foe.attackAt = null
+					foe.readyAt = sim.t + 1.2
+				}
 				return
 			}
 			foe.downAt = sim.t
@@ -2004,6 +2052,17 @@ export function createSimulation(
 		for (let i = balls.length - 1; i >= 0; i--) if (balls[i].gone) balls.splice(i, 1)
 		if (one && player.held === null && !devices.occupied() && !balls.some((b) => b.owner === 'you'))
 			refillHand()
+		if (player.held !== null) everHeld = true
+		else if (ballHome && everHeld && !sim.over) {
+			// Your ball has landed somewhere. A moment later it is in your hand again.
+			const mine = balls.filter((b) => b.owner === 'you' && !b.gone)
+			for (const b of mine) if (b.bounced) b.homeAt ??= sim.t + 0.6
+			if (mine.every((b) => sim.t >= (b.homeAt ?? Infinity))) {
+				for (const b of mine) b.gone = true
+				refillHand()
+				fact('call', { ball: player.held })
+			}
+		}
 	}
 
 	function endRound(result) {

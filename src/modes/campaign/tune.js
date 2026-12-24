@@ -149,6 +149,9 @@ export default {
 			// her; then the Puffer who watched from the other corner. Nobody comes from an alley.
 			9: {
 				firstFight: { mercy: 1 }, // one loss, and from then on every ball drops into your empty hand
+				// Once you have had a ball it is yours: spent, it comes home; until it has, nobody
+				// arrives or attacks; and the Snapper bites only from in front of you.
+				ballHome: true,
 				first: { fireAt: 1, opening: { flight: 1.4, gentle: true, soft: true } },
 				arrivals: [
 					{

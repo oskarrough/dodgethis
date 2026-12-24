@@ -66,7 +66,8 @@ export function createSnappers(
 	obstacles,
 	jars,
 	// `struck`, when given, answers for a bite on stone, and he lives. Without it a wall is his end.
-	{ emit, touches, miss, defeat, supported, navigation, struck },
+	// `calm` says he may not bite just now, and `goal` where he should be going meanwhile.
+	{ emit, touches, miss, defeat, supported, navigation, struck, calm, goal },
 ) {
 	const snappers = []
 	function add({ x, z }) {
@@ -88,10 +89,10 @@ export function createSnappers(
 	const { sweepObstacles } = navigation
 	const route = pursuit(player, obstacles, snapperRadius, navigation)
 	function chase(s, dt) {
-		const goal = route(s, player)
-		if (!goal) return
-		const step = Math.min(4.9 * dt, gap(s, goal))
-		const heading = Math.atan2(goal.x - s.x, goal.z - s.z)
+		const to = route(s, goal?.(s) ?? player)
+		if (!to) return
+		const step = Math.min(4.9 * dt, gap(s, to))
+		const heading = Math.atan2(to.x - s.x, to.z - s.z)
 		// Skirt a live pot or a partner on the turn; never shove the player into cover.
 		for (const angle of [heading, heading + Math.PI / 2, heading - Math.PI / 2]) {
 			const next = ahead(s, angle, step)
@@ -120,6 +121,12 @@ export function createSnappers(
 				const distance = gap(s, player)
 				if (distance > 3.55 || sweepObstacles(s, player, toothRadius, obstacles) !== null) {
 					chase(s, dt)
+					continue
+				}
+				if (calm?.(s)) {
+					// Out of your sight he comes round to the front. In it, he waits where he is.
+					if (goal(s) !== player) chase(s, dt)
+					else s.yaw = Math.atan2(player.x - s.x, player.z - s.z)
 					continue
 				}
 				s.yaw = Math.atan2(player.x - s.x, player.z - s.z)

@@ -3287,7 +3287,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		// it goes to where you stood and is in the air long enough to be seen and answered.
 		// Only the creature that was resting here opens the fight; the rest arrive.
 		const alone = (list = []) => list.filter((one) => one === start.first)
-		const lesson = taught && { snappers: alone(encounter.snappers), zones: taught.arrivals }
+		const lesson = taught && {
+			snappers: alone(encounter.snappers),
+			zones: taught.arrivals,
+			ballHome: taught.ballHome,
+		}
 		const opens = taught
 			? alone(encounter.jars).map((jar) => ({ ...jar, ...taught.first }))
 			: encounter.jars

@@ -854,6 +854,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					...gaze,
 					side: fact.sat ? 0 : side,
 					...(fact.sat && { sat: true }),
+					// Teeth or a bill, not a ball: the stamp of a ball on the lens would say the wrong thing.
+					...(fact.ball === undefined && { bitten: true }),
 					ball: fact.ball,
 					age: 0,
 					bounce: null,
@@ -1303,7 +1305,11 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					title,
 					action,
 					knocked: camera.lockedPov && !!(frame.knock || frame.tumble),
-					impact: camera.lockedPov && !frame.knock?.sat && frame.knock?.age < T.impact,
+					impact:
+						camera.lockedPov &&
+						!frame.knock?.sat &&
+						!frame.knock?.bitten &&
+						frame.knock?.age < T.impact,
 					aim,
 					film: active && phase === 'replay' && sim.over === 'won',
 					shut: irisShut(),
