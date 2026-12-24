@@ -40,6 +40,9 @@ const kerbs = [
 	{ across: 'x', at: -6.27, out: -1, from: 98, to: 114.2, high: yard },
 	{ across: 'z', at: 113.72, out: 1, from: -6.7, to: 6.7, high: yard },
 	{ across: 'x', at: 6.27, out: 1, from: 105, to: 114.2, high: yard },
+	// Round the rim's east corner to where the walk behind the kiln begins.
+	{ across: 'z', at: 86.1, out: 1, from: 10.55, to: 11.7, high: court },
+	{ across: 'z', at: 86.32, out: 1, from: 11.7, to: 15.9, high: court },
 	...[-1, 1].flatMap((out) => {
 		const run = (a, b) => (out < 0 ? { from: -b, to: -a } : { from: a, to: b })
 		return [
@@ -47,6 +50,7 @@ const kerbs = [
 			{ across: 'z', at: 98.28, out: -1, ...run(1.45, 6.3), high: yard },
 			{ across: 'x', at: out * 1.9, out, from: 97.5, to: 98.73, high: yard },
 			{ across: 'x', at: out * 1.8, out, from: 85.31, to: 97.5, high: stairs },
+			// The rim stops with its kerb: past its west end lies the way onto the ferryman's quay.
 			{ across: 'z', at: 85.76, out: 1, ...run(1.35, 10.55), high: court },
 		]
 	}),
@@ -55,7 +59,7 @@ const PAST = 0.4 // metres over the line still held: more than the longest step 
 
 // Hook: `walk: holdOnFirstRoad(walk)` on the World's collider.
 export const holdOnFirstRoad = (walk) => (p, wasY, slide) => {
-	if (!p.grounded && p.z > 85 && p.z < 115 && Math.abs(p.x) < 12)
+	if (!p.grounded && p.z > 85 && p.z < 115 && p.x > -12 && p.x < 16)
 		for (const { across, at, out, from, to, high } of kerbs) {
 			const along = across === 'x' ? p.z : p.x
 			const over = (p[across] - at) * out + T.radius
