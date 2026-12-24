@@ -408,13 +408,49 @@ const idleQuit = {
 	},
 }
 
+// Only Workers Builds has the upload token. A failed upload may cost us a stack
+// trace, never a deploy. A failed cleanup, on the other hand, must stop the build.
+const commit = process.env.WORKERS_CI_COMMIT_SHA
+const upload = commit && process.env.SENTRY_AUTH_TOKEN
+const privateMaps = {
+	name: 'private-source-maps',
+	apply: 'build',
+	writeBundle({ dir }) {
+		if (!commit) return
+		try {
+			if (upload)
+				execFileSync(
+					'bunx',
+					[
+						'sentry@4.9.0',
+						'sourcemap',
+						'upload',
+						'oskarrough/dodgethis',
+						join(dir, 'assets'),
+						'--url-prefix',
+						'~/assets',
+						'--release',
+						commit,
+						'--no-wait',
+					],
+					{ stdio: 'inherit', timeout: 60000 },
+				)
+		} catch {
+			console.warn('Sentry could not read the source maps for', commit)
+		} finally {
+			for (const path of readdirSync(dir, { recursive: true }))
+				if (path.endsWith('.map')) rmSync(join(dir, path))
+		}
+	},
+}
+
 export default defineConfig({
-	plugins: [idleQuit, wasm(), folderSlash, soundKeep, soundCandidates, pages, drune],
+	plugins: [idleQuit, wasm(), folderSlash, soundKeep, soundCandidates, pages, drune, privateMaps],
 	// The build's id, its time: online rooms only seat guests from the same build (online/net.js `BUILD`).
 	define: {
 		__BUILD__: String(Date.now()),
 		// The commit Workers Builds deploys, so player feedback names the version it came from.
-		__COMMIT__: JSON.stringify(process.env.WORKERS_CI_COMMIT_SHA || 'dev'),
+		__COMMIT__: JSON.stringify(commit || 'dev'),
 	},
 	server: {
 		// Vite rejects Host headers it does not recognise. Two dev setups need
@@ -431,6 +467,7 @@ export default defineConfig({
 	},
 	build: {
 		target: 'esnext',
+		sourcemap: upload ? 'hidden' : false,
 		rollupOptions: {
 			treeshake: false,
 			// Every reviews/**/*.html and studio/**/*.html, so a new page ships without editing this list.
