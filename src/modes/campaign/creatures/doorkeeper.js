@@ -13,7 +13,7 @@ import { bump, clamp, ease, easeOver, wrap } from './motion.js'
 //
 // He hops and waves at whoever comes along the bridge, and the door rattles as he lands. Stand beside him and the door goes down, and
 // he is quite sure that was him; step off and it isn't. A ball in the belly rocks him, and the door
-// jumps with the blow, which gives him an idea. (One bad try gives him the same.) From then on he
+// jumps with the blow, which gives him an idea. (One try of his own gives him the same.) From then on he
 // looks at the ball in your hand, then up at his own open mouth, and stretches. Throw it in and he
 // swallows it, sits down hard, and the door goes down and stays. He gives the ball back, and holds
 // the door for you ever after, beaming. He will never know.
@@ -32,7 +32,8 @@ const CALL = 14 // metres his knocking carries at half strength; all else fades 
 const NEAR = 15 // metres: he only performs for company
 const TRY = { rest: 1.7, heave: 0.75, strain: 1.15, crushed: 2.9 } // seconds of each act
 const DIP = 0.13 // how far down the door goes for him, of the whole way
-const GULP = 0.42 // from his lips to the bottom
+const SNAP = 0.16 // to tip forward and catch a throw that would have hit him in the face
+const GULP = 0.42 // from the catch to the bottom
 const KEEP = 1.7 // and how long he holds on to it before it comes back up
 const SKIN = { body: 'terracotta', band: 'cream' }
 
@@ -77,6 +78,26 @@ const moods = {
 		arms: -0.75,
 		lean: 0.24,
 		tall: 0.88,
+	},
+	cross: {
+		brow: -0.03,
+		bend: -0.55,
+		open: 0.9,
+		cheek: 0,
+		mouth: -0.7,
+		arms: -0.6,
+		lean: 0.05,
+		tall: 0.96,
+	},
+	gulping: {
+		brow: 0.1,
+		bend: 0,
+		open: 2,
+		cheek: 0,
+		mouth: 0.2,
+		arms: 0.9,
+		lean: 1,
+		tall: 0.92,
 	},
 	hailing: {
 		brow: 0.08,
@@ -272,14 +293,15 @@ export function doorkeeper(
 	const outward = Math.PI / 2 // facing the bridge
 	const toGate = Math.atan2(gate.x - at.x, gate.z - at.z)
 	let solved = open
-	let act, t, age, fails, asking, blow, swallowed, spat, helped, cheer, yaw, stood, dip
+	let act, t, age, fails, asking, blow, refused, swallowed, spat, helped, cheer, yaw, stood, dip
 	function reset() {
 		solved ||= open
 		act = 'rest'
 		t = age = fails = dip = 0
 		asking = helped = stood = false
 		blow = cheer = 9
-		swallowed = null // the ball in him, and for how long
+		swallowed = null // the ball in him, for how long, and where he caught it
+		refused = null // the ball that last bounced off him
 		spat = null
 		solid.ballsPass = false
 		yaw = outward
@@ -326,8 +348,16 @@ export function doorkeeper(
 			const b = sim.balls.find((o) => o.id === swallowed.id && o.owner === 'you')
 			if (!b) swallowed = null // called home out of his belly
 			else if (swallowed.age < KEEP) {
-				const down = easeOver(swallowed.age, 0, GULP)
-				Object.assign(b, { x: at.x, y: at.y + 0.86 - 0.5 * down, z: at.z })
+				// From wherever he caught it to his lips, then down.
+				const { age: since, from } = swallowed
+				const k = easeOver(since, 0, SNAP)
+				const down = easeOver(since, SNAP, GULP - SNAP)
+				// His lips tip with him, and the ball goes down along the way he leans.
+				const depth = 0.86 - 0.5 * down
+				const out = depth * Math.sin(pot.pose.lean)
+				b.x = from.x + (at.x + out * Math.sin(yaw) - from.x) * k
+				b.y = from.y + (at.y + depth * Math.cos(pot.pose.lean) - from.y) * k
+				b.z = from.z + (at.z + out * Math.cos(yaw) - from.z) * k
 				Object.assign(b, { vx: 0, vy: 0, vz: 0, gravity: 0, rest: 0 })
 			} else {
 				// Up and over to you, slow enough to catch.
@@ -355,16 +385,20 @@ export function doorkeeper(
 			const b = sim.balls.find((o) => o.id === spat && o.owner === 'you')
 			if (!b || Math.hypot(b.x - at.x, b.z - at.z) > 0.6 || b.y > at.y + TALL + 0.5) spat = null
 		}
+		if (!sim.balls.some((b) => b.id === refused)) refused = null
 		if (!solved && !swallowed)
 			for (const b of sim.balls) {
 				if (b.owner !== 'you') continue
 				const far = Math.hypot(b.x - at.x, b.z - at.z)
 				const up = b.y - at.y
 				const lips = far < 0.34 && up > TALL - 0.08 && up < TALL + 0.4
-				// He leans out for a clean throw, never for one that has just bounced off him.
-				const lean = asking && !b.bounced && far < 0.8 && up > 0 && up < TALL + 0.5
+				// Once he has begun to try he tips forward for any throw at his front, high or low, but
+				// not for one that has just bounced off him.
+				const front = (b.x - at.x) * Math.sin(yaw) + (b.z - at.z) * Math.cos(yaw) > 0
+				const lean =
+					asking && front && b.id !== refused && far < 0.8 && up > 0.15 && up < TALL + 0.5
 				if (!lips && !lean) continue
-				swallowed = { id: b.id, age: 0 }
+				swallowed = { id: b.id, age: 0, from: { x: b.x, y: b.y, z: b.z } }
 				sound(KNOCK, 0.6, 0.8)
 				solve()
 				break
@@ -378,6 +412,7 @@ export function doorkeeper(
 		if (Math.abs(fact.x - at.x) > reach || Math.abs(fact.z - at.z) > reach) return
 		if (fact.y < at.y + 0.02 || fact.y > at.y + TALL + 0.02) return
 		blow = 0
+		refused = fact.ball
 		asking = true
 		sound(KNOCK, 0.6, 1.3)
 	}
@@ -422,6 +457,7 @@ export function doorkeeper(
 				if (away < FAR && landed) sound(SLAM, 0.6, 1.1, CALL)
 			} else if (t > TRY.rest + (asking ? 3.5 : 0)) {
 				play('heave')
+				asking = true
 				stood = false
 				sound(STRAIN, 0.4, 1.3)
 			}
@@ -432,7 +468,6 @@ export function doorkeeper(
 		} else if (act === 'strain' && t > TRY.strain) {
 			play('crushed')
 			fails++
-			asking = true
 			sound(SLAM, 0.6, 0.7)
 		} else if (act === 'crushed') {
 			if (!stood && t > 0.5) {
@@ -445,7 +480,7 @@ export function doorkeeper(
 
 	function draw(dt, sim) {
 		const { player } = sim
-		const k = 1 - Math.exp(-dt * 11)
+		const k = 1 - Math.exp(-dt * (swallowed ? 26 : 11))
 		const holding = player.held !== null
 		const dx = player.x - at.x,
 			dz = player.z - at.z
@@ -462,7 +497,12 @@ export function doorkeeper(
 		let y = 0
 		dip = 0
 		if (swallowed) {
-			mood = swallowed.age < GULP + 0.12 ? moods.startled : moods.beaming
+			mood =
+				swallowed.age < SNAP + 0.06
+					? moods.gulping
+					: swallowed.age < GULP + 0.12
+						? moods.startled
+						: moods.beaming
 			hop = 0.12 * bump(swallowed.age / GULP)
 		} else if (solved || helped) {
 			mood = moods.beaming
@@ -500,10 +540,10 @@ export function doorkeeper(
 		}
 		// A blow rocks him, and the slab under him: the door jumps with it.
 		let rock = 0
+		if (blow < 1.6 && !swallowed) mood = blow < 0.4 ? moods.startled : moods.cross
 		if (blow < 0.8) {
 			const left = 1 - blow / 0.8
 			rock = 0.3 * left * left * Math.sin(blow * 21)
-			if (blow < 0.5) mood = moods.startled
 			if (!solved) dip = Math.max(dip, 0.42 * bump(blow / 0.6))
 		}
 		const beat = age % 4.3
