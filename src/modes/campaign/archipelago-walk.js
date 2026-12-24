@@ -2712,6 +2712,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				},
 			})
 		})
+		// The fight has its own coordinates. Put the lens there before this frame is drawn,
+		// or one frame shows the World from where you stood in the fight's numbers.
+		app.camera.update(0)
 	}
 
 	// The Studio link opens the island's editor straight away, as the Playground's does.
