@@ -1814,9 +1814,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const pressed = (action) => intent.pressed.some((p) => p.action === action)
 		const sailing = ferry.sailing || led
 		const push = touch.move ?? intent.move
-		// A thumb or a stick lets go by resting. A held key repeats, so only a fresh press ends it (controlWalk).
-		if (!push.x && !push.z && (touch.using || app.input.activeDevice() === 'gamepad'))
-			heldOver = false
+		// A thumb or a stick lets go by resting a moment: a pad reads as still while its skip button is down.
+		// A held key repeats, so only a fresh press ends it (controlWalk).
+		const resting = !push.x && !push.z
+		rested = resting ? rested + dt : 0
+		if (rested > 0.3 && (touch.using || app.input.activeDevice() === 'gamepad')) heldOver = false
 		const input = {
 			move: sailing || heldOver ? { x: 0, z: 0 } : push,
 			jump: !sailing && pressed('jump'),
@@ -3091,6 +3093,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// Whoever still pushes on when a room lets them out stands still until they push anew,
 	// or they would walk straight back through its door.
 	let heldOver = false
+	let rested = 0
 	// Nido borrows the walk's night but brings its own sky and floor. As in a
 	// Challenge, the clock outside (including the sundial) waits until we leave.
 	function startRoom(room) {
@@ -3110,6 +3113,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					view.root.visible = walk.visible = true
 					run.intents.cancel('local')
 					heldOver = true
+					rested = 0
 					settle(spot)
 					saveProgress()
 					returnedAt = performance.now()
