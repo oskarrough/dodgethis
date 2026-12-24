@@ -5,7 +5,8 @@ import T from '../tune.js'
 // But his own throw takes every arm he has, and leaves the belly bare until they are folded again. And
 // if you catch a ball of his he forgets his dignity: up go his arms in surprise, and then all six hands
 // come out for it. His belly is bare from the moment you have the ball, so a quick throw is a good one.
-// Two balls in the belly and he sits down.
+// Two balls in the belly and he sits down. Keep throwing at his folded arms and he shakes himself, pats
+// them, and lifts his own ball slowly.
 //
 // What he is about is one plain flat object, `jar.coat`, so a snapshot and a replay can copy it. `was` is
 // the mode he came from, for the drawing.
@@ -20,11 +21,22 @@ export const G = {
 	missed: 0.9, // and how long after you have thrown the ball somewhere else
 	look: 0.95, // he turns your ball over before he gives it back
 	hurt: 1.2,
+	tries: 3, // throws at his folded arms before he shows you what to do instead
+	no: 1.2, // he shakes himself and pats his folded arms: not here
+	slow: 1.5, // and then his own ball goes up slowly, so that you see the belly
 	fold: 0.3, // while his arms are still closing, a ball thrown before they began gets through
 	calm: 1.5, // the least time between folding his arms and the next throw
 }
 
-export const createCoat = () => ({ mode: 'guard', was: 'guard', since: -9, shots: 0, soft: false })
+export const createCoat = () => ({
+	mode: 'guard',
+	was: 'guard',
+	since: -9,
+	shots: 0,
+	soft: false,
+	tries: 0,
+	slow: false,
+})
 
 const BARE = ['heave', 'open', 'startle', 'beg']
 export const bare = ({ mode }) => BARE.includes(mode)
@@ -35,7 +47,12 @@ export const hurried = (jars, balls, t) =>
 	jars.some(({ alive, coat }) => {
 		if (!alive || !coat) return false
 		const { mode, since } = coat
-		return mode === 'startle' || mode === 'inspect' || (mode === 'beg' && t - since < 0.35)
+		return (
+			mode === 'startle' ||
+			mode === 'inspect' ||
+			mode === 'no' ||
+			(mode === 'beg' && t - since < 0.35)
+		)
 	})
 
 export function createGabanRules({ player, emit, toss }) {
@@ -44,6 +61,7 @@ export function createGabanRules({ player, emit, toss }) {
 		coat.was = coat.mode
 		coat.mode = mode
 		coat.since = t
+		coat.slow = false
 		if (tell) emit('gaban', { act: tell, jar: jar.index, x: jar.x, y: jar.y, z: jar.z })
 	}
 	const wait = (jar, until) => (jar.next = Math.max(jar.next, until))
@@ -81,6 +99,16 @@ export function createGabanRules({ player, emit, toss }) {
 					if (age < G.look) break
 					toss(jar, t)
 					go(jar, 'guard', t, 'lob')
+					if (coat.tries < G.tries) break
+					// If you still don't see it, he shows you again after two more.
+					coat.tries = 1
+					go(jar, 'no', t)
+					break
+				case 'no':
+					if (age < G.no) break
+					jar.next = t + G.slow
+					go(jar, 'heave', t)
+					coat.slow = true
 					break
 				case 'hurt':
 					wait(jar, t + G.calm)
@@ -105,11 +133,13 @@ export function createGabanRules({ player, emit, toss }) {
 			if (bare(jar.coat) || beaten) {
 				// The ball over his head is forgotten.
 				jar.windup = 0
+				jar.coat.tries = 0
 				if (!jar.cracked) go(jar, 'hurt', t, null)
 				return true
 			}
 			if (mode === 'guard') {
 				ball.gone = true
+				jar.coat.tries = (jar.coat.tries ?? 0) + 1
 				go(jar, 'inspect', t)
 			}
 			return false

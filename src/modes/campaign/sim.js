@@ -546,6 +546,18 @@ export function createSimulation(
 		return null
 	}
 
+	// Whether a ball flies this long without touching stone. The floor is no obstacle.
+	function clears(ball, time) {
+		const next = { ...ball }
+		const dt = 1 / 60
+		for (let t = dt; t < time; t += dt) {
+			flyBall(next, dt)
+			const hit = stoneHit(rewind(next, dt), next, T.ballRadius)
+			if (hit) return hit.normal.y === 1 && hit.point.y === 0
+		}
+		return true
+	}
+
 	// Clip to the solid's height before sweeping its footprint. Sight has no radius;
 	// a throw has to clear the whole ball on the way from the player's body to the fingertips.
 	function crossing(a, b, o, radius, bottom = o.bottom ?? 0) {
@@ -927,7 +939,8 @@ export function createSimulation(
 		const c = dx * dx + dz * dz
 		// A level's `aloft` is the least time a ball spends in the air, so one thrown from close by can be answered.
 		const least = encounter.aloft ?? 0.001
-		const time = flight ?? Math.max(least, (b + Math.sqrt(b * b + a * c)) / a)
+		const direct = (b + Math.sqrt(b * b + a * c)) / a
+		const time = flight ?? Math.max(least, direct)
 		const ty = player.y + T.eye - 0.35
 		// A first throw may float: slow, yet flat enough to come straight down your line of sight.
 		const float = jar.shots === 0 ? jar.opening?.loft : undefined
@@ -950,6 +963,13 @@ export function createSimulation(
 			rest: 0,
 			gone: false,
 		}
+		// Slowed down, a throw would lead a walker much further, perhaps into a wall. Lead by as much as clears it.
+		if (lead && flight === undefined && direct < least)
+			for (const share of [1, 0.75, 0.5, 0.25, 0]) {
+				ball.vx = dx / time + vx * share
+				ball.vz = dz / time + vz * share
+				if (clears(ball, time)) break
+			}
 		// A close wall can sit between the fish and its outstretched lips.
 		if (fish) {
 			const wall = stoneHit({ x: jar.x, y: mouthY, z: jar.z }, ball, T.ballRadius)

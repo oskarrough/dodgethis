@@ -193,7 +193,19 @@ const lap = [
 	twice(arm([1.02, 0.24, 1.0], [1, 0.2, 0], [0, -0.2, 1], [0, 1, 0.2])),
 ]
 
-const calm = { lean: 0, squash: 0, lift: 0, nod: 0, open: 1, lid: 0, bend: 0, pupil: 0, x: 0, y: 0 }
+const calm = {
+	lean: 0,
+	squash: 0,
+	lift: 0,
+	nod: 0,
+	open: 1,
+	lid: 0,
+	bend: 0,
+	pupil: 0,
+	x: 0,
+	y: 0,
+	twist: 0,
+}
 const blendArms = (a, b, k) => a.map((pair, p) => pair.map((one, i) => mixed(one, b[p][i], k)))
 const withPair = (arms, p, pair, k) =>
 	arms.map((old, i) => (i === p ? old.map((one, j) => mixed(one, pair[j], k)) : old))
@@ -210,9 +222,9 @@ const acts = {
 			arms = withPair(arms, 0, twice(lobbing), 1 - easeOver(age, 0.25, 0.35))
 		return { ...pose, arms }
 	},
-	heave(age) {
-		const up = easeOver(age, 0, 0.42)
-		const strain = easeOver(age, 0.45, 0.3)
+	heave(age, { slow }) {
+		const up = easeOver(age, 0, slow ? 0.9 : 0.42)
+		const strain = easeOver(age, slow ? 1 : 0.45, 0.3)
 		return {
 			...calm,
 			lean: -0.1 * up,
@@ -287,6 +299,21 @@ const acts = {
 			ball: [0, 1.74, 1.46],
 		}
 	},
+	// Not here: he shakes himself from side to side, eyes half shut, and pats his folded arms twice.
+	no(age) {
+		const shake = sin(age * 11) * bump(age / 0.95)
+		const pat = age > 0.35 ? abs(sin((age - 0.35) * 7.4)) : 0
+		const [left, right] = folded[0]
+		const [x, y, z] = left.wrist
+		return {
+			...calm,
+			twist: 0.34 * shake,
+			nod: 0.1,
+			open: 1.05,
+			lid: 0.5,
+			arms: withPair(folded, 0, [{ ...left, wrist: [x, y + 0.1 * pat, z + 0.3 * pat] }, right], 1),
+		}
+	},
 	hurt(age) {
 		const shake = sin(age * 38) * (1 - clamp(age / 0.45))
 		return {
@@ -307,6 +334,7 @@ const TAKES = {
 	startle: 0.08,
 	beg: 0.26,
 	inspect: 0.1,
+	no: 0.2,
 	hurt: 0.07,
 }
 const blend = (a, b, k) => {
@@ -525,11 +553,12 @@ export function gabanFigure() {
 	// Out for a walk: `stride` in radians, a step for every half turn, and `much` from 0 to 1.
 	const stroll = { stride: 0, much: 0 }
 	function draw({ t, windup = 0, coat, cracked = false, blow, beaten = -1 }) {
-		const { mode = 'guard', was = 'guard', since = -9 } = coat ?? {}
+		const { mode = 'guard', was = 'guard', since = -9, slow = false } = coat ?? {}
 		const now = beaten >= 0 ? t - beaten : t
 		const age = max(0, now - since)
-		const told = { t: now, was }
-		let pose = blend(acts[was](9, { t: now, was }), acts[mode](age, told), ease(age / TAKES[mode]))
+		const told = { t: now, was, slow }
+		const takes = slow ? 0.8 : TAKES[mode]
+		let pose = blend(acts[was](9, told), acts[mode](age, told), ease(age / takes))
 		if (blow) {
 			sore[0] = clamp(blow.turn ?? 0.2, -0.5, 0.5)
 			sore[1] = clamp(blow.rise ?? 0.9, 0.62, 1.12)
@@ -571,7 +600,7 @@ export function gabanFigure() {
 		root.scale.set(width, height, width)
 		const { squash, lean, lift, nod } = pose
 		body.position.set(0.13 * roll, lift - LEGS * sit, 0)
-		body.rotation.set(lean, 0.12 * much * cos(stride), -0.13 * roll)
+		body.rotation.set(lean, 0.12 * much * cos(stride) + pose.twist, -0.13 * roll)
 		body.scale.set(1 + 0.6 * squash, 1 - squash, 1 + 0.6 * squash)
 		fringe.position.y = -0.03 * pose.lid + 0.04 * clamp(pose.open - 1)
 		look({ ...pose, bow: 0.4 * nod, open: 1.55 + 0.5 * (pose.open - 1) })

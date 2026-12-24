@@ -180,6 +180,20 @@ export const sounds = {
 	'gaban.lob': sound('Gabán', 'He hands your ball back', (a, point, gain, how) =>
 		a.blip({ ...how, type: 'triangle', freq: 180, slideTo: 270, dur: 0.24, gain: 0.26 * gain }),
 	),
+	'gaban.no': sound('Gabán', 'Not here: he pats his folded arms', (a, point, gain, how) => {
+		a.blip({ ...how, type: 'triangle', freq: 190, slideTo: 160, dur: 0.16, gain: 0.28 * gain })
+		a.blip({
+			...how,
+			type: 'triangle',
+			freq: 165,
+			slideTo: 130,
+			dur: 0.2,
+			gain: 0.28 * gain,
+			delay: 0.24,
+		})
+		for (const delay of [0.55, 0.97])
+			a.noise({ ...how, from: 420, to: 180, dur: 0.08, gain: 0.5 * gain, delay })
+	}),
 	'gaban.startle': sound('Gabán', 'You have caught his ball', (a, point, gain, how) =>
 		a.blip({ ...how, type: 'triangle', freq: 230, slideTo: 410, dur: 0.12, gain: 0.3 * gain }),
 	),
