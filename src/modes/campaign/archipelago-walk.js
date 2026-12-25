@@ -1773,8 +1773,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const reach = s.bodies[0].r + T.radius
 		const d = Math.hypot(p.x - at.x, p.z - at.z)
 		const here = Math.abs(p.y - s.ground) < 1.2
-		// With your ball out of your hand it keeps its place, to answer the ball there.
-		const wanted = free && sim.player.held !== null
+		// While your ball is flying at it, it keeps its place, to answer the ball there. Once the
+		// ball has hit, missed or been swallowed, it makes room as usual.
+		const ball = yourBall(sim.balls)
+		const coming =
+			!!ball &&
+			!ball.bounced &&
+			(at.x - ball.x) * ball.vx + (at.z - ball.z) * ball.vz > 0 &&
+			Math.hypot(ball.vx, ball.vz) > 3
+		const wanted = free && !coming
 		s.madeWay ??= { x: 0, z: 0, to: null }
 		const m = s.madeWay
 		if (wanted && here && !m.to && d < reach + 2.2 && d > 0.2) {
@@ -1782,30 +1789,27 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const ux = (at.x - p.x) / d
 			const uz = (at.z - p.z) / d
 			const from = { x: at.x, y: s.ground, z: at.z }
-			for (const back of [0])
-				for (const side of [1, -1])
-					for (const far of [reach + 0.9, reach + 0.4]) {
-						const out = far * Math.sqrt(1 - back * back)
-						const to = {
-							x: at.x - uz * side * out + ux * back * far,
-							y: s.ground,
-							z: at.z + ux * side * out + uz * back * far,
-						}
-						// Only onto floor at its own height: never up a kerb, down a channel or off an edge.
-						const r = s.bodies[0].r
-						const level = [
-							[0, 0],
-							[r, 0],
-							[-r, 0],
-							[0, r],
-							[0, -r],
-						].every(
-							([ox, oz]) =>
-								Math.abs(architecture.floor(to.x + ox, s.ground + 0.4, to.z + oz) - s.ground) <
-								0.12,
-						)
-						if (!m.to && level && canWalk(from, to)) m.to = { x: to.x - at.x, z: to.z - at.z }
+			for (const side of [1, -1])
+				for (const far of [reach + 0.9, reach + 0.4]) {
+					const to = {
+						x: at.x - uz * side * far,
+						y: s.ground,
+						z: at.z + ux * side * far,
 					}
+					// Only onto floor at its own height: never up a kerb, down a channel or off an edge.
+					const r = s.bodies[0].r
+					const level = [
+						[0, 0],
+						[r, 0],
+						[-r, 0],
+						[0, r],
+						[0, -r],
+					].every(
+						([ox, oz]) =>
+							Math.abs(architecture.floor(to.x + ox, s.ground + 0.4, to.z + oz) - s.ground) < 0.12,
+					)
+					if (!m.to && level && canWalk(from, to)) m.to = { x: to.x - at.x, z: to.z - at.z }
+				}
 		} else if (m.to && (!wanted || d > reach + 4.5)) m.to = null
 		// It goes in two small hops, and comes back the same way.
 		const goal = m.to ?? { x: 0, z: 0 }
