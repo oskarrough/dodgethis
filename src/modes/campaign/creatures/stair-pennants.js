@@ -8,10 +8,10 @@ const FLAGS = 9
 const SAG = 0.3
 const LONG = 0.42
 
-export function stairPennants(scene, { from, to, y, z }, owned) {
+export function stairPennants(scene, { from, to, y, z, count = FLAGS }, owned) {
 	const own = (o) => (owned.push(o), o)
 	const root = new THREE.Group()
-	const wide = (to - from) / FLAGS
+	const wide = (to - from) / count
 	const height = (u) => y - SAG * 4 * u * (1 - u)
 	const line = new THREE.CatmullRomCurve3(
 		Array.from(
@@ -28,9 +28,9 @@ export function stairPennants(scene, { from, to, y, z }, owned) {
 	shape.lineTo(0, -LONG)
 	const cloth = own(new THREE.ExtrudeGeometry(shape, { depth: 0.015, bevelEnabled: false }))
 	const dyes = ['gabanBand', 'cream', 'ammo'].map((role) => own(makeStyleMaterial(role)))
-	const flags = Array.from({ length: FLAGS }, (_, i) => {
+	const flags = Array.from({ length: count }, (_, i) => {
 		const flag = new THREE.Mesh(cloth, dyes[i % dyes.length])
-		const u = (i + 0.5) / FLAGS
+		const u = (i + 0.5) / count
 		flag.position.set(from + (to - from) * u, height(u), z)
 		root.add(flag)
 		return flag

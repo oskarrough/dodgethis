@@ -40,7 +40,14 @@ import { buildWheelTerrace } from './wheel-door.js'
 import { buildGableRails, holdOnFirstRoad } from './route-rails.js'
 import { buildRaceRails, buildWestRails } from './west-bridge.js'
 import { buildEspiraTower, espiraGap } from './espira-tower.js'
-import { buildRegions, regionGaps, regionNames, sunLouvres } from './regions.js'
+import {
+	buildRegions,
+	pennantPosts,
+	pennantSpots,
+	regionGaps,
+	regionNames,
+	sunLouvres,
+} from './regions.js'
 
 const sun = new THREE.Vector3(...clayPalette.light.dir).divideScalar(clayPalette.light.dir[1])
 
@@ -1035,6 +1042,7 @@ export function buildArchipelago() {
 					from: [49, 3.6, 67.8],
 					to: [49, 5.4, 59.5],
 				})
+				pennantPosts(mirrorWorld(local, collision, { x: 0, y: 0, z: 0 }), pennantSpots[0])
 				addBridge(local, collision, {
 					from: [42.5, 5.4, 45.5],
 					to: [32.5, 1.8, 45.5],

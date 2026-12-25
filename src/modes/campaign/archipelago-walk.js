@@ -57,6 +57,7 @@ import { restingHeron } from './creatures/resting-heron.js'
 import { restingPuffers } from './creatures/resting-puffer.js'
 import { onwardFrom, showTheWay } from './creatures/way-on.js'
 import { pufferSeesaw } from './creatures/puffer-seesaw.js'
+import { roadPennants } from './creatures/road-pennants.js'
 import { stickOwl } from './creatures/stick-owl.js'
 import { burrowSolids } from './courts/stick-burrows.js'
 import { chairSpots } from './courts/chair-terrace.js'
@@ -535,6 +536,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	)
 	architecture.stonework.push(keeper.solid)
 	const seesaw = pufferSeesaw(walk, run.signal)
+	const pennants = roadPennants(walk, run.signal)
 	architecture.stonework.push(...burrowSolids)
 	// ?owl has the stick owl about at once, at the nearest of his houses.
 	const owl = stickOwl(walk, run.signal, memory?.stickOwl, {
@@ -2338,6 +2340,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		)
 		keeper(active && !flying && !closeEditor ? dt : 0, sim, active ? camera : null)
 		seesaw.draw(walking ? dt : 0, sim.player)
+		pennants(walking ? dt : 0)
 		owl(walking ? dt : 0, sim, !!challenging || ferry.sailing || swoop.active)
 		eachChair((c) =>
 			c(

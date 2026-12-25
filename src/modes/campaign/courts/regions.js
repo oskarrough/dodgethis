@@ -7,6 +7,7 @@
 // World coordinates: Heltborg at the origin, north is -z, Potter's Yard at z ≈ 102.
 // The Aqueduct deck stands at y = 0.9, the forecourt at 0, the Sluice's landing at 3.6.
 
+import T from '../tune.js'
 import { addSpan, addTerrace, makeSegment } from './arch-route.js'
 import { cutAltamesa, lowSun } from './altamesa.js'
 import { buildGnomonHint } from './gnomon-hint.js'
@@ -56,6 +57,26 @@ export const places = {
 	waterGate: { x: -78, y: -1.8, z: 59.5 },
 }
 
+// Little flags where the road to High Bastion turns off, streaming the way it goes: the stair north from the
+// Sluice's landing, the hollow's north doorway, and the long stair beside the seesaw. `turn` 0 is north.
+export const pennantSpots = [
+	{ x: 49, y: 6.4, z: 67.62, wide: 3.7, turn: 0, posts: 3.2 },
+	{ x: 73.6, y: 4.5, z: 60.86, wide: 2.4, turn: 0 },
+	// From the landing before the half sun down to that doorway, broadside to anyone looking at the sun.
+	{ x: 75.05, y: 5.55, z: 64.84, wide: 7.85, turn: Math.PI / 2, tilt: -0.22, count: 17 },
+	{ x: 71.26, y: 4.6, z: 45.75, wide: 2.46, turn: Math.PI / 2, posts: 1.4 },
+]
+
+// Slim posts on the kerbs, so nobody walking the road can catch on them.
+export function pennantPosts(w, { x, y, z, wide, turn, posts }) {
+	for (const side of [-1, 1]) {
+		const px = x + (turn ? 0 : (side * wide) / 2)
+		const pz = z + (turn ? (side * wide) / 2 : 0)
+		w.block('biscuit', px, pz, 0.24, 0.24, posts, y + 0.1, 0.05)
+		w.block('celadon', px, pz, 0.36, 0.36, y + 0.06, y + 0.16, 0.03)
+	}
+}
+
 // Gaps and doors the existing islands open for these routes, read by archipelago.js.
 export const regionGaps = {
 	// island-level-2 local x (world - 5): between the summit portal and the channel.
@@ -90,6 +111,8 @@ function carvedFlight(w, { from, to, width, floor, clay = 'sand' }) {
 	const len = alongZ ? Math.abs(z1 - z0) : Math.abs(x1 - x0)
 	const steps = Math.ceil(Math.abs(y1 - y0) / 0.225)
 	const tread = len / steps
+	// Any shorter than the walker's radius and the next riser but one stops her dead.
+	if (tread < T.radius - 1e-6) throw new Error(`Treads of ${tread.toFixed(3)} catch the walker`)
 	for (let i = 0; i < steps; i++) {
 		const t = (i + 0.5) / steps
 		const top = y0 + ((y1 - y0) * (i + 1)) / steps
@@ -326,9 +349,18 @@ function buildAltamesa(collision) {
 		carvedFlight(w, { from: [73.6, 4.5, 68.8], to: [73.6, floor, 63.4], width: 2.4, floor })
 		// Past the setting sun, turn twice under the high arch. The middle flight
 		// bridges the lower gallery; you can also walk straight underneath it.
-		carvedFlight(w, { from: [76.6, floor, 71.3], to: [76.6, 3.8, 75.25], width: 2.4, floor })
+		const second = { from: [76.6, floor, 71], to: [76.6, 3.8, 75.25], width: 2.4, floor }
+		carvedFlight(w, second)
+		// A kerb on its open side, or you drop off beside the arch's foot and are stopped by it.
+		for (let i = 1; i < 9; i++) {
+			const deep = (second.to[2] - second.from[2]) / 9
+			const top = floor + ((3.8 - floor) * (i + 1)) / 9
+			const z = second.from[2] + deep * (i + 0.5)
+			w.block('biscuit', 77.93, z, 0.26, deep + 0.04, floor, top + 0.3, 0.05)
+		}
 		w.block('sand', 76.6, 76.45, 2.4, 2.4, floor, 3.8, 0.07)
 		w.block('biscuit', 76.6, 77.52, 2.36, 0.24, 3.76, 4.21, 0.05)
+		w.block('biscuit', 77.93, 76.45, 0.26, 2.4, floor, 4.21, 0.05)
 		addSpan(local, collision, {
 			from: [75.4, 3.8, 76.45],
 			to: [70.6, 5.95, 76.45],
@@ -362,6 +394,9 @@ function buildAltamesa(collision) {
 			width: 2.2,
 			kerb: 'oxide',
 		})
+		pennantPosts(w, pennantSpots[3])
+		w.block('biscuit', 75.05, 68.66, 0.24, 0.24, floor, 6.5, 0.05)
+		w.block('celadon', 75.05, 68.66, 0.36, 0.36, 6.46, 6.56, 0.03)
 		// Gnomon's dial on the open floor beside the second flight.
 		pin = buildGnomonHint(w, parts, places.gnomon)
 		for (const form of local.geometry.forms) form.segments = 1
