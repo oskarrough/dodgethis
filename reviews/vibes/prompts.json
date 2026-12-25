@@ -1,14 +1,8 @@
 {
 	"generator": "Built-in image generator",
-	"purpose": "The two rebrand directions Oskar picked, expanded from his references. The other seven are in ../archive/vibes/.",
+	"purpose": "The two rebrand directions Oskar picked, expanded from his references.",
 	"references": {
-		"project": [
-			"docs/roadmap.md",
-			"docs/look.md",
-			"docs/world.md",
-			"reviews/archive/overthrow-fight.webp",
-			"reviews/archive/overthrow-lobby.webp"
-		],
+		"project": ["docs/roadmap.md", "docs/look.md", "docs/world.md"],
 		"arena": {
 			"url": "https://www.are.na/don-leche/video-games-anhjn10fbwq",
 			"status": "Private; unavailable to browse. No images attributed to the board."
@@ -117,11 +111,5 @@
 			"status": "selected",
 			"name_status": "working label"
 		}
-	],
-	"selection": {
-		"active": ["sun-spell", "neon-dream"],
-		"archive": "../archive/vibes/: the seven directions not picked, superseded 2026-10-10; do not build from them",
-		"naming": "Working labels; naming is a separate decision.",
-		"user_feedback": "I'm definitely most into sun spell and neon dream. The rest we can archive. I'm not into the names, but that's a different thing."
-	}
+	]
 }

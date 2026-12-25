@@ -305,7 +305,7 @@ Paths are under `src/modes/moba/` unless they start with `src/`. `tune.js` means
 - Map registry and layout recipe: `maps/all-maps.js` `mapLayout`, `matchRecipe`; `tune.js` `map`
 - Ground and walls build: `map.js` `buildMap`, `createMapScope`; `match-terrain.js` `createMatchTerrain`
 - Colliders and walkable test: `obstacles.js` `buildColliders`, `walkable`, `clampWalkable`, `segmentClear`, `clampMap`
-- Look references: `reviews/vibes/` (the picked directions), `reviews/archive/` (superseded, history only); `look.md`
+- Look references: `reviews/vibes/` (the picked directions); `look.md`
 - Docs pages on the live site (`/reviews/…`, same paths as in dev): every `reviews/**/*.html` in `vite.config.js` `build.rollupOptions.input`; sibling files and `reviews/page.css` copied by the `pages` plugin
 
 ## Match: view, feedback, sound

@@ -14,20 +14,6 @@
 		"page": "#2026-12-25-model-buildings"
 	},
 	{
-		"at": "2026-12-25T23:11:52.805Z",
-		"title": "Tinaja’s shot",
-		"ask": "Does the pop when Tinaja spits give you fair warning to dodge?",
-		"status": "To review",
-		"media": [],
-		"links": [
-			{
-				"label": "Level 1",
-				"href": "/?mode=jars&level=1&from=studio"
-			}
-		],
-		"page": "#2026-12-25-tinaja-s-shot"
-	},
-	{
 		"at": "2026-12-25T23:11:52.726Z",
 		"title": "Touch controls",
 		"ask": "With your phone sideways, can you sidestep and aim at the same time?",

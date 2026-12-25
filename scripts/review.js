@@ -2,9 +2,17 @@
 //   [--pair before.png after.png]  one side-by-side image, labelled before and after
 //   [--body notes.md]              prose shown under the ask (markdown)
 //   [--update <slug>]              change an existing page in place: new media and text replace the old
-//   [--close <slug>]               remove it from Reviews without touching any shared page or media
+//   [--close <slug>]               remove the item, generated page and media copies
 // Playable links need only an anchor on Reviews. Media and notes get a page of their own.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	readdirSync,
+	rmdirSync,
+	rmSync,
+	writeFileSync,
+} from 'node:fs'
 import { basename, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { lanPort } from './dev-agent-lan.js'
@@ -82,7 +90,17 @@ ${item.links.length ? `<p>${item.links.map(pageLink).join(' · ')}</p>` : ''}
 	)
 }
 
+const generatedPage = /^\d{4}-\d{2}-\d{2}-[a-z0-9-]+\/$/
 const mediaFile = /\.(png|webp|jpe?g|gif|webm|mp4)$/i
+
+// A review owns only its index and the files it copied. Leave neighbours and link targets alone.
+function removeCopies(item) {
+	const directory = join(pages, 'media', item.page)
+	for (const file of item.media) {
+		if (file === `media/${item.page}${basename(file)}`) rmSync(join(pages, file), { force: true })
+	}
+	if (existsSync(directory) && !readdirSync(directory).length) rmdirSync(directory)
+}
 
 // Before and after in one picture, side by side, each labelled.
 function pairImage(before, after, out) {
@@ -160,15 +178,17 @@ if (import.meta.main) {
 			console.error('review: use --close <slug>')
 			process.exit(1)
 		}
+		if (generatedPage.test(existing.page)) {
+			const directory = join(pages, existing.page)
+			rmSync(join(directory, 'index.html'), { force: true })
+			if (existsSync(directory) && !readdirSync(directory).length) rmdirSync(directory)
+			removeCopies(existing)
+		}
 		save(items.filter((entry) => entry !== existing))
 		console.log(`Closed ${existing.title}. ${items.length - 1} open.`)
 		process.exit(0)
 	}
-	if (
-		existing &&
-		!existing.page.startsWith('#') &&
-		!/^\d{4}-\d{2}-\d{2}-[^/]+\/$/.test(existing.page)
-	) {
+	if (existing && !existing.page.startsWith('#') && !generatedPage.test(existing.page)) {
 		console.error(`review: ${existing.page} is a hand-written page, edit it directly`)
 		process.exit(1)
 	}
@@ -222,13 +242,22 @@ if (import.meta.main) {
 		console.error(`review: already queued, use --update ${pageSlug}`)
 		process.exit(1)
 	}
+	const newPage = !existing || existing.page.startsWith('#')
 	item.page =
 		files.length || item.media.length || item.body ? `${pageSlug}/` : (item.page ?? `#${pageSlug}`)
+	if (
+		newPage &&
+		!item.page.startsWith('#') &&
+		(existsSync(join(pages, pageSlug)) || existsSync(join(pages, 'media', pageSlug)))
+	) {
+		console.error(`review: ${pageSlug} already exists outside the queue, choose another title`)
+		process.exit(1)
+	}
 	if (files.length) {
 		const mediaDir = join(pages, 'media', pageSlug)
 		// read first: on --update the new media may sit in the folder that is about to be cleared
 		const copies = files.map((file) => [basename(file), readFileSync(file)])
-		if (existing) rmSync(mediaDir, { recursive: true, force: true })
+		if (!newPage) removeCopies(item)
 		mkdirSync(mediaDir, { recursive: true })
 		for (const [name, data] of copies) writeFileSync(join(mediaDir, name), data)
 		item.media = files.map((file) => `media/${pageSlug}/${basename(file)}`)
