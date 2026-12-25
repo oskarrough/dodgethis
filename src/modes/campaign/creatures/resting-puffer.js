@@ -7,7 +7,7 @@ import { still, throwOf } from './your-throw.js'
 // The Puffers who rest in the World, on Levels 3 and 5, hold their breath at you: puffer-breath.js
 // decides, puffer-figure.js draws, and this puts the two in the World and lets your ball touch them.
 //
-// `answers(start)` hears of a ball that hits him, and says whether he takes it for a Challenge.
+// `answers(start, ball)` hears of a ball that hits him, and says whether he takes it for a Challenge.
 //
 // Hook: `const puffers = restingPuffers(starts, architecture, lineClear, answers)` once the walk's `starts` exist,
 // then `puffers(dt, sim, camera, challenged)` each frame after they are posed, with `dt` 0 while paused and
@@ -185,7 +185,7 @@ function restingPuffer(start, seed, { stonework, floor }, lineClear, answers) {
 			if (d > reach) continue
 			touched = throwOf(ball)
 			// Taken for a Challenge, it brings him back to his place instead of sending him flying.
-			if (answers(start)) breath.recall(you)
+			if (answers(start, ball)) breath.recall(you)
 			breath.bop(you)
 			// He is a bag of air. It comes off him softly, up and back the way it came.
 			ball.x = x0 + (nx * reach) / d

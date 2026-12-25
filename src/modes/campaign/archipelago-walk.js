@@ -54,6 +54,7 @@ import { repertoire } from './creatures/copycat-impressions.js'
 import { createBerths } from './creatures/berth.js'
 import { still, throwOf, yourBall } from './creatures/your-throw.js'
 import { restingHeron } from './creatures/resting-heron.js'
+import { restingSnappers } from './creatures/resting-snapper.js'
 import { restingPuffers } from './creatures/resting-puffer.js'
 import { onwardFrom, showTheWay } from './creatures/way-on.js'
 import { pufferSeesaw } from './creatures/puffer-seesaw.js'
@@ -1033,6 +1034,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		puffers.reset()
 		for (const { heron } of starts) heron?.reset()
 		fetching.reset()
+		snappers.reset()
 		flyer.reset()
 		pipe.reset()
 		gabans.reset()
@@ -1504,6 +1506,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			yaw: q.toYaw,
 			pitch: q.toPitch,
 		})
+		// However you leave the fight, the ball you hit it with is back in your hand.
+		if (c.hit) sim.callHome()
 	}
 
 	// On the levels without a post the fight opens where you stand. If that is inside the creature, or
@@ -1663,12 +1667,17 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		})
 	}
 
-	// Until you have beaten him, a ball in the belly of Level 3's Puffer is a Challenge too. From the
-	// doorway it brings you the last step in. From farther off he hops until you come over.
-	function hitPuffer(start) {
-		if (cleared.has(start.island.name) || !T.post.lessons[start.island.level]?.hit) return false
+	// Until you have beaten it, a clean throw at any other resting creature is a Challenge too. From a
+	// doorway it brings you the last step in. From farther off it hops until you come over.
+	function hitResting(start, ball) {
+		if (cleared.has(start.island.name) || ball.bounced || ball.toss) return false
 		if (challenging) return challenging.start === start
-		if (opensFrom(start) || (!behindBack(start) && sim.player.grounded && openingSpot(start))) {
+		// A foot in the air decides nothing yet: the beckon is time enough to land.
+		if (
+			!sim.player.grounded ||
+			hears(start) ||
+			(!start.post && !behindBack(start) && openingSpot(start))
+		) {
 			challenge(start)
 			challenging.hit = true
 		} else eager = { start, age: 0, hit: true }
@@ -2212,8 +2221,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				active && !flying && !closeEditor ? dt : 0,
 				sim,
 				view.inkBall,
-				answering || (s.bowAge !== null && s.bowAge < 1),
+				(answering && !s.heron.ducking) || (s.bowAge !== null && s.bowAge < 1),
 				lineClear,
+				(ball) => hitResting(s, ball),
 			)
 			if (posting && s.heron) {
 				if (stands.u < 1) s.heron.walk(1.5 * posting.trip * stands.u)
@@ -2231,6 +2241,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		)
 		if (!closeEditor)
 			fetching(active && !flying ? dt : 0, sim, calling && calling.left, challenging?.start)
+		if (!closeEditor) snappers(active && !flying ? dt : 0, sim)
 		if (!closeEditor)
 			pipe(active && !flying ? dt : 0, sim, challenging?.start, ferry.homeward !== null)
 		flyer(
@@ -2437,11 +2448,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				!c.posting &&
 				!c.struck &&
 				ready &&
+				(!c.hit || sim.player.grounded) &&
 				(shown ? !hand.animating() : c.age >= 2 * T.beckonBeat)
 			) {
 				// A portal can move the player after the prompt was drawn. Never search for
 				// a different place to stand.
-				if (!c.room && nearbyChallenger().start !== c.start && !(c.hit && opensFrom(c.start))) {
+				if (!c.room && nearbyChallenger().start !== c.start && !(c.hit && hears(c.start))) {
 					cancelBeckon()
 					if (c.hit) eager = { start: c.start, age: 0, hit: true }
 				} else if (c.start.post) c.posting = takePost(c.start)
@@ -3103,6 +3115,22 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// Any footing on its own floor will do, once it knows you mean it.
 	const opensFrom = (start) =>
 		start.clearOpening(localFeet(start.island)) && !crowded(start) && !behindBack(start)
+	// Where a throw opens the fight. One with a post hears it from a few strides beyond the reach of a
+	// beckon, if there is a way for you to its flagstone and one for it to its post.
+	const HEARS = 7 // metres
+	function hears(s) {
+		const { at, ground, post, start } = s
+		if (!post) return opensFrom(s)
+		const p = sim.player
+		return (
+			p.grounded &&
+			Math.abs(p.y - ground) < 0.75 &&
+			Math.hypot(p.x - at.x, p.z - at.z) < HEARS &&
+			!behindBack(s) &&
+			canWalk(p, start) &&
+			takePost(s).ok
+		)
+	}
 	function nearbyChallenger() {
 		const p = sim.player
 		if (!active || flying || swoop.active || closeEditor || !p.grounded) return {}
@@ -3116,7 +3144,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		solids: () => architecture.stonework,
 		navigation: mesa.navigation,
 	})
-	const puffers = restingPuffers(starts, architecture, lineClear, hitPuffer)
+	const puffers = restingPuffers(starts, architecture, lineClear, hitResting)
 	const homecoming = homecomings(walk, starts, cleared, run.signal, {
 		pool: view.basin,
 		inkBall: view.inkBall,
@@ -3138,6 +3166,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		},
 	})
 	const fetching = fetchingSnapper(starts, cleared, (kind, at) =>
+		sounds.play({ kind, x: at.x, z: at.z }, sim.player, at),
+	)
+	const snappers = restingSnappers(starts, cleared, hitResting, (kind, at) =>
 		sounds.play({ kind, x: at.x, z: at.z }, sim.player, at),
 	)
 	// Doors in the World onto a place of their own (`startRoom`). Each one has `tell`, `draw`, `cross`
@@ -3162,7 +3193,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		},
 		clear: lineClear,
 	})
-	const pipe = jarPipe(starts)
+	const pipe = jarPipe(starts, hitResting)
 	const showing = showTheWay(
 		starts,
 		(start) =>
@@ -3194,7 +3225,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (at && start.island.level !== 4 && !gabans.sitAside(start, world(at), there, sim.player))
 			showing.aside(start, world(at), there, sim.player)
 	}
-	const gabans = restingGabans(starts, (fact, player) => sounds.play(fact, player))
+	const gabans = restingGabans(starts, hitResting, (fact, player) => sounds.play(fact, player))
 	const rail = railWelcome(starts, cleared)
 	const friends = params.get('friends') ?? (aboard ? '5,6,10' : null)
 	if (preview && friends)

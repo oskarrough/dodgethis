@@ -222,6 +222,10 @@ export function restingHeron(bird, floor, signal) {
 	show()
 	return {
 		figure,
+		// Still letting a throw go over, and pleased with himself: a Challenge waits for that.
+		get ducking() {
+			return !!scene?.eta && scene.t < PLEASED
+		},
 		get busy() {
 			return !!scene
 		},
@@ -237,7 +241,7 @@ export function restingHeron(bird, floor, signal) {
 			pose = under
 			show()
 		},
-		step(dt, sim, inkBall, yielding, lineClear) {
+		step(dt, sim, inkBall, yielding, lineClear, answers = () => {}) {
 			if (yielding) {
 				if (scene) leaving = { from: pose, vain: pride, age: 0 }
 				scene = null
@@ -245,6 +249,7 @@ export function restingHeron(bird, floor, signal) {
 				const coming = threat(sim, lineClear)
 				if (coming) {
 					known = throwOf(coming.ball)
+					answers(coming.ball)
 					begin(-coming.eta, { eta: coming.eta, wet: !!inkBall?.wet() })
 				} else if (inked && !scene && !leaving) begin(SPOT, {}) // a courtesy kept him from it
 			}

@@ -7,9 +7,12 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // over and lobs it back to you. Catch that, and up go his arms and out come all six hands for another. It
 // goes on for as long as you like, nobody is hurt, and it is all you need to know to beat him.
 //
+// Until you have beaten him a clean throw is a Challenge: he catches it, and takes it with him to his post.
+// `answers(start, ball)` hears of it and says whether he does. From too far off he lobs it back as ever.
+//
 // The ball is yours in the simulation throughout, so a call brings it home out of his hands.
 //
-// Hook: `const gabans = restingGabans(starts, say)`, then `gabans(dt, sim, challenged)` each frame once the
+// Hook: `const gabans = restingGabans(starts, answers, say)`, then `gabans(dt, sim, challenged)` each frame once the
 // walk has posed its creatures. A `dt` of 0 holds everything, and `challenged` is the start now being
 // accepted. `gabans.reset()` on a restart.
 //
@@ -22,12 +25,13 @@ const LEFT_BEHIND = 14 // metres from where he sits, before he goes back to his 
 const RISING = 0.35 // seconds to get up again
 const SEATED = 5 // seconds since he sat down, as far as the drawing cares
 
-function restingGaban(start, say) {
+function restingGaban(start, answers, say) {
 	const { figure, at, scale, ground, bodies } = start
 	const coat = createCoat()
 	let t = 0
 	let known = null // the throw he has had, or has made himself
 	let held = null // the ball in his hands
+	let taken = false // for a Challenge, so he keeps it
 	let lobbed = null // the ball on its way back to you
 
 	let aside = null // where he rests otherwise, and which way he points
@@ -83,7 +87,10 @@ function restingGaban(start, say) {
 		if (held) {
 			// Out of sight inside him: the one in his hands is drawn with them.
 			const y = ground + scale
-			Object.assign(held, { x: at.x, y, z: at.z, vx: 0, vy: 0, vz: 0, rest: 0 })
+			const { x, z } = figure.root.position // he may be on his way to his post
+			Object.assign(held, { x, y, z, vx: 0, vy: 0, vz: 0, rest: 0 })
+			if (taken && challenged === start) return
+			taken = false
 			if (challenged || t - coat.since > G.look) lob(sim)
 			return
 		}
@@ -98,6 +105,7 @@ function restingGaban(start, say) {
 		const body = { x: at.x, z: at.z, ground, lip: ground + bodies[0].top, r: bodies[0].r }
 		if (!touch(ball, body, dt)) return
 		known = throwOf(ball)
+		taken = answers(start, ball)
 		held = ball
 		lobbed = null
 		go('inspect', sim)
@@ -142,12 +150,12 @@ function restingGaban(start, say) {
 	}
 }
 
-export function restingGabans(starts, say) {
+export function restingGabans(starts, answers, say) {
 	const all = starts
 		.filter(({ encounter }) => encounter.jars[0]?.preset === 'gaban')
-		.map((start) => restingGaban(start, say))
+		.map((start) => restingGaban(start, answers, say))
 	const frame = (dt, sim, challenged) => {
-		if (dt > 0) for (const one of all) one.step(Math.min(dt, 1 / 20), sim, !!challenged)
+		if (dt > 0) for (const one of all) one.step(Math.min(dt, 1 / 20), sim, challenged)
 	}
 	// Says whether it was one of them.
 	frame.sitAside = (start, ...where) => {

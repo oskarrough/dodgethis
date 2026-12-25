@@ -85,7 +85,6 @@ export default {
 			3: {
 				// Stand still and he throws after `patience` real seconds, not the usual three.
 				firstFight: { mercy: 1, reaches: true, rolls: 2.6, patience: 1 },
-				hit: true, // a ball in his belly is a Challenge, as it is for the Yard's jar
 				first: {
 					fireAt: 1.2,
 					opening: { flight: 1.4, loft: 0.15, gentle: true, patient: true, soft: true, seen: true },

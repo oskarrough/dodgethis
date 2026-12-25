@@ -36,7 +36,7 @@ export function playPipe({ from, end, calls }, figures) {
 		}
 	})
 	acted = figures.map(() => null)
-	const pipe = jarPipe(starts, () => {})
+	const pipe = jarPipe(starts, undefined, () => {})
 	const player = { x: GAP.x, y: 0, z: GAP.z + YOU, yaw: 0 }
 	const ball = { owner: 'you', releasedAt: 0, x: GAP.x - 0.4, y: 1.2, z: GAP.z + 4 }
 	const time = 0.16

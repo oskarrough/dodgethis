@@ -11,9 +11,10 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // Level 8's south doorway, at the head of the stair. A ball that strikes any of the rest comes off her, and she minds.
 //
 // The ball is yours in the simulation throughout, even between the two, so a call brings it home from there as
-// from anywhere else. Nobody has to be beaten first, and nothing here opens a fight.
+// from anywhere else. A clean throw at one you have not beaten yet is a Challenge instead:
+// `answers(start, ball)` hears of it first and says whether she takes it for one.
 //
-// Hook: `const pipe = jarPipe(starts)`, then `pipe(dt, sim, challenged, borrowed)` each frame once the walk has
+// Hook: `const pipe = jarPipe(starts, answers)`, then `pipe(dt, sim, challenged, borrowed)` each frame once the walk has
 // posed its creatures. A `dt` of 0 holds everything, `challenged` is the start now being accepted, and while
 // `borrowed` the figures belong to somebody else (rail-welcome.js). `pipe.reset()` on a restart.
 
@@ -182,7 +183,29 @@ export function touch(ball, jar, dt) {
 	return hypot(nx, nz) > reach ? null : { x: nx, y, z: nz, reach, speed }
 }
 
-export function jarPipe(starts, say = (kind, ...where) => noises[kind](...where)) {
+// Off the side it came from. Down on her lid, off whichever side is nearest.
+export function rebound(ball, body, hit, t) {
+	const d = max(hypot(hit.x, hit.z), 0.01)
+	const speed = max(hit.speed, 0.01)
+	const steep = hit.speed < 1
+	Object.assign(ball, {
+		x: body.x + (steep ? hit.x / d : -ball.vx / speed) * hit.reach,
+		y: max(hit.y, body.ground + T.ballRadius),
+		z: body.z + (steep ? hit.z / d : -ball.vz / speed) * hit.reach,
+		vx: steep ? hit.x / d : ball.vx * -0.2,
+		vy: 2.5,
+		vz: steep ? hit.z / d : ball.vz * -0.2,
+		gravity: T.ballGravity,
+		bounced: true,
+		turnedAt: t,
+	})
+}
+
+export function jarPipe(
+	starts,
+	answers = () => false,
+	say = (kind, ...where) => noises[kind](...where),
+) {
 	const jars = RINGS.map((level) => starts.find(({ island }) => island.level === level))
 		.filter(Boolean)
 		.map((start) => {
@@ -320,23 +343,9 @@ export function jarPipe(starts, say = (kind, ...where) => noises[kind](...where)
 			const hit = touch(ball, jar, dt)
 			if (!hit) continue
 			touched = throwOf(ball)
-			if (pair.includes(jar)) return swallow(ball, jar, hit, sim)
-			const d = max(hypot(hit.x, hit.z), 0.01)
-			const speed = max(hit.speed, 0.01)
+			if (!answers(jar.start, ball) && pair.includes(jar)) return swallow(ball, jar, hit, sim)
 			const push = atan2(ball.vx, ball.vz)
-			// Off the side it came from. Down on her lid, off whichever side is nearest.
-			const steep = hit.speed < 1
-			Object.assign(ball, {
-				x: jar.x + (steep ? hit.x / d : -ball.vx / speed) * hit.reach,
-				y: max(hit.y, jar.ground + T.ballRadius),
-				z: jar.z + (steep ? hit.z / d : -ball.vz / speed) * hit.reach,
-				vx: steep ? hit.x / d : ball.vx * -0.2,
-				vy: 2.5,
-				vz: steep ? hit.z / d : ball.vz * -0.2,
-				gravity: T.ballGravity,
-				bounced: true,
-				turnedAt: sim.t,
-			})
+			rebound(ball, jar, hit, sim.t)
 			jar.play(struck, { push })
 			say('struck', jar, sim.player)
 			return
@@ -344,7 +353,8 @@ export function jarPipe(starts, say = (kind, ...where) => noises[kind](...where)
 	}
 
 	// Whatever is under way is over, and the ball is out on the floor beside whoever had it.
-	function drop(sim) {
+	// The one who takes your throw for a Challenge feels it out until she sets off.
+	function drop(sim, challenged) {
 		if (turn?.held && sim?.balls.includes(turn.ball) && !turn.ball.gone) {
 			const { from, ball } = turn
 			const you = from.bearing(sim.player)
@@ -361,7 +371,8 @@ export function jarPipe(starts, say = (kind, ...where) => noises[kind](...where)
 			})
 		}
 		turn = null
-		for (const jar of jars) jar.quit()
+		for (const jar of jars)
+			if (jar.start !== challenged || jar.start.astray || jar.playing?.act !== struck) jar.quit()
 	}
 
 	const frame = (dt, sim, challenged, borrowed) => {
@@ -373,7 +384,7 @@ export function jarPipe(starts, say = (kind, ...where) => noises[kind](...where)
 		const step = min(dt, 1 / 20)
 		if (step > 0) {
 			last.since += step
-			if (challenged) drop(sim)
+			if (challenged) drop(sim, challenged)
 			else {
 				feel(step, sim)
 				if (turn) journey(step, sim)
