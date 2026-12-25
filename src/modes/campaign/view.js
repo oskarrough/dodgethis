@@ -522,7 +522,15 @@ export function createLevelView(
 						ball = { x: bx, y: by, z: bz }
 					}
 				}
-				seat.up += ((near < 6.5 ? 0 : 1) - seat.up) * 0.3
+				// Only a ball coming his way, or one already upon him: he watches the rest.
+				const meant = flying.some((b) => {
+					const speed = Math.hypot(b.vx, b.vz)
+					if (speed < 3) return false
+					const along = ((x - b.x) * b.vx + (z - b.z) * b.vz) / speed
+					const off = Math.abs((x - b.x) * b.vz - (z - b.z) * b.vx) / speed
+					return along > 0 && along < 9 && off < 1.5
+				})
+				seat.up += ((meant || near < 2 ? 0 : 1) - seat.up) * 0.3
 				const facing = Math.atan2(px - x, pz - z)
 				holder.rotation.y = facing
 				const aside = ball ? Math.atan2(ball.x - x, ball.z - z) - facing : 0
