@@ -16,7 +16,8 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // It comes to the first night a player brings, soon and where they are looking. Every night after that it
 // most likely does not come, and nothing tells you either way.
 //
-// Hook: `const flyer = nightFlyer(scene, signal, { met, meet, clear })`, then `flyer(dt, sim, taken)` each
+// Hook: `const flyer = nightFlyer(scene, signal, { met, meet, clear, spare })`, `spare(ball)` true for a
+// throw meant for somebody else, then `flyer(dt, sim, taken)` each
 // frame after the walk has stepped, `taken` while a creature answers a challenge or the ferry sails. The
 // ball stays yours in the simulation all the while, so a call brings it home out of its cheeks.
 
@@ -36,7 +37,7 @@ const MOON = Math.atan2(-0.78, 0.29) // where night.js hangs the moon
 const { clamp, smoothstep, lerp } = THREE.MathUtils
 const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 
-export function nightFlyer(scene, signal, { met, meet, clear }) {
+export function nightFlyer(scene, signal, { met, meet, clear, spare = () => false }) {
 	const figure = guacharoFigure()
 	const { root } = figure
 	root.visible = false
@@ -205,7 +206,7 @@ export function nightFlyer(scene, signal, { met, meet, clear }) {
 			return
 		}
 		if (mode === 'hover') {
-			if (ball && !meal && reaches(ball, dt)) {
+			if (ball && !meal && reaches(ball, dt) && !spare(ball)) {
 				meal = ball
 				spit = null
 				was.set(ball.x, ball.y, ball.z)

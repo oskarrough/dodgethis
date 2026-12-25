@@ -3433,6 +3433,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			memory?.remember({ guacharo: true })
 		},
 		clear: lineClear,
+		spare: owl.awaits,
 	})
 	const pipe = jarPipe(starts, hitResting, undefined, sendOn)
 	const showing = showTheWay(

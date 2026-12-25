@@ -39,7 +39,8 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // doorstep he stops in the doorway and looks up at you until you make room. After that he is too sleepy to be called for a while.
 //
 // Hook: `const owl = stickOwl(scene, signal, saved, { now, clear, keep })`; `owl.ball(sim, dt)` after each step
-// of the sim; `owl(dt, sim, taken)` each frame, `dt` 0 while paused; `owl.wait(dt)` during a Challenge; `owl.tell(fact)` for what your ball strikes; `owl.memory()` for the save.
+// of the sim; `owl(dt, sim, taken)` each frame, `dt` 0 while paused; `owl.wait(dt)` during a Challenge; `owl.tell(fact)` for what your ball strikes; `owl.memory()` for the save;
+// `owl.awaits(ball)` for others who catch.
 
 const FIRST = [5, 11] // minutes played in a game, walks and Challenges alike, before he is first about
 const LATER = [14, 28] // and between visits, once you have helped him
@@ -979,6 +980,19 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		// He slips away while you are not looking: once you have met him, or if you never came by.
 		if (acts !== round || you.far < (met ? 18 : ASIDE) || inSight(house, p)) unseenFor = 0
 		else if ((unseenFor += dt) > (met ? 3 : PATIENCE)) leave()
+	}
+	// Whether a ball in the air is on its way to one of his houses, so that nobody else snaps it up.
+	owl.awaits = (b) => {
+		const v = hypot(b.vx, b.vz)
+		if (v < 1) return false
+		return houses.some((h) => {
+			const dx = h.x - b.x
+			const dz = h.z - b.z
+			const time = (dx * b.vx + dz * b.vz) / v ** 2
+			if (time < 0 || time > 1.5 || abs(dx * b.vz - dz * b.vx) / v > 0.95) return false
+			const y = b.y + b.vy * time - 0.5 * (b.gravity ?? 0) * time ** 2
+			return y < h.y + 1.7 && b.y > h.y - 1
+		})
 	}
 	owl.wait = wait
 	owl.ball = ball
