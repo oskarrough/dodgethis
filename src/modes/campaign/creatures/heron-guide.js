@@ -74,6 +74,7 @@ function nearest({ x, z }) {
 const FETCH = {
 	lost: 2, // seconds out of your picture
 	tries: 2,
+	again: 0.8, // seconds between looks for a place, while he has found none
 	pace: 3.4, // m/s while you cannot see him
 	seen: 2.2, // and while you can
 	turning: 1.4, // leading off again, near the edge of your picture
@@ -255,6 +256,19 @@ export function heronGuide(scene, bird, ground, signal) {
 		if (mode === 'wait') {
 			const there = follow(FETCH.seen, dt)
 			held = where < 0.85 ? held + dt : 0
+			// There was no place in your picture for him. Look again now and then, for you may have moved.
+			lost = seen ? 0 : lost + (speed < STROLL ? dt : 0)
+			if (lost > FETCH.again) {
+				lost = 0
+				const found = paths.spot(root.position, player, camera, along(yours + LEAD))
+				if (found) {
+					spot = found
+					tries++
+					facing = player.yaw
+					set('fetch', spot, player)
+					return ahead()
+				}
+			}
 			if (held > NOTICE) set('lead', along(min(length, yours + LEAD)), player)
 			return there ? toYou : ahead()
 		}
