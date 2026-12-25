@@ -29,10 +29,7 @@ export function createKeepaway(sim, { emit, hidden, covered, clears, throwFrom, 
 		const to = next(jar)
 		const last = to === jar
 		const shoot =
-			last ||
-			(!opening &&
-				!covered(jar) &&
-				(marked(jar, to, player) || (passes >= K.passes && !hidden(jar))))
+			last || (!opening && !covered(jar) && (marked(jar, to, player) || passes >= K.passes))
 		if (shoot) {
 			face(jar, player)
 			pose(jar, last ? 'taunt' : 'heave', last ? 'taunt' : 'heave')

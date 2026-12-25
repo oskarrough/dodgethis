@@ -394,7 +394,7 @@ export default {
 	spite: 0.72, // each broken jar multiplies the others' pause by this
 	keepaway: {
 		mark: 3.55, // within a glove's reach of the lane when he looks
-		passes: 1, // completed passes before a drive, if you can see him
+		passes: 1, // completed passes before he raises the ball for a drive
 		wait: 0.95,
 		quick: 0.62, // seconds before passing, then with only two left
 		flight: 1.15,
