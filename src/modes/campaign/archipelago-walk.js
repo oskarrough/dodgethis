@@ -1369,13 +1369,16 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			: (spawn.yaw ?? 0)
 		const trip = Math.hypot(post.x - at.x, post.z - at.z)
 		const walk = Math.hypot(start.start.x - p.x, start.start.z - p.z)
+		// From the bridge the Heron has further to go, and hurries.
+		const stalk = meeting ? Math.max(P.stalk, trip / 2.4) : P.stalk
+		const pace = start.heron ? stalk : P.pace
 		const q = {
 			start,
 			post,
 			from: { x: p.x, y: p.y, z: p.z },
 			dur: Math.max(
 				P.least,
-				trip / (start.heron ? P.stalk : P.pace) + P.settle,
+				trip / pace + P.settle,
 				// From far off you are drawn in faster, so the way never takes much over two seconds.
 				walk / Math.max(P.stride, walk / 1.9) + 0.3,
 				Math.abs(angle(toYaw - yaw)) / P.turn + 0.3,
@@ -1427,10 +1430,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 							a: { x: at.x - uz * off, z: at.z + ux * off },
 							via: { x: at.x + ux * along, z: at.z + uz * along },
 						},
-						dur:
-							0.25 +
-							walk / Math.max(P.stride, walk / 1.5) +
-							trip / (start.heron ? P.stalk : P.pace),
+						dur: 0.25 + walk / Math.max(P.stride, walk / 1.5) + trip / pace,
 					})
 				}
 		for (const plan of plans) {
@@ -3286,13 +3286,45 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		},
 		clear: lineClear,
 	})
-	const pipe = jarPipe(starts, hitResting)
+	const pipe = jarPipe(starts, hitResting, undefined, sendOn)
 	const showing = showTheWay(
 		starts,
 		(start) =>
 			pipe.minds(start) ||
 			puffers.puffers.some((p) => p.start === start && p.breath.mode !== 'rest'),
 	)
+	// Between those two wins the Heron waits in the middle of your way, and not on his own flagstone.
+	const { meets } = T.post
+	const bird = starts.find((s) => s.heron)
+	const sender = starts.find((s) => s.island.level === meets.sender.level)
+	const usual = { at: bird.at.clone(), rest: bird.rest, sender: sender.rest }
+	let meeting = false
+	let sending = false
+	const facing = (from, to) => Math.atan2(to.x - from.x, to.z - from.z)
+	function seatHeron() {
+		// With Level 6 still to win he is wanted elsewhere (`heronLeads`).
+		const on =
+			['island-level-10', 'island-level-6'].every((name) => cleared.has(name)) &&
+			!cleared.has(bird.island.name)
+		const sends = on && cleared.has(sender.island.name)
+		if (sends !== sending) {
+			sending = sends
+			showing.rise()
+			sender.rest = sends ? facing(sender.at, meets.sender.to) : usual.sender
+		}
+		if (on === meeting) return
+		meeting = on
+		const { at, figure } = bird
+		Object.assign(at, on ? { x: meets.x, z: meets.z } : { x: usual.at.x, z: usual.at.z })
+		bird.rest = on ? facing(at, meets.towards) : usual.rest
+		figure.root.position.copy(at)
+		figure.root.rotation.y = bird.rest
+	}
+	function sendOn(start) {
+		if (!sending || start !== sender) return false
+		if (!start.aside) showing.aside(start, start.at, bird.at, sim.player)
+		return true
+	}
 	const wonLevel = (level) => {
 		const s = starts.find((one) => one.island.level === level)
 		return !s || cleared.has(s.island.name)
@@ -3332,6 +3364,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const friend = starts.find(({ island }) => island.level === level)
 			if (friend) cleared.add(friend.island.name)
 		}
+	seatHeron()
 	if (preview && params.has('inked')) view.inkBall?.soak()
 	const marks = params.has('night') ? Number(params.get('night')) || 6 : 0
 	if (preview) for (let i = 0; i < marks; i++) slowSun.push()
@@ -3664,6 +3697,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 								beckon = { yard: wayOn ? null : start, start: next, age: 0, seen: null }
 							const first = island.level === 1 && !start.king && !cleared.has(island.name)
 							if (!start.king) cleared.add(island.name)
+							seatHeron()
 							if (memory && !start.king) worldJourney(memory, 'won', island.name)
 							if (island.level === 6 && !start.king) bell.goHome() // it heard the fight, and runs for its nook
 							// Win where the level opens and its creature is back on that very flagstone, round

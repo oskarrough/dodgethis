@@ -14,7 +14,9 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // from anywhere else. A clean throw at one you have not beaten yet is a Challenge instead:
 // `answers(start, ball)` hears of it first and says whether she takes it for one.
 //
-// Hook: `const pipe = jarPipe(starts, answers)`, then `pipe(dt, sim, challenged, borrowed)` each frame once the walk has
+// `sends(start)` hears of every other throw: she has somewhere to send you, and gives the ball straight back.
+//
+// Hook: `const pipe = jarPipe(starts, answers, say, sends)`, then `pipe(dt, sim, challenged, borrowed)` each frame once the walk has
 // posed its creatures. A `dt` of 0 holds everything, `challenged` is the start now being accepted, and while
 // `borrowed` the figures belong to somebody else (rail-welcome.js). `pipe.reset()` on a restart.
 
@@ -205,6 +207,7 @@ export function jarPipe(
 	starts,
 	answers = () => false,
 	say = (kind, ...where) => noises[kind](...where),
+	sends = () => false,
 ) {
 	const jars = RINGS.map((level) => starts.find(({ island }) => island.level === level))
 		.filter(Boolean)
@@ -343,7 +346,8 @@ export function jarPipe(
 			const hit = touch(ball, jar, dt)
 			if (!hit) continue
 			touched = throwOf(ball)
-			if (!answers(jar.start, ball) && pair.includes(jar)) return swallow(ball, jar, hit, sim)
+			if (!answers(jar.start, ball) && !sends(jar.start) && pair.includes(jar))
+				return swallow(ball, jar, hit, sim)
 			const push = atan2(ball.vx, ball.vz)
 			rebound(ball, jar, hit, sim.t)
 			jar.play(struck, { push })

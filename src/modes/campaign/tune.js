@@ -304,6 +304,14 @@ export default {
 		// Where it waits until then, if not on the flagstone where its fight opens, and which way it faces:
 		// on the island's own plan, in metres. Level 10's is behind a wall as you come off the bridge.
 		waits: { 10: { x: -5.8, z: 3.4, towards: { x: 3, z: 5.5 } } },
+		// Between the wins of Level 10 and Heltborg the Heron stands on the bridge, straight ahead as you come out
+		// of Level 10. Level 8's jar, up the steps beyond him, looks away `to` her sister, and hit, sends you to him.
+		meets: {
+			x: 1.5,
+			z: 42.2,
+			towards: { x: 23, z: 41 },
+			sender: { level: 8, to: { x: -24.5, z: 46 } },
+		},
 		// Win a level for the first time in the World and you come back at `from`, looking along the way out to
 		// the next fight not yet won, in this order: the nearest first, and Heltborg last. The beaten one is `at`
 		// its side and shows you the way (creatures/way-on.js). `look` is what you see, or else the next
@@ -431,7 +439,7 @@ export default {
 						at: { x: -2.6, z: 6.6 },
 						look: { x: 2, y: 1.8, z: 4.6 },
 					},
-					{ from: { x: -6, z: 1 }, at: { x: -11.2, z: -0.7 }, look: { x: -16, y: 1.6, z: 2 } },
+					{ from: { x: -6, z: 1 }, at: { x: -11.2, z: -0.7 }, look: { x: -16, y: 1.6, z: 1.6 } },
 				],
 			},
 		},
