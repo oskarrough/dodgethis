@@ -1,6 +1,7 @@
 import T from '../tune.js'
 import { channelPaths } from './channel-paths.js'
-import { clamp, wrap } from './motion.js'
+import { wrap } from './motion.js'
+import { seen as sees, viewFollow } from './view-follow.js'
 
 // Between the wins of Level 7 and Level 6, the Gabán you meet in the Aqueduct's channel, straight ahead from the
 // arch, is Level 6's. Throw your ball at him and he holds it up for you to see, then makes off with it, up the last
@@ -19,7 +20,7 @@ import { clamp, wrap } from './motion.js'
 // he is up there, where the walk's own rules hold. `ground` has `floor`, `lineClear(a, b)`, `say(fact, player)` for
 // his voice and `callHome()` for the ball.
 
-const { hypot, atan2, sin, cos, min, exp, sign, abs } = Math
+const { hypot, atan2, min, exp, sign, abs } = Math
 
 // Behind the arch's leg, or before it. He takes the side on which you can see him, and thinks again as you move,
 // until he has come to the leg.
@@ -55,11 +56,8 @@ const SHOW = 1.6 // seconds from his catch until he goes, most of them with your
 const NEAR = 3 // metres from you at which he goes on, seen or not
 const FOLLOWED = 9 // metres from the head of the stair, before he goes on to his flagstone
 const BERTH = 1.8 // metres he keeps from you as he goes by
-const VIEW = 0.72 // the cosine of how far off the middle of your view you still see him
 // Radians off the middle of your view: he stops there, and goes on once you have turned this near to him.
 const EDGE = { stop: 0.62, go: 0.36 }
-// Your view: how long your hand must have rested on the mouse, radians a second, and how near is near enough.
-const TURN = { rest: 0.45, gain: 3, speed: 1.7, enough: 0.12 }
 const KEEP = 0.7 // seconds he runs on behind a stone
 const LOST = 1.1 // seconds out of your sight before he comes to find you
 const AGAIN = 0.6 // seconds between looks for a place before you, while you walk
@@ -86,10 +84,7 @@ export function channelGaban(host, guest, ground) {
 	let had = false // your ball, since you threw it
 	let sinceCall = Infinity
 	let calls = 0
-	let lastYaw = null
-	let rested = 0 // seconds your hand has been off the mouse
-	let turned = false // you have taken the view yourself since he set off
-	let following = false
+	const view = viewFollow()
 	let last = null
 	let sinceLook = 0
 	let leaves = false // his next steps would hide him from you
@@ -113,14 +108,7 @@ export function channelGaban(host, guest, ground) {
 		host.rest = rest
 		host.reach = there ? null : REACH
 	}
-	function seen(player, { x, z }, y) {
-		const dx = x - player.x
-		const dz = z - player.z
-		const d = hypot(dx, dz)
-		if (-dx * sin(player.yaw) - dz * cos(player.yaw) < VIEW * d) return false
-		const eye = { x: player.x, y: player.y + T.eye, z: player.z }
-		return [1, 2].some((h) => lineClear(eye, { x, y: y + h, z }))
-	}
+	const seen = (player, at, y) => sees(player, at, y, lineClear)
 	const off = (player) => wrap(atan2(player.x - host.at.x, player.z - host.at.z) - player.yaw)
 	const bears = () => on && asked && !!host.holds
 
@@ -237,7 +225,7 @@ export function channelGaban(host, guest, ground) {
 		const visible = seen(player, at, host.ground)
 		const aside = abs(off(player))
 		// Your view is on its way to him, so he is not lost.
-		unseen = visible || (following && aside > 0.3) ? 0 : unseen + dt
+		unseen = visible || (view.following && aside > 0.3) ? 0 : unseen + dt
 		const head = path.length === 1 && hypot(at.x - HEAD.x, at.z - HEAD.z) < 1.5
 		const stays = head && hypot(player.x - HEAD.x, player.z - HEAD.z) > FOLLOWED
 
@@ -263,7 +251,7 @@ export function channelGaban(host, guest, ground) {
 		}
 		if (mode === 'show' || mode === 'stand') {
 			const enough = age > (mode === 'show' ? SHOW : STAND)
-			if (enough && visible && aside < (rested > TURN.rest ? EDGE.stop : EDGE.go)) {
+			if (enough && visible && aside < (view.rests ? EDGE.stop : EDGE.go)) {
 				if (mode === 'stand') path = onward(player)
 				set('go')
 			} else if (mode === 'stand' && far < NEAR) {
@@ -311,28 +299,14 @@ export function channelGaban(host, guest, ground) {
 		// An empty-handed click. True if he has your ball, and it is he who answers.
 		call(player) {
 			if (!bears()) return false
-			turned = false
+			view.again()
 			if (sinceCall > CALL) call(player)
 			return true
 		},
 		// How far to turn your view this frame.
 		follow(dt, player, eased) {
-			following = false
-			if (!on || !dt) return 0
-			if (lastYaw !== null && abs(wrap(player.yaw - lastYaw)) > 1e-4) {
-				rested = 0
-				turned = true
-			} else rested += dt
-			lastYaw = player.yaw
-			if (!eased || !bears() || up || mode === 'fetch' || rested < TURN.rest) return 0
-			// Take the view yourself and walk, and you are going somewhere.
-			if (turned && speed > 0.4) return 0
-			const by = off(player)
-			following = true
-			if (abs(by) < TURN.enough) return 0
-			const step = clamp(by * TURN.gain, -TURN.speed, TURN.speed) * dt
-			lastYaw += step
-			return step
+			if (!on) return 0
+			return view.turn(dt, player, off(player), eased && bears() && !up && mode !== 'fetch', speed)
 		},
 		seat(now, top = false) {
 			if (now === on) return
@@ -358,7 +332,7 @@ export function channelGaban(host, guest, ground) {
 			if (!asked) {
 				asked = host.keeps = true
 				unseen = side = gone = calls = 0
-				turned = false
+				view.again()
 				set('show')
 				path = bestRoad(last ?? below.at)
 				leaves = false

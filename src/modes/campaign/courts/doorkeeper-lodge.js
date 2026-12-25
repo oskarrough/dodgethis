@@ -62,8 +62,7 @@ export const lodgeSpots = {
 		bell: { x: room.west - 0.12, y: sill + nook.tall + 0.58 },
 		door: { x: gate.x, y: y + 1.65, z: middle },
 	},
-	// They wait on the steps. The biggest stands before you at the turn, in the race's mouth, until you have
-	// gone down, and brings up the rear.
+	// They wait on the steps.
 	lane: [
 		{ x: -57, z: 75 },
 		{ x: -54, z: 75.1 },
@@ -73,9 +72,15 @@ export const lodgeSpots = {
 		[-54, 5],
 		[-51.9, 3],
 	].map(([x, step]) => ({ x, ...tread(step) })),
-	turn: { x: -50.9, y, z: 76.3 },
-	// Beside him the Copycat, who hops over to the first step and back.
-	guide: { stand: { x: -51.3, z: 75.6 }, step: { x: -52.2, z: tread(1).z } },
+	// Where the Snapper waits for you, before the race's mouth, his way down, and how far he minds you. `midway`
+	// is where he comes down if you stand on his flagstone.
+	snapper: {
+		seat: { x: -51.4, y, z: middle, rest: -Math.PI / 2 },
+		head: { x: -53, z: 75 },
+		foot: { x: -53, z: flight.foot[1] },
+		midway: { x: -53, y: flight.foot[0], z: 59.2 },
+		reach: { west: -68, east: -49.6, north: 51, south: 79 },
+	},
 	ramp: (z) =>
 		z > middle - half
 			? y

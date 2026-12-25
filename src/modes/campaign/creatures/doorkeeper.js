@@ -33,7 +33,7 @@ import { stairPennants } from './stair-pennants.js'
 //
 // With all three little ones awake there is nothing more to do in their room. They look past you at the
 // door, jump down and hop out by you on either side, and the biggest waits in the doorway until you come.
-// He calls you from out there, and they wait for you on the stairs, the biggest in the road at the turn.
+// He calls you from out there, and they wait for you on the stairs.
 // The last bell sends a spark past your head to the door (lamp-spark.js), since they leave behind your back.
 // A lamp in the bells' gold burns at the head of them from then on, and none of the three sleeps again.
 //
@@ -53,7 +53,8 @@ const CALL = 14 // metres his knocking carries at half strength; all else fades 
 const AWAY = [1.3, 2.6, 1.9]
 const PACE = 3.3 // m/s, and a hop for every STRIDE metres
 const STRIDE = 0.72
-const COME = 1.7 // metres from the door at which the one waiting there goes on
+const COME = 2.9 // metres from the one waiting outside the door at which he goes on
+const CLEAR = 0.7 // metres the little ones keep from you on their way out
 const NEAR = 15 // metres: he only performs for company
 const TRY = { rest: 1.7, heave: 0.75, strain: 1.15, crushed: 2.9 } // seconds of each act
 const DIP = 0.13 // how far down the door goes for him, of the whole way
@@ -368,13 +369,7 @@ export function doorkeeper(
 	scene,
 	spots,
 	signal,
-	{
-		solved: open = false,
-		onSolved = () => {},
-		woken = false,
-		onWoken = () => {},
-		leads = () => true,
-	} = {},
+	{ solved: open = false, onSolved = () => {}, woken = false, onWoken = () => {} } = {},
 ) {
 	const { keeper: home, gate, slab, meet } = spots
 	const at = { ...home } // where he is now
@@ -390,7 +385,7 @@ export function doorkeeper(
 		one.root.rotation.y = Math.PI / 2
 		scene.add(one.root)
 		// `way` is his road out of the room and `gone` how far along it he is, in metres.
-		return { ...one, up: woken, age: 9, i, way: null, gone: 0, out: woken, down: Infinity }
+		return { ...one, up: woken, age: 9, i, way: null, gone: 0, out: woken }
 	})
 	const lamp = stairLamp(owned)
 	lamp.root.position.set(spots.lamp.x, spots.lamp.y, spots.lamp.z)
@@ -477,9 +472,22 @@ export function doorkeeper(
 			Math.abs(player.x - solid.x) >= solid.halfX + T.radius ||
 			Math.abs(player.z - solid.z) >= HALF + T.radius ||
 			player.y >= at.y + TALL
-		const there = !trip && clear && (!out || act === 'meet')
+		const there = !trip && clear && !yields(player) && (!out || act === 'meet')
 		solid.bottom = there ? at.y : -90
 		solid.height = there ? at.y + TALL : -89
+	}
+	// With his door open he is nobody's hindrance: he steps out of the road of whoever comes close.
+	function yields(player) {
+		if (!solved || !player || !isHome() || player.y >= at.y + TALL || player.y < at.y - 0.3)
+			return false
+		return Math.hypot(player.x - at.x, player.z - at.z) < 1.15
+	}
+	let sidestep = 0
+	function giveWay(dt, player) {
+		const side = player.z > at.z + 0.1 ? -1 : 1
+		const room = Math.min(78.35, player.z + side * 0.85) - at.z
+		const to = yields(player) ? (side > 0 ? Math.max(0, room) : Math.min(0, room)) : 0
+		sidestep += (to - sidestep) * (1 - Math.exp(-dt * 14))
 	}
 	function leap(to) {
 		trip = { points: [{ x: at.x, z: at.z }, to], leap: true, age: 0 }
@@ -748,6 +756,7 @@ export function doorkeeper(
 		if (push) push.age += dt
 		travel(dt)
 		settle(player)
+		giveWay(dt, player)
 		age += dt
 		const hopped = Math.floor(begged / LOOK.each)
 		begged += dt
@@ -867,37 +876,38 @@ export function doorkeeper(
 			{ x: turn, z: walls[s] },
 			...door.map((x) => ({ x, z })),
 			...spots.lane,
-			i === 1 ? spots.turn : spots.queue[i],
+			spots.queue[i],
 		]
 	}
-	const HALT = 3 // the point of that road where the biggest waits for you
+	const HALT = 4 // the point of that road, before the door, where the biggest waits for you
 	function hopOut(one, dt, player) {
 		const { way, i } = one
 		const legs = way.slice(1).map((p, n) => Math.hypot(p.x - way[n].x, p.z - way[n].z))
+		const spot = (gone) => {
+			let n = 0
+			while (n < legs.length && gone > legs[n]) gone -= legs[n++]
+			if (n === legs.length) return null
+			const k = gone / legs[n]
+			const [a, b] = [way[n], way[n + 1]]
+			return { a, b, k, n, x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k }
+		}
+		const far = (p) => Math.hypot(p.x - player.x, p.z - player.z)
 		const halt = legs.slice(0, HALT).reduce((a, b) => a + b)
-		const near = Math.hypot(player.x - gate.x, player.z - gate.z) < COME
-		const waits =
-			i === 1 && one.gone >= halt && one.gone < halt + 0.1 && !near && spots.within(player)
-		// Past the door he has to be at the turn before you, however you run.
-		if (!waits) one.gone += (i === 1 && one.gone > halt ? 2.2 : 1) * PACE * dt
-		let left = one.gone
-		let n = 0
-		while (n < legs.length && left > legs[n]) left -= legs[n++]
-		if (n === legs.length) {
+		const here = spot(one.gone) ?? way[way.length - 1]
+		const calls = i === 1 && one.gone >= halt && one.gone < halt + 0.1
+		// With you behind him he keeps well ahead. In his way, or in the door, he waits for you to go by.
+		const hurry = one.gone > halt && far(here) < 4 ? 2.2 : 1
+		const next = spot(one.gone + hurry * PACE * dt)
+		const meets = next && far(next) < CLEAR && far(next) < far(here)
+		const waits = meets || (calls && far(here) > COME && spots.within(player))
+		if (!waits) one.gone += hurry * PACE * dt
+		const now = waits ? here : next
+		if (!now) {
 			one.out = true
-			one.down = 0
 			one.age = 9
 			return
 		}
-		const [a, b] = [way[n], way[n + 1]]
-		const k = left / legs[n]
-		let x = a.x + (b.x - a.x) * k
-		let z = a.z + (b.z - a.z) * k
-		// Round you, if you are in his road.
-		const dx = x - player.x
-		const dz = z - player.z
-		const off = Math.hypot(dx, dz)
-		if (off < 0.6 && !waits) z = player.z + (dz < 0 ? -1 : 1) * Math.sqrt(0.36 - dx * dx)
+		const { a, b, k, n, x, z } = now
 		const { floor } = spots.exit
 		const fall = n ? 0 : (spots.little[i].y - floor) * (1 - k * k) + 0.25 * bump(k)
 		const hop = waits
@@ -914,40 +924,7 @@ export function doorkeeper(
 	}
 	// On the stairs: at you, then down the way on, and they hop at it.
 	function queue(one, k0, dt, player) {
-		let spot = spots.queue[one.i]
-		if (one.i === 1) {
-			// At the turn until you are well down the stairs, then after you.
-			const { turn, lane } = spots
-			const road = [turn, { x: lane[1].x + 0.6, z: 74.6 }, spot]
-			const legs = [0, 1].map((n) =>
-				Math.hypot(road[n + 1].x - road[n].x, road[n + 1].z - road[n].z),
-			)
-			const whole = legs[0] + legs[1]
-			const goal = leads() && player.y > spot.y - 0.5 ? 0 : whole
-			one.down = Math.min(one.down, whole)
-			if (one.down !== goal) {
-				const dir = Math.sign(goal - one.down)
-				one.down =
-					dir > 0 ? Math.min(goal, one.down + 4.4 * dt) : Math.max(goal, one.down - 4.4 * dt)
-				const n = one.down > legs[0] ? 1 : 0
-				const k = (one.down - (n ? legs[0] : 0)) / legs[n]
-				const [a, b] = [road[n], road[n + 1]]
-				const z = a.z + (b.z - a.z) * k
-				const hop = 0.24 * Math.abs(Math.sin((Math.PI * one.down) / STRIDE))
-				one.root.position.set(a.x + (b.x - a.x) * k, spots.ramp(z) + hop, z)
-				const want = Math.atan2(dir * (b.x - a.x), dir * (b.z - a.z))
-				one.root.rotation.y += wrap(want - one.root.rotation.y) * k0
-				wear(one, moods.hailing, k0)
-				return
-			}
-			if (!goal) {
-				// Out of your road, on the side away from the stairs, if you go on to the race.
-				const near = Math.hypot(player.x - turn.x, player.z - turn.z) < 1.3
-				one.aside =
-					(one.aside ?? 0) + ((near ? 1 : 0) - (one.aside ?? 0)) * (1 - Math.exp(-dt * 12))
-				spot = { ...turn, z: turn.z + (player.z > turn.z + 0.5 ? -0.8 : 1.1) * one.aside }
-			}
-		}
+		const spot = spots.queue[one.i]
 		const k = k0
 		const beat = (age + 0.12 * one.i) % HAIL
 		const above = player.y > spot.y - 0.3
@@ -1124,7 +1101,7 @@ export function doorkeeper(
 		pot.root.position.set(
 			at.x + shiver * Math.sin(age * 71),
 			at.y + (!isHome() ? 0 : solved || helped ? 0.02 : 0.07) + hop + lift,
-			at.z,
+			at.z + sidestep,
 		)
 		// Once the door is his he holds it: the arm on that side stays out towards it.
 		if (showing) {

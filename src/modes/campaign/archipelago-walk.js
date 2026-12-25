@@ -55,6 +55,7 @@ import { repertoire } from './creatures/copycat-impressions.js'
 import { createBerths } from './creatures/berth.js'
 import { still, throwOf, yourBall } from './creatures/your-throw.js'
 import { channelGaban } from './creatures/channel-gaban.js'
+import { landingSnapper } from './creatures/landing-snapper.js'
 import { heronGuide } from './creatures/heron-guide.js'
 import { restingHeron } from './creatures/resting-heron.js'
 import { heronRally, RALLY } from './creatures/heron-rally.js'
@@ -534,7 +535,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			solved: memory?.doorkeeper,
 			woken: memory?.little,
 			onWoken: () => memory?.remember({ little: true }),
-			leads: snapperWaits,
 			onSolved: () => {
 				found('doorkeeper')
 				memory?.remember({ doorkeeper: true })
@@ -557,12 +557,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const copycat = copycatOn(walk, run.signal, () => repertoire(starts, cleared), {
 		won: memory?.copycat,
 		onWin: () => memory?.remember({ copycat: true }),
-		// From the little ones' waking to the Snapper's defeat it shows you the stairs down to him.
-		guide: {
-			...lodgeSpots.guide,
-			ground: lodgeSpots.ramp,
-			shows: () => keeper.woken() && snapperWaits(),
-		},
+		// With the Snapper before its bridge, it leaves you to him.
+		held: () => landing.waits,
 	})
 	const { crackedKiln } = archipelago
 	const pot = crackedKiln && softPot(walk, crackedKiln.pot, run.signal, memory?.softClay)
@@ -1045,6 +1041,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		pipe.reset()
 		gabans.reset()
 		channel.reset()
+		landing.reset()
 		showing.rise()
 		ferry.reset(spawn)
 		sim = makeSim()
@@ -1296,7 +1293,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	}
 
 	function challenge(start) {
-		if (challenging || (start === channeled && channel.hit())) return
+		if (challenging || takerOf(start)?.hit()) return
 		rightHeld = false
 		calling = null
 		play.hand.beckon()
@@ -1711,7 +1708,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// doorway it brings you the last step in. From farther off it hops until you come over.
 	function hitResting(start, ball) {
 		if (cleared.has(start.island.name) || ball.toss) return false
-		if (start === channeled && channel.hit()) return true
+		if (takerOf(start)?.hit()) return true
 		// Off a wall it is an accident, and so is one that only rolls up. Off the paving and still
 		// flying, it is a low throw.
 		if (ball.bounced) {
@@ -1763,7 +1760,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		mirrorEcho.beforeSim(sim)
 		const did = sim.click(bob())
 		// With your ball in his hands, he is the one to answer.
-		if (did === 'grab') channel.call(sim.player)
+		if (did === 'grab') answersCall()
 		if (did === 'throw') {
 			// Thrown into a socket at arm's length, the ball is seated before it ever flies.
 			const ball = yourBall(sim.balls)
@@ -1790,6 +1787,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			flying ||
 			ferry.holding ||
 			channel.bears ||
+			landing.bears ||
 			calling ||
 			!answers
 		) {
@@ -1817,7 +1815,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (!canCall) return
 		rightHeld = true
 		play.hand.beckon()
-		if (channel.call(sim.player)) return
+		if (answersCall()) return
 		if (sim.player.held === null) calling ??= { left: T.beckonBeat }
 	}
 
@@ -2179,6 +2177,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			!challenging
 		)
 			eager ??= { start: channeled, age: 0, hit: true }
+		if (
+			landing.step(resumes ? dt : 0, sim.player, challenging?.start === landed, !!challenging) &&
+			!challenging
+		)
+			eager ??= { start: landed, age: 0, hit: true }
 		if (eager && walking) eager.age += dt
 		if (eager?.hit) {
 			// Hit from where no fight can open, it goes on asking, and the fight starts by itself
@@ -2346,6 +2349,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (!closeEditor)
 			fetching(active && !flying ? dt : 0, sim, calling && calling.left, challenging?.start)
 		if (!closeEditor) snappers(active && !flying ? dt : 0, sim)
+		if (!closeEditor) landing.carry(sim)
 		if (!closeEditor)
 			pipe(active && !flying ? dt : 0, sim, challenging?.start, ferry.homeward !== null)
 		flyer(
@@ -2444,6 +2448,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			app.camera.view,
 		)
 		yaw += channel.follow(
+			active && !flying && !closeEditor && !swoop.active ? dt : 0,
+			sim.player,
+			!challenging && !rig.detached && !arrows.size,
+		)
+		yaw += landing.follow(
 			active && !flying && !closeEditor && !swoop.active ? dt : 0,
 			sim.player,
 			!challenging && !rig.detached && !arrows.size,
@@ -3167,7 +3176,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		// One that has just stepped out of your way isn't asking for more. Walk right up to it.
 		const reach = s.aside ? ASIDE.reach : T.challengeReach
 		if (Math.hypot(p.x - at.x, p.z - at.z) > scale + reach) return false
-		if (s === channeled && channel.waits)
+		if (takerOf(s)?.waits)
 			return lineClear({ x: p.x, y: p.y + T.eye, z: p.z }, { x: at.x, y: ground + scale, z: at.z })
 		// A posted creature gives up its own flagstone, so the way there must be yours to walk,
 		// through a World doorway if need be.
@@ -3410,6 +3419,18 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			callHome: () => sim.callHome(),
 		},
 	)
+	// Until you have beaten him, Level 4's Snapper comes up to meet you once the doorkeeper's little ones are out.
+	const landed = starts.find((s) => s.island.level === 4)
+	const landing = landingSnapper(landed, lodgeSpots.snapper, {
+		floor: architecture.floor,
+		lineClear,
+		wanted: () => keeper.woken() && snapperWaits(),
+		cue: (kind, at) => sounds.play({ kind, x: at.x, z: at.z }, sim.player, at),
+		callHome: () => sim.callHome(),
+	})
+	// Whoever makes off with your ball instead of fighting you where he sits.
+	const takerOf = (start) => (start === channeled ? channel : start === landed ? landing : null)
+	const answersCall = () => channel.call(sim.player) || landing.call(sim.player)
 	function seatGaban(won) {
 		const has = (level) => cleared.has(`island-level-${level}`)
 		gabans.rise()

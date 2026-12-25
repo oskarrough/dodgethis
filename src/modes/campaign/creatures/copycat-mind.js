@@ -56,8 +56,6 @@ export const C = {
 	hop: 0.52, // seconds in the air
 	hopHeight: 0.5,
 	splat: 0.42,
-	showNear: 4.8, // metres off you at which it leaves the turn for the first step
-	showTime: 1.5, // seconds it hops there, and then as long before you again
 	hurry: 25, // times its kerb pace, or 5 m/s, back to your end while you can't see it
 }
 
@@ -79,15 +77,14 @@ const mixPose = (from, to, k) => {
 }
 
 // `repertoire()` is whom it can do, the latest win first (copycat-impressions.js).
-// `turn` is where it shows you the way down the stairs instead, while `turn.shows()`.
-export function copycatMind(repertoire = () => [], guide = null) {
+// While `minded()` it stays on its kerb for anyone who is not on its bridge.
+export function copycatMind(repertoire = () => [], minded = () => false) {
 	// u runs from Level 3's door to the west landing. `dir` is +1 for a race that way.
 	let u, z, y, v, yaw, dir, side
 	let mode, age, pose, stride, steps
 	let hop, hopDue, wasGrounded, stillFor, goingFor, idleFor, awayFor, kerbFor, visits
 	let last, finish, bopped, heard
 	let act, known, done, held, watchedFor, patience, wobble, dropped
-	let onStep, stoodFor
 	const cues = []
 
 	const cue = (kind) => cues.push(kind)
@@ -114,8 +111,6 @@ export function copycatMind(repertoire = () => [], guide = null) {
 		patience = C.attend
 		wobble = 1
 		dropped = Infinity
-		onStep = false
-		stoodFor = 0
 		cues.length = 0
 		enter('kerb')
 	}
@@ -222,9 +217,6 @@ export function copycatMind(repertoire = () => [], guide = null) {
 			return far - go < 0.05
 		}
 		const racing = inRace.includes(mode)
-		// On the landing by the stairs, or anywhere behind it.
-		const guiding = !busy && !!guide?.shows() && pu > L + 0.9
-		const offBridge = z < bridge.z - 1.35
 
 		// Only from the near line. Turning back halfway is not a win at the other end.
 		const nearEnd = pu > L / 2 ? -1 : 1
@@ -253,7 +245,12 @@ export function copycatMind(repertoire = () => [], guide = null) {
 				const ahead = atan2(-(x - p.x), -(z - p.z))
 				const watched = abs(wrap(ahead - p.yaw)) < C.face
 				const fresh = !visits || kerbFor > C.settled || d < 6
-				if (guiding || (seen && fresh && ((d < C.notice && watched) || d < C.close))) {
+				if (
+					seen &&
+					fresh &&
+					(onBridge || !minded()) &&
+					((d < C.notice && watched) || d < C.close)
+				) {
 					visits++
 					dir = nearEnd
 					enter('spot')
@@ -292,45 +289,7 @@ export function copycatMind(repertoire = () => [], guide = null) {
 				target = P.adorePose(age, look)
 				if (age > 0.45) enter('mark')
 				break
-			case 'guide': {
-				const { stand, step: tread } = guide
-				const near = guiding && d < C.showNear
-				const spot = onStep ? tread : stand
-				if (!guiding && !offBridge) {
-					enter('mark')
-					break
-				}
-				if (!guiding) onStep = false
-				if (trot(bridge.x - spot.x, spot.z, guiding ? 3.6 : 6)) {
-					stoodFor += dt
-					// Down the stairs from the step, and from the landing at you and at them by turns.
-					const points = onStep || age % 2.4 > 1.4
-					want = points ? PI : bearing
-					target = P.adorePose(1 + age, look)
-					target.y = 0
-					if (near) {
-						const k = (stoodFor % 0.5) / 0.5
-						target = P.hopPose(k, look)
-						target.y += 0.26 * bump(k)
-						if (stoodFor % 0.5 < dt) cue('hop')
-					}
-					const wait = onStep ? C.showTime : 0.3 + (age > 3 ? C.showTime : 0)
-					const down = p.y < bridge.y - 0.3
-					if (stoodFor > wait && (onStep ? !down : near)) {
-						onStep = !onStep
-						stoodFor = 0
-					}
-				} else stoodFor = 0
-				y = guide.ground(z)
-				break
-			}
 			case 'mark': {
-				if (guiding) {
-					onStep = false
-					stoodFor = 0
-					enter('guide')
-					break
-				}
 				dir = nearEnd
 				// Come up on your right, clear of the glove, if there is room.
 				if (abs(off) < 0.4) side = -dir
@@ -571,10 +530,10 @@ export function copycatMind(repertoire = () => [], guide = null) {
 					const k = clamp(age / 0.4)
 					z = bridge.kerb + (bridge.z + 0.95 - bridge.kerb) * ease(k)
 					y = bridge.y + (bridge.kerbTop - bridge.y) * (1 - k * k)
-				} else y = offBridge ? guide.ground(z) : bridge.y
+				} else y = bridge.y
 				const push = 2.4 * exp(-age * 7)
 				u += bopped.u * push * dt
-				if (bopped.from !== 'kerb' && !offBridge)
+				if (bopped.from !== 'kerb')
 					z = clamp(z + bopped.z * push * dt, bridge.z - 1.3, bridge.z + 1.3)
 				yaw += bopped.way * 26 * (1 - ease((age - 0.35) / 0.5)) * dt
 				want = age > 1.35 ? bearing : yaw
@@ -597,8 +556,7 @@ export function copycatMind(repertoire = () => [], guide = null) {
 			} else if (you() >= finishLine) lose()
 		} else if (
 			setsOff &&
-			!offBridge &&
-			['lying', 'adore', 'mark', 'puff', 'won', 'lost', 'home', 'guide'].includes(mode)
+			['lying', 'adore', 'mark', 'puff', 'won', 'lost', 'home'].includes(mode)
 		) {
 			const ready = mode === 'mark' && nearEnd === dir
 			v = heard = 0
@@ -641,7 +599,8 @@ export function copycatMind(repertoire = () => [], guide = null) {
 			}
 		}
 
-		if (!['kerb', 'spot', 'fall', 'climb'].includes(mode) && !offBridge) giveWay(p, pv, dt)
+		if (mode !== 'kerb' && mode !== 'spot' && mode !== 'fall' && mode !== 'climb')
+			giveWay(p, pv, dt)
 		if (mode !== 'bopped') {
 			const swing = wrap(want - yaw)
 			yaw = wrap(yaw + swing * (1 - exp(-turn * dt)))

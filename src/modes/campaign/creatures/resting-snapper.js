@@ -16,7 +16,7 @@ const { cos, exp, sin } = Math
 const still0 = snapperPose({ stride: 0, attackAt: null, downAt: null }, 0)
 
 function restingSnapper(start, answers, cue) {
-	const { figure, at, ground, bodies } = start
+	const { figure, at, bodies } = start
 	let touched = null
 	let struck = null // { age, push, clapped }
 
@@ -50,12 +50,19 @@ function restingSnapper(start, answers, cue) {
 		start,
 		step(dt, sim) {
 			const ball = yourBall(sim.balls)
+			const { ground } = start // he may be up at the turn (landing-snapper.js)
 			const body = { x: at.x, z: at.z, ground, lip: ground + snapperHeight, r: bodies[0].r }
 			const hit = ball && !start.astray && !still(touched, ball) && touch(ball, body, dt)
 			if (hit) {
 				touched = throwOf(ball)
 				struck = { age: 0, push: Math.atan2(ball.vx, ball.vz), clapped: false }
 				answers(start, ball)
+				if (start.keeps) {
+					// He snaps it up (landing-snapper.js).
+					start.mouthful = ball
+					struck = null
+					return cue('clack', at)
+				}
 				rebound(ball, body, hit, sim.t)
 				cue('crack', at)
 			}

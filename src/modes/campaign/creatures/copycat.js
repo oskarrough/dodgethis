@@ -9,7 +9,7 @@ import { still, throwOf } from './your-throw.js'
 // The Copycat on its bridge west of Level 3: copycat-mind.js decides, copycat-figure.js draws, and
 // this puts the two in the World and lets your ball touch it.
 //
-// Hook: `const copycat = copycatOn(scene, signal, repertoire, { won, onWin })`, then `copycat(dt, sim, camera, challenged)`
+// Hook: `const copycat = copycatOn(scene, signal, repertoire, { won, onWin, held })`, then `copycat(dt, sim, camera, challenged)`
 // each frame, with `camera` null and `dt` 0 while paused. `repertoire()` is whom you have beaten
 // (copycat-impressions.js) and `challenged` the start now being accepted; `copycat.reset()` on a restart. It has no collider and no
 // weight, so it can neither stop you nor press a plate.
@@ -36,9 +36,9 @@ const sounds = {
 	bop: [WOOD, 0.6, 1.6],
 }
 
-export function copycatOn(scene, signal, repertoire, { won, onWin, guide }) {
+export function copycatOn(scene, signal, repertoire, { won, onWin, held }) {
 	const figure = copycatFigure()
-	const mind = copycatMind(repertoire, guide)
+	const mind = copycatMind(repertoire, held)
 	scene.add(figure.root)
 	const banners = raceBanners(scene, signal, !!won)
 	const right = new THREE.Vector3()
