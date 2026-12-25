@@ -110,8 +110,17 @@ export function nidoDoor(scene, signal, memory, hooks) {
 	}
 	const sleeper = seal(moon, turquoise)
 	const eyes = keep(new THREE.CircleGeometry(0.044, 12))
-	const peep = [-1, 1].map((s) => mesh(sleeper, eyes, ink, 0.09 * s, 0.015, 0.01))
-	const mouth = mesh(sleeper, eyes, ink, 0, -0.084, 0.01)
+	function face(star) {
+		const peep = [-1, 1].map((s) => mesh(star, eyes, ink, 0.09 * s, 0.015, 0.01))
+		const mouth = mesh(star, eyes, ink, 0, -0.084, 0.01)
+		return (awake, age) => {
+			const yawn = awake ? 0 : bump((age - 0.45) / 1.1)
+			mouth.scale.set(0.25 + 0.65 * yawn, 0.09 + 1.3 * yawn, 1)
+			peep[0].scale.y = awake ? 1.6 : 0.22 + 1.33 * bump(age / 1.12)
+			peep[1].scale.y = awake ? 1.6 : 0.22 + 0.65 * bump((age - 0.17) / 0.67)
+		}
+	}
+	const doze = face(sleeper)
 	const stairStar = seal(stair, amber)
 	seal(back, gold)
 	// The same sign hangs below the balcony, high enough to clear the Yard wall.
@@ -124,8 +133,15 @@ export function nidoDoor(scene, signal, memory, hooks) {
 		mesh(beacon.parent, bead, gold, x, y, 0).scale.y = 1.45
 		mesh(beacon.parent, bead, turquoise, x, y - 0.35, 0).scale.setScalar(0.54)
 	}
-	const side = seal({ x: 11.285, y: 1.62, z: moon.z }, turquoise, 0.51)
-	side.parent.rotation.y = -Math.PI / 2
+	const size = 0.51
+	const side = seal({ x: 11.285, y: 1.62, z: moon.z }, turquoise, size)
+	const sign = side.parent
+	sign.rotation.y = -Math.PI / 2
+	scene.attach(side)
+	const nest = side.position.clone()
+	const peer = face(side)
+	let sinceHit = Infinity
+	let guiding = false
 	// A string of sparks spills from the sign, over the low wall and into the arch.
 	const path = new THREE.CatmullRomCurve3([
 		new THREE.Vector3(11.15, 3.14, 81.93),
@@ -135,6 +151,36 @@ export function nidoDoor(scene, signal, memory, hooks) {
 		new THREE.Vector3(13.35, 1.02, 82.8),
 		new THREE.Vector3(13.35, 1.19, 81.47),
 	])
+	// Shake the star out of its crescent. At night it leads you round the corner,
+	// flying high enough to see over the parapet all the way from the Aqueduct.
+	function guide(dt, player) {
+		sinceHit += dt
+		const t = sinceHit
+		const p = side.position.copy(nest)
+		if (t >= (guiding ? 3.95 : 2.15)) {
+			side.rotation.set(0, -Math.PI / 2, 0)
+			side.scale.setScalar(size)
+			sinceHit = Infinity
+			return
+		}
+		const pop = easeOver(t, 0, 0.32)
+		const out = pop * (1 - easeOver(t, 1.55, 0.6))
+		const flight = guiding ? easeOver(t, 0.65, 0.8) : 0
+		if (flight) {
+			const along = easeOver(t, 0.65, 3.3)
+			path.getPointAt(along, p)
+			p.y += 1.56 + 0.19 * Math.sin(4 * Math.PI * along) - easeOver(along, 0.7, 0.25)
+			p.lerp(nest, 1 - flight)
+		}
+		p.x -= 1.14 * out
+		p.y += (0.66 + 0.36 * bump(t / 0.64)) * out * (1 - flight)
+		side.rotation.y = Math.atan2(player.x - p.x, player.z - p.z)
+		side.rotation.z = 0.42 * Math.sin(7 * t) * (guiding ? 1 : out)
+		const grow = guiding ? pop : out
+		const shrink = guiding ? easeOver(t, 3.55, 0.4) : 0
+		side.scale.setScalar((size + grow) * (1 - shrink))
+		peer(guiding, t * 0.8)
+	}
 	const sparks = path
 		.getSpacedPoints(13)
 		.map(({ x, y, z }, i) => mesh(scene, bead, i % 3 === 0 ? gold : turquoise, x, y, z))
@@ -151,11 +197,17 @@ export function nidoDoor(scene, signal, memory, hooks) {
 		id: 'nido',
 		...hooks,
 		tell(f) {
-			if (f.kind === 'wall' && Math.hypot(f.x - moon.x, f.y - moon.y - 1.62, f.z - moon.z) < 1.55)
-				age = 0
+			if (f.kind !== 'wall') return
+			if (Math.hypot(f.x - moon.x, f.y - moon.y - 1.62, f.z - moon.z) < 1.55) age = 0
+			if (sign.position.distanceTo(f) < 0.81) {
+				sinceHit = 0
+				guiding = night.value > 0.8
+			}
 		},
 		draw(dt, player) {
 			const awake = night.value > 0.8
+			if (sinceHit < Infinity) guide(dt, player)
+			else peer(awake, Infinity)
 			trailTime += dt
 			for (const [i, spark] of sparks.entries()) {
 				spark.visible = awake
@@ -185,10 +237,7 @@ export function nidoDoor(scene, signal, memory, hooks) {
 			sleeper.scale.setScalar(1 - 0.62 * near)
 			sleeper.position.z = 0.12 + hop
 			sleeper.rotation.z = Math.PI * 2 * (k - 1) * (1 - near) + 0.18 * near * bump(k)
-			const yawn = awake ? 0 : bump((age - 0.45) / 1.1)
-			mouth.scale.set(0.25 + 0.65 * yawn, 0.09 + 1.3 * yawn, 1)
-			peep[0].scale.y = awake ? 1.6 : 0.22 + 1.33 * bump(age / 1.12)
-			peep[1].scale.y = awake ? 1.6 : 0.22 + 0.65 * bump((age - 0.17) / 0.67)
+			doze(awake, age)
 		},
 		cross(p) {
 			if (!p.grounded) return
