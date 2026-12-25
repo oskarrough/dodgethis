@@ -417,6 +417,7 @@ export function createSimulation(
 		encounter.snappers?.length || hasZone('snapper')
 			? createSnappers(encounter.snappers ?? [], player, walls('snapper'), jars, {
 					...(ballHome && {
+						gapes: encounter.gapes && { ...encounter.gapes, losses: firstFight?.losses ?? 0 },
 						calm: (s) => player.held === null || !inView(s),
 						// With no room before you he stays where he is until you look round.
 						goal: (s) => (inView(s) ? player : frontOf() === player ? s : frontOf()),
@@ -601,9 +602,13 @@ export function createSimulation(
 			return turning ? face : null
 		}
 	}
+	// A Snapper who holds his mouth open for you (`gapes` in tune.js) gives you all the time you stand still.
+	const gaping = () =>
+		!!encounter.gapes && snappers.some((s) => s.downAt === null && s.attackAt !== null)
 	// In a first fight nobody waits in slow motion for the next to arrive.
 	const between = () =>
 		!!firstFight &&
+		!gaping() &&
 		zones.some((z) => z.remaining) &&
 		!jars.some((j) => j.alive) &&
 		!balls.some((b) => b.owner === 'jar' && !b.bounced && !b.gone)

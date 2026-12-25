@@ -452,7 +452,18 @@ export function snapperFigure(index = 0) {
 			return at.set(0, 0.02, 0.6).applyMatrix4(fruit.matrixWorld)
 		},
 		draw(pose, t) {
-			const { stride, center, coil, chomp, skid, hurt = false, deathAge, lane, dizzy = -1 } = pose
+			const {
+				stride,
+				center,
+				coil,
+				chomp,
+				skid,
+				hurt = false,
+				deathAge,
+				lane,
+				dizzy = -1,
+				agape = 0,
+			} = pose
 			let { whip } = pose
 			// Dropped back from the wall and turned to you, he sits and sways.
 			const sat = ease(dizzy, 0.36, 0.72)
@@ -505,7 +516,13 @@ export function snapperFigure(index = 0) {
 				ease(sin(t * 5.7 + phase), 0.62, 1) * run + stop * sin(PI * ease(skid, 0.17, 0.43))
 			const gape = Math.min(
 				1,
-				held ?? (0.046 + 0.157 * hop) * run + 0.28 * coil + chomp + pop * 0.4 + 0.22 * lick,
+				held ??
+					(0.046 + 0.157 * hop) * run +
+						0.28 * coil +
+						0.55 * agape +
+						chomp +
+						pop * 0.4 +
+						0.22 * lick,
 			)
 			const squeeze = 0.12 * coil + 0.17 * clack + 0.07 * (1 - hop) * run
 			// Stretch around the rear hinge. At full gape the tooth tips travel

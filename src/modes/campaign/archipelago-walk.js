@@ -3443,6 +3443,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			snappers: alone(encounter.snappers),
 			zones: taught.arrivals,
 			ballHome: taught.ballHome,
+			gapes: taught.gapes,
 			bitesStone,
 		}
 		const opens = taught

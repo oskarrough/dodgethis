@@ -480,8 +480,8 @@ export function createLevelView(
 				holder.position.set(x, 0, z)
 				if (pot || shaggy) holder.scale.setScalar((pot || shaggy).scale)
 				bench.add(holder)
-				const { opens, over } = zone.bench
-				return { figure, holder, fish, pot, shaggy, over, x, z, turn: i + opens, up: 1 }
+				const { opens, over, behind } = zone.bench
+				return { figure, holder, fish, pot, shaggy, over, behind, x, z, turn: i + opens, up: 1 }
 			}),
 		)
 	}
@@ -559,8 +559,34 @@ export function createLevelView(
 						: 0
 				if (!lip && !over) stepAside(seat, flying)
 			} else {
-				// Asleep on his haunches, mouth shut.
 				holder.rotation.y = Math.atan2(slice.p[0] - x, slice.p[2] - z)
+				if (seat.behind) {
+					// Behind a low wall he is awake. His eyes and teeth show over it, he smacks his jaws at
+					// you, and he ducks from any ball that comes his way.
+					const [px, , pz] = slice.p
+					const meant = flying.some((b) => {
+						const speed = Math.hypot(b.vx, b.vz)
+						if (speed < 3) return false
+						const along = ((x - b.x) * b.vx + (z - b.z) * b.vz) / speed
+						const off = Math.abs((x - b.x) * b.vz - (z - b.z) * b.vx) / speed
+						return along > 0 && along < 9 && off < 1.5
+					})
+					const near = slice.balls.some(
+						([, bx, , bz]) => Math.hypot(bx - x, bz - z) < 2 && Math.hypot(bx - px, bz - pz) > 1.2,
+					)
+					seat.up += ((meant || near ? 0 : 1) - seat.up) * 0.3
+					holder.position.y = 0.25 + 0.05 * Math.sin(1.9 * slice.t + x) - 1.9 * (1 - seat.up)
+					const gape = 0.12 + 0.4 * Math.max(0, Math.sin(2.4 * slice.t + x)) ** 3
+					figure.draw(
+						{
+							...snapperPose({ stride: 0, attackAt: null, downAt: null }, 0),
+							whip: { x: 0, z: 1, bend: 0, late: 0, askew: 0, gape, scowl: 0 },
+						},
+						slice.t,
+					)
+					continue
+				}
+				// Asleep on his haunches, mouth shut.
 				stepAside(seat, flying)
 				const doze = 0.42 + 0.04 * Math.sin(1.3 * slice.t + x)
 				figure.draw(

@@ -51,7 +51,7 @@ export default {
 		// the terms of a `firstFight`. Those still to come look on over the back wall.
 		// The first ball of each drops into your empty hand by itself.
 		// Each drops down where Gabán stood, in the middle of the view you began with, and stays `put`.
-		// Level 7: one Snapper beyond the hurdle, a second when the first is beaten, the other jar later.
+		// Level 7: the jar, then two Snappers, one at a time, who look on over the hurdle until their turn.
 		lessons: {
 			// Level 2: one Gabán, while the other waits his turn in the arch behind him. Every ball comes low
 			// and floats, so you see it all the way.
@@ -261,28 +261,39 @@ export default {
 				],
 			},
 			7: {
+				// The jar's one ball is yours to keep, as on Level 9. Then each Snapper comes round the hurdle
+				// from where his teeth showed over it, and holds his mouth wide open before he bites. Seconds
+				// he holds it, on your first try and after a loss.
+				firstFight: { mercy: 1, patience: 0.8 },
+				ballHome: true,
+				gapes: { windup: 0.9, again: 1.5 },
+				first: { fireAt: 0.6, opening: { flight: 1.25, gentle: true, soft: true } },
 				arrivals: [
 					{
-						x: -10.5,
-						z: 22.4,
-						r: 1.2,
+						x: -8.6,
+						z: 20.4,
+						r: 0.8,
+						put: true,
 						preset: 'snapper',
-						firstAt: 1.5,
-						interval: 1.5,
-						count: 2,
-						waitForDefeat: true,
-						afterJars: true,
-					},
-					{
-						x: -2.25,
-						z: 19.25,
-						r: 1.75,
-						preset: 'big',
-						firstAt: 9,
+						firstAt: 1.2,
 						interval: 1,
 						count: 1,
-						waitForDefeat: false,
+						waitForDefeat: true,
 						afterJars: true,
+						bench: { opens: 0, behind: true, seats: [[-8.6, 20.4]] },
+					},
+					{
+						x: -11.4,
+						z: 20.4,
+						r: 0.8,
+						put: true,
+						preset: 'snapper',
+						firstAt: 1.2,
+						interval: 1,
+						count: 1,
+						waitForDefeat: true,
+						after: 0,
+						bench: { opens: 1, behind: true, seats: [[-11.4, 20.4]] },
 					},
 				],
 			},

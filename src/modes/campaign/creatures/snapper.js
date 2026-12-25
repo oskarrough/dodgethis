@@ -14,7 +14,7 @@ export function snapperPose(s, t) {
 	if (s.stuck) return dizzyPose(s, t)
 	const age = s.attackAt === null ? -1 : (s.downAt ?? t) - s.attackAt
 	const windup = s.windup ?? usual
-	const skid = s.windup ? 0 : Math.max(0, age - windup - rush)
+	const skid = s.windup && !s.gapes ? 0 : Math.max(0, age - windup - rush)
 	const launch = clamp((age - windup) / 0.14)
 	const coil = clamp(age / windup) * (1 - launch)
 	const chomp = launch * (1 - clamp(skid / 0.06))
@@ -22,8 +22,9 @@ export function snapperPose(s, t) {
 	const hop = Math.abs(Math.sin(stride)) * (1 - coil) * (1 - chomp)
 	const center = 0.96 + 0.24 * hop - 0.24 * coil + 0.12 * chomp
 	const deathAge = s.downAt === null ? null : t - s.downAt
+	const agape = s.gapes ? clamp(age / 0.25) * (1 - launch) : 0
 	const lane = s.lane && { length: s.lane, dark: clamp(age / 0.25) }
-	return { stride, center, coil, chomp, skid, hurt: s.hurt, deathAge, lane }
+	return { stride, center, coil, chomp, skid, hurt: s.hurt, deathAge, lane, agape }
 }
 
 // He has bitten the wall. His jaws stay shut on it a moment, then he drops back without his front teeth
@@ -91,7 +92,21 @@ export function createSnappers(
 	// `calm` says he may not bite just now, and `goal` where he should be going meanwhile.
 	// `lesson`, in a first meeting: he charges on until he meets stone, and stays there, beaten, until
 	// `watched` says you have him before you (`bitesStone` in tune.js).
-	{ emit, touches, miss, defeat, supported, navigation, struck, calm, goal, lesson, watched },
+	// `gapes`, in another: he holds his mouth wide open so long before he bites.
+	{
+		emit,
+		touches,
+		miss,
+		defeat,
+		supported,
+		navigation,
+		struck,
+		calm,
+		goal,
+		lesson,
+		gapes,
+		watched,
+	},
 ) {
 	const snappers = []
 	function add({ x, z }) {
@@ -104,6 +119,7 @@ export function createSnappers(
 			attackAt: null,
 			hurt: false,
 			downAt: null,
+			...(gapes && { gapes: true, windup: gapes.losses ? gapes.again : gapes.windup }),
 			...(lesson && { windup: lesson.losses ? lesson.again : lesson.windup, seen: 0 }),
 		}
 		snappers.push(s)
