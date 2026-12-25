@@ -162,6 +162,7 @@ export function glazierDoor(scene, signal, memory, light) {
 			const [behind] = boxes.filter((b) => b.x === back.x && b.z === back.z)
 			const half = 1.25
 			const jamb = (behind.halfX - half) / 2
+			let passed = false
 			return {
 				level: 0,
 				ownSky: true,
@@ -190,13 +191,14 @@ export function glazierDoor(scene, signal, memory, light) {
 					parent.add(sign)
 				},
 				tally(outcome) {
-					if (outcome !== 'won') return
+					passed = outcome === 'won'
+					if (!passed) return
 					won = true
 					memory?.remember({ glazier: true, at: outside })
 				},
 				leave() {
 					show()
-					leave(outside, won)
+					leave(outside, passed)
 				},
 			}
 		},
