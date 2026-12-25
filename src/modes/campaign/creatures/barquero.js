@@ -68,11 +68,14 @@ export function createBarquero() {
 	const pole = part(new THREE.BoxGeometry(0.06, 1.9, 0.06).translate(0, 0.95, 0), 'driftwood')
 	const up = new THREE.Vector3(0, 1, 0)
 	const reach = new THREE.Vector3()
+	const foot = new THREE.Vector3()
+	const along = new THREE.Vector3()
+	const at = new THREE.Vector3()
 	function arm(side) {
 		const sleeve = part(new THREE.CylinderGeometry(0.09, 0.068, 1, 8), 'enamelViolet')
 		const hand = part(new THREE.DodecahedronGeometry(0.083), 'sand')
 		const shoulder = new THREE.Vector3(side * 0.128, 0, -0.025)
-		return (x, y, z) => {
+		const place = (x, y, z) => {
 			shoulder.y = 0.665 * coat.scale.y
 			hand.position.set(x, y, z)
 			reach.subVectors(hand.position, shoulder)
@@ -81,6 +84,8 @@ export function createBarquero() {
 			sleeve.quaternion.setFromUnitVectors(up, reach.normalize())
 			return hand.position
 		}
+		place.hand = hand
+		return place
 	}
 	const hold = arm(1)
 	const wave = arm(-1)
@@ -93,7 +98,7 @@ export function createBarquero() {
 	// the goal lie from him.
 	function update(dt, fill, afloat, sailing, you = null, eyed = false, ashore = null) {
 		wits.step(dt, sailing, eyed)
-		const {
+		let {
 			busy,
 			lift: air,
 			pitch,
@@ -106,6 +111,8 @@ export function createBarquero() {
 			hand,
 			you: turn,
 		} = wits.pose
+		// With your ball in his hand, the hat can come down by itself.
+		if (plea.holding) busy = hand = turn = 0
 		if (ashore) plea.step(dt * (1 - busy), ashore.near)
 		const say = plea.pose
 		const saying = ashore ? say.busy * (1 - busy) : 0
@@ -194,6 +201,35 @@ export function createBarquero() {
 		root,
 		update,
 		touch: wits.touch,
+		caught: plea.caught,
+		letGo: plea.letGo,
+		get holding() {
+			return plea.holding
+		},
+		// Where a ball sits in his free hand.
+		palm(out) {
+			out.copy(wave.hand.position)
+			out.y += 0.13
+			out.z -= 0.13
+			return out.applyQuaternion(root.quaternion).add(root.position)
+		},
+		// Did the ball's last stride meet his coat, or the pole? His head is the hat's business.
+		struck(ball, dt, low, high, radius) {
+			foot.copy(pole.position).applyQuaternion(root.quaternion).add(root.position)
+			along.copy(up).applyQuaternion(pole.quaternion).applyQuaternion(root.quaternion)
+			for (let i = 8; i >= 0; i--) {
+				const back = (i / 8) * dt
+				at.set(ball.x - ball.vx * back, ball.y - ball.vy * back, ball.z - ball.vz * back)
+				const h = at.y - root.position.y
+				if (h > low && h < high)
+					if (Math.hypot(at.x - root.position.x, at.z - root.position.z) < 0.31 + radius)
+						return true
+				at.sub(foot)
+				const up = clamp(at.dot(along), 0, 1.9)
+				if (at.addScaledVector(along, -up).length() < 0.09 + radius) return true
+			}
+			return false
+		},
 		knock: wits.knock,
 		calm() {
 			wits.calm()

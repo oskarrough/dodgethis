@@ -1709,7 +1709,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const ball = yourBall(sim.balls)
 		const flying = ball && !ball.bounced && Math.hypot(ball.vx, ball.vz) > 0.5
 		const answers = locked() || touch.shown()
-		if (calls >= HINT_LESSONS || astray < HINT_AFTER || flying || calling || !answers) {
+		if (
+			calls >= HINT_LESSONS ||
+			astray < HINT_AFTER ||
+			flying ||
+			ferry.holding ||
+			calling ||
+			!answers
+		) {
 			if (hinting !== null && !calling && !challenging) play.hand.beckon(false)
 			return (hinting = null)
 		}

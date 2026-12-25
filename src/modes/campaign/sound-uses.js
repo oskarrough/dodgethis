@@ -645,6 +645,12 @@ export const sounds = {
 		'He throws a ball that isn’t there, to show you',
 		(a, point, gain, how) => a.playSample(THROW, { ...how, gain: 0.4 * gain, rate: 1.25 }),
 	),
+	'barquero.catch': sound('The ferryman', 'Your ball smacks into his palm', (a, point, gain, how) =>
+		a.playSample(WOOD_LIGHT, { ...how, gain: 0.8 * gain, rate: 0.8 }),
+	),
+	'barquero.toss': sound('The ferryman', 'He lobs your ball back to you', (a, point, gain, how) =>
+		a.playSample(THROW, { ...how, gain: 0.45 * gain, rate: 0.85 }),
+	),
 	'barquero.glad': sound(
 		'The ferryman',
 		'A lantern opens and he hops for joy',

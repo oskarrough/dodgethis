@@ -17,6 +17,12 @@ const COUNT = 3.9
 const TAP = 0.42 // seconds between lanterns
 const THROW = 6.25
 const JOY = 1.1
+// Your ball in his hand: he shows it to you, taps the lanterns with it, points it at whoever is still
+// unbeaten and lobs it back.
+const TAPS = 0.85
+const TARGET = 2.05
+const LOB = 3.35
+const CAUGHT = 4.1
 
 const cues = [
 	[0.12, 'hello'],
@@ -26,6 +32,18 @@ const cues = [
 	[COUNT + 0.35 + 2 * TAP, 'count2'],
 	[THROW, 'throw'],
 ]
+
+const catchCues = [
+	[TAPS + 0.2, 'count0'],
+	[TAPS + 0.5, 'count1'],
+	[TAPS + 0.8, 'count2'],
+	[LOB, 'toss'],
+]
+const acts = {
+	tell: { length: LENGTH, wait: REST, cues, pose: telling },
+	glad: { length: JOY, wait: 0.6, cues: [], pose: gladly },
+	caught: { length: CAUGHT, wait: REST, cues: catchCues, pose: catching },
+}
 
 const rest = {
 	busy: 0, // 1 while he leaves his pole alone
@@ -108,6 +126,36 @@ function gladly(t) {
 	}
 }
 
+function catching(t) {
+	const show = during(t, 0.18, TAPS + 0.05)
+	const tap = [0, 1, 2].reduce((sum, i) => sum + bump((t - TAPS - 0.06 - i * 0.3) / 0.28), 0)
+	const count = during(t, TAPS, TARGET + 0.05)
+	const thrust = bump((t - TARGET - 0.2) / 0.36) + bump((t - TARGET - 0.6) / 0.36)
+	const point = during(t, TARGET, LOB - 0.25)
+	const wind = during(t, LOB - 0.32, LOB + 0.02, 0.12)
+	const fling = ease(t, LOB - 0.1, 0.12) * (1 - ease(t, CAUGHT - 0.35, 0.35))
+	const jolt = bump(t / 0.3)
+
+	let hand = [-0.24, 0.62, -0.42] // where the ball smacks into his palm
+	hand = mix(hand, [-0.42, 1.2, -0.16], show)
+	hand = mix(hand, [-0.16, 0.9 + 0.12 * tap, -0.56 - 0.1 * tap], count)
+	hand = mix(hand, [-0.16, 0.8, -0.44 - 0.24 * thrust], point)
+	hand = mix(hand, [-0.3, 0.42, -0.3], wind)
+	hand = mix(hand, [-0.26, 1.14, -0.52], fling)
+	return {
+		busy: 1 - ease(t, CAUGHT - 0.3, 0.3),
+		toward: t < TAPS - 0.05 ? 'you' : t < TARGET - 0.05 ? 'lamps' : t < LOB - 0.4 ? 'goal' : 'you',
+		hop: 0.14 * bump((t - 0.25) / 0.3),
+		turn: 0,
+		chin: 0.22 * show - 0.25 * jolt + 0.2 * count + 0.12 * fling,
+		tilt: 0.2 * jolt,
+		sag: 0.09 * jolt + 0.08 * wind,
+		wide: Math.max(jolt, show, fling),
+		arm: 1 - ease(t, CAUGHT - 0.35, 0.35),
+		hand,
+	}
+}
+
 export function barqueroPlea() {
 	let act = null // { kind, t }
 	let wait = 0
@@ -117,6 +165,11 @@ export function barqueroPlea() {
 		step,
 		glad,
 		refuse,
+		caught,
+		letGo,
+		get holding() {
+			return act?.kind === 'caught' && act.t < LOB
+		},
 		calm,
 		cues: () => told.splice(0),
 	}
@@ -131,26 +184,35 @@ export function barqueroPlea() {
 		if (act) {
 			const was = act.t
 			act.t += dt
-			if (act.kind === 'tell')
-				for (const [at, cue] of cues) if (was <= at && act.t > at) told.push(cue)
-			if (act.t >= (act.kind === 'tell' ? LENGTH : JOY)) {
-				wait = act.kind === 'tell' ? REST : 0.6
+			const { cues, length, wait: pause } = acts[act.kind]
+			for (const [at, cue] of cues) if (was <= at && act.t > at) told.push(cue)
+			if (act.t >= length) {
+				wait = pause
 				act = null
 			}
 		}
-		plea.pose = act ? (act.kind === 'tell' ? telling : gladly)(act.t) : rest
+		plea.pose = act ? acts[act.kind].pose(act.t) : rest
 		if (!act && near) plea.pose = { ...rest, toward: 'you' }
 	}
 
 	function glad() {
-		act = { kind: 'glad', t: 0 }
+		if (!plea.holding) act = { kind: 'glad', t: 0 }
 		told.push('glad')
+	}
+
+	function caught() {
+		act = { kind: 'caught', t: 0 }
+	}
+
+	// The ball has left him early: thrown back, or called home out of his hand.
+	function letGo() {
+		if (plea.holding) act.t = LOB
 	}
 
 	// You try the rope or the boat itself: no.
 	function refuse() {
 		// Keep leaning and he still gets to the end of it.
-		if (act?.kind === 'glad' || act?.t >= NO - 0.15) return
+		if (act?.kind === 'glad' || act?.kind === 'caught' || act?.t >= NO - 0.15) return
 		act = { kind: 'tell', t: NO - 0.12 }
 	}
 

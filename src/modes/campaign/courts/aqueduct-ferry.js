@@ -433,10 +433,80 @@ export function createFerry(
 	lamps.set(rung)
 	let berth = home
 	let homecoming = false
+	let ballAway = false
 	// The boat where you last saw it, which is where you aimed, and how fast it has gone since.
 	const seen = { x: 0, z: 0 }
 	const drift = { x: 0, z: 0 }
 	let thrown = null
+	// Your ball in his hand, how long he has had it, and how far off you stood. He never keeps it: he lobs it
+	// back at the end of his mime, or at once if you walk off, and a call takes it out of his hand.
+	let kept = null
+	let lobbed = -Infinity
+	let now = 0
+	const palm = new THREE.Vector3()
+	function lob(p) {
+		const { ball } = kept
+		kept = null
+		barquero.letGo()
+		barquero.palm(palm)
+		const dx = p.x - palm.x
+		const dz = p.z - palm.z
+		const far = Math.hypot(dx, dz) || 1
+		const reach = Math.min(Math.max(0, far - 0.9), 20)
+		const time = 1.05 + 0.045 * reach
+		Object.assign(ball, {
+			x: palm.x,
+			y: palm.y,
+			z: palm.z,
+			vx: ((dx / far) * reach) / time,
+			vy: (p.y + T.eye - 0.15 - palm.y + 0.5 * T.ballGravity * time * time) / time,
+			vz: ((dz / far) * reach) / time,
+			gravity: T.ballGravity,
+			releasedAt: now,
+			toss: true, // your own ball is only catchable on the way down from a toss
+			bounced: false,
+			rest: 0,
+		})
+		lobbed = now
+	}
+	function carry(balls, dt) {
+		const { ball } = kept
+		if (!balls.includes(ball) || ball.gone || ball.owner !== 'you') {
+			kept = null
+			barquero.letGo()
+			return
+		}
+		kept.age += dt
+		barquero.palm(palm)
+		const k = ease(kept.age / 0.14)
+		Object.assign(ball, {
+			x: kept.x + (palm.x - kept.x) * k,
+			y: kept.y + (palm.y - kept.y) * k,
+			z: kept.z + (palm.z - kept.z) * k,
+			vx: 0,
+			vy: 0,
+			vz: 0,
+			gravity: 0,
+			toss: false,
+			bounced: false,
+			rest: 0,
+		})
+	}
+	// On his post he catches whatever comes at his coat or his pole.
+	function grab(ball, p, dt) {
+		if (leap || level === 1) return false
+		const him = barquero.root.position
+		const toHim = (him.x - ball.x) * ball.vx + (him.z - ball.z) * ball.vz
+		const pointBlank = now - ball.releasedAt < 0.1
+		if (ball.bounced && !pointBlank && (toHim <= 0 || Math.hypot(ball.vx, ball.vz) < 1))
+			return false
+		if (!barquero.struck(ball, dt, -0.05, ball.bounced ? 1.2 : 0.62, T.ballRadius)) return false
+		const { x, y, z } = ball
+		kept = { ball, x, y, z, age: 0, from: Math.hypot(p.x - him.x, p.z - him.z) }
+		barquero.caught()
+		say('barquero.catch', p, Math.hypot(p.x - home, p.z - lane))
+		return true
+	}
 	function moor(x) {
 		const y = level === 1 ? quay : Math.max(bed + 0.61, pool.height + draught)
 		const z = lane + bend(x)
@@ -464,7 +534,8 @@ export function createFerry(
 			post.y + (deck.height - post.y) * k + 0.95 * bump(leap) + (leap ? 0 : barquero.hop),
 			post.z + (deck.z + rail.z - post.z) * k,
 		)
-		body.height = leap ? post.y : post.y + 0.58
+		// With your ball in the air he is all hands: no stone may turn it away before he has it.
+		body.height = leap || ballAway ? post.y : post.y + 0.58
 	}
 	function fill() {
 		pool.height = THREE.MathUtils.lerp(bed, quay - draught, level)
@@ -480,6 +551,8 @@ export function createFerry(
 	function reset(point) {
 		voyage = null
 		homecoming = false
+		if (kept) Object.assign(kept.ball, { gravity: T.ballGravity, bounced: true })
+		kept = null
 		barquero.calm()
 		berth = level === 1 && point && Math.hypot(point.x - water, point.z - lane) < 14 ? water : home
 		leap = level === 1 ? 1 : 0
@@ -527,6 +600,10 @@ export function createFerry(
 		get lanterns() {
 			return rung
 		},
+		// He has your ball, and is about to give it back.
+		get holding() {
+			return !!kept
+		},
 		get sailing() {
 			return !!voyage
 		},
@@ -538,13 +615,17 @@ export function createFerry(
 		// Your ball on the current, and at the ferryman.
 		skim({ balls, facts, player: p, t }, dt) {
 			if (level === 1) skips.touch(balls, dt, p, t)
+			now = t
+			if (kept) return carry(balls, dt)
 			const ball = yourBall(balls)
-			if (!ball || ball.bounced) return
+			if (!ball || t - lobbed < 0.5) return
+			if (ball.bounced) return void grab(ball, p, dt)
 			if (!still(thrown, ball)) thrown = { ...throwOf(ball), ...seen }
 			// A throw from the deck is judged by the boat you aimed from. It is too short for the eye to tell.
 			const own = voyage && t - ball.releasedAt < 0.12
 			const shift = own ? { x: deck.x - thrown.x, z: deck.z - thrown.z } : { x: 0, z: 0 }
-			if (!barquero.touch(ball, dt, barquero.root.position, shift, drift, !!voyage)) return
+			if (!barquero.touch(ball, dt, barquero.root.position, shift, drift, !!voyage))
+				return void grab(ball, p, dt)
 			ball.turnedAt = t
 			facts.push({
 				kind: 'bounce',
@@ -583,6 +664,7 @@ export function createFerry(
 		// push is the way the walker leans, in the World's own axes.
 		step(dt, p, push = null) {
 			time.value += dt
+			ballAway = p.held === null
 			skips.draw(dt)
 			clamber(p, push, dt)
 			seen.x = deck.x
@@ -592,7 +674,9 @@ export function createFerry(
 			const you = { x: p.x - him.x, z: p.z - him.z }
 			const eyed = p.held !== null && lookingAt(p, -you.x, -you.z, { reach: 9, cone: 0.3 })
 			const distance = Math.hypot(p.x - home, p.z - lane)
-			if (level === 1 && leap < 1) {
+			if (kept && (level !== earned() || level === 1 || Math.hypot(you.x, you.z) > kept.from + 2.5))
+				if (kept.age > 0.35) lob(p)
+			if (level === 1 && leap < 1 && !kept) {
 				if (!leap) say('barquero.leap', p, distance)
 				leap = Math.min(1, leap + dt / LEAP)
 				if (leap === 1) say('barquero.land', p, distance)
@@ -610,7 +694,10 @@ export function createFerry(
 			// The pole finds the water once he is on his rail.
 			barquero.update(dt, leap, leap === 1, !!voyage, you, eyed, ashore || null)
 			for (const cue of barquero.cues()) {
-				if (cue.startsWith('count')) {
+				if (cue === 'toss') {
+					if (kept) lob(p)
+					say('barquero.toss', p, distance)
+				} else if (cue.startsWith('count')) {
 					const i = Number(cue.at(-1))
 					lamps.shake(i)
 					say(i < rung ? 'barquero.lit' : 'barquero.unlit', p, distance, {
