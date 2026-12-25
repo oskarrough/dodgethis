@@ -456,7 +456,8 @@ export function createLevelView(
 	// In real time, since the world all but stops while you stand and look at him.
 	function dare(jar) {
 		const now = performance.now() / 1000
-		jar.holder.position.y += 0.22 * Math.abs(Math.sin(5.2 * now))
+		// A small bounce: the ball is judged against where he really is, a hand's breadth lower at most.
+		jar.holder.position.y += 0.1 * Math.abs(Math.sin(5.2 * now))
 		jar.holder.rotation.x = -0.24 - 0.06 * Math.sin(10.4 * now)
 	}
 	// A first meeting sends its creatures one at a time (`post.lessons` in tune.js). Those still to
