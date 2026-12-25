@@ -1754,6 +1754,41 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		eager = { start, age: 0 }
 	}
 
+	// A creature you have beaten stands in nobody's way. Come near and it steps aside, to whichever
+	// side has room, and steps back once you have gone. It can still be challenged from there.
+	function makesRoom(s, dt) {
+		if (!cleared.has(s.island.name) || s.heron || challenging?.start === s) {
+			if (!s.aside) return null
+		}
+		const p = sim.player
+		const { at } = s
+		const reach = s.bodies[0].r + T.radius
+		const d = Math.hypot(p.x - at.x, p.z - at.z)
+		const here = Math.abs(p.y - s.ground) < 1.2
+		const wanted = cleared.has(s.island.name) && !s.heron && challenging?.start !== s
+		s.aside ??= { x: 0, z: 0, to: null }
+		const m = s.aside
+		if (wanted && here && !m.to && d < reach + 2.2 && d > 0.2) {
+			// Square to the way you come, on the side you are not, where the floor and stone allow.
+			const ux = (at.x - p.x) / d
+			const uz = (at.z - p.z) / d
+			const from = { x: at.x, y: s.ground, z: at.z }
+			for (const side of [1, -1])
+				for (const far of [reach + 0.9, reach + 0.4]) {
+					const to = { x: at.x - uz * side * far, y: s.ground, z: at.z + ux * side * far }
+					if (!m.to && canWalk(from, to)) m.to = { x: to.x - at.x, z: to.z - at.z }
+				}
+		} else if (m.to && (!wanted || d > reach + 4.5)) m.to = null
+		const k = Math.min(1, 6 * dt)
+		m.x += ((m.to?.x ?? 0) - m.x) * k
+		m.z += ((m.to?.z ?? 0) - m.z) * k
+		if (!m.to && Math.hypot(m.x, m.z) < 0.02) {
+			s.aside = null
+			return null
+		}
+		return { x: at.x + m.x, z: at.z + m.z }
+	}
+
 	// The creatures that wait in the World are not solid, so a throw is aimed at whatever stands far
 	// behind them and lobbed to reach it, over their heads. Where your sight line crosses one of
 	// them, bring the ball down to pass through the very place you looked. Beside or above him it
@@ -2260,11 +2295,16 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const p = sim.player
 			const posting = challenging?.start === s ? challenging.posting : null
 			if (s === bird) roam(active && !flying && !closeEditor && !round ? dt : 0)
-			const stands = posting?.figure ?? at
+			const room = !posting && makesRoom(s, active && !flying ? dt : 0)
+			const stands = posting?.figure ?? room ?? at
 			if (posting) {
 				figure.root.position.x = stands.x
 				figure.root.position.z = stands.z
 				s.gait?.(2.4 * posting.trip * stands.u, stands.u < 1, stands.u)
+				s.astray = true
+			} else if (room) {
+				figure.root.position.x = room.x
+				figure.root.position.z = room.z
 				s.astray = true
 			} else if (s.astray) {
 				figure.root.position.x = at.x
