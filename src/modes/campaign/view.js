@@ -669,6 +669,7 @@ export function createLevelView(
 		}
 		return lift && lift + 0.05 * Math.sin(1.9 * t + spec.x)
 	}
+	let keepaway = false
 	let farBall = false
 	function setLayout({
 		boxes,
@@ -680,8 +681,10 @@ export function createLevelView(
 		borrowed: loan,
 		jars,
 		farBall: marked,
+		keepaway: bears,
 	}) {
 		clearLayout()
+		keepaway = island && bears && !range
 		farBall = marked
 		nido = night && !range ? addNido(layout, keep, sky, sunDisc, placed, island) : null
 		turnWheel = wheel && addWheel(layout, keep, wheel)
@@ -1174,6 +1177,19 @@ export function createLevelView(
 					jar.shadow.visible = true
 					jar.shadow.scale.setScalar(1.15 * jar.spec.scale)
 					jar.holder.position.set(x, y, depth)
+					// The thief walked to his post with your ball. His three friends vault the walls
+					// to join him, then sit a moment after a hit before hopping out the same way.
+					if (keepaway && i > 0) {
+						const away = THREE.MathUtils.clamp(
+							alive ? 1 - slice.t / 0.55 : (slice.t - brokeAt - 0.7) / 0.6,
+							0,
+							1,
+						)
+						jar.holder.position.y += 26 * away * (1 - away)
+						jar.holder.position.x += (i === 2 ? -1 : 1) * 8 * away
+						jar.shadow.scale.multiplyScalar(1 - away)
+						jar.holder.visible = away < 1
+					}
 					// Only a lob has a blind side. Mark where it comes down, just short of his hands.
 					if (slice.coats?.[i]?.mode === 'signal' && alive) {
 						if (!landingRing) {

@@ -137,6 +137,7 @@ function restingGaban(start, answers, say, eager, clear) {
 
 	function mind(dt, sim, challenged) {
 		const ball = yourBall(sim.balls)
+		const accepting = challenged === start && start.encounter.keepaway
 		if (held && (held !== ball || !still(known, ball))) {
 			held = null
 			go('guard')
@@ -147,8 +148,9 @@ function restingGaban(start, answers, say, eager, clear) {
 			const { x, z } = figure.root.position // he may be on his way to his post
 			Object.assign(held, { x, y, z, vx: 0, vy: 0, vz: 0, rest: 0 })
 			// Making off with it, he holds it up for you to see (channel-gaban.js).
-			if (start.flaunt && coat.mode === 'inspect' && t - coat.since > 0.3) go('taunt', sim)
-			if (taken && (challenged === start || start.keeps)) return
+			if ((start.flaunt || accepting) && coat.mode === 'inspect' && t - coat.since > 0.3)
+				go('taunt', sim)
+			if (accepting || (taken && (challenged === start || start.keeps))) return
 			taken = false
 			if (challenged || t - coat.since > G.look) lob(sim)
 			return
@@ -165,14 +167,14 @@ function restingGaban(start, answers, say, eager, clear) {
 		}
 		if (coat.mode === 'beg' && (challenged || t - coat.since > G.beg))
 			go('guard', sim, voice === null || challenged ? 1 : 0)
-		if (!ball || challenged || still(known, ball)) return
+		if (!ball || (challenged && !accepting) || still(known, ball)) return
 		const { wide, high } = start.reach ?? { wide: 0, high: 0 }
 		const { ground } = start
 		const lip = ground + bodies[0].top + high
 		const body = { x: at.x, z: at.z, ground, lip, r: bodies[0].r + wide }
 		if (!touch(ball, body, dt)) return
 		known = throwOf(ball)
-		taken = answers(start, ball)
+		taken = !accepting && answers(start, ball)
 		held = ball
 		lobbed = null
 		go('inspect', sim)
@@ -240,6 +242,18 @@ export function restingGabans(starts, answers, say, eager, clear) {
 		.map((start) => restingGaban(start, answers, say, eager, clear))
 	const frame = (dt, sim, challenged) => {
 		if (dt > 0) for (const one of all) one.step(Math.min(dt, 1 / 20), sim, challenged)
+	}
+	// With Enter you hand him the ball. It makes the short flight from your palm to his chest
+	// in view, and he catches and carries it just as he does a throw of your own.
+	frame.offer = (start, sim) => {
+		const { at, ground } = start
+		if (sim.click() !== 'throw') return
+		const ball = yourBall(sim.balls)
+		if (!ball) return
+		const time = 0.44
+		ball.vx = (at.x - ball.x) / time
+		ball.vz = (at.z - ball.z) / time
+		ball.vy = (ground + 1.4 - ball.y) / time + 0.5 * time * ball.gravity
 	}
 	// Says whether it was one of them.
 	frame.sitAside = (start, ...where) => {

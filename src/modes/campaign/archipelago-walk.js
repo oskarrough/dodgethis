@@ -1297,7 +1297,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	}
 
 	function challenge(start) {
-		if (challenging || takerOf(start)?.hit()) return
+		if (challenging) return
+		// He wants the ball even if you came by the other stair, or called for a rematch.
+		if (start === channeled && sim.player.held !== null) gabans.offer(start, sim)
+		if (takerOf(start)?.hit()) return
 		rightHeld = false
 		calling = null
 		play.hand.beckon()
@@ -1535,7 +1538,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			pitch: q.toPitch,
 		})
 		// However you leave the fight, the ball you hit it with is back in your hand.
-		if (c.hit) sim.callHome()
+		if (c.hit || start.encounter.keepaway) sim.callHome()
 	}
 
 	// On the levels without a post the fight opens where you stand. If that is inside the creature, or
@@ -1932,7 +1935,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (sim.player.held !== null) {
 			if (climbOn() || ferry.depart(sim.player)) return
 			const { start, behind } = nearbyChallenger()
-			if (start && !behind) return challenge(start)
+			if (start && !behind) {
+				if (start === channeled && cleared.has(start.island.name)) return
+				return challenge(start)
+			}
 		}
 		if (!canCall) return
 		rightHeld = true
@@ -3865,7 +3871,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// The flat decks without reinforcements or roaming foes (3 and 5) need no new paths.
 	// Keep the plan whole or play the ordinary fight, never a switch without its door.
 	function challengeDevices({ island, stone, encounter }) {
-		if (stone || encounter.zones?.length || encounter.snappers?.length) return
+		if (stone || encounter.keepaway || encounter.zones?.length || encounter.snappers?.length) return
 		const plan = currentIsland()
 		if (plan?.key !== island.name || !plan.placed.length) return
 		const devices = plan.placed.map((d) => ({
