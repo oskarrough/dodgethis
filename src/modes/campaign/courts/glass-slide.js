@@ -8,7 +8,9 @@
 const PACE = 4 // m/s, a little under a walk
 const QUICKEN = 14 // per second, as T.accel
 const NORTH = 0.42 // the share of your step that may point back north, about 25 degrees
-const REACH = { x0: -3.4, x1: -2.6, z0: 51.4, z1: 70.2, low: -0.2, high: 1.1 }
+const REACH = { x0: -3.4, x1: -2.4, z0: 51.4, z1: 70.75, low: -0.2, high: 1.1 }
+// From here the stair's kerb ends just short of the channel's rim, and the notch between them would catch you.
+const FOOT = 69.2
 
 export function createGlassSlide() {
 	let pace = 0
@@ -26,7 +28,7 @@ export function createGlassSlide() {
 			p.z < z1 &&
 			p.y > low &&
 			p.y < high &&
-			p.x - before.x < 0.2 * wish.x * dt // stone holds you
+			(p.z > FOOT || p.x - before.x < 0.2 * wish.x * dt) // stone holds you
 		if (!leaning) {
 			pace = 0
 			return
