@@ -67,6 +67,10 @@ export function pufferPose(windup) {
 
 // Only these enemies need a continuous walk at ground level. Allow room for
 // the highest point of a hop or a raised head, even under an arch.
+// A Snapper's bump: how near sets it off, how far apart it puts you, how fast he hops back when you have no room
+// (metres, m/s), how long your feet are not your own, and how long before he may bite again.
+const BUMP = { reach: 1.55, far: 1.6, hop: 8, stun: 0.35, rest: 0.8 }
+
 export const walkers = {
 	snapper: { name: 'Snapper', list: 'snappers', r: snapperRadius, height: snapperHeight },
 	heron: { name: 'Heron', list: 'herons', r: 0.69, height: 3.2 },
@@ -378,6 +382,7 @@ export function createSimulation(
 	// `bitesStone`, in a first meeting with Snappers (tune.js): he comes round into view and bites only from there.
 	const bitesStone = encounter.bitesStone && { ...encounter.bitesStone }
 	let everHeld = false
+	let bump = null // the last time a Snapper bumped you: when, who, which way, and how far he has yet to hop
 	const inView = (s) => {
 		const dx = s.x - player.x
 		const dz = s.z - player.z
@@ -637,6 +642,7 @@ export function createSimulation(
 		!sim.over &&
 		(between() ||
 			coming() ||
+			(bump !== null && sim.t - bump.t < BUMP.stun) ||
 			deflated() ||
 			scolding() ||
 			sitting() ||
@@ -2262,6 +2268,53 @@ export function createSimulation(
 		}
 	}
 
+	// In a first meeting nobody walks through a Snapper. Unless he is about to bite, he bumps you back out
+	// in front of him, his mouth still open if it was. With a wall or a drop behind you, he hops back instead.
+	function stepBump(dt) {
+		if (bump && sim.t - bump.t < BUMP.stun && bump.back > 0) {
+			const s = bump.foe
+			const far = Math.min(bump.back, BUMP.hop * dt)
+			const to = { x: s.x - bump.x * far, z: s.z - bump.z * far }
+			bump.back -= far
+			if (hasRoom(s, to, snapperRadius, snapperWalls)) Object.assign(s, to)
+		}
+		for (const s of snappers) {
+			if (s.stuck ? s.leavesAt !== null : s.downAt !== null) continue
+			if (player.y > snapperHeight) continue
+			const dx = player.x - s.x
+			const dz = player.z - s.z
+			const d = Math.hypot(dx, dz)
+			const age = s.attackAt === null ? null : sim.t - s.attackAt
+			const bites = age !== null && !(s.gapes && age < s.windup)
+			const nearing = player.vx * dx + player.vz * dz < 0
+			if (!s.stuck && !bites && d < BUMP.reach && (nearing || d < 1)) {
+				// Out the way you came in; from his very middle, the way he faces.
+				const x = d > 0.05 ? dx / d : Math.sin(s.yaw)
+				const z = d > 0.05 ? dz / d : Math.cos(s.yaw)
+				let room = 0
+				for (let far = 0.2; far <= BUMP.far + 0.01; far += 0.2) {
+					const to = { x: player.x + x * far, z: player.z + z * far }
+					if (!hasRoom(player, to, T.radius, obstacles)) break
+					room = far
+				}
+				bump = { t: sim.t, foe: s, x, z, back: BUMP.far - room }
+				const speed = room * T.accel // what it takes to coast that far
+				Object.assign(player, { vx: x * speed, vz: z * speed, dash: 0 })
+				s.yaw = Math.atan2(x, z)
+				if (age !== null) s.attackAt = Math.max(s.attackAt, sim.t - 0.25)
+				else s.readyAt = Math.max(s.readyAt, sim.t + BUMP.rest)
+				const at = { x: s.x + x * snapperRadius, y: 0.9, z: s.z + z * snapperRadius }
+				s.blow = { t: sim.t, ...at, push: { x: -x, y: 0, z: -z }, square: 1 }
+				fact('bump', at)
+			}
+			slide(player, { x: s.x, z: s.z, r: snapperRadius })
+		}
+	}
+
+	function hasRoom(from, to, radius, walls) {
+		return onFloor(to) && navigation.sweepObstacles(from, to, radius, walls) === null
+	}
+
 	function endRound(result) {
 		sim.over = result
 		sim.endedAt = sim.t
@@ -2338,7 +2391,10 @@ export function createSimulation(
 	sim.step = (dt, input) => {
 		sim.t += dt
 		wheel?.step(sim.t, dt, player, balls)
-		if (!king || sim.over || !carried(king)) sim.walk(dt, input, fact)
+		const shoved = bump !== null && sim.t - bump.t < BUMP.stun
+		if (!king || sim.over || !carried(king))
+			sim.walk(dt, shoved ? { ...input, move: { x: 0, z: 0 }, dash: false } : input, fact)
+		if ((ballHome || bitesStone) && snappers && !sim.over) stepBump(dt)
 		// Only a foot on the far stone ends a Challenge. A leap over it is still in play.
 		if (!sim.over && player.grounded && encounter.leftIsland?.(player)) return endRound('retreated')
 		if (encounter.fallY == null && !sim.over && player.y <= 0 && !onFloor(player)) {
@@ -2544,6 +2600,7 @@ export function createSimulation(
 	sim.restore = (snap) => {
 		sim.t = snap.t
 		sim.over = snap.over
+		bump = null
 		sim.endedAt = snap.endedAt
 		sim.firstHit = snap.firstHit
 		nextId = snap.nextId

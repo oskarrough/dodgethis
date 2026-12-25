@@ -474,6 +474,7 @@ export function createSounds() {
 			else if (kind === 'throw')
 				playSound('ball.throw', { gain: fact.toss ? 0.35 : 1, rateJitter: 0.06 })
 			else if (kind === 'knock') sfx.hit()
+			else if (kind === 'bump') playSound('snapper.bump', { rateJitter: 0.05 })
 			else if (kind === 'pot') onBus('world', () => clayPot(fact, listener))
 			else if (kind === 'bounce' || kind === 'wall') {
 				// A pot speaks for itself, with no stone under it.

@@ -405,6 +405,14 @@ export const sounds = {
 			q: 0.6,
 		}),
 	),
+	'snapper.bump': sound(
+		'Snapper',
+		'You walk into him and he bumps you back',
+		(a, point, gain, how) => {
+			a.playSample(WOOD, { ...how, gain: 0.8 * gain, rate: 0.7 })
+			a.blip({ ...how, type: 'triangle', freq: 190, slideTo: 420, dur: 0.16, gain: 0.22 * gain })
+		},
+	),
 	'snapper.hit': sound('Snapper', 'A ball smacks a Snapper', (a, point, gain, how) => {
 		a.blip({ ...how, freq: 190, slideTo: 60, dur: 0.09, gain: 0.45 * gain })
 		a.noise({

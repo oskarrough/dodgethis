@@ -359,6 +359,15 @@ function createTimeEffects(parent, own) {
 						life: 0.3,
 						y: (fact.ground ?? 0) + 0.05,
 					})
+				} else if (fact.kind === 'bump') {
+					drawRing(at, age, {
+						color: cream,
+						y: fact.y,
+						from: 0.3,
+						to: 1.4,
+						life: 0.25,
+						width: 0.07,
+					})
 				} else if (fact.kind === 'bounce' && fact.hard) {
 					drawRing(at, age, {
 						color: cream,
