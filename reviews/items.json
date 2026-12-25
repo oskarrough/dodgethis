@@ -1,5 +1,19 @@
 [
 	{
+		"at": "2026-12-25T23:27:23.805Z",
+		"title": "Copycat stopwatch",
+		"ask": "Does tapping A and D in turn feel like sprinting, and does the watch tempt you back across?",
+		"status": "To review",
+		"media": [],
+		"links": [
+			{
+				"label": "Race",
+				"href": "/?mode=jars&world&guest&at=-28,0.9,76.5,1.57,0&friends=1,2,3"
+			}
+		],
+		"page": "#2026-12-25-copycat-stopwatch"
+	},
+	{
 		"at": "2026-12-25T23:11:52.946Z",
 		"title": "Model buildings",
 		"ask": "Can you tell the four buildings apart during a fight?",
