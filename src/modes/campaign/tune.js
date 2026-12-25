@@ -87,42 +87,7 @@ export default {
 					},
 				],
 			},
-			// Level 3: the near Puffer, then the other, who waits in view beside the bell's screen and fights
-			// from there. Their balls come low and slow, and only at someone who can see who throws (`seen`).
-			3: {
-				// Stand still and he throws after `patience` real seconds, not the usual three.
-				firstFight: { mercy: 1, reaches: true, rolls: 2.6, patience: 1 },
-				first: {
-					fireAt: 1.2,
-					opening: { flight: 1.4, loft: 0.15, gentle: true, patient: true, soft: true, seen: true },
-					holds: 3,
-				},
-				arrivals: [
-					{
-						x: -7.2,
-						z: 1.1,
-						r: 1.5,
-						put: true,
-						preset: 'small',
-						firstAt: 1.7,
-						interval: 1,
-						count: 1,
-						waitForDefeat: true,
-						afterJars: true,
-						bench: { opens: 1, seats: [[-7.2, 1.1]] },
-						shotDelay: 2.6,
-						opening: {
-							flight: 1.4,
-							loft: 0.15,
-							gentle: true,
-							patient: true,
-							soft: true,
-							seen: true,
-						},
-						holds: 3,
-					},
-				],
-			},
+			// Level 3 has no lesson: its first fight in the World is the level as it is written.
 			// Level 4: step aside and he bites the wall. He never pulls up short of it, he leaves his teeth there
 			// and sits down dizzy, and the next waits until you have seen him. Seconds: his wind-up on your
 			// first try and after a loss, when his shadow also runs ahead of him along his path; how long you

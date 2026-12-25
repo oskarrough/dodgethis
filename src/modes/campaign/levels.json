@@ -56,7 +56,8 @@
 		"spawn": { "x": -6, "z": 3.75 },
 		"jars": [
 			{ "preset": "small", "x": -7.8, "z": -3.55, "fireAt": 0.32 },
-			{ "preset": "small", "x": -2.35, "z": -1.6, "fireAt": 0.91 }
+			{ "preset": "small", "x": -2.35, "z": -1.6, "fireAt": 0.91 },
+			{ "preset": "small", "x": -12.25, "z": 1.25, "fireAt": 0.47 }
 		],
 		"boxes": [
 			{ "id": "north", "x": -6, "z": -5.5, "halfX": 7.75, "halfZ": 0.25, "height": 3.2 },
