@@ -354,7 +354,7 @@ const acts = {
 	},
 	hurt(age, { teaches }) {
 		const shake = sin(age * 38) * (1 - clamp(age / 0.45))
-		// In a first fight he then uncovers the plaster and holds up a single hand: one more.
+		// In a first fight he then uncovers the lump and holds up a single hand: one more.
 		const count = teaches ? easeOver(age, 0.5, 0.25) : 0
 		const up = arm([1.05, 2.75 + 0.14 * abs(sin(age * 7)), 0.5], [1, -0.4, 0], [0, 1, 0], [0, 0, 1])
 		const one = [[up, spent[0][1]], spent[1], spent[2]]
@@ -663,13 +663,25 @@ export function gabanFigure() {
 
 	const { scale } = T.shooters.find((j) => j.id === 'gaban')
 	const ball = add(new THREE.IcosahedronGeometry(T.ballRadius / scale, 2), material('ammo'))
-	// Struck once, he wears a plaster on the place, and keeps a hand by it.
-	const plaster = new THREE.Group()
-	body.add(plaster)
-	const strip = new THREE.BoxGeometry(0.46, 0.16, 0.05)
-	for (const a of [-0.75, 0.75])
-		add(strip.clone().rotateZ(a), material('gabanBand'), plaster).position.z = a > 0 ? 0.02 : 0
-	strip.dispose()
+	// Struck once, he has a bruised lump on the place, scuffed as the Puffer's is, and keeps a hand by it.
+	const lump = new THREE.Group()
+	body.add(lump)
+	for (const [x, y, w, h] of [
+		[0, 0, 0.27, 0.21],
+		[0.17, -0.1, 0.16, 0.12],
+		[-0.16, 0.1, 0.15, 0.13],
+	])
+		add(
+			new THREE.SphereGeometry(1, 14, 8).scale(w, h, 0.09),
+			material('enamelViolet'),
+			lump,
+		).position.set(x, y, 0)
+	for (const i of [-1, 0, 1])
+		add(
+			new THREE.SphereGeometry(1, 8, 6).scale(0.026, i ? 0.075 : 0.12, 0.02).rotateZ(-0.5),
+			material('ink', true),
+			lump,
+		).position.set(0.09 * i, 0.02 * i, 0.09)
 	const sore = [0.2, 0.9] // where, as an angle and a height
 	const nurse = (out) => {
 		const r = radiusAt(sore[1]) + out
@@ -701,6 +713,18 @@ export function gabanFigure() {
 			sore[1] = clamp(blow.rise ?? 0.9, 0.62, 1.12)
 		}
 		if (beaten >= 0) pose = blend(pose, sat(beaten), easeOver(beaten, 0.05, 0.3))
+		// And he goes about it woozily: one eye screwed up, the other wide and swimming.
+		else if (cracked)
+			pose = {
+				...pose,
+				open: max(2.1, pose.open),
+				lid: 0,
+				bend: 0,
+				wink: 0.9,
+				pupil: 0.75,
+				x: 0.8 * cos(t * 5),
+				y: 0.8 * sin(t * 5),
+			}
 		if (beaten >= 0 && coat?.side) {
 			const from = G.sits + G.shuffle - 0.2
 			const k =
@@ -730,7 +754,7 @@ export function gabanFigure() {
 			pose.squash += 0.07 * much * bump(((stride / PI) % 1) / 0.4)
 		}
 
-		// One hand stays by the plaster, unless all of them are wanted elsewhere.
+		// One hand stays by the lump, unless all of them are wanted elsewhere.
 		const holds =
 			beaten >= 0 ? easeOver(beaten, 0.4, 0.3) : cracked && mode === 'guard' ? ease(age / 0.3) : 0
 		if (holds) {
@@ -769,10 +793,10 @@ export function gabanFigure() {
 		if (held) ball.position.set(...held)
 		// Held up to be seen from across the Aqueduct, it is drawn larger than it is.
 		ball.scale.setScalar(mode === 'taunt' ? lerp(1, PROUD, ease(age / 0.25)) : 1)
-		plaster.visible = cracked || beaten >= 0
-		const r = radiusAt(sore[1]) + 0.1
-		plaster.position.set(sin(sore[0]) * r, sore[1], cos(sore[0]) * r)
-		plaster.rotation.y = sore[0]
+		lump.visible = cracked || beaten >= 0
+		const r = radiusAt(sore[1]) + 0.03
+		lump.position.set(sin(sore[0]) * r, sore[1], cos(sore[0]) * r)
+		lump.rotation.y = sore[0]
 	}
 	draw({ t: 0 })
 	return {

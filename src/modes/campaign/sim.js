@@ -967,10 +967,30 @@ export function createSimulation(
 		const incoming = sim.catchable(bob, true)
 		if (firstFight) reachedAt = sim.t
 		if (incoming) closing = { ball: incoming, until: now + T.grace }
+		if (firstFight?.rolls && answered()) return 'catch'
 		// Reach for a Snapper with nothing to throw, and his next charge shows where it is going.
 		if (bitesStone) bitesStone.asked = true
 		fact('grab', { x: player.x, z: player.z })
 		return 'grab'
+	}
+
+	// In the fights where you learn to catch, an empty hand held out with no ball about is answered. He
+	// throws the sooner; and if he can't, because you have lost sight of him, your own ball comes home.
+	function answered() {
+		if (balls.some((b) => !b.gone && !b.bounced)) return false
+		const jar = jars.find((j) => j.alive)
+		// Nor while he has your ball in his hands: he is about to give it back.
+		if (!jar || jar.windup > 0 || jar.coat?.mode === 'inspect') return false
+		if (jar.opening?.seen && hidden(jar)) {
+			for (const b of balls) b.gone = true
+			refillHand()
+			fact('call', { ball: player.held })
+			return true
+		}
+		if (!jar.coat) jar.next = Math.min(jar.next, sim.t + T.windup)
+		else if (jar.coat.mode === 'guard' && !jar.coat.hint)
+			jar.next = Math.min(jar.next, sim.t + 0.65)
+		return false
 	}
 
 	sim.cancelGrab = () => {
@@ -1548,6 +1568,13 @@ export function createSimulation(
 		)
 	}
 
+	// Behind you, or behind a wall.
+	function hidden(jar) {
+		const eye = eyeOf()
+		const him = chestOf(jar)
+		return gazeAt(him, eye) < GAZE || obstacles.some((o) => crossing(eye, him, o, 0) !== null)
+	}
+
 	// The nearest he can come to the middle of your view in one hop, clear of walls, of you and of
 	// whoever waits his turn. Facing away from him takes two or three.
 	function hopRound(jar) {
@@ -1604,9 +1631,7 @@ export function createSimulation(
 		}
 		// `seen` in a first fight: nobody throws from behind you, or from behind a wall.
 		if (firstFight && !sentries && jar.opening?.seen) {
-			const eye = eyeOf()
-			const him = chestOf(jar)
-			if (gazeAt(him, eye) < GAZE || obstacles.some((o) => crossing(eye, him, o, 0) !== null)) {
+			if (hidden(jar)) {
 				jar.unseen ??= sim.t
 				jar.next = sim.t + 0.1
 				if (sim.t - jar.unseen >= ROUND.after) {
@@ -1781,7 +1806,12 @@ export function createSimulation(
 			stepHop(jar)
 			if (jar.coat && !sim.over) gaban.step(jar, sim.t)
 			jar.yaw = Math.atan2(player.x - jar.x, player.z - jar.z)
-			if (jar.windup > 0) {
+			if (jar.windup > 0 && firstFight?.rolls && player.held !== null) {
+				// You have a ball after all. He swallows his again: one at a time, while you are learning.
+				jar.windup += 2 * dt
+				if (jar.windup >= T.windup) jar.windup = 0
+				jar.next = sim.t + 0.1
+			} else if (jar.windup > 0) {
 				jar.windup -= dt
 				if (jar.windup <= 1e-9) releaseJarShot(jar)
 			} else if (sim.t + 1e-9 >= jar.next) startWindup(jar, live)
@@ -2335,6 +2365,7 @@ export function createSimulation(
 				ball.bounced &&
 				!ball.gone &&
 				player.held === null &&
+				!balls.some((b) => b.owner === 'jar' && !b.gone && !b.bounced) &&
 				distanceTo(ball, sim.hand()) < firstFight.rolls
 			) {
 				catchBall(ball)
@@ -2525,6 +2556,11 @@ export function createSimulation(
 			if (king && (king.mode === 'bare' || king.mode === 'sulk')) {
 				const back = sim.landing({ x: player.x * 0.9, y: 0, z: player.z * 0.9 })
 				Object.assign(player, back ?? { x: king.homeX, y: 0, z: king.homeZ })
+				Object.assign(player, { vx: 0, vy: 0, vz: 0, dash: 0, grounded: true, jumping: false })
+			} else if (firstFight?.rolls && sim.landing({ ...player, y: 0.5 })) {
+				// Beyond the rim lie bridges that bear nobody during a fight. While you are learning, a leap
+				// over it costs nothing: you are back on the nearest stone of the court.
+				Object.assign(player, sim.landing({ ...player, y: 0.5 }))
 				Object.assign(player, { vx: 0, vy: 0, vz: 0, dash: 0, grounded: true, jumping: false })
 			} else if (range)
 				Object.assign(player, {
