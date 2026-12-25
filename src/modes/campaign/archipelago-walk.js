@@ -1758,7 +1758,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// side has room, and steps back once you have gone. It can still be challenged from there.
 	function makesRoom(s, dt) {
 		if (!cleared.has(s.island.name) || s.heron || challenging?.start === s) {
-			if (!s.aside) return null
+			if (!s.madeWay) return null
 		}
 		const p = sim.player
 		const { at } = s
@@ -1766,8 +1766,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const d = Math.hypot(p.x - at.x, p.z - at.z)
 		const here = Math.abs(p.y - s.ground) < 1.2
 		const wanted = cleared.has(s.island.name) && !s.heron && challenging?.start !== s
-		s.aside ??= { x: 0, z: 0, to: null }
-		const m = s.aside
+		s.madeWay ??= { x: 0, z: 0, to: null }
+		const m = s.madeWay
 		if (wanted && here && !m.to && d < reach + 2.2 && d > 0.2) {
 			// Square to the way you come, on the side you are not, where the floor and stone allow.
 			const ux = (at.x - p.x) / d
@@ -1795,7 +1795,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		m.x += ((m.to?.x ?? 0) - m.x) * k
 		m.z += ((m.to?.z ?? 0) - m.z) * k
 		if (!m.to && Math.hypot(m.x, m.z) < 0.02) {
-			s.aside = null
+			s.madeWay = null
 			return null
 		}
 		return { x: at.x + m.x, z: at.z + m.z }
