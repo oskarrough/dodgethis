@@ -21,21 +21,27 @@ import { clamp, wrap } from './motion.js'
 
 const { hypot, atan2, sin, cos, min, exp, sign, abs } = Math
 
-// Behind the low blocks, or before them. He takes the one on which you can see him best.
+// Behind the arch's leg, or before it. He takes the side on which you can see him, and thinks again as you move,
+// until he has come to the leg.
 const ROADS = [
 	[
-		[7.5, 79.6],
-		[10.4, 76.6],
-		[20.6, 76.6],
+		[1.6, 80],
+		[8.5, 80],
+		[10.6, 77.4],
+		[20.6, 76.8],
 	],
 	[
-		[1.5, 79],
-		[2.4, 74.6],
-		[8, 73.6],
-		[11, 76.4],
-		[20.6, 76.6],
+		[-0.5, 79],
+		[2.6, 74.3],
+		[8, 74.3],
+		[11, 75.9],
+		[20.6, 76.2],
 	],
 ]
+const LEG = { x: 1.2, z: 78.5 } // he can still change his mind before the one and beyond the other
+const LOOK = 0.3 // seconds between his looks at what you can see
+const AHEAD = 3 // metres of his road he looks along, more than he runs between two looks
+const GAP = 2.4 // metres he will run out of your sight. Before a longer stretch he waits for you
 const HEAD = { x: 20.6, y: 3.6, z: 76.6 } // of the stair, where he waits for you to come up
 // Where he can come from, if his flagstone is before your eyes: the corners of his court.
 const WINGS = [
@@ -85,6 +91,8 @@ export function channelGaban(host, guest, ground) {
 	let turned = false // you have taken the view yourself since he set off
 	let following = false
 	let last = null
+	let sinceLook = 0
+	let leaves = false // his next steps would hide him from you
 	let speed = 0 // yours
 	let stride = 0
 	let side = 0
@@ -184,27 +192,37 @@ export function channelGaban(host, guest, ground) {
 		host.running.heading = atan2(player.x - host.at.x, player.z - host.at.z)
 		host.gait(0, false)
 	}
-	// How much of a road is hidden from where you stand, in half metres.
-	function hidden(road) {
-		if (!last) return 0
-		const eye = { x: last.x, y: last.y + T.eye, z: last.z }
-		let count = 0
-		let from = [host.at.x, host.at.z]
-		for (const to of road) {
-			const long = hypot(to[0] - from[0], to[1] - from[1])
-			for (let d = 0; d < long; d += 0.5) {
-				const x = from[0] + ((to[0] - from[0]) * d) / long
-				const z = from[1] + ((to[1] - from[1]) * d) / long
-				const y = floor(x, HEAD.y + 0.2, z)
-				if (![1, 2].some((up) => lineClear(eye, { x, y: y + up, z }))) count++
+	// How many metres of a road are hidden from you, and how many of those come in one stretch right before him.
+	function hidden(road, player) {
+		const eye = { x: player.x, y: player.y + T.eye, z: player.z }
+		let { x, z } = host.at
+		let y = host.ground
+		let all = 0
+		let next = 0
+		let gone = 0
+		let ended = false
+		for (const [toX, toZ] of road) {
+			const steps = Math.ceil(hypot(toX - x, toZ - z) / 0.6)
+			const dx = (toX - x) / (steps || 1)
+			const dz = (toZ - z) / (steps || 1)
+			const step = hypot(dx, dz)
+			for (let n = 0; n < steps; n++) {
+				x += dx
+				z += dz
+				gone += step
+				const to = floor(x, y + 0.6, z)
+				if (Number.isFinite(to)) y = to
+				if (![2, 1].some((h) => lineClear(eye, { x, y: y + h, z }))) {
+					all += step
+					if (!ended) next += step
+				} else if (next || gone > AHEAD) ended = true
 			}
-			from = to
 		}
-		return count
+		return { all, next }
 	}
-	const bestRoad = () => {
-		const [behind, before] = ROADS
-		return hidden(before) < hidden(behind) ? before : behind
+	function bestRoad(player) {
+		const [behind, before] = ROADS.map((road) => hidden(road, player).all)
+		return [...ROADS[before < behind ? 1 : 0], [home.at.x, home.at.z]]
 	}
 	const onward = (player) => [
 		...paths.route({ x: host.at.x, y: host.ground, z: host.at.z }, HEAD, player),
@@ -255,8 +273,21 @@ export function channelGaban(host, guest, ground) {
 			return stand(player)
 		}
 		const close = far < NEAR && !stays
-		if (mode === 'wait' && (close || (age > 0.4 && visible && aside < EDGE.go && !stays))) set('go')
-		if (mode === 'go' && !close && (stays || unseen > KEEP || (visible && aside > EDGE.stop)))
+		if ((sinceLook += dt) > LOOK) {
+			sinceLook = 0
+			if (at.x < LEG.x && at.x > -3 && at.z > LEG.z && at.z < 86) path = bestRoad(player)
+			leaves = at.x < HEAD.x - 3 && visible && hidden(path.slice(0, -1), player).next > GAP
+		}
+		if (
+			mode === 'wait' &&
+			(close || (age > 0.4 && visible && aside < EDGE.go && !stays && !leaves))
+		)
+			set('go')
+		if (
+			mode === 'go' &&
+			!close &&
+			(stays || leaves || unseen > KEEP || (visible && aside > EDGE.stop))
+		)
 			set('wait')
 		if (mode === 'go') run(dt, player)
 		else stand(player)
@@ -329,7 +360,9 @@ export function channelGaban(host, guest, ground) {
 				unseen = side = gone = calls = 0
 				turned = false
 				set('show')
-				path = [...bestRoad(), [home.at.x, home.at.z]]
+				path = bestRoad(last ?? below.at)
+				leaves = false
+				sinceLook = 0
 				host.running = { heading: host.figure.root.rotation.y }
 			}
 			return true
