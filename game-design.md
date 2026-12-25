@@ -28,6 +28,8 @@ Rosca's head follows you wherever you go. Most people walk round it, simply beca
 
 The statue under the Aqueduct moves only while you are not looking. The first time, that is a fright. Then you find that it presses a plate as well as you do, and the fright becomes a colleague. A good secret has that second half: once you know the trick, there is something to do with it. A door that opens on an empty room is a promise broken, so put something behind it or leave it as a wall.
 
+Hitting three things that sit still and wait for it is a chore, however prettily they light up. Before you build a room, write down the question the player will be asking a few seconds after walking in, and two different things they might try to answer it. If you can't, the room has no idea in it yet.
+
 When something small stirs in the distance, and stirs again, give the player a way to make it happen now. A child who has seen a wonder once will stand and wait for it a second time, but not a third. Put a ball in the right place, or a step on the right stone, and the wonder becomes theirs to show to somebody else.
 
 A thrown ball is the first thing a new player says to anybody. Whoever it reaches should answer, and answer in character: the first jar takes it for a Challenge, the resting Puffer is offended, the vain Heron throws it back. If a ball passes through a creature as though nobody were there, the player learns that nobody is.
