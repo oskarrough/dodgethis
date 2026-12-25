@@ -293,6 +293,8 @@ export function restingHeron(bird, floor, signal) {
 					leaning,
 				)
 			}
+			// Turned before his neck goes out, so that his bill never sweeps across your picture.
+			if (turned) pose = { ...pose, turn: turned }
 			show()
 		},
 		reset() {

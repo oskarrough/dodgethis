@@ -17,6 +17,7 @@ import { aqueductSounds } from './courts/aqueduct-water.js'
 import { bellCall, bellDoorId } from './courts/aqueduct-bell.js'
 import { createMirrorEcho } from './courts/mirror-echo.js'
 import { glassId } from './courts/mirror-pair.js'
+import { createGlassSlide } from './courts/glass-slide.js'
 import { createHerons } from './creatures/heron.js'
 import { jarFigure } from './creatures/jar-figure.js'
 import { pufferFigure, pufferShade } from './creatures/puffer-figure.js'
@@ -2000,6 +2001,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			sim.step(sub, first ? input : { ...input, jump: false, dash: false })
 			if (!riding() && !falling && !ferry.sailing)
 				berths.step(p, stood, sub, wish, led ? challenging.start : null)
+			if (!riding() && !falling && heronLeads() && !mirrorPortalOpen())
+				glassSlide(p, stood, sub, wish)
 			mirrorEcho.afterSim(sim, sub, mirrorPortalOpen())
 			if (flung) feelThrow()
 			if (view.watchCrown(sim.balls, elapsed)) sim.court.offer(yourBall(sim.balls), sim.t)
@@ -3228,6 +3231,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (!won('island-level-7') || won('island-level-6') || won('heltborg')) return false
 		return sim.player.z > 44 && !challenging?.start.heron
 	}
+	const glassSlide = createGlassSlide()
 	const berths = createBerths(starts, {
 		floor: architecture.floor,
 		solids: () => architecture.stonework,

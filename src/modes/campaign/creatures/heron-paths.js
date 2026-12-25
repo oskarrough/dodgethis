@@ -3,22 +3,14 @@
 
 const { hypot, atan2, sin, cos, tan, atan, abs, round, max, PI } = Math
 
+const wrap = (a) => atan2(sin(a), cos(a))
 export const NECK = 1.5 // metres before him that his head comes when he leans
 export const LOW = 1.45 // and above his floor, about level with your eyes
 const BILL = 1.9 // metres, with a little to spare
-// How far he turns his head for one eye to be on you, with his bill going past you. `look` is from the way his
-// neck points to you.
-export function eyeing(look) {
-	const off = atan2(sin(look), cos(look))
-	return max(-1.9, Math.min(1.9, off - 0.65 * Math.sign(off || 1)))
-}
-// How far he turns it to point his bill the way on, `way` from where his neck points. His head always swings by
-// way of straight ahead, and stops well short of you.
-function pointing(look, way) {
-	const eye = eyeing(look)
-	const on = max(-1.9, Math.min(1.9, atan2(sin(way), cos(way))))
-	return on * eye > 0 ? Math.sign(on) * Math.min(abs(on), abs(eye)) : on
-}
+// Leaning, he has his bill to the side the way on lies, and from there one eye on you: this far past pointing at
+// you, the first that keeps it out of the stone.
+const ASIDE = [0.85, 1, 0.7, 1.15]
+export const TWIST = 3.1 // radians he can turn his head on his neck, right round over his own back
 const CELL = 0.25
 const BOX = { x: -8.2, z: 51.2, wide: 85, deep: 112 }
 const GIRTH = 0.25
@@ -129,8 +121,10 @@ export function heronPaths({ floor, lineClear, clear }) {
 		const eye = camera.position
 		const aside = (x, z) => {
 			const off = atan2(eye.x - x, eye.z - z) - player.yaw
-			return abs(atan2(sin(off), cos(off))) / half
+			return abs(wrap(off)) / half
 		}
+		// 1 if the way on is to your right, -1 to your left. Seen from him, that is how his bill goes past you.
+		const side = wrap(atan2(eye.x - onward.x, eye.z - onward.z) - player.yaw) < 0 ? 1 : -1
 		let best = null
 		let least = Infinity
 		for (let i = 0; i < cost.length; i++) {
@@ -156,22 +150,18 @@ export function heronPaths({ floor, lineClear, clear }) {
 				let score = 10 + 2 * aside(head.x, head.z) + abs(near - 1.8) + 0.08 * cost[i]
 				if (score >= least || !lineClear(eye, head) || !lineClear({ ...p, y: y + LOW }, head))
 					continue
+				if (!roomy({ ...p, y: head.y }, head, heading)) continue
 				// Nor may his bill go into stone.
-				const look = atan2(player.x - head.x, player.z - head.z) - heading
-				const free = (turn) => {
-					const way = heading + turn
+				const toYou = atan2(eye.x - head.x, eye.z - head.z)
+				const bill = ASIDE.map((off) => toYou + side * off).find((way) => {
 					const tip = { x: head.x + BILL * sin(way), y: head.y, z: head.z + BILL * cos(way) }
-					return lineClear(head, tip)
-				}
-				if (!free(eyeing(look)) || !roomy({ ...p, y: head.y }, head, heading)) continue
-				const wish = pointing(look, atan2(onward.x - head.x, onward.z - head.z) - heading)
-				let point = 0
-				for (let n = 1; n <= 8 && free((wish * n) / 8); n++) point = (wish * n) / 8
-				// Better still where he can point the whole way.
-				score += 2 * abs(wish - point)
+					return abs(wrap(way - heading)) < TWIST && lineClear(head, tip)
+				})
+				if (bill === undefined) continue
+				score += 0.3 * abs(wrap(bill - heading))
 				if (score >= least) continue
 				least = score
-				best = { ...p, heading, point }
+				best = { ...p, heading, bill }
 			}
 		}
 		return best

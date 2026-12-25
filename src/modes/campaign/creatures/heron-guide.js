@@ -3,7 +3,7 @@ import { onBus } from '../../../core/audio.js'
 import { playSound } from '../sound-uses.js'
 import { clamp, wrap } from './motion.js'
 import { restingHeron } from './resting-heron.js'
-import { eyeing, heronPaths, LOW, NECK } from './heron-paths.js'
+import { heronPaths, LOW, NECK, TWIST } from './heron-paths.js'
 
 // Between Level 7 and Level 6 the Heron leaves his causeway and waits on West Glass, where you come up. He looks
 // at you, then stalks off down the stair to the Aqueduct, a few steps ahead, and stops at the foot of the last
@@ -11,7 +11,7 @@ import { eyeing, heronPaths, LOW, NECK } from './heron-paths.js'
 // him and he ducks, is pleased with himself, and goes on. He has no collider, so he can never be in your way.
 //
 // Lose sight of him and he comes to fetch you: he walks back into your picture, or where there is only a drop
-// before you he stands beside you, leans his neck round into it, looks at you and points his bill the way on. Then he sets off again, no faster than you
+// before you he stands beside you, leans his neck round into it, one eye on you and his bill the way on. Then he sets off again, no faster than you
 // turn. The third time he stays where you see him until you turn or walk.
 // With your nose to a wall he comes up behind you and calls, and your view turns to him if you and your mouse are still. Walk away from him and he lets you go.
 //
@@ -83,9 +83,7 @@ const FETCH = {
 	turning: 1.4, // leading off again, near the edge of your picture
 	eye: 1.1, // seconds he holds your eye
 	lean: 2.6, // and with his neck round the corner
-	glance: 0.9, // of which he looks at you this long, then points his bill the way on
-	lift: 0.45, // radians his bill goes up as he points
-	round: 2.7, // and does both again this often
+	lift: 0.35, // radians his bill goes up, to show over his neck
 }
 const STROLL = 2.2 // m/s: walking faster than this you are going somewhere, and he does not come after you
 
@@ -119,8 +117,7 @@ export function heronGuide(scene, bird, ground, signal) {
 	let furthest = 0 // along his road you have come since he last fetched you
 	let lean = 0
 	let turn = 0 // of his head, while he leans
-	let lift = 0 // of his bill, to show over his neck when he points back past it
-	let posed = 0 // seconds he has leant there
+	let lift = 0 // of his bill
 	let last = null
 	let speed = 0 // yours
 	let still = 0 // seconds you have stood with your hand off the mouse
@@ -210,9 +207,18 @@ export function heronGuide(scene, bird, ground, signal) {
 		return !path.length
 	}
 
+	// How far his head has to turn for his bill to go the way his place asks, always round the same side.
+	function aimed() {
+		const { heading, bill } = spot
+		const side = Math.sign(wrap(bill - heading)) || 1
+		let by = wrap(bill - root.rotation.y)
+		if (by * side < -1) by += side * 2 * Math.PI
+		return clamp(by, -TWIST, TWIST)
+	}
+
 	function set(next, to, player) {
 		mode = next
-		held = lost = posed = 0
+		held = lost = 0
 		path = to ? paths.route(root.position, to, player) : []
 	}
 
@@ -240,7 +246,10 @@ export function heronGuide(scene, bird, ground, signal) {
 		if (!near && mode !== 'home') set('home', along(nearest(root.position).u), player)
 		const { heading } = spot || {}
 		const leaning = heading !== undefined && mode === 'eye'
-		lean += ((leaning ? 1 : 0) - lean) * (1 - exp(-5 * dt))
+		// Out goes his neck once he and his bill are the right way round, and in again before he turns to go.
+		const ready = leaning && abs(wrap(heading - root.rotation.y)) < 0.3 && abs(aimed() - turn) < 0.3
+		lean += ((ready ? 1 : 0) - lean) * (1 - exp(-(leaning ? 5 : 8) * dt))
+		if (!leaning && lean > 0.12) return root.rotation.y
 
 		if (mode === 'home') {
 			if (follow(FETCH.seen, dt)) {
@@ -373,15 +382,13 @@ export function heronGuide(scene, bird, ground, signal) {
 			root.rotation.y += wrap(want - root.rotation.y) * (1 - exp(-6 * dt))
 			if (!heron.busy) {
 				raised = min(1, raised + dt / 0.35)
-				const headX = root.position.x + sin(root.rotation.y) * NECK
-				const headZ = root.position.z + cos(root.rotation.y) * NECK
-				const look = atan2(player.x - headX, player.z - headZ) - root.rotation.y
 				const leaning = mode === 'eye' && spot?.heading !== undefined
-				if (leaning) posed += dt
-				const glances = posed % FETCH.round < FETCH.glance
-				const goal = leaning ? (glances ? eyeing(look) : spot.point) : 0
-				turn += (goal - turn) * (1 - exp(-7 * dt))
-				lift += ((leaning && !glances ? FETCH.lift : 0) - lift) * (1 - exp(-7 * dt))
+				// Already on the last steps to his place, and until his neck is in again.
+				const coming = mode === 'fetch' && spot?.heading !== undefined && path.length < 5
+				if (leaning || coming) turn += (aimed() - turn) * (1 - exp(-10 * dt))
+				else if (lean < 0.12) turn *= exp(-7 * dt)
+				if (abs(turn) < 0.01 && !leaning && !coming) turn = 0
+				lift += ((leaning ? FETCH.lift : 0) - lift) * (1 - exp(-7 * dt))
 				heron.walk(stride, raised, lean, turn, lift)
 			}
 			return ease(dt, player, eased)
