@@ -426,8 +426,8 @@
 .save-actions {
 	display: grid;
 	grid-template-columns: repeat(2, 1fr);
-	gap: 0.9em 0.75em;
-	width: min(100%, 12em);
+	gap: 0.55em 1em;
+	width: min(100%, 8em);
 }
 .save-actions svg {
 	grid-column: 1 / -1;
@@ -435,16 +435,11 @@
 	width: min(2.65em, 12vh);
 	height: min(2.65em, 12vh);
 }
-.front-home .front-chrome .save-page .save-actions button {
-	color: #fff3dc;
-	border: 1px solid #fff3dc70;
-	border-radius: 0.22em;
-	background: #fff3dc0d;
-	padding: 0.36em 0;
-}
 .front-home .front-chrome .save-actions button:is(.selected, :hover) {
-	outline: 2px solid currentColor;
-	outline-offset: 3px;
+	color: #fff3dc;
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.2em;
 	transform: none;
 }
 .save-choices {
