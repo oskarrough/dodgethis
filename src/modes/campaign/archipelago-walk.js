@@ -2369,7 +2369,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				figure.root.position.z = room.z
 				// A Snapper has feet for it.
 				// A Snapper keeps his mouth shut going by, there and back. Gabán steps as he did.
-				if (room.going) s.gait?.(2 * Math.PI * room.k, !s.steps)
+				// For as long as he is out of his place, not only while his feet move.
+				if (s.gait && !s.steps) s.gait(room.going ? 2 * Math.PI * room.k : 0, true)
+				else if (room.going) s.gait?.(2 * Math.PI * room.k, false)
 				s.astray = true
 			} else if (s.astray) {
 				figure.root.position.x = at.x
@@ -2478,7 +2480,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				else if (active && !flying) s.bowAge = Math.min(1, s.bowAge + dt * (answering ? 2 : 1))
 				const down = THREE.MathUtils.smoothstep(s.bowAge, 0.12, 0.4)
 				const up = THREE.MathUtils.smoothstep(s.bowAge, 0.58, 1)
-				s.bow(down - up)
+				// His bow would open his mouth again as he goes by, so it waits until he is home.
+				if (!(room && s.gait && !s.steps)) s.bow(down - up)
 			}
 			s.heron?.step(
 				active && !flying && !closeEditor && !absent ? dt : 0,
