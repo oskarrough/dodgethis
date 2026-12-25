@@ -1344,8 +1344,16 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			u,
 		}
 	}
-	function postFeet({ from, start, aside }, k) {
+	function postFeet({ from, start, aside, by }, k) {
 		const v = aside ? smoother((k - 0.16) / 0.4) : smoother((k - 0.15) / 0.7)
+		if (by) {
+			const first = Math.hypot(by.x - from.x, by.z - from.z)
+			const then = Math.hypot(start.start.x - by.x, start.start.z - by.z)
+			const gone = v * (first + then)
+			const [a, b, u] =
+				gone < first ? [from, by, gone / first] : [by, start.start, (gone - first) / then]
+			return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u }
+		}
 		return {
 			x: from.x + (start.start.x - from.x) * v,
 			z: from.z + (start.start.z - from.z) * v,
@@ -1368,7 +1376,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			? Math.atan2(spawn.x - handover.at.x, spawn.z - handover.at.z)
 			: (spawn.yaw ?? 0)
 		const trip = Math.hypot(post.x - at.x, post.z - at.z)
-		const walk = Math.hypot(start.start.x - p.x, start.start.z - p.z)
+		const by = wayIn(start)?.by
+		const walk = by
+			? Math.hypot(by.x - p.x, by.z - p.z) + Math.hypot(start.start.x - by.x, start.start.z - by.z)
+			: Math.hypot(start.start.x - p.x, start.start.z - p.z)
 		// From the bridge the Heron has further to go, and hurries.
 		const stalk = meeting ? Math.max(P.stalk, trip / 2.4) : P.stalk
 		const pace = start.heron ? stalk : P.pace
@@ -1376,6 +1387,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			start,
 			post,
 			from: { x: p.x, y: p.y, z: p.z },
+			by,
 			dur: Math.max(
 				P.least,
 				trip / pace + P.settle,
@@ -1476,6 +1488,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const p = sim.player
 		walked += Math.hypot(g.x - p.x, g.z - p.z)
 		Object.assign(p, { x: g.x, z: g.z, vx: 0, vz: 0 })
+		// Down the steps of the bridge, not out over them.
+		if (q.by) p.y = architecture.floor(p.x, p.y + 0.4, p.z)
 		// The eye follows it only from a little way off: close by, it would fill the view.
 		const bearing = Math.atan2(g.x - f.x, g.z - f.z)
 		const far = THREE.MathUtils.smoothstep(Math.hypot(f.x - g.x, f.z - g.z), 1.8, 3)
@@ -2899,6 +2913,31 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		return true
 	}
 
+	// Your way to a creature's flagstone, straight, or for the Heron on the bridge `by` way of the corner.
+	function wayIn(s) {
+		const p = sim.player
+		if (canWalk(p, s.start)) return {}
+		if (!meeting || s !== bird) return null
+		const by = meets.by.find((spot) => {
+			const foot = strolls(p, spot)
+			return foot && canWalk(foot, s.start)
+		})
+		return by ? { by } : null
+	}
+	// Down steps as well, a stride at a time. Gives where you end up.
+	function strolls(p, to) {
+		const n = Math.ceil(Math.hypot(to.x - p.x, to.z - p.z) / 0.6) || 1
+		let foot = { x: p.x, y: p.y, z: p.z }
+		for (let i = 1; i <= n; i++) {
+			const x = p.x + ((to.x - p.x) * i) / n
+			const z = p.z + ((to.z - p.z) * i) / n
+			const next = { x, y: architecture.floor(x, foot.y + 0.4, z), z }
+			if (!(Math.abs(next.y - foot.y) < 0.4) || !canWalk(foot, next)) return null
+			foot = next
+		}
+		return foot
+	}
+
 	// Where the Yard's jar goes when you have first beaten it: in front of you, but well clear of your way
 	// to the stair and of your view of whoever waits at the top. Null, and it goes
 	// straight to its rug, if you stand too near the stair for that.
@@ -3069,7 +3108,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// The resting creature itself is the challenge, cleared or not: walk up to it on its floor,
 	// a few strides away, with no stone between your eye and its body.
 	function inReach(s) {
-		const { at, ground, scale, post, start } = s
+		const { at, ground, scale, post } = s
 		const p = sim.player
 		if (!p.grounded || Math.abs(p.y - ground) > 0.75) return false
 		// One that has just stepped out of your way isn't asking for more. Walk right up to it.
@@ -3080,7 +3119,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (post) {
 			// A door may move while you stand still. Only the creature's route on its
 			// own paving can be reused, and the time you need to turn affects that route.
-			if (!canWalk(p, start)) return false
+			if (!wayIn(s)) return false
 			const seen = s.postCheck
 			if (
 				!seen ||
@@ -3191,15 +3230,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// A clean hit is heard from as far as you can throw, wherever the way to its flagstone is clear.
 	const HEARS = 45 // metres
 	function hears(s) {
-		const { at, ground, post, start } = s
+		const { at, ground, post } = s
 		if (!post) return opensFrom(s)
 		const p = sim.player
 		return (
 			p.grounded &&
-			Math.abs(p.y - ground) < 0.75 &&
+			(Math.abs(p.y - ground) < 0.75 || (meeting && s === bird)) &&
 			Math.hypot(p.x - at.x, p.z - at.z) < HEARS &&
 			!behindBack(s) &&
-			canWalk(p, start) &&
+			wayIn(s) &&
 			takePost(s).ok
 		)
 	}
@@ -3375,6 +3414,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	if (preview) for (let i = 0; i < marks; i++) slowSun.push()
 	const [ahead, above] = (params.get('look') ?? '-1.57,0.15').split(',').map(Number)
 	settle(aboard ? { ...waterBerth, yaw: ahead, pitch: above } : (memory?.at ?? spawn))
+	// An older save may have been made right where the Heron stands now.
+	if (memory && meeting && Math.hypot(sim.player.x - bird.at.x, sim.player.z - bird.at.z) < 2.5)
+		settle({ ...meets.back, yaw: facing(bird.at, meets.back), pitch: 0.1 })
 	if (held && ferry.depart(sim.player)) ferry.step(held, sim.player)
 	// Open on the score of the place you start in (the synth lobby only where no region has one).
 	function walkIsland() {

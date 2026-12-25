@@ -309,6 +309,13 @@ export default {
 		meets: {
 			x: 1.5,
 			z: 42.2,
+			// The straight line from the bridge to his level's flagstone crosses the drop: go by one of these.
+			by: [
+				{ x: 4, z: 41 },
+				{ x: 2.5, z: 40 },
+				{ x: -1, z: 41 },
+			],
+			back: { x: 5, y: 0, z: 42.1 }, // a save made at his feet opens here
 			towards: { x: 23, z: 41 },
 			sender: { level: 8, to: { x: -24.5, z: 46 } },
 		},
