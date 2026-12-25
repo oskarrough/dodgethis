@@ -388,6 +388,28 @@ export default {
 	every: [2.6, 3.6], // the pause between throws, drawn between these
 	glare: 0.9, // seconds a Snapper or Heron struck by a pot's ball stands and stares at her (`crossfire`)
 	spite: 0.72, // each broken jar multiplies the others' pause by this
+	keepaway: {
+		mark: 3.55, // within a glove's reach of the lane when he looks
+		passes: 1, // completed passes before a drive, if you can see him
+		wait: 0.95,
+		quick: 0.62, // seconds before passing, then with only two left
+		flight: 1.15,
+		fast: 0.85, // seconds from hand to hand
+		hand: 1.12,
+		chest: 2.07, // metres out in front of his coat, and up
+		low: 0.36,
+		high: 3.25, // metres above his hands, through the gap and over the wall
+		slow: 0.22, // least share of world speed with a pass in reach
+		aim: 0.85,
+		warning: 0.38, // seconds overhead, and how much you must have seen
+		flounce: 0.27,
+		open: 1.3, // seconds of surprise, then of asking for it back
+		loose: 0.6, // seconds before one of them claims a loose ball
+		near: 3.8,
+		run: 4.5,
+		stride: 3, // where the last stops, his speed and radians per metre
+		call: 1.5, // seconds between calls if he stands behind you
+	},
 	windup: 0.45,
 	zoneShotDelay: 0.65, // seconds after each arrival, including the windup
 	ballSpeed: 11, // across the ground

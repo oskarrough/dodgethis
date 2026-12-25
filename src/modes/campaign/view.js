@@ -1171,7 +1171,10 @@ export function createLevelView(
 				if (jar.spec.id === 'gaban') {
 					jar.shadow.visible = true
 					jar.shadow.scale.setScalar(1.15 * jar.spec.scale)
-					jar.holder.position.set(x, y, jar.spec.z)
+					jar.holder.position.set(x, y, depth)
+					const stride = slice.coats?.[i]?.stride
+					jar.figure.stroll.much = stride ? 1 : 0
+					jar.figure.stroll.stride = stride ?? 0
 					const { t } = slice
 					const pose = {
 						t,

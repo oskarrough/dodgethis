@@ -1,0 +1,103 @@
+{
+	"title": "Keepaway",
+	"seed": 96,
+	"aloft": 0.48,
+	"spawn": {
+		"x": 27,
+		"z": -8.95,
+		"pitch": 0.12
+	},
+	"jars": [
+		{
+			"preset": "gaban",
+			"x": 23.7,
+			"z": -13.7,
+			"fireAt": 1.35
+		},
+		{
+			"preset": "gaban",
+			"x": 29.7,
+			"z": -13.7,
+			"fireAt": 1.35
+		},
+		{
+			"preset": "gaban",
+			"x": 23.7,
+			"z": -20.3,
+			"fireAt": 1.35
+		},
+		{
+			"preset": "gaban",
+			"x": 32.9,
+			"z": -19.05,
+			"fireAt": 1.35
+		}
+	],
+	"boxes": [
+		{
+			"id": "north",
+			"x": 28.5,
+			"z": -24.25,
+			"halfX": 7,
+			"halfZ": 0.25,
+			"height": 3.6
+		},
+		{
+			"id": "south",
+			"x": 28.5,
+			"z": -7.75,
+			"halfX": 7,
+			"halfZ": 0.25,
+			"height": 3.6
+		},
+		{
+			"id": "west",
+			"x": 21.75,
+			"z": -16,
+			"halfX": 0.25,
+			"halfZ": 8,
+			"height": 3.6
+		},
+		{
+			"id": "east",
+			"x": 35.25,
+			"z": -16,
+			"halfX": 0.25,
+			"halfZ": 8,
+			"height": 3.6
+		},
+		{
+			"id": "left",
+			"x": 24,
+			"z": -16,
+			"halfX": 2,
+			"halfZ": 0.5,
+			"height": 3.2
+		},
+		{
+			"id": "right",
+			"x": 32,
+			"z": -16,
+			"halfX": 3,
+			"halfZ": 0.5,
+			"height": 3.2
+		},
+		{
+			"id": "tail",
+			"x": 30.5,
+			"z": -22,
+			"halfX": 0.5,
+			"halfZ": 2,
+			"height": 3.2
+		},
+		{
+			"id": "head",
+			"x": 31.5,
+			"z": -10,
+			"halfX": 0.5,
+			"halfZ": 2,
+			"height": 2.2
+		}
+	],
+	"keepaway": true
+}

@@ -222,7 +222,7 @@ const acts = {
 		// The lowest pair cannot help itself.
 		const wish = 0.35 + 0.35 * ease(sin(t * 0.9) * 2)
 		let arms = withPair(folded, 2, asking[2], wish)
-		if (was === 'inspect' && age < 0.6)
+		if ((was === 'inspect' || was === 'pass') && age < 0.6)
 			arms = withPair(arms, 0, twice(lobbing), 1 - easeOver(age, 0.25, 0.35))
 		return { ...pose, arms }
 	},
@@ -300,6 +300,16 @@ const acts = {
 			arms: lifted,
 		}
 	},
+	pass(age) {
+		const pose = acts.inspect(age)
+		pose.arms = withPair(folded, 0, twice(lobbing), 1)
+		pose.ball = [0, 2.42, 1.65]
+		return pose
+	},
+	receive(age) {
+		const pose = acts.beg(age)
+		return { ...pose, arms: [wide, ...pose.arms.slice(1)] }
+	},
 	inspect(age) {
 		const turn = sin(age * 7)
 		const pair = sides.map((side) => {
@@ -375,6 +385,8 @@ const TAKES = {
 	open: 0.12,
 	startle: 0.08,
 	beg: 0.26,
+	pass: 0.14,
+	receive: 0.16,
 	inspect: 0.1,
 	no: 0.2,
 	taunt: 0.16,

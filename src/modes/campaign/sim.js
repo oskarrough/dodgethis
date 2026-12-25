@@ -21,6 +21,7 @@ import {
 } from './creatures/gaban.js'
 import { K, carried, createKing, createKingRules } from './creatures/king.js'
 import { createKingHome } from './creatures/king-home.js'
+import { createKeepaway } from './keepaway.js'
 import { createNido } from './nido.js'
 import { createWheel } from './wheel.js'
 import { createFloors } from './floors.js'
@@ -562,6 +563,19 @@ export function createSimulation(
 			balls.push(ball)
 		},
 	})
+	const keepaway =
+		encounter.keepaway &&
+		jars.length > 0 &&
+		!range &&
+		createKeepaway(sim, {
+			emit: fact,
+			hidden,
+			covered: (jar) => screened(eyeOf(), chestOf(jar), jar),
+			clears,
+			throwFrom,
+			nextId: () => nextId++,
+			pursuit: pursuit(player, snapperWalls, jars[0].r, navigation),
+		})
 	const nido =
 		encounter.nido && !range
 			? createNido(sim, devices, fact, () => endRound('won'), encounter.nido === 'world')
@@ -595,11 +609,25 @@ export function createSimulation(
 	sim.pace = (still = 0, idle = still) =>
 		sim.over
 			? 0
-			: Math.max(lesson(jars, balls, sim.hand(), sim.catchable), impatience(still), prowl(idle))
+			: Math.max(
+					lesson(jars, balls, sim.hand(), sim.catchable),
+					impatience(still),
+					prowl(idle),
+					keepaway ? keepaway.pace() : 0,
+				)
+	if (keepaway) {
+		// He won't pass through someone waiting in the gap. If your hand rests, turn just far
+		// enough to see the ball he's lifting instead, not far enough to catch it for you.
+		sim.lookTo = (idle, rested) => {
+			if (Math.min(idle, rested) < GLANCE.after) return null
+			const j = jars.find((j) => j.alive && (j.coat.mode === 'heave' || j.coat.mode === 'taunt'))
+			return j && hidden(j) ? { x: j.x, y: j.y + GLANCE.up, z: j.z, tilt: true, speed: 2.6 } : null
+		}
+	}
 	// Whom your eye is drawn to after standing a while: a Snapper behind you with no way round.
 	// For one who `gapes` too if he has not got round to your front in good time. That never pulls against
 	// a hand that is turning the view.
-	if (encounter.gapes) {
+	else if (encounter.gapes) {
 		let turning = false
 		sim.lookTo = (idle, rested) => {
 			const s = snappers.find((s) => s.downAt === null)
@@ -911,7 +939,8 @@ export function createSimulation(
 		}
 		const thrower = jars[ball.from]
 		if (thrower?.coat) {
-			gaban.caught(thrower, ball, sim.t)
+			if (keepaway) keepaway.caught(ball)
+			else gaban.caught(thrower, ball, sim.t)
 			ball.toss = false
 			ball.from = undefined
 		}
@@ -2410,8 +2439,8 @@ export function createSimulation(
 		blow.turn = Math.atan2(contact.x - jar.x, contact.z - jar.z) - jar.yaw
 		blow.rise = (contact.y - jar.y) / jar.scale
 		if (!jar.alive) return sim.over ? undefined : gaban.missed(jar, sim.t)
-		if (jar.coat && !gaban.struck(jar, ball, sim.t)) return
-		if ((!precision || jar.coat) && !jar.cracked) {
+		if (jar.coat && !(keepaway || gaban).struck(jar, ball, sim.t)) return
+		if (!keepaway && (!precision || jar.coat) && !jar.cracked) {
 			jar.cracked = true
 			fact('crack', { jar: jar.index, ball: ball.id, ...contact, ...blow })
 			if (firstFight) {
@@ -2526,6 +2555,8 @@ export function createSimulation(
 				ball.gone = true
 				continue
 			}
+			// A pass is for hands, not heads. Only a drive knocks you out.
+			if (ball.receiver != null && !ball.bounced) continue
 			if (ball.owner === 'jar' && !ball.missed && !sim.over) tellMiss(ball)
 			const carried = currents?.step(ball, dt, T.ballGravity)
 			if (loan && ball.bounced && !sim.over) {
@@ -2818,7 +2849,8 @@ export function createSimulation(
 			else endRound('lost')
 		}
 		if (!sim.over && !range) {
-			stepJars(dt)
+			if (keepaway) keepaway.step(dt)
+			else stepJars(dt)
 			spawnArrivals()
 			const strike =
 				(herons && stepHerons(herons, sim.t, dt, player, causeway)) ??
