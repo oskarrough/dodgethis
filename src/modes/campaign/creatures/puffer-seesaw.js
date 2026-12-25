@@ -19,7 +19,23 @@ const small = pufferPose(0)
 const full = pufferPose(-0.001)
 const { sin, cos, atan2, hypot, PI } = Math
 
-export function pufferSeesaw(walk, signal) {
+// He waits where the next turn can be seen. The gallery runs west towards the
+// wrong door: stay in sight on this side of the jamb until the walker is level with it.
+const corner = new THREE.Vector3(45.05, 6.55, 46.75)
+const road = [
+	new THREE.Vector3(72.38, 2.84, 43.57),
+	new THREE.Vector3(70, 3.46, 45.75),
+	new THREE.Vector3(65.4, 5, 45.75),
+	new THREE.Vector3(61, 6.55, 45.75),
+	new THREE.Vector3(57.2, 6.55, 46),
+	new THREE.Vector3(52.5, 6.55, 46),
+	new THREE.Vector3(48.8, 6.55, 46),
+	corner,
+	new THREE.Vector3(46.25, 6.55, 49.6),
+	new THREE.Vector3(49.45, 6.55, 52.75),
+]
+
+export function pufferSeesaw(walk, signal, unbeaten) {
 	const perch = new THREE.Group()
 	perch.position.copy(pivot)
 	walk.add(perch)
@@ -58,10 +74,74 @@ export function pufferSeesaw(walk, signal) {
 	let radius = 0
 	const bull = new THREE.Vector3()
 	const belly = new THREE.Vector3()
+	const place = road[0].clone()
+	let trip = null
+
+	function reset() {
+		trip = null
+		turns = 0
+		since = 10
+		again = false
+	}
+
+	function guide(dt, player) {
+		const dx = player.x - place.x
+		const dz = player.z - place.z
+		const d = hypot(dx, dz)
+		// He takes the same way back, high over your head. A throw at the
+		// empty seat calls him back too, even if you've stopped on the landing.
+		if (!trip.home && (again || d > 13)) {
+			trip.home = true
+			trip.next--
+		}
+		const goal = road[trip.next]
+		const left = place.distanceTo(goal)
+		const step = (trip.home ? 10 : 6.5) * dt
+		const waiting = left <= step
+		if (!waiting) place.lerp(goal, step / left)
+		else {
+			place.copy(goal)
+			const seen = dx * sin(player.yaw) + dz * cos(player.yaw) > 0.62 * d
+			if (trip.home) {
+				if (trip.next === 0) {
+					trip = null
+					return
+				}
+				trip.next--
+			} else if (trip.next === road.length - 1) {
+				// Tinaja is in view through the second gap, beside his shoulder.
+				if (player.z > 49 && d < 5 && (seen || d < 2)) {
+					trip.home = true
+					trip.next--
+				}
+			} else if (goal === corner) {
+				// He mustn't slip behind the wall before you start turning left.
+				if (player.x < 47.3 && (cos(player.yaw) < -0.25 || player.x < 45.7)) trip.next++
+			} else if (d < 1.8 || (seen && d < 3.6)) trip.next++
+		}
+
+		const hop = Math.abs(sin(age * 5))
+		const look = waiting ? atan2(dx, dz) : atan2(goal.x - place.x, goal.z - place.z)
+		yaw += wrap(look - yaw) * Math.min(1, dt * 10)
+		const scale = trip.home ? 0.58 : 0.78
+		fish.draw(age, 0, small, false, 0, {
+			wide: waiting ? 0.9 : 0.45,
+			smug: 1,
+			brace: hop,
+			open: waiting ? 0.3 * hop : 0,
+			hole: 0.1,
+		})
+		fish.root.position.copy(place).sub(pivot)
+		fish.root.position.y += trip.home ? 0.81 : 0.38 * hop
+		fish.root.scale.setScalar(scale)
+		fish.root.rotation.set(0, yaw, 0.22 * sin(age * 5), 'YXZ')
+	}
+
 	function draw(dt, player) {
 		age += dt
 		since += dt
-		if (again && since >= flight + 0.14) {
+		if (trip && !unbeaten()) reset()
+		if (!trip && again && since >= flight + 0.14) {
 			again = false
 			turns = 2
 			since = 0
@@ -81,6 +161,12 @@ export function pufferSeesaw(walk, signal) {
 		const angle = tilt - 0.7 * kick - 0.2 * hop + 0.07 * land
 		beam.rotation.z = angle
 		target.getWorldPosition(bull)
+		if (turns && since > flight + 0.65 && unbeaten()) {
+			place.copy(road[0])
+			trip = { next: 1, home: false }
+			turns = 0
+		}
+		if (trip) return guide(dt, player)
 
 		// He can manage a little hop by himself. With help he turns a somersault,
 		// then two, taking in enough air to be quite round before coming down.
@@ -112,9 +198,10 @@ export function pufferSeesaw(walk, signal) {
 		const b = yourBall(sim.balls)
 		if (!b || b.bounced || Math.abs(b.z - pivot.z) > 1) return
 		const touches = (p, r) => hypot(b.x - p.x, b.y - p.y, b.z - p.z) < r + T.ballRadius
-		if (!touches(bull, 0.4) && !touches(belly, radius + 0.08) && !touches(pivot, 0.27)) return
+		const struck = !trip && touches(belly, radius + 0.08)
+		if (!struck && !touches(bull, 0.4) && !touches(pivot, 0.27)) return
 		// An early catch can buy him another go before he has even landed.
-		if (since < flight) again = true
+		if (trip || since < flight) again = true
 		else {
 			again = false
 			turns = since < 6 ? 2 : 1
@@ -140,5 +227,5 @@ export function pufferSeesaw(walk, signal) {
 		b.turnedAt = sim.t
 		b.rest = T.linger - flight
 	}
-	return { draw, ball }
+	return { draw, ball, reset }
 }

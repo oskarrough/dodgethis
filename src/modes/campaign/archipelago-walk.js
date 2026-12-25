@@ -538,7 +538,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		},
 	)
 	architecture.stonework.push(keeper.solid)
-	const seesaw = pufferSeesaw(walk, run.signal)
+	const seesaw = pufferSeesaw(walk, run.signal, () => !cleared.has('island-level-9'))
 	const pennants = roadPennants(walk, run.signal)
 	architecture.stonework.push(...burrowSolids)
 	// ?owl has the stick owl about at once, at the nearest of his houses.
@@ -1029,6 +1029,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		rosca.reset()
 		chair.reset()
 		keeper.reset()
+		seesaw.reset()
 		copycat.reset()
 		owl.reset()
 		puffers.reset()

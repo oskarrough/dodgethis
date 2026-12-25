@@ -65,6 +65,12 @@ export const pennantSpots = [
 	// From the high arch's foot along the wall's top, clear of the half sun, then from the corner down to that doorway.
 	{ x: 78.75, y: 8.35, z: 67.1, wide: 11.8, turn: Math.PI / 2, tilt: -0.08, count: 25 },
 	{ x: 76.8, y: 6.15, z: 61.2, wide: 5.0, turn: 0, tilt: 0.67, count: 11 },
+	// From the parapet to the flags above the half sun, over the flight down into the hollow.
+	{ x: 72.95, y: 9.27, z: 68.12, wide: 15.62, turn: -0.708, tilt: 0.215, count: 21 },
+	// Across High Bastion's long gallery to the corner where the way turns south to Tinaja.
+	{ x: 49.15, y: 9.6, z: 43.1, wide: 9.2, turn: 1.21, tilt: 0.35, count: 13 },
+	{ x: 46, y: 8.04, z: 47.15, wide: 3.2, turn: Math.PI, count: 7 },
+	{ x: 48.75, y: 8.16, z: 54.68, wide: 2.6, turn: Math.PI, count: 6 },
 	{ x: 71.26, y: 4.6, z: 45.75, wide: 2.46, turn: Math.PI / 2, posts: 1.4 },
 ]
 
