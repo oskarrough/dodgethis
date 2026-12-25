@@ -33,14 +33,14 @@ A new creature is its own files (`creatures/king.js` is the pattern), a line in 
 
 `bun run cast <hero> --clip` uses real pointer and key input and writes asserted facts, frame sheets and authored-speed video without the HUD. See [ability feel](../.agents/skills/ability-feel/SKILL.md) for staged casts and limits.
 
-To try a change with real input, use `bun run play`. It starts a server of its own, plays your steps, saves JPEGs under `runs/screenshots/play/` (`name.jpg` links the latest picture of that name), prints script errors and frame times and closes everything within `--time` seconds (90, or up to 110):
+To try a change with real input, use `bun run play`. It starts a server of its own, plays your steps, saves JPEGs under `runs/screenshots/play/` (`name.jpg` links the latest picture of that name), prints script errors and frame times and closes everything within `--time` seconds, including the wait for a slot. The default is 30 seconds, or 110 for `--world-fps`, the maximum for any run:
 
 ```sh
 bun run play "?mode=jars&level=1" wait:1 key:KeyW:1 shot:walked right:640,200 shot:threw
 bun run play "?mode=jars&world" --wsl "until:dt.screen()==='jars'" key:KeyW:2 shot
 ```
 
-With `&debug` on the link, `eval:dt.game.jars.win()` ends the fight you are in as won: everybody standing or still to arrive is beaten and the game's own win path runs (tally, save, replay, return). It proves what follows a win, not that the fight can be won, so say "forced" when you report it. `bun run play --help` lists the steps. Browsers opened from the checkout close after ten idle minutes. `shot`, `cast` and a local `play` each take one of three browser slots; `shot` and `cast` wait up to a minute for one and `play` up to 90 seconds, and a `play` that finds none free exits 200 saying nothing was run, who holds the slots and for how long, and to run the same command again. `--wsl` draws on the `home-wsl` machine, which needs no slot. Wrap other browser work in `bun run capture -- <command>`, which draws on the GPU, waits a minute at most for a slot and stops the command after three; `bun run capture --status` shows the owners. If no slot comes free, use `--wsl` or carry on with other work. Never raise the limits to sit in the queue: split a long run instead.
+With `&debug` on the link, `eval:dt.game.jars.win()` ends the fight you are in as won: everybody standing or still to arrive is beaten and the game's own win path runs (tally, save, replay, return). It proves what follows a win, not that the fight can be won, so say "forced" when you report it. `bun run play --help` lists the steps. Browsers opened from the checkout close after ten idle minutes. `shot`, `cast` and a local `play` share three browser slots. `shot` and `cast` wait up to a minute. `play` waits at most ten seconds for a slot, then exits 200 and names the holders. Nothing ran. `--wsl` draws on the `home-wsl` machine, which needs no slot. Wrap other browser work in `bun run capture -- <command>`, which draws on the GPU, waits a minute at most for a slot and stops the command after three; `bun run capture --status` shows the owners.
 
 When scripting, check `play`'s exit status before using its pictures; a later shell command can mask a failure. Show the result by attaching it in your reply as `![](<absolute path under runs/screenshots/>)`, never as a bare path.
 
