@@ -46,6 +46,7 @@ import { nightFlyer } from './creatures/guacharo.js'
 import { jarPipe } from './creatures/jar-pipe.js'
 import { railWelcome } from './creatures/rail-welcome.js'
 import { gabanFigure } from './creatures/gaban-figure.js'
+import { comesAfter } from './creatures/comes-after.js'
 import { restingGabans } from './creatures/resting-gaban.js'
 import { mirrorTwins } from './creatures/mirror-twins.js'
 import { chairFigure } from './creatures/chair.js'
@@ -1040,6 +1041,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		snappers.reset()
 		flyer.reset()
 		pipe.reset()
+		after.reset()
 		gabans.reset()
 		channel.reset()
 		landing.reset()
@@ -2216,6 +2218,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			!challenging
 		)
 			eager ??= { start: landed, age: 0, hit: true }
+		after(resumes && !swoop.active ? dt : 0, sim, !!challenging || !!eager?.hit, challenging?.start)
 		if (eager && walking) eager.age += dt
 		if (eager?.hit) {
 			// Hit from where no fight can open, it goes on asking, and the fight starts by itself
@@ -2288,6 +2291,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				answering ||
 				s.heron?.busy ||
 				gabans.minds(s) ||
+				puffers.minds(s) ||
 				inReach(s)
 			const k = 1 - Math.exp(-dt * 5)
 			s.heed += ((heed ? 1 : 0) - s.heed) * k
@@ -3376,7 +3380,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		solids: () => architecture.stonework,
 		navigation: mesa.navigation,
 	})
-	const puffers = restingPuffers(starts, architecture, lineClear, cleared, hitResting)
+	// The next fight for you to win, in the order the way on goes by. The first is the Yard's.
+	const isNext = ({ island }) =>
+		!cleared.has('heltborg') &&
+		[1, ...T.post.wayOn.order].find((level) => !cleared.has(`island-level-${level}`)) ===
+			island.level
+	const puffers = restingPuffers(starts, architecture, lineClear, cleared, hitResting, isNext)
 	const homecoming = homecomings(walk, starts, cleared, run.signal, {
 		pool: view.basin,
 		inkBall: view.inkBall,
@@ -3586,9 +3595,21 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		starts,
 		hitResting,
 		(fact, player) => sounds.play(fact, player),
-		({ island }) => island.level === 6 && !cleared.has(island.name),
+		(start) =>
+			(start.island.level === 6 && !cleared.has(start.island.name)) ||
+			(start.island.level === 2 && isNext(start)),
 		lineClear,
 	)
+	const after = comesAfter(starts, isNext, {
+		floor: architecture.floor,
+		lineClear,
+		// From there he can get to where he fights you.
+		fights({ post, island, clearWay, bodies }, p) {
+			if (!post) return true
+			const local = ({ x, z }) => ({ x: x - island.offset.x, y: 0, z: z - island.offset.z })
+			return clearWay(local(p), local(post), bodies[0].r * 0.5, true)
+		},
+	})
 	const rail = railWelcome(starts, cleared)
 	const friends = params.get('friends') ?? (aboard ? '5,6,10' : null)
 	if (preview && friends)
@@ -3818,6 +3839,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function startIslandRound(start, given) {
 		// The last frame of the greeting opens every retry.
 		const { island, stone, encounter } = start
+		after.home()
 		setPlace(start.king ? 'king' : island.name)
 		if (memory && !start.king) worldJourney(memory, 'started', island.name)
 		const handover = handoverOf(start)

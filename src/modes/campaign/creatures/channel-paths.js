@@ -9,6 +9,10 @@ const STEP = 0.36 // metres he climbs from one cell to the next
 const AROUND = [-1, 0, 1].flatMap((c) => [-1, 0, 1].map((r) => [c, r])).filter(([c, r]) => c || r)
 const PLACE = { near: 4, far: 9.5, best: 6, off: 0.42 } // metres from you, and radians off the middle of your view
 
+// For `beside`: metres from you, how far to the side of your way at least, radians off the middle of your view, how
+// far he will run, and the seconds you have to see him there before you are by.
+const BESIDE = { near: 3.5, far: 9, best: 5, clear: 1.9, off: 0.55, run: 16, look: 0.3 }
+
 export function channelPaths(start, { floor, lineClear }) {
 	const heights = new Float32Array(BOX.wide * BOX.deep).fill(NaN)
 	const tight = new Uint8Array(heights.length)
@@ -108,6 +112,33 @@ export function channelPaths(start, { floor, lineClear }) {
 		route,
 		// Whether you are where he can come after you.
 		knows: (player) => cell(player) >= 0,
+		// The way to a place at the side of your road, where you will see him when he gets there, or null. You go on
+		// at `speed` meanwhile, and he runs at `pace`. `fit` has the last word on a place.
+		beside(from, player, speed, pace, fit) {
+			const { cost, back } = reach(from, player)
+			const found = []
+			for (let i = 0; i < cost.length; i++) {
+				const metres = cost[i] / 10
+				if (cost[i] === 65535 || tight[i] || metres > BESIDE.run) continue
+				const p = { ...at(i), y: heights[i] }
+				const time = metres / pace + BESIDE.look
+				const you = { x: player.x + speed.x * time, z: player.z + speed.z * time }
+				const d = hypot(p.x - you.x, p.z - you.z)
+				if (d < BESIDE.near || d > BESIDE.far) continue
+				const turn = atan2(you.x - p.x, you.z - p.z) - player.yaw
+				const off = abs(atan2(sin(turn), cos(turn)))
+				if (off > BESIDE.off || d * sin(off) < BESIDE.clear) continue
+				found.push({ ...p, you, score: metres + abs(d - BESIDE.best) })
+			}
+			found.sort((a, b) => a.score - b.score)
+			const spot = found.slice(0, 80).find(({ x, y, z, you }) => {
+				const eye = { x: you.x, y: player.y + player.eye, z: you.z }
+				return fit({ x, y, z }) && [1, 2].every((up) => lineClear(eye, { x, y: y + up, z }))
+			})
+			if (!spot) return null
+			const way = route(from, spot, player, back)
+			return way.length ? way : null
+		},
 		// The way to a place well inside your picture, or null.
 		intoView(from, player, eye) {
 			const { cost, back } = reach(from, player)

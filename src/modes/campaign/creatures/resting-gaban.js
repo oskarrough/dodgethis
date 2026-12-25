@@ -21,10 +21,11 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // `gabans.sitAside(start, spot, onward)`, both in the World. Challenge him or throw him a ball and he gets
 // up. Leave him behind and he is back at his place.
 
-// Until Level 6 is won, its Gabán notices you as you come up to him: he starts, turns to you and hops with
+// While he is `eager` (Level 6's until it is won, Level 2's while it is the next to win) Gabán notices you as you come up to him: he starts, turns to you and hops with
 // all six hands out for your ball, over and over. Walk past him and he turns after you and asks again.
-// `eager(start)` says whether he is that keen, `clear(a, b)` whether he can see you, and
-// `gabans.minds(start)` whether he has you in his eye, for the walk to turn him by.
+// `eager(start)` says whether he is that keen, `clear(a, b)` whether he can see you, `start.calls` has him call for
+// it again at once (comes-after.js), and `gabans.minds(start)` says whether he has you in his eye, for the walk to
+// turn him by.
 
 // Metres: he sees you come, sees you even if you look elsewhere, and loses you. Then the cosine of how far off
 // your view he may be when he first starts, seconds between two askings, and how high he hops.
@@ -71,7 +72,13 @@ function restingGaban(start, answers, say, eager, clear) {
 		const facing = -dx * Math.sin(player.yaw) - dz * Math.cos(player.yaw)
 		const before = ahead
 		ahead = facing > (ahead ? 0 : SPOTS.view * far)
-		if (challenged || held || player.held === null) return
+		if (challenged || held) return
+		if (start.calls) {
+			start.calls = false
+			spotted = true
+			return ask('startle', sim, true)
+		}
+		if (player.held === null) return
 		const eye = { x: player.x, y: player.y + T.eye, z: player.z }
 		const sees = () => clear(eye, { x: at.x, y: start.ground + bodies[0].top, z: at.z })
 		if (!spotted) {
