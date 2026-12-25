@@ -44,6 +44,7 @@ const DROP_AT = 1.1 // metres along the bill
 const RIDGE = 0.055 // and from the middle of it there to the middle of the drop
 const DROP = 0.06
 
+// `floor` gives the height he stands at.
 export function restingHeron(bird, floor, signal) {
 	const figure = heronFigure()
 	const rest = { ...heronPose(bird, 0), arch: 0, turn: 0, cock: 0, glance: 0 }
@@ -151,7 +152,7 @@ export function restingHeron(bird, floor, signal) {
 			if (eta <= 0 || eta > LEAD) continue
 			const miss = (dx * vz - dz * vx) / across
 			const y = ball.y + vy * eta - 0.5 * ball.gravity * eta * eta
-			const height = y - floor
+			const height = y - floor()
 			if (Math.abs(miss) > WIDTH || height < LOW || height > HIGH) continue
 			if (!lineClear(ball, { x: ball.x + vx * eta, y, z: ball.z + vz * eta })) continue
 			return { ball, eta }
@@ -266,11 +267,12 @@ export function restingHeron(bird, floor, signal) {
 		// Going to his post he carries his head high and does not hurry. `stride` is in radians of his
 		// own gait. Call it after `step`, which he is told to yield to for the whole trip. A drop that
 		// was falling from his bill stays where it fell, not under his feet.
-		walk(stride) {
+		// After a duck `raised` brings his head up again from 0 to 1.
+		walk(stride, raised = 1) {
 			const gait = heronPose({ ...bird, stride }, 0)
 			scene = leaving = fall = null
 			drop.visible = inked
-			pose = {
+			const going = {
 				...pleased,
 				stride,
 				body: {
@@ -279,6 +281,7 @@ export function restingHeron(bird, floor, signal) {
 					y: pleased.body.y + gait.body.y - rest.body.y,
 				},
 			}
+			pose = blend({ ...rest, stride }, going, raised)
 			show()
 		},
 		reset() {

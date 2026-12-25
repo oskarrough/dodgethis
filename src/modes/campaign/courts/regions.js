@@ -76,11 +76,10 @@ export const pennantSpots = [
 	{ x: 49.15, y: 9.6, z: 43.1, wide: 9.2, turn: 1.21, tilt: 0.35, count: 13 },
 	{ x: 46, y: 8.04, z: 47.15, wide: 3.2, turn: Math.PI, count: 7 },
 	{ x: 48.75, y: 8.16, z: 54.68, wide: 2.6, turn: Math.PI, count: 6 },
-	// On West Glass, along both sides of the stair to the Aqueduct and across its head. None on the arch:
-	// it is a mirror, and flags make a doorway of it.
+	// On West Glass, along both sides of the stair to the Aqueduct. None on the arch, which is a mirror, nor
+	// across the stair's head, where the Heron walks (creatures/heron-guide.js).
 	{ x: -4.65, y: 3.1, z: 63, wide: 8.1, turn: Math.PI / 2, tilt: -0.06, count: 16 },
 	{ x: -2.15, y: 3.1, z: 63, wide: 8.1, turn: Math.PI / 2, tilt: -0.06, count: 16 },
-	{ x: -3.4, y: 2.85, z: 58.95, wide: 2.5, turn: Math.PI, count: 6, posts: 0 },
 	{ x: 71.26, y: 4.6, z: 45.75, wide: 2.46, turn: Math.PI / 2, posts: 1.4 },
 ]
 
@@ -230,8 +229,8 @@ function buildMirrors(collision, glassSteps) {
 		})
 		addSpan(local, collision, { from: [23, 3.6, 59.2], to: [23, 3.6, 65.05], width: 3 })
 		const posts = solid(local, collision)
-		pennantPosts(posts, pennantSpots.at(-2))
-		// And two on the stair's kerbs, for the far ends of the strings beside it.
+		// The posts of the strings beside the stair: two at its head, and two on its kerbs.
+		pennantPosts(posts, { x: -3.4, y: 2.85, z: 58.95, wide: 2.5, turn: Math.PI, posts: 0 })
 		for (const px of [-4.65, -2.15]) {
 			posts.block('biscuit', px, 67.05, 0.24, 0.24, 0.2, 3.44, 0.05)
 			posts.block('celadon', px, 67.05, 0.36, 0.36, 3.4, 3.5, 0.03)

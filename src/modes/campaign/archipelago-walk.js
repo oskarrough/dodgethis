@@ -53,6 +53,7 @@ import { copycatOn } from './creatures/copycat.js'
 import { repertoire } from './creatures/copycat-impressions.js'
 import { createBerths } from './creatures/berth.js'
 import { still, throwOf, yourBall } from './creatures/your-throw.js'
+import { heronGuide } from './creatures/heron-guide.js'
 import { restingHeron } from './creatures/resting-heron.js'
 import { restingSnappers } from './creatures/resting-snapper.js'
 import { restingPuffers } from './creatures/resting-puffer.js'
@@ -2171,7 +2172,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				s.astray = false
 			}
 			const distance = Math.hypot(p.x - stands.x, p.z - stands.z)
-			figure.root.visible = !closeEditor && distance > scale * 0.6
+			const absent = s.heron && heronLeads()
+			figure.root.visible = !closeEditor && !absent && distance > scale * 0.6
 			// A hop or a step across the challenge line isn't a second visit.
 			if (s === nearby && cleared.has(s.island.name)) s.bowAge ??= 0
 			if (s.bowAge === 1 && distance > scale + T.challengeReach + 1.5) s.bowAge = null
@@ -2259,7 +2261,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				s.bow(down - up)
 			}
 			s.heron?.step(
-				active && !flying && !closeEditor ? dt : 0,
+				active && !flying && !closeEditor && !absent ? dt : 0,
 				sim,
 				view.inkBall,
 				(answering && !s.heron.ducking) || (s.bowAge !== null && s.bowAge < 1),
@@ -2371,12 +2373,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			active ? camera : null,
 			!!challenging || swoop.active,
 		)
-		twins(
-			active && !flying && !closeEditor ? dt : 0,
-			sim.player,
-			active ? camera : null,
-			sim.balls,
-			cleared.has('island-level-7') && !cleared.has('island-level-6'),
+		twins(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null, sim.balls)
+		yaw += leader(
+			active && !flying && !closeEditor && !swoop.active ? dt : 0,
+			sim,
+			!closeEditor && heronLeads(),
+			!challenging && !rig.detached && !arrows.size,
+			view.inkBall,
+			lineClear,
 		)
 		copycat(
 			active && !flying && !closeEditor ? dt : 0,
@@ -2766,7 +2770,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			let berth // metres from its middle you are kept, where its limbs reach beyond its girth
 			let ahead = 0 // the share of the way to its post for which it looks where it is going
 			if (island.heltborg) {
-				heron = restingHeron(first, (first.y ?? 0) + island.offset.y, run.signal)
+				heron = restingHeron(first, () => (first.y ?? 0) + island.offset.y, run.signal)
 				;({ figure, bow } = heron)
 			} else if (first.preset === 'snapper') {
 				figure = snapperFigure()
@@ -3201,6 +3205,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		return { start, behind: behindBack(start) }
 	}
 
+	const leader = heronGuide(walk, starts.find((s) => s.heron).first, architecture.floor, run.signal)
+	// He is back on his causeway for anyone who finds another way up to it.
+	function heronLeads() {
+		const won = (name) => cleared.has(name)
+		if (!won('island-level-7') || won('island-level-6') || won('heltborg')) return false
+		return sim.player.z > 44 && !challenging?.start.heron
+	}
 	const berths = createBerths(starts, {
 		floor: architecture.floor,
 		solids: () => architecture.stonework,
