@@ -390,6 +390,22 @@ export function createSounds() {
 				}),
 			)
 		},
+		// The flock calls together before its fight, the nearest first.
+		rally(birds, listener) {
+			onBus('world', () => {
+				for (const [i, at] of birds.entries()) {
+					const { pan } = heard(at, listener) ?? { pan: 0 }
+					for (const again of [0, 0.24])
+						playSound('heron.squawk', {
+							spatial: { pan, gain: 1 },
+							delay: 0.05 * i + again,
+							gain: 0.8 - 0.12 * i,
+							rate: [1, 1.18, 0.88, 1.32][i % 4] * (again ? 1.12 : 1),
+							rateJitter: 0.04,
+						})
+				}
+			})
+		},
 		// You walked out of a fight: a breath let go, and the Heron has the last word behind you.
 		walkedOut({ x, y, z }, listener) {
 			const { pan } = heard({ x, y, z }, listener) ?? { pan: 0 }

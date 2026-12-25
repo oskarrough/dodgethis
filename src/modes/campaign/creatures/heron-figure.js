@@ -444,6 +444,13 @@ export function heronFigure(index = 0) {
 				)
 				wing.rotation.y -= s * (0.85 * shove + 0.3 * pride)
 				wing.rotation.z += s * (0.6 * shove + 0.22 * pride)
+				// Both thrown up and out, as the flock calls.
+				const grown = pose.hail ?? 0
+				wing.scale.set(s, 1 + 0.9 * grown, 1 + 0.6 * grown)
+				if (grown) {
+					aim.set(0.95, s * 1.6 - PI - torso.rotation.y, 0)
+					wing.quaternion.slerp(opened.setFromEuler(aim), pose.hail)
+				}
 				// One wing held out, its tip towards `heading` and raised.
 				if (spread?.side === s) {
 					aim.set(spread.raise, spread.heading - PI - torso.rotation.y, 0)

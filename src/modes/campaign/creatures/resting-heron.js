@@ -7,6 +7,7 @@ import { LOW as LEVEL, NECK } from './heron-paths.js'
 import { bump } from './motion.js'
 import { billEnd } from './vain-heron-ball.js'
 import { aimed, bill, blend, offended, risen } from './vain-heron-poses.js'
+import { hailing } from './heron-rally.js'
 import { still, throwOf } from './your-throw.js'
 
 // The Heron who rests on Heltborg's causeway, waiting to be challenged. Throw your ball at him and he drops
@@ -296,6 +297,10 @@ export function restingHeron(bird, floor, signal) {
 			// Turned before his neck goes out, so that his bill never sweeps across your picture.
 			if (turned) pose = { ...pose, turn: turned }
 			show()
+		},
+		// He throws up his wings and calls (heron-rally.js).
+		hail(t) {
+			figure.draw(hailing(rest, t), 0)
 		},
 		reset() {
 			scene = leaving = known = fall = null

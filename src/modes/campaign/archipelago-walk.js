@@ -56,6 +56,7 @@ import { createBerths } from './creatures/berth.js'
 import { still, throwOf, yourBall } from './creatures/your-throw.js'
 import { FOOT, heronGuide } from './creatures/heron-guide.js'
 import { restingHeron } from './creatures/resting-heron.js'
+import { heronRally, RALLY } from './creatures/heron-rally.js'
 import { restingSnappers } from './creatures/resting-snapper.js'
 import { restingPuffers } from './creatures/resting-puffer.js'
 import { onwardFrom, showTheWay } from './creatures/way-on.js'
@@ -1507,6 +1508,20 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			q.arrived = true
 			sounds.play({ kind: 'arrive' }, p, { x: f.x, z: f.z })
 		}
+		const hails = start.heron && !cleared.has(start.island.name)
+		if (hails) {
+			// By now he stands and has turned to you.
+			const t = q.age - q.dur
+			if (t >= RALLY.call && !q.called) {
+				q.called = true
+				sounds.rally(
+					start.bodies.slice(0, 4).map((b) => ({ x: b.x, y: b.y + 2.4, z: b.z })),
+					p,
+				)
+			}
+			if (t < RALLY.time) return rally.draw(t)
+			rally.hide()
+		}
 		if (k < 1) return
 		const { spawn } = start.encounter
 		// Leave the fight unfinished and you are back where you beckoned from, not inside it.
@@ -2176,6 +2191,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const { figure, at, scale, rest } = s
 			const p = sim.player
 			const posting = challenging?.start === s ? challenging.posting : null
+			if (s === bird) roam(active && !flying && !closeEditor && !round ? dt : 0)
 			const stands = posting?.figure ?? at
 			if (posting) {
 				figure.root.position.x = stands.x
@@ -2222,14 +2238,16 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				: // A Heron going to his post does not look back until he is there, nor Gabán until he nearly is.
 					posting && stands.u < (s.heron ? 1 : s.ahead) && posting.heading !== undefined
 					? posting.heading
-					: s.towards != null && !posting
-						? s.towards
-						: heed
-							? Math.atan2(p.x - stands.x, p.z - stands.z)
-							: // He is on the skyline from West Glass, over a drop. Until you know the way he looks elsewhere.
-								s.heron && !cleared.has('island-level-6')
-								? rest + Math.PI
-								: rest
+					: s.running
+						? s.running.heading
+						: s.towards != null && !posting
+							? s.towards
+							: heed
+								? Math.atan2(p.x - stands.x, p.z - stands.z)
+								: // He is on the skyline from West Glass, over a drop. Until you know the way he looks elsewhere.
+									s.heron && !cleared.has('island-level-6')
+									? rest + Math.PI
+									: rest
 			let turn = want - figure.root.rotation.y
 			turn = Math.atan2(Math.sin(turn), Math.cos(turn))
 			figure.root.rotation.y += turn * k
@@ -2289,9 +2307,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				(ball) => hitResting(s, ball),
 			)
 			if (posting && s.heron) {
+				const calls = posting.age - posting.dur
 				if (stands.u < 1) s.heron.walk(1.5 * posting.trip * stands.u)
+				else if (calls > 0 && !cleared.has(s.island.name)) s.heron.hail(calls)
 				else s.heron.reset()
-			}
+			} else if (s.running && !challenging) s.heron.walk(s.running.stride)
 		}
 		homecoming(
 			active && !flying && !closeEditor ? dt : 0,
@@ -2916,6 +2936,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// Your way to a creature's flagstone, straight, or for the Heron on the bridge `by` way of the corner.
 	function wayIn(s) {
 		const p = sim.player
+		// From behind him at his post, you are drawn past him on his open side.
+		if (meeting && s === bird && away && p.z < s.at.z + 1.2 && p.z > 12)
+			return canWalk(p, meets.past) && canWalk(meets.past, s.start) ? { by: meets.past } : null
 		if (canWalk(p, s.start)) return {}
 		if (!meeting || s !== bird) return null
 		const by = meets.by.find((spot) => {
@@ -3110,6 +3133,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function inReach(s) {
 		const { at, ground, scale, post } = s
 		const p = sim.player
+		if (s.running) return false
 		if (!p.grounded || Math.abs(p.y - ground) > 0.75) return false
 		// One that has just stepped out of your way isn't asking for more. Walk right up to it.
 		const reach = s.aside ? ASIDE.reach : T.challengeReach
@@ -3341,6 +3365,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const sender = starts.find((s) => s.island.level === meets.sender.level)
 	const usual = { at: bird.at.clone(), rest: bird.rest, sender: sender.rest }
 	let meeting = false
+	let away = false // he has gone to his post, or is on his way there
 	let sending = false
 	const facing = (from, to) => Math.atan2(to.x - from.x, to.z - from.z)
 	function seatHeron() {
@@ -3356,11 +3381,74 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 		if (on === meeting) return
 		meeting = on
+		away = false
+		bird.running = null
 		const { at, figure } = bird
 		Object.assign(at, on ? { x: meets.x, z: meets.z } : { x: usual.at.x, z: usual.at.z })
 		bird.rest = on ? facing(at, meets.towards) : usual.rest
 		figure.root.position.copy(at)
 		figure.root.rotation.y = bird.rest
+	}
+	// Go by him to the castle and he runs round you to his post, to wait there in your way. Turn back, and he
+	// is in the middle of the road again.
+	const rally = heronRally(walk, bird.island.offset, run.signal)
+	const passed = ({ x, z }) => Math.abs(x) < 3.2 && z < (away ? meets.home : meets.gone)
+	function seat(there) {
+		away = there
+		const { x, z } = there ? meets.post : meets
+		Object.assign(bird.at, { x, z })
+		bird.figure.root.position.copy(bird.at)
+	}
+	function roam(dt) {
+		const p = sim.player
+		if (!meeting || challenging) {
+			bird.running = null
+			return
+		}
+		if (!dt) return
+		const { at, figure } = bird
+		const go = passed(p)
+		// Only once you have turned from him, or are well on your way.
+		const yours = Math.atan2(p.x - at.x, p.z - at.z) - yaw
+		const watching = Math.abs(Math.atan2(Math.sin(yours), Math.cos(yours))) < 0.9
+		if (go !== away && (!go || !watching || p.z < meets.gone - 3)) away = go
+		const to = away ? meets.post : meets
+		if (Math.hypot(to.x - at.x, to.z - at.z) < 0.02) {
+			if (bird.running) bird.heron.reset()
+			bird.running = null
+			bird.rest = facing(at, away ? p : meets.towards)
+			return
+		}
+		const run = (bird.running ??= { stride: 0, heading: figure.root.rotation.y, side: 0 })
+		// On the bridge he keeps to the side you are not on until he is by you.
+		const between = (p.z - at.z) * (p.z - to.z) < 0 || Math.abs(p.z - at.z) < 1.6
+		run.side = between && Math.abs(p.x) < 3.2 ? run.side || (p.x > 0 ? -1 : 1) : 0
+		const lane = run.side * meets.lane
+		const mouth = 38.5
+		const crossing = at.z > mouth !== to.z > mouth
+		const goal = crossing
+			? { x: run.side ? lane : THREE.MathUtils.clamp(to.x, -2, 2), z: mouth + (away ? -0.3 : 0.3) }
+			: run.side && Math.max(at.z, p.z) < mouth + 1
+				? { x: lane, z: at.z + Math.sign(to.z - at.z) * Math.min(1.5, Math.abs(to.z - at.z)) }
+				: to
+		const far = Math.hypot(goal.x - at.x, goal.z - at.z)
+		const step = Math.min(meets.pace * dt, far)
+		if (far < 1e-3) return
+		const next = {
+			x: at.x + ((goal.x - at.x) / far) * step,
+			z: at.z + ((goal.z - at.z) / far) * step,
+		}
+		// He never treads on you. In a tight place he waits for you to move, or takes the other side.
+		const near = Math.hypot(next.x - p.x, next.z - p.z)
+		if (near < 1.35 && near < Math.hypot(at.x - p.x, at.z - p.z)) {
+			if (Math.abs(p.x) > 0.5) run.side = p.x > 0 ? -1 : 1
+			return
+		}
+		run.heading = Math.atan2(next.x - at.x, next.z - at.z)
+		run.stride += 1.5 * step
+		Object.assign(at, next)
+		figure.root.position.x = at.x
+		figure.root.position.z = at.z
 	}
 	function sendOn(start) {
 		if (!sending || start !== sender) return false
@@ -3417,6 +3505,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// An older save may have been made right where the Heron stands now.
 	if (memory && meeting && Math.hypot(sim.player.x - bird.at.x, sim.player.z - bird.at.z) < 2.5)
 		settle({ ...meets.back, yaw: facing(bird.at, meets.back), pitch: 0.1 })
+	if (meeting && passed(sim.player)) seat(true)
 	if (held && ferry.depart(sim.player)) ferry.step(held, sim.player)
 	// Open on the score of the place you start in (the synth lobby only where no region has one).
 	function walkIsland() {

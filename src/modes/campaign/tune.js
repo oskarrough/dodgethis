@@ -315,6 +315,14 @@ export default {
 				{ x: 2.5, z: 40 },
 				{ x: -1, z: 41 },
 			],
+			// Go by him onto the castle bridge (z under `gone`) and he runs to wait at his post, until you are back
+			// off it (z over `home`). `lane` is how far from its middle he passes you, `past` your way by him there.
+			gone: 38.5,
+			home: 40,
+			post: { x: -1.45, z: 26 },
+			lane: 2.3,
+			pace: 9, // m/s
+			past: { x: 1.7, y: 0, z: 26 },
 			back: { x: 5, y: 0, z: 42.1 }, // a save made at his feet opens here
 			towards: { x: 23, z: 41 },
 			sender: { level: 8, to: { x: -24.5, z: 46 } },
