@@ -99,6 +99,6 @@ bun run review -- --title 'Workshop' --ask 'Can you see the tools by lamplight?'
   --link 'Day=/?mode=jars&world&guest&at=-25.3,2.7,-20.6,-1.6,0.12'
 ```
 
-Commit `reviews/items.json`. Whoever hears the verdict closes the item with `bun run review -- --update workshop --decision '…'`. The question, links and decision are public. Record the outcome, not the conversation.
+The question and links are public. Whoever hears the verdict runs `bun run review -- --close workshop` to remove the item without deleting any shared page or media. Commit `reviews/items.json` after adding or closing a review.
 
 For a separate page Oskar wants to keep or share, pass `--pair before.webp after.webp`, a clip or `--body notes.md`. Use WebP stills and VP9 clips at most 1440 pixels wide. Commit the page and media too. Once `main` deploys, share the printed `https://dodgethis.0sk.ar/reviews/…` link.

@@ -19,8 +19,7 @@
 				line-height: 1;
 				letter-spacing: -0.035em;
 			}
-			#count,
-			summary {
+			#count {
 				font:
 					bold 18px 'Redaction page',
 					Georgia,
@@ -42,8 +41,7 @@
 				padding: 18px 0;
 				scroll-margin: 16px;
 			}
-			li + li,
-			#archived li {
+			li + li {
 				border-top: 1px solid color-mix(in srgb, currentColor 28%, transparent);
 			}
 			li[aria-current] {
@@ -92,13 +90,6 @@
 				background: var(--ink);
 				color: var(--cream);
 			}
-			summary {
-				cursor: pointer;
-				padding: 18px 0;
-			}
-			#archived h2 {
-				font-size: 19px;
-			}
 			@media (max-width: 680px) {
 				body.page {
 					padding-inline: 16px;
@@ -106,9 +97,6 @@
 				li {
 					align-items: flex-start;
 					gap: 12px;
-				}
-				#items li,
-				li:has(.views) {
 					flex-direction: column;
 				}
 				.views {
@@ -122,10 +110,6 @@
 		<main>
 			<h1>Reviews <span id="count" role="status">Loading…</span></h1>
 			<ul id="items"></ul>
-			<details id="archive">
-				<summary>Archive</summary>
-				<ul id="archived"></ul>
-			</details>
 			<template id="review">
 				<li>
 					<div>
@@ -136,11 +120,10 @@
 			</template>
 			<script type="module">
 				const queue = document.querySelector('#items')
-				const archived = document.querySelector('#archived')
 				const count = document.querySelector('#count')
 
 				function add(item) {
-					const pending = item.status === 'To review'
+					if (item.status !== 'To review') return
 					const anchor = item.page.startsWith('#')
 					const row = document.querySelector('#review').content.firstElementChild.cloneNode(true)
 					const thumb = item.media.find((f) => !/\.(webm|mp4)$/i.test(f))
@@ -161,13 +144,8 @@
 						page.textContent = item.title
 						title.append(page)
 					}
-					if (!pending) {
-						const byline = document.createElement('small')
-						byline.textContent = `${item.status} · ${item.at.slice(0, 10)}`
-						title.after(byline)
-					}
-					row.querySelector('p').textContent = item.decision || item.ask
-					if ((pending || anchor) && item.links.length) {
+					row.querySelector('p').textContent = item.ask
+					if (item.links.length) {
 						const views = document.createElement('div')
 						views.className = 'views'
 						for (const link of item.links) {
@@ -178,29 +156,24 @@
 						}
 						row.append(views)
 					}
-					const list = pending ? queue : archived
-					list.append(row)
+					queue.append(row)
 				}
 
 				function showLinkedReview() {
 					document.querySelector('li[aria-current]')?.removeAttribute('aria-current')
 					const target = document.getElementById(location.hash.slice(1))
 					if (!target?.matches('li')) return
-					if (archived.contains(target)) document.querySelector('#archive').open = true
 					target.setAttribute('aria-current', 'location')
 					target.scrollIntoView()
 				}
 
 				try {
 					const items = await (await fetch('items.json')).json()
-					const rank = { 'To review': 0, Decided: 1, Archived: 2 }
-					items.sort((a, b) => rank[a.status] - rank[b.status] || b.at.localeCompare(a.at))
+					items.sort((a, b) => b.at.localeCompare(a.at))
 					items.forEach(add)
 					count.textContent = queue.childElementCount
 						? `${queue.childElementCount} open`
 						: 'Nothing to review.'
-					document.querySelector('#archive summary').textContent =
-						`Archive (${archived.childElementCount})`
 					showLinkedReview()
 					window.addEventListener('hashchange', showLinkedReview)
 				} catch {

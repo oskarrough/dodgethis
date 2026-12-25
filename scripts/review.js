@@ -2,7 +2,7 @@
 //   [--pair before.png after.png]  one side-by-side image, labelled before and after
 //   [--body notes.md]              prose shown under the ask (markdown)
 //   [--update <slug>]              change an existing page in place: new media and text replace the old
-//   [--update <slug> --decision "…"] record the outcome and move the item into the archive
+//   [--close <slug>]               remove it from Reviews without touching any shared page or media
 // Playable links need only an anchor on Reviews. Media and notes get a page of their own.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
@@ -69,10 +69,9 @@ export function writePage(item) {
 <body class="page">
 <main>
 <h1>${Bun.escapeHTML(item.title)}</h1>
-<p><small>${item.status} · ${item.at.slice(0, 10)}</small></p>
+<p><small>${item.at.slice(0, 10)}</small></p>
 <p><b>${Bun.escapeHTML(item.ask)}</b></p>
 ${item.body ? Bun.markdown.html(item.body) : ''}
-${item.decision ? `<p>Decided: ${Bun.escapeHTML(item.decision)}</p>` : ''}
 <div class="media">${item.media.map(figure).join('\n')}</div>
 ${item.links.length ? `<p>${item.links.map(pageLink).join(' · ')}</p>` : ''}
 <script src="../viewer.js"></script>
@@ -124,7 +123,8 @@ if (import.meta.main) {
 		options: {
 			title: { type: 'string' },
 			ask: { type: 'string' },
-			decision: { type: 'string' },
+			close: { type: 'string' },
+			decision: { type: 'string' }, // Older --update … --decision … also closes without saving the answer.
 			thread: { type: 'string' }, // Accept older invocations without publishing a thread ID.
 			link: { type: 'string', multiple: true },
 			at: { type: 'string' },
@@ -134,9 +134,13 @@ if (import.meta.main) {
 	})
 	const root = join(import.meta.dir, '..')
 	const items = existsSync(itemsPath) ? JSON.parse(readFileSync(itemsPath, 'utf8')) : []
-	// --update takes the anchor or folder name, or any unique part of it.
+	function save(queue) {
+		writeFileSync(itemsPath, JSON.stringify(queue, null, '\t') + '\n')
+		Bun.spawnSync(['bunx', 'oxfmt', itemsPath])
+	}
+	// --update and --close take the anchor or folder name, or any unique part of it.
 	const slug = (page) => page.replace(/^#/, '').replace(/\/$/, '')
-	const want = slug(values.update?.replace(/^(reviews|pages)\//, '') ?? '')
+	const want = slug((values.close ?? values.update)?.replace(/^(reviews|pages)\//, '') ?? '')
 	const exact = items.filter((entry) => slug(entry.page) === want)
 	const matches = want && !exact.length ? items.filter((entry) => entry.page.includes(want)) : exact
 	if (want && matches.length !== 1) {
@@ -151,6 +155,15 @@ if (import.meta.main) {
 		process.exit(1)
 	}
 	const existing = matches[0] ?? null
+	if (values.close !== undefined || values.decision !== undefined) {
+		if (!existing || (values.close !== undefined && values.update !== undefined)) {
+			console.error('review: use --close <slug>')
+			process.exit(1)
+		}
+		save(items.filter((entry) => entry !== existing))
+		console.log(`Closed ${existing.title}. ${items.length - 1} open.`)
+		process.exit(0)
+	}
 	if (
 		existing &&
 		!existing.page.startsWith('#') &&
@@ -161,10 +174,6 @@ if (import.meta.main) {
 	}
 	const files = positionals.filter((file) => mediaFile.test(file) && existsSync(file))
 	const links = values.link?.map(reviewLink)
-	if (values.decision !== undefined && (!existing || !values.decision.trim())) {
-		console.error('review: use --update <slug> --decision "What was decided"')
-		process.exit(1)
-	}
 	if (pair) {
 		const stage = join(process.env.TMPDIR || '/tmp', 'dodgethis-review-pairs')
 		mkdirSync(stage, { recursive: true })
@@ -190,7 +199,7 @@ if (import.meta.main) {
 		(!values.title?.trim() || !values.ask?.trim() || !(files.length || links || body))
 	) {
 		console.error(
-			'usage: bun run review -- --title "…" --ask "…" [--link "Label=/path"] [files…] [--pair a.png b.png] [--body notes.md]\n       bun run review -- --update <slug> [--decision …] [--title …] [--ask …] [--body notes.md] [files…]',
+			'usage: bun run review -- --title "…" --ask "…" [--link "Label=/path"] [files…] [--pair a.png b.png] [--body notes.md]\n       bun run review -- --close <slug>\n       bun run review -- --update <slug> [--title …] [--ask …] [--body notes.md] [files…]',
 		)
 		process.exit(1)
 	}
@@ -199,7 +208,6 @@ if (import.meta.main) {
 		title: values.title,
 		ask: values.ask ?? '',
 		status: 'To review',
-		decision: '',
 		media: [],
 		links: links ?? [],
 	}
@@ -207,10 +215,6 @@ if (import.meta.main) {
 		if (values.title) item.title = values.title
 		if (values.ask !== undefined) item.ask = values.ask
 		if (links) item.links = links
-		if (values.decision) {
-			item.decision = values.decision
-			item.status = 'Decided'
-		}
 	}
 	if (body !== undefined) item.body = body
 	const pageSlug = existing ? slug(existing.page) : slugOf(item)
@@ -230,9 +234,7 @@ if (import.meta.main) {
 		item.media = files.map((file) => `media/${pageSlug}/${basename(file)}`)
 	}
 	if (!existing) items.unshift(item)
-	writeFileSync(itemsPath, JSON.stringify(items, null, '\t') + '\n')
-	// JSON.stringify spreads short arrays over lines; oxfmt (bun run check) wants them on one
-	Bun.spawnSync(['bunx', 'oxfmt', itemsPath])
+	save(items)
 	if (!item.page.startsWith('#')) writePage(item)
 	// A --lan server for this checkout gets the page checked and its tailnet link; else the live link
 	const port = lanPort(root)
