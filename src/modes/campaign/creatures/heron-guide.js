@@ -12,7 +12,8 @@ import { eyeing, heronPaths, LOW, NECK } from './heron-paths.js'
 //
 // Lose sight of him and he comes to fetch you: he walks back into your picture, or where there is only a drop
 // before you he stands beside you, leans his neck round into it, looks at you and points his bill the way on. Then he sets off again, no faster than you
-// turn. The third time he stays where you see him until you turn or walk. Walk away from him and he lets you go.
+// turn. The third time he stays where you see him until you turn or walk.
+// With your nose to a wall he comes up behind you and calls, and your view turns to him if you and your mouse are still. Walk away from him and he lets you go.
 //
 // Hook: `const guide = heronGuide(walk, bird, ground, signal)`, then `yaw += guide(dt, sim, on, eased, inkBall,
 // camera)` each frame. `on` is whether he leads at all, `eased` whether your view may be turned towards him.
@@ -46,7 +47,7 @@ const NOTICE = 0.6 // seconds he looks at you before he first goes
 const LOST = 30 // metres off, he is simply where he should be when you next see him
 const STRIDE = 1.5 // radians of his gait to a metre
 // Your view goes with him on West Glass, while your own hand on it rests.
-const TURN = { rest: 0.5, speed: 1.1, enough: 0.2, until: 62 }
+const TURN = { rest: 0.5, still: 1.8, speed: 1.1, enough: 0.2, until: 62 }
 
 function along(u) {
 	let left = clamp(u, 0, length)
@@ -122,6 +123,9 @@ export function heronGuide(scene, bird, ground, signal) {
 	let posed = 0 // seconds he has leant there
 	let last = null
 	let speed = 0 // yours
+	let still = 0 // seconds you have stood with your hand off the mouse
+	let brought = 0 // 1 while your view comes round to him from a wall, 2 once it has
+	let yoursStill = false // whether you are by his road and free to be fetched
 	let called = 0 // seconds since he last called you from where you cannot see him
 
 	// How fast he runs out of patience with your not seeing him: a lost child stands still.
@@ -152,10 +156,18 @@ export function heronGuide(scene, bird, ground, signal) {
 			rested = 0
 			turned = true
 		} else rested += dt
-		if (!eased || turned || !noticed || rested < TURN.rest) return 0
+		// With your nose to the glass he has no way into your picture. Stand there, your hand off the mouse, and
+		// your view comes round to him, once, for you may be there for the mirror.
+		still = speed < 0.4 && rested > 0 ? still + dt : 0
+		if (mode !== 'wait' && mode !== 'lead') brought = brought && 2
+		if (mode === 'wait' && !brought && still > TURN.still && yoursStill) brought = 1
+		if (!eased || !noticed || rested < TURN.rest || (turned && brought !== 1)) return 0
 		if (player.x < -12 || player.z > TURN.until || player.z < 50.5) return 0
 		const off = wrap(atan2(player.x - root.position.x, player.z - root.position.z) - player.yaw)
-		if (abs(off) < TURN.enough) return 0
+		if (abs(off) < TURN.enough) {
+			if (brought) brought = 2
+			return 0
+		}
 		const by = clamp(off * 1.6, -TURN.speed, TURN.speed) * dt
 		lastYaw += by
 		return by
@@ -316,7 +328,7 @@ export function heronGuide(scene, bird, ground, signal) {
 			const at = along(u)
 			root.position.set(at.x, floor(at.x, 3, at.z), at.z)
 			root.rotation.y = atan2(player.x - at.x, player.z - at.z)
-			going = pace = noticed = lost = lean = tries = furthest = 0
+			going = pace = noticed = lost = lean = tries = furthest = brought = 0
 			mode = 'road'
 			last = null
 			lastYaw = null
@@ -334,7 +346,7 @@ export function heronGuide(scene, bird, ground, signal) {
 		last = { x: player.x, z: player.z }
 		if (yours > furthest + 3) {
 			furthest = yours
-			tries = 0
+			tries = brought = 0
 		}
 
 		heron.step(dt, sim, inkBall, false, lineClear)
@@ -352,6 +364,7 @@ export function heronGuide(scene, bird, ground, signal) {
 			player.z > 51 &&
 			abs(player.y - root.position.y) < 1.5 &&
 			!ground.watching()
+		yoursStill = yoursToo
 		if (mode !== 'road') {
 			if (heron.busy) raised = 0
 			const want = heron.busy
