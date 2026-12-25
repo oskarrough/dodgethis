@@ -49,6 +49,8 @@ const length = legs.reduce((sum, leg) => sum + leg.long, 0)
 // The Aqueduct, where he ushers you to the foot of the last stair.
 const YARD = { x0: -10.6, x1: 10.4, z0: 70.2, z1: 85.8, low: 0.5, high: 2.4 }
 export const FOOT = { x: 9.6, y: 0.9, z: 76.6 }
+// The arch's leg on that side, how near it a straight way may pass, and how far off he takes you round it.
+const LEG = { x: 4.4, z: 76.5, wide: 1.6, past: 3 }
 const USHER = {
 	out: 0.75, // this far to the edge of your picture he comes back into it
 	turned: 0.45, // radians off the stair at which you have turned to it
@@ -264,16 +266,20 @@ export function heronGuide(scene, bird, ground, signal) {
 	const inYard = ({ x, y, z }) =>
 		x > YARD.x0 && x < YARD.x1 && z > YARD.z0 && z < YARD.z1 && y > YARD.low && y < YARD.high
 
-	// The way to the last stair: its foot, or past Gabán where he sits between you and it.
+	// The way to the last stair: its foot, or past what stands between you and it, Gabán or the arch's leg.
 	function wayOut({ x, z }) {
 		const { gaban } = ground
 		const d = hypot(FOOT.x - x, FOOT.z - z)
 		const dx = (FOOT.x - x) / d
 		const dz = (FOOT.z - z) / d
-		const on = (gaban.x - x) * dx + (gaban.z - z) * dz
-		const beside = (gaban.x - x) * dz - (gaban.z - z) * dx
-		if (on < 0 || on > d || abs(beside) > 1.7) return FOOT
-		return { x: gaban.x - 0.4, z: gaban.z - USHER.past }
+		const blocks = (p, wide) => {
+			const on = (p.x - x) * dx + (p.z - z) * dz
+			return on > 0 && on < d && abs((p.x - x) * dz - (p.z - z) * dx) < wide
+		}
+		const round = { x: LEG.x, z: LEG.z + (z < LEG.z ? -LEG.past : LEG.past) }
+		if (blocks(LEG, LEG.wide) && hypot(round.x - x, round.z - z) > 1) return round
+		if (blocks(gaban, 1.7)) return { x: gaban.x - 0.4, z: gaban.z - USHER.past }
+		return FOOT
 	}
 
 	// How far to your left it is, in radians.
