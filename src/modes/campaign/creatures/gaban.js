@@ -14,7 +14,7 @@ import T from '../tune.js'
 export const G = {
 	heave: 0.65, // seconds that the ball goes up before the ordinary windup
 	open: 1.5, // after the throw, until the arms are folded again
-	every: 4.4, // from one throw to the next
+	every: 4.4, // from one throw to the next, unless his level gives him his own `every`
 	startle: 0.4, // arms thrown up when you catch his throw, before the hands come out
 	soft: 0.12, // the same after a polite lob, which he half hoped you would catch
 	beg: 4, // how long the hands stay out
@@ -161,7 +161,7 @@ export function createGabanRules({ player, emit, toss, returning, tries = G.trie
 				case 'heave':
 					if (jar.shots === coat.shots) break
 					coat.shots = jar.shots
-					jar.next = t + G.every
+					jar.next = t + (jar.every ?? G.every)
 					go(jar, 'open', t, null)
 					coat.lesson = !!jar.opening?.lesson && (jar.shots === 1 || !!jar.opening.patient)
 					break

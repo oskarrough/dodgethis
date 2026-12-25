@@ -299,7 +299,7 @@ export function createSimulation(
 			: null
 	let reachedAt = -Infinity
 	function makeShooter(
-		{ preset, x, y = 0, z, fireAt, opening, loft, waits, holds, put, yields },
+		{ preset, x, y = 0, z, fireAt, every, opening, loft, waits, holds, put, yields },
 		index,
 	) {
 		const j = T.shooters.find((spec) => spec.preset === preset)
@@ -322,6 +322,7 @@ export function createSimulation(
 			z,
 			shots: 0,
 			opening,
+			...(every && { every }),
 			loft: loft ?? j.loft,
 			holds, // a Puffer being taught stays swollen this long after he spits
 			...(yields !== undefined && { yields }), // where he goes once beaten, out of the others' way

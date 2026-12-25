@@ -202,14 +202,14 @@
 	{
 		"title": "8",
 		"seed": 394,
-		"aloft": 0.8,
+		"aloft": 0.5,
 		"spawn": { "x": -6, "z": -13.5 },
 		"jars": [
 			{
 				"preset": "big",
 				"x": -11,
 				"z": -17,
-				"fireAt": 4.5,
+				"fireAt": 2.5,
 				"opening": { "flight": 1.2, "loft": 0.15 }
 			},
 			{
@@ -217,6 +217,7 @@
 				"x": -4,
 				"z": -23.5,
 				"fireAt": 1.6,
+				"every": 3.2,
 				"opening": { "flight": 1.2, "loft": 0.15 }
 			}
 		],
