@@ -12,7 +12,6 @@ export function dressFloor(mesh, s) {
 			shadeStone: s.shadeStone,
 			sunStone: s.sunStone,
 			ritualStone: s.ritualStone,
-			poolLight: s.pool,
 			jointInk: s.joint,
 			edgeLight: s.edge,
 		}))
@@ -23,7 +22,7 @@ export function dressFloor(mesh, s) {
 		shader.fragmentShader = shader.fragmentShader.replace(
 			'void main() {',
 			/* glsl */ `
-		uniform vec3 sand, shadeStone, sunStone, ritualStone, poolLight, jointInk, edgeLight;
+		uniform vec3 sand, shadeStone, sunStone, ritualStone, jointInk, edgeLight;
 		uniform vec3 stones[3];
 		uniform vec2 sunSide;
 		float precinct(vec2 p, vec2 centre, vec2 halfSize) {
@@ -136,18 +135,7 @@ export function dressFloor(mesh, s) {
 		)
 		shader.fragmentShader = shader.fragmentShader.replace(
 			'vec3 floorColour = fFloor(floorPoint);',
-			`vec3 floorColour = altamesaFloor(fFloor(floorPoint), floorPoint);
-			// Pools of warm light round the council's four braziers, laid after the shadows.
-			float altamesaPool = 0.0;
-			for (int i = 0; i < 4; i++) {
-				vec2 lamp = vec2(i < 2 ? -12.0 : 0.0, mod(float(i), 2.0) < 0.5 ? -7.0 : 7.0);
-				float d = length(floorPoint - lamp);
-				altamesaPool += exp(-d * d / 6.0) * 0.3 + exp(-d * d / 40.0) * 0.05;
-			}`,
-		)
-		shader.fragmentShader = shader.fragmentShader.replace(
-			'diffuseColor.rgb = floorColour;',
-			'diffuseColor.rgb = floorColour + poolLight * altamesaPool * (0.35 + 0.65 * floorColour);',
+			'vec3 floorColour = altamesaFloor(fFloor(floorPoint), floorPoint);',
 		)
 	}
 }

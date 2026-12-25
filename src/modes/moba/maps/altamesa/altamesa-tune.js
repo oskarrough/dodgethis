@@ -242,7 +242,6 @@ export default {
 			shadeStone: '#b59a86', // the shade wing's stone, a touch greyer
 			sunStone: '#c98f66', // the sun wing's, a touch redder
 			ritualStone: '#c4a585',
-			pool: '#ffe2ae', // warm light round the council's braziers, pale enough to leave the stone its colour
 		},
 		floor: {
 			// Mapped, not raw: the tile keeps its drawing but is lifted to pale terracotta, so
