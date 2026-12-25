@@ -2052,11 +2052,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 		const p = sim.player
 		const { x: side, z: ahead } = input.move
-		pressing = ahead
 		const wish = {
 			x: side * Math.cos(yaw) + ahead * Math.sin(yaw),
 			z: ahead * Math.cos(yaw) - side * Math.sin(yaw),
 		}
+		heading = wish
 		ferry.step(held ? 0 : dt, p, wish)
 		// Barquero whistles for the quay and the beaten Aqueduct jar answers with a hop, once it's in sight.
 		if (ferry.hailed() && !beckon) {
@@ -2189,8 +2189,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (walking && !challenging && !swoop.active && !ferry.sailing && !riding()) {
 			for (const room of rooms) {
 				const door = room.cross(sim.player)
-				if (cameOut?.room === room && staysOut(door)) continue
-				if (door === 'enter') return startRoom(room)
+				if (cameOut?.room === room && clearOf(room)) cameOut = null
+				if (door === 'enter') {
+					if (walksInto(room)) return startRoom(room)
+					continue
+				}
 				if (door) {
 					settle(door)
 					saveProgress()
@@ -3807,18 +3810,18 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// or they would walk straight back through its door.
 	let heldOver = false
 	let rested = 0
-	// Nor does the door you have just come out of take you back while you walk backwards, however often
-	// you press the key. Step clear of it, or turn and walk in, and it is a door again.
+	// A door takes you only while you walk into it (`way` is its place and the yaw that faces in), never
+	// while you stand in it, slide past or walk away. The one you have just come out of also wants you to
+	// face it, until you have stepped clear.
+	let heading = { x: 0, z: 0 } // where you push, in the World's own directions
 	let cameOut = null
-	let pressing = 0 // ahead is below zero
-	function staysOut(door) {
-		const { x, z } = sim.player
-		if (door !== 'enter') {
-			if (Math.hypot(x - cameOut.x, z - cameOut.z) > 2.6) cameOut = null
-			return false
-		}
-		// What you press, not how you move: a bump against the wall behind you would pass for walking in.
-		return pressing > -0.01
+	const fromDoor = ({ way }, p) => Math.hypot(p.x - way.x, p.z - way.z)
+	const clearOf = (room) => fromDoor(room, sim.player) > cameOut.clear
+	function walksInto(room) {
+		const x = -Math.sin(room.way.yaw)
+		const z = -Math.cos(room.way.yaw)
+		if (heading.x * x + heading.z * z < 0.3) return false
+		return cameOut?.room !== room || -Math.sin(yaw) * x - Math.cos(yaw) * z > 0.5
 	}
 	// Nido borrows the walk's night but brings its own sky and floor. As in a
 	// Challenge, the clock outside (including the sundial) waits until we leave.
@@ -3840,7 +3843,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					run.intents.cancel('local')
 					heldOver = true
 					rested = 0
-					cameOut = { room, x: spot.x, z: spot.z }
+					cameOut = { room, clear: fromDoor(room, spot) + 1 }
 					settle(spot)
 					saveProgress()
 					returnedAt = performance.now()

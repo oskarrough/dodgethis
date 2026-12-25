@@ -144,6 +144,7 @@ export function glazierDoor(scene, signal, memory, light) {
 
 	return {
 		id: 'glazier',
+		way: { x: gate.x, z: gate.z, yaw: Math.PI / 2 }, // facing in
 		tell() {},
 		draw() {},
 		cross(p) {

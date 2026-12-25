@@ -195,6 +195,7 @@ export function nidoDoor(scene, signal, memory, hooks) {
 	const dark = new THREE.Color('#654358')
 	return {
 		id: 'nido',
+		way: { x: moon.x, z: moon.z, yaw: 0 }, // facing in
 		...hooks,
 		tell(f) {
 			if (f.kind !== 'wall') return

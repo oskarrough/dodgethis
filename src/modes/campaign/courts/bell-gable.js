@@ -154,6 +154,7 @@ export function bellGable(scene, signal, memory, chime) {
 
 	return {
 		id: 'borrowed',
+		way: { x: door.x, z: door.z, yaw: Math.PI / 2 }, // facing in
 		// The bells hang deep in the wall, so from below a good throw often lands on the stone beside one.
 		// Anything that strikes their storey rings the nearest.
 		tell(fact) {

@@ -102,6 +102,7 @@ export function wheelDoor(scene, signal, memory, pots) {
 	)
 	return {
 		id: 'wheel',
+		way: { x: pot.x, z: pot.z, yaw: Math.PI / 2 }, // facing in
 		tell(fact) {
 			if (fact.kind === 'pot' && fact.pot === jar.body.id) jar.struck()
 		},
