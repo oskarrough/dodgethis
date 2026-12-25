@@ -1776,7 +1776,19 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			for (const side of [1, -1])
 				for (const far of [reach + 0.9, reach + 0.4]) {
 					const to = { x: at.x - uz * side * far, y: s.ground, z: at.z + ux * side * far }
-					if (!m.to && canWalk(from, to)) m.to = { x: to.x - at.x, z: to.z - at.z }
+					// Only onto floor at its own height: never up a kerb, down a channel or off an edge.
+					const r = s.bodies[0].r
+					const level = [
+						[0, 0],
+						[r, 0],
+						[-r, 0],
+						[0, r],
+						[0, -r],
+					].every(
+						([ox, oz]) =>
+							Math.abs(architecture.floor(to.x + ox, s.ground + 0.4, to.z + oz) - s.ground) < 0.12,
+					)
+					if (!m.to && level && canWalk(from, to)) m.to = { x: to.x - at.x, z: to.z - at.z }
 				}
 		} else if (m.to && (!wanted || d > reach + 4.5)) m.to = null
 		const k = Math.min(1, 6 * dt)
@@ -2812,6 +2824,20 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				},
 				get phase() {
 					return 'walk'
+				},
+				// For checks: where each resting creature belongs and where its figure stands now.
+				get resting() {
+					return starts.map((s) => ({
+						level: s.island.level,
+						x: s.at.x,
+						z: s.at.z,
+						ground: s.ground,
+						fx: s.figure.root.position.x,
+						fz: s.figure.root.position.z,
+						r: s.bodies[0].r,
+						won: cleared.has(s.island.name),
+						seen: s.figure.root.visible,
+					}))
 				},
 				play() {
 					confirmCard(false)
