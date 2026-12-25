@@ -1161,13 +1161,14 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				slice.tumble = tumble
 				if (encounter.unbeaten && phase === 'play') slice.keptFor = keptFor
 				camera = rig.evaluate(slice, { sim, realDt, inspecting: flying })
-				// It does what your click would do, where you can see it, so you know when to click the next.
-				const helped =
-					encounter.firstFight?.reaches &&
-					phase === 'play' &&
-					slice.catchable != null &&
-					sim.balls.find((b) => b.id === slice.catchable && b.soft)
-				view.stepLiveHand(slice, camera, realDt, beckoning, helped || null)
+				// The glove tries to snatch the opening pass even from a step too far back.
+				// Only the rings promise a catch. The next pass is yours to read.
+				const first = encounter.keepaway && sim.balls[0]
+				let helped = null
+				if (first?.id === 1 && first.receiver != null && !first.bounced) helped = first
+				else if (encounter.firstFight?.reaches && slice.catchable != null)
+					helped = sim.balls.find((b) => b.id === slice.catchable && b.soft)
+				view.stepLiveHand(slice, camera, realDt, beckoning, phase === 'play' ? helped : null)
 				timeline.recordHand(view.hand, knock ? 0 : slice.bob)
 				return slice
 			}

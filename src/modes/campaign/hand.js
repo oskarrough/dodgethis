@@ -319,7 +319,10 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			source.copy(ball).sub(rig.position).applyQuaternion(toEye)
 			const project = 0.74 / Math.max(0.1, -source.z)
 			meet[0] = clamp(-source.x * project + 0.15, -0.1, 0.4)
-			meet[1] = clamp(source.y * project - 0.13, -0.3, 0.1)
+			// From the back wall your fingertips fall short. Step in and they meet the pass.
+			const short =
+				ball.receiver == null ? 0 : 0.1 * smoothstep(source.length(), T.reach, T.reach + 1.8)
+			meet[1] = clamp(source.y * project - 0.13 - short, -0.3, 0.1)
 		}
 		const k = smoothstep(out, 0, 1)
 		const beat = ((clutch - 0.3) / 0.42) % 3.4
