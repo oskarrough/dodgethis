@@ -1,4 +1,5 @@
 import { backOnRaceBridge, backOnWestBridge } from './courts/west-bridge.js'
+import { workshopOpen } from '../../core/workshop.js'
 import { count, setPlace } from '../../core/telemetry.js'
 import * as THREE from 'three'
 import { fontFamily, watchFont } from '../../core/fonts.js'
@@ -879,6 +880,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let sim
 	sim = makeSim()
 
+	let debugWalk = false
+	let dashStart = null
 	let active = true
 	let flying = false // Debug: the lens leaves the player's eyes; the player waits where it began.
 	let lockedAtTakeoff = false
@@ -1172,7 +1175,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		closeEditor = openEditor({
 			bounds: island.deck,
 			level: 0,
-			slot: island.slot,
+			slot: debugWalk ? null : island.slot,
 			island: true,
 			encounter: {
 				title: island.name,
@@ -1987,13 +1990,16 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (active && locked()) look(e.movementX * T.look, e.movementY * T.look)
 	}
 	const onKey = (e) => {
-		if (closeEditor || e.ctrlKey || e.metaKey || e.altKey) return
+		const altGrTilde = e.key === '~' && e.getModifierState('AltGraph')
+		if (closeEditor || e.metaKey || ((e.ctrlKey || e.altKey) && !altGrTilde)) return
 		if (
 			e.target?.closest?.(
 				'input, textarea, select, [contenteditable], button, summary, a[href], [role="button"]',
 			)
 		) {
-			if (/^(Space|ShiftLeft|ShiftRight|Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code))
+			if (
+				/^(Backquote|Space|ShiftLeft|ShiftRight|Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)
+			)
 				e.stopPropagation()
 			return
 		}
@@ -2003,7 +2009,20 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (flying && e.code === 'Space') return rig.rise(e)
 		if (active && e.code.startsWith('Arrow')) e.preventDefault()
 		if (e.repeat) return
-		if (horizontal && active && !flying) {
+		if (!fromStudio && active && (e.code === 'Backquote' || e.key === '~')) {
+			// Where Backquote already opens the Tuner, leave it the unshifted key.
+			if (workshopOpen() && !e.shiftKey && e.key !== '~') return
+			if (e.target?.closest?.('dialog[open], .player-feedback, .tuner')) return
+			e.preventDefault()
+			e.stopPropagation()
+			// Shift may already have started a dash by the time the tilde arrives.
+			if (e.shiftKey) {
+				app.input.consumeDash()
+				if (!flying && !swoop.active && sim.player.dash > 0 && dashStart && footing(dashStart))
+					settle(dashStart)
+			}
+			toggleDebugWalk()
+		} else if (horizontal && active && !flying) {
 			arrows.add(e.code)
 			turnAge = 0
 			if (arrows.size === 1) yaw += e.code === 'ArrowLeft' ? T.arrow.tap : -T.arrow.tap
@@ -2015,8 +2034,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			throwBall()
 		} else if (e.code === 'KeyR' && active && swoop.active) {
 			settle(swoop.ground)
-		} else if (!fromStudio) {
-			// E, F and R are workshop keys. A stray one mustn't open the editor or undo the walk.
+		} else if (!fromStudio && !debugWalk) {
+			return
 		} else if (e.code === 'KeyE') {
 			if (flying) toggleFly(false)
 			openIslandEditor()
@@ -2053,6 +2072,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function tellFacts() {
 		for (const fact of sim.facts) {
 			if (fact.kind === 'land') lastLand = fact.t
+			if (fact.kind === 'dash') dashStart = fact
 			if (pot?.tell(fact)) saveProgress()
 			keeper.tell(fact)
 			rosca.tell(fact)
@@ -2789,9 +2809,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			onBack: back,
 			onConfirm: confirmCard,
 			onPause: pause,
-			onEdit: fromStudio ? openIslandEditor : null,
+			debugWalk,
+			onEdit: fromStudio || debugWalk ? openIslandEditor : null,
 			editLabel: 'Edit island',
-			onFly: fromStudio ? toggleFly : null,
+			onFly: fromStudio || debugWalk ? toggleFly : null,
 			onPlace: copyLocation,
 			onAnswer: () => {
 				if (touch.using && active && !flying && !closeEditor) answerInvitation()
@@ -2885,6 +2906,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			// The feedback box asks where you are as it opens.
 			place: whereAmI,
 			jars: {
+				debugWalk,
 				get editing() {
 					return !!closeEditor
 				},
@@ -3885,6 +3907,16 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (way) showWay(s, way, true)
 		}
 	let stopWalk = run.use(controlWalk)
+	function toggleDebugWalk() {
+		// Return to the ordinary bookmark, never bring a flight or a win back to it.
+		if (debugWalk && memory) return app.modes.start('campaign', { options: { world: true } })
+		// A guest already walks in a preview. They can land and carry on here.
+		if (flying) toggleFly()
+		stopWalk() // bookmarks the last ordinary step before we give up the save
+		memory?.stopSaving()
+		debugWalk = !debugWalk
+		stopWalk = run.use(controlWalk)
+	}
 	// The flat decks without reinforcements or roaming foes (3 and 5) need no new paths.
 	// Keep the plan whole or play the ordinary fight, never a switch without its door.
 	function challengeDevices({ island, stone, encounter }) {

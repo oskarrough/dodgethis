@@ -1284,7 +1284,7 @@ export function openEditor({
 	// Switching levels stays in this document. The other Studio pages and reloads
 	// leave it, so also keep the last committed version for the life of this tab.
 	function saveDraft() {
-		if (!mountNav && level) return
+		if (draftSlot === null || (!mountNav && level)) return
 		try {
 			sessionStorage.setItem(storageKey, json(draft))
 		} catch {
@@ -1758,7 +1758,7 @@ export function openEditor({
 	const observer = new ResizeObserver(viewport)
 	observer.observe(board)
 	return () => {
-		if (history.length) drafts.set(draftSlot, draft)
+		if (draftSlot !== null && history.length) drafts.set(draftSlot, draft)
 		removeNav?.()
 		window.removeEventListener('pagehide', finishField)
 		window.removeEventListener('keydown', onKey, true)

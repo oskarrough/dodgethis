@@ -332,9 +332,11 @@
 .jars-lens {
 	margin-left: auto;
 }
-.jars-flight {
+.jars-flight,
+.jars-debug {
 	display: none;
 }
+.jars-hud:not(.flying) .jars-tools[hidden] ~ .jars-debug,
 .jars-hud.flying .jars-tools[hidden] ~ .jars-flight {
 	--key-size: 13px;
 	display: flex;
@@ -348,6 +350,14 @@
 	font: 20px / 1 var(--action-font);
 	-webkit-text-stroke: var(--court-stroke);
 	paint-order: stroke fill;
+}
+@media (max-width: 800px) {
+	.jars-hud:not(.flying) .jars-tools[hidden] ~ .jars-debug {
+		top: 66px;
+		width: calc(100% - 24px);
+		flex-wrap: wrap;
+		justify-content: center;
+	}
 }
 @media (max-width: 560px) {
 	.jars-hud.flying .jars-tools[hidden] ~ .jars-flight {

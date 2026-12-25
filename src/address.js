@@ -102,7 +102,8 @@ export function followScreen(app, route) {
 		const others = !!game.front?.others
 		const { screen, room } = game
 		// Waking an island changes the encounter, not the address of the walk.
-		const editing = game.jars?.editing
+		// The temporary World editor must not reopen on a normal reload.
+		const editing = game.jars?.editing && !game.jars.debugWalk
 		const level = game.jars?.world ? 0 : game.jars?.level
 		const setup = game.moba?.setup ?? game.portalParty?.setup
 		if (

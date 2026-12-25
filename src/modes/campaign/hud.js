@@ -28,7 +28,7 @@ const controls = (canFly, inWorld) => [
 	['R', 'Restart'],
 ]
 // The World walk has no replay to step through, but it has creatures and a ferry.
-// Its workshop keys answer only a walk opened from Studio.
+// Studio and temporary debug walks also have the workshop keys.
 const walkControls = (workshop) => [
 	['Enter', 'Play / resume'],
 	['Mouse', 'Aim'],
@@ -68,6 +68,7 @@ export function createHud(
 		onRange,
 		onToggleCamera,
 		onFly,
+		debugWalk,
 		onPlace,
 		onAnswer,
 		sounds,
@@ -197,9 +198,11 @@ export function createHud(
 		practice.setAttribute('aria-pressed', String(range))
 	}
 	if (onFly) {
+		const exit = debugWalk ? `${keyCapHtml('~')} Exit debug` : ''
 		el.insertAdjacentHTML(
 			'beforeend',
-			`<div class="jars-flight">${keyCapHtml('Space')} Rise ${keyCapHtml('F')} Land</div>`,
+			`<div class="jars-flight">${keyCapHtml('Space')} Rise ${keyCapHtml('F')} Land ${exit}</div>
+			${debugWalk ? `<div class="jars-debug">Not saving ${keyCapHtml('F')} Fly ${keyCapHtml('E')} Edit ${keyCapHtml('R')} Restart ${exit}</div>` : ''}`,
 		)
 		// The lens keeps its own keys and a clicked tool can still have focus after it closes.
 		document.addEventListener(

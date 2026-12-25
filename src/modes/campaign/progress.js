@@ -64,6 +64,11 @@ export function worldMemory(onFailure) {
 	const played = valid || cleared.size > 0
 	const earned = (flag) => (typeof flag === 'boolean' ? flag : played)
 	return {
+		// The walk can become a preview. Even the rooms already holding this memory
+		// must forget what happens from here on. Only a fresh walk can save again.
+		stopSaving() {
+			shelf = null
+		},
 		remember(changes) {
 			if (!shelf) return false
 			const failure = shelf.remember(changes)
