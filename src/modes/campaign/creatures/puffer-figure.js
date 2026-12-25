@@ -189,6 +189,20 @@ function paddle() {
 	return { blade, rays: mergeGeometries(folds) }
 }
 
+// What his face does while he keeps a ball in his mouth: lips clamped, eyes wide, and both cheeks out to
+// here, heaving as he shifts it from one to the other. `k` is how far it has gone in, 0 to 1.
+export function holdingBall(t, k) {
+	const side = 0.22 * Math.sin(t * 5)
+	return {
+		press: k,
+		shake: 0.5 * k,
+		wide: 0.35 * k,
+		cheeks: [k * (0.9 + side), k * (0.9 - side)],
+		full: k,
+		brace: 0.5 * k,
+	}
+}
+
 export function pufferFigure(index, shot, shade = 'ammo') {
 	const root = new THREE.Group()
 	const body = new THREE.Group()
@@ -406,7 +420,14 @@ export function pufferFigure(index, shot, shade = 'ammo') {
 			cheeks.forEach((cheek, i) => {
 				const full = face?.cheeks?.[i] ?? 0
 				cheek.visible = full > 0.02
-				if (cheek.visible) cheek.scale.set(0.31, 0.25, 0.19).multiplyScalar(0.55 + 0.45 * full)
+				if (!cheek.visible) return
+				// With your ball in his mouth they stand out past the sides of his face.
+				const ball = face.full ?? 0
+				cheek.scale
+					.set(0.31, 0.25, 0.19)
+					.multiplyScalar(0.55 + 0.45 * full)
+					.multiplyScalar(1 + 0.55 * ball)
+				cheek.position.set(sides[i] * (0.5 + 0.16 * ball), -0.04 * ball, 0.76 - 0.06 * ball)
 			})
 			eyes.uniforms.blink.value =
 				(1 - surprise) *

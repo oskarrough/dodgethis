@@ -731,6 +731,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 			...walkerLists((list) => actors(a[list], b[list])),
 			...Object.fromEntries(a.kept.map((name) => [name, glide(a[name], b[name])])),
 			...(a.coats && { coats: a.coats }),
+			...(a.mouthfuls && { mouthfuls: a.mouthfuls }),
 			balls,
 			hand: interpolateHand(a.hand, b.hand, k),
 			knock: knockAt(t, liveKnock),

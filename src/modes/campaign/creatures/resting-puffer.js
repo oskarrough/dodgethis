@@ -2,6 +2,7 @@ import { blip, noise, onBus } from '../../../core/audio.js'
 import { pufferPose } from '../sim.js'
 import T from '../tune.js'
 import { pufferBreath } from './puffer-breath.js'
+import { holdingBall } from './puffer-figure.js'
 import { still, throwOf } from './your-throw.js'
 
 // The Puffers who rest in the World, on Levels 3 and 5, hold their breath at you: puffer-breath.js
@@ -12,7 +13,8 @@ import { still, throwOf } from './your-throw.js'
 //
 // Hook: `const puffers = restingPuffers(starts, architecture, lineClear, cleared, answers)` once the walk's `starts` exist,
 // then `puffers(dt, sim, camera, challenged)` each frame after they are posed, with `dt` 0 while paused and
-// `challenged` the start now being accepted; `puffers.reset()` on a restart. He belongs to this only while
+// `challenged` the start now being accepted, or hopping for you to come, and `accepted` which of the
+// two it is; `puffers.reset()` on a restart. He belongs to this only while
 // you are within EARSHOT of him. Beyond it he is exactly as the walk built him, and anyone may borrow him.
 
 const { abs, atan2, cos, hypot, max, min, sin, PI } = Math
@@ -132,6 +134,7 @@ function restingPuffer(start, seed, { stonework, floor }, lineClear, cleared, an
 	const mine = { x: at.x, y: ground, z: at.z }
 	let near = false
 	let touched = null // the last throw to have hit him, which won't do so twice
+	let full = 0 // how much of your ball is in his cheeks, on the way to a fight
 
 	// The stone and doors by his place, whichever of them are standing now.
 	const yard = {
@@ -220,6 +223,23 @@ function restingPuffer(start, seed, { stonework, floor }, lineClear, cleared, an
 		}
 	}
 
+	// The ball he took for a Challenge goes with him, out of sight inside him, until the fight opens.
+	function keep(sim) {
+		const ball = touched && sim.balls.find((b) => still(touched, b))
+		if (!ball || ball.gone) return
+		const { x, y, z } = root.position
+		const k = min(1, 0.35 + full)
+		Object.assign(ball, {
+			x: ball.x + (x - ball.x) * k,
+			y: ball.y + (y - ball.y) * k,
+			z: ball.z + (z - ball.z) * k,
+			vx: 0,
+			vy: 0,
+			vz: 0,
+			rest: 0,
+		})
+	}
+
 	function hear(camera) {
 		for (const cue of breath.cues.splice(0)) {
 			if (!camera) continue
@@ -237,6 +257,7 @@ function restingPuffer(start, seed, { stonework, floor }, lineClear, cleared, an
 		if (!near) return
 		near = false
 		touched = null
+		full = 0
 		breath.reset()
 		figure.draw(0, 0, pufferPose(0), false, 0)
 		root.position.copy(at)
@@ -247,7 +268,7 @@ function restingPuffer(start, seed, { stonework, floor }, lineClear, cleared, an
 	return {
 		breath,
 		leave,
-		step(dt, sim, camera, challenged) {
+		step(dt, sim, camera, challenged, accepted) {
 			const p = sim.player
 			if (hypot(p.x - at.x, p.z - at.z) > EARSHOT) return leave()
 			near = true
@@ -265,10 +286,13 @@ function restingPuffer(start, seed, { stonework, floor }, lineClear, cleared, an
 				feel(min(dt, 1 / 30), sim)
 				breath.step(dt, you, yard)
 				hear(camera)
+				full = accepted && challenged === start ? min(1, full + dt / 0.35) : 0
+				if (full) keep(sim)
 			}
 			// Going to his post he is wherever the walk has just put him.
 			const where = start.astray ? { x: root.position.x, y: ground, z: root.position.z } : mine
-			drawBreath(figure, breath.pose, where)
+			const { pose } = breath
+			drawBreath(figure, full ? { ...pose, face: holdingBall(pose.beat, full) } : pose, where)
 			// Drawing him squares him up. While he answers you he keeps his eyes on you.
 			if (challenged === start && breath.pose.yaw === null) root.rotation.y = turned
 			if (breath.mode !== 'rest') root.visible = true
@@ -286,8 +310,8 @@ export function restingPuffers(starts, architecture, lineClear, cleared, answers
 		.map((start) =>
 			restingPuffer(start, Math.random() * 2 ** 32, architecture, lineClear, cleared, answers),
 		)
-	function step(dt, sim, camera, challenged) {
-		for (const puffer of puffers) puffer.step(dt, sim, camera, challenged)
+	function step(dt, sim, camera, challenged, accepted) {
+		for (const puffer of puffers) puffer.step(dt, sim, camera, challenged, accepted)
 	}
 	step.reset = () => {
 		for (const puffer of puffers) puffer.leave()

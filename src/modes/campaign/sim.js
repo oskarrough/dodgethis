@@ -2555,7 +2555,16 @@ export function createSimulation(
 			j.z,
 		]),
 		...(jars.some((j) => j.coat) && { coats: jars.map((j) => j.coat && { ...j.coat }) }),
+		...(jars.some((j) => j.holds) && { mouthfuls: jars.map(hasBall) }),
 	})
+	// In a first meeting there is one ball between you, and this Puffer has it: his cheeks show it.
+	const hasBall = (j) =>
+		!!j.holds &&
+		j.alive &&
+		!sim.over &&
+		player.held === null &&
+		!(ballHome && everHeld) &&
+		!balls.some((b) => !b.gone && b.owner !== 'held')
 
 	sim.kept = names
 

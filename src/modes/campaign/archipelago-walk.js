@@ -2500,7 +2500,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (!closeEditor) gabans(active && !flying ? dt : 0, sim, challenging?.start)
 		// While he hops for you he has no breath to hold.
 		if (!closeEditor)
-			puffers(active && !flying ? dt : 0, sim, camera, (challenging ?? eager)?.start)
+			puffers(active && !flying ? dt : 0, sim, camera, (challenging ?? eager)?.start, !!challenging)
 		if (!closeEditor)
 			showing(
 				active && !flying ? dt : 0,

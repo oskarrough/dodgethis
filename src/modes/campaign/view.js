@@ -16,7 +16,7 @@ import { forwardOf, jarPose, pufferPose } from './sim.js'
 import { jarFigure } from './creatures/jar-figure.js'
 import { gabanFigure } from './creatures/gaban-figure.js'
 import { jarActs } from './creatures/jar-acting.js'
-import { pufferFigure, pufferShade } from './creatures/puffer-figure.js'
+import { holdingBall, pufferFigure, pufferShade } from './creatures/puffer-figure.js'
 import { createFloorsView } from './floors-view.js'
 import { roster } from './creatures/roster.js'
 import { createFlock } from './creatures/heron-view.js'
@@ -462,6 +462,8 @@ export function createLevelView(
 	// A Puffer at rest behind a low wall floats just high enough to show his prickles over it, and
 	// bobs there, so you can tell where he is before he swells. Drawing only: he is no easier to hit.
 	let lips = []
+	// Cheeks alone, for the wind-up, whose mouth and eyes are his own.
+	const mouthful = (k) => ({ cheeks: [k, k], full: k })
 	// In real time, since the world all but stops while you stand and look at him.
 	function dare(jar) {
 		const now = performance.now() / 1000
@@ -1110,7 +1112,17 @@ export function createLevelView(
 					// Holding himself swollen for your ball he is not gaping in alarm. He scowls and
 					// smirks with his cheeks out, sticks his belly at you and bounces: go on, then.
 					const asking = alive && jar.spec.holds && windup < 0 && windup > -0.01
-					const cheek = asking ? { press: 1, smug: 0.9, cheeks: [1, 1] } : null
+					// Full cheeks mean he has the ball, from the start of his turn until it leaves his lips.
+					const full = alive && (slice.mouthfuls?.[i] || windup > 0)
+					jar.full = (jar.full ?? 0) + ((full ? 1 : 0) - (jar.full ?? 0)) * (full ? 0.2 : 0.5)
+					const has = jar.full > 0.03 && windup <= 0
+					const cheek = has
+						? holdingBall(slice.t, jar.full)
+						: windup > 0
+							? mouthful(THREE.MathUtils.smoothstep(windup, 0, 0.12))
+							: asking
+								? { press: 1, smug: 0.9 }
+								: null
 					// One being taught behind a lip keeps his eyes over it between swells, on his
 					// beaten friend and then on you, and never sinks out of sight. A ball that comes
 					// at his face then makes him duck and shake his head: not like that.
@@ -1124,7 +1136,8 @@ export function createLevelView(
 						jar.holder.position.y = y + (1 - pose.puff) * (lip + 0.62) * (1 - 0.85 * jar.no)
 						jar.holder.rotation.y = jarYaw + 0.5 * jar.no * Math.sin(30 * jar.no)
 						const glance = Math.sin(1.1 * slice.t + x) > 0.55 ? -0.9 : 0
-						const face = pose.puff < 0.05 ? { big: 0.7, wide: 0.25, lookX: glance } : cheek
+						const face =
+							pose.puff < 0.05 ? { ...cheek, big: 0.7, wide: 0.25, lookX: glance } : cheek
 						jar.figure.draw(slice.t, asking ? 0 : windup, pose, cracked, 0, face)
 						if (asking) dare(jar)
 						return
