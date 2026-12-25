@@ -25,15 +25,15 @@ export const pouredGlaze = {
 	halfZ: 1.9,
 	round: 0.9,
 }
-// Until you have won here once, he jumps up before his first ball and it comes slowly, down your line of
-// sight. Those after it stay in the air long enough to walk clear of, even out of the sand.
+// Until you have won here once, he jumps up before each of his first two balls and they come slowly, down your
+// line of sight. Those after it stay in the air long enough to walk clear of, even out of the sand.
 const eased = {
 	patience: 1, // stand still empty-handed this many real seconds and his ball comes to you
 	aloft: 1.8,
 	farBall: true, // and you can make it out from the far end (view.js)
 	jars: trial.jars.map((jar) => ({
 		...jar,
-		opening: { flight: 2.6, loft: 0.12, patient: true, leaps: { lift: 1.4, time: 0.9 } },
+		opening: { throws: 2, flight: 2.6, loft: 0.12, patient: true, leaps: { lift: 1.4, time: 0.9 } },
 	})),
 }
 const outside = { x: -64.6, y, z: middle, yaw: -Math.PI / 2, pitch: 0 }

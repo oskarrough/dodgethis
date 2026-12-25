@@ -1241,7 +1241,7 @@ export function createSimulation(
 			dz = target.z - z
 		// A timed balcony lob leads the walk for its full hang time, once. Gabán's goes to where you stand.
 		// A gentle one also goes to where you stood, and is never quicker than her ordinary throw.
-		const first = jar.shots === 0 || firstFight ? jar.opening : undefined
+		const first = opens(jar) || firstFight ? jar.opening : undefined
 		// `mercy`: not even the first drops into your hand by itself until you have lost a few.
 		const soft =
 			first?.soft &&
@@ -1270,6 +1270,7 @@ export function createSimulation(
 		// A first throw may float: slow, yet flat enough to come straight down your line of sight.
 		const loft = first?.loft ?? jar.loft[jar.shots % jar.loft.length]
 		jar.shots++
+		if (first?.leaps) jar.called = undefined
 		const gravity = T.ballGravity * (loan?.loft(jar) ?? loft)
 		const ball = {
 			gravity,
@@ -1537,6 +1538,8 @@ export function createSimulation(
 		return true
 	}
 
+	// An `opening` is his first throw, or as many as its `throws` says.
+	const opens = (jar) => jar.shots < (jar.opening?.throws ?? 1)
 	function startWindup(jar, live) {
 		// Once the ball is yours nobody throws another. A Puffer still swells to show where it goes.
 		if (ballHome && everHeld) {
@@ -1629,8 +1632,8 @@ export function createSimulation(
 				return
 			}
 		}
-		// `leaps`: he jumps up on the spot before his first ball, so that you know who throws it. Nothing hurries him.
-		if (jar.opening?.leaps && jar.shots === 0) {
+		// `leaps`: he jumps up on the spot before each opening ball, so that you know who throws it. Nothing hurries him.
+		if (jar.opening?.leaps && opens(jar)) {
 			const { lift, time } = jar.opening.leaps
 			if (jar.called === undefined) {
 				jar.called = sim.t
