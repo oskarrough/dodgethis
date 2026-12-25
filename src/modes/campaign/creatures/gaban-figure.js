@@ -436,24 +436,6 @@ function pointing(pose, { t, side, noAt = -9 }) {
 	}
 }
 
-// The way on: every arm on that side goes out to it, one over the other, and gives a push now and then. With your
-// ball in his hands the top pair stays on it.
-function sending(pose, { t, side, holding }) {
-	const push = max(0, sin(t * 4)) ** 3
-	const arms = pose.arms.map((pair, p) => {
-		if (holding && p === 0) return pair
-		const out = arm(
-			[1.7 - 0.08 * p + 0.26 * push, 1.95 - 0.48 * p, 0.85 - 0.05 * p + 0.1 * push],
-			[0.2, -1, -0.3],
-			[1, 0.12, 0.45],
-			[0, -1, 0.1],
-		)
-		return pair.map((one, i) => (sides[i] === side ? out : one))
-	})
-	if (holding) return { ...pose, arms }
-	return { ...pose, open: 1.7, lid: 0, pupil: 0.9, x: side * (sin(t * 1.3) > 0 ? 1 : 0), arms }
-}
-
 let sharedParts = null
 function gabanParts() {
 	if (sharedParts) return sharedParts
@@ -684,10 +666,6 @@ export function gabanFigure() {
 		if (blow) {
 			sore[0] = clamp(blow.turn ?? 0.2, -0.5, 0.5)
 			sore[1] = clamp(blow.rise ?? 0.9, 0.62, 1.12)
-		}
-		if (coat?.sent) {
-			const to = sending(pose, { t, side: coat.sends, holding: coat.holding })
-			pose = blend(pose, to, ease(coat.sent))
 		}
 		if (beaten >= 0) pose = blend(pose, sat(beaten), easeOver(beaten, 0.05, 0.3))
 		if (beaten >= 0 && coat?.side) {

@@ -54,7 +54,8 @@ import { copycatOn } from './creatures/copycat.js'
 import { repertoire } from './creatures/copycat-impressions.js'
 import { createBerths } from './creatures/berth.js'
 import { still, throwOf, yourBall } from './creatures/your-throw.js'
-import { FOOT, heronGuide } from './creatures/heron-guide.js'
+import { channelGaban } from './creatures/channel-gaban.js'
+import { heronGuide } from './creatures/heron-guide.js'
 import { restingHeron } from './creatures/resting-heron.js'
 import { heronRally, RALLY } from './creatures/heron-rally.js'
 import { restingSnappers } from './creatures/resting-snapper.js'
@@ -1043,6 +1044,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		flyer.reset()
 		pipe.reset()
 		gabans.reset()
+		channel.reset()
 		showing.rise()
 		ferry.reset(spawn)
 		sim = makeSim()
@@ -1294,7 +1296,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	}
 
 	function challenge(start) {
-		if (challenging) return
+		if (challenging || (start === channeled && channel.hit())) return
 		rightHeld = false
 		calling = null
 		play.hand.beckon()
@@ -1709,6 +1711,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// doorway it brings you the last step in. From farther off it hops until you come over.
 	function hitResting(start, ball) {
 		if (cleared.has(start.island.name) || ball.toss) return false
+		if (start === channeled && channel.hit()) return true
 		// Off a wall it is an accident, and so is one that only rolls up. Off the paving and still
 		// flying, it is a low throw.
 		if (ball.bounced) {
@@ -2165,6 +2168,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			nearby !== challenging.start
 		)
 			challenging = null
+		const resumes = active && !flying && !closeEditor && !round
+		if (
+			channel.step(resumes ? dt : 0, sim.player, challenging?.start === channeled) &&
+			!challenging
+		)
+			eager ??= { start: channeled, age: 0, hit: true }
 		if (eager && walking) eager.age += dt
 		if (eager?.hit) {
 			// Hit from where no fight can open, it goes on asking, and the fight starts by itself
@@ -2249,14 +2258,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					? posting.heading
 					: s.running
 						? s.running.heading
-						: s.towards != null && !posting
-							? s.towards
-							: heed
-								? Math.atan2(p.x - stands.x, p.z - stands.z)
-								: // He is on the skyline from West Glass, over a drop. Until you know the way he looks elsewhere.
-									s.heron && !cleared.has('island-level-6')
-									? rest + Math.PI
-									: rest
+						: heed
+							? Math.atan2(p.x - stands.x, p.z - stands.z)
+							: // He is on the skyline from West Glass, over a drop. Until you know the way he looks elsewhere.
+								s.heron && !cleared.has('island-level-6')
+								? rest + Math.PI
+								: rest
 			let turn = want - figure.root.rotation.y
 			turn = Math.atan2(Math.sin(turn), Math.cos(turn))
 			figure.root.rotation.y += turn * k
@@ -2320,7 +2327,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				if (stands.u < 1) s.heron.walk(1.5 * posting.trip * stands.u)
 				else if (calls > 0 && !cleared.has(s.island.name)) s.heron.hail(calls)
 				else s.heron.reset()
-			} else if (s.running && !challenging) s.heron.walk(s.running.stride)
+			} else if (s.heron && s.running && !challenging) s.heron.walk(s.running.stride)
 		}
 		homecoming(
 			active && !flying && !closeEditor ? dt : 0,
@@ -3147,6 +3154,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		// One that has just stepped out of your way isn't asking for more. Walk right up to it.
 		const reach = s.aside ? ASIDE.reach : T.challengeReach
 		if (Math.hypot(p.x - at.x, p.z - at.z) > scale + reach) return false
+		if (s === channeled && channel.waits)
+			return lineClear({ x: p.x, y: p.y + T.eye, z: p.z }, { x: at.x, y: ground + scale, z: at.z })
 		// A posted creature gives up its own flagstone, so the way there must be yours to walk,
 		// through a World doorway if need be.
 		if (post) {
@@ -3296,7 +3305,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				return mesa.navigation.sweepObstacles(p, p, r, walls) === null
 			},
 			watching: owl.watched,
-			gaban: starts.find((s) => s.island.level === 2).at,
 		},
 		run.signal,
 	)
@@ -3377,6 +3385,18 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let away = false // he has gone to his post, or is on his way there
 	let sending = false
 	const facing = (from, to) => Math.atan2(to.x - from.x, to.z - from.z)
+	// Between the wins of Levels 7 and 6, Level 6's Gabán sits where you come down to the Aqueduct.
+	const channeled = starts.find((s) => s.island.level === 6)
+	const channel = channelGaban(
+		channeled,
+		starts.find((s) => s.island.level === 2),
+		{ floor: architecture.floor, lineClear },
+	)
+	function seatGaban(won) {
+		const has = (level) => cleared.has(`island-level-${level}`)
+		gabans.rise()
+		channel.seat(has(2) && has(7) && !has(6) && !cleared.has('heltborg'), won?.level === 2)
+	}
 	function seatHeron() {
 		// With Level 6 still to win he is wanted elsewhere (`heronLeads`).
 		const on =
@@ -3495,8 +3515,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		(fact, player) => sounds.play(fact, player),
 		({ island }) => island.level === 6 && !cleared.has(island.name),
 		lineClear,
-		// While the Heron leads you to Level 6, Level 2's sends you there too.
-		({ island }) => (island.level === 2 && heronLeads() ? FOOT : null),
 	)
 	const rail = railWelcome(starts, cleared)
 	const friends = params.get('friends') ?? (aboard ? '5,6,10' : null)
@@ -3506,11 +3524,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (friend) cleared.add(friend.island.name)
 		}
 	seatHeron()
+	seatGaban()
 	if (preview && params.has('inked')) view.inkBall?.soak()
 	const marks = params.has('night') ? Number(params.get('night')) || 6 : 0
 	if (preview) for (let i = 0; i < marks; i++) slowSun.push()
 	const [ahead, above] = (params.get('look') ?? '-1.57,0.15').split(',').map(Number)
 	settle(aboard ? { ...waterBerth, yaw: ahead, pitch: above } : (memory?.at ?? spawn))
+	const room = memory && channel.before(sim.player)
+	if (room) settle(room)
 	// An older save may have been made right where the Heron stands now.
 	if (memory && meeting && Math.hypot(sim.player.x - bird.at.x, sim.player.z - bird.at.z) < 2.5)
 		settle({ ...meets.back, yaw: facing(bird.at, meets.back), pitch: 0.1 })
@@ -3843,6 +3864,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 							const first = island.level === 1 && !start.king && !cleared.has(island.name)
 							if (!start.king) cleared.add(island.name)
 							seatHeron()
+							seatGaban(island)
 							if (memory && !start.king) worldJourney(memory, 'won', island.name)
 							if (island.level === 6 && !start.king) bell.goHome() // it heard the fight, and runs for its nook
 							// Win where the level opens and its creature is back on that very flagstone, round
