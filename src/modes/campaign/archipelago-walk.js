@@ -533,7 +533,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		run.signal,
 		{
 			solved: memory?.doorkeeper,
-			woken: memory?.little,
+			// &little, in a preview, has his little ones up already, so the Snapper waits at the turn.
+			woken: memory?.little ?? (preview && params.has('little')),
 			onWoken: () => memory?.remember({ little: true }),
 			onSolved: () => {
 				found('doorkeeper')
@@ -1751,6 +1752,38 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		eager = { start, age: 0 }
 	}
 
+	// The creatures that wait in the World are not solid, so a throw is aimed at whatever stands far
+	// behind them and lobbed to reach it, over their heads. Where your sight line crosses one of
+	// them, bring the ball down to pass through the very place you looked. Beside or above him it
+	// is left alone, and misses.
+	function meetFigure(ball) {
+		const p = sim.player
+		const eye = { x: p.x, y: p.y + T.eye + bob(), z: p.z }
+		let nearest = Infinity
+		for (const s of starts) {
+			if ((meeting && s === bird) || !s.figure.root.visible) continue
+			const { x, z } = s.figure.root.position
+			const body = s.bodies[0]
+			const dx = x - eye.x
+			const dz = z - eye.z
+			const ahead = -dx * Math.sin(yaw) - dz * Math.cos(yaw)
+			const aside = dx * Math.cos(yaw) - dz * Math.sin(yaw)
+			if (ahead <= 0.5 || ahead >= nearest || Math.abs(aside) > body.r) continue
+			const y = eye.y + ahead * Math.tan(pitch)
+			const foot = s.ground + (s.figure.root.position.y - s.at.y)
+			const height = y - foot
+			const tall = body.top - body.y
+			if (height < 0.1 || height > tall + 0.1) continue
+			const at = { x: eye.x - ahead * Math.sin(yaw), y, z: eye.z - ahead * Math.cos(yaw) }
+			if (!lineClear(eye, at)) continue
+			const time = ((x - ball.x) * ball.vx + (z - ball.z) * ball.vz) / (ball.vx ** 2 + ball.vz ** 2)
+			if (!(time > 0)) continue
+			nearest = ahead
+			const to = foot + Math.min(height, tall - 0.15)
+			ball.vy = (to - ball.y) / time + 0.5 * ball.gravity * time
+		}
+	}
+
 	function throwBall() {
 		if (!active || flying || swoop.active || rig.detached || closeEditor || challenging) return
 		rightHeld = false
@@ -1769,6 +1802,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				const { x, y, z } = sim.player
 				bird.heron.meet(ball, { x, y: y + T.eye + bob(), z }, yaw, pitch, lineClear)
 			}
+			if (ball && !ball.toss && !ball.bounced) meetFigure(ball)
 		}
 		mirrorEcho.afterSim(sim, 0, mirrorPortalOpen())
 		tellFacts()
