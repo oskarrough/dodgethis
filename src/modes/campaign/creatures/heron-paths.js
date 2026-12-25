@@ -12,6 +12,13 @@ export function eyeing(look) {
 	const off = atan2(sin(look), cos(look))
 	return max(-1.9, Math.min(1.9, off - 0.65 * Math.sign(off || 1)))
 }
+// How far he turns it to point his bill the way on, `way` from where his neck points. His head always swings by
+// way of straight ahead, and stops well short of you.
+function pointing(look, way) {
+	const eye = eyeing(look)
+	const on = max(-1.9, Math.min(1.9, atan2(sin(way), cos(way))))
+	return on * eye > 0 ? Math.sign(on) * Math.min(abs(on), abs(eye)) : on
+}
 const CELL = 0.25
 const BOX = { x: -8.2, z: 51.2, wide: 85, deep: 112 }
 const GIRTH = 0.25
@@ -115,7 +122,8 @@ export function heronPaths({ floor, lineClear, clear }) {
 
 	// Where he should stand for you to see him: before you, as near the middle of the picture as there is
 	// floor, or else beside you, with a `heading` in which his neck reaches into it.
-	function spot(from, player, camera) {
+	// `onward` is a place on the way he wants you to go.
+	function spot(from, player, camera, onward) {
 		const half = atan(tan((camera.fov * PI) / 360) * camera.aspect)
 		const { cost } = reach(from, player)
 		const eye = camera.position
@@ -143,17 +151,27 @@ export function heronPaths({ floor, lineClear, clear }) {
 				const heading = (k * PI) / 12
 				const head = { x: p.x + sin(heading) * NECK, y: y + LOW, z: p.z + cos(heading) * NECK }
 				const near = hypot(head.x - eye.x, head.z - eye.z)
-				if (near < 1.25 || near > 2.8 || aside(head.x, head.z) > 0.7) continue
+				if (near < 1.15 || near > 2.8 || aside(head.x, head.z) > 0.7) continue
 				// Standing before you is always better.
-				const score = 10 + 2 * aside(head.x, head.z) + abs(near - 1.8) + 0.08 * cost[i]
+				let score = 10 + 2 * aside(head.x, head.z) + abs(near - 1.8) + 0.08 * cost[i]
 				if (score >= least || !lineClear(eye, head) || !lineClear({ ...p, y: y + LOW }, head))
 					continue
 				// Nor may his bill go into stone.
-				const past = heading + eyeing(atan2(player.x - head.x, player.z - head.z) - heading)
-				const tip = { x: head.x + BILL * sin(past), y: head.y, z: head.z + BILL * cos(past) }
-				if (!lineClear(head, tip) || !roomy({ ...p, y: head.y }, head, heading)) continue
+				const look = atan2(player.x - head.x, player.z - head.z) - heading
+				const free = (turn) => {
+					const way = heading + turn
+					const tip = { x: head.x + BILL * sin(way), y: head.y, z: head.z + BILL * cos(way) }
+					return lineClear(head, tip)
+				}
+				if (!free(eyeing(look)) || !roomy({ ...p, y: head.y }, head, heading)) continue
+				const wish = pointing(look, atan2(onward.x - head.x, onward.z - head.z) - heading)
+				let point = 0
+				for (let n = 1; n <= 8 && free((wish * n) / 8); n++) point = (wish * n) / 8
+				// Better still where he can point the whole way.
+				score += 2 * abs(wish - point)
+				if (score >= least) continue
 				least = score
-				best = { ...p, heading }
+				best = { ...p, heading, point }
 			}
 		}
 		return best

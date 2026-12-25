@@ -269,8 +269,9 @@ export function restingHeron(bird, floor, signal) {
 		// own gait. Call it after `step`, which he is told to yield to for the whole trip. A drop that
 		// was falling from his bill stays where it fell, not under his feet.
 		// After a duck `raised` brings his head up again from 0 to 1.
-		// `leaning` stretches his neck out before him, 0 to 1, with his head `turned` to one side.
-		walk(stride, raised = 1, leaning = 0, turned = 0) {
+		// `leaning` stretches his neck out before him, 0 to 1, with his head `turned` to one side
+		// and his bill `lifted`, in radians.
+		walk(stride, raised = 1, leaning = 0, turned = 0, lifted = 0) {
 			const gait = heronPose({ ...bird, stride }, 0)
 			scene = leaving = fall = null
 			drop.visible = inked
@@ -286,7 +287,11 @@ export function restingHeron(bird, floor, signal) {
 			pose = blend({ ...rest, stride }, going, raised)
 			if (leaning > 0.001) {
 				const head = { x: 0, y: LEVEL, z: NECK }
-				pose = blend(pose, { ...pose, head, tip: aimed(head, 0.1), turn: turned, cock: 0 }, leaning)
+				pose = blend(
+					pose,
+					{ ...pose, head, tip: aimed(head, 0.1 - lifted), turn: turned, cock: 0 },
+					leaning,
+				)
 			}
 			show()
 		},

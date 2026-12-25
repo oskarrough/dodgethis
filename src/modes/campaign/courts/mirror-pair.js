@@ -24,7 +24,9 @@ export const mirrorPair = {
 	id: glassId,
 	westMouth: { x: -portalX, y: floorY, z: zMid, turn: 1 },
 	eastMouth: { x: portalX, y: floorY, z: zMid, turn: 3 },
-	socket: { x: -3.58, y: floorY, z: 52.85 },
+	// Before the north jamb, in line with the arch's end: beside that end it made a pocket for whoever came off the
+	// ledge behind it.
+	socket: { x: -3.8, y: floorY, z: 53.5 },
 	bell: { x: 3.58, y: floorY, z: 57.15 },
 	// The bare posts, where creatures/mirror-twins.js stand.
 	westPost: { x: -3.58, z: 57.15 },

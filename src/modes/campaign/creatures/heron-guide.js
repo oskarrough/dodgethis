@@ -11,7 +11,7 @@ import { eyeing, heronPaths, LOW, NECK } from './heron-paths.js'
 // him and he ducks, is pleased with himself, and goes on. He has no collider, so he can never be in your way.
 //
 // Lose sight of him and he comes to fetch you: he walks back into your picture, or where there is only a drop
-// before you he stands beside you and leans his neck round into it. Then he sets off again, no faster than you
+// before you he stands beside you, leans his neck round into it, looks at you and points his bill the way on. Then he sets off again, no faster than you
 // turn. The third time he stays where you see him until you turn or walk. Walk away from him and he lets you go.
 //
 // Hook: `const guide = heronGuide(walk, bird, ground, signal)`, then `yaw += guide(dt, sim, on, eased, inkBall,
@@ -78,7 +78,10 @@ const FETCH = {
 	seen: 2.2, // and while you can
 	turning: 1.4, // leading off again, near the edge of your picture
 	eye: 1.1, // seconds he holds your eye
-	lean: 1.8, // and with his neck round the corner
+	lean: 2.6, // and with his neck round the corner
+	glance: 0.9, // of which he looks at you this long, then points his bill the way on
+	lift: 0.45, // radians his bill goes up as he points
+	round: 2.7, // and does both again this often
 }
 const STROLL = 2.2 // m/s: walking faster than this you are going somewhere, and he does not come after you
 
@@ -111,6 +114,9 @@ export function heronGuide(scene, bird, ground, signal) {
 	let facing = 0 // you, when he last set out to fetch you
 	let furthest = 0 // along his road you have come since he last fetched you
 	let lean = 0
+	let turn = 0 // of his head, while he leans
+	let lift = 0 // of his bill, to show over his neck when he points back past it
+	let posed = 0 // seconds he has leant there
 	let last = null
 	let speed = 0 // yours
 
@@ -187,12 +193,12 @@ export function heronGuide(scene, bird, ground, signal) {
 
 	function set(next, to, player) {
 		mode = next
-		held = lost = 0
+		held = lost = posed = 0
 		path = to ? paths.route(root.position, to, player) : []
 	}
 
 	function fetch(player, camera) {
-		spot = paths.spot(root.position, player, camera)
+		spot = paths.spot(root.position, player, camera, along(nearest(player).u + LEAD))
 		if (spot) {
 			tries++
 			facing = player.yaw
@@ -327,7 +333,13 @@ export function heronGuide(scene, bird, ground, signal) {
 				const headX = root.position.x + sin(root.rotation.y) * NECK
 				const headZ = root.position.z + cos(root.rotation.y) * NECK
 				const look = atan2(player.x - headX, player.z - headZ) - root.rotation.y
-				heron.walk(stride, raised, lean, eyeing(look))
+				const leaning = mode === 'eye' && spot?.heading !== undefined
+				if (leaning) posed += dt
+				const glances = posed % FETCH.round < FETCH.glance
+				const goal = leaning ? (glances ? eyeing(look) : spot.point) : 0
+				turn += (goal - turn) * (1 - exp(-7 * dt))
+				lift += ((leaning && !glances ? FETCH.lift : 0) - lift) * (1 - exp(-7 * dt))
+				heron.walk(stride, raised, lean, turn, lift)
 			}
 			return ease(dt, player, eased)
 		}
