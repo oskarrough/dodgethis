@@ -75,7 +75,11 @@ export default {
 		rests: { 3: 1 },
 		// Where it waits until then, if not on the flagstone where its fight opens, and which way it faces:
 		// on the island's own plan, in metres. Level 10's is behind a wall as you come off the bridge.
-		waits: { 10: { x: -5.8, z: 3.4, towards: { x: 3, z: 5.5 } } },
+		waits: {
+			// The thief waits straight ahead of the stair, not against the back wall where you play.
+			6: { x: 27.5, z: -12.75, towards: { x: 21.5, z: -13.5 } },
+			10: { x: -5.8, z: 3.4, towards: { x: 3, z: 5.5 } },
+		},
 		// Between the wins of Level 10 and Heltborg the Heron stands on the bridge, straight ahead as you come out
 		// of Level 10. Level 8's jar, up the steps beyond him, looks away `to` her sister, and hit, sends you to him.
 		meets: {
