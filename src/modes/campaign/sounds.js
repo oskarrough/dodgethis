@@ -418,6 +418,7 @@ export function createSounds() {
 				const from = heard(fact, listener)
 				if (creature.distant && !from) return
 				const spatial = creature.distant ? from : { pan: from?.pan ?? 0, gain: 1 }
+				if (fact.loud !== undefined) spatial.gain *= fact.loud
 				return onBus('world', () => playSound(`${kind}.${fact.act}`, { spatial, ...creature.how }))
 			}
 			if (kind === 'gulp') {
