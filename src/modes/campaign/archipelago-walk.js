@@ -1424,7 +1424,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 							a: { x: at.x - uz * off, z: at.z + ux * off },
 							via: { x: at.x + ux * along, z: at.z + uz * along },
 						},
-						dur: 0.9 + walk / P.stride + trip / (start.heron ? P.stalk : P.pace),
+						dur: 0.25 + walk / P.stride + trip / (start.heron ? P.stalk : P.pace),
 					})
 				}
 		for (const plan of plans) {
@@ -2458,15 +2458,25 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				!c.struck &&
 				ready &&
 				(!c.hit || sim.player.grounded) &&
-				(shown ? !hand.animating() : c.age >= 2 * T.beckonBeat)
+				// One that has a post to go to sets off while your fingers still curl.
+				(c.start.post && c.age >= 0.45
+					? true
+					: shown
+						? !hand.animating()
+						: c.age >= 2 * T.beckonBeat)
 			) {
 				// A portal can move the player after the prompt was drawn. Never search for
 				// a different place to stand.
 				if (!c.room && nearbyChallenger().start !== c.start && !(c.hit && hears(c.start))) {
 					cancelBeckon()
 					if (c.hit) eager = { start: c.start, age: 0, hit: true }
-				} else if (c.start.post) c.posting = takePost(c.start)
-				else {
+				} else if (c.start.post) {
+					if (c.nod === null) {
+						c.nod = 0
+						c.offered = sim.player.held
+					}
+					c.posting = takePost(c.start)
+				} else {
 					startIslandRound(c.start)
 					// However you leave the fight, the ball you hit him with is back in your hand.
 					if (c.hit) sim.callHome()

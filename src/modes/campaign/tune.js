@@ -38,7 +38,7 @@ export default {
 	// A wall no higher than `vault` m is gone over, with `clearance` m to spare.
 	post: {
 		levels: [2, 4, 5, 6, 8, 9, 10, 11],
-		pace: 4.2,
+		pace: 7,
 		stalk: 2.7, // a Heron does not hurry
 		answer: 1.1, // game seconds the first ball is aloft when a fight opens beside a creature with no post
 		// Until a level here is first won in the World, its fight comes one lesson at a time: the
@@ -448,9 +448,9 @@ export default {
 				},
 			},
 		},
-		stride: 2.6,
-		turn: 2.2,
-		least: 1.1,
+		stride: 4.4,
+		turn: 3.6,
+		least: 0.8,
 		settle: 0.35,
 		berth: 1.1,
 		vault: 1.6,
