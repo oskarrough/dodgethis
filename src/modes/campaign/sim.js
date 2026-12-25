@@ -1123,8 +1123,8 @@ export function createSimulation(
 		return null
 	}
 
-	function firstHit(a, b, radius) {
-		let hit = stoneHit(a, b, radius, true)
+	// The first Snapper or Heron in the way of a ball, if it comes before `hit`.
+	function foeHit(a, b, radius, hit = null) {
 		if (snappers)
 			for (const snapper of snappers) {
 				if (snapper.downAt !== null) continue
@@ -1139,6 +1139,11 @@ export function createSimulation(
 				const touch = heronHit(bird, sim.t, a, b, radius)
 				if (touch && touch.time < (hit?.time ?? Infinity)) hit = touch
 			}
+		return hit
+	}
+
+	function firstHit(a, b, radius) {
+		let hit = foeHit(a, b, radius, stoneHit(a, b, radius, true))
 		if (king?.mode === 'down') {
 			const touch = roundHit(a, b, radius, [{ x: king.x, y: K.lies, z: king.z }, 0.95])
 			if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, foe: king }
@@ -1793,7 +1798,7 @@ export function createSimulation(
 	const ground = { architecture, obstacles, bounds: navigation.bounds, onFloor }
 
 	function spawnFoe(
-		{ preset, x, y = 0, z, shotDelay = T.zoneShotDelay, leap, drop, opening, holds, put },
+		{ preset, x, y = 0, z, shotDelay = T.zoneShotDelay, leap, drop, opening, holds, put, pace },
 		zoneIndex,
 	) {
 		const readyAt = sim.t + shotDelay
@@ -1801,6 +1806,7 @@ export function createSimulation(
 		if (walkers[preset]) {
 			actor = groups[preset].add({ x, z })
 			actor.readyAt = readyAt
+			if (pace) actor.pace = pace // m/s, for a Heron in more of a hurry than the causeway flock
 			if (encounter.gapes) actor.cameAt = sim.t
 		} else {
 			actor = makeShooter({ preset, x, y, z, fireAt: readyAt, opening, holds, put }, jars.length)
@@ -2471,10 +2477,18 @@ export function createSimulation(
 				shotStep(ball, dt)
 				continue
 			}
-			const hit =
+			let hit =
 				encounter.ballPassage && ball.owner === 'you'
 					? shotContact(ball, dt)
 					: stoneHit(rewind(ball, dt), ball, T.ballRadius, ball.owner === 'you')
+			// `crossfire`: a pot's ball strikes whoever of her own side walks into it, as yours would.
+			if (encounter.crossfire && ball.owner === 'jar' && !ball.bounced && !sim.over) {
+				hit = foeHit(rewind(ball, dt), ball, T.ballRadius, hit)
+				if (hit?.foe) {
+					landShot(ball, hit)
+					continue
+				}
+			}
 			if (hit) {
 				// Her lob comes down so steeply that it can land before your late press runs out. It still hit you.
 				if (borrowed?.realisedAt === null && ball.touchedAt !== undefined && !sim.over) {

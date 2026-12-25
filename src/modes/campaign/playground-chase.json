@@ -1,0 +1,100 @@
+{
+	"title": "The chase",
+	"seed": 5306,
+	"crossfire": true,
+	"spawn": {
+		"x": -6,
+		"z": 6.5
+	},
+	"jars": [
+		{
+			"preset": "big",
+			"x": -7.2,
+			"z": -6.3,
+			"fireAt": 0.3
+		},
+		{
+			"preset": "tall",
+			"x": -4.8,
+			"z": -6.3,
+			"fireAt": 1.5
+		}
+	],
+	"boxes": [
+		{
+			"id": "north",
+			"x": -6,
+			"z": -7.75,
+			"halfX": 6.5,
+			"halfZ": 0.25,
+			"height": 3.6
+		},
+		{
+			"id": "south",
+			"x": -6,
+			"z": 7.75,
+			"halfX": 6.5,
+			"halfZ": 0.25,
+			"height": 3.6
+		},
+		{
+			"id": "west",
+			"x": -12.75,
+			"z": 0,
+			"halfX": 0.25,
+			"halfZ": 8,
+			"height": 3.6
+		},
+		{
+			"id": "east",
+			"x": 0.75,
+			"z": 0,
+			"halfX": 0.25,
+			"halfZ": 8,
+			"height": 3.6
+		},
+		{
+			"id": "left",
+			"x": -9.6,
+			"z": 0.6,
+			"halfX": 0.5,
+			"halfZ": 1.1,
+			"height": 2.4
+		},
+		{
+			"id": "right",
+			"x": -2.4,
+			"z": 0.6,
+			"halfX": 0.5,
+			"halfZ": 1.1,
+			"height": 2.4
+		}
+	],
+	"zones": [
+		{
+			"x": -8.6,
+			"z": -3,
+			"r": 0.8,
+			"put": true,
+			"preset": "snapper",
+			"firstAt": 0,
+			"interval": 1.2,
+			"count": 3,
+			"waitForDefeat": true,
+			"shotDelay": 0.9
+		},
+		{
+			"x": -3.4,
+			"z": -3.2,
+			"r": 0.8,
+			"put": true,
+			"preset": "heron",
+			"pace": 3.4,
+			"firstAt": 0,
+			"interval": 1.2,
+			"count": 2,
+			"waitForDefeat": true,
+			"shotDelay": 0.9
+		}
+	]
+}

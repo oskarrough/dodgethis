@@ -397,3 +397,4 @@ Plugin in `src/modes/dodgeball/`; its snapshots are locked by `tests/characteriz
   - `sim-snapshot.js`: `snapshot`; `sim-kit.js`: `SLOTS`, `ticks`, `yawOf`, `dirOf`
 - Core engine: `src/core/` (`input.js`/`intents.js` controls, `proof.js` is `window.dt`, `body.js` bodies, `app.js` the clock and modes).
 - Builder tools: play a link with real input, start a new level, land on `main`. `scripts/play-link.js`, `scripts/play-browser.js`, `scripts/new-trial.js`, `scripts/land.js`; [Verify](verify.md)
+- Chase trial, `?mode=jars&trial=chase`. `src/modes/campaign/playground-chase.json`

@@ -1,4 +1,5 @@
 import borrowed from './playground-borrowed.json'
+import chaseTrial from './playground-chase.json'
 import floors from './playground-floors.json'
 import gaban from './playground-gaban.json'
 import king from './playground-king.json'
@@ -9,6 +10,7 @@ import wheel from './playground-wheel.json'
 export const trials = new Map([
 	['3', lock],
 	['borrowed', borrowed],
+	['chase', chaseTrial],
 	['floors', floors],
 	['gaban', gaban],
 	['king', king],

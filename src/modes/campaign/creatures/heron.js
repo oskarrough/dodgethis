@@ -115,7 +115,7 @@ function stalk(bird, birds, t, dt, player, blocked, supported) {
 	const lane =
 		bird.lane === null ? player.x : Math.max(-2.65, Math.min(2.65, bird.lane + player.x * 0.22))
 	const dx = player.x - bird.x + (lane - player.x) * ease((Math.abs(dz) - 2) / 3)
-	const step = 2.15 * dt
+	const step = (bird.pace ?? 2.15) * dt
 	const heading = Math.atan2(dx, dz)
 	const side = Math.sign(bird.lane) || 1
 	for (const angle of [heading, heading + side * 1.35, heading - side * 1.35]) {
