@@ -1374,7 +1374,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			dur: Math.max(
 				P.least,
 				trip / (start.heron ? P.stalk : P.pace) + P.settle,
-				walk / P.stride + 0.3,
+				// From far off you are drawn in faster, so the way never takes much over two seconds.
+				walk / Math.max(P.stride, walk / 1.9) + 0.3,
 				Math.abs(angle(toYaw - yaw)) / P.turn + 0.3,
 			),
 			trip,
@@ -1424,7 +1425,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 							a: { x: at.x - uz * off, z: at.z + ux * off },
 							via: { x: at.x + ux * along, z: at.z + uz * along },
 						},
-						dur: 0.25 + walk / P.stride + trip / (start.heron ? P.stalk : P.pace),
+						dur:
+							0.25 +
+							walk / Math.max(P.stride, walk / 1.5) +
+							trip / (start.heron ? P.stalk : P.pace),
 					})
 				}
 		for (const plan of plans) {
@@ -2111,7 +2115,18 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		)
 			challenging = null
 		if (eager && walking) eager.age += dt
-		if (eager && (nearby === eager.start || eager.age > 2 * EAGER)) eager = null
+		if (eager?.hit) {
+			// Hit from where no fight can open, it goes on asking, and the fight starts by itself
+			// as soon as you stand where it can: no second throw.
+			const s = eager.start
+			const p = sim.player
+			if (cleared.has(s.island.name) || Math.hypot(p.x - s.at.x, p.z - s.at.z) > 70) eager = null
+			else if (!challenging && active && !flying && !swoop.active && p.grounded && hears(s)) {
+				eager = null
+				challenge(s)
+				challenging.hit = true
+			}
+		} else if (eager && (nearby === eager.start || eager.age > 2 * EAGER)) eager = null
 		const passage = active && !flying && !swoop.active && ferry.invite(sim.player)
 		// An empty hand's right-click calls the ball, so only Enter is offered then.
 		const keys = sim.player.held === null ? 'enter' : 'all'
@@ -2190,9 +2205,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			// The hop lands as its belly rings.
 			const hopAge = called ? beckon.seen - BECKON_HOP + 0.42 : -1
 			let hop = hopAge > 0 && hopAge < 0.42 ? Math.sin((Math.PI * hopAge) / 0.42) : 0
-			if (waiting && eager.age < EAGER)
+			if (waiting && eager.hit)
 				// A Puffer is small and may be a whole bridge away, so he hops higher than she does.
-				hop = (eager.hit ? 2 : 0.6) * Math.abs(Math.sin((Math.PI * eager.age) / EAGER_HOP))
+				// Three hops and a breath, over and over, until you come.
+				hop =
+					(elapsed % 2.4 < 3 * EAGER_HOP ? 2 : 0) *
+					Math.abs(Math.sin((Math.PI * (elapsed % 2.4)) / EAGER_HOP))
+			else if (waiting && eager.age < EAGER)
+				hop = 0.6 * Math.abs(Math.sin((Math.PI * eager.age) / EAGER_HOP))
 			// Up to knock the ball off its line, down again to be under it.
 			if (answering && challenging.skimmed && challenging.age < SKIM.hop)
 				hop = 0.8 * Math.sin((Math.PI * challenging.age) / SKIM.hop)
@@ -3140,7 +3160,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		start.clearOpening(localFeet(start.island)) && !crowded(start) && !behindBack(start)
 	// Where a throw opens the fight. One with a post hears it from a few strides beyond the reach of a
 	// beckon, if there is a way for you to its flagstone and one for it to its post.
-	const HEARS = 8 // metres
+	// A clean hit is heard from as far as you can throw, wherever the way to its flagstone is clear.
+	const HEARS = 45 // metres
 	function hears(s) {
 		const { at, ground, post, start } = s
 		if (!post) return opensFrom(s)
