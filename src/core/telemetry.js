@@ -62,7 +62,12 @@ const screen = among(
 	'moba-replay',
 	'studio',
 	'playground',
-	...Array.from({ length: 11 }, (_, i) => `level-${i + 1}`),
+	...Array.from({ length: 13 }, (_, i) => `level-${i + 1}`),
+	'level-borrowed',
+	'level-floors',
+	'level-wheel',
+	'level-nido',
+	'level-king',
 )
 const knownPlace = (name) => screen(name) || island(name)
 

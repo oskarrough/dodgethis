@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { heltborgLevel } from './progress.js'
+import { heltborgLevel, standaloneLevels } from './progress.js'
 import levels from './levels.json'
 import { createSimulation } from './sim.js'
 import playground from './playground.json'
@@ -16,7 +16,7 @@ export function levelEncounter(level, architecture) {
 		const { seed, spawn, jars, boxes, zones, buildings } = architecture
 		return { title: String(level), seed, spawn, jars, boxes, zones, buildings }
 	}
-	const authored = levels[level - 1]
+	const authored = standaloneLevels.get(level) ?? levels[level - 1]
 	if (authored && architecture?.buildings) return { ...authored, buildings: architecture.buildings }
 	return authored ?? structuredClone(playground)
 }

@@ -63,6 +63,7 @@ export function createHud(
 		editKey = true, // false keeps the pencil and drops its key
 		editLabel = 'Edit map',
 		inWorld = false,
+		returnToLevels = false,
 		range,
 		onRange,
 		onToggleCamera,
@@ -116,7 +117,7 @@ export function createHud(
 		</details></div>`
 	document.body.append(el)
 	signal.addEventListener('abort', () => el.remove(), { once: true })
-	const backLabel = inWorld ? 'Return to World' : 'Home'
+	const backLabel = inWorld ? 'Return to World' : returnToLevels ? 'Back to Levels' : 'Home'
 	const nav = createCornerNav(el, { label: backLabel })
 	if (inWorld) {
 		nav.back.classList.add('jars-return')

@@ -7,7 +7,7 @@ import { createHerons, rift } from '../creatures/heron.js'
 import { findArrival, fitsArchitecture, footprint as presetRadius, walkers } from '../sim.js'
 import { plateHalf, triggers } from '../devices.js'
 import T from '../tune.js'
-import { heltborgLevel, levelName } from '../progress.js'
+import { campaignLevel, levelIds, levelName } from '../progress.js'
 import { clayColors } from '../courts/light.js'
 import { clayWorld, loadBearing } from '../courts/architecture.js'
 import './editor.css'
@@ -688,7 +688,6 @@ function planBounds(visible) {
 const drafts = new Map()
 // The Playground is level 0. Its draft lives under `playground`; the slot the old Freeplay
 // used (`0`) is read once when `playground` holds nothing, and never written or removed.
-const slotOf = (level, key) => (level ? (drafts.has(key) ? key : level) : 'playground')
 const storageOf = (slot) => `dodgethis.editor.${slot}`
 function savedDraft(slot, read) {
 	const keys = slot === 'playground' ? ['playground', '0'] : [slot]
@@ -717,8 +716,7 @@ function warnOnExit(event) {
 export function openEditor({
 	bounds,
 	level,
-	draftKey = level,
-	slot,
+	slot: draftSlot,
 	island = false,
 	encounter: layout,
 	obstacles,
@@ -736,7 +734,6 @@ export function openEditor({
 	const cut = (d) => (authored && worldFor ? worldFor(d).architecture : authored)
 	// A raised island is edited as a flat plan centred on itself: its fixed stone is `obstacles`,
 	// its deck is `bounds`, and only the pieces that work there are offered. Its draft is its own.
-	const draftSlot = slot ?? slotOf(level, draftKey)
 	const storageKey = storageOf(draftSlot)
 	if (!island && (mountNav || !level) && !drafts.has(draftSlot)) {
 		const saved = savedDraft(draftSlot, (text) =>
@@ -803,10 +800,10 @@ export function openEditor({
 		removeNav = mountNav(row)
 	} else header.prepend(nav.el)
 	const picker = find('.je-level')
-	for (let n = 1; n <= heltborgLevel; n++) picker.add(new Option(levelName(n), n))
+	for (const n of levelIds) picker.add(new Option(levelName(n), n))
 	picker.add(new Option(levelName(0), 0))
 	picker.value = level
-	picker.onchange = () => onSwitch(Number(picker.value))
+	picker.onchange = () => onSwitch(campaignLevel(picker.value))
 	if (island) {
 		picker.hidden = true
 		find('footer').hidden = true

@@ -1,30 +1,48 @@
 import { count, distribution, place, telemetryOn } from '../../core/telemetry.js'
 import levels from './levels.json'
+import { trials } from './playground-trials.js'
 import { savedGames } from './saved-games.js'
 
 export const heltborgLevel = levels.length + 1
 
+// These fights end with a rematch, not a portal. Old trial links draw on the same
+// encounters, but keep their own drafts.
+export const standaloneLevels = new Map([
+	[12, trials.get('chase')],
+	[13, trials.get('chase-2')],
+	...['borrowed', 'floors', 'wheel', 'nido', 'king'].map((id) => [id, trials.get(id)]),
+])
+export const levelIds = [
+	...Array.from({ length: heltborgLevel }, (_, i) => i + 1),
+	...standaloneLevels.keys(),
+]
+
 export function levelName(level) {
 	if (!level) return 'Playground'
-	const title = level === heltborgLevel ? 'Heltborg' : levels[level - 1].title
+	const title =
+		level === heltborgLevel ? 'Heltborg' : (standaloneLevels.get(level) ?? levels[level - 1]).title
+	if (typeof level === 'string') return title
 	return title && title !== String(level) ? `Level ${level} · ${title}` : `Level ${level}`
 }
 
-// Older links and bookmarks used a second number for the same tower.
-export function campaignLevel(level) {
-	if (level === 12) return heltborgLevel
-	return Number.isInteger(level) && level >= 1 && level <= heltborgLevel ? level : 0
+export function campaignLevel(value) {
+	const level = Number(value) || value
+	return levelIds.includes(level) ? level : 0
 }
 
 const bookmark = 'dodgethis.tempo.level'
 export let currentLevel = 1
 try {
-	currentLevel = campaignLevel(Number(localStorage.getItem(bookmark))) || 1
+	// The old tower bookmark was 12. Standalone fights never move the bookmark.
+	const saved = Number(localStorage.getItem(bookmark))
+	if (saved === 12) currentLevel = heltborgLevel
+	else if (Number.isInteger(saved) && saved > 0 && saved <= heltborgLevel) currentLevel = saved
 } catch {
 	// Private windows can still keep the bookmark until the tab closes.
 }
 
 export function rememberLevel(level) {
+	if (standaloneLevels.has(level)) return
 	currentLevel = level
 	try {
 		localStorage.setItem(bookmark, String(level))
