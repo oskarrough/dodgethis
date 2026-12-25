@@ -365,7 +365,7 @@ const blend = (a, b, k) => {
 // Stand there with the ball and he asks you for it: he bounces, wide-eyed, throws his hands out and scoops
 // them in towards his belly. With his arms folded only the top pair does, for the belly is still covered.
 // `age` is in real seconds, since the world all but stops while you stand still.
-const ASKS = { after: 3, every: 3.2, long: 2.4 }
+export const ASKS = { after: 3, every: 3.2, long: 2.4 }
 function askingFor(pose, age, bare) {
 	const beat = age % ASKS.every
 	const k = easeOver(beat, 0, 0.25) * (1 - easeOver(beat, ASKS.long - 0.3, 0.3))

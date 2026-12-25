@@ -1,5 +1,6 @@
 import T from '../tune.js'
 import { G, createCoat, politely } from './gaban.js'
+import { ASKS } from './gaban-figure.js'
 import { touch } from './jar-pipe.js'
 import { still, throwOf, yourBall } from './your-throw.js'
 
@@ -12,7 +13,7 @@ import { still, throwOf, yourBall } from './your-throw.js'
 //
 // The ball is yours in the simulation throughout, so a call brings it home out of his hands.
 //
-// Hook: `const gabans = restingGabans(starts, answers, say)`, then `gabans(dt, sim, challenged)` each frame once the
+// Hook: `const gabans = restingGabans(starts, answers, say, eager, clear)`, then `gabans(dt, sim, challenged)` each frame once the
 // walk has posed its creatures. A `dt` of 0 holds everything, and `challenged` is the start now being
 // accepted. `gabans.reset()` on a restart.
 //
@@ -20,12 +21,20 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // `gabans.sitAside(start, spot, onward)`, both in the World. Challenge him or throw him a ball and he gets
 // up. Leave him behind and he is back at his place.
 
+// Until Level 6 is won, its Gabán notices you as you come up to him: he starts, turns to you and hops with
+// all six hands out for your ball, over and over. Walk past him and he turns after you and asks again.
+// `eager(start)` says whether he is that keen, `clear(a, b)` whether he can see you, and
+// `gabans.minds(start)` whether he has you in his eye, for the walk to turn him by.
+
+// Metres: he sees you come, sees you even if you look elsewhere, and loses you. Then the cosine of how far off
+// your view he may be when he first starts, seconds between two askings, and how high he hops.
+const SPOTS = { from: 15, near: 6, lost: 22, view: 0.8, pause: 0.9, hop: 0.3 }
 const EARSHOT = 30 // metres: further off he only stands there
 const LEFT_BEHIND = 14 // metres from where he sits, before he goes back to his place
 const RISING = 0.35 // seconds to get up again
 const SEATED = 5 // seconds since he sat down, as far as the drawing cares
 
-function restingGaban(start, answers, say) {
+function restingGaban(start, answers, say, eager, clear) {
 	const { figure, at, scale, ground, bodies } = start
 	const coat = createCoat()
 	let t = 0
@@ -35,6 +44,28 @@ function restingGaban(start, answers, say) {
 	let lobbed = null // the ball on its way back to you
 
 	let aside = null // where he rests otherwise, and which way he points
+	let spotted = false // he has seen you, and wants your ball
+	let ahead = false // you have him before you
+
+	function spot(sim, challenged) {
+		const { player } = sim
+		const dx = at.x - player.x
+		const dz = at.z - player.z
+		const far = Math.hypot(dx, dz)
+		if (!eager(start) || far > SPOTS.lost) return (spotted = false)
+		const facing = -dx * Math.sin(player.yaw) - dz * Math.cos(player.yaw)
+		const before = ahead
+		ahead = facing > (ahead ? 0 : SPOTS.view * far)
+		if (challenged || held || player.held === null) return
+		const eye = { x: player.x, y: player.y + T.eye, z: player.z }
+		const sees = () => clear(eye, { x: at.x, y: ground + bodies[0].top, z: at.z })
+		if (!spotted) {
+			if (far > SPOTS.from || (!ahead && far > SPOTS.near) || !sees()) return
+			spotted = true
+			go('startle', sim)
+		} else if (before && !ahead && sees()) go('startle', sim)
+		else if (coat.mode === 'guard' && t - coat.since > SPOTS.pause && sees()) go('beg', sim)
+	}
 
 	function rise() {
 		if (!aside) return
@@ -117,6 +148,7 @@ function restingGaban(start, answers, say) {
 			if (!held && Math.hypot(player.x - at.x, player.z - at.z) > EARSHOT) return
 			t += dt
 			mind(dt, sim, challenged)
+			spot(sim, challenged)
 			if (aside) {
 				const dx = at.x - player.x
 				const dz = at.z - player.z
@@ -136,24 +168,30 @@ function restingGaban(start, answers, say) {
 					return
 				}
 			}
-			figure.draw({ t, coat })
+			const age = t - coat.since
+			if (!spotted || challenged || coat.mode !== 'beg') return figure.draw({ t, coat })
+			// He scoops every hand in towards his belly, and all of him leaves the floor.
+			figure.root.position.y += scale * SPOTS.hop * Math.abs(Math.sin((age * Math.PI) / 0.8))
+			figure.draw({ t, coat, kept: ASKS.after + age })
 		},
 		start,
+		minds: () => spotted,
 		sitAside,
 		rise,
 		reset() {
 			rise()
 			known = held = lobbed = null
+			spotted = ahead = false
 			Object.assign(coat, createCoat())
 			figure.draw({ t, coat })
 		},
 	}
 }
 
-export function restingGabans(starts, answers, say) {
+export function restingGabans(starts, answers, say, eager, clear) {
 	const all = starts
 		.filter(({ encounter }) => encounter.jars[0]?.preset === 'gaban')
-		.map((start) => restingGaban(start, answers, say))
+		.map((start) => restingGaban(start, answers, say, eager, clear))
 	const frame = (dt, sim, challenged) => {
 		if (dt > 0) for (const one of all) one.step(Math.min(dt, 1 / 20), sim, challenged)
 	}
@@ -163,6 +201,7 @@ export function restingGabans(starts, answers, say) {
 		him?.sitAside(...where)
 		return !!him
 	}
+	frame.minds = (start) => all.some((one) => one.start === start && one.minds())
 	frame.rise = () => all.forEach((one) => one.rise())
 	frame.reset = () => all.forEach((one) => one.reset())
 	return frame

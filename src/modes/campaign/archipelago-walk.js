@@ -2194,6 +2194,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				waiting ||
 				answering ||
 				s.heron?.busy ||
+				gabans.minds(s) ||
 				inReach(s)
 			const k = 1 - Math.exp(-dt * 5)
 			s.heed += ((heed ? 1 : 0) - s.heed) * k
@@ -3312,7 +3313,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (at && start.island.level !== 4 && !gabans.sitAside(start, world(at), there, sim.player))
 			showing.aside(start, world(at), there, sim.player)
 	}
-	const gabans = restingGabans(starts, hitResting, (fact, player) => sounds.play(fact, player))
+	const gabans = restingGabans(
+		starts,
+		hitResting,
+		(fact, player) => sounds.play(fact, player),
+		({ island }) => island.level === 6 && !cleared.has(island.name),
+		lineClear,
+	)
 	const rail = railWelcome(starts, cleared)
 	const friends = params.get('friends') ?? (aboard ? '5,6,10' : null)
 	if (preview && friends)
