@@ -3920,6 +3920,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 	function pauseWalk() {
 		stopWalk()
+		view.pauseSky()
 		ferry.quiet()
 		flyer.away(sim)
 		if (!locked() && !touch.using) canvas.requestPointerLock?.()?.catch?.(() => {})

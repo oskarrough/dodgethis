@@ -7,7 +7,7 @@ import { FORWARD_LAYER, glows } from '../../../core/stylepass.js'
 
 // Read this from anywhere: 0 by day, 1 by night, eased between. Always 0 outside the World. It
 // keeps the World's hour while a Challenge runs, though the Challenge itself is fought by day.
-export const night = { value: 0 }
+export const night = { value: 0, mark: 0 }
 
 // How dark the picture is, as a uniform: `night`, or 0 for a Challenge. Lamps and skies read this.
 export const dark = { value: 0 }
@@ -15,9 +15,9 @@ export const dark = { value: 0 }
 const LAP = Math.PI * 2
 const EASE = 1.6 // per second
 
-// Where the hours want the night to be, for a shadow this far round from the long mark.
-export function nightAt(turned) {
-	const mark = ((turned / LAP) * 12) % 12
+// The same light falls twice. Read the dial itself to tell dusk from dawn, even after a quick turn.
+const markAt = (turned) => ((turned / LAP) * 12) % 12
+function nightAt(mark) {
 	return THREE.MathUtils.clamp(Math.min(mark - 3, 12 - mark) / 3, 0, 1)
 }
 
@@ -50,11 +50,13 @@ function print(value) {
 }
 
 export function createNight(slowSun) {
-	night.value = nightAt(slowSun.turned)
+	night.mark = markAt(slowSun.turned)
+	night.value = nightAt(night.mark)
 	print(night.value)
 	return {
 		step(dt) {
-			const to = nightAt(slowSun.turned)
+			night.mark = markAt(slowSun.turned)
+			const to = nightAt(night.mark)
 			const left = to - night.value
 			night.value = Math.abs(left) < 0.001 ? to : to - left * Math.exp(-EASE * dt)
 			print(night.value)
@@ -63,6 +65,7 @@ export function createNight(slowSun) {
 		challenge: () => print(0),
 		dispose() {
 			night.value = 0
+			night.mark = 0
 			print(0)
 		},
 	}

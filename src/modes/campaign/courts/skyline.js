@@ -181,8 +181,7 @@ function city(gateOnly) {
 	return { city: geometry, lights }
 }
 
-// `crayon` draws on into the cloud sea's haze (crayon-sky.js, a trial).
-export function addSkyline(root, { gateOnly = false, crayon } = {}) {
+export function addSkyline(root, { gateOnly = false } = {}) {
 	const mist = { value: new THREE.Color('#becdd8') }
 	const { city: towers, lights } = city(gateOnly)
 	const stone = new THREE.Mesh(
@@ -212,8 +211,7 @@ export function addSkyline(root, { gateOnly = false, crayon } = {}) {
 	// The sea's middle keeps straight below the eye, where a level gaze divides its depth by
 	// nothing. A software renderer then draws every triangle that meets there over the whole
 	// view, so the rings keep those triangles short and out of sight beneath the feet.
-	const sea = new THREE.Mesh(
-		new THREE.RingGeometry(0, 170, 64, 17).rotateX(-Math.PI / 2),
+	const seaMaterial = (crayon) =>
 		new THREE.ShaderMaterial({
 			uniforms: {
 				mist,
@@ -256,8 +254,9 @@ export function addSkyline(root, { gateOnly = false, crayon } = {}) {
 							: ''
 					}
 				}`,
-		}),
-	)
+		})
+	const plain = seaMaterial()
+	const sea = new THREE.Mesh(new THREE.RingGeometry(0, 170, 64, 17).rotateX(-Math.PI / 2), plain)
 	const windows = new THREE.Mesh(
 		lights,
 		new THREE.ShaderMaterial({
@@ -290,6 +289,11 @@ export function addSkyline(root, { gateOnly = false, crayon } = {}) {
 			mesh.geometry.dispose()
 			mesh.material.dispose()
 		}
+	}
+	// Only dusk needs the extra strokes where sky meets cloud. Keep the ordinary shader for daylight.
+	clear.paint = (crayon) => {
+		if (sea.material !== plain) sea.material.dispose()
+		sea.material = crayon ? seaMaterial(crayon) : plain
 	}
 	clear.follow = (pos) => {
 		sea.position.x = pos.x

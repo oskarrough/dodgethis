@@ -5,16 +5,6 @@ import { REACH, SHEET, SUNSET, TILE } from './crayon-sky-sheet.js'
 import { dark, moonlight, night } from './night.js'
 import { nightHorizon } from './skyline.js'
 
-// A trial, only at `&sky=crayon`: as the day goes, the World's sky is drawn over in crayon, stroke by
-// stroke outward from the sunset, and the night takes it back from the far side. A worker draws it
-// while you walk (crayon-sky-worker.js); here it is hung on the dome and brought in with the hours.
-const drawn = () =>
-	new URLSearchParams(location.search).get('sky') === 'crayon' &&
-	typeof OffscreenCanvas !== 'undefined'
-
-const strokes = piece(TILE, THREE.RepeatWrapping)
-const arrive = { value: 0 }
-const leave = { value: 0 }
 const tint = { value: moonlight.tint }
 
 function piece(size, wrap = THREE.ClampToEdgeWrapping) {
@@ -70,23 +60,63 @@ const drift = /* glsl */ `
 		return vec4(haze * tone, laid * (1. - .8 * deep) * present(p, turn));
 	}`
 
-// For the cloud sea's own shader (skyline.js).
-export const crayonDrift = () =>
-	drawn()
-		? {
-				uniforms: { strokes: { value: strokes }, arrive, leave, sunset },
-				glsl: drift,
-			}
-		: null
-
 const facing = {
 	transparent: false, // with the sky, before anything that is see-through: stars, far cities
 	blending: THREE.CustomBlending, // SrcAlpha over what is there
 	depthWrite: false,
 }
 
-export function addCrayonSky(sky, sunDisc, own) {
-	if (!drawn()) return null
+// Let the first turn into dusk start the drawing. By full night even the sheet has gone away.
+export function addCrayonSky(sky, sunDisc, renderer, paintSea) {
+	if (
+		typeof OffscreenCanvas === 'undefined' ||
+		typeof Worker === 'undefined' ||
+		renderer.capabilities.maxTextureSize < SHEET
+	)
+		return null
+	let drawing
+	let failed = false
+	function dispose() {
+		drawing?.dispose()
+		drawing = null
+	}
+	function fallback({ message }) {
+		console.warn('The crayon sky was not drawn:', message)
+		failed = true
+		dispose()
+	}
+	return {
+		draw() {
+			if (night.mark <= 3 || night.mark >= 9 || night.value >= 0.96) {
+				if (drawing) dispose()
+				return
+			}
+			if (failed || !dark.value) return // A Challenge borrows daylight and pauses the drawing.
+			try {
+				if (!drawing) {
+					if (dark.value <= 0.05 || night.mark >= 6) return
+					const hand = new Worker(new URL('./crayon-sky-worker.js', import.meta.url), {
+						type: 'module',
+					})
+					hand.onerror = fallback
+					drawing = drawDusk(sky, sunDisc, hand, paintSea)
+				}
+				drawing.draw(renderer)
+			} catch (error) {
+				fallback(error)
+			}
+		},
+		hide: () => drawing?.hide(),
+		dispose,
+	}
+}
+
+function drawDusk(sky, sunDisc, hand, paintSea) {
+	const owned = []
+	const own = (thing) => (owned.push(thing), thing)
+	const strokes = own(piece(TILE, THREE.RepeatWrapping))
+	const arrive = { value: 0 }
+	const leave = { value: 0 }
 	const sheet = own(piece(SHEET))
 	const halo = own(piece(TILE))
 	const dome = new THREE.Mesh(
@@ -174,18 +204,30 @@ export function addCrayonSky(sky, sunDisc, own) {
 	sky.add(dome)
 	sunDisc.add(glow)
 
-	const onto = { sheet, sky: sheet, halo, strokes }
+	const onto = { sky: sheet, halo, strokes }
 	const pieces = []
 	const corner = new THREE.Vector2()
 	let whole = false
 	let since = 0 // when the last piece went up
-	let hour = night.value
-	let dawn = false
-	const hand = new Worker(new URL('./crayon-sky-worker.js', import.meta.url), { type: 'module' })
 	hand.onmessage = ({ data }) => pieces.push(data)
-	hand.onerror = ({ message }) => console.warn('The crayon sky was not drawn:', message)
+
+	function show(visible) {
+		if (dome.visible === visible) return
+		dome.visible = visible
+		paperDepth.value = visible ? 0.999999 : 2
+		paintSea(
+			visible
+				? { uniforms: { strokes: { value: strokes }, arrive, leave, sunset }, glsl: drift }
+				: null,
+		)
+	}
+	function hide() {
+		show(false)
+		glow.visible = false
+	}
 
 	return {
+		hide,
 		draw(renderer) {
 			const next = pieces.shift()
 			if (next?.done) {
@@ -203,13 +245,8 @@ export function addCrayonSky(sky, sunDisc, own) {
 			// Drawn late, it still comes in stroke by stroke.
 			const ready = whole ? smoothstep(performance.now() - since, 0, 2500) : 0
 			arrive.value = Math.min(ready, smoothstep(k, 0.05, 0.31))
-			// It belongs to the dusk. The sun only goes forward, so a night that fades is a morning; `night`
-			// keeps that hour through a Challenge.
-			if (night.value !== hour) dawn = night.value < hour
-			hour = night.value
-			leave.value = dawn ? Math.min(1, leave.value + 0.02) : smoothstep(k, 0.7, 0.96)
-			dome.visible = arrive.value > 0 && leave.value < 1
-			paperDepth.value = dome.visible ? 0.999999 : 2
+			leave.value = smoothstep(k, 0.7, 0.96)
+			show(arrive.value > 0 && leave.value < 1)
 			// The painted glow stays when the sun has gone under.
 			glow.material.uniforms.shine.value =
 				arrive.value * (1 - leave.value) * (1 - smoothstep(k, 0.4, 0.58))
@@ -217,7 +254,10 @@ export function addCrayonSky(sky, sunDisc, own) {
 		},
 		dispose() {
 			hand.terminate()
-			paperDepth.value = 2
+			hide()
+			dome.removeFromParent()
+			glow.removeFromParent()
+			for (const thing of owned) thing.dispose()
 		},
 	}
 }
