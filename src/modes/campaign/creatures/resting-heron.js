@@ -232,6 +232,25 @@ export function restingHeron(bird, floor, signal) {
 		get busy() {
 			return !!scene
 		},
+		// He is not solid, so a throw at him is aimed at whatever stands far behind him, and lobbed over his
+		// head to reach it. Bring one whose sight line (from `eye`, along `yaw` and `pitch`) crosses him down
+		// to where you looked.
+		meet(ball, eye, yaw, pitch, lineClear) {
+			const { x, z } = figure.root.position
+			const dx = x - eye.x
+			const dz = z - eye.z
+			const ahead = -dx * sin(yaw) - dz * cos(yaw)
+			const aside = dx * cos(yaw) - dz * sin(yaw)
+			const y = eye.y + ahead * Math.tan(pitch)
+			const height = y - floor()
+			if (ahead <= 0 || Math.abs(aside) > WIDTH || height < LOW || height > HIGH) return
+			if (!lineClear(eye, { x: eye.x - ahead * sin(yaw), y, z: eye.z - ahead * cos(yaw) })) return
+			const { vx, vz } = ball
+			const time = ((x - ball.x) * vx + (z - ball.z) * vz) / (vx * vx + vz * vz)
+			if (!(time > 0)) return
+			const to = floor() + Math.min(max(height, LOW + 0.1), HIGH - 0.1)
+			ball.vy = (to - ball.y) / time + 0.5 * ball.gravity * time
+		},
 		bow(depth) {
 			// Lower the long bill without tipping the bird off its feet.
 			const { head, tip } = rest

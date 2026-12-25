@@ -1761,6 +1761,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			// Thrown into a socket at arm's length, the ball is seated before it ever flies.
 			const ball = yourBall(sim.balls)
 			flung = ball ? throwOf(ball) : null
+			if (meeting && ball && !ball.toss && !ball.bounced) {
+				const { x, y, z } = sim.player
+				bird.heron.meet(ball, { x, y: y + T.eye + bob(), z }, yaw, pitch, lineClear)
+			}
 		}
 		mirrorEcho.afterSim(sim, 0, mirrorPortalOpen())
 		tellFacts()
