@@ -62,8 +62,9 @@ export const places = {
 export const pennantSpots = [
 	{ x: 49, y: 6.4, z: 67.62, wide: 3.7, turn: 0, posts: 3.2 },
 	{ x: 73.6, y: 4.5, z: 60.86, wide: 2.4, turn: 0 },
-	// From the landing before the half sun down to that doorway, broadside to anyone looking at the sun.
-	{ x: 75.05, y: 5.55, z: 64.84, wide: 7.85, turn: Math.PI / 2, tilt: -0.22, count: 17 },
+	// From the high arch's foot along the wall's top, clear of the half sun, then from the corner down to that doorway.
+	{ x: 78.75, y: 8.35, z: 67.1, wide: 11.8, turn: Math.PI / 2, tilt: -0.08, count: 25 },
+	{ x: 76.8, y: 6.15, z: 61.2, wide: 5.0, turn: 0, tilt: 0.67, count: 11 },
 	{ x: 71.26, y: 4.6, z: 45.75, wide: 2.46, turn: Math.PI / 2, posts: 1.4 },
 ]
 
@@ -394,9 +395,7 @@ function buildAltamesa(collision) {
 			width: 2.2,
 			kerb: 'oxide',
 		})
-		pennantPosts(w, pennantSpots[3])
-		w.block('biscuit', 75.05, 68.66, 0.24, 0.24, floor, 6.5, 0.05)
-		w.block('celadon', 75.05, 68.66, 0.36, 0.36, 6.46, 6.56, 0.03)
+		pennantPosts(w, pennantSpots.at(-1))
 		// Gnomon's dial on the open floor beside the second flight.
 		pin = buildGnomonHint(w, parts, places.gnomon)
 		for (const form of local.geometry.forms) form.segments = 1
