@@ -2628,6 +2628,16 @@ export function createSimulation(
 		sim.endedAt = sim.t
 		fact(result)
 	}
+	// For builders, under &debug only (index.js): everybody still standing or yet to arrive is beaten,
+	// and the round ends as any won round does.
+	sim.forceWin = () => {
+		if (sim.over) return false
+		for (const jar of jars) jar.alive = false
+		for (const [, actors] of foes) for (const foe of actors) foe.downAt ??= sim.t
+		for (const zone of zones) zone.remaining = 0
+		endRound('won')
+		return true
+	}
 
 	function playerContact(a, b, radius) {
 		return crossing(

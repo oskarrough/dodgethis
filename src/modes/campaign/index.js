@@ -1421,6 +1421,11 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					click: clickAction,
 					beckon: beckonPress,
 					restart: beginRound,
+					// `dt.game.jars.win()` under &debug: ends this fight as won, so what follows a win
+					// (tally, save, replay, return) can be checked without beating it.
+					...(new URLSearchParams(location.search).has('debug') && {
+						win: () => phase === 'play' && sim.forceWin(),
+					}),
 					skip: skipReplay,
 					pause,
 					fly: toggleFly,
