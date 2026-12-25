@@ -98,6 +98,8 @@ _What would I do differently if I could go back just one second? What did the le
 
 On most levels, a first death is welcome if the player is already eager to try something specific. The replay can show you what hit you. The warning must be visible or audible while you can still do something about it. A player who spots it on the first attempt deserves the win.
 
+Losing is part of the game, and nobody is expected to win a level the first time. Never soften a fight because newcomers lose it; ask instead whether they saw what hit them and came back with a plan. Then try the laziest plan there is: stand where you began and click at whoever is in front of you. If that wins, the level isn't finished.
+
 ## The winning replay
 
 _Where would I pause my own replay and say, “Hang on. I could have done both at once”?_
