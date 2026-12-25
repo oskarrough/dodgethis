@@ -46,7 +46,7 @@ export default {
 		// fallen (`afterJars`), in place of the rest of the level's cast.
 		// Level 4: one Snapper, and a wall at your back for him to bite; then two more, one at a time,
 		// from the far end of the same corridor, where they doze in view until their turn.
-		// Level 5: one Puffer, then two more, each after the last has burst.
+		// Level 5: one Puffer, then one more, and the beaten one floats belly up in view.
 		// Level 6: Gabán, then the Puffer, then the jar, each after the last is beaten (`after`) and all on
 		// the terms of a `firstFight`. Those still to come look on over the back wall.
 		// The first ball of each drops into your empty hand by itself.
@@ -146,29 +146,35 @@ export default {
 				],
 			},
 			5: {
-				// His first ball floats into your empty hand, and he stays swollen while you throw it back.
-				first: { fireAt: 1.2, opening: { flight: 1.5, gentle: true, soft: true }, holds: 3 },
+				// Two Puffers, each fought in the middle of the row, straight ahead of you. The first
+				// ball floats into your empty hand and is yours from then on: thrown, it comes home,
+				// and nobody throws another, so he only swells and waits for it. Stand still and
+				// that first ball comes all the same.
+				firstFight: { mercy: 1, patience: 0.8 },
+				ballHome: true,
+				pitch: 0.1, // the fight opens with your eye on him, over the lip, not on the lip
+				first: {
+					x: -10,
+					fireAt: 0.6,
+					opening: { flight: 1.4, gentle: true, soft: true },
+					holds: 3,
+				},
 				arrivals: [
 					{
 						x: -10,
-						z: -24.6,
-						r: 1.7,
+						z: -24.25,
+						r: 1.5,
+						put: true,
 						preset: 'small',
 						firstAt: 1.5,
 						interval: 1.5,
-						count: 2,
+						count: 1,
 						waitForDefeat: true,
 						afterJars: true,
-						bench: {
-							opens: 1,
-							seats: [
-								[-13, -24.25],
-								[-7, -24.25],
-							],
-						},
+						bench: { opens: 1, seats: [[-13, -24.25]] },
 						shotDelay: 1.6,
-						opening: { flight: 1.3, gentle: true, soft: true },
-						holds: 2,
+						opening: { flight: 1.4, gentle: true, soft: true },
+						holds: 3,
 					},
 				],
 			},

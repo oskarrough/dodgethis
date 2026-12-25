@@ -1505,6 +1505,16 @@ export function createSimulation(
 			return
 		}
 		// While you are learning she never throws at a full hand. Take your time and aim.
+		// A Puffer who is being taught swells all the same, to show where your ball goes.
+		if (firstFight && player.held !== null && jar.holds) {
+			if (jar.released === undefined || sim.t - jar.released > jar.holds + 1.3) jar.released = sim.t
+			else if (
+				sim.t - jar.released > jar.holds - 0.2 &&
+				sim.t - jar.released < jar.holds + 0.15 &&
+				balls.some((b) => b.owner === 'you' && !b.bounced && !b.gone)
+			)
+				jar.released = sim.t - jar.holds + 0.25
+		}
 		if (firstFight && player.held !== null) {
 			jar.unseen = undefined
 			jar.cramped = false

@@ -1376,7 +1376,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			yaw,
 			pitch,
 			toYaw,
-			toPitch: spawn.pitch ?? 0.05,
+			// A first meeting may lift your eye a little, onto the one you are to throw at.
+			toPitch:
+				(!cleared.has(island.name) && T.post.lessons[island.level]?.pitch) || (spawn.pitch ?? 0.05),
 			arrived: false,
 		}
 		const base = q.dur
@@ -2723,7 +2725,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				}
 			}
 			// Its post is where the fight has it stand. On a posted level it rests where you will.
-			const home = new THREE.Vector3(first.x, first.y ?? 0, first.z).add(island.offset)
+			// A first meeting may fight him somewhere else along his row (`post.lessons`).
+			const taughtAt =
+				(!cleared.has(island.name) && T.post.lessons[island.level]?.first?.x) || first.x
+			const home = new THREE.Vector3(taughtAt, first.y ?? 0, first.z).add(island.offset)
 			home.y += figure.root.position.y
 			const mark = new THREE.Vector3(spawn.x, spawn.y ?? 0, spawn.z).add(island.offset)
 			mark.y += figure.root.position.y

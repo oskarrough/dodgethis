@@ -1042,6 +1042,18 @@ export function createLevelView(
 					jar.holder.position.set(x, y + rise, depth)
 					jar.shadow.scale.setScalar(pose.radius * (1 - 0.22 * (y - base + pose.center)))
 					const flight = alive ? 0 : Math.max(0, slice.t - brokeAt)
+					// In a first meeting behind a lip a beaten Puffer does not vanish. He comes back
+					// down belly up and drifts to the end of the row, so you can see he is done with.
+					const lip = peek({ x, z: depth }, slice.t)
+					if (!alive && seats.length && lip && flight >= 0.6) {
+						const k = THREE.MathUtils.smoothstep(flight, 0.6, 1.8)
+						jar.holder.position.set(x + 3.6 * k, y + lip + 1.75, depth)
+						jar.holder.rotation.set(Math.PI, jarYaw, 0.12 * Math.sin(1.4 * slice.t))
+						jar.shadow.visible = false
+						jar.figure.draw(slice.t, 0, pufferPose(0), true, 0, { daze: 1, cross: 1 })
+						return
+					}
+					jar.holder.rotation.x = jar.holder.rotation.z = 0
 					jar.figure.draw(slice.t, windup, pose, cracked, flight)
 					return
 				}
