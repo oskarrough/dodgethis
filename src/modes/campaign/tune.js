@@ -172,7 +172,7 @@ export default {
 						waitForDefeat: true,
 						afterJars: true,
 						bench: { opens: 1, seats: [[-13, -24.25]] },
-						shotDelay: 1.6,
+						shotDelay: 0.9,
 						opening: { flight: 1.4, gentle: true, soft: true },
 						holds: 3,
 					},

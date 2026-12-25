@@ -1054,6 +1054,23 @@ export function createLevelView(
 						return
 					}
 					jar.holder.rotation.x = jar.holder.rotation.z = 0
+					// One being taught behind a lip keeps his eyes over it between swells, on his
+					// beaten friend and then on you, and never sinks out of sight. A ball that comes
+					// at his face then makes him duck and shake his head: not like that.
+					if (alive && lip && jar.spec.holds && seats.length) {
+						if (
+							pose.puff < 0.5 &&
+							slice.balls.some(([, bx, , bz]) => Math.hypot(bx - x, bz - depth) < 1.1)
+						)
+							jar.no = 1
+						jar.no = (jar.no ?? 0) * 0.94
+						jar.holder.position.y = y + (1 - pose.puff) * (lip + 0.62) * (1 - 0.85 * jar.no)
+						jar.holder.rotation.y = jarYaw + 0.5 * jar.no * Math.sin(30 * jar.no)
+						const glance = Math.sin(1.1 * slice.t + x) > 0.55 ? -0.9 : 0
+						const face = pose.puff < 0.05 ? { big: 0.7, wide: 0.25, lookX: glance } : null
+						jar.figure.draw(slice.t, windup, pose, cracked, 0, face)
+						return
+					}
 					jar.figure.draw(slice.t, windup, pose, cracked, flight)
 					return
 				}

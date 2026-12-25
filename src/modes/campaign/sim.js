@@ -614,9 +614,18 @@ export function createSimulation(
 	const scolding = () =>
 		jars.some((j) => !j.alive && sim.t - j.coat?.noAt < GABAN.shake) &&
 		!balls.some((b) => b.owner === 'jar' && !b.bounced && !b.gone)
+	// Nor, once the ball is yours, while the Puffer you are to throw it at has yet to swell: he
+	// swells in real time, and it is only his swollen moment that waits for you.
+	const deflated = () =>
+		ballHome &&
+		player.held !== null &&
+		jars.some(
+			(j) => j.alive && j.holds && (j.released === undefined || sim.t - j.released > j.holds),
+		)
 	sim.hurried = () =>
 		!sim.over &&
 		(between() ||
+			deflated() ||
 			scolding() ||
 			sitting() ||
 			jars.some((j) => j.alive && j.aside && j.hop) ||
