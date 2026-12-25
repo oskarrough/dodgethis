@@ -141,45 +141,87 @@ export function nidoDoor(scene, signal, memory, hooks) {
 	const nest = side.position.clone()
 	const peer = face(side)
 	let sinceHit = Infinity
-	let guiding = false
-	// A string of sparks spills from the sign, over the low wall and into the arch.
+	// The arch hides the last turn. Carry the sparks out through the gap in the
+	// parapet and across the paving, so the turn is in view before you reach it.
 	const path = new THREE.CatmullRomCurve3([
 		new THREE.Vector3(11.15, 3.14, 81.93),
-		new THREE.Vector3(10.82, 2.45, 82.79),
-		new THREE.Vector3(11.33, 1.64, 83.8),
-		new THREE.Vector3(12.88, 1.14, 83.9),
-		new THREE.Vector3(13.35, 1.02, 82.8),
-		new THREE.Vector3(13.35, 1.19, 81.47),
+		new THREE.Vector3(10.47, 2.18, 83.1),
+		new THREE.Vector3(11.45, 1.14, 84.5),
+		new THREE.Vector3(13.45, 1.14, 84.5),
+		new THREE.Vector3(13.55, 1.14, 83.04),
+		new THREE.Vector3(13.35, 1.8, 81.47),
 	])
-	// Shake the star out of its crescent. At night it leads you round the corner,
-	// flying high enough to see over the parapet all the way from the Aqueduct.
+	const gap = new THREE.Vector3(11.45, 2.22, 84.5)
+	const turn = new THREE.Vector3(14.42, 2.19, 83.4)
+	const cradle = new THREE.Vector3(moon.x, moon.y + 1.88, moon.z + 0.12)
+	let flight
+	function home() {
+		flight = null
+		sinceHit = Infinity
+		side.visible = true
+		side.position.copy(nest)
+		side.rotation.set(0, -Math.PI / 2, 0)
+		side.scale.setScalar(size)
+	}
+
+	// The clock stops at each bend. Wait in the gap until your feet have
+	// cleared the parapet and at the turn until you look towards the arch.
+	const atGap = 0.85
+	const atTurn = 1.45
+	const arrived = 2.4
+	function nextStop(player, distance) {
+		const looking = (at) => {
+			const x = player.x - at.x
+			const z = player.z - at.z
+			return x * Math.sin(player.yaw) + z * Math.cos(player.yaw) > 0.69 * Math.hypot(x, z)
+		}
+		if (Math.abs(player.x - moon.x) < 2.2 && distance < 5 && looking(moon)) return arrived
+		const near = player.z > 83.12 && Math.hypot(player.x - gap.x, player.z - gap.z) < 3.25
+		return near && (looking(turn) || looking(gap)) ? atTurn : atGap
+	}
+
 	function guide(dt, player) {
 		sinceHit += dt
-		const t = sinceHit
-		const p = side.position.copy(nest)
-		if (t >= (guiding ? 3.95 : 2.15)) {
-			side.rotation.set(0, -Math.PI / 2, 0)
-			side.scale.setScalar(size)
-			sinceHit = Infinity
-			return
+		const p = side.position
+		if (!flight) {
+			if (sinceHit >= 2.15) return home()
+			const out = easeOver(sinceHit, 0, 0.32) * (1 - easeOver(sinceHit, 1.55, 0.6))
+			p.copy(nest)
+			p.x -= 1.14 * out
+			p.y += (0.66 + 0.36 * bump(sinceHit / 0.64)) * out
+			side.scale.setScalar(size + out)
+			side.rotation.z = 0.42 * Math.sin(7 * sinceHit) * out
+			peer(false, sinceHit * 0.8)
+		} else {
+			const distance = cradle.distanceTo(player)
+			flight.closest = Math.min(flight.closest, distance)
+			flight.away = distance > 5 ? flight.away + dt : 0
+			if (night.value <= 0.8 || distance > flight.closest + 5.5 || flight.away > 45) return home()
+			const limit = nextStop(player, distance)
+			// Once you've won, it still takes its little lap and flies home.
+			if (won) flight.t = (sinceHit / 3.95) * arrived
+			else if (flight.t < limit) flight.t = Math.min(limit, flight.t + dt)
+			const t = flight.t
+			if (t >= arrived) {
+				if (won) return home()
+				side.visible = false
+				return
+			}
+			const settle = easeOver(t, atTurn, arrived - atTurn)
+			p.lerpVectors(nest, gap, easeOver(t, 0.14, 0.71))
+			p.x -= 0.84 * bump(t / atGap)
+			const cross = easeOver(t, atGap, atTurn - atGap)
+			p.lerp(turn, cross).lerp(cradle, settle)
+			// Dip towards the door and back again until you turn your head.
+			p.z += 0.76 * bump(cross) - 0.59 * cross * (1 - settle) * bump((sinceHit % 1.65) / 1.15)
+			p.y +=
+				(0.37 * bump(sinceHit / 0.45) + 0.12 * Math.sin(5 * sinceHit) + 0.34 * bump(cross)) *
+				(1 - settle)
+			side.rotation.z = 0.32 * Math.sin(6 * sinceHit) * (1 - settle)
+			side.scale.setScalar(size + 0.8 * easeOver(t, 0, 0.22) - 0.31 * settle)
+			peer(true, sinceHit)
 		}
-		const pop = easeOver(t, 0, 0.32)
-		const out = pop * (1 - easeOver(t, 1.55, 0.6))
-		const flight = guiding ? easeOver(t, 0.65, 0.8) : 0
-		if (flight) {
-			const along = easeOver(t, 0.65, 3.3)
-			path.getPointAt(along, p)
-			p.y += 1.56 + 0.19 * Math.sin(4 * Math.PI * along) - easeOver(along, 0.7, 0.25)
-			p.lerp(nest, 1 - flight)
-		}
-		p.x -= 1.14 * out
-		p.y += (0.66 + 0.36 * bump(t / 0.64)) * out * (1 - flight)
 		side.rotation.y = Math.atan2(player.x - p.x, player.z - p.z)
-		side.rotation.z = 0.42 * Math.sin(7 * t) * (guiding ? 1 : out)
-		const grow = guiding ? pop : out
-		const shrink = guiding ? easeOver(t, 3.55, 0.4) : 0
-		side.scale.setScalar((size + grow) * (1 - shrink))
-		peer(guiding, t * 0.8)
 	}
 	const sparks = path
 		.getSpacedPoints(13)
@@ -201,8 +243,13 @@ export function nidoDoor(scene, signal, memory, hooks) {
 			if (f.kind !== 'wall') return
 			if (Math.hypot(f.x - moon.x, f.y - moon.y - 1.62, f.z - moon.z) < 1.55) age = 0
 			if (sign.position.distanceTo(f) < 0.81) {
+				if (!side.visible) home()
+				// Another knock makes it hop, not abandon its post.
 				sinceHit = 0
-				guiding = night.value > 0.8
+				if (night.value > 0.8) {
+					if (flight && !won) flight.away = 0
+					else flight = { t: 0, closest: Infinity, away: 0 }
+				}
 			}
 		},
 		draw(dt, player) {
@@ -233,6 +280,7 @@ export function nidoDoor(scene, signal, memory, hooks) {
 			turquoise.color.copy(sleeping).lerp(chalk, Math.max(hop, awake ? 1 : 0))
 			amber.color.copy(won ? gold.color : dark)
 			stairStar.visible = won
+			sleeper.visible = !flight || !side.visible || age < 1.55
 			sleeper.position.x = near * dx
 			sleeper.position.y = 0.26 - 0.8 * near + 1.6 * hop
 			sleeper.scale.setScalar(1 - 0.62 * near)
@@ -251,6 +299,7 @@ export function nidoDoor(scene, signal, memory, hooks) {
 			if (near(moon) && night.value > 0.8) return 'enter'
 		},
 		round(touch, leave) {
+			home()
 			let passed = false
 			return {
 				level: 0,
