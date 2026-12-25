@@ -149,7 +149,12 @@ export function restingGabans(starts, say) {
 	const frame = (dt, sim, challenged) => {
 		if (dt > 0) for (const one of all) one.step(Math.min(dt, 1 / 20), sim, !!challenged)
 	}
-	frame.sitAside = (start, ...where) => all.find((one) => one.start === start)?.sitAside(...where)
+	// Says whether it was one of them.
+	frame.sitAside = (start, ...where) => {
+		const him = all.find((one) => one.start === start)
+		him?.sitAside(...where)
+		return !!him
+	}
 	frame.rise = () => all.forEach((one) => one.rise())
 	frame.reset = () => all.forEach((one) => one.reset())
 	return frame

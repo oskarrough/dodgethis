@@ -68,8 +68,13 @@ function restingJar(start, id) {
 
 	const jar = {
 		start,
-		x: at.x,
-		z: at.z,
+		// Out of your way after a win, she is not in her ring.
+		get x() {
+			return at.x
+		},
+		get z() {
+			return at.z
+		},
 		ground,
 		lip: ground + figure.mouth * scale,
 		r: bodies[0].r,
@@ -384,5 +389,7 @@ export function jarPipe(starts, say = (kind, ...where) => noises[kind](...where)
 	}
 	frame.state = () => turn && { ...turn, from: turn.from.start.island.level }
 	frame.jars = jars
+	// Your ball has her attention.
+	frame.minds = (start) => jars.some((jar) => jar.start === start && !!jar.playing)
 	return frame
 }

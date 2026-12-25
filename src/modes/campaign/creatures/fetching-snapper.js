@@ -43,7 +43,7 @@ export function fetchingSnapper(starts, cleared, cue) {
 	const home = { ...ring }
 	const him = snapperFetch(4, home, floor)
 	const onward = starts.find((s) => s.island.level === ONWARD)?.island.name // not in Studio
-	const way = T.post.wayOn[LEVEL]
+	const way = T.post.wayOn.exits[LEVEL].find(({ to }) => to?.includes(ONWARD))
 	const spot = { x: way.at.x + island.offset.x, z: way.at.z + island.offset.z, yaw: rest }
 	const door = { x: way.look.x + island.offset.x, z: way.look.z + island.offset.z }
 	const { me } = him

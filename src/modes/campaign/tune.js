@@ -284,14 +284,133 @@ export default {
 		// Which of its cast rests on a level until its first win, counted from 0. On Level 3 the bell's screen
 		// hides the far Puffer from the west bridge, so the near one waits there.
 		rests: { 3: 1 },
-		// Win one of these for the first time and you come back at `from`, looking straight at the next
-		// challenger, with the beaten one sitting at `at` and pointing there. On the island's own plan, in metres.
+		// Win a level for the first time in the World and you come back at `from`, looking along the way out to
+		// the next fight not yet won, in this order: the nearest first, and Heltborg last. The beaten one is `at`
+		// its side and shows you the way (creatures/way-on.js). `look` is what you see, or else the next
+		// creature itself. On the island's own plan, in metres.
 		wayOn: {
-			// Walk at the Puffer from here and you cross the middle of the west bridge.
-			2: { from: { x: -7, z: 5.6 }, at: { x: -13, z: 8.1 } },
-			// The stairs up to Level 5 straight ahead. Its Puffers only come into view on the way up, so you
-			// look at the doorway instead. The Snapper sits beside it until Level 5 is won too.
-			4: { from: { x: -10, z: 2.6 }, at: { x: -6.6, z: -4.2 }, look: { x: -10, y: 2.4, z: -6 } },
+			order: [2, 3, 4, 5, 8, 7, 6, 9, 10, 11],
+			exits: {
+				// Walk at the Puffer from Level 2 and you cross the middle of the west bridge. The Snapper of
+				// Level 4 sits by the stairs until Level 5 is won, and otherwise keeps to his ring.
+				2: [
+					{ to: [3], from: { x: -7, z: 5.6 }, at: { x: -13, z: 8.1 } },
+					{
+						to: [4, 5],
+						from: { x: -7, z: 5.6 },
+						at: { x: -13, z: 8.1 },
+						look: { x: -17, y: 1.7, z: 4.5 },
+					},
+					{
+						to: [6, 9],
+						from: { x: -4, z: 6.5 },
+						at: { x: 0, z: 9.5 },
+						look: { x: 7, y: 1.9, z: 5 },
+					},
+					{ from: { x: -7, z: 5.5 }, at: { x: -5.3, z: 0.3 }, look: { x: -8, y: 1.7, z: -4.5 } },
+				],
+				3: [
+					{
+						to: [4, 5],
+						from: { x: -5, z: 1.8 },
+						at: { x: -9.9, z: -0.7 },
+						look: { x: -15, y: 1.8, z: 1.3 },
+					},
+					{ from: { x: -5.5, z: -2.3 }, at: { x: -1.4, z: 1.4 }, look: { x: 4, y: 1.8, z: 0.8 } },
+				],
+				4: [
+					{
+						to: [5],
+						from: { x: -10, z: 2.6 },
+						at: { x: -6.6, z: -4.2 },
+						look: { x: -10, y: 2.4, z: -6 },
+					},
+					{ to: [3, 2, 6, 9], from: { x: -10, z: 6.5 }, look: { x: -10.2, y: 2.6, z: 12 } },
+					{ from: { x: -3.5, z: 0.5 }, look: { x: 5.5, y: 1.8, z: -1 } },
+				],
+				5: [
+					{
+						to: [4, 3],
+						from: { x: -10.5, z: -17.7 },
+						at: { x: -13.4, z: -13.6 },
+						look: { x: -12.6, y: 1.2, z: -7 },
+					},
+					{
+						from: { x: -9.5, z: -21.7 },
+						at: { x: -5.7, z: -17.8 },
+						look: { x: -0.2, y: 1.6, z: -18 },
+					},
+				],
+				6: [
+					{
+						to: [9, 10],
+						from: { x: 23, z: -18.7 },
+						at: { x: 27.6, z: -16.8 },
+						look: { x: 36.5, y: 1.8, z: -19 },
+					},
+					{
+						from: { x: 26.5, z: -12.4 },
+						at: { x: 22.1, z: -14.6 },
+						look: { x: 15.5, y: 1, z: -12 },
+					},
+				],
+				7: [
+					{
+						to: [8, 10, 11],
+						from: { x: -12.5, z: 18 },
+						at: { x: -9, z: 14.4 },
+						look: { x: -10, y: 2.6, z: 10 },
+					},
+					{
+						to: [4, 5],
+						from: { x: -7.5, z: 17.5 },
+						at: { x: -12.6, z: 15.4 },
+						look: { x: -21.5, y: 2, z: 18 },
+					},
+					{ from: { x: -11.5, z: 18 }, at: { x: -6.5, z: 15.8 }, look: { x: -1.5, y: 1.8, z: 18 } },
+				],
+				8: [
+					{
+						to: [5, 4],
+						from: { x: -7, z: -16.25 },
+						at: { x: -11.5, z: -14.25 },
+						look: { x: -18, y: 1.5, z: -19.25 },
+					},
+					{
+						to: [11, 10, 9],
+						from: { x: -3.5, z: -18.5 },
+						at: { x: -0.5, z: -13.8 },
+						look: { x: 5, y: 1.7, z: -13 },
+					},
+					{
+						from: { x: -4.5, z: -19 },
+						at: { x: -7.6, z: -14.4 },
+						look: { x: -6.2, y: 1.3, z: -9.3 },
+					},
+				],
+				9: [
+					{
+						to: [6, 2, 3],
+						from: { x: 26.8, z: -10 },
+						at: { x: 24.2, z: -6.3 },
+						look: { x: 26.1, y: 1.7, z: -3.5 },
+					},
+					{
+						from: { x: 26.8, z: -7 },
+						at: { x: 26.7, z: -12.5 },
+						look: { x: 23.5, y: 1.8, z: -14 },
+					},
+				],
+				10: [
+					{
+						to: [9, 6],
+						from: { x: -7.5, z: 4 },
+						at: { x: -2.6, z: 6.6 },
+						look: { x: 2, y: 1.8, z: 4.6 },
+					},
+					{ from: { x: -6, z: 1 }, at: { x: -11.2, z: -0.7 }, look: { x: -16, y: 1.6, z: 2 } },
+				],
+			},
 		},
 		// Until Level 8 is first won in the World, the jar you challenge hands you over: she leads you to
 		// `at`, right in front of Gabán, and leaps aside from there to her own post. He fights alone, his

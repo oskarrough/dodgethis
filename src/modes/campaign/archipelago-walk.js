@@ -54,6 +54,7 @@ import { createBerths } from './creatures/berth.js'
 import { still, throwOf, yourBall } from './creatures/your-throw.js'
 import { restingHeron } from './creatures/resting-heron.js'
 import { restingPuffers } from './creatures/resting-puffer.js'
+import { onwardFrom, showTheWay } from './creatures/way-on.js'
 import { pufferSeesaw } from './creatures/puffer-seesaw.js'
 import { stickOwl } from './creatures/stick-owl.js'
 import { burrowSolids } from './courts/stick-burrows.js'
@@ -1024,6 +1025,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		flyer.reset()
 		pipe.reset()
 		gabans.reset()
+		showing.rise()
 		ferry.reset(spawn)
 		sim = makeSim()
 		settle(spawn)
@@ -2211,7 +2213,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			fetching(active && !flying ? dt : 0, sim, calling && calling.left, challenging?.start)
 		if (!closeEditor)
 			pipe(active && !flying ? dt : 0, sim, challenging?.start, ferry.homeward !== null)
-		if (!closeEditor) gabans(active && !flying ? dt : 0, sim, challenging?.start)
 		flyer(
 			active && !flying && !closeEditor ? dt : 0,
 			sim,
@@ -2305,9 +2306,19 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			active ? camera : null,
 			challenging?.start,
 		)
+		if (!closeEditor) gabans(active && !flying ? dt : 0, sim, challenging?.start)
 		// While he hops for you he has no breath to hold.
 		if (!closeEditor)
 			puffers(active && !flying ? dt : 0, sim, camera, (challenging ?? eager)?.start)
+		if (!closeEditor)
+			showing(
+				active && !flying ? dt : 0,
+				sim,
+				// Without a post it hops back to its ring, once you are out of its way.
+				challenging && awayFrom(challenging.start) && !(challenging.room?.k > 0.4)
+					? null
+					: challenging?.start,
+			)
 		washing.update(active ? dt : 0, sim.player, !walking || !!challenging || swoop.active)
 		chair(
 			active && !flying && !closeEditor ? dt : 0,
@@ -2552,6 +2563,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				},
 				play() {
 					confirmCard(false)
+				},
+				wayOn(level, next) {
+					const start = starts.find((s) => s.island.level === level)
+					showWay(
+						start,
+						onwardFrom(level, (l) => l !== next),
+					)
 				},
 				teleport(x, y, z, ny = yaw, np = pitch) {
 					placePlayer({ x, y, z, yaw: ny, pitch: np })
@@ -3106,6 +3124,37 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		clear: lineClear,
 	})
 	const pipe = jarPipe(starts)
+	const showing = showTheWay(
+		starts,
+		(start) =>
+			pipe.minds(start) ||
+			puffers.puffers.some((p) => p.start === start && p.breath.mode !== 'rest'),
+	)
+	const wonLevel = (level) => {
+		const s = starts.find((one) => one.island.level === level)
+		return !s || cleared.has(s.island.name)
+	}
+	// You come back far enough off to see the beaten one and the way on together. Come back to the game
+	// (`stay`) and it is still showing you.
+	function showWay(start, way, stay = false) {
+		const { from, at, look, next: onto } = way
+		const next = starts.find((s) => s.island.level === onto)
+		const world = ({ x, y = 0, z }) => new THREE.Vector3(x, y, z).add(start.island.offset)
+		const [here, there] = [world(from), look ? world(look) : next.at]
+		if (stay && Math.hypot(sim.player.x - here.x, sim.player.z - here.z) > 6) return
+		if (!stay)
+			settle({
+				...here,
+				yaw: Math.atan2(here.x - there.x, here.z - there.z),
+				// Over his head, so that the dot does not cover him.
+				pitch: Math.atan2(
+					(look ? there.y : next.ground + next.scale + 1.8) - here.y - T.eye,
+					Math.hypot(there.x - here.x, there.z - here.z),
+				),
+			})
+		if (at && start.island.level !== 4 && !gabans.sitAside(start, world(at), there, sim.player))
+			showing.aside(start, world(at), there, sim.player)
+	}
 	const gabans = restingGabans(starts, (fact, player) => sounds.play(fact, player))
 	const rail = railWelcome(starts, cleared)
 	const friends = params.get('friends') ?? (aboard ? '5,6,10' : null)
@@ -3215,6 +3264,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 	}
 	let round = null
+	// Closed the game just after a win: the beaten one is still showing you the way.
+	if (memory)
+		for (const s of starts) {
+			if (!cleared.has(s.island.name) || Math.abs(sim.player.y - s.ground) > 1) continue
+			const way = onwardFrom(s.island.level, wonLevel)
+			if (way) showWay(s, way, true)
+		}
 	let stopWalk = run.use(controlWalk)
 	// The flat decks without reinforcements or roaming foes (3 and 5) need no new paths.
 	// Keep the plan whole or play the ordinary fight, never a switch without its door.
@@ -3422,16 +3478,18 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					const { won, retreat } = result
 					if (!retreat) run.intents.cancel('local')
 					gabans.rise()
+					showing.rise()
 					if (won || retreat) {
 						returnedAt = performance.now()
 						const p = won ?? retreat
 						const spot = new THREE.Vector3().copy(p).add(island.offset)
 						if (won) {
-							const onward = !start.king && { 1: 2, 2: 3, 4: 5 }[island.level]
-							const next = onward && starts.find((s) => s.island.level === onward)
-							const wayOn = !start.king && !cleared.has(island.name) && T.post.wayOn[island.level]
+							const fresh = !start.king && !cleared.has(island.name)
+							const wayOn = fresh && onwardFrom(island.level, wonLevel)
+							const onward = island.level === 1 ? 2 : wayOn?.next
+							const next = fresh && starts.find((s) => s.island.level === onward)
 							// Busy pointing out the way on, the beaten one has no eyes for the next creature.
-							if (next && !cleared.has(island.name) && !cleared.has(next.island.name))
+							if (next && !cleared.has(next.island.name))
 								beckon = { yard: wayOn ? null : start, start: next, age: 0, seen: null }
 							const first = island.level === 1 && !start.king && !cleared.has(island.name)
 							if (!start.king) cleared.add(island.name)
@@ -3458,23 +3516,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 								const aside = asideOf(start, next)
 								homecoming.stepAside(start, aside, next.at)
 							}
-							if (wayOn) {
-								// You come back far enough off to see him and the way on together.
-								const { from, at, look } = wayOn
-								const onto = ({ x, y = 0, z }) => new THREE.Vector3(x, y, z).add(island.offset)
-								const [here, there] = [onto(from), look ? onto(look) : next.at]
-								const far = Math.hypot(there.x - here.x, there.z - here.z)
-								settle({
-									...here,
-									yaw: Math.atan2(here.x - there.x, here.z - there.z),
-									// Over his head, so that the dot does not cover him.
-									pitch: Math.atan2(
-										(look ? there.y : next.ground + next.scale + 1.8) - here.y - T.eye,
-										far,
-									),
-								})
-								gabans.sitAside(start, onto(at), there, sim.player)
-							}
+							if (wayOn) showWay(start, wayOn)
 						} else {
 							// Already standing on the walk. Keep the stride and dash, not the fight's ball.
 							Object.assign(sim.player, p, spot, { held: sim.player.held })

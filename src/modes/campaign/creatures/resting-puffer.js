@@ -231,11 +231,14 @@ function restingPuffer(start, seed, { stonework, floor }, lineClear, answers) {
 			const p = sim.player
 			if (hypot(p.x - at.x, p.z - at.z) > EARSHOT) return leave()
 			near = true
+			mine.x = at.x
+			mine.z = at.z
 			// The walk has just posed him in his place: a nod, a bow, a turn towards you.
 			const { x: nod, y: turned } = root.rotation
 			const lift = root.position.y - at.y
 			if (dt > 0) {
 				regard(sim)
+				if (start.aside) you.watching = () => false // he is showing you the way
 				if (challenged === start) breath.recall(you)
 				else breath.dismiss()
 				feel(min(dt, 1 / 30), sim)
