@@ -1,13 +1,10 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
-import { bridge, ledge } from './copycat-mind.js'
+import { bridge, C } from './copycat-mind.js'
 import { bump, easeOver } from './motion.js'
 
-// Chequers over the Copycat's wall and along the top of it, near either end: whichever is further off is the finish.
-const half = ledge.wide / 2 + 0.05
-const SIZE = 0.6 // of the rosette
-
+// Both ends are starts. The chequers run under your feet and hang from the kerbs overhead.
 export function raceBanners(walk, signal, won) {
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
@@ -22,19 +19,17 @@ export function raceBanners(walk, signal, won) {
 	const box = (width, height, depth, x, y, z) =>
 		new THREE.BoxGeometry(width, height, depth).translate(x, y, z)
 	for (const side of [-1, 1]) {
-		red.push(box(0.06, 1.75, 0.06, 0, 0.8, side * half))
-		red.push(new THREE.SphereGeometry(0.09, 8, 5).translate(0, 1.7, side * half))
+		red.push(box(0.08, 2.45, 0.08, 0, 1.55, side * 1.84))
+		red.push(new THREE.SphereGeometry(0.09, 8, 5).translate(0, 2.8, side * 1.84))
 	}
-	for (let i = 0; i < 6; i++) {
-		const z = ((i - 2.5) * half) / 3
-		const y = 1.23 + 0.05 * (z / half) ** 2
-		red.push(box(0.04, 0.05, half / 3, 0, y + 0.36, z))
+	for (let i = 0; i < 12; i++) {
+		const z = (i - 5.5) * 0.3
+		const y = 2.19 + 0.12 * (z / 1.65) ** 2
+		red.push(box(0.04, 0.06, 0.301, 0, y + 0.4, z))
 		for (let row = 0; row < 2; row++) {
 			const check = checks[(i + row) % 2]
-			check.push(box(0.025, 0.17, half / 3, 0, y + 0.085 + row * 0.17, z))
-			check.push(
-				box(0.14, 0.012, ledge.wide / 6, (row - 0.5) * 0.14, 0.008, ((i - 2.5) * ledge.wide) / 6),
-			)
+			check.push(box(0.025, 0.2, 0.3, 0, y + 0.1 + row * 0.2, z))
+			check.push(box(0.26, 0.012, 3.2 / 12, (row - 0.5) * 0.26, 0.008, ((i - 5.5) * 3.2) / 12))
 		}
 	}
 	banner.add(mesh(red, 'gabanBand'), mesh(checks[0], 'cream'), mesh(checks[1], 'ink'))
@@ -59,18 +54,13 @@ export function raceBanners(walk, signal, won) {
 		mesh([badge.translate(0, 0, -0.06).rotateY(Math.PI / 2)], 'cream'),
 	)
 	prize.visible = won
-	prize.position.y = 1.4
+	prize.position.y = 2.39
 	const other = banner.clone()
-	prize.scale.setScalar(SIZE)
 	const twin = prize.clone()
 	banner.add(prize)
 	other.add(twin)
-	for (const [b, u] of [
-		[banner, ledge.line],
-		[other, bridge.length - ledge.line],
-	]) {
-		b.position.set(bridge.x - u, ledge.y, ledge.z)
-	}
+	banner.position.set(bridge.x - C.line, bridge.y, bridge.z)
+	other.position.set(bridge.x - bridge.length + C.line, bridge.y, bridge.z)
 	walk.add(banner, other)
 	signal.addEventListener(
 		'abort',
@@ -92,13 +82,12 @@ export function raceBanners(walk, signal, won) {
 		}
 		if (age >= 1.35) return
 		age = Math.min(1.35, age + dt)
-		// From between its paddles, out over the road for you to see, then up on to the banner.
+		// Out over the landing to meet the winner, then up onto the banner.
 		const pin = dir > 0 ? twin : prize
 		const rise = easeOver(age, 0.65, 0.7)
-		pin.position.z = 1.1 * bump(age / 1.35)
-		pin.position.x = -dir * 0.5 * bump(age / 1.35)
-		pin.position.y = 0.6 + 0.8 * rise + 0.3 * bump(age / 0.5)
+		pin.position.x = -dir * (3.4 + age * 2) * (1 - rise)
+		pin.position.y = 0.25 + 1.12 * easeOver(age, 0, 0.25) + 0.3 * bump(age / 0.5) + 1.02 * rise
 		pin.rotation.x = (1 - rise) * 0.3 * Math.sin(age * 12)
-		pin.scale.setScalar(SIZE * (easeOver(age, 0, 0.18) + 0.5 * bump(age / 0.75)))
+		pin.scale.setScalar(easeOver(age, 0, 0.18) + 0.5 * bump(age / 0.75))
 	}
 }

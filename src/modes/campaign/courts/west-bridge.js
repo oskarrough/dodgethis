@@ -1,5 +1,3 @@
-import { ledge } from '../creatures/copycat-mind.js'
-
 // The west bridge is the first way out of the Aqueduct for a child who has just beaten Gabán, who points
 // down it at the Puffer. Its kerbs alone can be stepped over and a hop clears 1.8 m, so an open rail
 // stands on them and along the court's west edge. The bars run unbroken, so a shoulder slides along them,
@@ -73,24 +71,8 @@ export function buildRaceRails({ block }) {
 	}
 }
 
-// The Copycat's own way over, a knee-high wall along the north side of the road (creatures/copycat-mind.js),
-// with two gaps and a low arch. It leaves you 2.4 m, and the straight way through is clear.
-export function buildCopycatLedge({ block }) {
-	const { ends, gaps, arch, wide, opening, y, z } = ledge
-	const at = (u) => race.to - u
-	const edges = [ends[0], ...gaps.flat(), ends[1]]
-	for (let i = 0; i < edges.length; i += 2) {
-		const [a, b] = [edges[i], edges[i + 1]]
-		block('oxide', at((a + b) / 2), z, b - a - 0.06, wide - 0.06, deck - 0.05, y - 0.12, 0.02)
-		block('celadon', at((a + b) / 2), z, b - a, wide, y - 0.12, y, 0.03)
-	}
-	const middle = at((arch[0] + arch[1]) / 2)
-	const long = arch[1] - arch[0]
-	for (const s of [-1, 1])
-		block('porcelain', middle, z + s * (wide / 2 - 0.04), long, 0.08, y, y + opening, 0.02)
-	block('porcelain', middle, z, long, wide, y + opening, y + opening + 0.42, 0.05)
-	block('oxide', middle, z, long + 0.14, wide + 0.12, y + opening + 0.42, y + opening + 0.54, 0.04)
-}
+// The Copycat races you on the bridge deck itself, so nothing is built on top of the road.
+export function buildCopycatLedge() {}
 
 // Over the side all the same, and you stand where you left the course, facing the way you were heading.
 export function backOnRaceBridge(last, at) {
