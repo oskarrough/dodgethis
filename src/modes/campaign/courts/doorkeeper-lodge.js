@@ -21,6 +21,15 @@ const slab = { x: -57.3, y, z: 77.45 }
 const sill = y + 0.42 // the little ones' floor
 const nook = { half: 0.38, tall: 0.72 }
 const flight = { foot: [-1.8, 63], steps: 12 } // the stairs, as archipelago.js builds them
+// The middle of a step, counted from the top one, 0.
+function tread(step) {
+	const [low, last] = flight.foot
+	const deep = (middle - half - last) / flight.steps
+	return {
+		y: y - ((y - low) / flight.steps) * (step + 1),
+		z: middle - half - deep * (step + 0.5),
+	}
+}
 const beds = [75.15, middle, 77.85]
 
 export const lodgeSpots = {
@@ -28,9 +37,15 @@ export const lodgeSpots = {
 	// At the slab's far edge, so whoever stands on the rest of it has him and the door in one look.
 	keeper: { x: slab.x - 0.5, y, z: slab.z + 0.12 },
 	gate: { x: gate.x, y, z: middle, height: gate.height },
+	// Where he lands in front of whoever runs at the shut gate, how near him they may come, and the free
+	// strips along either rail by which he goes home.
+	meet: { x: -61.1, z: middle, line: -59.8, half: 1.1, lanes: [75, 78], turn: -60.2 },
 	little: beds.map((z) => ({ x: room.west - 0.42, y: sill, z })),
 	shutters: { half: nook.half + 0.1, top: sill + nook.tall + 0.1 },
 	stairs: { x: -53, z: 73 }, // the way on, down to the Snapper
+	below: { x: -53, z: 60 },
+	// The bells by their middles, and how far before one a ball is let go to ring it.
+	bell: { x: room.west - 0.12, y: sill + nook.tall + 0.58, before: 0.5 },
 	// How the little ones leave their room once all three are up: by the walls, round whoever stands in the
 	// middle, out of the door and along the rail to the head of the stairs, where they wait.
 	exit: {
@@ -47,7 +62,22 @@ export const lodgeSpots = {
 		bell: { x: room.west - 0.12, y: sill + nook.tall + 0.58 },
 		door: { x: gate.x, y: y + 1.65, z: middle },
 	},
-	queue: [-57.2, -55.5, -56.35].map((x) => ({ x, y, z: 74.95 })),
+	// They wait on the steps. The biggest stands in the road at the turn as long as you are on the porch, and
+	// runs down ahead of you when you come.
+	lane: [
+		{ x: -57, z: 75 },
+		{ x: -54, z: 75.1 },
+	],
+	queue: [
+		[-54.1, 1],
+		[-54, 5],
+		[-51.9, 3],
+	].map(([x, step]) => ({ x, ...tread(step) })),
+	turn: { x: -52.5, y, z: 76.2, from: -55.2 },
+	ramp: (z) =>
+		z > middle - half
+			? y
+			: y + ((z - middle + half) * (y - flight.foot[0])) / (middle - half - flight.foot[1]),
 	// On the post at the head of those stairs, over the rail, where the room's door frames it.
 	lamp: { x: -54.73, y: y + 2.98, z: middle - half + 0.14 },
 	// Little flags from that post to its fellow across the stairs' head.

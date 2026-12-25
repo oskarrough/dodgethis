@@ -6,18 +6,20 @@ import { clamp, easeOver } from './motion.js'
 // The last of the doorkeeper's three bells lets go a spark. You are most likely standing with your nose to
 // the wall it hangs on, so the spark comes down in front of your eyes, wherever you look, then sweeps out of
 // the side of your view, past your head and out to the door, leaving a string of lights behind it. There it waits for you, and when you come
-// it flies on to the lamp at the head of the stairs. If you still haven't looked its way after a while it
+// it flies on to the lamp at the head of the stairs, waits for you over the turn and goes down them before you. If you still haven't looked its way after a while it
 // fetches you again. Drawing only, and it never touches the view.
 
-const T = { fall: 0.45, show: 0.75, pass: 1.5, out: 1.6, patience: 4.5 } // seconds
+const T = { fall: 0.45, show: 0.75, pass: 1.5, out: 1.6, down: 2.6, patience: 4.5 } // seconds
 const TIMES = 3 // that it comes for you
 const AHEAD = 0.9 // metres before your eyes, or as far as the wall lets it
 const BEADS = 64
 const GAP = 0.14 // from one bead to the next, for each metre they are from your eyes
-const LAST = 5 // seconds a bead hangs there
+const LAST = 5 // seconds a bead hangs there, once you have come after it
+const BRIEF = 0.5 // and before your face, where a string of them would lead you to the wall
 
-// `wall` is the x of the face the bells hang on, `door` where the spark waits, `lamp` where it ends.
-export function lampSpark(scene, { wall, door, lamp, within }, owned) {
+// `wall` is the x of the face the bells hang on, `door` and `turn` where the spark waits, `lamp` what it
+// flies by between them, `foot` where it ends.
+export function lampSpark(scene, { wall, door, lamp, turn, foot, within }, owned) {
 	const own = (o) => (owned.push(o), o)
 	const ball = own(new THREE.SphereGeometry(1, 16, 12))
 	const core = new THREE.Mesh(ball, own(new THREE.MeshBasicMaterial({ color: '#ffd65a' })))
@@ -41,7 +43,7 @@ export function lampSpark(scene, { wall, door, lamp, within }, owned) {
 		mesh.visible = false
 		edged(mesh, 1.2)
 		string.add(mesh)
-		return { mesh, age: LAST }
+		return { mesh, age: LAST, last: LAST }
 	})
 	for (const m of [core, halo, ...beads.map((b) => b.mesh)]) m.layers.set(FORWARD_LAYER)
 	glows(halo, '#c97a10')
@@ -60,6 +62,8 @@ export function lampSpark(scene, { wall, door, lamp, within }, owned) {
 	const dropped = new THREE.Vector3()
 	const gate = new THREE.Vector3(door.x, door.y, door.z)
 	const end = new THREE.Vector3(lamp.x, lamp.y, lamp.z)
+	const bend = new THREE.Vector3(turn.x, turn.y, turn.z)
+	const low = new THREE.Vector3(foot.x, foot.y, foot.z)
 	let act = null
 	let t = 0
 	let come = 0
@@ -81,7 +85,7 @@ export function lampSpark(scene, { wall, door, lamp, within }, owned) {
 		right.set(1, 0, 0).applyQuaternion(camera.quaternion)
 		up.set(0, 1, 0).applyQuaternion(camera.quaternion)
 		const inside = within(player)
-		if (!inside && act !== 'out' && act !== 'gone') play('out')
+		if (!inside && ['fall', 'show', 'pass', 'wait'].includes(act)) play('out')
 		if (act === 'fall' || act === 'show') {
 			// Low in the view and on the far side from your hand, over dark stone rather than the lamps.
 			front.copy(look).addScaledVector(up, -0.24).addScaledVector(right, 0.12)
@@ -97,7 +101,7 @@ export function lampSpark(scene, { wall, door, lamp, within }, owned) {
 					play('pass')
 					// Past whichever side of your head has more of the room.
 					const s = eye.z > door.z ? -1 : 1
-					side.set(eye.x - 0.25, eye.y + 0.1, eye.z + s * 1.3)
+					side.set(eye.x - 0.25, eye.y + 0.1, eye.z + s * 0.8)
 					if (look.x > 0.3) side.lerpVectors(at, gate, 0.4)
 				}
 			}
@@ -119,24 +123,35 @@ export function lampSpark(scene, { wall, door, lamp, within }, owned) {
 		} else if (act === 'out') {
 			at.lerpVectors(from, end, easeOver(t, 0, T.out))
 			at.y += 0.5 * Math.sin(Math.PI * clamp(t / T.out))
-			if (t > T.out) play('gone')
+			if (t > T.out) play('over')
+		} else if (act === 'over') {
+			at.lerpVectors(from, bend, easeOver(t, 0, 0.8))
+			if (t > 0.8) play('turn')
+		} else if (act === 'turn') {
+			at.copy(bend)
+			at.y += 0.12 * Math.sin(t * 4)
+			if (Math.hypot(player.x - turn.x, player.z - turn.z) < 2.4) play('down')
+		} else if (act === 'down') {
+			at.lerpVectors(from, low, easeOver(t, 0, T.down))
+			if (t > T.down) play('gone')
 		}
 		spark.visible = act !== 'gone'
 		spark.position.copy(at)
 		spark.scale.setScalar(size(at, eye, 0.02, 0.17) * (1 + 0.1 * Math.sin(t * 13)))
 		if (
-			(act === 'pass' || act === 'out') &&
+			['pass', 'out', 'over', 'down'].includes(act) &&
 			at.distanceTo(dropped) > GAP * Math.max(0.35, at.distanceTo(eye))
 		) {
 			dropped.copy(at)
 			const bead = beads[next++ % BEADS]
 			bead.age = 0
+			bead.last = act === 'pass' && at.x < eye.x + 0.4 ? BRIEF : LAST
 			bead.mesh.position.copy(at)
 		}
 		let lit = spark.visible
 		for (const bead of beads) {
-			bead.age += dt
-			const left = 1 - bead.age / LAST
+			if (bead.last === BRIEF || act === 'down' || act === 'gone') bead.age += dt
+			const left = 1 - bead.age / bead.last
 			const { mesh } = bead
 			mesh.visible = left > 0 && mesh.position.distanceTo(eye) > 0.3
 			lit ||= left > 0

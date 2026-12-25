@@ -16,8 +16,10 @@ import { stairPennants } from './stair-pennants.js'
 //
 // He hops and waves at whoever comes along the bridge, and the door rattles as he lands. Stand beside him and the door goes down, and
 // he jumps for joy as long as you stay. Step off and it shuts at once: he leaps on the slab with all his might, it
-// gives a little and throws him back, and he looks to your ball. Walk up to the shut door and he stamps until it
-// rattles in front of your nose. A ball in the belly rocks him, and the door
+// gives a little and throws him back, and he looks to your ball. Run at the gate instead and it knocks you back a
+// step as it shuts, and he leaps over your head, lands before your nose, looks at your ball and opens his mouth
+// wide (`MEET`). Then he hops home round you and waits there. A throw he catches out there takes him straight
+// back to the slab. A ball in the belly rocks him, and the door
 // jumps with the blow, which gives him an idea. A ball at the shut door sets him hopping on the slab for
 // your attention, and the door gives a little each time he lands: it is him you want. (One try of his own gives him the same.) From then on he
 // looks at the ball in your hand, then up at his own open mouth, and stretches. Throw it in and he
@@ -25,12 +27,13 @@ import { stairPennants } from './stair-pennants.js'
 // the door for you ever after, beaming. He will never know.
 //
 // Behind the door a little one stirs while you are in the room: he bumps his head on the shelf, his lamp
-// flashes and sways, and the shutter drops for as long as it is lit. He looks at your ball and up at the lamp, and
-// then it goes out and shuts him in again. A ball at a shutter sets the one behind it off at once.
+// sways and chimes, and the shutter drops for a while. He looks at your ball and up at the lamp, and
+// then he is shut in again. Only a lamp you have lit is ever gold, and it stays so. A ball at a shutter sets the one behind it off at once,
+// and one thrown in at the open window he catches and knocks up against his own lamp (`KNOCKS`).
 //
 // With all three little ones awake there is nothing more to do in their room. They look past you at the
 // door, jump down and hop out by you on either side, and the biggest waits in the doorway until you come.
-// He calls you from out there, and they all wait at the head of the stairs and show you down.
+// He calls you from out there, and they wait for you on the stairs, the biggest in the road at the turn.
 // The last bell sends a spark past your head to the door (lamp-spark.js), since they leave behind your back.
 // A lamp in the bells' gold burns at the head of them from then on, and none of the three sleeps again.
 //
@@ -57,8 +60,12 @@ const DIP = 0.13 // how far down the door goes for him, of the whole way
 const LOOK = { hops: 3, each: 0.5 } // when a ball hits his door: how often he jumps, and for how long
 // You have stepped off: he gapes at the closing door, is in the air until `land`, and holds it until `slip`.
 const LEFT = { gape: 0.4, land: 0.95, slip: 1.75, end: 2.1, dip: 0.34 }
-const STAMP = 5 // seconds between his calls to whoever stands at the shut door
-const STIR = { first: 0.7, bonk: 0.4, up: 1.1, out: 2.3, every: 4 } // seconds of a sleeper's try at his lamp
+const STAMP = 4.5 // seconds between his visits to whoever stands at the shut door
+// Seconds of a visit: the leap, until he shows you his mouth, until he goes home; metres he leaps up, and
+// the seconds you take to stagger back.
+const MEET = { leap: 0.55, shows: 1, home: 4.2, high: 1.75, stagger: 0.35 }
+const KNOCKS = { catch: 0.14, up: 0.6, hit: 0.95 } // seconds from a sleeper's catch to his lamp
+const STIR = { first: 0.7, bonk: 0.4, up: 1.1, out: 3, long: 6, rest: 1.4 } // seconds of a sleeper's try at his lamp
 const STIRS = [1, 0, 2] // whose turn it is, the one straight ahead first
 const SNAP = 0.16 // to tip forward and catch a throw that would have hit him in the face
 const GULP = 0.42 // from the catch to the bottom
@@ -167,6 +174,17 @@ const moods = {
 		arms: 0.75,
 		lean: 0.4,
 		tall: 1,
+	},
+	// So near, only a deep bow shows you the inside of his mouth.
+	gaping: {
+		brow: 0.1,
+		bend: 0.5,
+		open: 2,
+		cheek: 0,
+		mouth: 0.4,
+		arms: 1.35,
+		lean: 0.52,
+		tall: 1.04,
 	},
 	startled: {
 		brow: 0.1,
@@ -352,7 +370,8 @@ export function doorkeeper(
 	signal,
 	{ solved: open = false, onSolved = () => {}, woken = false, onWoken = () => {} } = {},
 ) {
-	const { keeper: at, gate, slab } = spots
+	const { keeper: home, gate, slab, meet } = spots
+	const at = { ...home } // where he is now
 	const owned = []
 	const pot = buildPot(owned)
 	pot.root.name = 'doorkeeper'
@@ -365,14 +384,24 @@ export function doorkeeper(
 		one.root.rotation.y = Math.PI / 2
 		scene.add(one.root)
 		// `way` is his road out of the room and `gone` how far along it he is, in metres.
-		return { ...one, up: woken, age: 9, i, way: null, gone: 0, out: woken }
+		return { ...one, up: woken, age: 9, i, way: null, gone: 0, out: woken, down: Infinity }
 	})
 	const lamp = stairLamp(owned)
 	lamp.root.position.set(spots.lamp.x, spots.lamp.y, spots.lamp.z)
 	scene.add(lamp.root)
 	lamp.burn(woken)
 	const pennants = stairPennants(scene, spots.pennants, owned)
-	const spark = lampSpark(scene, { ...spots.spark, lamp: spots.lamp, within: spots.within }, owned)
+	const spark = lampSpark(
+		scene,
+		{
+			...spots.spark,
+			lamp: spots.lamp,
+			within: spots.within,
+			turn: { x: spots.stairs.x, y: at.y + 1.75, z: 75 },
+			foot: { x: spots.below.x, y: -0.6, z: 65 },
+		},
+		owned,
+	)
 
 	const solid = {
 		x: at.x,
@@ -402,6 +431,10 @@ export function doorkeeper(
 		met,
 		stamped,
 		stir,
+		knocks,
+		trip,
+		lift,
+		push,
 		dip
 	function reset() {
 		solved ||= open
@@ -416,8 +449,86 @@ export function doorkeeper(
 		spat = null
 		solid.ballsPass = false
 		yaw = outward
+		Object.assign(at, home)
+		knocks = null // the ball a sleeper has caught, for how long, and where
+		trip = null // his way from one place to another: points, metres a second or one leap
+		push = null // where you stood when the gate knocked you back
+		lift = 0
+		settle(null)
+	}
+	const isHome = () => at.x === home.x && at.z === home.z
+	// His stone, wherever he stands. Before the gate it is deeper, to keep your eyes far enough from him to
+	// see him whole. In the air he has none, nor where you stand yourself.
+	function settle(player) {
+		const out = !isHome()
+		const near = out ? meet.line - 0.45 : at.x + HALF
+		const far = out ? gate.x + 0.16 : at.x - HALF
+		solid.x = (near + far) / 2
+		solid.halfX = (near - far) / 2
+		solid.z = at.z
+		const clear =
+			!player ||
+			Math.abs(player.x - solid.x) >= solid.halfX + T.radius ||
+			Math.abs(player.z - solid.z) >= HALF + T.radius ||
+			player.y >= at.y + TALL
+		const there = !trip && clear && (!out || act === 'meet')
+		solid.bottom = there ? at.y : -90
+		solid.height = there ? at.y + TALL : -89
+	}
+	function leap(to) {
+		trip = { points: [{ x: at.x, z: at.z }, to], leap: true, age: 0 }
+	}
+	// Round whoever stands before the gate, on the side with more room.
+	function hopHome(player) {
+		const lane = meet.lanes[player.z > gate.z + 0.4 ? 0 : 1]
+		trip = {
+			points: [{ x: at.x, z: at.z }, { x: meet.turn, z: lane }, { x: home.x - 0.7, z: lane }, home],
+			age: 0,
+		}
+	}
+	function travel(dt) {
+		if (!trip) return
+		trip.age += dt
+		const { points } = trip
+		if (trip.leap) {
+			const k = clamp(trip.age / MEET.leap)
+			at.x = points[0].x + (points[1].x - points[0].x) * k
+			at.z = points[0].z + (points[1].z - points[0].z) * k
+			lift = MEET.high * 4 * k * (1 - k)
+			if (k < 1) return
+		} else {
+			const gone = trip.age * PACE * 1.25
+			let left = gone
+			let n = 0
+			const leg = (n) => Math.hypot(points[n + 1].x - points[n].x, points[n + 1].z - points[n].z)
+			while (n < points.length - 1 && left > leg(n)) left -= leg(n++)
+			if (n < points.length - 1) {
+				const k = left / leg(n)
+				at.x = points[n].x + (points[n + 1].x - points[n].x) * k
+				at.z = points[n].z + (points[n + 1].z - points[n].z) * k
+				lift = 0.26 * Math.abs(Math.sin((Math.PI * gone) / STRIDE))
+				return
+			}
+		}
+		const end = points[points.length - 1]
+		at.x = end.x
+		at.z = end.z
+		lift = 0
+		trip = null
+		sound(HOP, 0.6, 1.4, CALL)
+	}
+	// Once you have run at the gate.
+	function visit(player) {
+		asking = true
+		stamped = 0
+		push = { x: player.x, age: 0 }
+		play('meet')
+		// In front of you, and a little to the side your hand is not.
+		leap({ x: meet.x, z: clamp(player.z - 0.15, meet.z - 0.55, meet.z + 0.55) })
+		sound(STRAIN, 0.4, 1.3, CALL)
 	}
 	reset()
+	let you = null // the player, for facts that come without him
 	let clock = 0 // the sim's own, which the bells swing by
 	let family = 0 // seconds since all three were up, while they are
 
@@ -454,9 +565,57 @@ export function doorkeeper(
 		onSolved()
 	}
 
+	// The gate knocks you back from its foot, so that he has room to land and you to see him.
+	function stagger(player) {
+		if (act !== 'meet' || !push || solved) return
+		if (Math.abs(player.z - meet.z) > meet.half || player.x < gate.x || player.y > at.y + 1.2)
+			return
+		const line = push.x + (meet.line - push.x) * easeOver(push.age, 0, MEET.stagger)
+		if (player.x < line) player.x = Math.min(line, meet.line)
+	}
+
+	const ajar = (i) => stir?.i === i && stir.age > STIR.bonk && stir.age < stir.out + 0.1
+	// A ball in at a sleeper's open window: he holds it a moment, then knocks it up at his lamp from below.
+	function windows(sim) {
+		if (knocks) {
+			const b = sim.balls.find((o) => o.id === knocks.id && o.owner === 'you')
+			const spot = spots.little[knocks.i]
+			const { bell } = spots
+			const { age: since, from } = knocks
+			if (!b || little[knocks.i].up) return (knocks = null)
+			const lips = { x: spots.spark.wall + 0.16, y: spot.y + 0.45 }
+			const before = bell.x + bell.before
+			const caught = easeOver(since, 0, KNOCKS.catch)
+			const k = easeOver(since, KNOCKS.up, KNOCKS.hit - KNOCKS.up)
+			b.x = from.x + (lips.x - from.x) * caught + (before - lips.x) * Math.min(1, 2 * k)
+			b.y = from.y + (lips.y - from.y) * caught + (bell.y - lips.y) * k
+			b.z = from.z + (spot.z - from.z) * caught
+			Object.assign(b, { vx: 0, vy: 0, vz: 0, gravity: 0, rest: 0, bounced: true })
+			if (since < KNOCKS.hit) return
+			// The last hand's breadth it flies by itself, and rings the bell as any throw does.
+			Object.assign(b, { vx: -6, vy: 0.4, gravity: T.ballGravity })
+			b.rung?.clear()
+			knocks = null
+			return
+		}
+		const { shutters, spark: mark } = spots
+		for (const b of sim.balls) {
+			if (b.owner !== 'you' || b.bounced || b.x > mark.wall + 0.45 || b.x < mark.wall) continue
+			const i = spots.little.findIndex((s) => Math.abs(b.z - s.z) < shutters.half)
+			if (i < 0 || !ajar(i) || little[i].up) continue
+			if (b.y < spots.little[i].y - 0.1 || b.y > shutters.top) continue
+			knocks = { id: b.id, i, age: 0, from: { x: b.x, y: b.y, z: b.z } }
+			stir.age = STIR.up
+			sound(KNOCK, 0.6, 1.5, CALL)
+			return
+		}
+	}
+
 	// After each step of the sim. A ball at his lips goes in; once he has had the idea he leans out
 	// for any ball thrown his way.
 	function ball(sim) {
+		stagger(sim.player)
+		windows(sim)
 		if (swallowed) {
 			const b = sim.balls.find((o) => o.id === swallowed.id && o.owner === 'you')
 			if (!b) swallowed = null // called home out of his belly
@@ -507,16 +666,18 @@ export function doorkeeper(
 				const lips = far < 0.34 && up > TALL - 0.08 && up < TALL + 0.4
 				// Once he has begun to try he tips forward for any throw at his front, high or low, but
 				// not for one that has just bounced off him.
+				const out = act === 'meet' || !isHome()
 				const front = (b.x - at.x) * Math.sin(yaw) + (b.z - at.z) * Math.cos(yaw) > 0
 				const lean =
 					asking && front && b.id !== refused && far < 0.8 && up > 0.15 && up < TALL + 0.5
-				if (!lips && !lean) continue
+				const near = out && !b.bounced && far < 0.8 && up > -0.1 && up < TALL + lift + 0.5
+				if (!lips && !lean && !near) continue
 				swallowed = { id: b.id, age: 0, from: { x: b.x, y: b.y, z: b.z } }
 				sound(KNOCK, 0.6, 0.8)
 				solve()
 				break
 			}
-		solid.ballsPass = swallowed !== null || spat !== null
+		solid.ballsPass = swallowed !== null || spat !== null || !isHome()
 	}
 
 	function tell(fact) {
@@ -524,13 +685,15 @@ export function doorkeeper(
 		if (fact.x < spots.spark.wall + 0.3) {
 			const { shutters } = spots
 			const i = spots.little.findIndex((s) => Math.abs(fact.z - s.z) < shutters.half)
-			if (i >= 0 && fact.y < shutters.top && !little[i].up) stir = { i, age: 0 }
+			if (i >= 0 && fact.y < shutters.top && !little[i].up) stir = { i, age: 0, out: STIR.long }
 		}
 		const atDoor =
 			Math.abs(fact.x - gate.x) < 0.3 &&
 			Math.abs(fact.z - gate.z) < 0.95 &&
 			fact.y < gate.y + gate.height
 		if (fact.kind === 'wall' && atDoor && !solved && !swallowed && !helped) {
+			if (act === 'meet') return
+			if (you && you.x < home.x) return visit(you)
 			begged = 0
 			asking = true
 			play('rest')
@@ -548,7 +711,7 @@ export function doorkeeper(
 	// Whoever stands on his head is on the slab as well.
 	function weights(player) {
 		const list = []
-		const heavy = solved && (!swallowed || swallowed.age > GULP)
+		const heavy = solved && (!swallowed || (swallowed.age > GULP && isHome()))
 		const ridden = onSlab(player) && player.grounded && Math.abs(player.y - at.y - TALL) < 0.1
 		if (heavy || ridden) list.push({ ...slab, r: 0.1 })
 		return list
@@ -560,20 +723,25 @@ export function doorkeeper(
 		if (!stir) {
 			const i = STIRS.find((i) => !little[i].up)
 			if (i === undefined || !spots.within(player)) return
-			stir = { i, age: -STIR.first }
+			stir = { i, age: -STIR.first, out: STIR.out }
 		}
 		const { age: was } = stir
-		stir.age += dt
+		if (knocks) knocks.age += dt
+		else stir.age += dt
 		const passed = (when) => was < when && stir.age >= when
 		if (passed(0) || passed(STIR.bonk / 2)) sound(KNOCK, 0.5, 1.5, CALL)
 		if (passed(STIR.bonk)) sound(BELL, 0.5, 1.25, CALL)
-		if (passed(STIR.out)) sound(SLAM, 0.3, 1.5, CALL)
-		if (stir.age > STIR.every) stir = null
+		if (passed(stir.out)) sound(SLAM, 0.3, 1.5, CALL)
+		if (stir.age > stir.out + STIR.rest) stir = null
 	}
 
 	function step(dt, sim) {
 		const { player } = sim
+		you = player
 		t += dt
+		if (push) push.age += dt
+		travel(dt)
+		settle(player)
 		age += dt
 		const hopped = Math.floor(begged / LOOK.each)
 		begged += dt
@@ -603,7 +771,13 @@ export function doorkeeper(
 			sound(CHEER, 0.6, 1.2, CALL)
 			sound(HOP, 0.4, 1.4, CALL)
 		}
-		if (solved) return
+		const free = Math.hypot(player.x - home.x, player.z - home.z) > 0.75
+		if (solved) {
+			// Down with the ball, and straight back to the slab with it.
+			if (!isHome() && !trip && (!swallowed || swallowed.age > GULP) && (free || swallowed))
+				leap(home)
+			return
+		}
 		const beside = onSlab(player) && player.y < at.y + TALL + 0.2 && player.y > at.y - 0.1
 		if (beside !== helped) {
 			helped = beside
@@ -611,21 +785,24 @@ export function doorkeeper(
 				cheer = 0
 				sound(CHEER, 0.4, 1.35)
 			} else {
-				play('left')
 				asking = true
 				sound(SIGH, 0.3, 1.4)
+				// Whoever makes for the gate has him at his back.
+				if (player.x < slab.x && -Math.sin(player.yaw) < -0.3) visit(player)
+				else play('left')
 			}
 		}
+		if (act === 'meet') {
+			// Your weight on the slab, or you have gone: home he goes.
+			const over = helped || t > MEET.home || away > 7
+			if (isHome() && !trip) play('rest')
+			else if (over && !trip && free) hopHome(player)
+			return
+		}
 		if (helped) return
-		// At the shut door you have your back to him, so he makes it rattle.
 		const atDoor = player.x < gate.x + 1.7 && Math.abs(player.z - gate.z) < 1.6
 		stamped = atDoor ? stamped + dt : Math.min(stamped, STAMP - 0.4)
-		if (stamped > STAMP && act !== 'left') {
-			stamped = 0
-			begged = 0
-			asking = true
-			play('rest')
-		}
+		if (stamped > STAMP && act !== 'left') return visit(player)
 		if (act === 'left') {
 			const passed = (when) => t >= when && t - dt < when
 			if (passed(LEFT.gape)) sound(STRAIN, 0.4, 1.3)
@@ -683,7 +860,8 @@ export function doorkeeper(
 			{ x: down, z: from.z },
 			{ x: turn, z: walls[s] },
 			...door.map((x) => ({ x, z })),
-			spots.queue[i],
+			...spots.lane,
+			i === 1 ? spots.turn : spots.queue[i],
 		]
 	}
 	const HALT = 3 // the point of that road where the biggest waits for you
@@ -700,6 +878,7 @@ export function doorkeeper(
 		while (n < legs.length && left > legs[n]) left -= legs[n++]
 		if (n === legs.length) {
 			one.out = true
+			one.down = 0
 			one.age = 9
 			return
 		}
@@ -719,20 +898,48 @@ export function doorkeeper(
 			: n
 				? 0.24 * Math.abs(Math.sin((Math.PI * one.gone) / STRIDE))
 				: 0
-		one.root.position.set(x, floor + fall + hop, z)
+		one.root.position.set(x, (n ? spots.ramp(z) : floor) + fall + hop, z)
 		const want = waits ? Math.atan2(player.x - x, player.z - z) : Math.atan2(b.x - a.x, b.z - a.z)
 		one.root.rotation.y += wrap(want - one.root.rotation.y) * (1 - Math.exp(-dt * 12))
 		wear(one, moods.hailing, 1 - Math.exp(-dt * 11), { y: waits ? 0.8 : 0 })
 		const beat = Math.sin(age * 16)
 		for (const { side, hinge } of one.arms) hinge.rotation.z += side * 0.4 * beat
 	}
-	// At the head of the stairs: at you, then down the way on, and they hop at it.
-	function queue(one, k, player) {
-		const spot = spots.queue[one.i]
+	// On the stairs: at you, then down the way on, and they hop at it.
+	function queue(one, k0, dt, player) {
+		let spot = spots.queue[one.i]
+		if (one.i === 1) {
+			// Back to the turn while you are on the porch, else down the stairs ahead of you.
+			const { turn, lane } = spots
+			const road = [turn, { x: lane[1].x + 0.6, z: 74.6 }, spot]
+			const legs = [0, 1].map((n) =>
+				Math.hypot(road[n + 1].x - road[n].x, road[n + 1].z - road[n].z),
+			)
+			const whole = legs[0] + legs[1]
+			const goal = player.x < turn.from && player.y > 0 ? 0 : whole
+			one.down = Math.min(one.down, whole)
+			if (one.down !== goal) {
+				const dir = Math.sign(goal - one.down)
+				one.down =
+					dir > 0 ? Math.min(goal, one.down + 4.4 * dt) : Math.max(goal, one.down - 4.4 * dt)
+				const n = one.down > legs[0] ? 1 : 0
+				const k = (one.down - (n ? legs[0] : 0)) / legs[n]
+				const [a, b] = [road[n], road[n + 1]]
+				const z = a.z + (b.z - a.z) * k
+				const hop = 0.24 * Math.abs(Math.sin((Math.PI * one.down) / STRIDE))
+				one.root.position.set(a.x + (b.x - a.x) * k, spots.ramp(z) + hop, z)
+				const want = Math.atan2(dir * (b.x - a.x), dir * (b.z - a.z))
+				one.root.rotation.y += wrap(want - one.root.rotation.y) * k0
+				wear(one, moods.hailing, k0)
+				return
+			}
+			if (!goal) spot = turn
+		}
+		const k = k0
 		const beat = (age + 0.12 * one.i) % HAIL
 		const above = player.y > spot.y - 0.3
 		const shows = above && beat < 1.5
-		const aim = shows ? spots.stairs : player
+		const aim = shows ? (spot.y < at.y ? spots.below : spots.stairs) : player
 		const want = Math.atan2(aim.x - spot.x, aim.z - spot.z)
 		one.root.rotation.y += wrap(want - one.root.rotation.y) * k
 		wear(one, shows ? moods.hailing : moods.beaming, k, {
@@ -743,20 +950,35 @@ export function doorkeeper(
 		one.root.position.set(spot.x, spot.y + hop, spot.z)
 	}
 
-	// He bumps his head, his lamp flashes, and he looks from your ball to it for as long as he can see you.
+	// He bumps his head, his lamp sways, and he looks from your ball to it for as long as he can see you.
 	function tryLamp(one, k, player) {
 		const spot = spots.little[one.i]
 		const s = stir.age
-		const sees = s > STIR.bonk && s < STIR.out + 0.2
+		const sees = s > STIR.bonk && s < stir.out + 0.2
 		const points = s > STIR.up
 		const turn = clamp(wrap(Math.atan2(player.x - spot.x, player.z - spot.z) - outward), -0.8, 0.8)
 		one.root.rotation.y += (outward + turn - one.root.rotation.y) * k
-		const mood = !sees ? moods.crushed : points ? moods.offering : moods.startled
+		const mine = knocks?.i === one.i ? knocks.age : -1
+		const mood =
+			mine >= 0
+				? mine < KNOCKS.up
+					? moods.beaming
+					: moods.hailing
+				: !sees
+					? moods.crushed
+					: points
+						? moods.offering
+						: moods.startled
 		wear(one, { ...mood, lean: points && sees ? -0.15 : 0 }, k, {
 			y: sees && points ? 1 : 0,
 		})
 		const bonk = s > 0 ? 0.13 * bump(s / (STIR.bonk * 1.5)) : 0
-		const hops = sees && points ? 0.08 * Math.abs(Math.sin((s - STIR.up) * 8)) : 0
+		const hops =
+			mine >= 0
+				? 0.2 * bump((mine - KNOCKS.up + 0.1) / 0.35)
+				: sees && points
+					? 0.08 * Math.abs(Math.sin((s - STIR.up) * 8))
+					: 0
 		one.root.position.y = spot.y + bonk + hops
 	}
 
@@ -795,6 +1017,23 @@ export function doorkeeper(
 		} else if (solved) {
 			mood = moods.beaming
 			hop = cheer < 1.5 ? 0.17 * Math.abs(Math.sin((cheer / 0.5) * Math.PI)) : 0
+		} else if (act === 'meet') {
+			want = toYou
+			if (trip) {
+				mood = t < MEET.leap ? moods.startled : moods.hailing
+				if (!trip.leap) {
+					const next = trip.points.find((p) => p.x > at.x + 0.05) ?? home
+					want = Math.atan2(next.x - at.x, next.z - at.z)
+				}
+			} else {
+				// Your ball, then his own open mouth, up where you are looking.
+				const offer = t > MEET.shows
+				mood = offer ? moods.gaping : moods.asking
+				hop = offer
+					? 0.16 * Math.abs(Math.sin((t - MEET.shows) * 5))
+					: 0.25 * bump((t - MEET.leap) / 0.4)
+				y = offer ? 1 : 0.25
+			}
 		} else if (begged < LOOK.hops * LOOK.each + 0.2) {
 			mood = moods.hailing
 			want = toYou
@@ -871,7 +1110,7 @@ export function doorkeeper(
 		pot.root.rotation.set(0, yaw, rock)
 		pot.root.position.set(
 			at.x + shiver * Math.sin(age * 71),
-			at.y + (solved || helped ? 0.02 : 0.07) + hop,
+			at.y + (!isHome() ? 0 : solved || helped ? 0.02 : 0.07) + hop + lift,
 			at.z,
 		)
 		// Once the door is his he holds it: the arm on that side stays out towards it.
@@ -896,7 +1135,7 @@ export function doorkeeper(
 			}
 			one.age += dt
 			if (one.out) {
-				queue(one, k, player)
+				queue(one, k, dt, player)
 				continue
 			}
 			if (!one.way && up && family > AWAY[one.i]) {
@@ -959,23 +1198,28 @@ export function doorkeeper(
 		reset,
 		solved: () => solved,
 		woken: () => woken,
-		// Once they have all been up, a new sim starts with their bells lit and their shutters down.
+		// Whoever has been up stays up in a new sim, his bell lit and his shutter down.
 		wake(state, bed) {
-			if (woken)
-				spots.little.forEach((_, i) => (state.targets[spots.bells + i] = state.doors[bed + i] = 1))
+			little.forEach((one, i) => {
+				if (woken || one.up) state.targets[spots.bells + i] = state.doors[bed + i] = 1
+			})
 		},
 		// The door gives a little under him. Only the drawing: its stone stays shut.
 		shake(devices, door) {
 			if (!devices) return
 			if (dip > devices.doors[door]) devices.doors[door] = dip
+			// His shutter stays down while the real one follows.
+			little.forEach((one, i) => {
+				if (one.up && one.age < 0.5) devices.doors[door + 1 + i] = 1
+			})
 			// The same for a sleeper's try: his lamp is not lit, and his shutter stops a ball as before.
 			if (!stir || little[stir.i].up || stir.age < 0) return
 			const s = stir.age
 			const [bed, bell] = [door + 1 + stir.i, spots.bells + stir.i]
-			const opens = 0.9 * ease((s - STIR.bonk) / 0.15) * (1 - ease((s - STIR.out) / 0.2))
+			const opens = 0.9 * ease((s - STIR.bonk) / 0.15) * (1 - ease((s - stir.out) / 0.2))
 			const rattle = s < STIR.bonk ? 0.08 * Math.abs(Math.sin(s * 16)) : 0
 			devices.doors[bed] = Math.max(devices.doors[bed], opens, rattle)
-			if (s > STIR.bonk && s < STIR.out) devices.targets[bell] = 1
+			// Never gold: a glow that goes out again looks like a lamp you had lit and lost.
 			if (s > STIR.bonk) devices.calledAt[bell] = clock - (s - STIR.bonk)
 		},
 		state: () => ({
