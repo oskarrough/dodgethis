@@ -1644,6 +1644,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			vz: ball.vz * -0.15,
 			gravity: T.ballGravity,
 			bounced: true,
+			skipped: false,
 			turnedAt: sim.t,
 		})
 		if (!meant) return
@@ -1675,7 +1676,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// Until you have beaten it, a clean throw at any other resting creature is a Challenge too. From a
 	// doorway it brings you the last step in. From farther off it hops until you come over.
 	function hitResting(start, ball) {
-		if (cleared.has(start.island.name) || ball.bounced || ball.toss) return false
+		if (cleared.has(start.island.name) || ball.toss) return false
+		// Off a wall it is an accident, and so is one that only rolls up. Off the paving and still
+		// flying, it is a low throw.
+		if (ball.bounced) {
+			const turned = Math.atan2(ball.vx, ball.vz) - ball.skipTo
+			const straight = Math.abs(Math.atan2(Math.sin(turned), Math.cos(turned))) < 0.1
+			if (!ball.skipped || !straight || Math.hypot(ball.vx, ball.vz) < 4) return false
+		}
 		if (challenging) return challenging.start === start
 		// A foot in the air decides nothing yet: the beckon is time enough to land.
 		if (

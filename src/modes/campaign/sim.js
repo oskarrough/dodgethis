@@ -1165,6 +1165,7 @@ export function createSimulation(
 			vy: toss ? f.y * T.ballGravity : (target.y - hand.y) / time + lift,
 			vz: toss ? f.z * T.ballGravity : (target.z - hand.z) / time,
 			bounced: false,
+			skipped: false,
 			rest: 0,
 			rung: null,
 		})
@@ -1881,6 +1882,7 @@ export function createSimulation(
 		ball.vz = (z - ball.z) / T.rebound
 		ball.vy = (ground + T.ballRadius - ball.y) / T.rebound + 0.5 * T.ballGravity * T.rebound
 		ball.bounced = true
+		ball.skipped = false
 		endRound('lost')
 	}
 
@@ -2083,6 +2085,11 @@ export function createSimulation(
 			ball.vy -= 1.6 * into * normal.y
 			ball.vz -= 1.6 * into * normal.z
 		}
+		// `skipped`: since it left your hand it has touched nothing but paving. Only the World's
+		// first meetings read it: a low throw that skips once is still a throw at whoever it reaches.
+		ball.skipped = normal.y === 1 && (!ball.bounced || ball.skipped === true)
+		// Which way it was going as it left the paving: whatever knocks it afterwards changes that.
+		if (ball.skipped) ball.skipTo = Math.atan2(ball.vx, ball.vz)
 		ball.bounced = true
 	}
 
@@ -2114,6 +2121,7 @@ export function createSimulation(
 		ball.vz *= -0.25
 		ball.vy = 3
 		ball.bounced = true
+		ball.skipped = false
 		ball.turnedAt = sim.t
 		if (foe && foe === king) {
 			fact('pop', { ball: ball.id, precision: false, ...contact, ...blow, creature: 'king' })
@@ -2268,6 +2276,7 @@ export function createSimulation(
 					// still have a target, but the timeline only marks the first hit.
 					sim.firstHit ??= sim.t
 					ball.bounced = true
+					ball.skipped = false
 					ball.rest = T.linger
 				} else if (ball.soft && player.held === null) catchBall(ball)
 				else if (!firstFight || player.held !== null) reboundBall(ball)
