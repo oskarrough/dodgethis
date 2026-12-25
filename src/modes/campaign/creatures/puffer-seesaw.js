@@ -76,9 +76,13 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 	const belly = new THREE.Vector3()
 	const place = road[0].clone()
 	let trip = null
+	let peeking = false
+	let surprised = -1
 
 	function reset() {
 		trip = null
+		peeking = false
+		surprised = -1
 		turns = 0
 		since = 10
 		again = false
@@ -137,6 +141,46 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 		fish.root.rotation.set(0, yaw, 0.22 * sin(age * 5), 'YXZ')
 	}
 
+	// He peeks over the left of the stair, then keeps just ahead on the descent.
+	// As you turn north he ducks under the lintel and races you to his seat.
+	function peek(player) {
+		const down = easeOver(player.x, 65, 8)
+		// When you look his way on the shelf, he darts towards the door.
+		const turn =
+			easeOver(player.x, 71, 2) *
+			easeOver(72 - player.z, 0, 2) *
+			easeOver(cos(player.yaw), 0.3, 0.65)
+		const descent = easeOver(70 - player.z, 0, 5) * easeOver(player.x, 67, 4)
+		const north = descent + 0.58 * turn * (1 - descent)
+		const seat = easeOver(65 - player.z, 0, 4)
+		const bob = sin(age * 4)
+		const wave = bump((age % 2.4) / 1.35)
+		const puff = bump((age - surprised) / 0.65)
+		const x = 70.4 + 5.85 * down
+		// Stay above the treads until the walker can turn without dropping off the side.
+		const z = 69.35 - 1.7 * easeOver(player.x, 70.5, 2.7) - 0.35 * wave
+		place.set(
+			x + (73.6 - x) * north,
+			Math.min(player.y + 1.3, 8.5 - 2.65 * down - 2.72 * north) + 0.34 * bob,
+			z + (61.8 - z) * north,
+		)
+		place.lerp(road[0], seat)
+		yaw = atan2(player.x - place.x, player.z - place.z)
+		fish.draw(age, 0, small, false, 0, {
+			wide: 0.8,
+			smug: 1,
+			brace: Math.max(wave, puff),
+			open: Math.max(0.6 * wave, puff),
+			hole: 0.1,
+		})
+		fish.root.position.copy(place).sub(pivot)
+		const scale = 1 - 0.18 * down - 0.13 * seat + 0.34 * puff
+		fish.root.scale.setScalar(scale)
+		fish.root.rotation.set(0, yaw, 0.25 * sin(age * 3), 'YXZ')
+		radius = small.radius * scale
+		belly.copy(place)
+	}
+
 	function draw(dt, player) {
 		age += dt
 		since += dt
@@ -167,6 +211,8 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 			turns = 0
 		}
 		if (trip) return guide(dt, player)
+		peeking = !turns && player.x > 54 && player.z > 61 && player.z < 84 && unbeaten()
+		if (peeking) return peek(player)
 
 		// He can manage a little hop by himself. With help he turns a somersault,
 		// then two, taking in enough air to be quite round before coming down.
@@ -196,20 +242,23 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 
 	function ball(sim) {
 		const b = yourBall(sim.balls)
-		if (!b || b.bounced || Math.abs(b.z - pivot.z) > 1) return
+		if (!b || b.bounced || (!peeking && Math.abs(b.z - pivot.z) > 1)) return
 		const touches = (p, r) => hypot(b.x - p.x, b.y - p.y, b.z - p.z) < r + T.ballRadius
 		const struck = !trip && touches(belly, radius + 0.08)
 		if (!struck && !touches(bull, 0.4) && !touches(pivot, 0.27)) return
-		// An early catch can buy him another go before he has even landed.
-		if (trip || since < flight) again = true
+		// Out over the hollow he puffs up. On his seat an early catch can buy him
+		// another go before he has even landed.
+		if (peeking && struck) surprised = age
+		else if (trip || since < flight) again = true
 		else {
 			again = false
 			turns = since < 6 ? 2 : 1
 			since = 0
 		}
 		const { x, z, yaw } = sim.player
-		const dx = pivot.x - x
-		const dz = pivot.z - z
+		const hit = peeking && struck ? belly : pivot
+		const dx = hit.x - x
+		const dz = hit.z - z
 		const d = hypot(dx, dz)
 		speak(
 			{ kind: 'bump' },
