@@ -53,10 +53,9 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 	const own = (thing) => (owned.push(thing), thing)
 	const clearers = []
 	const time = { value: 0 }
-	const params = new URLSearchParams(location.search)
-	const biome = params.get('biome')
+	const biome = new URLSearchParams(location.search).get('biome')
 	// The Challenge borrows the same transfers as the walk, even as the walls close.
-	const baths = params.get('surface') === 'drawn' ? drawnBaths(own) : undefined
+	const baths = drawnBaths(own)
 	const surfaceFor = (island) => (island.level === 5 ? baths : undefined)
 
 	// Shared sky dome and sun disc, matching view.js's ceramic-world light.

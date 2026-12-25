@@ -17,7 +17,7 @@
 /play/nido /?mode=jars&level=nido&from=studio 302
 /play/king /?mode=jars&level=king&from=studio 302
 
-/play/baths /?mode=jars&world&guest&at=-48,1.8,32.4,-.78,-.04&surface=drawn 302
+/play/baths /?mode=jars&world&guest&at=-48,1.8,32.4,-.78,-.04 302
 /play/sky /?mode=jars&world&guest&at=-7.9,21.7,2.5,3.14,0.05&night=4&sky=crayon 302
 /play/kiln /?mode=jars&world&guest&at=-22.3,2.7,-18.03,1.5708,-0.33 302
 /play/workshop /?mode=jars&world&guest&at=-25.3,2.7,-20.6,-1.6,0.12&night 302

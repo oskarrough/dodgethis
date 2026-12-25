@@ -51,7 +51,7 @@ export function addressFor({ mode, screen, others, setup, room, level, editing }
 			if (editing || from.searchParams.get('from') === 'studio') keep(['from'])
 			keep(['lens', 'biome', 'sky', 'range', 'world'])
 			if (from.searchParams.has('world')) {
-				keep(['start', 'at', 'guest', 'surface'])
+				keep(['start', 'at', 'guest'])
 				if (['4', '6'].includes(from.searchParams.get('trial'))) keep(['trial'])
 			}
 		}

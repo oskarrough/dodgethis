@@ -1063,7 +1063,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			}
 		}
 		const url = new URL(location.pathname, location.origin)
-		for (const key of ['mode', 'world', 'trial', 'lens', 'biome', 'sky', 'surface'])
+		for (const key of ['mode', 'world', 'trial', 'lens', 'biome', 'sky'])
 			if (params.has(key)) url.searchParams.set(key, params.get(key))
 		url.searchParams.set(
 			'at',
