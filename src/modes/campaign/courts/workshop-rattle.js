@@ -38,7 +38,7 @@ function somebody() {
 	const { put, box, finish } = workbench()
 	put(new THREE.SphereGeometry(1, 16, 12), '#8f5f4c')
 	for (const side of [-1, 1]) {
-		put(new THREE.SphereGeometry(0.36, 12, 10), '#fff6e4', KIND.bulb, [side * 0.42, 0.2, 0.78])
+		put(new THREE.SphereGeometry(0.36, 12, 10), '#fff6e4', KIND.eye, [side * 0.42, 0.2, 0.78])
 		put(new THREE.SphereGeometry(0.13, 8, 6), '#241a2c', KIND.plain, [side * 0.36, 0.13, 1.09])
 		const lid = new THREE.SphereGeometry(0.41, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.46)
 		put(lid, '#74493c', KIND.plain, [side * 0.42, 0.23, 0.78], [0.12, 0, side * 0.3])

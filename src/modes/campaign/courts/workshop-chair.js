@@ -6,7 +6,7 @@ import { KIND } from './workshop-light.js'
 import { workbench } from './workshop-parts.js'
 import { chair, sill, toWorld } from './workshop.js'
 
-const red = '#c9473f'
+const red = '#b83230'
 const steel = '#a9a4ae'
 const rubber = '#4a4150'
 
@@ -16,7 +16,7 @@ function feet() {
 	for (let i = 0; i < 5; i++) {
 		const a = (i * Math.PI * 2) / 5
 		const [x, z] = [Math.cos(a), Math.sin(a)]
-		rod([x * 0.03, 0.12, z * 0.03], [x * 0.3, 0.075, z * 0.3], 0.021, red, KIND.worn, 6, 0.016)
+		rod([x * 0.03, 0.12, z * 0.03], [x * 0.3, 0.075, z * 0.3], 0.021, red, KIND.lacquer, 6, 0.016)
 		put(new THREE.SphereGeometry(0.032, 8, 6), rubber, KIND.plain, [x * 0.3, 0.034, z * 0.3])
 	}
 	turned(
@@ -29,7 +29,7 @@ function feet() {
 		red,
 		[0, 0, 0],
 		10,
-		KIND.worn,
+		KIND.lacquer,
 	)
 	return finish()
 }
@@ -50,7 +50,7 @@ function seat() {
 			.quadraticCurveTo(-w, -h, -w + r, -h)
 		return new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: false, curveSegments: 5 })
 	}
-	put(pad(0.22, 0.2, 0.09), red, KIND.worn, [0, 0.42, 0], [Math.PI / 2, 0, 0])
+	put(pad(0.22, 0.2, 0.09), red, KIND.lacquer, [0, 0.42, 0], [Math.PI / 2, 0, 0])
 	bent(
 		[
 			[0, 0.37, 0],
@@ -61,7 +61,7 @@ function seat() {
 		0.014,
 		steel,
 	)
-	put(pad(0.2, 0.11, 0.07), red, KIND.worn, [0, 0.72, 0.21], [-0.1, 0, 0])
+	put(pad(0.2, 0.11, 0.07), red, KIND.lacquer, [0, 0.72, 0.21], [-0.1, 0, 0])
 	return finish()
 }
 

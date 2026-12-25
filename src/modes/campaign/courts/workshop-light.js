@@ -34,9 +34,12 @@ export const KIND = {
 	grass: 9,
 	leaves: 10,
 	ember: 11,
-	bulb: 12,
+	eye: 12,
 	spyhole: 13,
 	coal: 14,
+	bulb: 15,
+	shade: 16,
+	lacquer: 17,
 }
 
 // The shades hang from a looped cable. The first is over the wheel.
@@ -81,6 +84,7 @@ export function roomLight(time) {
 		boxHalf: { value: shades.map(([, half]) => half) },
 	}
 	const cream = new THREE.Color(PALETTE.cream)
+	const lamplight = new THREE.Color('#faf9ee')
 	const coat = () =>
 		new THREE.ShaderMaterial({
 			uniforms: { ...shared, place: { value: new THREE.Matrix4() } },
@@ -96,9 +100,11 @@ export function roomLight(time) {
 				uniform mat4 place;
 				varying vec3 tint, p, n, wp;
 				varying float vKind;
+				varying vec2 brush;
 				void main() {
 					tint = color;
 					vKind = kind;
+					brush = vec2(position.x, position.y + position.z);
 					p = (place * vec4(position, 1.)).xyz;
 					n = mat3(place) * normal;
 					wp = (modelMatrix * vec4(position, 1.)).xyz;
@@ -110,6 +116,7 @@ export function roomLight(time) {
 				uniform vec3 sunOut, boxAt[BOXES], boxHalf[BOXES];
 				varying vec3 tint, p, n, wp;
 				varying float vKind;
+				varying vec2 brush;
 				float hash(vec2 q) { q = fract(q * vec2(123.34, 456.21)); q += dot(q, q + 45.32); return fract(q.x * q.y); }
 				float soft(vec2 q) {
 					vec2 i = floor(q), f = fract(q);
@@ -117,7 +124,7 @@ export function roomLight(time) {
 					return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y);
 				}
 				// The night's grade (night.js, stylepass.js) reprints all but the brightest lamps in moonlight.
-				// Lift what the lamps reach over that mark, so the room stays warm. Ink and iron stay dark.
+				// Lift what the lamps reach over that mark, so the paint keeps its colour. Ink and iron stay dark.
 				// It cannot print dimmer than that mark, so away from a lamp the colour deepens instead.
 				vec3 lamplit(vec3 c, float pool) {
 					float m = max(c.r, max(c.g, c.b));
@@ -214,6 +221,12 @@ export function roomLight(time) {
 					} else if (is(7.)) {
 						float chip = soft(q * 21.) * .65 + soft(q * 57.) * .35;
 						clay = mix(clay, vec3(.72, .55, .48), smoothstep(.71, .73, chip));
+					} else if (is(17.)) {
+						// The strokes turn with the chair, with a little light caught in the lacquer.
+						float stroke = soft(brush * vec2(7., 42.));
+						float sheen = 1. - smoothstep(.01, .09, abs(brush.x + .12 - .12 * brush.y));
+						clay *= .94 + .12 * stroke;
+						clay += vec3(.08, .022, .015) * sheen * (.5 + stroke);
 					}
 
 					if (out_) {
@@ -247,7 +260,7 @@ export function roomLight(time) {
 						vec3 day = clay * shade;
 						float sun = N.y > -.2 && dot(N, vec3(.27, .47, -1.)) > .05 ? sunIn(p + N * .012) : 0.;
 						day = mix(day, clay * vec3(1.55, 1.36, 1.02) + vec3(.07, .045, .01), .85 * sun);
-						// After dark: a warm pool under each shade, and the rest of the room by its bounce.
+						// After dark: a pool of cream light under each shade, and the rest of the room by its bounce.
 						float pool = .05;
 						vec3 bulbs[2];
 						bulbs[0] = ${vec(lamps[0])};
@@ -260,7 +273,9 @@ export function roomLight(time) {
 						}
 						pool = floor(min(pool, 1.) * 9. + .5 * grain + .3) / 9.;
 						vec3 fire = vec3(1.87, .34, -2.) - p;
-						vec3 night = lamplit(clay * vec3(1.08, .78, .5) * (.10 + 1.05 * pool), pool);
+						const vec3 light = ${vec(lamplight.toArray())};
+						vec3 night = lamplit((is(16.) ? vec3(1.) : clay) * light * (.10 + 1.05 * pool), pool);
+						if (is(15.)) night = light * lamp;
 						col = mix(day, night, dark);
 						if (is(12.)) col = mix(day, vec3(1.25, 1.05, .7) * lamp, dark);
 						// Embers glow in patches that breathe; a spyhole is fire from edge to edge.

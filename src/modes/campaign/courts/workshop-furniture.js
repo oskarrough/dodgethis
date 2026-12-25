@@ -152,8 +152,8 @@ export function furnish(still) {
 			[0.045, 0.24],
 			[0, 0.24],
 		]
-		still.turned(shade, tint, [x, y, z], 22)
-		still.turned([...shade].reverse(), '#f3e6cf', [x, y - 0.004, z], 22)
+		still.turned(shade, tint, [x, y, z], 22, KIND.shade)
+		still.turned([...shade].reverse(), '#f3e6cf', [x, y - 0.004, z], 22, KIND.shade)
 		put(new THREE.SphereGeometry(0.055, 10, 8), '#fff0cc', bulb, [x, y + 0.03, z])
 	}
 }
