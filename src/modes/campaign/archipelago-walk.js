@@ -2368,7 +2368,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				figure.root.position.x = room.x
 				figure.root.position.z = room.z
 				// A Snapper has feet for it.
-				if (room.going) s.gait?.(2 * Math.PI * room.k)
+				// A Snapper keeps his mouth shut going by, there and back. Gabán steps as he did.
+				if (room.going) s.gait?.(2 * Math.PI * room.k, !s.steps)
 				s.astray = true
 			} else if (s.astray) {
 				figure.root.position.x = at.x
