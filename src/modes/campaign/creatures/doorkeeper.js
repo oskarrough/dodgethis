@@ -7,19 +7,26 @@ import T from '../tune.js'
 import { jarFace } from './jar-face.js'
 import { lampSpark } from './lamp-spark.js'
 import { bump, clamp, ease, easeOver, wrap } from './motion.js'
+import { stairPennants } from './stair-pennants.js'
 
 // A small open-mouthed pot who keeps the door of the lodge past the west bridge
-// (courts/doorkeeper-lodge.js). He stands on the slab that opens it, chest out, and he is far too
-// light. He heaves, he comes down with all his weight, the door sinks a hand's width, trembles and
+// (courts/doorkeeper-lodge.js). He stands on the slab that opens it, frets at the shut door, and is far too
+// light. He tries as soon as you come near: he heaves, he comes down with all his weight, the door sinks a hand's width, trembles and
 // slams back up, and he is crushed. Then he hopes again.
 //
 // He hops and waves at whoever comes along the bridge, and the door rattles as he lands. Stand beside him and the door goes down, and
-// he is quite sure that was him; step off and it isn't. A ball in the belly rocks him, and the door
+// he jumps for joy as long as you stay. Step off and it shuts at once: he leaps on the slab with all his might, it
+// gives a little and throws him back, and he looks to your ball. Walk up to the shut door and he stamps until it
+// rattles in front of your nose. A ball in the belly rocks him, and the door
 // jumps with the blow, which gives him an idea. A ball at the shut door sets him hopping on the slab for
 // your attention, and the door gives a little each time he lands: it is him you want. (One try of his own gives him the same.) From then on he
 // looks at the ball in your hand, then up at his own open mouth, and stretches. Throw it in and he
 // swallows it, sits down hard, and the door goes down and stays. He gives the ball back, and holds
 // the door for you ever after, beaming. He will never know.
+//
+// Behind the door a little one stirs while you are in the room: he bumps his head on the shelf, his lamp
+// flashes and sways, and the shutter drops for as long as it is lit. He looks at your ball and up at the lamp, and
+// then it goes out and shuts him in again. A ball at a shutter sets the one behind it off at once.
 //
 // With all three little ones awake there is nothing more to do in their room. They look past you at the
 // door, jump down and hop out by you on either side, and the biggest waits in the doorway until you come.
@@ -48,6 +55,11 @@ const NEAR = 15 // metres: he only performs for company
 const TRY = { rest: 1.7, heave: 0.75, strain: 1.15, crushed: 2.9 } // seconds of each act
 const DIP = 0.13 // how far down the door goes for him, of the whole way
 const LOOK = { hops: 3, each: 0.5 } // when a ball hits his door: how often he jumps, and for how long
+// You have stepped off: he gapes at the closing door, is in the air until `land`, and holds it until `slip`.
+const LEFT = { gape: 0.4, land: 0.95, slip: 1.75, end: 2.1, dip: 0.34 }
+const STAMP = 5 // seconds between his calls to whoever stands at the shut door
+const STIR = { first: 0.7, bonk: 0.4, up: 1.1, out: 2.3, every: 4 } // seconds of a sleeper's try at his lamp
+const STIRS = [1, 0, 2] // whose turn it is, the one straight ahead first
 const SNAP = 0.16 // to tip forward and catch a throw that would have hit him in the face
 const GULP = 0.42 // from the catch to the bottom
 const KEEP = 1.7 // and how long he holds on to it before it comes back up
@@ -60,6 +72,7 @@ const SLAM = '/sfx/kept/loose.hit--impact-wood-medium-001.ogg'
 const SIGH = '/sfx/kept/creature.windup--loud-quick-hoarse-breath-sucked-in-throu-002.ogg'
 const KNOCK = '/sfx/kept/rosca.pop--ceramic-lid-003.ogg'
 const CORK = '/sfx/kept/creature.shot--punchy-hollow-bottle-cork-pop-with-a-sho-001.ogg'
+const BELL = '/sfx/kept/ball-hit--impact-bell-heavy-004.ogg'
 const CHEER = '/sfx/kept/rosca.delighted--owl-001.ogg'
 
 // Everything a mood does to him. `mouth` runs from a sulk (-1) to a beam (1).
@@ -74,6 +87,16 @@ const moods = {
 		arms: 0.1,
 		lean: -0.1,
 		tall: 1.03,
+	},
+	fretting: {
+		brow: 0.05,
+		bend: 0.6,
+		open: 1.5,
+		cheek: 0,
+		mouth: -0.45,
+		arms: -0.35,
+		lean: 0.08,
+		tall: 0.95,
 	},
 	strain: {
 		brow: -0.03,
@@ -145,7 +168,16 @@ const moods = {
 		lean: 0.4,
 		tall: 1,
 	},
-	startled: { brow: 0.1, bend: 0, open: 2, cheek: 0, mouth: -0.2, arms: 0.9, lean: 0, tall: 1.05 },
+	startled: {
+		brow: 0.1,
+		bend: 0,
+		open: 2,
+		cheek: 0,
+		mouth: -0.2,
+		arms: 0.9,
+		lean: 0,
+		tall: 1.05,
+	},
 	beaming: {
 		brow: 0.06,
 		bend: 0,
@@ -259,7 +291,14 @@ function buildPot(owned) {
 		}
 		position.needsUpdate = normal.needsUpdate = true
 	}
-	return { root, body, arms, look, smile, pose: { ...moods.proud, turn: 0, x: 0, y: 0 } }
+	return {
+		root,
+		body,
+		arms,
+		look,
+		smile,
+		pose: { ...moods.proud, turn: 0, x: 0, y: 0 },
+	}
 }
 
 // Ease every part of a figure towards a mood and set it.
@@ -332,9 +371,17 @@ export function doorkeeper(
 	lamp.root.position.set(spots.lamp.x, spots.lamp.y, spots.lamp.z)
 	scene.add(lamp.root)
 	lamp.burn(woken)
+	const pennants = stairPennants(scene, spots.pennants, owned)
 	const spark = lampSpark(scene, { ...spots.spark, lamp: spots.lamp, within: spots.within }, owned)
 
-	const solid = { x: at.x, z: at.z, halfX: HALF, halfZ: HALF, bottom: at.y, height: at.y + TALL }
+	const solid = {
+		x: at.x,
+		z: at.z,
+		halfX: HALF,
+		halfZ: HALF,
+		bottom: at.y,
+		height: at.y + TALL,
+	}
 	const outward = Math.PI / 2 // facing the bridge
 	const toGate = Math.atan2(gate.x - at.x, gate.z - at.z)
 	let solved = open
@@ -352,12 +399,17 @@ export function doorkeeper(
 		cheer,
 		yaw,
 		stood,
+		met,
+		stamped,
+		stir,
 		dip
 	function reset() {
 		solved ||= open
 		act = 'rest'
 		t = age = fails = dip = 0
-		asking = helped = stood = false
+		asking = helped = stood = met = false
+		stamped = STAMP
+		stir = null // which sleeper is trying, and for how long
 		blow = cheer = begged = 9
 		swallowed = null // the ball in him, for how long, and where he caught it
 		refused = null // the ball that last bounced off him
@@ -366,6 +418,7 @@ export function doorkeeper(
 		yaw = outward
 	}
 	reset()
+	let clock = 0 // the sim's own, which the bells swing by
 	let family = 0 // seconds since all three were up, while they are
 
 	const ear = { far: Infinity, pan: 0 }
@@ -468,6 +521,11 @@ export function doorkeeper(
 
 	function tell(fact) {
 		if (fact.kind !== 'wall' && fact.kind !== 'bounce') return
+		if (fact.x < spots.spark.wall + 0.3) {
+			const { shutters } = spots
+			const i = spots.little.findIndex((s) => Math.abs(fact.z - s.z) < shutters.half)
+			if (i >= 0 && fact.y < shutters.top && !little[i].up) stir = { i, age: 0 }
+		}
 		const atDoor =
 			Math.abs(fact.x - gate.x) < 0.3 &&
 			Math.abs(fact.z - gate.z) < 0.95 &&
@@ -496,6 +554,23 @@ export function doorkeeper(
 		return list
 	}
 
+	// While you are in the room the sleepers take turns, until their lamps burn.
+	function stirring(dt, player) {
+		if (stir && little[stir.i].up) stir = null
+		if (!stir) {
+			const i = STIRS.find((i) => !little[i].up)
+			if (i === undefined || !spots.within(player)) return
+			stir = { i, age: -STIR.first }
+		}
+		const { age: was } = stir
+		stir.age += dt
+		const passed = (when) => was < when && stir.age >= when
+		if (passed(0) || passed(STIR.bonk / 2)) sound(KNOCK, 0.5, 1.5, CALL)
+		if (passed(STIR.bonk)) sound(BELL, 0.5, 1.25, CALL)
+		if (passed(STIR.out)) sound(SLAM, 0.3, 1.5, CALL)
+		if (stir.age > STIR.every) stir = null
+	}
+
 	function step(dt, sim) {
 		const { player } = sim
 		t += dt
@@ -521,6 +596,8 @@ export function doorkeeper(
 			spark.go({ ...spots.spark.bell, z: spots.little[last.i].z })
 		}
 		lamp.burn(woken, age)
+		pennants.flutter(age)
+		stirring(dt, player)
 		const call = Math.floor((family - 1.2) / HAIL)
 		if (all && call > Math.floor((before - 1.2) / HAIL) && call < CALLS && spots.within(player)) {
 			sound(CHEER, 0.6, 1.2, CALL)
@@ -534,11 +611,36 @@ export function doorkeeper(
 				cheer = 0
 				sound(CHEER, 0.4, 1.35)
 			} else {
-				play('crushed')
+				play('left')
+				asking = true
 				sound(SIGH, 0.3, 1.4)
 			}
 		}
 		if (helped) return
+		// At the shut door you have your back to him, so he makes it rattle.
+		const atDoor = player.x < gate.x + 1.7 && Math.abs(player.z - gate.z) < 1.6
+		stamped = atDoor ? stamped + dt : Math.min(stamped, STAMP - 0.4)
+		if (stamped > STAMP && act !== 'left') {
+			stamped = 0
+			begged = 0
+			asking = true
+			play('rest')
+		}
+		if (act === 'left') {
+			const passed = (when) => t >= when && t - dt < when
+			if (passed(LEFT.gape)) sound(STRAIN, 0.4, 1.3)
+			if (passed(LEFT.land)) {
+				sound(HOP, 0.6, 1.4, CALL)
+				sound(GRIND, 0.4, 1.8)
+			}
+			if (passed(LEFT.slip)) sound(SLAM, 0.6, 0.8, CALL)
+			if (t > LEFT.end) play('rest')
+			return
+		}
+		if (!met && away < 9) {
+			met = true
+			if (act === 'rest') t = Math.max(t, TRY.rest)
+		}
 		if (act === 'rest') {
 			if (away > NEAR) {
 				t = 0
@@ -633,13 +735,33 @@ export function doorkeeper(
 		const aim = shows ? spots.stairs : player
 		const want = Math.atan2(aim.x - spot.x, aim.z - spot.z)
 		one.root.rotation.y += wrap(want - one.root.rotation.y) * k
-		wear(one, shows ? moods.hailing : moods.beaming, k, { y: above ? 0.5 : -0.6 })
+		wear(one, shows ? moods.hailing : moods.beaming, k, {
+			y: above ? 0.5 : -0.6,
+		})
 		if (shows) one.body.rotation.x += 0.3
 		const hop = shows ? 0.2 * Math.abs(Math.sin((beat / 0.5) * Math.PI)) : 0
 		one.root.position.set(spot.x, spot.y + hop, spot.z)
 	}
 
+	// He bumps his head, his lamp flashes, and he looks from your ball to it for as long as he can see you.
+	function tryLamp(one, k, player) {
+		const spot = spots.little[one.i]
+		const s = stir.age
+		const sees = s > STIR.bonk && s < STIR.out + 0.2
+		const points = s > STIR.up
+		const turn = clamp(wrap(Math.atan2(player.x - spot.x, player.z - spot.z) - outward), -0.8, 0.8)
+		one.root.rotation.y += (outward + turn - one.root.rotation.y) * k
+		const mood = !sees ? moods.crushed : points ? moods.offering : moods.startled
+		wear(one, { ...mood, lean: points && sees ? -0.15 : 0 }, k, {
+			y: sees && points ? 1 : 0,
+		})
+		const bonk = s > 0 ? 0.13 * bump(s / (STIR.bonk * 1.5)) : 0
+		const hops = sees && points ? 0.08 * Math.abs(Math.sin((s - STIR.up) * 8)) : 0
+		one.root.position.y = spot.y + bonk + hops
+	}
+
 	function draw(dt, sim) {
+		clock = sim.t
 		const { player } = sim
 		const k = 1 - Math.exp(-dt * (swallowed ? 26 : 11))
 		const holding = player.held !== null
@@ -650,7 +772,7 @@ export function doorkeeper(
 		const far = Math.hypot(dx, dz) > NEAR && Math.hypot(dx, dz) < FAR
 		// He minds the door over his shoulder, so you never lose his face.
 		const askance = toYou + clamp(wrap(toGate - toYou), -0.95, 0.95)
-		let mood = moods.proud
+		let mood = asking || close ? moods.fretting : moods.proud
 		let want = close ? toYou : outward
 		let hop = 0
 		let shiver = 0
@@ -665,7 +787,12 @@ export function doorkeeper(
 						? moods.startled
 						: moods.beaming
 			hop = 0.12 * bump(swallowed.age / GULP)
-		} else if (solved || helped) {
+		} else if (helped && !solved) {
+			// The door, you, the door: did you see that?
+			mood = moods.beaming
+			hop = 0.24 * Math.abs(Math.sin((cheer / 0.5) * Math.PI))
+			if (cheer % 2 < 1) want = askance
+		} else if (solved) {
 			mood = moods.beaming
 			hop = cheer < 1.5 ? 0.17 * Math.abs(Math.sin((cheer / 0.5) * Math.PI)) : 0
 		} else if (begged < LOOK.hops * LOOK.each + 0.2) {
@@ -675,6 +802,15 @@ export function doorkeeper(
 			hop = begged < LOOK.hops * LOOK.each ? 0.55 * leap : 0
 			if (begged > LOOK.each * 0.7) dip = 2 * DIP * (1 - leap) ** 2
 			wave = Math.sin(age * 16)
+		} else if (act === 'left') {
+			want = askance
+			mood = t < LEFT.gape || t > LEFT.slip ? moods.startled : moods.strain
+			hop = 0.95 * bump((t - LEFT.gape) / (LEFT.land - LEFT.gape))
+			if (t > LEFT.land && t < LEFT.slip + 0.12) {
+				shiver = 0.016
+				dip = LEFT.dip * ease((t - LEFT.land) / 0.1) * (1 + 0.1 * Math.sin(t * 47))
+				dip *= clamp((LEFT.slip + 0.12 - t) / 0.12)
+			}
 		} else if (act === 'heave') {
 			want = askance
 			mood = t < 0.3 ? moods.strain : moods.startled
@@ -691,7 +827,7 @@ export function doorkeeper(
 			y = t < 1.9 ? -0.8 : 0.5 // his feet first, then you
 		} else if (asking && close && holding) {
 			// Your ball, then his own mouth, and up on his toes for it.
-			const offer = age % 2.4 > 1
+			const offer = t % 2.4 > 0.8
 			mood = offer ? moods.offering : moods.asking
 			hop = offer ? 0.07 * Math.abs(Math.sin(t * 7)) : 0
 			y = offer ? 1 : 0.25
@@ -771,7 +907,17 @@ export function doorkeeper(
 				hopOut(one, dt, player)
 				continue
 			}
-			const asleep = { ...moods.crushed, open: 0.05, mouth: 0.2, brow: 0, bend: 0 }
+			if (stir?.i === one.i && !up) {
+				tryLamp(one, k, player)
+				continue
+			}
+			const asleep = {
+				...moods.crushed,
+				open: 0.05,
+				mouth: 0.2,
+				brow: 0,
+				bend: 0,
+			}
 			const since = one.age - 0.3
 			// Then past you, all together, at the door.
 			const toFather = family > 0.8
@@ -791,7 +937,7 @@ export function doorkeeper(
 	signal.addEventListener(
 		'abort',
 		() => {
-			for (const { root } of [pot, lamp, spark, ...little]) root.removeFromParent()
+			for (const { root } of [pot, lamp, pennants, spark, ...little]) root.removeFromParent()
 			for (const o of owned) o.dispose()
 		},
 		{ once: true },
@@ -820,7 +966,17 @@ export function doorkeeper(
 		},
 		// The door gives a little under him. Only the drawing: its stone stays shut.
 		shake(devices, door) {
-			if (devices && dip > devices.doors[door]) devices.doors[door] = dip
+			if (!devices) return
+			if (dip > devices.doors[door]) devices.doors[door] = dip
+			// The same for a sleeper's try: his lamp is not lit, and his shutter stops a ball as before.
+			if (!stir || little[stir.i].up || stir.age < 0) return
+			const s = stir.age
+			const [bed, bell] = [door + 1 + stir.i, spots.bells + stir.i]
+			const opens = 0.9 * ease((s - STIR.bonk) / 0.15) * (1 - ease((s - STIR.out) / 0.2))
+			const rattle = s < STIR.bonk ? 0.08 * Math.abs(Math.sin(s * 16)) : 0
+			devices.doors[bed] = Math.max(devices.doors[bed], opens, rattle)
+			if (s > STIR.bonk && s < STIR.out) devices.targets[bell] = 1
+			if (s > STIR.bonk) devices.calledAt[bell] = clock - (s - STIR.bonk)
 		},
 		state: () => ({
 			solved,

@@ -25,10 +25,11 @@ const beds = [75.15, middle, 77.85]
 
 export const lodgeSpots = {
 	slab,
-	// Back in the corner of the slab, which leaves the rest of it plainly empty.
-	keeper: { x: slab.x - 0.3, y, z: slab.z + 0.3 },
+	// At the slab's far edge, so whoever stands on the rest of it has him and the door in one look.
+	keeper: { x: slab.x - 0.5, y, z: slab.z + 0.12 },
 	gate: { x: gate.x, y, z: middle, height: gate.height },
 	little: beds.map((z) => ({ x: room.west - 0.42, y: sill, z })),
+	shutters: { half: nook.half + 0.1, top: sill + nook.tall + 0.1 },
 	stairs: { x: -53, z: 73 }, // the way on, down to the Snapper
 	// How the little ones leave their room once all three are up: by the walls, round whoever stands in the
 	// middle, out of the door and along the rail to the head of the stairs, where they wait.
@@ -49,6 +50,8 @@ export const lodgeSpots = {
 	queue: [-57.2, -55.5, -56.35].map((x) => ({ x, y, z: 74.95 })),
 	// On the post at the head of those stairs, over the rail, where the room's door frames it.
 	lamp: { x: -54.73, y: y + 2.98, z: middle - half + 0.14 },
+	// Little flags from that post to its fellow across the stairs' head.
+	pennants: { from: -54.6, to: -51.4, y: y + 2.56, z: middle - half + 0.14 },
 	// Past the door, with the whole of the walker clear of it.
 	within: ({ x, y: at, z }) =>
 		x < room.east && x > back && Math.abs(z - middle) < half && at > y - 0.5 && at < y + 2.6,
@@ -96,6 +99,8 @@ export function buildDoorkeeperLodge({ block, dome }) {
 	}
 	block('biscuit', lamp.x, lamp.z, 0.3, 0.3, y, lamp.y - 0.3, 0.05)
 	block('celadon', lamp.x, lamp.z, 0.42, 0.42, lamp.y - 0.36, lamp.y - 0.26, 0.03)
+	block('biscuit', corner, lamp.z, 0.3, 0.3, y, lamp.y - 0.3, 0.05)
+	block('celadon', corner, lamp.z, 0.42, 0.42, lamp.y - 0.36, lamp.y - 0.26, 0.03)
 	block('oxide', gate.x, middle, 0.6, half * 2 + 0.5, y + gate.height, top, 0.06)
 	block('celadon', gate.x, middle, 0.86, half * 2 + 0.76, top, top + 0.14, 0.05)
 
@@ -130,6 +135,7 @@ export function doorkeeperDevices() {
 			device: 'door',
 			id: LODGE_GATE,
 			travel: 0.4,
+			give: 0.03, // or it stops half open against whoever runs at it, as if he had only been too slow
 			x: gate.x,
 			y,
 			z: middle,

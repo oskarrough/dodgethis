@@ -27,6 +27,7 @@ export function createDevices(list = []) {
 		base: d.y ?? 0,
 		full: d.height,
 		travel: d.travel ?? doorTravel, // a door may take its own time
+		give: d.give ?? 0, // metres a body may lean on it from outside without holding it open
 		lift: 0,
 	}))
 	const posts = []
@@ -81,7 +82,7 @@ export function createDevices(list = []) {
 			if (rise >= door.full || rise < -2) return false
 			const dx = Math.max(0, Math.abs(b.x - o.x) - o.halfX)
 			const dz = Math.max(0, Math.abs(b.z - o.z) - o.halfZ)
-			return dx * dx + dz * dz < b.r * b.r
+			return dx * dx + dz * dz < (b.r - door.give) ** 2
 		})
 	}
 
