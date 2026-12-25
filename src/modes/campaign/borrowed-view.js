@@ -2,20 +2,15 @@ import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../core/stylepass.js'
 import { easeOver } from './creatures/motion.js'
 
-// If the side bell still hangs dull this long after the last bell rang, two footprints come up in the paving
-// behind it, where you want to be standing. Lose twice, even with a walk outside between, and they
-// are there from the start.
-let rounds = 0
-const patience = 6 // seconds of world time
-const soon = 1.4 // and until the first win in the World
+// A pair of footprints just this side of the next bell. The first takes one sidestep; the others
+// take you across the room. Both the line and the crown follow the actual shot, not these hints.
+const stands = [
+	{ x: -7.9, z: 27.7 },
+	{ x: -2.6, z: 22.95 },
+	{ x: -7.65, z: 18.85 },
+]
 const BEADS = 48
 const burst = 0.9 // seconds of world time a ringing bell sparkles
-// Where to stand for the side bell and, until the first win in the World, for the last one too,
-// by the bells' order in the encounter.
-const stands = new Map([
-	[1, { x: -9.3, z: 3.4 }],
-	[2, { x: -2.35, z: 6.7 }],
-])
 
 function sole(mirror) {
 	const shape = new THREE.Shape()
@@ -54,15 +49,14 @@ export function addBorrowedView(layout, keep, jar, placed, wayOut, first) {
 		.map((d) => {
 			const crown = new THREE.Group()
 			crown.position.set(d.x, d.centre, d.z)
-			const strokes = Array.from({ length: 12 }, (_, i) => {
+			const strokes = Array.from({ length: 12 }, () => {
 				const stroke = new THREE.Mesh(spark, gleam)
 				stroke.layers.set(FORWARD_LAYER)
-				stroke.rotation.z = (-i * Math.PI) / 6
 				crown.add(stroke)
 				return stroke
 			})
 			layout.add(crown)
-			return { crown, strokes }
+			return { crown, strokes, radius: d.r }
 		})
 
 	// Until the first win a replay beads the path of her last throw, from her mouth to whatever it hit,
@@ -101,22 +95,18 @@ export function addBorrowedView(layout, keep, jar, placed, wayOut, first) {
 
 	// And in the live round a row of dots on the paving shows the way her next ball will go (`sim.sight`):
 	// red to your feet, or gold to the bell it will ring. They run from her towards you.
-	const line =
-		first &&
-		new THREE.InstancedMesh(
-			keep(new THREE.CircleGeometry(0.18, 16).rotateX(-Math.PI / 2)),
-			keep(new THREE.MeshBasicMaterial()),
-			BEADS,
-		)
+	const line = new THREE.InstancedMesh(
+		keep(new THREE.CircleGeometry(0.18, 16).rotateX(-Math.PI / 2)),
+		keep(new THREE.MeshBasicMaterial()),
+		BEADS,
+	)
 	const toBell = new THREE.Color(3.4, 2.1, 0.5)
 	const toYou = new THREE.Color(0.95, 0.03, 0.05)
-	if (line) {
-		line.layers.set(FORWARD_LAYER)
-		line.frustumCulled = false
-		for (let i = 0; i < BEADS; i++) line.setColorAt(i, toYou)
-		line.count = 0
-		layout.add(line)
-	}
+	line.layers.set(FORWARD_LAYER)
+	line.frustumCulled = false
+	for (let i = 0; i < BEADS; i++) line.setColorAt(i, toYou)
+	line.count = 0
+	layout.add(line)
 	const apart = 0.62 // metres between dots
 	function aimLine(sight, t) {
 		line.count = 0
@@ -148,38 +138,36 @@ export function addBorrowedView(layout, keep, jar, placed, wayOut, first) {
 
 	return {
 		reset() {
-			rounds++
 			path.length = 0
 			thrown = null
 		},
 		draw({ devices, balls, sight, held, t }, eye, live) {
-			if (line) aimLine(live ? sight : null, t)
+			aimLine(live ? sight : null, t)
 			if (beads) trace(balls, t, live)
-			crowns.forEach(({ crown, strokes }, i) => {
+			// Tuck the strokes close while you have a bell lined up. Only a hit sends them flying.
+			crowns.forEach(({ crown, strokes, radius }, i) => {
+				const lined = live && sight?.bell === i && !devices.targets[i]
 				const k = (t - (devices?.litAt?.[i] ?? -Infinity)) / burst
-				crown.visible = k >= 0 && k < 1
+				crown.visible = lined || (k >= 0 && k < 1)
 				if (!crown.visible) return
 				crown.rotation.y = Math.atan2(eye.x - crown.position.x, eye.z - crown.position.z)
-				const out = 0.8 + 1.3 * (1 - (1 - k) ** 3)
+				const out = lined ? radius + 0.15 + 0.04 * Math.sin(t * 8) : 0.8 + 1.3 * (1 - (1 - k) ** 3)
 				strokes.forEach((stroke, n) => {
-					const a = (n * Math.PI) / 6
+					const a = ((n + (lined ? 0.5 : 0)) * Math.PI) / 6
+					stroke.rotation.z = -a
 					stroke.position.set(Math.sin(a) * out, Math.cos(a) * out, 0)
-					stroke.scale.setScalar((n % 2 ? 0.6 : 1) * (1 - k * k))
+					stroke.scale.setScalar(lined ? 0.26 : (n % 2 ? 0.6 : 1) * (1 - k * k))
 				})
 			})
-			const next = devices ? [1, 2].find((i) => !devices.targets[i]) : undefined
-			// With a ball in your hand you had better throw it, so then they are gone.
-			const waiting = first ? !!next && held === null : next === 1
-			if (waiting) {
-				const { x, z } = stands.get(next)
-				feet.position.set(x, 0.03, z) // the paving is a sheet at 0.018
-				feet.rotation.y = Math.atan2(x - jar.x, z - jar.z) // toes towards her open post
-			}
-			const last = Math.max(...(devices?.litAt ?? []))
-			const late = Number.isFinite(last) ? t - last - (first ? soon : patience) : -1
-			const age = !waiting ? -1 : rounds > 2 ? t : late
-			feet.visible = age > 0
-			paint.opacity = easeOver(age, 0, 1.2) * (0.72 + 0.28 * Math.sin(age * 3))
+			const next = devices?.targets.findIndex((on) => !on)
+			const stand = stands[next]
+			feet.visible = !!stand && held === null && live
+			if (!feet.visible) return
+			const { x, z } = stand
+			feet.position.set(x, 0.03, z) // the paving is a sheet at 0.018
+			feet.rotation.y = Math.atan2(x - jar.x, z - jar.z)
+			const age = t - Math.max(0, ...devices.litAt)
+			paint.opacity = easeOver(age, 0, 0.4) * (0.78 + 0.22 * Math.sin(age * 4))
 		},
 	}
 }

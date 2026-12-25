@@ -3,6 +3,7 @@ import { glows, makeStyleMaterial, FORWARD_LAYER } from '../../../core/stylepass
 import { glowMaterial } from '../../../core/marks.js'
 import { hex } from '../../../core/style.js'
 import trial from '../playground-borrowed.json'
+import { wayOut as out } from '../borrowed.js'
 import { flaredBell } from '../devices-view.js'
 import { bump } from '../creatures/motion.js'
 import { addTerrace } from './arch-route.js'
@@ -16,10 +17,7 @@ const door = { x: -54.3, z: 80.72, r: 1.1, spring: y + 1.85 }
 const outside = { x: -52.2, y, z: door.z, yaw: -Math.PI / 2, pitch: 0 }
 // After a win you stand back on the bridge, looking up at all three gold bells.
 const admiring = { x: -49.08, y, z: 77.47, yaw: 2.13, pitch: 0.25 }
-// Until you first win you start further back than in the trial and turned a little, with all three bells, her
-// and the gate in view. Any further right and you would be hiding behind the last bell (`shelter`, borrowed.js).
-const firstView = { x: -5.8, z: 7.7, yaw: -0.24 }
-const gateway = -5.3 // where you stand leaning on the trial's first gate
+const gateway = 10.45 // where you stand leaning on the trial's first gate
 const bells = [
 	{ z: door.z + 1.35, y: y + 4.35 },
 	{ z: door.z, y: y + 5.05 },
@@ -213,7 +211,6 @@ export function bellGable(scene, signal, memory, chime) {
 		},
 		round(touch, leave) {
 			// The trial's back wall opens in its far corner: walk out there and you are on the bridge again.
-			const out = { x: -9.3, z: 9.5, half: 1 }
 			const boxes = trial.boxes.flatMap((b) => {
 				if (b.z !== out.z) return [b]
 				const [x0, x1] = [b.x - b.halfX, b.x + b.halfX]
@@ -236,7 +233,6 @@ export function bellGable(scene, signal, memory, chime) {
 				wayOut: out,
 				encounter: {
 					...trial,
-					...(!won && { spawn: firstView }),
 					borrowed: { ...trial.borrowed, z: gateway, first: !won },
 					boxes,
 					leftIsland: (p) => p.z > out.z - 0.2,

@@ -702,6 +702,7 @@ export function createSimulation(
 			jars.some((j) => j.alive && j.aside && j.hop) ||
 			nido?.hurried() ||
 			loan?.hurried() ||
+			(loan && sim.sight()?.blocked) ||
 			hurried(jars, balls, sim.t, player))
 	// One level lends you nothing but her aim (borrowed.js).
 	const borrowed = encounter.borrowed ? createBorrowed(encounter.borrowed) : null
@@ -1304,8 +1305,6 @@ export function createSimulation(
 			target = floors.ahead(player, Math.hypot(target.x - x, target.z - z) / T.ballSpeed, (p) => {
 				for (const o of obstacles) slide(p, o)
 			})
-		const bell = loan?.aim()
-		if (bell) target = bell
 		const dx = target.x - x,
 			dz = target.z - z
 		// A timed balcony lob leads the walk for its full hang time, once. Gabán's goes to where you stand.
@@ -1321,7 +1320,7 @@ export function createSimulation(
 		const flight = first?.flight
 		const lead =
 			!glide &&
-			!bell &&
+			!loan &&
 			!first?.gentle &&
 			(close ? track.steady > 0 : (jar.id === 'botijo' || (flight && !jar.coat)) && running) &&
 			Math.hypot(track.vx, track.vz) < T.ballSpeed
@@ -1335,7 +1334,7 @@ export function createSimulation(
 		const least = loan?.aloft(jar) ?? encounter.aloft ?? 0.001
 		const direct = (b + Math.sqrt(b * b + a * c)) / a
 		const time = first?.gentle ? Math.max(flight, direct) : (flight ?? Math.max(least, direct))
-		const ty = loan?.height(bell) ?? player.y + T.eye - 0.35
+		const ty = loan ? player.y + loan.height : player.y + T.eye - 0.35
 		// A first throw may float: slow, yet flat enough to come straight down your line of sight.
 		const loft = first?.loft ?? jar.loft[jar.shots % jar.loft.length]
 		jar.shots++
@@ -1986,30 +1985,41 @@ export function createSimulation(
 		return dots
 	}
 
-	// At the bells, until you have won there: where her next ball is going, as things stand, and once it is
+	// At the bells: where her next ball is going, as things stand, and once it is
 	// in the air, the rest of its way. `bell` is the one it will ring.
 	sim.sight = () => {
-		if (!borrowed?.first || sim.over || borrowed.realisedAt !== null || loan.waits()) return null
+		if (!borrowed || sim.over || borrowed.realisedAt !== null || loan.waits()) return null
 		const [jar] = jars
 		let next = balls.find((ball) => ball.owner === 'jar' && !ball.bounced && !ball.gone)
 		if (next) next = { ...next }
 		else {
 			if (jar.hop) return null
-			const at = loan.aim() ?? player
 			const x = jar.x + Math.sin(jar.yaw) * 0.6 * jar.scale,
 				y = jar.y + jar.mouth,
 				z = jar.z + Math.cos(jar.yaw) * 0.6 * jar.scale
-			const time = Math.max(loan.aloft(jar) ?? 0.001, Math.hypot(at.x - x, at.z - z) / T.ballSpeed)
+			const time = Math.max(
+				loan.aloft(jar) ?? 0.001,
+				Math.hypot(player.x - x, player.z - z) / T.ballSpeed,
+			)
 			const gravity = T.ballGravity * loan.loft(jar)
-			const ty = at === player ? player.y + T.eye - 0.35 : at.y
+			const ty = player.y + loan.height
 			const vy = (ty - y + 0.5 * gravity * time * time) / time
-			next = { owner: 'jar', gravity, x, y, z, vx: (at.x - x) / time, vy, vz: (at.z - z) / time }
+			next = {
+				owner: 'jar',
+				gravity,
+				x,
+				y,
+				z,
+				vx: (player.x - x) / time,
+				vy,
+				vz: (player.z - z) / time,
+			}
 		}
 		const path = [{ x: next.x, y: next.y, z: next.z }]
 		for (let i = 0; i < 240; i++) {
 			flyBall(next, 1 / 120)
 			const hit = stoneHit(rewind(next, 1 / 120), next, T.ballRadius)
-			if (hit || touchesPlayer(next)) return { path, bell: hit?.target }
+			if (hit || touchesPlayer(next)) return { path, bell: hit?.target, blocked: !!hit }
 			path.push({ x: next.x, y: next.y, z: next.z })
 		}
 		return { path }
@@ -2346,46 +2356,11 @@ export function createSimulation(
 		if (ball.y < ballLimit || (range && sim.t - ball.sight.at > 3.5)) ball.gone = true
 	}
 
-	// Off her and into the next bell, by the lowest arc that gets there. She reels, and throws nothing meanwhile.
-	function glance(ball, { jar, point, normal }, bell) {
-		const { x, y, z } = point
-		const from = along(point, normal, T.ballRadius + 0.02)
-		const over = { x: jar.x, y: jar.y + jar.mouth + 0.5, z: jar.z } // else up off her rim
-		const launch = (at, time) => ({
-			...at,
-			vx: (bell.x - at.x) / time,
-			vy: (bell.y - at.y) / time + 0.5 * T.ballGravity * time,
-			vz: (bell.z - at.z) / time,
-		})
-		const rings = (shot) => {
-			const next = { ...shot, gravity: T.ballGravity }
-			for (let i = 0; i < 240; i++) {
-				flyBall(next, 1 / 120)
-				const hit = firstHit(rewind(next, 1 / 120), next, T.ballRadius)
-				if (hit) return hit.target !== undefined && devices.bells[hit.target] === bell
-			}
-			return false
-		}
-		const arcs = [from, over].flatMap((at) => [1, 1.2, 1.4, 1.6].map((time) => launch(at, time)))
-		Object.assign(ball, arcs.find(rings) ?? arcs.at(-1), {
-			gravity: T.ballGravity,
-			turnedAt: sim.t,
-			glanced: true,
-		})
-		jar.windup = 0
-		jar.dazedAt = sim.t
-		jar.next = Math.max(jar.next, sim.t + T.firstFight.daze + T.windup)
-		fact('dizzied', { jar: jar.index, ball: ball.id, x, y, z })
-	}
-
 	function landShot(ball, hit) {
 		if (range) return markRangeHit(ball, hit)
 		if (!hit.jar && !hit.foe) return bounceShot(ball, hit)
 		const { point: contact, precision, jar, foe } = hit
-		if (jar && loan) {
-			const bell = !sim.over && loan.next()
-			return bell ? glance(ball, hit, bell) : loan.gulp(jar, ball)
-		}
+		if (jar && loan) return loan.gulp(jar, ball)
 		const speed = Math.hypot(ball.vx, ball.vy, ball.vz) || 1
 		const push = { x: ball.vx / speed, y: ball.vy / speed, z: ball.vz / speed }
 		const { x, y, z } = hit.normal
