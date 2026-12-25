@@ -1,3 +1,29 @@
+/play/1 /?mode=jars&level=1&from=studio 302
+/play/2 /?mode=jars&level=2&from=studio 302
+/play/3 /?mode=jars&level=3&from=studio 302
+/play/4 /?mode=jars&level=4&from=studio 302
+/play/5 /?mode=jars&level=5&from=studio 302
+/play/6 /?mode=jars&level=6&from=studio 302
+/play/7 /?mode=jars&level=7&from=studio 302
+/play/8 /?mode=jars&level=8&from=studio 302
+/play/9 /?mode=jars&level=9&from=studio 302
+/play/10 /?mode=jars&level=10&from=studio 302
+/play/11 /?mode=jars&level=11&from=studio 302
+/play/12 /?mode=jars&level=12&from=studio 302
+/play/13 /?mode=jars&level=13&from=studio 302
+/play/borrowed /?mode=jars&level=borrowed&from=studio 302
+/play/floors /?mode=jars&level=floors&from=studio 302
+/play/wheel /?mode=jars&level=wheel&from=studio 302
+/play/nido /?mode=jars&level=nido&from=studio 302
+/play/king /?mode=jars&level=king&from=studio 302
+
+/play/baths /?mode=jars&world&guest&at=-48,1.8,32.4,-.78,-.04&surface=drawn 302
+/play/sky /?mode=jars&world&guest&at=-7.9,21.7,2.5,3.14,0.05&night=4&sky=crayon 302
+/play/kiln /?mode=jars&world&guest&at=-22.3,2.7,-18.03,1.5708,-0.33 302
+/play/workshop /?mode=jars&world&guest&at=-25.3,2.7,-20.6,-1.6,0.12&night 302
+/play/teeth /?mode=jars&world&guest&at=-53,-1.8,59,3.14,-0.05&friends=1,2,3 302
+/play/race /?mode=jars&world&guest&at=-28,0.9,76.5,1.57,0&friends=1,2,3 302
+
 /pages/sound/* /studio/sound/:splat 301
 /pages/type/* /studio/type/:splat 301
 /pages/ui/* /studio/interface/:splat 301
