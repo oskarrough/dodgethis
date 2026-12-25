@@ -2292,6 +2292,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					continue
 				}
 				if (door) {
+					cameOut = null
 					settle(door)
 					saveProgress()
 				}
@@ -3946,15 +3947,23 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let rested = 0
 	// A door takes you only while you walk into it (`way` is its place and the yaw that faces in), never
 	// while you stand in it, slide past or walk away. The one you have just come out of also wants you to
-	// face it, until you have stepped clear.
+	// face it, until you have stepped clear. After a win it won't have you back at all until you have backed
+	// off from it: you come out looking at what you won, and forward is the way in.
 	let heading = { x: 0, z: 0 } // where you push, in the World's own directions
 	let cameOut = null
 	const fromDoor = ({ way }, p) => Math.hypot(p.x - way.x, p.z - way.z)
-	const clearOf = (room) => fromDoor(room, sim.player) > cameOut.clear
+	const backedOff = 2.5 // metres
+	function clearOf(room) {
+		const far = fromDoor(room, sim.player)
+		if (!cameOut.won) return far > cameOut.clear
+		cameOut.nearest = Math.min(cameOut.nearest, far)
+		return far > cameOut.nearest + backedOff
+	}
 	function walksInto(room) {
 		const x = -Math.sin(room.way.yaw)
 		const z = -Math.cos(room.way.yaw)
 		if (heading.x * x + heading.z * z < 0.3) return false
+		if (cameOut?.room === room && cameOut.won) return false
 		return cameOut?.room !== room || -Math.sin(yaw) * x - Math.cos(yaw) * z > 0.5
 	}
 	// Nido borrows the walk's night but brings its own sky and floor. As in a
@@ -3977,7 +3986,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					run.intents.cancel('local')
 					heldOver = true
 					rested = 0
-					cameOut = { room, clear: fromDoor(room, spot) + 1 }
+					cameOut = { room, won, clear: fromDoor(room, spot) + 1, nearest: fromDoor(room, spot) }
 					settle(spot)
 					saveProgress()
 					returnedAt = performance.now()

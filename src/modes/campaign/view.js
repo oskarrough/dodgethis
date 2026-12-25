@@ -359,7 +359,7 @@ function createTimeEffects(parent, own) {
 						life: 0.3,
 						y: (fact.ground ?? 0) + 0.05,
 					})
-				} else if (fact.kind === 'bump') {
+				} else if (fact.kind === 'bump' || fact.kind === 'dizzied') {
 					drawRing(at, age, {
 						color: cream,
 						y: fact.y,
@@ -1019,7 +1019,7 @@ export function createLevelView(
 			fallen,
 			news,
 			gulpAt,
-			vexed: vexed && { at: vexed.t, bell: at(vexed) },
+			vexed: vexed && { at: vexed.t, bell: at(vexed), dizzy: vexed.kind === 'dizzied' },
 			keeps: keeps(slice, jar),
 			glares: dueIn(slice, jar.spec) < 1.3,
 		})
@@ -1181,7 +1181,7 @@ export function createLevelView(
 				if (blow)
 					jar.figure.wound(blow.turn - spin, blow.rise, alive ? 0.55 + 0.6 * blow.square : 1.9)
 				const slender = jar.spec.id === 'botijo'
-				const stance = { x, z: jar.spec.z, yaw: jarYaw, base: slender ? 0.46 : 0.74, slender }
+				const stance = { x, z: depth, yaw: jarYaw, base: slender ? 0.46 : 0.74, slender }
 				jar.shadow.scale.setScalar(jar.spec.scale * (1 - (y - base) * 0.4))
 				const mood =
 					(!alive && was?.mood) || moodOf(slice, beat, jar, x, y, jarYaw, windup, brokeAt, ...told)
@@ -1193,7 +1193,7 @@ export function createLevelView(
 					const { tilt, width, height } = jarPose(windup, crouch * keep)
 					jar.figure.root.rotation.x = tilt * keep
 					jar.figure.root.scale.set(width, height, width)
-					jar.holder.position.set(x, base + (y - base) * keep, jar.spec.z)
+					jar.holder.position.set(x, base + (y - base) * keep, depth)
 					rockPot(jar.rocker, blow, blow ? slice.t - blow.t : -1, {
 						...stance,
 						calm: 1 - THREE.MathUtils.smoothstep(windup, 0, 0.4),
@@ -1216,7 +1216,7 @@ export function createLevelView(
 						1 + (width - 1) * held,
 					)
 					jar.figure.crack(gone, blow?.push && turned(blow.push, jarYaw + spin))
-					jar.holder.position.set(x, base + (y - base) * (1 - broke), jar.spec.z)
+					jar.holder.position.set(x, base + (y - base) * (1 - broke), depth)
 					rockPot(
 						jar.rocker,
 						blow && { ...blow, ...blow.contact },

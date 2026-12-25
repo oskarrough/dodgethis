@@ -493,6 +493,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 				f.kind === 'crack' ||
 				f.kind === 'shatter' ||
 				f.kind === 'pop' ||
+				f.kind === 'dizzied' ||
 				f.kind === 'catch' ||
 				f.kind === 'knock' ||
 				(f.kind === 'bounce' && f.hard) ||
@@ -557,10 +558,12 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		return gulps
 	}
 
-	// The last bell she rang by mistake, while she still minds.
+	// The last bell she rang by mistake, while she still minds, or the ball that has just made her head spin.
 	function vexedAt(t) {
+		let last
 		for (let i = firstFactFrom(t - 2); i < facts.length && facts[i].t <= t; i++)
-			if (facts[i].kind === 'vexed') return facts[i]
+			if (facts[i].kind === 'vexed' || facts[i].kind === 'dizzied') last = facts[i]
+		return last
 	}
 
 	function shardsAt(t) {

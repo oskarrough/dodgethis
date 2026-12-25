@@ -84,7 +84,8 @@ function feel(scene) {
 		const cut = later.length ? ease(t, Math.min(...later), 0.1) : 0
 		bereft(mix, t - fallen.at, fallen.look, (1 - cut) * (1 - ease(t, next - HOME, 0.32)))
 	}
-	if (vexed) vex(mix, pose, t - vexed.at, vexed.bell)
+	if (vexed?.dizzy) reel(mix, pose, t - vexed.at)
+	else if (vexed) vex(mix, pose, t - vexed.at, vexed.bell)
 	if (news) realise(mix, pose, t - news.at, { ...news, hand })
 	if (gulpAt !== undefined) swallow(mix, pose, t - gulpAt)
 	return pose
@@ -265,6 +266,22 @@ function vex(mix, pose, age, [bearing, rise]) {
 	const cross = { spin: 0, x: 0, y: 0, open: 2.4, lid: 0.2, cheek: 0.18, brow: -0.02, bend: -0.6 }
 	mix({ ...cross, pupil: 1, droop: 0.55 }, k * ease(age, ROUNDS, 0.12))
 	for (const at of [ROUNDS + 0.15, ROUNDS + 0.45]) pose.squash += 0.12 * bump((age - at) / 0.24)
+}
+
+// A ball has bounced off her. Her eyes go round.
+function reel(mix, pose, age) {
+	const turn = age * 11
+	const round = {
+		open: 3,
+		pupil: 0.6,
+		brow: 0.18,
+		bend: 0.5,
+		droop: 0.6,
+		x: Math.cos(turn),
+		y: sin(turn),
+	}
+	mix({ ...rest, ...round }, ease(age, 0, 0.08) * (1 - ease(age, 1.5, 0.3)))
+	pose.squash += 0.22 * bump(age / 0.3)
 }
 
 // Down it goes, eyes shut.
