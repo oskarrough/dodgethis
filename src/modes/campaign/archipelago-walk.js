@@ -1363,22 +1363,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			z: from.z + (start.start.z - from.z) * v,
 		}
 	}
-	// The first meeting in which one creature hands you over to another (`post.handover` in tune.js).
-	const handoverOf = ({ island, king }) =>
-		!king && !cleared.has(island.name) ? T.post.handover[island.level] : undefined
 	function takePost(start) {
 		const P = T.post
 		const p = sim.player
 		const { spawn } = start.encounter
-		const { at, island } = start
-		const handover = handoverOf(start)
-		const post = handover
-			? { x: handover.at.x + island.offset.x, z: handover.at.z + island.offset.z }
-			: start.post
-		// Handed over, you end up looking past her at the one you are to fight.
-		const toYaw = handover
-			? Math.atan2(spawn.x - handover.at.x, spawn.z - handover.at.z)
-			: (spawn.yaw ?? 0)
+		const { at, post, island } = start
+		const toYaw = spawn.yaw ?? 0
 		const trip = Math.hypot(post.x - at.x, post.z - at.z)
 		const by = wayIn(start)?.by
 		const walk = by
@@ -1412,9 +1402,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			yaw,
 			pitch,
 			toYaw,
-			// A first meeting may lift your eye a little, onto the one you are to throw at.
-			toPitch:
-				(!cleared.has(island.name) && T.post.lessons[island.level]?.pitch) || (spawn.pitch ?? 0.05),
+			toPitch: spawn.pitch ?? 0.05,
 			arrived: false,
 		}
 		const base = q.dur
@@ -3069,10 +3057,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				}
 			}
 			// Its post is where the fight has it stand. On a posted level it rests where you will.
-			// A first meeting may fight him somewhere else along his row (`post.lessons`).
-			const taughtAt =
-				(!cleared.has(island.name) && T.post.lessons[island.level]?.first?.x) || first.x
-			const home = new THREE.Vector3(taughtAt, first.y ?? 0, first.z).add(island.offset)
+			const home = new THREE.Vector3(first.x, first.y ?? 0, first.z).add(island.offset)
 			home.y += figure.root.position.y
 			const mark = new THREE.Vector3(spawn.x, spawn.y ?? 0, spawn.z).add(island.offset)
 			mark.y += figure.root.position.y
@@ -4010,11 +3995,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		after.home()
 		setPlace(start.king ? 'king' : island.name)
 		if (memory && !start.king) worldJourney(memory, 'started', island.name)
-		const handover = handoverOf(start)
 		// A first meeting in the World is taught a piece at a time (`post.lessons` in tune.js).
 		const taught = !start.king && !cleared.has(island.name) && T.post.lessons[island.level]
 		const firstFight =
-			!!handover ||
 			!!(taught && taught.firstFight) ||
 			(island.level === 1 && !start.king && !cleared.has(island.name))
 		const terms = firstFight && {
@@ -4022,9 +4005,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			...(island.level === 1 && T.firstFight.yard),
 			losses: start.losses ?? 0,
 		}
-		const bitesStone = taught?.bitesStone && { ...taught.bitesStone, losses: start.losses ?? 0 }
 		const tally = (outcome) => {
-			if (bitesStone && outcome === 'lost') start.losses = ++bitesStone.losses
 			if (terms && outcome === 'lost') terms.losses = start.losses = terms.losses + 1
 			// Written down before the replay, so closing the page during it can't lose the win.
 			if (outcome === 'won')
@@ -4045,9 +4026,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const lesson = taught && {
 			snappers: alone(encounter.snappers),
 			zones: taught.arrivals,
-			ballHome: taught.ballHome,
-			gapes: taught.gapes,
-			bitesStone,
 		}
 		const opens = taught
 			? alone(encounter.jars).map((jar) => ({ ...jar, ...taught.first }))
@@ -4059,12 +4037,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			...(!start.post &&
 				i === nearest &&
 				!jar.opening && { opening: { flight: T.post.answer, gentle: true } }),
-			...(handover && {
-				opening: handover.openings[jar.preset],
-				...(i === 0 && {
-					waits: { from: handover.at.x, beside: handover.beside, ...handover.leap },
-				}),
-			}),
 		}))
 		pauseWalk()
 		nightfall.challenge()
