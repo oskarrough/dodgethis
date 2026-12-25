@@ -46,9 +46,11 @@ function home({ games, current }) {
 }
 
 function confirmation(index) {
-	return `<h2 aria-label="Delete ${signs[index][0]}?">Delete ${sign(index)}?</h2>
-		<div class="save-actions"><button data-save="back">No</button>
-		<button data-save="delete" data-index="${index}">Yes</button></div>`
+	const name = signs[index][0]
+	return `<div class="save-actions" role="group" aria-label="${name}">
+		${sign(index)}
+		<button data-save="back" aria-label="Keep ${name}">Keep</button>
+		<button data-save="delete" data-index="${index}" aria-label="Delete ${name}">Delete</button></div>`
 }
 
 function trouble(reason) {
@@ -106,7 +108,7 @@ export function gameMenu(root, refresh) {
 			if (save === 'ask') return show('confirm', confirmation(target))
 			const pending = root.firstElementChild
 			if (save === 'delete') {
-				// A second tap on the bin must never answer Yes.
+				// A second tap on the bin must never confirm deletion.
 				if (page !== 'confirm' || pending.getAnimations().length) return refresh()
 				const active = () => root.firstElementChild === pending
 				shelf.select(target, save, active).then((error) => {

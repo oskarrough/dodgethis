@@ -412,14 +412,6 @@
 	width: 100%;
 	gap: 0.55em;
 }
-.save-page h2 {
-	display: flex;
-	align-items: center;
-	gap: 0.23em;
-	font: 400 min(1.95em, 5vw)/1.05 var(--body-font);
-	letter-spacing: -0.035em;
-	margin: 0;
-}
 .save-page svg {
 	width: 1.06em;
 	height: 1.06em;
@@ -432,8 +424,28 @@
 	text-wrap: balance;
 }
 .save-actions {
-	display: flex;
-	gap: 1.25em;
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	gap: 0.9em 0.75em;
+	width: min(100%, 12em);
+}
+.save-actions svg {
+	grid-column: 1 / -1;
+	justify-self: center;
+	width: min(2.65em, 12vh);
+	height: min(2.65em, 12vh);
+}
+.front-home .front-chrome .save-page .save-actions button {
+	color: #fff3dc;
+	border: 1px solid #fff3dc70;
+	border-radius: 0.22em;
+	background: #fff3dc0d;
+	padding: 0.36em 0;
+}
+.front-home .front-chrome .save-actions button:is(.selected, :hover) {
+	outline: 2px solid currentColor;
+	outline-offset: 3px;
+	transform: none;
 }
 .save-choices {
 	display: grid;
@@ -469,12 +481,8 @@
 	vertical-align: middle;
 }
 .front-home .save-page [data-save='ask']:is(:hover, .selected),
-.front-home .save-page [data-save='delete']:is(:hover, .selected) {
+.front-home .front-chrome .save-actions [data-save='delete'] {
 	color: #ffab92;
-}
-.front-home .save-page [data-save='delete']:is(:hover, .selected) {
-	text-decoration: underline;
-	text-underline-offset: 0.15em;
 }
 @media (prefers-reduced-motion: reduce) {
 	.front-home .front-start .save-page button {
@@ -548,9 +556,6 @@
 		text-align: center;
 		--save-type: clamp(18px, min(5.5vw, 3.2vh), 28px);
 	}
-	.save-page h2 {
-		font-size: min(1.85em, 10vw);
-	}
 }
 @media (max-height: 510px) and (orientation: landscape) {
 	.front-home .front-chrome {
@@ -559,9 +564,6 @@
 	}
 	.front-start {
 		width: min(46vw, 440px);
-	}
-	.save-page h2 {
-		font-size: min(1.8em, 5.3vw);
 	}
 	.save-page {
 		gap: 0.3em;
