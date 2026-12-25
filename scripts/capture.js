@@ -66,7 +66,7 @@ export function holdCaptureLock(script = process.argv[1]) {
 export function runLocked(
 	command,
 	env = {},
-	{ wait = Number(process.env.DT_CAPTURE_WAIT ?? 60) } = {},
+	{ wait = Number(process.env.DT_CAPTURE_WAIT ?? 60), retry = true } = {},
 ) {
 	const note =
 		'printf \'{"pid":%s,"command":"%s","since":"%s","started":%s}\' "$$" "$DT_CAPTURE_NOTE" "$(date -u +%H:%M:%S)Z" "$(date +%s)" > "$DT_CAPTURE_HOLDER"; ' +
@@ -101,7 +101,7 @@ export function runLocked(
 			console.error(
 				`nothing was run: ${
 					wait > 0 ? `no browser slot came free in ${wait}s` : 'all browser slots are busy'
-				}; ${held}; run the same command again.`,
+				}; ${held}${retry ? '; run the same command again.' : '.'}`,
 			)
 			return 200
 		}

@@ -21,6 +21,9 @@ const WORLD_CHALLENGE = {
 	link: '/?mode=jars&world&at=-0.5,0.9,85.5,0,0.05',
 }
 
+const DEFAULT_TIME = 30
+const MAX_TIME = 110
+const CLEANUP_MS = 3000
 const HELP = `bun run play [options] <link> [step…]
   link   "?mode=jars&level=1", a path, or a full URL (a localhost one is served from this checkout,
          but not with --wsl: use the relative form there)
@@ -42,16 +45,14 @@ const HELP = `bun run play [options] <link> [step…]
   --shots          with --world-fps, save a still at each spot before looking around
   --cpu 4          throttle browser CPU by this factor through CDP
   --dpr 2          override devicePixelRatio through CDP (game caps at 1.5)
-  --time 90        whole-run limit in seconds, at most 110
+  --time ${DEFAULT_TIME}        seconds for the whole call, including slot wait, startup and cleanup
+                   (${MAX_TIME} for --world-fps, at most ${MAX_TIME})
   --size 1280x720  viewport, under 2000 px a side
   --settle 2       seconds to wait after the page loads
 Two or more shots also make one sheet, HHMMSS-sheet.jpg, at most 2000 px a side, each labelled with its name.
-Prints pictures, script errors and frame times. Waits up to 90 s for a free slot by itself (allow --time plus 90 s, no retry loop); exit 200 means nothing was run because every slot stayed busy, names who holds them and for how long, and says to run the same command again.`
+Prints pictures, script errors and frame times. Exit 200: no browser slot came free in time; nothing ran.`
 
 const root = join(import.meta.dir, '..')
-// Another play can hold a slot for 120 s and capture for 180 s; a normal play takes about 5 s, so 90 s
-// still keeps a contended call under two minutes.
-const SLOT_WAIT = 90
 
 // One labelled grid of the run's shots, fitted under 2000 px a side with their proportions intact.
 function makeSheet(entries, out) {
@@ -142,7 +143,7 @@ const { values, positionals } = parseArgs({
 		shots: { type: 'boolean' },
 		cpu: { type: 'string' },
 		dpr: { type: 'string' },
-		time: { type: 'string', default: '90' },
+		time: { type: 'string' },
 		size: { type: 'string', default: '1280x720' },
 		settle: { type: 'string', default: '2' },
 		save: { type: 'string' },
@@ -155,7 +156,14 @@ if (values.help || (!link && !worldFps)) {
 	console.log(HELP)
 	process.exit(values.help ? 0 : 1)
 }
-const seconds = Math.min(Number(values.time) || 90, 110)
+const seconds = Math.min(Number(values.time ?? (worldFps ? MAX_TIME : DEFAULT_TIME)), MAX_TIME)
+if (!(seconds > 0)) {
+	console.error('play: --time must be a positive number of seconds')
+	process.exit(1)
+}
+const deadline =
+	Number(process.env.DT_PLAY_DEADLINE) || Math.floor(performance.timeOrigin + seconds * 1000)
+const playUntil = deadline - CLEANUP_MS
 const size = values.size
 	.split('x')
 	.map((n) => Math.min(Math.max(Math.round(Number(n)) || 720, 200), 1999))
@@ -241,15 +249,35 @@ if (values.wsl && external && loopback) {
 	process.exit(1)
 }
 
+// One backstop for the entire process group, including blocking setup and image tools.
+// Both the slot holder and the browser inherit the original deadline, never a fresh budget.
+const commandLine = [process.execPath, import.meta.path, ...Bun.argv.slice(2)]
+if (!process.env.DT_PLAY_DEADLINE) {
+	const limit = Math.max(1, deadline - Date.now() - 250)
+	const run = Bun.spawnSync(['timeout', '-k', '0.2', String(limit / 1000), ...commandLine], {
+		stdio: ['inherit', 'inherit', 'inherit'],
+		env: { ...process.env, DT_PLAY_DEADLINE: String(deadline) },
+	})
+	if (run.exitCode === 124 || run.signalCode === 'SIGKILL')
+		console.error(`play: the whole run exceeded --time ${seconds}`)
+	process.exit(run.exitCode ?? 1)
+}
 if (!values.wsl && process.env.DT_CAPTURE_LOCKED !== '1') {
-	const code = runLocked(
-		[process.execPath, import.meta.path, ...Bun.argv.slice(2)],
-		{},
-		{ wait: SLOT_WAIT },
-	)
-	process.exit(code)
+	// A still takes about five seconds. Don't queue longer than two such runs.
+	const wait = Math.max(0, Math.min(10, Math.floor((playUntil - Date.now()) / 1000) - 5))
+	process.exit(runLocked(commandLine, {}, { wait, retry: false }))
 }
 
+const settle = Number(values.settle)
+function checkStart() {
+	if (playUntil - Date.now() < 1000 + (worldFps ? 0 : settle * 1000)) {
+		console.error(
+			`play: not enough time left in --time ${seconds} to start and close the browser; no browser opened`,
+		)
+		process.exit(1)
+	}
+}
+checkStart()
 warnIfPlayIsBehind()
 
 if (!existsSync(join(root, 'node_modules')))
@@ -281,6 +309,7 @@ if (!external && ['127.0.0.1', 'localhost'].includes(given.hostname)) {
 	url = `${origin}${given.pathname}${given.search}`
 }
 
+checkStart()
 const WSL_ARGS =
 	'--enable-gpu,--use-angle=gl,--ignore-gpu-blocklist,--disable-gpu-sandbox,--disable-gpu-watchdog,--disable-gpu-compositing'
 const job = {
@@ -288,10 +317,11 @@ const job = {
 	origin,
 	save: save ?? null,
 	seconds,
+	playUntil,
 	size,
 	cpu: Number(values.cpu) || 0,
 	dpr: Number(values.dpr) || 0,
-	settle: Number(values.settle),
+	settle,
 	steps: steps.length ? steps : ['shot'],
 	tour: worldFps
 		? {
@@ -326,12 +356,12 @@ const child = Bun.spawn(command, {
 	stdin: values.wsl ? Bun.file(driver) : 'ignore',
 	stdout: 'pipe',
 	stderr: 'inherit',
-	// The driver keeps its own time; this only catches a hung link.
-	timeout: (seconds + 30) * 1000,
+	// Leave time to write completed shots, even if the SSH link stalls.
+	timeout: Math.max(1, deadline - Date.now() - 500),
 })
 const out = (await new Response(child.stdout).text()).trim()
 await child.exited
-await server?.close()
+const closing = server?.close()
 
 // 255 is ssh's own failure, not the browser's.
 if (values.wsl && child.exitCode === 255) {
@@ -369,7 +399,7 @@ for (const { name, data } of report.shots) {
 	taken.push({ name, file })
 	console.log(file)
 }
-if (taken.length >= 2) {
+if (taken.length >= 2 && deadline - Date.now() > 1000) {
 	let sheet = join(shots, `${stamp}-sheet.jpg`)
 	for (let n = 2; existsSync(sheet); n++) sheet = join(shots, `${stamp}-sheet-${n}.jpg`)
 	try {
@@ -425,4 +455,5 @@ if (f) {
 }
 if (/swiftshader/i.test(report.renderer)) console.log('drawn in software: frame times mean nothing')
 if (report.failed) console.error(`play: ${report.failed}`)
+await closing
 process.exit(report.failed ? 1 : 0)

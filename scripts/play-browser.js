@@ -6,7 +6,9 @@ import { join } from 'node:path'
 
 const job = JSON.parse(Buffer.from(process.argv.at(-1), 'base64').toString())
 const session = `play-${process.pid}`
-const end = Date.now() + job.seconds * 1000
+const end = job.playUntil
+const outOfTime = () =>
+	new Error(`out of time for play (--time ${job.seconds} includes setup and cleanup)`)
 const report = {
 	shots: [],
 	evals: [],
@@ -18,8 +20,9 @@ const report = {
 	failed: null,
 }
 
-async function agent(args, { limit = end - Date.now() } = {}) {
-	if (limit <= 0) throw new Error(`out of time after ${job.seconds}s`)
+async function agent(args, until = end) {
+	const limit = until - Date.now()
+	if (limit <= 0) throw outOfTime()
 	const child = Bun.spawn(['agent-browser', '--session', session, ...args], {
 		stdout: 'pipe',
 		stderr: 'pipe',
@@ -31,7 +34,7 @@ async function agent(args, { limit = end - Date.now() } = {}) {
 		new Response(child.stderr).text(),
 		child.exited,
 	])
-	if (Date.now() >= end && code !== 0) throw new Error(`out of time after ${job.seconds}s`)
+	if (Date.now() >= until && code !== 0) throw outOfTime()
 	if (code !== 0 && !args.includes('--json')) throw new Error(`${args[0]}: ${err.trim() || out}`)
 	return out.trim()
 }
@@ -43,7 +46,7 @@ async function evaluate(js) {
 }
 
 const sleep = (seconds) => {
-	if (Date.now() + seconds * 1000 > end) throw new Error(`out of time after ${job.seconds}s`)
+	if (Date.now() + seconds * 1000 > end) throw outOfTime()
 	return Bun.sleep(seconds * 1000)
 }
 
@@ -192,6 +195,7 @@ async function sampleFrames({ seconds = 2, sweep = null } = {}) {
 async function runTour(tour) {
 	const parseAt = (link) => new URL(link, job.origin).searchParams.get('at').split(',').map(Number)
 	const rows = []
+	report.tour = rows
 	const visit = async (suffix, extraQuery, captureBoot) => {
 		await agent(['open', `${job.origin}${tour.spots[0].link}${extraQuery}`])
 		await until('window.game?.jars?.world', 0.05)
@@ -260,7 +264,6 @@ async function runTour(tour) {
 	if (level !== 2) throw new Error(`Challenge did not start (level=${level})`)
 	const ch = await evaluate('window.__tourChallenge')
 	rows.push({ name: tour.challenge.name, ...summarize(ch.ms, ch.calls, ch.tris, ch.cpu) })
-	report.tour = rows
 }
 
 let dir
@@ -278,8 +281,8 @@ async function shoot(name) {
 		])
 		if ((await stat(file)).size < 500_000) break
 	}
-	await evaluate('window.__play && (__play.on = true, __play.last = 0)')
 	report.shots.push({ name, data: (await readFile(file)).toString('base64') })
+	await evaluate('window.__play && (__play.on = true, __play.last = 0)')
 }
 
 // A real finger, sent as the browser's own touch input. It may slide to a second point, then rests.
@@ -379,7 +382,8 @@ async function step(text) {
 	else throw new Error(`unknown step "${text}"`)
 }
 
-try {
+async function play() {
+	if (end - Date.now() < 500) throw new Error('not enough time left to start the browser')
 	dir = await mkdtemp(join(tmpdir(), 'dt-play-'))
 	const [width, height] = job.size
 	// The idle timeout reaps the browser even if this process is killed before it can.
@@ -416,10 +420,12 @@ try {
 			'window.game?.renderer ? { calls: window.game.renderer.info.render.calls, triangles: window.game.renderer.info.render.triangles } : null',
 		)
 	}
-} catch (error) {
-	report.failed = error.message
-} finally {
-	const last = { limit: 10_000 }
+}
+
+async function finish() {
+	if (!dir) return
+	// Diagnostics share half a second at the limit. Leave the rest for close and the report.
+	const last = Math.min(end + 500, Date.now() + 1000)
 	try {
 		const ms = JSON.parse(
 			JSON.parse(await agent(['--json', 'eval', 'JSON.stringify(window.__play?.ms ?? [])'], last))
@@ -433,8 +439,26 @@ try {
 		report.failed ??= error.message
 	}
 	if (cdpSocket) cdpSocket.close()
-	await agent(['close'], last).catch(() => {})
-	if (dir) await rm(dir, { recursive: true, force: true })
+	await agent(['close'], Math.min(end + 2000, Date.now() + 2000)).catch((error) => {
+		report.failed ??= `closing browser: ${error.message}`
+	})
+	await rm(dir, { recursive: true, force: true })
+}
+
+// A CDP connection or touch can hang without an agent command in flight.
+let timer
+try {
+	await Promise.race([
+		play(),
+		new Promise((_, reject) => {
+			timer = setTimeout(() => reject(outOfTime()), Math.max(0, end - Date.now()))
+		}),
+	])
+} catch (error) {
+	report.failed = error.message
+} finally {
+	clearTimeout(timer)
+	await finish()
 }
 console.log(JSON.stringify(report))
 process.exit(report.failed ? 1 : 0)
