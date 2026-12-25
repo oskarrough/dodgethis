@@ -10,8 +10,8 @@ import T from './tune.js'
 // wind catches you, and you fly. Speed is what you have: look down and you dive and gather it, look
 // up and you spend it on height, and low along the clouds they tear into spray and give you more.
 // Jump, and the wind throws you home, the higher the faster you were going.
-// All that is for whoever plays with the fall. If you only slipped, and do nothing or just keep walking,
-// the wind catches you early and lifts you straight back.
+// All that is for whoever has once called the wind with a jump, on any fall. Until then, and whenever you
+// only slipped and do nothing or just keep walking, it catches you early and lifts you straight back.
 // Only the lens falls. The player already stands on the ground the wind will bring you to, so
 // nothing in the flight can be reached, set off or lost.
 //
@@ -23,8 +23,7 @@ export const SWOOP = {
 	meantKey: 0.3, // or steer sideways this long
 	back: 2.5, // how far from the edge it sets you down, where there is room
 	idle: 6, // this long without steering and it takes you home; a key held still counts half
-	patience: 15, // and this long however you steer, until you have once called the wind yourself
-	deaf: 0.5, // a jump this soon after the catch was meant for the fall
+	deaf: 0.5, // a jump this soon after the edge or the catch was meant for the fall
 	fallSpeed: 15,
 	catchTime: 0.9, // the bend from falling to flying
 	caught: 19, // how fast you come out of it
@@ -243,7 +242,8 @@ function tornCloud(scene, signal) {
 }
 
 // Make this before anything that moves joins the stonework: what is there now is the still ground.
-export function cloudSwoop(scene, architecture, fallY, signal) {
+// `known` is whether you have called the wind in an earlier walk.
+export function cloudSwoop(scene, architecture, fallY, signal, known = false) {
 	const still = [...architecture.stonework]
 	const middle = { x: 0, z: 0 }
 	for (const o of still) {
@@ -275,8 +275,8 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 	let hint = 0
 	let heldAtCatch = null
 	let astray = false // fell at a wrong turn, so no flight this time
-	let flown = 0 // seconds of this flight
-	let knows = false // you have called the wind yourself
+	let knows = known // you have called the wind yourself
+	let yours = false // and had before this fall began, so it is yours to fly
 	let slipped = null // how you looked and leaned as you went over, until you show you meant to fall
 	let edge = null // where you went over
 	let column = null // the open air you drop down and are carried up
@@ -430,7 +430,7 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 	// Forward and back are only a child trying to walk; looking about or a new sideways key is steering.
 	function meansIt(dt, move, yaw, pitch) {
 		slipped ??= { yaw, pitch, aside: move.x, steering: 0 }
-		if (astray) return false
+		if (astray || !yours) return false
 		const aside = Math.abs(move.x) > 0.5 && move.x * slipped.aside <= 0
 		if (!aside && Math.abs(move.x) < 0.3) slipped.aside = 0
 		slipped.steering += aside ? dt : 0
@@ -666,6 +666,9 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 		get ground() {
 			return landing
 		},
+		get knows() {
+			return knows
+		},
 		stand,
 		// Your fall, for whoever would come and fetch you: `over` is the open air to let you down
 		// through, or null where stone hangs above it. Only to be read.
@@ -710,7 +713,7 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 		begin(p, ground, lost = false) {
 			landing = ground
 			astray = lost
-			flown = 0
+			yours = knows
 			column = openColumn(p)
 			roof = Infinity
 			for (const o of still)
@@ -749,6 +752,10 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 				knows = true
 				goHome(yaw, pitch)
 			}
+			// The first time, you may call it as you drop, or as it starts to lift you: the next fall is yours.
+			const lifting = phase === 'home' && path.slip && age < path.legs[0].time
+			const called = !knows && jump && (lifting || (phase === 'drop' && age > SWOOP.deaf))
+			if (called) knows = true
 
 			if (phase === 'drop') {
 				velocity.y = Math.max(-SWOOP.fallSpeed, velocity.y - 0.8 * T.gravity * dt)
@@ -773,7 +780,7 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 					heldAtCatch = { ...move }
 					looked = { yaw, pitch, turned: 0, move: { ...move } }
 					play('you.caught', { gain: 1 })
-				} else if (age >= SWOOP.slip && !edge.meant && !awaited) {
+				} else if ((called || age >= SWOOP.slip) && !edge.meant && !awaited) {
 					speed = SWOOP.slowest
 					rising = velocity.y
 					goHome(yaw, pitch)
@@ -848,10 +855,8 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 				}
 				roll = damp(roll, clamp(turning * 0.42, -1, 1), 7, dt)
 				fov = damp(fov, 74 + 26 * smoothstep(speed, SWOOP.cruise, SWOOP.fastest), 4, dt)
-				flown += dt
-				// A child who does not know about the jump would otherwise fly for as long as they steer.
-				const enough = quiet >= SWOOP.idle || (!knows && flown >= SWOOP.patience)
-				if (enough && !awaited) goHome(yaw, pitch)
+				// Someone who does not know about the jump is only out here because they were to be fetched.
+				if ((quiet >= SWOOP.idle || !yours) && !awaited) goHome(yaw, pitch)
 			} else if (phase === 'carried') {
 				const there = rider(dt, eye, velocity)
 				speed = velocity.length()

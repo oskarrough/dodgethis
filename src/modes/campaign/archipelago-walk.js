@@ -460,7 +460,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const view = createArchipelagoView(app.scene, archipelago, app.renderer)
 	const walk = new THREE.Group()
 	app.scene.add(walk)
-	const swoop = cloudSwoop(walk, architecture, fallY, run.signal)
+	const swoop = cloudSwoop(walk, architecture, fallY, run.signal, memory?.swoops)
 	const play = createLevelView(walk, null, false, {
 		world: architecture,
 		inkBall: view.inkBall,
@@ -1015,6 +1015,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			lanterns: ferry.lanterns,
 			doorkeeper: keeper.solved(),
 			little: keeper.woken(),
+			swoops: swoop.knows,
 			...earned,
 		})
 	}
@@ -1885,6 +1886,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			else if (!flying && e.timeStamp - returnedAt >= T.resetGuard * 1000) answerInvitation()
 		} else if (e.code === 'KeyC') {
 			throwBall()
+		} else if (e.code === 'KeyR' && active && swoop.active) {
+			settle(swoop.ground)
 		} else if (!fromStudio) {
 			// E, F and R are workshop keys. A stray one mustn't open the editor or undo the walk.
 		} else if (e.code === 'KeyE') {
@@ -1993,8 +1996,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			// A gamepad has no jump out here, so its dash calls the wind.
 			const called = input.jump || (input.dash && app.input.activeDevice() === 'gamepad')
 			const look = swoop.step(dt, { ...input, jump: called })
-			if (look.down) settle(swoop.ground)
-			else ({ yaw, pitch } = look)
+			if (look.down) {
+				settle(swoop.ground)
+				if (swoop.knows !== memory?.swoops) saveProgress()
+			} else ({ yaw, pitch } = look)
 			Object.assign(input, {
 				move: { x: 0, z: 0 },
 				jump: false,
