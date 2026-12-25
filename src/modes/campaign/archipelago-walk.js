@@ -9,6 +9,7 @@ import { buildArchipelago, earns, nearestIsland, placeName } from './courts/arch
 import { buildApproachCourt } from './courts/architecture.js'
 import { createArchipelagoView } from './courts/archipelago-view.js'
 import { upEspira, walkOnEspira } from './courts/espira-walk.js'
+import { overTheRim } from './courts/rim-walk.js'
 import { bayCrossing } from './courts/bay-crossing.js'
 import { createAqueductCurrent } from './courts/aqueduct-current.js'
 import { createFerry, waterBerth } from './courts/aqueduct-ferry.js'
@@ -802,7 +803,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const next = createSimulation(
 			{
 				...architecture,
-				walk: walkOnEspira(architecture, espiraStones),
+				walk: overTheRim(walkOnEspira(architecture, espiraStones), architecture.stonework),
 				fallY,
 				currents,
 				ballPassage: portals.ballPassage,
