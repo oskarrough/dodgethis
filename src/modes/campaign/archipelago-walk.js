@@ -2030,6 +2030,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const back = leaptAtHeron(lastSafe, p)
 				? places.heronLeap.to
 				: (upTowerStair(lastSafe) ??
+					backOnWestGlass(lastSafe) ??
 					backOnWestBridge(lastSafe, p, cleared.has('island-level-3')) ??
 					backOnRaceBridge(lastSafe, p) ??
 					backOnPorch(lastSafe, p) ??
@@ -2048,6 +2049,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const { x0, x1, z0, z1, landings, top } = places.towerStair
 		if (x < x0 || x > x1 || z < z0 || z > z1 || y > top) return null
 		return landings.findLast(({ from }) => y > from)?.to
+	}
+
+	// Once Level 6 is won you know the way, and a leap for the Glass Steps ends where it began.
+	function backOnWestGlass({ x, y, z }) {
+		const { from, to } = places.westGlassFall
+		if (cleared.has('island-level-6') || y < from.low || y > from.high) return null
+		return x > from.x0 && x < from.x1 && z > from.z0 && z < from.z1 ? to : null
 	}
 
 	// Only a leap from the Aqueduct's tower stair, out between the two Glasses, counts.

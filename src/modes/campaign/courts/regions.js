@@ -36,6 +36,12 @@ export const places = {
 		over: { x0: -2.4, x1: 2.4, z0: 43.5, z1: 59.4 },
 		to: { x: -5.2, y: 0, z: 56.5, yaw: 0, pitch: 0 },
 	},
+	// Coming up from Level 7 you see the forecourt's stair straight ahead over the drop, but the way on to
+	// Level 6 is the stair behind you, back to the Aqueduct. Fall from West Glass and you stand before it.
+	westGlassFall: {
+		from: { x0: -9.2, x1: -2.2, z0: 50.8, z1: 59.2, low: -0.4, high: 0.4 },
+		to: { x: -4.75, y: 0, z: 55.6, yaw: -2.85, pitch: 0 },
+	},
 	// Any other fall from that stair ends on it again, on the landing below, facing the way up.
 	towerStair: {
 		x0: -1.8,
@@ -71,14 +77,20 @@ export const pennantSpots = [
 	{ x: 49.15, y: 9.6, z: 43.1, wide: 9.2, turn: 1.21, tilt: 0.35, count: 13 },
 	{ x: 46, y: 8.04, z: 47.15, wide: 3.2, turn: Math.PI, count: 7 },
 	{ x: 48.75, y: 8.16, z: 54.68, wide: 2.6, turn: Math.PI, count: 6 },
+	// On West Glass, from the north kerb to the arch, along it to the stair down to the Aqueduct, and across
+	// that stair's head. The first is the one you see while the forecourt's stair draws you to the drop.
+	{ x: -4.35, y: 3.2, z: 52.21, wide: 2.63, turn: -1.031, tilt: 0.27, count: 6 },
+	{ x: -4.13, y: 3.2, z: 56.2, wide: 5.55, turn: 1.416, tilt: 0.127, count: 12 },
+	{ x: -3.4, y: 2.85, z: 58.95, wide: 2.5, turn: Math.PI, count: 6, posts: 0 },
 	{ x: 71.26, y: 4.6, z: 45.75, wide: 2.46, turn: Math.PI / 2, posts: 1.4 },
 ]
 
 // Slim posts on the kerbs, so nobody walking the road can catch on them.
 export function pennantPosts(w, { x, y, z, wide, turn, posts }) {
+	const along = Math.abs(Math.sin(turn)) > 0.5
 	for (const side of [-1, 1]) {
-		const px = x + (turn ? 0 : (side * wide) / 2)
-		const pz = z + (turn ? (side * wide) / 2 : 0)
+		const px = x + (along ? 0 : (side * wide) / 2)
+		const pz = z + (along ? (side * wide) / 2 : 0)
 		w.block('biscuit', px, pz, 0.24, 0.24, posts, y + 0.1, 0.05)
 		w.block('celadon', px, pz, 0.36, 0.36, y + 0.06, y + 0.16, 0.03)
 	}
@@ -218,6 +230,10 @@ function buildMirrors(collision, glassSteps) {
 			gaps: { west: [[56, 1.7]], south: [[23, 1.7]] },
 		})
 		addSpan(local, collision, { from: [23, 3.6, 59.2], to: [23, 3.6, 65.05], width: 3 })
+		const posts = solid(local, collision)
+		pennantPosts(posts, pennantSpots.at(-2))
+		posts.block('biscuit', -5, 51.13, 0.24, 0.24, 0, 2.95, 0.05)
+		posts.block('celadon', -5, 51.13, 0.36, 0.36, 2.91, 3.01, 0.03)
 		// The Glass Steps: stone posts rising toward the forecourt's south kerb.
 		const w = solid(local, glassSteps)
 		for (const { x, z, top } of places.glassSteps) {
