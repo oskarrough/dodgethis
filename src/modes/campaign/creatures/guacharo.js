@@ -17,7 +17,7 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // most likely does not come, and nothing tells you either way.
 //
 // Hook: `const flyer = nightFlyer(scene, signal, { met, meet, clear, spare })`, `spare(ball)` true for a
-// throw meant for somebody else, then `flyer(dt, sim, taken)` each
+// throw meant for somebody else, then `flyer(dt, sim, taken, perch)` each
 // frame after the walk has stepped, `taken` while a creature answers a challenge or the ferry sails. The
 // ball stays yours in the simulation all the while, so a call brings it home out of its cheeks.
 
@@ -261,7 +261,7 @@ export function nightFlyer(scene, signal, { met, meet, clear, spare = () => fals
 		}
 	}
 
-	function steer(dt, sim) {
+	function steer(dt, sim, perch) {
 		const p = sim.player
 		let pace = 9
 		let grip = 3
@@ -274,6 +274,10 @@ export function nightFlyer(scene, signal, { met, meet, clear, spare = () => fals
 				pace = 11
 				grip = 1.5
 			}
+		} else if (perch) {
+			// While the star leads, wait by its door instead of getting ahead
+			// of the player on the stairs. A game of catch still takes precedence.
+			spot.copy(perch)
 		} else if (mode === 'carry' && age < CARRY - 1.2) {
 			// Round and round above you, showing it off.
 			const a = p.yaw + Math.PI + 0.6 * Math.sin((age / CARRY) * Math.PI * 2)
@@ -309,15 +313,17 @@ export function nightFlyer(scene, signal, { met, meet, clear, spare = () => fals
 		clicks = mode === 'eyes' ? 1 : 1.8 + 2.5 * Math.random()
 	}
 
-	function draw(dt, sim) {
+	function draw(dt, sim, perch) {
 		const p = sim.player
 		const ball = yourBall(sim.balls)
 		const ease = 1 - Math.exp(-8 * dt)
 		const joy = clamp((t - glad) / 1.1, 0, 1)
+		const glance = perch && !ball && at.distanceTo(perch) < 1 && t % 3.2 < 1.1
+		const toward = glance ? perch.door : eye
 		const face =
 			mode === 'leave' && age > 0.9
 				? Math.atan2(speed.x, speed.z)
-				: Math.atan2(eye.x - at.x, eye.z - at.z)
+				: Math.atan2(toward.x - at.x, toward.z - at.z)
 		turned += turnTo(turned, face) * (1 - Math.exp(-5 * dt))
 		const side = speed.x * Math.cos(turned) - speed.z * Math.sin(turned)
 		const ahead = speed.x * Math.sin(turned) + speed.z * Math.cos(turned)
@@ -341,7 +347,7 @@ export function nightFlyer(scene, signal, { met, meet, clear, spare = () => fals
 		const rate = mode === 'eyes' ? 0 : lerp(7.5, 13, clamp(speed.length() / 8, 0, 1)) + 3 * full
 		beat += rate * dt
 		// The slits follow your ball, wherever it is, and you when it is in your hand.
-		const look = ball && ball !== meal ? probe.set(ball.x, ball.y, ball.z) : probe.copy(eye)
+		const look = probe.copy(ball && ball !== meal ? ball : toward)
 		root.updateMatrixWorld()
 		root.worldToLocal(look)
 		const reach = Math.max(1, look.length())
@@ -387,7 +393,7 @@ export function nightFlyer(scene, signal, { met, meet, clear, spare = () => fals
 
 	const later = () => (parted ? AGAIN : met ? Infinity : FIRST)
 
-	const flyer = (dt, sim, taken) => {
+	const flyer = (dt, sim, taken, perch) => {
 		if (!(dt > 0)) return
 		t += dt
 		age += dt
@@ -418,7 +424,8 @@ export function nightFlyer(scene, signal, { met, meet, clear, spare = () => fals
 			go('leave')
 		}
 		think(dt, sim)
-		steer(dt, sim)
+		const waiting = mode === 'hover' && perch
+		steer(dt, sim, waiting)
 		watch(dt, p)
 		click(dt, p)
 		if (mode === 'leave' && (age > 7 || at.distanceTo(eye) > 45)) {
@@ -427,7 +434,7 @@ export function nightFlyer(scene, signal, { met, meet, clear, spare = () => fals
 			wait = later()
 			return
 		}
-		draw(dt, sim)
+		draw(dt, sim, waiting)
 		if (meal) carry(meal, dt)
 	}
 	// A Challenge begins: gone at once, and your ball is let go.

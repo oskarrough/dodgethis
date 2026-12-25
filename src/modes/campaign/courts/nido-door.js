@@ -154,6 +154,8 @@ export function nidoDoor(scene, signal, memory, hooks) {
 	const gap = new THREE.Vector3(11.45, 2.22, 84.5)
 	const turn = new THREE.Vector3(14.42, 2.19, 83.4)
 	const cradle = new THREE.Vector3(moon.x, moon.y + 1.88, moon.z + 0.12)
+	// High on the far side of the gap, clear of the star and the shutter.
+	const perch = { x: 14.45, y: 4.1, z: 84.9, door: cradle }
 	let flight
 	function home() {
 		flight = null
@@ -237,6 +239,7 @@ export function nidoDoor(scene, signal, memory, hooks) {
 	const dark = new THREE.Color('#654358')
 	return {
 		id: 'nido',
+		perch: () => (flight && !won ? perch : null),
 		way: { x: moon.x, z: moon.z, yaw: 0 }, // facing in
 		...hooks,
 		tell(f) {

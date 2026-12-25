@@ -2509,6 +2509,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			active && !flying && !closeEditor ? dt : 0,
 			sim,
 			challenging !== null || ferry.sailing || swoop.active,
+			nido.perch(),
 		)
 		rail(ferry.homeward, sim.player)
 		let slice = currentSlice()
