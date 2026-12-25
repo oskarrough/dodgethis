@@ -139,6 +139,8 @@ function restingGaban(start, answers, say, eager, clear) {
 			const y = start.ground + scale
 			const { x, z } = figure.root.position // he may be on his way to his post
 			Object.assign(held, { x, y, z, vx: 0, vy: 0, vz: 0, rest: 0 })
+			// Making off with it, he holds it up for you to see (channel-gaban.js).
+			if (start.flaunt && coat.mode === 'inspect' && t - coat.since > 0.3) go('taunt', sim)
 			if (taken && (challenged === start || start.keeps)) return
 			taken = false
 			if (challenged || t - coat.since > G.look) lob(sim)
@@ -175,6 +177,7 @@ function restingGaban(start, answers, say, eager, clear) {
 			t += dt
 			if (!held && Math.hypot(player.x - at.x, player.z - at.z) > EARSHOT) return
 			mind(dt, sim, challenged)
+			start.holds = !!held
 			spot(sim, challenged)
 			if (aside) {
 				const dx = at.x - player.x
@@ -196,6 +199,12 @@ function restingGaban(start, answers, say, eager, clear) {
 				}
 			}
 			const age = t - coat.since
+			if (coat.mode === 'taunt') {
+				const { wave = null, hops = false } = start.flaunt ?? {}
+				if (wave !== null || hops)
+					figure.root.position.y += scale * SPOTS.hop * Math.abs(Math.sin((age * Math.PI) / 0.42))
+				return figure.draw({ t, coat: { ...coat, wave } })
+			}
 			if (!spotted || challenged || coat.mode !== 'beg') return figure.draw({ t, coat })
 			// He scoops every hand in towards his belly, and all of him leaves the floor.
 			figure.root.position.y += scale * SPOTS.hop * Math.abs(Math.sin((age * Math.PI) / 0.8))
@@ -208,6 +217,7 @@ function restingGaban(start, answers, say, eager, clear) {
 		reset() {
 			rise()
 			known = held = lobbed = null
+			start.holds = false
 			spotted = ahead = passed = false
 			calledAt = -Infinity
 			voice = null

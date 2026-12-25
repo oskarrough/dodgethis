@@ -1761,7 +1761,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		sim.player.yaw = yaw
 		sim.player.pitch = pitch
 		mirrorEcho.beforeSim(sim)
-		if (sim.click(bob()) === 'throw') {
+		const did = sim.click(bob())
+		// With your ball in his hands, he is the one to answer.
+		if (did === 'grab') channel.call(sim.player)
+		if (did === 'throw') {
 			// Thrown into a socket at arm's length, the ball is seated before it ever flies.
 			const ball = yourBall(sim.balls)
 			flung = ball ? throwOf(ball) : null
@@ -1786,6 +1789,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			astray < HINT_AFTER ||
 			flying ||
 			ferry.holding ||
+			channel.bears ||
 			calling ||
 			!answers
 		) {
@@ -1813,6 +1817,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (!canCall) return
 		rightHeld = true
 		play.hand.beckon()
+		if (channel.call(sim.player)) return
 		if (sim.player.held === null) calling ??= { left: T.beckonBeat }
 	}
 
@@ -2170,7 +2175,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			challenging = null
 		const resumes = active && !flying && !closeEditor && !round
 		if (
-			channel.step(resumes ? dt : 0, sim.player, challenging?.start === channeled) &&
+			channel.step(resumes ? dt : 0, sim.player, challenging?.start === channeled, !!challenging) &&
 			!challenging
 		)
 			eager ??= { start: channeled, age: 0, hit: true }
@@ -2437,6 +2442,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			!challenging && !rig.detached && !arrows.size,
 			view.inkBall,
 			app.camera.view,
+		)
+		yaw += channel.follow(
+			active && !flying && !closeEditor && !swoop.active ? dt : 0,
+			sim.player,
+			!challenging && !rig.detached && !arrows.size,
 		)
 		copycat(
 			active && !flying && !closeEditor ? dt : 0,
@@ -3390,7 +3400,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const channel = channelGaban(
 		channeled,
 		starts.find((s) => s.island.level === 2),
-		{ floor: architecture.floor, lineClear },
+		{
+			floor: architecture.floor,
+			lineClear,
+			say: (fact, player) => sounds.play(fact, player),
+			callHome: () => sim.callHome(),
+		},
 	)
 	function seatGaban(won) {
 		const has = (level) => cleared.has(`island-level-${level}`)

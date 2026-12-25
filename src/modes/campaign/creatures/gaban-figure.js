@@ -196,6 +196,7 @@ const lap = [
 	twice(arm([1.02, 0.24, 1.0], [1, 0.2, 0], [0, -0.2, 1], [0, 1, 0.2])),
 ]
 
+const PROUD = 1.7
 const calm = {
 	lean: 0,
 	squash: 0,
@@ -333,6 +334,24 @@ const acts = {
 			arms: withPair(folded, 0, [raised, { ...right, wrist: [x, y, z + 0.28 * slap] }], 1),
 		}
 	},
+	// Look what I have! Your ball high over his head in the top pair, and a wave of it from side to side when you
+	// ask. He goes off with it like that too.
+	taunt(age, { wave = null }) {
+		const k = wave === null ? 0 : bump(wave)
+		const sway = 0.6 * k * sin((wave ?? 0) * 13)
+		// His hands are under it and to the sides, so that all of it shows.
+		const pair = sides.map((side) =>
+			arm([0.32 + sway * side, 2.62, 0.2], [1, 0, 0.2], [0.35, 1, 0], [-1, 0.5, 0]),
+		)
+		return {
+			...calm,
+			twist: -0.2 * sway,
+			open: 2,
+			pupil: 0.8,
+			arms: [pair, twice(strolling[1][0]), twice(strolling[2][0])],
+			ball: [sway, 3.1, 0.24],
+		}
+	},
 	hurt(age) {
 		const shake = sin(age * 38) * (1 - clamp(age / 0.45))
 		return {
@@ -354,6 +373,7 @@ const TAKES = {
 	beg: 0.26,
 	inspect: 0.1,
 	no: 0.2,
+	taunt: 0.16,
 	hurt: 0.07,
 }
 const blend = (a, b, k) => {
@@ -655,10 +675,17 @@ export function gabanFigure() {
 	// Out for a walk: `stride` in radians, a step for every half turn, and `much` from 0 to 1.
 	const stroll = { stride: 0, much: 0 }
 	function draw({ t, windup = 0, coat, cracked = false, blow, beaten = -1, kept = 0 }) {
-		const { mode = 'guard', was = 'guard', since = -9, slow = false, lesson = false } = coat ?? {}
+		const {
+			mode = 'guard',
+			was = 'guard',
+			since = -9,
+			slow = false,
+			lesson = false,
+			wave,
+		} = coat ?? {}
 		const now = beaten >= 0 ? t - beaten : t
 		const age = max(0, now - since)
-		const told = { t: now, was, slow, lesson }
+		const told = { t: now, was, slow, lesson, wave }
 		const takes = slow ? 0.8 : TAKES[mode]
 		let pose = blend(acts[was](9, told), acts[mode](age, told), ease(age / takes))
 		if (beaten < 0 && kept > ASKS.after && (mode === 'guard' || mode === 'beg'))
@@ -687,6 +714,8 @@ export function gabanFigure() {
 					return { ...one, wrist: [x, y + 0.25 * abs(swing), z + swing] }
 				}),
 			)
+			// Whatever he holds over his head stays up there.
+			if (mode === 'taunt') swinging[0] = pose.arms[0]
 			pose = { ...pose, arms: blendArms(pose.arms, swinging, much) }
 			pose.lean += 0.09 * much
 			// He comes down on each foot, and all of him settles after it.
@@ -731,6 +760,8 @@ export function gabanFigure() {
 		const held = beaten < 0 && pose.ball
 		ball.visible = !!held
 		if (held) ball.position.set(...held)
+		// Held up to be seen from across the Aqueduct, it is drawn larger than it is.
+		ball.scale.setScalar(mode === 'taunt' ? lerp(1, PROUD, ease(age / 0.25)) : 1)
 		plaster.visible = cracked || beaten >= 0
 		const r = radiusAt(sore[1]) + 0.1
 		plaster.position.set(sin(sore[0]) * r, sore[1], cos(sore[0]) * r)

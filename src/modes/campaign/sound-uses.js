@@ -279,6 +279,19 @@ export const sounds = {
 				a.noise({ ...how, from: 420, to: 180, dur: 0.08, gain: 0.5 * gain, delay })
 		},
 	),
+	'gaban.taunt': sound('Gabán', 'He calls and waves your ball at you', (a, point, gain, how) =>
+		[0, 0.17, 0.34].forEach((delay, i) =>
+			a.blip({
+				...how,
+				type: 'triangle',
+				freq: [250, 310, 250][i],
+				slideTo: [330, 400, 190][i],
+				dur: i === 2 ? 0.3 : 0.14,
+				gain: 0.42 * gain,
+				delay,
+			}),
+		),
+	),
 	'gaban.startle': sound('Gabán', 'You have caught his ball', (a, point, gain, how) =>
 		a.blip({
 			...how,
