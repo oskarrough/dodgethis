@@ -220,6 +220,7 @@ const GAZE = Math.cos((30 * Math.PI) / 180)
 // Kept waiting this long by someone whose hand never leaves the mouse, he hops round into view instead.
 // Seconds, metres. `room` is his distance from you, `clear` from whoever waits his turn.
 const ROUND = { after: 1, rest: 0.15, lift: 0.9, time: 0.6, room: [3.2, 4.2, 5.4], clear: 1.8 }
+const BRUSH = 1 // radians a wall may turn a throw that only brushed it
 const CALLS = 3 // seconds between Gabán's calls to someone who has turned away
 // Real seconds, metres over his feet, and how far off the crosshair the turn begins and ends.
 const GLANCE = {
@@ -2109,6 +2110,7 @@ export function createSimulation(
 			return
 		}
 		if (hit.target !== undefined) touchBell(ball, hit.target)
+		const heading = Math.atan2(ball.vx, ball.vz)
 		// How hard it struck, for the ear only: speed along the normal, before the rebound.
 		const speed = -Math.min(0, ball.vx * normal.x + ball.vy * normal.y + ball.vz * normal.z)
 		Object.assign(ball, along(point, normal, T.ballRadius + 1e-5))
@@ -2147,9 +2149,15 @@ export function createSimulation(
 			ball.vy -= 1.6 * into * normal.y
 			ball.vz -= 1.6 * into * normal.z
 		}
-		// `skipped`: since it left your hand it has touched nothing but paving. Only the World's
-		// first meetings read it: a low throw that skips once is still a throw at whoever it reaches.
-		ball.skipped = normal.y === 1 && (!ball.bounced || ball.skipped === true)
+		// `skipped`: since it left your hand it has touched nothing but paving, or only brushed one wall
+		// on its way. Only the World's first meetings read it: a low throw that skips once, or shaves a
+		// corner, is still a throw at whoever it reaches.
+		const turned = Math.atan2(ball.vx, ball.vz) - heading
+		const brushed =
+			normal.y === 0 &&
+			!ball.bounced &&
+			Math.abs(Math.atan2(Math.sin(turned), Math.cos(turned))) < BRUSH
+		ball.skipped = brushed || (normal.y === 1 && (!ball.bounced || ball.skipped === true))
 		// Which way it was going as it left the paving: whatever knocks it afterwards changes that.
 		if (ball.skipped) ball.skipTo = Math.atan2(ball.vx, ball.vz)
 		ball.bounced = true
@@ -2349,6 +2357,14 @@ export function createSimulation(
 			if (ball.touchedAt !== undefined && ball.owner === 'jar' && !ball.bounced)
 				if (sim.t - ball.touchedAt >= T.firstFight.late || player.held !== null) reboundBall(ball)
 		}
+		// In these first fights there is one ball to mind at a time. Your spent one is gone as soon as
+		// the next is in your hand or on its way to you.
+		if (
+			firstFight?.rolls &&
+			!sim.over &&
+			(player.held !== null || balls.some((b) => b.owner === 'jar' && !b.gone && !b.bounced))
+		)
+			for (const b of balls) if (b.owner !== 'held' && b.bounced) b.gone = true
 		// Forget spent balls, but keep the held one and anything still in the air.
 		for (let i = balls.length - 1; i >= 0; i--) if (balls[i].gone) balls.splice(i, 1)
 		// Where he has `patience` with an empty hand, yours stays empty for the ball he has thrown you.

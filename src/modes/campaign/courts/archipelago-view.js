@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass.js'
+import { sandstone } from '../../../core/sandstone.js'
 import { clayGeometry } from './architecture-view.js'
 import { glaze } from './light.js'
 import { drawnBaths } from './drawn-baths.js'
@@ -134,8 +135,11 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 	const curvedShade = own(makeStyleMaterial('courtShade'))
 	const flatShade = own(makeStyleMaterial('courtShade', { flat: true }))
 
+	const gateGlaze = own(makeStyleMaterial('seaTeal'))
+
 	let drain, room, workshop, basin, swifts, soles
 	const stone = new Map()
+	const gates = new Map()
 	for (const island of archipelago.islands) {
 		const group = new THREE.Group()
 		group.name = island.name
@@ -157,6 +161,19 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 		)
 		group.add(ink, wash)
 		stone.set(island, [ink, wash])
+		// Glazed teal like every other door, and out of sight until a Challenge shuts them.
+		if (island.gates?.length)
+			gates.set(
+				island,
+				island.gates.map(({ x, z, width, depth, height }) => {
+					const gate = new THREE.Mesh(own(sandstone(width, height, depth)), gateGlaze)
+					gate.position.set(x, -height, z)
+					gate.userData.height = height
+					gate.visible = false
+					group.add(gate)
+					return gate
+				}),
+			)
 
 		if (island.heltborg) {
 			clearers.push(addCrownLamp(wash))
@@ -213,6 +230,16 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 		for (const m of stone.get(part)) m.visible = u < 1
 	}
 
+	// And the gates come up in the doorways it leaves behind.
+	const RISE = 0.9 // seconds
+	let shut, risen
+	function raise(age) {
+		risen = age
+		const u = Math.min(1, age / RISE)
+		for (const gate of gates.get(shut) ?? [])
+			gate.position.y = gate.userData.height * (u * u * (3 - 2 * u) - 0.5)
+	}
+
 	return {
 		root,
 		surfaceFor,
@@ -235,6 +262,9 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 				sink(part, 0)
 				if (part === island) for (const mesh of meshes) mesh.visible = false
 			}
+			for (const [court, both] of gates) for (const gate of both) gate.visible = court === island
+			shut = island
+			raise(0)
 			room.root.visible = !island
 			workshop.beckon(!island)
 			if (soles) {
@@ -246,6 +276,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 		},
 		// The Challenge has the floor. The way out sinks by the clock on the wall, even while time holds still.
 		closeFloor(dt) {
+			if (risen < RISE) raise(risen + dt)
 			for (const part of stone.keys())
 				if (part.sinks && part.sunk < SINK.time) sink(part, part.sunk + dt)
 		},

@@ -201,15 +201,30 @@ const courtPlantings = {
 	},
 }
 
+// The Puffers' court on Level 3. Its two travel doors have gates that rise for a round.
+const puffersCourt = {
+	level: 3,
+	cx: -27,
+	cz: 76,
+	y: 0.9,
+	gated: true,
+	doors: [
+		{ axis: 'z', x: -19.25, z: 76.5, width: 3.4 },
+		{ axis: 'z', x: -34.75, z: 76.5, width: 3.4 },
+	],
+}
+
 // During a round the numbered simulation owns all collision. Draw the same stone
 // without cutting the travel doors, including any cuts that nick an interior wall.
+// Where the doors have gates, the World's view raises those in the doorways instead.
 export function closedCourt(level, obstacles) {
-	return buildCourtIsland(null, { level }, obstacles)
+	const spec = level === puffersCourt.level ? puffersCourt : { level }
+	return buildCourtIsland(null, spec, obstacles)
 }
 
 // Convert one of levels 3..10 into a floating clay island with punched perimeter doorways.
 function buildCourtIsland(collision, spec, obstacles = []) {
-	const { level, cx, cz, y, doors = [] } = spec
+	const { level, cx, cz, y, doors = [], gated } = spec
 	const { boxes } = levels[level - 1]
 	let minX = Infinity,
 		maxX = -Infinity,
@@ -225,7 +240,8 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 	const midZ = (minZ + maxZ) / 2
 	const sizeX = maxX - minX
 	const sizeZ = maxZ - minZ
-	const offset = collision ? { x: cx - midX, y, z: cz - midZ } : null
+	const offset = { x: cx - midX, y, z: cz - midZ }
+	const gates = []
 	const local = clayWorld()
 	const w = collision ? mirrorWorld(local, collision, offset) : local
 	const parts = []
@@ -235,7 +251,7 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 	const pavingY = 0.018
 	const deckClay = level === 5 ? 'celadon' : level >= 9 ? 'slate' : 'biscuit'
 	const plinth = w.block(deckClay, midX, midZ, sizeX + 0.9, sizeZ + 0.9, -11, 0, 0.18)
-	if (doors.length) plinth.top = pavingY / 2
+	if (collision && doors.length) plinth.top = pavingY / 2
 
 	// Convert doorway specs (given in world XZ) into local court coordinates with generous depth.
 	const localDoors = doors.map((d) => ({
@@ -278,6 +294,15 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 		}
 		// Tall walls frame their doorway with an overhead stone lintel; low walls stay open to sky.
 		const lintelLow = 2.75
+		if (gated)
+			for (const [a, b] of gaps)
+				gates.push({
+					x: along ? box.x : (a + b) / 2,
+					z: along ? (a + b) / 2 : box.z,
+					width: along ? box.halfX * 1.4 : b - a,
+					depth: along ? b - a : box.halfZ * 1.4,
+					height: Math.min(box.height, lintelLow),
+				})
 		if (box.height > lintelLow + 0.35) {
 			const cap = options.cap ?? clay
 			for (const [lo, hi] of gaps) {
@@ -420,6 +445,7 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 		deck: { x: cx, y, z: cz, halfX: sizeX / 2, halfZ: sizeZ / 2 },
 		forms: local.geometry.forms,
 		parts,
+		gates,
 		print: localPrint(local.geometry.forms),
 	}
 }
@@ -782,16 +808,7 @@ export function buildArchipelago() {
 	// In the Challenge the fish keep the whole parapet, as on the numbered level.
 	const basinGate = { axis: 'x', x: -52.5, z: 29.5, width: 2 }
 	const courtSpecs = [
-		{
-			level: 3,
-			cx: -27,
-			cz: 76,
-			y: 0.9,
-			doors: [
-				{ axis: 'z', x: -19.25, z: 76.5, width: 3.4 },
-				{ axis: 'z', x: -34.75, z: 76.5, width: 3.4 },
-			],
-		},
+		puffersCourt,
 		{
 			level: 4,
 			cx: -48,

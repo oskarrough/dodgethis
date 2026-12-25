@@ -1713,7 +1713,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (cleared.has(start.island.name) || ball.toss) return false
 		if (takerOf(start)?.hit()) return true
 		// Off a wall it is an accident, and so is one that only rolls up. Off the paving and still
-		// flying, it is a low throw.
+		// flying it is a low throw, and one that merely brushed a wall was meant for him too.
 		if (ball.bounced) {
 			const turned = Math.atan2(ball.vx, ball.vz) - ball.skipTo
 			const straight = Math.abs(Math.atan2(Math.sin(turned), Math.cos(turned))) < 0.1
