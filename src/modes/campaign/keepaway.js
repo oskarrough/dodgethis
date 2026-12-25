@@ -42,14 +42,17 @@ export function createKeepaway(sim, { emit, hidden, covered, clears, throwFrom, 
 		face(jar, to)
 		face(to, jar)
 		pose(jar, 'pass', 'inspect')
-		pose(to, 'receive', 'beg')
+		// The opening pass is always across the near side. For the others he picks his arc now,
+		// so the far pair of hands can go up before the ball leaves his.
+		const low = flight(jar, to, count, K.low)
+		if (opening || clears(low, low.time)) pose(to, 'receive', 'beg')
+		else pose(to, 'signal', 'taunt')
 		jar.coat.passes = passes
 		jar.next = opening ? jar.next + T.windup : sim.t + (count === 2 ? K.quick : K.wait)
 	}
 	prepare(jars[0], jars.length, 0, true)
 
-	function pass(jar, count) {
-		const to = next(jar)
+	function flight(jar, to, count, lift) {
 		const time = count === 2 ? K.fast : K.flight
 		const along = (at, offset) => ({
 			x: at.x + Math.sin(at.yaw) * offset,
@@ -57,11 +60,22 @@ export function createKeepaway(sim, { emit, hidden, covered, clears, throwFrom, 
 		})
 		const from = along(jar, K.hand)
 		const end = along(to, K.hand)
-		const ball = {
+		return {
+			time,
 			...from,
 			y: jar.y + K.chest,
 			vx: (end.x - from.x) / time,
 			vz: (end.z - from.z) / time,
+			gravity: (8 * lift) / (time * time),
+			vy: (to.y - jar.y + 4 * lift) / time,
+		}
+	}
+
+	function pass(jar, count) {
+		const to = next(jar)
+		const { time, ...arc } = flight(jar, to, count, to.coat.mode === 'signal' ? K.high : K.low)
+		const ball = {
+			...arc,
 			id: nextId(),
 			owner: 'jar',
 			from: jar.index,
@@ -71,14 +85,9 @@ export function createKeepaway(sim, { emit, hidden, covered, clears, throwFrom, 
 			rest: 0,
 			bounced: false,
 		}
-		for (const lift of [K.low, K.high]) {
-			ball.gravity = (8 * lift) / (time * time)
-			ball.vy = (to.y - jar.y + 4 * lift) / time
-			if (clears(ball, time)) break
-		}
 		pose(jar, 'guard', 'lob')
 		balls.push(ball)
-		emit('spit', { jar: jar.index, ball: ball.id, ...from, y: ball.y, next: jar.next })
+		emit('spit', { jar: jar.index, ball: ball.id, x: ball.x, z: ball.z, y: ball.y, next: jar.next })
 	}
 
 	// The last one brings it to you himself. Stop short of the glove, with the ball still overhead.
@@ -132,6 +141,7 @@ export function createKeepaway(sim, { emit, hidden, covered, clears, throwFrom, 
 					case 'pass':
 						if (sim.t >= jar.next) pass(jar, count)
 						return
+					case 'signal':
 					case 'receive':
 						break
 					case 'startle':

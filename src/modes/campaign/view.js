@@ -763,6 +763,7 @@ export function createLevelView(
 	const shadowMaterial = own(glowMaterial(ink, 0.42))
 	const ringGeometry = own(new THREE.RingGeometry(T.ballRadius * 1.16, T.ballRadius * 1.23, 48))
 	const ringMaterial = own(glowMaterial(cream))
+	let landingRing
 	const dotGeometry = own(new THREE.CircleGeometry(1, 12))
 	const dotMaterial = own(glowMaterial(cream, 0.9))
 	const dots = Array.from({ length: T.arcDots }, () => {
@@ -1052,6 +1053,7 @@ export function createLevelView(
 
 	// Tracking a moving surface must use the requested pose, never the last draw.
 	function poseCast(slice, fallen) {
+		if (landingRing) landingRing.visible = false
 		if (fallen != null) {
 			traveller.draw(slice, fallen, scarfWalls)
 			traveller.held.userData.ballId = slice.held
@@ -1172,6 +1174,23 @@ export function createLevelView(
 					jar.shadow.visible = true
 					jar.shadow.scale.setScalar(1.15 * jar.spec.scale)
 					jar.holder.position.set(x, y, depth)
+					// Only a lob has a blind side. Mark where it comes down, just short of his hands.
+					if (slice.coats?.[i]?.mode === 'signal' && alive) {
+						if (!landingRing) {
+							landingRing = new THREE.Mesh(ringGeometry, ringMaterial)
+							landingRing.layers.set(FORWARD_LAYER)
+							landingRing.rotation.x = -Math.PI / 2
+							root.add(landingRing)
+						}
+						const ahead = T.keepaway.hand + 0.45
+						landingRing.visible = true
+						landingRing.position.set(
+							x + ahead * Math.sin(jarYaw),
+							base + 0.04,
+							depth + ahead * Math.cos(jarYaw),
+						)
+						landingRing.scale.setScalar(5 + 0.5 * Math.sin(slice.t * 10))
+					}
 					const stride = slice.coats?.[i]?.stride
 					jar.figure.stroll.much = stride ? 1 : 0
 					jar.figure.stroll.stride = stride ?? 0

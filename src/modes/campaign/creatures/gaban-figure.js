@@ -306,6 +306,19 @@ const acts = {
 		pose.ball = [0, 2.42, 1.65]
 		return pose
 	},
+	signal(age) {
+		// He has to jump to show even the tips of his fingers above the stone.
+		const pose = acts.receive(age)
+		const hop = bump(age / 1.1)
+		const wave = 0.42 * sin(15 * age)
+		const up = sides.map((side) =>
+			arm([1.1 + side * wave, 3.2, 0.45], [1, 0, 0], [wave * side, 1, 0], [0, 0, 1]),
+		)
+		pose.lift += 4.5 * hop
+		pose.y = 0.8
+		pose.arms = withPair(pose.arms, 0, up, ease(hop * 2))
+		return pose
+	},
 	receive(age) {
 		const pose = acts.beg(age)
 		return { ...pose, arms: [wide, ...pose.arms.slice(1)] }
@@ -386,6 +399,7 @@ const TAKES = {
 	startle: 0.08,
 	beg: 0.26,
 	pass: 0.14,
+	signal: 0.16,
 	receive: 0.16,
 	inspect: 0.1,
 	no: 0.2,
