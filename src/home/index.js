@@ -444,11 +444,7 @@ export function homeMenu(
 				}
 			}
 			async function activate(index) {
-				if (leaving) {
-					// Keep can still withdraw a replacement while the World loads.
-					if (buttons[index].dataset.save === 'back') games.back()
-					return
-				}
+				if (leaving) return
 				if (buttons[index].hasAttribute('data-switch')) return switchPage()
 				if (buttons[index] === studioButton) {
 					if (chooserOpen()) closeChooser(true)
@@ -610,8 +606,8 @@ export function homeMenu(
 						},
 				device: setDevice,
 			})
-			// Start on Play, or on the chosen map when returning from the lobby.
-			let previous = 0
+			// Start on the last game, or on the chosen map when returning from the lobby.
+			let previous = buttons.findIndex((b) => b.ariaCurrent === 'true')
 			if (others && options.backdrop)
 				previous = buttons.findIndex((b) => b.dataset.map === setup.map)
 			controls.point(Math.max(0, previous))

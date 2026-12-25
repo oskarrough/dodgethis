@@ -1,4 +1,4 @@
-import { places, savedGames } from '../modes/campaign/saved-games.js'
+import { savedGames } from '../modes/campaign/saved-games.js'
 
 // A child can find their own game by shape as well as by colour, before they can read.
 const signs = [
@@ -25,46 +25,41 @@ function wins(game) {
 	return n === 1 ? '1 win' : `${n} wins`
 }
 
+const plus =
+	'<svg aria-hidden="true" viewBox="0 0 40 40" fill="currentColor"><path d="M18 7h4v11h11v4H22v11h-4V22H7v-4h11Z"/></svg>'
+const bin =
+	'<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 9v9m4-9v9"/></svg>'
+
 function home({ games, current }) {
-	if (!games.length) return '<button class="front-play" data-save="new">Play</button>'
-	return `<button class="front-play" data-save="continue">Continue
-		<span class="save-name">${sign(current)} ${signs[current][0]} <small>· ${wins(games[current])}</small></span></button>
-		<div class="save-actions">
-			<button data-save="new">New game</button>
-			${games.length > 1 ? '<button data-save="switch">Switch game</button>' : ''}
-		</div>`
+	const slots = games.map((game, i) => {
+		const name = signs[i][0]
+		const label = game ? `Continue ${name}, ${wins(game)}` : `New game, ${name}`
+		return `<button class="save-slot" data-save="${game ? 'pick' : 'new'}" data-index="${i}" aria-current="${current === i}" aria-label="${label}">
+			${game ? `${sign(i)}<small>${wins(game)}</small>` : plus}</button>`
+	})
+	const bins = games.map((game, i) =>
+		game
+			? `<button data-save="ask" data-index="${i}" aria-label="Delete ${signs[i][0]}">${bin}</button>`
+			: '<span></span>',
+	)
+	return `<div class="save-choices">${slots.join('')}${bins.join('')}</div>`
 }
 
-function choices({ games, current }, replacing) {
-	return `<h2>${replacing ? 'Replace a game' : 'Switch game'}</h2>
-		<div class="save-choices">${games
-			.map(
-				(game, i) =>
-					`<button data-save="pick" data-index="${i}" aria-current="${current === i}">
-		${sign(i)}${signs[i][0]}<small>${wins(game)}</small></button>`,
-			)
-			.join('')}</div>
-		<button data-save="back">Back</button>`
-}
-
-function confirmation(game, index) {
-	const loss = game.cleared?.length ? `your ${wins(game)}` : 'your place'
-	return `<h2>${sign(index)} Replace ${signs[index][0]}?</h2>
-		<p id="save-loss">You’ll lose ${loss} and everything you’ve found in this game.</p>
-		<div class="save-actions"><button data-save="back">Keep</button>
-		<button data-save="replace" aria-describedby="save-loss">Replace</button></div>`
+function confirmation(index) {
+	return `<h2 aria-label="Delete ${signs[index][0]}?">Delete ${sign(index)}?</h2>
+		<div class="save-actions"><button data-save="back">No</button>
+		<button data-save="delete" data-index="${index}">Yes</button></div>`
 }
 
 function trouble(reason) {
 	const changed = reason === 'changed'
-	return `<p role="alert">${changed ? 'Your games changed in another tab.' : 'This browser couldn’t save your game.'} Nothing was replaced.</p>
+	return `<p role="alert">${changed ? 'Your games changed in another tab.' : 'This browser couldn’t save your game.'} Nothing changed.</p>
 		${changed ? '<button data-save="reload">Show games</button>' : '<button data-destination="world&amp;guest">Play without saving</button><button data-save="reload">Try again</button>'}`
 }
 
 export function gameMenu(root, refresh) {
 	let shelf = savedGames()
 	let page = 'home'
-	let chosen
 	function show(next, html) {
 		page = next
 		const before = root.firstElementChild
@@ -101,27 +96,28 @@ export function gameMenu(root, refresh) {
 			start()
 			return true
 		},
-		// Only the returned action may write, after the World has loaded and navigation is still current.
 		pick({ save, index }) {
 			if (save === 'reload') {
 				shelf = savedGames()
 				return start()
 			}
 			if (save === 'back') return start()
-			if (save === 'switch' || (save === 'new' && shelf.games.length === places)) {
-				return show(save, choices(shelf, save === 'new'))
-			}
-			if (save === 'pick' && page === 'new') {
-				chosen = Number(index)
-				return show('confirm', confirmation(shelf.games[chosen], chosen))
-			}
-			// A second tap in the same spot cannot confirm a choice that is still fading in.
-			if (save === 'replace' && root.firstElementChild.getAnimations().length) {
-				refresh()
+			const target = Number(index)
+			if (save === 'ask') return show('confirm', confirmation(target))
+			const pending = root.firstElementChild
+			if (save === 'delete') {
+				// A second tap on the bin must never answer Yes.
+				if (page !== 'confirm' || pending.getAnimations().length) return refresh()
+				const active = () => root.firstElementChild === pending
+				shelf.select(target, save, active).then((error) => {
+					if (!active()) return
+					if (error) return show('error', trouble(error))
+					shelf = savedGames()
+					start()
+				})
 				return
 			}
-			const target = save === 'replace' ? chosen : save === 'pick' ? Number(index) : shelf.current
-			const pending = root.firstElementChild
+			// Wait for the World before starting or resuming a game.
 			return async (current) => {
 				const error = await shelf.select(
 					target,

@@ -3,7 +3,6 @@
 // keeps its turn, even if somebody in another tab has since chosen another game.
 const key = 'dodgethis.tempo.saves'
 const keys = [1, 2, 3].map((n) => `${key}.${n}`)
-export const places = keys.length
 const original = [
 	'dodgethis.tempo.world',
 	'dodgethis.tempo.sluice-bells',
@@ -29,21 +28,22 @@ function firstGame([bookmark, bell, tally]) {
 // one restored by Back, must never write through to a newer game in the same place.
 export function savedGames() {
 	let raw, old
-	const games = []
+	const games = keys.map(() => null)
 	let current = 0
 	try {
 		raw = keys.map((name) => localStorage.getItem(name))
 		if (raw[0] === null) {
 			old = readOriginal()
-			games.push(...firstGame(old))
+			games[0] = firstGame(old)[0] ?? null
 		}
 		for (const [i, record] of raw.entries()) {
 			if (record === null) continue
 			const game = JSON.parse(record)
-			if (i !== games.length || game?.constructor !== Object || !Number.isSafeInteger(game.turn))
-				return null
-			games.push(game)
-			if (game.turn > (games[current].turn ?? 0)) current = i
+			// A deletion keeps its revision, so old tabs and the original Sun cannot bring it back.
+			if (game?.deleted === true && typeof game.revision === 'string') continue
+			if (game?.constructor !== Object || !Number.isSafeInteger(game.turn)) return null
+			games[i] = game
+			if (game.turn > (games[current]?.turn ?? -1)) current = i
 		}
 	} catch {
 		// An unreadable shelf is not an empty one.
@@ -66,7 +66,7 @@ export function savedGames() {
 			localStorage.setItem(keys[index], value)
 			if (localStorage.getItem(keys[index]) !== value) return 'blocked'
 			raw[index] = value
-			games[index] = game
+			games[index] = game.deleted ? null : game
 			return null
 		} catch {
 			return 'blocked'
@@ -82,12 +82,12 @@ export function savedGames() {
 				if (!stillHere()) return 'cancelled'
 				if (keys.some((_, i) => changed(i))) return 'changed'
 				const turn = (games[current]?.turn ?? 0) + 1
-				if (action === 'new')
-					return games.length < places ? write(games.length, { turn }) : 'changed'
+				if (!keys[index]) return 'changed'
+				if (action === 'new') return games[index] ? 'changed' : write(index, { turn })
 				if (!games[index]) return 'changed'
-				if (action === 'replace')
-					return games.length === places ? write(index, { turn }) : 'changed'
-				return write(index, { ...games[index], turn })
+				if (action === 'delete') return write(index, { deleted: true })
+				if (action === 'pick') return write(index, { ...games[index], turn })
+				return 'changed'
 			}
 			try {
 				return navigator.locks ? await navigator.locks.request(key, choose) : choose()

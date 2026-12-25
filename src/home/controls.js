@@ -82,18 +82,18 @@ export function tileControls(
 		pointerMoved = false
 		buttons.forEach((button, index) => {
 			button.onpointerenter = () => {
-				if (!pointerMoved || button.dataset.save === 'replace') return
+				if (!pointerMoved || button.dataset.save === 'delete') return
 				device('mouse')
 				controls.point(index)
 			}
 			button.onpointermove = () => {
-				if (button.dataset.save === 'replace') return
+				if (button.dataset.save === 'delete') return
 				device('mouse')
 				controls.point(index)
 			}
 			button.onfocus = () => controls.point(index)
 			button.onclick = (event) => {
-				if (button.dataset.save === 'replace' && event.detail > 1) return
+				if (button.dataset.save === 'delete' && event.detail > 1) return
 				device(event.pointerType === 'touch' ? 'touch' : 'mouse')
 				controls.point(index)
 				activate(index)
@@ -105,7 +105,12 @@ export function tileControls(
 		...controls,
 		reset() {
 			bind()
-			controls.point(0)
+			controls.point(
+				Math.max(
+					0,
+					buttons.findIndex((b) => b.ariaCurrent === 'true'),
+				),
+			)
 		},
 	}
 }
