@@ -2373,6 +2373,11 @@ export function createSimulation(
 					? shotContact(ball, dt)
 					: stoneHit(rewind(ball, dt), ball, T.ballRadius, ball.owner === 'you')
 			if (hit) {
+				// Her lob comes down so steeply that it can land before your late press runs out. It still hit you.
+				if (borrowed?.realisedAt === null && ball.touchedAt !== undefined && !sim.over) {
+					reboundBall(ball)
+					continue
+				}
 				bounceShot(ball, hit)
 				if (ball.gone) continue
 			} else if (ball.y < ballLimit) {
