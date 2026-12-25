@@ -60,7 +60,7 @@ export default {
 				firstFight: { mercy: 1, reaches: true, rolls: 2.6 }, // metres from the glove
 				first: {
 					yields: -10.1, // beaten, he makes room and points at the other
-					opening: { flight: 1.4, loft: 0.15, lesson: true, patient: true, soft: true },
+					opening: { flight: 1.4, loft: 0.15, lesson: true, patient: true, soft: true, seen: true },
 				},
 				arrivals: [
 					{
@@ -76,7 +76,14 @@ export default {
 						afterJars: true,
 						bench: { opens: 1, seats: [[-5.5, -1.2]] }, // he fights from where he waited
 						shotDelay: 2.6,
-						opening: { flight: 1.4, loft: 0.15, lesson: true, patient: true, soft: true },
+						opening: {
+							flight: 1.4,
+							loft: 0.15,
+							lesson: true,
+							patient: true,
+							soft: true,
+							seen: true,
+						},
 					},
 				],
 			},

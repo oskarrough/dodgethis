@@ -352,16 +352,20 @@ const acts = {
 			ball: [sway, 3.1, 0.24],
 		}
 	},
-	hurt(age) {
+	hurt(age, { teaches }) {
 		const shake = sin(age * 38) * (1 - clamp(age / 0.45))
+		// In a first fight he then uncovers the plaster and holds up a single hand: one more.
+		const count = teaches ? easeOver(age, 0.5, 0.25) : 0
+		const up = arm([1.05, 2.75 + 0.14 * abs(sin(age * 7)), 0.5], [1, -0.4, 0], [0, 1, 0], [0, 0, 1])
+		const one = [[up, spent[0][1]], spent[1], spent[2]]
 		return {
 			...calm,
 			lean: 0.16 * (1 - easeOver(age, 0.7, 0.5)) + 0.03 * shake,
 			squash: 0.12 * bump(age / 0.3),
 			nod: 0.16,
-			open: age < 0.75 ? 0.4 : 1.2,
+			open: age < (teaches ? 0.5 : 0.75) ? 0.4 : 1.2 + 0.6 * count,
 			bend: 0.4,
-			arms: clutch,
+			arms: count ? blendArms(clutch, one, count) : clutch,
 		}
 	},
 }
@@ -674,7 +678,8 @@ export function gabanFigure() {
 
 	// Out for a walk: `stride` in radians, a step for every half turn, and `much` from 0 to 1.
 	const stroll = { stride: 0, much: 0 }
-	function draw({ t, windup = 0, coat, cracked = false, blow, beaten = -1, kept = 0 }) {
+	// `aside`: he waits his turn, and points at whoever is on that side of him (`pointing`).
+	function draw({ t, windup = 0, coat, cracked = false, blow, beaten = -1, kept = 0, aside }) {
 		const {
 			mode = 'guard',
 			was = 'guard',
@@ -682,10 +687,11 @@ export function gabanFigure() {
 			slow = false,
 			lesson = false,
 			wave,
+			teaches,
 		} = coat ?? {}
 		const now = beaten >= 0 ? t - beaten : t
 		const age = max(0, now - since)
-		const told = { t: now, was, slow, lesson, wave }
+		const told = { t: now, was, slow, lesson, wave, teaches }
 		const takes = slow ? 0.8 : TAKES[mode]
 		let pose = blend(acts[was](9, told), acts[mode](age, told), ease(age / takes))
 		if (beaten < 0 && kept > ASKS.after && (mode === 'guard' || mode === 'beg'))
@@ -702,6 +708,7 @@ export function gabanFigure() {
 				(1 - easeOver(t - (coat.doneAt ?? Infinity), 0, 0.4))
 			if (k > 0) pose = blend(pose, pointing(pose, { t, side: coat.side, noAt: coat.noAt }), k)
 		}
+		if (aside) pose = blend(pose, pointing(pose, { t, ...aside }), aside.much)
 		const sit = beaten >= 0 ? easeOver(beaten, 0.12, 0.2) ** 2 : 0
 
 		const { stride, much } = stroll

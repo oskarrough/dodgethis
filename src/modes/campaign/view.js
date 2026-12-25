@@ -521,10 +521,17 @@ export function createLevelView(
 			holder.visible = came <= turn
 			if (!holder.visible) continue
 			if (shaggy) {
-				// Arms folded, he looks on from where he is going to fight.
-				holder.rotation.y = Math.atan2(slice.p[0] - x, slice.p[2] - z)
-				stepAside(seat, flying)
-				figure.draw({ t: slice.t })
+				// Arms folded, he looks on from where he is going to fight. A ball that reaches him is not
+				// for him: he shakes his head, and points for a while at the one it is for.
+				const yaw = (holder.rotation.y = Math.atan2(slice.p[0] - x, slice.p[2] - z))
+				if (flying.some((b) => Math.hypot(b.x - x, b.z - z) < 1.4)) seat.noAt = slice.t
+				const since = slice.t - (seat.noAt ?? -Infinity)
+				const at = slice.jars.findIndex((row) => row[0])
+				const [, , , fx, , , , , , , , ...told] = slice.jars[at] ?? []
+				const fz = told[2] ?? specs[at]?.z ?? z
+				const side = Math.sign((fx - x) * Math.cos(yaw) - (fz - z) * Math.sin(yaw)) || 1
+				const much = since >= 0 && at >= 0 ? 1 - THREE.MathUtils.smoothstep(since, 3.5, 4) : 0
+				figure.draw({ t: slice.t, ...(much && { aside: { side, noAt: seat.noAt, much } }) })
 				continue
 			}
 			if (fish || pot) {

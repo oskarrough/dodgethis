@@ -220,6 +220,7 @@ const GAZE = Math.cos((30 * Math.PI) / 180)
 // Kept waiting this long by someone whose hand never leaves the mouse, he hops round into view instead.
 // Seconds, metres. `room` is his distance from you, `clear` from whoever waits his turn.
 const ROUND = { after: 1, rest: 0.15, lift: 0.9, time: 0.6, room: [3.2, 4.2, 5.4], clear: 1.8 }
+const CALLS = 3 // seconds between Gabán's calls to someone who has turned away
 // Real seconds, metres over his feet, and how far off the crosshair the turn begins and ends.
 const GLANCE = {
 	after: 0.4,
@@ -330,7 +331,7 @@ export function createSimulation(
 			next: range ? Infinity : fireAt - T.windup,
 			windup: 0,
 			yaw: Math.atan2(player.x - x, player.z - z),
-			...(j.id === 'gaban' && { coat: createCoat() }),
+			...(j.id === 'gaban' && { coat: { ...createCoat(), ...(firstFight && { teaches: true }) } }),
 			...(firstFight && { firstFight: true, spits: [] }),
 			// She leaps aside from `waits.from` to her own post and only watches: beat the others and you have won.
 			...(waits && {
@@ -356,6 +357,25 @@ export function createSimulation(
 		remaining: zone.count,
 		random: rng(encounter.seed + 7919 * (i + 1)),
 	}))
+	// In a first fight the Gabán who waits his turn in view is as solid as the one who fights, and a
+	// ball that reaches him only makes him point at the other.
+	const waiting = firstFight
+		? zones.flatMap((zone) => {
+				const spec = zone.preset === 'gaban' && T.shooters.find((j) => j.preset === 'gaban')
+				return ((spec && zone.bench?.seats) || []).map(([x, z]) => ({
+					...spec,
+					x,
+					y: 0,
+					z,
+					r: footprint(spec),
+					windup: 0,
+					yaw: 0,
+					alive: false,
+					coat: {},
+					here: () => zone.remaining > 0,
+				}))
+			})
+		: []
 	const balls = []
 	const facts = []
 	// A creature's state, kept under one name (creatures/roster.js): frames, replays and rewinds
@@ -516,6 +536,7 @@ export function createSimulation(
 	const gaban = createGabanRules({
 		player,
 		emit: fact,
+		tries: firstFight ? 1 : undefined,
 		returning: (jar) =>
 			balls.some(
 				(b) => b.toss && b.owner === 'you' && b.from === jar.index && !b.bounced && !b.gone,
@@ -653,7 +674,7 @@ export function createSimulation(
 		bitesStone && snappers.length > 0 && !snappers.some((s) => s.downAt === null)
 	// Nor while he shakes his head at you, unless a ball is on its way.
 	const scolding = () =>
-		jars.some((j) => !j.alive && sim.t - j.coat?.noAt < GABAN.shake) &&
+		[...jars, ...waiting].some((j) => !j.alive && sim.t - j.coat?.noAt < GABAN.shake) &&
 		!balls.some((b) => b.owner === 'jar' && !b.bounced && !b.gone)
 	// Nor, once the ball is yours, while the Puffer you are to throw it at has yet to swell: he
 	// swells in real time, and it is only his swollen moment that waits for you.
@@ -1111,6 +1132,11 @@ export function createSimulation(
 			const clay = jarHit(a, b, pose, radius)
 			if (clay && clay.time < (hit?.time ?? Infinity)) hit = { ...clay, jar }
 		}
+		for (const jar of waiting) {
+			if (!jar.here()) continue
+			const hide = jarHit(a, b, jar, radius)
+			if (hide && hide.time < (hit?.time ?? Infinity)) hit = { ...hide, precision: false, jar }
+		}
 		return hit
 	}
 
@@ -1358,6 +1384,7 @@ export function createSimulation(
 		p.z += p.vz * dt
 		if (architecture) {
 			slideJars(p)
+			slideResting(p)
 			const rising = p.vy > 0
 			if (architecture.walk(p, beforeY, slide)) emit?.('land', { x: p.x, y: p.y, z: p.z })
 			if (rising && p.vy === 0) p.jumping = false // A ceiling cut the climb short.
@@ -1400,6 +1427,17 @@ export function createSimulation(
 				const dy = Math.max(0, jar.y + center - (p.y + T.height), p.y - jar.y - center)
 				if (dy < radius) slide(p, { x: jar.x, z: jar.z, r: Math.sqrt(radius * radius - dy * dy) })
 			} else if (!architecture || (p.y + T.height > jar.y && p.y < jar.y + jar.mouth)) slide(p, jar)
+		}
+	}
+
+	// In a first fight you can't walk into those out of it either. Whoever is already well inside one,
+	// say because he shuffled up against them by a wall, may walk out again.
+	function slideResting(p) {
+		if (!firstFight) return
+		for (const jar of [...jars, ...waiting]) {
+			if (!jar.coat || jar.alive || (jar.here && !jar.here())) continue
+			if (p.y > jar.y + jar.mouth) continue
+			if (Math.hypot(p.x - jar.x, p.z - jar.z) > jar.r + T.radius - 0.3) slide(p, jar)
 		}
 	}
 
@@ -1571,6 +1609,15 @@ export function createSimulation(
 				jar.unseen ??= sim.t
 				jar.next = sim.t + 0.1
 				if (sim.t - jar.unseen >= ROUND.after) {
+					// Gabán does not hop about. He stands with the ball over his head and calls until you look.
+					if (jar.coat) {
+						if (!jar.cramped || !(sim.t - jar.calledAt <= CALLS)) {
+							jar.calledAt = sim.t
+							fact('gaban', { act: 'taunt', jar: jar.index, x: jar.x, y: jar.y, z: jar.z })
+						}
+						jar.cramped = true
+						return
+					}
 					jar.cramped = !hopRound(jar)
 					if (!jar.cramped) {
 						jar.unseen = sim.t
@@ -2047,6 +2094,8 @@ export function createSimulation(
 
 	function bounceShot(ball, hit) {
 		const { point, normal } = hit
+		if (firstFight && ball.owner === 'you' && !ball.bounced && !ball.toss)
+			for (const jar of jars) if (jar.coat && jar.alive) gaban.wide(jar, sim.t)
 		// At arm’s length the socket can be hit before the first flight step.
 		if (nido && hit.socket !== undefined && !sim.over && nido.gulp(ball)) return
 		// Both a direct throw and a bank shot can settle. A second ball bounces off the occupied seat.

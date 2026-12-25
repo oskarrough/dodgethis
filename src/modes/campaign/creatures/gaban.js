@@ -21,6 +21,8 @@ export const G = {
 	missed: 0.9, // and how long after you have thrown the ball somewhere else
 	look: 0.95, // he turns your ball over before he gives it back
 	hurt: 1.2,
+	counts: 1.9, // the same in a first fight, where he holds up a hand: one more
+	wide: 3, // throws that miss him altogether, in a first fight, before he shows you
 	tries: 3, // throws at his folded arms before he shows you what to do instead
 	handy: 3, // but first he waits for you to pick your ball up, this long at most after it lands
 	no: 1.6, // he wags a hand at you and slaps his folded arms: not here
@@ -72,6 +74,7 @@ export const hurried = (jars, balls, t, player) =>
 				mode === 'startle' ||
 				mode === 'inspect' ||
 				mode === 'no' ||
+				(mode === 'hurt' && coat.teaches) ||
 				(mode === 'beg' && t - since < 0.35)
 			)
 		}))
@@ -103,7 +106,8 @@ export function createLesson(player) {
 	}
 }
 
-export function createGabanRules({ player, emit, toss, returning }) {
+// `tries`: how many throws at his folded arms before he shows you. One is enough in a first fight.
+export function createGabanRules({ player, emit, toss, returning, tries = G.tries }) {
 	const go = (jar, mode, t, tell = mode) => {
 		const { coat } = jar
 		coat.was = coat.mode
@@ -147,7 +151,8 @@ export function createGabanRules({ player, emit, toss, returning }) {
 						if (age < G.fold || (player.held === null && t - coat.hint < G.handy)) break
 						coat.hint = 0
 						// If you still don't see it, he shows you again after two more.
-						coat.tries = 1
+						coat.tries = Math.max(0, tries - 2)
+						if (coat.teaches) coat.wide = 0
 						go(jar, 'no', t)
 						break
 					}
@@ -183,7 +188,7 @@ export function createGabanRules({ player, emit, toss, returning }) {
 					if (age < G.look) break
 					toss(jar, t)
 					go(jar, 'guard', t, 'lob')
-					if (coat.tries >= G.tries) coat.hint = t
+					if (coat.tries >= tries) coat.hint = t
 					break
 				case 'no':
 					wait(jar, t + G.calm)
@@ -194,7 +199,7 @@ export function createGabanRules({ player, emit, toss, returning }) {
 					break
 				case 'hurt':
 					wait(jar, t + G.calm)
-					if (age > G.hurt) go(jar, 'guard', t)
+					if (age > (coat.teaches ? G.counts : G.hurt)) go(jar, 'guard', t)
 			}
 		},
 		// You caught a ball of his. `toss` marks the polite one.
@@ -208,6 +213,12 @@ export function createGabanRules({ player, emit, toss, returning }) {
 			wait(jar, t + G.calm)
 			go(jar, 'startle', t)
 		},
+		// In a first fight, one that went by him altogether. After a few he shows you where to throw.
+		wide(jar, t) {
+			const { coat } = jar
+			coat.wide = (coat.wide ?? 0) + 1
+			if (coat.wide >= G.wide && !coat.hint) coat.hint = t
+		},
 		// A ball of yours reached him. False if it did him no harm.
 		struck(jar, ball, t) {
 			const { mode, was, since } = jar.coat
@@ -219,6 +230,7 @@ export function createGabanRules({ player, emit, toss, returning }) {
 				jar.windup = 0
 				jar.coat.tries = 0
 				jar.coat.hint = 0
+				if (jar.coat.teaches) jar.coat.wide = 0
 				if (!jar.cracked) go(jar, 'hurt', t, null)
 				return true
 			}
