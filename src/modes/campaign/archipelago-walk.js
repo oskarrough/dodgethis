@@ -2966,6 +2966,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (meeting && s === bird && away && p.z < s.at.z + 1.2 && p.z > 12)
 			return canWalk(p, meets.past) && canWalk(meets.past, s.start) ? { by: meets.past } : null
 		if (canWalk(p, s.start)) return {}
+		// Down a flight of steps to its floor, too: a hit from the stairs above is still a hit.
+		const foot = p.y > s.ground + 0.5 && strolls(p, s.start)
+		if (foot && Math.abs(foot.y - s.ground) < 0.4) return { steps: true }
 		if (!meeting || s !== bird) return null
 		const by = meets.by.find((spot) => {
 			const foot = strolls(p, spot)
@@ -3287,7 +3290,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const p = sim.player
 		return (
 			p.grounded &&
-			(Math.abs(p.y - ground) < 0.75 || (meeting && s === bird)) &&
+			(Math.abs(p.y - ground) < 0.75 || (meeting && s === bird) || wayIn(s)?.steps) &&
 			Math.hypot(p.x - at.x, p.z - at.z) < HEARS &&
 			!behindBack(s) &&
 			wayIn(s) &&
