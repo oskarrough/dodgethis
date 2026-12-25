@@ -272,6 +272,10 @@ export default {
 	// The hand
 	grace: 0.1, // real seconds from an early press until the fingers close
 	reach: 2.9, // a jar's ball this close to the hand can be caught
+	// On these levels of the World no ball is handed to you. A Snapper who bites the wall leaves a tooth and sits
+	// dizzy for `daze` s. It springs `far` m back the way he came in `time` s, and is yours when you step on it
+	// (`underfoot` m) or click at it within `reach` m.
+	snapperTeeth: { levels: [4], daze: 2.6, far: 3.4, time: 0.75, underfoot: 0.85, reach: 2.2 },
 	catchAngle: (11 * Math.PI) / 180, // aim at the centre, or just graze the edge up close
 	throwSpeed: 26,
 	throwGravity: 5,

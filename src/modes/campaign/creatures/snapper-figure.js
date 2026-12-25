@@ -331,6 +331,7 @@ function roots(runner, add) {
 // What he does with himself outside a fight, on top of the pose, all of it optional in `whip`: `turn` and
 // `dip` point the whole head, in radians, `gape` holds the jaws that far open, `heels` digs the feet in
 // ahead of him, `pull` draws him out by the teeth and `scowl` is only the brows.
+const KNOCKED = [4, 5, 3, 6, 2, 7, 1, 8] // his upper teeth, in the order the walls have them
 const idle = { turn: 0, dip: 0, gape: null, heels: 0, pull: 0, scowl: 0 }
 
 export function snapperFigure(index = 0) {
@@ -365,16 +366,8 @@ export function snapperFigure(index = 0) {
 	)
 	shadow.layers.set(FORWARD_LAYER)
 	shadow.position.y = 0.024
-	// The way he is about to come, as his shadow running ahead of him.
-	const path = add(
-		root,
-		new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5),
-		glowMaterial(hex('ink'), 0.34),
-	)
-	path.layers.set(FORWARD_LAYER)
-	path.position.set(0, 0.02, 0.3)
-	path.visible = false
 	let whole, gapped, bare
+	const poorer = [] // his upper row with one tooth gone, then two and so on
 	const [crown, chin] = [true, false].map((top) => {
 		const jaw = new THREE.Group()
 		fruit.add(jaw)
@@ -386,7 +379,7 @@ export function snapperFigure(index = 0) {
 			whole = row
 			gapped = add(jaw, teeth(true, [4, 5]), ivory)
 			gapped.visible = false
-			// And a wall costs him five.
+			// Beaten at the wall, he has lost five.
 			bare = add(jaw, teeth(true, [2, 3, 4, 5, 6]), ivory)
 			bare.visible = false
 		}
@@ -415,29 +408,6 @@ export function snapperFigure(index = 0) {
 		jaw.position.set(0, -hinge * sin(a), hinge * (cos(a) - 1))
 		jaw.updateMatrix()
 	}
-	// The five, on the paving where he bit.
-	const fallen = [-2, -1, 0, 1, 2].map((i) => {
-		const w = 0.23 - 0.025 * Math.abs(i)
-		const tooth = add(root, new RoundedBoxGeometry(w, 0.27, 0.116, 1, 0.028), ivory)
-		tooth.visible = false
-		return { tooth, i }
-	})
-	function shed(dizzy) {
-		for (const { tooth, i } of fallen) {
-			const age = dizzy - 0.3 - 0.05 * Math.abs(i)
-			tooth.visible = dizzy >= 0
-			// He lets go of them at the wall. They drop, hop once and lie there.
-			const drop = Math.min(1, Math.max(0, age) / 0.42)
-			const hop = 0.22 * sin(PI * Math.min(1, Math.max(0, age - 0.42) / 0.26))
-			const down = 1 - drop * drop
-			tooth.position.set(
-				0.19 * i * (1 + 0.5 * drop),
-				0.07 + 0.95 * down + hop,
-				0.78 - 0.03 * i * i - drop * (0.12 + 0.06 * ((i + 2) % 3)),
-			)
-			tooth.rotation.set(-PI * 0.5 * drop, 0, 0.7 * i * drop)
-		}
-	}
 	const phase = index * 2.39
 	let gummy = false
 	return {
@@ -460,13 +430,14 @@ export function snapperFigure(index = 0) {
 				skid,
 				hurt = false,
 				deathAge,
-				lane,
 				dizzy = -1,
+				rouse = 0,
+				lost = 0,
 				agape = 0,
 			} = pose
 			let { whip } = pose
-			// Dropped back from the wall and turned to you, he sits and sways.
-			const sat = ease(dizzy, 0.36, 0.72)
+			// Dropped back from the wall, he sits and sways until he comes to.
+			const sat = ease(dizzy, 0.36, 0.72) * (1 - rouse)
 			if (dizzy >= 0) {
 				const sway = sat * sin(5.2 * dizzy)
 				whip = {
@@ -481,9 +452,6 @@ export function snapperFigure(index = 0) {
 					turn: 0.12 * sway,
 				}
 			}
-			shed(dizzy)
-			path.visible = !!lane && lane.dark > 0
-			if (path.visible) path.scale.set(1.15 * lane.dark, 1, Math.max(0.1, lane.length * lane.dark))
 			const age = deathAge ?? 0
 			const { turn, dip, gape: held, heels, pull, scowl } = whip ? { ...idle, ...whip } : idle
 			runner.visible = age < 0.64
@@ -491,9 +459,13 @@ export function snapperFigure(index = 0) {
 			if (!runner.visible) return
 			// The first body blow plucks one leaf and bruises the skin beneath it.
 			leaves[1].visible = !hurt
-			bare.visible = gummy || dizzy > 0.3
-			whole.visible = !hurt && !bare.visible
-			gapped.visible = hurt && !gummy
+			const gone = Math.min(lost, KNOCKED.length)
+			bare.visible = gummy
+			whole.visible = !hurt && !gummy && !gone
+			gapped.visible = hurt && !gummy && !gone
+			if (gone && !poorer[gone])
+				poorer[gone] = add(crown, teeth(true, KNOCKED.slice(0, gone)), ivory)
+			for (const [i, row] of poorer.entries()) if (row) row.visible = !gummy && i === gone
 			face.uniforms.hurt.value = hurt
 			// A plucked fruit folds, rebounds once and tumbles out of the court.
 			const u = age / 0.64,

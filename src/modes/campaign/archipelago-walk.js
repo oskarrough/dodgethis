@@ -4055,6 +4055,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					spawn: opening,
 					jars,
 					...(terms && { firstFight: terms }),
+					...(!start.king &&
+						T.snapperTeeth.levels.includes(island.level) && { shedsTeeth: T.snapperTeeth }),
 					unbeaten: !start.king && !cleared.has(island.name),
 				},
 				walked,

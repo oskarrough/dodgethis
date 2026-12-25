@@ -406,8 +406,9 @@ export function createSimulation(
 	// your hand; until it has, nobody arrives and nobody attacks; and a Snapper bites only from in
 	// front of you, coming round into view by himself if you have lost sight of him.
 	const ballHome = !!encounter.ballHome
-	// `bitesStone`, in a first meeting with Snappers (tune.js): he comes round into view and bites only from there.
-	const bitesStone = encounter.bitesStone && { ...encounter.bitesStone }
+	// `shedsTeeth` (`snapperTeeth` in tune.js): nobody hands you a ball. A Snapper who bites the wall leaves a
+	// tooth there, and a tooth is what you throw.
+	const sheds = encounter.shedsTeeth
 	let everHeld = false
 	let bump = null // the last time a Snapper bumped you: when, who, which way, and how far he has yet to hop
 	const inView = (s) => {
@@ -463,19 +464,14 @@ export function createSimulation(
 						// With no room before you he stays where he is until you look round.
 						goal: (s) => (faced(s) ? player : frontOf() === player ? s : frontOf()),
 					}),
-					...(bitesStone && {
-						lesson: bitesStone,
-						calm: (s) => !inView(s),
-						goal: (s) => (inView(s) ? player : frontOf() === player ? s : frontOf()),
-						watched: (s) => gazeAt({ x: s.x, y: 0.8, z: s.z }, eyeOf()) > GAZE,
-					}),
+					...(sheds && { struck: loseTooth }),
 					emit: fact,
 					touches: playerContact,
 					supported: onFloor,
 					navigation,
 					defeat,
 					miss() {
-						if (!jars.some((j) => j.alive)) catchOnMiss()
+						if (!sheds && !jars.some((j) => j.alive)) catchOnMiss()
 					},
 				})
 			: null
@@ -585,7 +581,7 @@ export function createSimulation(
 	// The least the world slows to while you stand still, and have stood for so many real seconds.
 	// Nor does a Snapper you cannot see wait in slow motion: stand still and he comes round to you.
 	const prowl = (still) =>
-		(ballHome || bitesStone) &&
+		ballHome &&
 		still >= T.firstFight.patience &&
 		!!snappers?.some(
 			(s) =>
@@ -618,29 +614,6 @@ export function createSimulation(
 			idle >= T.firstFight.patience && player.held !== null && frontOf() === player
 				? (snappers?.find((s) => s.downAt === null && !inView(s)) ?? null)
 				: null
-	// Or the Snapper who has just bitten the wall, then the next one, if he comes from behind you. Both
-	// though your feet are still going, or you would run along a blank wall. Neither pulls against a hand
-	// that is turning the view.
-	else if (bitesStone) {
-		let turning = false
-		sim.lookTo = (idle, rested, settled = 0) => {
-			const rest = settled >= GLANCE.after ? settled : rested // a hand that only fidgets is at rest
-			const beaten = snappers.find((s) => s.stuck && s.leavesAt === null)
-			const next = snappers.find((s) => s.downAt === null)
-			const s = beaten ?? next
-			const face = s && { x: s.x, y: beaten ? 0.8 : 1.2, z: s.z, tilt: true, speed: 2.6 }
-			const free = rest >= (beaten ? 0.2 : GLANCE.after)
-			turning =
-				!!s &&
-				free &&
-				(turning
-					? gazeAt(face, eyeOf()) < GLANCE.done
-					: beaten
-						? gazeAt(face, eyeOf()) < GLANCE.off
-						: !inView(s))
-			return turning ? face : null
-		}
-	}
 	// Or, with your hand empty and nothing in the air, whoever throws only at someone who sees him. Stand
 	// there and leave the mouse alone (`rested`, in real seconds) and your head turns to where his face
 	// will be once he has swollen. If he has no room to hop into view, a hand that only fidgets
@@ -678,9 +651,6 @@ export function createSimulation(
 		zones.some((z) => z.remaining) &&
 		!jars.some((j) => j.alive) &&
 		!balls.some((b) => b.owner === 'jar' && !b.bounced && !b.gone)
-	// Nor while the one who bit the wall sits there, or the next has yet to come.
-	const sitting = () =>
-		bitesStone && snappers.length > 0 && !snappers.some((s) => s.downAt === null)
 	// Nor while he shakes his head at you, unless a ball is on its way.
 	const scolding = () =>
 		[...jars, ...waiting].some((j) => !j.alive && sim.t - j.coat?.noAt < GABAN.shake) &&
@@ -700,7 +670,6 @@ export function createSimulation(
 			(bump !== null && sim.t - bump.t < BUMP.stun) ||
 			deflated() ||
 			scolding() ||
-			sitting() ||
 			jars.some((j) => j.alive && j.aside && j.hop) ||
 			nido?.hurried() ||
 			loan?.hurried() ||
@@ -907,6 +876,14 @@ export function createSimulation(
 			bestAim = 0
 		for (const ball of balls) {
 			if (ball.gone) continue
+			if (ball.lies) {
+				const dot = distanceTo(ball, hand) > sheds.reach ? 0 : aim(ball, bob, hand)
+				if (!early && dot > bestAim) {
+					bestAim = dot
+					best = ball
+				}
+				continue
+			}
 			// Own returns need a fresh press in reach. No grab carries through a bounce or apex.
 			if (ball.owner === 'you') {
 				const returning = ball.bounced || (ball.toss && ball.vy < 0)
@@ -938,6 +915,7 @@ export function createSimulation(
 			ball.from = undefined
 		}
 		ball.owner = 'held'
+		ball.lies = false
 		ball.gravity = T.ballGravity
 		player.held = ball.id
 		fact('catch', {
@@ -976,8 +954,6 @@ export function createSimulation(
 		if (learning) reachedAt = sim.t
 		if (incoming) closing = { ball: incoming, until: now + T.grace }
 		if (firstFight?.rolls && answered()) return 'catch'
-		// Reach for a Snapper with nothing to throw, and his next charge shows where it is going.
-		if (bitesStone) bitesStone.asked = true
 		fact('grab', { x: player.x, z: player.z })
 		return 'grab'
 	}
@@ -2372,8 +2348,17 @@ export function createSimulation(
 		if (foe) {
 			// A body blow only staggers a foe that can be hurt; the next one drops it.
 			const creature = herons?.includes(foe) ? 'heron' : 'snapper'
-			const staggered = foe.hurt === false && !precision
-			fact('pop', { ball: ball.id, precision, ...contact, ...blow, staggered, creature })
+			const staggered = foe.hurt === false && !precision && foe.dizzyAt == null
+			if (ball.tooth) ball.gone = true // it goes to splinters on him
+			fact('pop', {
+				ball: ball.id,
+				precision,
+				...contact,
+				...blow,
+				staggered,
+				creature,
+				...(ball.tooth && { tooth: true }),
+			})
 			if (staggered) {
 				foe.hurt = true
 				foe.blow = { t: sim.t, ...contact, ...blow }
@@ -2470,10 +2455,15 @@ export function createSimulation(
 
 	function stepBalls(dt) {
 		for (const ball of balls)
-			if (ball.owner !== 'held' && ball.id !== sim.flyer?.ball) flyBall(ball, dt)
+			if (ball.owner !== 'held' && !ball.lies && ball.id !== sim.flyer?.ball) flyBall(ball, dt)
 		if (!range && !sim.over && balls.length > 1) interceptShots(dt)
 		for (const ball of balls) {
 			if (ball.gone || ball.owner === 'held' || ball.id === sim.flyer?.ball) continue
+			if (ball.lies) {
+				const near = Math.hypot(ball.x - player.x, ball.z - player.z) < sheds.underfoot
+				if (near && player.y < 1 && player.held === null && !sim.over) catchBall(ball)
+				continue
+			}
 			if (ball.owner === 'you' && !ball.bounced && !sim.over) {
 				shotStep(ball, dt)
 				continue
@@ -2497,7 +2487,8 @@ export function createSimulation(
 					continue
 				}
 				bounceShot(ball, hit)
-				if (ball.gone) continue
+				if (ball.tooth) settleTooth(ball, hit)
+				if (ball.gone || ball.lies) continue
 			} else if (ball.y < ballLimit) {
 				ball.gone = true
 				continue
@@ -2509,7 +2500,7 @@ export function createSimulation(
 				continue
 			}
 			if (ball.bounced) {
-				if (!carried) ball.rest += dt
+				if (!carried && !ball.tooth) ball.rest += dt
 				if (ball.rest > T.linger) ball.gone = true
 			}
 			if (sim.over || borrowed?.realisedAt != null) continue
@@ -2579,6 +2570,7 @@ export function createSimulation(
 
 	// In a first meeting nobody walks through a Snapper. Unless he is about to bite, he bumps you back out
 	// in front of him, his mouth still open if it was. With a wall or a drop behind you, he hops back instead.
+	// A dizzy one only stands in your way.
 	function stepBump(dt) {
 		if (bump && sim.t - bump.t < BUMP.stun && bump.back > 0) {
 			const s = bump.foe
@@ -2588,7 +2580,7 @@ export function createSimulation(
 			if (hasRoom(s, to, snapperRadius, snapperWalls)) Object.assign(s, to)
 		}
 		for (const s of snappers) {
-			if (s.stuck ? s.leavesAt !== null : s.downAt !== null) continue
+			if (s.downAt !== null) continue
 			if (player.y > snapperHeight) continue
 			const dx = player.x - s.x
 			const dz = player.z - s.z
@@ -2596,7 +2588,7 @@ export function createSimulation(
 			const age = s.attackAt === null ? null : sim.t - s.attackAt
 			const bites = age !== null && !(s.gapes && age < s.windup)
 			const nearing = player.vx * dx + player.vz * dz < 0
-			if (!s.stuck && !bites && d < BUMP.reach && (nearing || d < 1)) {
+			if (s.dizzyAt == null && !bites && d < BUMP.reach && (nearing || d < 1)) {
 				// Out the way you came in; from his very middle, the way he faces.
 				const x = d > 0.05 ? dx / d : Math.sin(s.yaw)
 				const z = d > 0.05 ? dz / d : Math.cos(s.yaw)
@@ -2648,6 +2640,57 @@ export function createSimulation(
 			radius,
 			player.y,
 		)
+	}
+
+	// He has bitten the wall. The tooth springs back over his head, the way he came, into the open.
+	function loseTooth(s, mouth, rim) {
+		if (rim) {
+			s.readyAt = sim.t + 0.5
+			return
+		}
+		Object.assign(s, { dizzyAt: sim.t, wakesAt: sim.t + sheds.daze, lost: (s.lost ?? 0) + 1 })
+		fact('pop', { ...mouth, staggered: true, creature: 'snapper' })
+		const { time } = sheds
+		const from = { x: mouth.x, y: mouth.y + 0.35, z: mouth.z }
+		let best = null
+		for (const far of [sheds.far, 0.7 * sheds.far, 0.4 * sheds.far])
+			for (const turn of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1]) {
+				const yaw = s.yaw + Math.PI + turn
+				const to = (d) => ({ x: from.x + Math.sin(yaw) * d, z: from.z + Math.cos(yaw) * d })
+				if (!onFloor(to(far)) || !hasRoom(from, to(far + 0.7), 0.3, snapperWalls)) continue
+				const at = to(far)
+				best ??= at
+				// Not at your feet, if there is anywhere else.
+				if (Math.hypot(at.x - player.x, at.z - player.z) < 2) continue
+				return spring(at)
+			}
+		spring(best ?? from)
+		function spring(at) {
+			balls.push({
+				id: nextId++,
+				owner: 'you',
+				tooth: true,
+				...from,
+				vx: (at.x - from.x) / time,
+				vy: (T.ballRadius - from.y) / time + 0.5 * T.ballGravity * time,
+				vz: (at.z - from.z) / time,
+				gravity: T.ballGravity,
+				releasedAt: sim.t,
+				bounced: true,
+				rest: 0,
+				gone: false,
+			})
+		}
+	}
+
+	// A tooth doesn't roll. It hops once or twice and lies there until you pick it up.
+	function settleTooth(ball, { normal }) {
+		if (normal.y !== 1) return
+		ball.vx *= 0.5
+		ball.vz *= 0.5
+		if (ball.vy > 1.2) return
+		if (ball.y > 1) ball.gone = true // on top of a wall it is lost
+		Object.assign(ball, { lies: true, vx: 0, vy: 0, vz: 0 })
 	}
 
 	// A missed attack chips loose a stone, even after the last jar falls.
@@ -2713,7 +2756,7 @@ export function createSimulation(
 		const shoved = bump !== null && sim.t - bump.t < BUMP.stun
 		if (!king || sim.over || !carried(king))
 			sim.walk(dt, shoved ? { ...input, move: { x: 0, z: 0 }, dash: false } : input, fact)
-		if ((ballHome || bitesStone) && snappers && !sim.over) stepBump(dt)
+		if ((ballHome || sheds) && snappers && !sim.over) stepBump(dt)
 		// Only a foot on the far stone ends a Challenge. A leap over it is still in play.
 		if (!sim.over && player.grounded && encounter.leftIsland?.(player)) return endRound('retreated')
 		if (encounter.fallY == null && !sim.over && player.y <= 0 && !onFloor(player)) {

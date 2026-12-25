@@ -86,6 +86,7 @@ export function buildLevel(
 		light: palette.light.dir,
 		island,
 		court: island && !showMesa && !architecture ? closedCourt(level, obstacles) : null,
+		teeth: !!encounter.shedsTeeth,
 	})
 	const sim = createSimulation(
 		simulationLayout(encounter, architecture, range),

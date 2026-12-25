@@ -16,7 +16,8 @@ function recoil(age) {
 	return Math.sin(3 * Math.PI * t) * Math.exp(-4 * t)
 }
 
-export function createReplaySalvia() {
+// `missile`, when given, is the geometry and material of what is held instead of a ball.
+export function createReplaySalvia(missile) {
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
 	const rig = createTraveller(own, { size, outfit: createOutfit(own) })
@@ -24,8 +25,8 @@ export function createReplaySalvia() {
 	root.visible = false
 	// The ball's centre is a child of the wrist for the orbit camera to follow.
 	const held = new THREE.Mesh(
-		own(new THREE.IcosahedronGeometry(T.heldRadius, 2)),
-		own(makeStyleMaterial('ammo')),
+		missile?.geometry ?? own(new THREE.IcosahedronGeometry(T.heldRadius, 2)),
+		missile?.material ?? own(makeStyleMaterial('ammo')),
 	)
 	held.position.set(0, T.heldRadius / size + 0.065, -0.039)
 	held.scale.setScalar(1 / size)

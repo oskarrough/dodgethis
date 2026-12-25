@@ -23,6 +23,12 @@ import { createFlock } from './creatures/heron-view.js'
 import { snapperPose } from './creatures/snapper.js'
 import { BREAK_HOLD, parted, recoil, rockPot, turned } from './creatures/blow.js'
 import { snapperFigure } from './creatures/snapper-figure.js'
+import {
+	createSplinters,
+	heldToothGeometry,
+	toothGeometry,
+	tumble,
+} from './creatures/snapper-tooth.js'
 import { createHand } from './hand.js'
 import { shardPoseAt } from './replay/timeline.js'
 import T from './tune.js'
@@ -408,7 +414,7 @@ export function createLevelView(
 	scene,
 	architecture = null,
 	range = false,
-	{ level, light, world, island, court, inkBall } = {},
+	{ level, light, world, island, court, inkBall, teeth = false } = {}, // `teeth`: what you throw is a Snapper's
 ) {
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
@@ -748,9 +754,11 @@ export function createLevelView(
 	}
 
 	// Balls and the shadows that tell you where they are in depth.
-	const ballGeometry = own(new THREE.IcosahedronGeometry(T.ballRadius, 2))
-	const heldGeometry = own(new THREE.IcosahedronGeometry(T.heldRadius, 2))
-	const ballMaterial = own(makeStyleMaterial('ammo'))
+	const missile = (r) => own(teeth ? toothGeometry(r) : new THREE.IcosahedronGeometry(r, 2))
+	const ballGeometry = missile(T.ballRadius)
+	const heldGeometry = teeth ? own(heldToothGeometry(T.heldRadius)) : missile(T.heldRadius)
+	const ballMaterial = own(makeStyleMaterial(teeth ? 'cream' : 'ammo'))
+	const splinters = teeth ? createSplinters(root, shardGeometry, ballMaterial) : null
 	const shadowGeometry = own(new THREE.CircleGeometry(T.ballRadius * 1.1, 20).rotateX(-Math.PI / 2))
 	const shadowMaterial = own(glowMaterial(ink, 0.42))
 	const ringGeometry = own(new THREE.RingGeometry(T.ballRadius * 1.16, T.ballRadius * 1.23, 48))
@@ -874,7 +882,9 @@ export function createLevelView(
 	// The walk supplies its own stone and sky.
 	if (!world && (!island || island.ownSky)) root.add(sky)
 
-	const traveller = createReplaySalvia()
+	const traveller = createReplaySalvia(
+		teeth ? { geometry: heldGeometry, material: ballMaterial } : undefined,
+	)
 	root.add(traveller.root)
 	const rollAxis = new THREE.Vector3(0, 0, 1)
 	const viewForward = new THREE.Vector3()
@@ -1067,7 +1077,8 @@ export function createLevelView(
 			figure.root.position.set(s.x, 0, s.z)
 			figure.root.rotation.y = s.yaw
 			const pose = recoil(snapperPose(s, slice.t), s, slice.t)
-			if (s.stuck) pose.turn = turnTo(Math.atan2(slice.p[0] - s.x, slice.p[2] - s.z) - s.yaw)
+			if (s.dizzyAt != null)
+				pose.turn = turnTo(Math.atan2(slice.p[0] - s.x, slice.p[2] - s.z) - s.yaw)
 			figure.draw(pose, slice.t)
 		}
 
@@ -1257,7 +1268,7 @@ export function createLevelView(
 		}
 
 		// Balls and velocity wakes
-		if (slice.held !== null) inkBall?.dress(hand.ball)
+		if (slice.held !== null && !teeth) inkBall?.dress(hand.ball)
 		for (const b of balls.values()) b.seen = 0
 		for (const entry of slice.balls) {
 			const [
@@ -1282,7 +1293,7 @@ export function createLevelView(
 			)
 				continue
 			const b = ball(id)
-			if (mine) inkBall?.dress(b.mesh)
+			if (mine && !teeth) inkBall?.dress(b.mesh)
 			b.seen = 1
 			const culprit = id === knock?.ball
 			const squash =
@@ -1291,6 +1302,7 @@ export function createLevelView(
 					: 0
 			b.mesh.scale.set(1 + 0.2 * squash, 1 - 0.3 * squash, 1 + 0.2 * squash)
 			b.mesh.position.set(x, y - T.ballRadius * 0.3 * squash, z)
+			if (teeth) tumble(b.mesh, id, { vx, vy, vz }, slice.t, T.ballRadius)
 			crumble(id, b, slice, vy, bounced)
 			const away = b.mesh.position.distanceTo(viewEye) * FAR
 			b.far.visible = !!farBall && !mine && !bounced && away > T.ballRadius
@@ -1356,6 +1368,7 @@ export function createLevelView(
 		traveller.root.visible = !preview && !cameraState.showHand && !cameraState.hideBody
 
 		drawShards(slice.shards ?? [])
+		splinters?.(slice.effects ?? [])
 		drawBench(slice)
 		timeEffects.draw(slice.effects ?? [], specs, catchForces)
 		stoneMarks.draw(slice.effects ?? [], slice.devices)
