@@ -1364,7 +1364,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 								: 'idle'
 				touch.frame(aim)
 				hud.update({
-					completed: winning ? `${victory} · ${sim.endedAt.toFixed(1)} s` : null,
+					completed: winning ? `${victory} · ${(sim.endedAt ?? sim.t).toFixed(1)} s` : null,
 					cameraDragging: rig.dragging,
 					title,
 					action,
