@@ -96,5 +96,6 @@
 			"waitForDefeat": true,
 			"shotDelay": 0.9
 		}
-	]
+	],
+	"shadows": true
 }

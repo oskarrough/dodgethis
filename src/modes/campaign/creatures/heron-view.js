@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
 import { glowMaterial } from '../../../core/marks.js'
+import { hex } from '../../../core/style.js'
 import { affronted } from './blow.js'
 import { heronFigure } from './heron-figure.js'
 import { heronPose, rift } from './heron.js'
@@ -42,7 +43,15 @@ export function createFlock(root, own, shots) {
 			while (flock.length < (herons?.length ?? 0)) {
 				const figure = heronFigure(flock.length)
 				root.add(figure.root)
-				flock.push({ figure, highlight: shots?.highlight(figure.root, 'heron') })
+				// His strike (`shadows`), as the shadow of his neck running ahead of him across the paving.
+				const path = new THREE.Mesh(
+					own(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5)),
+					own(glowMaterial(hex('ink'), 0.34)),
+				)
+				path.layers.set(FORWARD_LAYER)
+				path.position.set(0, 0.02, 0.3)
+				figure.root.add(path)
+				flock.push({ figure, path, highlight: shots?.highlight(figure.root, 'heron') })
 			}
 			let open = 0
 			for (const bird of herons ?? []) {
@@ -52,13 +61,15 @@ export function createFlock(root, own, shots) {
 					(1 - THREE.MathUtils.smoothstep(t - bird.enterAt, 0.12, 0.8))
 			}
 			seam.open(open)
-			flock.forEach(({ figure, highlight }, i) => {
+			flock.forEach(({ figure, path, highlight }, i) => {
 				const bird = herons?.[i]
 				figure.root.visible = !!bird && t >= bird.enterAt
 				if (!figure.root.visible) return
 				figure.root.position.copy(bird)
 				figure.root.rotation.y = bird.yaw
 				const pose = heronPose(bird, t)
+				path.visible = !!bird.shadow && bird.downAt === null && pose.coil > 0 && pose.stuckAge === 0
+				if (path.visible) path.scale.set(0.5, 1, (bird.reach + 3.5) * Math.min(1, pose.coil * 2.5))
 				figure.draw(affronted(pose, bird, t), t, bird.hurt)
 				highlight?.(pose)
 			})

@@ -386,6 +386,7 @@ export default {
 		},
 	],
 	every: [2.6, 3.6], // the pause between throws, drawn between these
+	glare: 0.9, // seconds a Snapper or Heron struck by a pot's ball stands and stares at her (`crossfire`)
 	spite: 0.72, // each broken jar multiplies the others' pause by this
 	windup: 0.45,
 	zoneShotDelay: 0.65, // seconds after each arrival, including the windup

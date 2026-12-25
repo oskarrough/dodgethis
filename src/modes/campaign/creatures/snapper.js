@@ -23,7 +23,8 @@ export function snapperPose(s, t) {
 	const center = 0.96 + 0.24 * hop - 0.24 * coil + 0.12 * chomp
 	const deathAge = s.downAt === null ? null : t - s.downAt
 	const agape = s.gapes ? clamp(age / 0.25) * (1 - launch) : 0
-	return { stride, center, coil, chomp, skid, hurt: s.hurt, deathAge, agape, lost: s.lost }
+	const lane = s.lane && age >= 0 && { length: s.lane, dark: clamp(age / 0.25) }
+	return { stride, center, coil, chomp, skid, hurt: s.hurt, deathAge, agape, lost: s.lost, lane }
 }
 
 // He has bitten the wall. His jaws stay shut on it a moment, then he drops back a tooth the poorer
@@ -94,7 +95,8 @@ export function createSnappers(
 	// it a wall is his end. It may leave him dizzy until `wakesAt`.
 	// `calm` says he may not bite just now, and `goal` where he should be going meanwhile.
 	// `gapes`, in a first meeting: he holds his mouth wide open so long before he bites.
-	{ emit, touches, miss, defeat, supported, navigation, struck, calm, goal, gapes },
+	// `shadow`: his shadow runs ahead of every charge, as far as the stone he would meet.
+	{ emit, touches, miss, defeat, supported, navigation, struck, calm, goal, gapes, shadow },
 ) {
 	const snappers = []
 	function add({ x, z }) {
@@ -153,6 +155,12 @@ export function createSnappers(
 				s.dizzyAt = null
 				s.readyAt = t + 0.25
 			}
+			// Struck by a pot's ball, he lets go a bite he was still drawing back for and stares at her.
+			if (t < s.glare?.until && (s.attackAt === null || t - s.attackAt < (s.windup ?? usual))) {
+				s.attackAt = null
+				s.yaw = Math.atan2(s.glare.x - s.x, s.glare.z - s.z)
+				continue
+			}
 			if (s.attackAt === null) {
 				const distance = gap(s, player)
 				if (distance > 3.55 || sweepObstacles(s, player, toothRadius, obstacles) !== null) {
@@ -171,6 +179,8 @@ export function createSnappers(
 					continue
 				}
 				s.attackAt = t
+				if (shadow)
+					s.lane = 18 * (sweepObstacles(s, ahead(s, s.yaw, 18), toothRadius, obstacles) ?? 1)
 				emit('ratchet', { x: s.x, z: s.z })
 				continue
 			}

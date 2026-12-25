@@ -47,7 +47,7 @@ export function heronPose(bird, t) {
 	const deathAge = bird.downAt === null ? null : Math.max(0, t - bird.downAt)
 	const age = bird.attackAt === null ? -1 : (bird.downAt ?? t) - bird.attackAt
 	const stuckAge = Math.max(0, age - impact)
-	const hold = 1 - ease((stuckAge - pinned) / recovery)
+	const hold = 1 - ease((stuckAge - (bird.pinned ?? pinned)) / recovery)
 	const coil = ease(age / coilTime) * hold
 	const lunge = ease((age - coilTime) / strikeTime) * hold
 	const stuck = age >= impact ? hold : 0
@@ -157,9 +157,15 @@ export function stepHerons(
 	let attacker
 	for (const bird of birds) {
 		if (bird.downAt !== null || t < bird.enterAt) continue
+		// Struck by a pot's ball, he lets go a strike he was still coiling for and stares at her.
+		if (t < bird.glare?.until && (bird.attackAt === null || t - bird.attackAt < coilTime)) {
+			bird.attackAt = null
+			bird.yaw = Math.atan2(bird.glare.x - bird.x, bird.glare.z - bird.z)
+			continue
+		}
 		if (bird.attackAt !== null) {
 			const age = t - bird.attackAt
-			if (age >= impact + pinned + recovery) bird.attackAt = null
+			if (age >= impact + (bird.pinned ?? pinned) + recovery) bird.attackAt = null
 			if (age < coilTime || age - dt >= impact) continue
 			const pose = heronPose(bird, t)
 			const tip = world(bird, pose.tip),
@@ -169,7 +175,7 @@ export function stepHerons(
 			if (touches(from, tip) && !blocked(tip, player, 0.04)) return { ...tip, shooter: head }
 			if (age >= impact) {
 				emit('pin', tip)
-				miss(tip)
+				miss(bird)
 			}
 			continue
 		}

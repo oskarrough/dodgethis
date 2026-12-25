@@ -465,6 +465,7 @@ export function createSimulation(
 						goal: (s) => (faced(s) ? player : frontOf() === player ? s : frontOf()),
 					}),
 					...(sheds && { struck: loseTooth }),
+					shadow: !!encounter.shadows,
 					emit: fact,
 					touches: playerContact,
 					supported: onFloor,
@@ -1760,7 +1761,10 @@ export function createSimulation(
 		// Spend only the part still ahead of us. The next interval starts at release.
 		jar.windup = jar.next + T.windup - sim.t
 		const pause = T.every[0] + random() * (T.every[1] - T.every[0])
-		jar.next = sim.t + jar.windup + pause * T.spite ** Math.min(2, jars.length - live)
+		// `haste`: each Snapper or Heron that has fallen shortens the pots' pause by this share too.
+		const fallen = foes.reduce((n, [, actors]) => n + actors.filter((a) => !standing(a)).length, 0)
+		const haste = (encounter.haste ?? 1) ** fallen
+		jar.next = sim.t + jar.windup + pause * haste * T.spite ** Math.min(2, jars.length - live)
 		if (jar.windup > 1e-9) fact('windup', { jar: jar.index })
 		else releaseJarShot(jar)
 	}
@@ -1775,7 +1779,20 @@ export function createSimulation(
 	const ground = { architecture, obstacles, bounds: navigation.bounds, onFloor }
 
 	function spawnFoe(
-		{ preset, x, y = 0, z, shotDelay = T.zoneShotDelay, leap, drop, opening, holds, put, pace },
+		{
+			preset,
+			x,
+			y = 0,
+			z,
+			shotDelay = T.zoneShotDelay,
+			leap,
+			drop,
+			opening,
+			holds,
+			put,
+			pace,
+			hunter,
+		},
 		zoneIndex,
 	) {
 		const readyAt = sim.t + shotDelay
@@ -1783,7 +1800,12 @@ export function createSimulation(
 		if (walkers[preset]) {
 			actor = groups[preset].add({ x, z })
 			actor.readyAt = readyAt
+			// `hunter`, on a Heron's zone: his `pace` in m/s, the seconds his bill stays `pinned`, and his
+			// miss chips no ball loose while a pot still throws.
+			if (hunter) Object.assign(actor, hunter, { hunter: true })
 			if (pace) actor.pace = pace // m/s, for a Heron in more of a hurry than the causeway flock
+			// `shadows`: his shadow runs ahead of every strike, into the view of someone he is behind.
+			if (encounter.shadows) actor.shadow = true
 			if (encounter.gapes) actor.cameAt = sim.t
 		} else {
 			actor = makeShooter({ preset, x, y, z, fireAt: readyAt, opening, holds, put }, jars.length)
@@ -1813,6 +1835,13 @@ export function createSimulation(
 		for (const zone of zones) {
 			if (sim.t + 1e-9 < zone.next) continue
 			if (ballHome && everHeld && player.held === null) continue
+			// `clear`: nobody arrives within so many metres of you unless you are looking that way.
+			if (
+				zone.clear &&
+				Math.hypot(zone.x - player.x, zone.z - player.z) < zone.clear &&
+				!inView(zone)
+			)
+				continue
 			// `put`: at the very middle of the zone, or as near as there is room.
 			const angle = zone.put ? undefined : zone.random() * Math.PI * 2
 			// One who `gapes` comes though you stand beside his seat: he bumps you out of the way.
@@ -2362,6 +2391,10 @@ export function createSimulation(
 			if (staggered) {
 				foe.hurt = true
 				foe.blow = { t: sim.t, ...contact, ...blow }
+				// `crossfire.stops`: struck by a pot of his own side, he lets go a bite or strike he was
+				// still drawing back for, and turns on her for a moment.
+				const pot = encounter.crossfire?.stops && ball.owner === 'jar' && jars[ball.from]
+				if (pot) foe.glare = { until: sim.t + T.glare, x: pot.x, z: pot.z }
 				// In a first meeting a ball in the face stops the bite he had begun.
 				if (ballHome && foe.attackAt !== undefined) {
 					foe.attackAt = null
@@ -2709,7 +2742,7 @@ export function createSimulation(
 		supported: architecture ? ({ x, z }) => architecture.floor(x, 0.25, z) === 0 : onFloor,
 		touches: (a, b) => playerContact(a, b, 0.07) !== null,
 		emit: fact,
-		miss: catchOnMiss,
+		miss: (bird) => (bird.hunter && jars.some((j) => j.alive) ? undefined : catchOnMiss()),
 	}
 
 	// The nearest ground the player could stand on at or below a camera that comes down from

@@ -367,6 +367,15 @@ export function snapperFigure(index = 0) {
 	shadow.layers.set(FORWARD_LAYER)
 	shadow.position.y = 0.024
 	let whole, gapped, bare
+	// The way he is about to come (`shadows`), as his shadow running ahead of him.
+	const path = add(
+		root,
+		new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5),
+		glowMaterial(hex('ink'), 0.34),
+	)
+	path.layers.set(FORWARD_LAYER)
+	path.position.set(0, 0.02, 0.3)
+	path.visible = false
 	const poorer = [] // his upper row with one tooth gone, then two and so on
 	const [crown, chin] = [true, false].map((top) => {
 		const jaw = new THREE.Group()
@@ -432,6 +441,7 @@ export function snapperFigure(index = 0) {
 				deathAge,
 				dizzy = -1,
 				rouse = 0,
+				lane,
 				lost = 0,
 				agape = 0,
 			} = pose
@@ -459,6 +469,8 @@ export function snapperFigure(index = 0) {
 			if (!runner.visible) return
 			// The first body blow plucks one leaf and bruises the skin beneath it.
 			leaves[1].visible = !hurt
+			path.visible = !!lane && lane.dark > 0
+			if (path.visible) path.scale.set(1.15 * lane.dark, 1, Math.max(0.1, lane.length * lane.dark))
 			const gone = Math.min(lost, KNOCKED.length)
 			bare.visible = gummy
 			whole.visible = !hurt && !gummy && !gone
