@@ -2188,6 +2188,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (walking && !challenging && !swoop.active && !ferry.sailing && !riding()) {
 			for (const room of rooms) {
 				const door = room.cross(sim.player)
+				if (cameOut?.room === room && staysOut(door)) continue
 				if (door === 'enter') return startRoom(room)
 				if (door) {
 					settle(door)
@@ -3805,6 +3806,17 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// or they would walk straight back through its door.
 	let heldOver = false
 	let rested = 0
+	// Nor does the door you have just come out of take you back while you walk backwards, however often
+	// you press the key. Step clear of it, or turn and walk in, and it is a door again.
+	let cameOut = null
+	function staysOut(door) {
+		const { x, z, vx, vz } = sim.player
+		if (door !== 'enter') {
+			if (Math.hypot(x - cameOut.x, z - cameOut.z) > 2.6) cameOut = null
+			return false
+		}
+		return vx * Math.sin(yaw) + vz * Math.cos(yaw) > -0.01
+	}
 	// Nido borrows the walk's night but brings its own sky and floor. As in a
 	// Challenge, the clock outside (including the sundial) waits until we leave.
 	function startRoom(room) {
@@ -3825,6 +3837,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					run.intents.cancel('local')
 					heldOver = true
 					rested = 0
+					cameOut = { room, x: spot.x, z: spot.z }
 					settle(spot)
 					saveProgress()
 					returnedAt = performance.now()

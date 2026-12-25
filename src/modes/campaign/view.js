@@ -656,6 +656,7 @@ export function createLevelView(
 		}
 		return lift && lift + 0.05 * Math.sin(1.9 * t + spec.x)
 	}
+	let farBall = false
 	function setLayout({
 		boxes,
 		zones = [],
@@ -665,8 +666,10 @@ export function createLevelView(
 		nido: night,
 		borrowed: loan,
 		jars,
+		farBall: marked,
 	}) {
 		clearLayout()
+		farBall = marked
 		nido = night && !range ? addNido(layout, keep, sky, sunDisc, placed, island) : null
 		turnWheel = wheel && addWheel(layout, keep, wheel)
 		if (footing) createFloorsView(layout, keep, footing, light)
@@ -753,6 +756,11 @@ export function createLevelView(
 		root.add(dot)
 		return dot
 	})
+	// Far off, the ink round a ball is all you see of it. With `farBall` it is never drawn smaller than
+	// you can make out, and close to it is its own size again.
+	const FAR = 0.015 // of its distance from you
+	const farGeometry = own(new THREE.CircleGeometry(1, 20))
+	const farMaterial = own(glowMaterial(hex('ammo')))
 	const trailGeometry = own(linkGeometry())
 	const wake = trailGeometry.attributes.position
 	for (let i = 0; i < wake.count; i++) if (wake.getZ(i) === 0) wake.setXYZ(i, 0, 0, 0)
@@ -776,7 +784,10 @@ export function createLevelView(
 		const trail = new THREE.Mesh(trailGeometry, trailMaterials[0])
 		trail.layers.set(FORWARD_LAYER)
 		root.add(mesh, shadow, ring, trail)
-		b = { mesh, shadow, ring, trail, seen: 0, lowFrom: null, crumbs: null }
+		const far = new THREE.Mesh(farGeometry, farMaterial)
+		far.layers.set(FORWARD_LAYER)
+		mesh.add(far)
+		b = { mesh, shadow, ring, trail, far, seen: 0, lowFrom: null, crumbs: null }
 		balls.set(id, b)
 		return b
 	}
@@ -1273,6 +1284,15 @@ export function createLevelView(
 			b.mesh.scale.set(1 + 0.2 * squash, 1 - 0.3 * squash, 1 + 0.2 * squash)
 			b.mesh.position.set(x, y - T.ballRadius * 0.3 * squash, z)
 			crumble(id, b, slice, vy, bounced)
+			const away = b.mesh.position.distanceTo(viewEye) * FAR
+			b.far.visible = !!farBall && !mine && !bounced && away > T.ballRadius
+			b.far.scale.setScalar(away)
+			b.far.quaternion.copy(facing)
+			// Clear of the ball and its ink, on your side of it.
+			b.far.position
+				.copy(viewEye)
+				.sub(b.mesh.position)
+				.setLength(3 * T.ballRadius)
 			const speed = Math.hypot(vx, vy, vz)
 			b.trail.visible = !culprit && speed > 3
 			if (b.trail.visible) {

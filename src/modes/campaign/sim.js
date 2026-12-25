@@ -545,8 +545,10 @@ export function createSimulation(
 	// In your first fight Tinaja loses patience once you have stood empty-handed for long enough: the
 	// world wakes until she has thrown, and brings her ball to you. Move, and time is your own again.
 	function impatience(still) {
-		if (!firstFight || player.held !== null) return 0
-		if (still < (firstFight.patience ?? T.firstFight.patience)) return 0
+		const patience = firstFight
+			? (firstFight.patience ?? T.firstFight.patience)
+			: (encounter.patience ?? Infinity)
+		if (player.held !== null || still < patience) return 0
 		const ball = balls.find((b) => b.owner === 'jar' && !b.gone && !b.bounced)
 		if (!ball) return 1
 		return arriving(ball, sim.hand(), sim.catchable, jars[ball.from].opening?.patient)
@@ -1627,6 +1629,19 @@ export function createSimulation(
 				return
 			}
 		}
+		// `leaps`: he jumps up on the spot before his first ball, so that you know who throws it. Nothing hurries him.
+		if (jar.opening?.leaps && jar.shots === 0) {
+			const { lift, time } = jar.opening.leaps
+			if (jar.called === undefined) {
+				jar.called = sim.t
+				jar.hop = { at: sim.t, from: jar.x, to: jar.x, lift, time }
+				fact('leap', { jar: jar.index, x: jar.x, z: jar.z })
+			}
+			if (sim.t < jar.called + time - 1e-9) {
+				jar.next = jar.called + time
+				return
+			}
+		}
 		// Spend only the part still ahead of us. The next interval starts at release.
 		jar.windup = jar.next + T.windup - sim.t
 		const pause = T.every[0] + random() * (T.every[1] - T.every[0])
@@ -2284,7 +2299,16 @@ export function createSimulation(
 		}
 		// Forget spent balls, but keep the held one and anything still in the air.
 		for (let i = balls.length - 1; i >= 0; i--) if (balls[i].gone) balls.splice(i, 1)
-		if (one && player.held === null && !devices.occupied() && !balls.some((b) => b.owner === 'you'))
+		// Where he has `patience` with an empty hand, yours stays empty for the ball he has thrown you.
+		const offered =
+			encounter.patience && balls.some((b) => b.owner === 'jar' && !b.gone && !b.bounced)
+		if (
+			one &&
+			player.held === null &&
+			!offered &&
+			!devices.occupied() &&
+			!balls.some((b) => b.owner === 'you')
+		)
 			refillHand()
 		if (player.held !== null) everHeld = true
 		else if (ballHome && everHeld && !sim.over) {
