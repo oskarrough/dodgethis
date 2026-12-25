@@ -2052,6 +2052,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 		const p = sim.player
 		const { x: side, z: ahead } = input.move
+		pressing = ahead
 		const wish = {
 			x: side * Math.cos(yaw) + ahead * Math.sin(yaw),
 			z: ahead * Math.cos(yaw) - side * Math.sin(yaw),
@@ -3809,13 +3810,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// Nor does the door you have just come out of take you back while you walk backwards, however often
 	// you press the key. Step clear of it, or turn and walk in, and it is a door again.
 	let cameOut = null
+	let pressing = 0 // ahead is below zero
 	function staysOut(door) {
-		const { x, z, vx, vz } = sim.player
+		const { x, z } = sim.player
 		if (door !== 'enter') {
 			if (Math.hypot(x - cameOut.x, z - cameOut.z) > 2.6) cameOut = null
 			return false
 		}
-		return vx * Math.sin(yaw) + vz * Math.cos(yaw) > -0.01
+		// What you press, not how you move: a bump against the wall behind you would pass for walking in.
+		return pressing > -0.01
 	}
 	// Nido borrows the walk's night but brings its own sky and floor. As in a
 	// Challenge, the clock outside (including the sundial) waits until we leave.
