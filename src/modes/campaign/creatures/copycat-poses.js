@@ -78,30 +78,6 @@ export const spotPose = (age, look) => ({
 	],
 })
 
-// Off the kerb on its side, with everything still pointing at you.
-export const fallPose = (age, look, side) => ({
-	...adoring,
-	look,
-	open: 1.35,
-	down: ease(age / 0.32),
-	roll: side * 1.1 * ease(age / 0.38),
-	arms: [1.9 + 0.8 * sin(age * 30), 1.9 - 0.8 * sin(age * 30)],
-	crest: -0.3,
-	feet: [
-		[0.1, 0.05, 0.5],
-		[-0.05, 0.02, -0.4],
-	],
-})
-export const lyingPose = (age, look, side) => ({
-	...fallPose(1, look, side),
-	squash: 1 - 0.22 * Math.exp(-age * 9) * cos(age * 26),
-	arms: both(0.9),
-	feet: [
-		[0.08 * sin(age * 17), 0.03, 0.4],
-		[-0.08 * sin(age * 17), 0.03, -0.4],
-	],
-})
-
 // A look over the shoulder, then down into a sprinter's crouch. Only the feet keep still.
 export function markPose(age, look) {
 	const beat = age % 1.85
@@ -146,17 +122,6 @@ export function runPose(stride, speed, look) {
 	}
 }
 
-// Running over its own shoulder, with eyes for nothing but you.
-export const beamPose = (stride, speed, look) => ({
-	...runPose(stride, speed, look),
-	open: 1.35,
-	brow: 1,
-	lean: 0.05,
-	crest: 0.1,
-	arms: both(0.8),
-	swing: both(0),
-})
-
 // Your jump, as it understands it, and the landing.
 export const hopPose = (u, look) => ({
 	...adoring,
@@ -199,26 +164,6 @@ export const brakePose = (age, look) => ({
 		[0.12, 0, -0.45],
 	],
 })
-export const teeterTime = 0.75
-export function teeterPose(age) {
-	const u = age / teeterTime
-	const left = 1 - ease((u - 0.55) / 0.45)
-	return {
-		...adoring,
-		open: 1.3,
-		lean: 0.48 * left * cos(u * 5) + 0.05,
-		rise: 0.05 * left,
-		roll: 0.12 * left * sin(age * 17),
-		crest: -0.6 * left,
-		arms: both(1.35 + 0.25 * left),
-		swing: [age * 21 * left, age * 21 * left + PI * left],
-		feet: [
-			[0.03, 0, 0.55 * left],
-			[-0.03, 0, 0.55 * left],
-		],
-	}
-}
-
 // Nothing has happened. High, careful steps with its paddles tucked up, looking at the sky.
 export function tiptoePose(step, look) {
 	const part = step % 1
@@ -259,23 +204,6 @@ export const mimicPose = (age, look, pitch, peep) => ({
 	gaze: [0, peep ? 0.3 : clamp(pitch * 1.4, -1, 1)],
 	crest: 0.05,
 	arms: both(0.28),
-})
-
-// You have set off without it. Its legs go first.
-export const caughtPose = (age, look) => ({
-	...adoring,
-	look,
-	open: 1.4,
-	y: 0.13 * bump(age / 0.16),
-	crest: -0.5,
-	arms: both(2.1),
-	swing: both(0.5),
-})
-export const scramblePose = (stride, look) => ({
-	...runPose(stride, 5, look),
-	lean: -0.12,
-	open: 1.35,
-	brow: 1,
 })
 
 // It has won, and there is not enough of it to hold that.
@@ -344,24 +272,6 @@ export function lostPose(age, look) {
 			[0.2 * low, 0.05 * low, -0.9 * low],
 			[0.2 * low, 0.05 * low, -0.9 * low],
 		],
-	}
-}
-
-// Hands on its knees, so far as it has either.
-export const puffTime = 1.9
-export const puffPose = (age, look) => {
-	const breath = sin(age * 11)
-	return {
-		...standing,
-		look,
-		lean: 0.3 + 0.05 * breath,
-		squash: 1 + 0.06 * breath,
-		open: 1,
-		brow: 0.8,
-		bend: 0.9,
-		crest: 0.6 + 0.1 * breath,
-		arms: both(0.2),
-		swing: both(0.7),
 	}
 }
 

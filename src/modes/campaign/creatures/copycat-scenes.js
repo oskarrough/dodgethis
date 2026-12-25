@@ -11,71 +11,29 @@ const FRAME = 1 / 60
 // `go(t, u)` is how the player moves at `t`, having come `u` metres along the bridge.
 // `from` is the mode the clip opens on, `before` how much earlier, and `end` how long it lasts.
 // `won` is whom you have beaten, and has you look at it.
+const across = (u) => u > 0.05 && u < 0.25 // early enough for the first gap
+const plays = (id, name, from, before, end, go) => ({ id, name, from, before, end, go })
 export const copycatScenes = [
-	{
-		id: 'meet',
-		name: 'Meet',
-		from: 'spot',
-		before: 1,
-		end: 5,
-		go: (t, u) => ({ west: u < -6 ? 1 : 0 }),
-	},
-	{
-		id: 'overshoot',
-		name: 'Overshoot',
-		from: 'skid',
-		before: 0.4,
-		end: 2.2,
-		go: (t, u) => ({ west: u < 7 ? 1 : 0 }),
-	},
-	{
-		id: 'tiptoe',
-		name: 'Tiptoe back',
-		from: 'tiptoe',
-		before: 0.3,
-		end: 5.5,
-		go: (t, u) => ({ west: u < 7 ? 1 : 0 }),
-	},
-	{
-		id: 'caught',
-		name: 'Caught out',
-		from: 'tiptoe',
-		before: 0.2,
-		end: 2,
-		go: (t, u, it) => ({ west: u < 7 || it.mode === 'scramble' || it.sneaking > 0.8 ? 1 : 0 }),
-	},
-	{
-		id: 'jump',
-		name: 'Copy a jump',
-		from: 'mimic',
-		before: 0.2,
-		end: 4,
-		go: (t, u, it) => ({ west: u < 7 ? 1 : 0, jump: it.standing > 1 && it.standing < 1.05 }),
-	},
-	{
-		id: 'win',
-		name: 'It wins',
-		from: 'tempt',
-		before: 0.6,
-		end: 8,
-		go: (t, u) => ({ west: u < 12 ? 1 : 0 }),
-	},
-	{
-		id: 'lose',
-		name: 'It loses',
-		from: 'lost',
-		before: 0.6,
-		end: 7,
-		go: (t, u) => ({ west: u < 16.6 ? 1 : 0 }),
-	},
-	{
-		id: 'ball',
-		name: 'Struck by a ball',
-		from: 'bopped',
-		before: 0.4,
-		end: 3.2,
-		go: (t, u) => ({ west: u < -3 ? 1 : 0, bop: t > 6 }),
-	},
+	plays('fall', 'Into the gap', 'fall', 1, 3.2, (t, u) => ({ west: u < 0.5 ? 1 : 0 })),
+	plays('hop', 'Over the gap', 'hop', 0.8, 2.4, (t, u) => ({
+		west: u < 0 ? 1 : 0,
+		jump: across(u),
+	})),
+	plays('bump', 'Into the arch', 'bump', 1, 2, (t, u) => ({
+		west: u < 5 ? 1 : 0,
+		jump: across(u),
+	})),
+	// Over, back for a run-up, and a dead stop.
+	plays('slide', 'Under the arch', 'slide', 0.8, 4, (t, u, { splat }) => ({
+		west:
+			splat === null ? 1 : splat < 1.2 ? 0 : splat < 1.7 ? -1 : splat > 2.6 && splat < 2.95 ? 1 : 0,
+		jump: across(u),
+	})),
+	plays('fuss', 'Left behind', 'fuss', 0.6, 5.4, (t, u) => ({ west: u < 19 ? 1 : 0 })),
+	plays('ball', 'Struck by a ball', 'bopped', 0.4, 3.2, (t, u) => ({
+		west: u < -4 ? 1 : 0,
+		bop: t > 3,
+	})),
 	...Object.entries(impressions).map(([id, { time }]) => ({
 		id,
 		name: `As the ${id[0].toUpperCase()}${id.slice(1)}`,
@@ -83,7 +41,7 @@ export const copycatScenes = [
 		before: 0.4,
 		end: slyTime + time + 2.4,
 		won: [id],
-		go: (t, u) => ({ west: u < 7 ? 1 : 0 }),
+		go: (t, u) => ({ west: u < 0 ? 1 : 0 }),
 	})),
 ]
 
@@ -103,11 +61,8 @@ export function playScene({ from, before, end, won, go }) {
 	const since = {}
 	let opens = null
 	for (let t = 0; t < 40; t += FRAME) {
-		const been = (mode) => (mind.mode === mode ? t - since[mode] : 0)
 		const { west, jump, bop } = go(t, bridge.x - p.x, {
-			mode: mind.mode,
-			sneaking: been('tiptoe'),
-			standing: been('mimic'),
+			splat: since.splat === undefined ? null : t - since.splat,
 		})
 		p.vx += (-west * T.speed - p.vx) * min(1, T.accel * FRAME)
 		if (jump && p.grounded) {
@@ -133,7 +88,7 @@ export function playScene({ from, before, end, won, go }) {
 		if (bop && !since.bopped) mind.bop(-8, 2)
 		mind.step(FRAME, p)
 		mind.cues.length = 0
-		if (mind.mode !== was) since[mind.mode] = t
+		if (mind.mode !== was) since[mind.mode] ??= t
 		if (opens === null && mind.mode === from) opens = frames.length
 		frames.push({
 			x: mind.x,

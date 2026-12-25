@@ -367,7 +367,9 @@ async function step(text) {
 		await agent(['mouse', 'move', ...point(rest)])
 		for (const half of ['down', 'up'])
 			await agent(['mouse', half, verb === 'right' ? 'right' : 'left'])
-	} else if (verb === 'down' || verb === 'up') await agent(['mouse', verb, button(rest)])
+	} else if ((verb === 'down' || verb === 'up') && /^(left|right|middle)?$/.test(rest))
+		await agent(['mouse', verb, button(rest)])
+	else if (verb === 'down' || verb === 'up') await agent([`key${verb}`, rest])
 	else if (verb === 'reload') {
 		await agent(['reload'])
 		await waitForBoot()

@@ -558,7 +558,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	})
 	const copycat = copycatOn(walk, run.signal, () => repertoire(starts, cleared), {
 		won: memory?.copycat,
-		onWin: () => memory?.remember({ copycat: true }),
+		friend: memory?.copycatCatch,
+		onAcross: () => memory?.remember({ copycat: true, copycatCatch: true }),
 		// With the Snapper before its bridge, it leaves you to him.
 		held: () => landing.waits,
 	})
@@ -2213,9 +2214,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const back = leaptAtHeron(lastSafe, p)
 				? places.heronLeap.to
 				: (upTowerStair(lastSafe) ??
+					backOnRaceBridge(lastSafe, p) ??
 					lost ??
 					backOnWestBridge(lastSafe, p, cleared.has('island-level-3')) ??
-					backOnRaceBridge(lastSafe, p) ??
 					backOnPorch(lastSafe, p) ??
 					upEspira(espiraStones, ground))
 			if (back) Object.assign(ground, back)
@@ -2926,6 +2927,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				flyer,
 				owl,
 				homecoming,
+				copycat,
 			},
 		})
 	}

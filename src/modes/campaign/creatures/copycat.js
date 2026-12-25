@@ -2,16 +2,16 @@ import * as THREE from 'three'
 import { playSample } from '../../../core/audio.js'
 import T from '../tune.js'
 import { copycatFigure } from './copycat-figure.js'
-import { bridge, copycatMind } from './copycat-mind.js'
+import { bridge, copycatMind, ledge } from './copycat-mind.js'
 import { raceBanners } from './copycat-race.js'
 import { still, throwOf } from './your-throw.js'
 
 // The Copycat on its bridge west of Level 3: copycat-mind.js decides, copycat-figure.js draws, and
 // this puts the two in the World and lets your ball touch it.
 //
-// Hook: `const copycat = copycatOn(scene, signal, repertoire, { won, onWin, held })`, then `copycat(dt, sim, camera, challenged)`
+// Hook: `const copycat = copycatOn(scene, signal, repertoire, { won, friend, onAcross, held })`, then `copycat(dt, sim, camera, challenged)`
 // each frame, with `camera` null and `dt` 0 while paused. `repertoire()` is whom you have beaten
-// (copycat-impressions.js) and `challenged` the start now being accepted; `copycat.reset()` on a restart. It has no collider and no
+// (copycat-impressions.js) `won` whether the rosette is up, `friend` whether you have had it across the wall, and it catches; `challenged` is the start now being accepted; `copycat.reset()` on a restart. It has no collider and no
 // weight, so it can neither stop you nor press a plate.
 
 const { hypot, max, min } = Math
@@ -34,15 +34,19 @@ const sounds = {
 	tiptoe: [TICK, 0.2, 0.75],
 	joy: [LIGHT[1], 0.4, 2],
 	bop: [WOOD, 0.6, 1.6],
+	fuss: [LIGHT[1], 1, 1.7],
+	stamp: [WOOD, 1.3, 1.35],
+	throw: [LIGHT[0], 0.5, 1.3],
 }
 
-export function copycatOn(scene, signal, repertoire, { won, onWin, held }) {
+export function copycatOn(scene, signal, repertoire, { won, friend, onAcross, held }) {
 	const figure = copycatFigure()
-	const mind = copycatMind(repertoire, held)
+	const mind = copycatMind(repertoire, held, () => friend)
 	scene.add(figure.root)
 	const banners = raceBanners(scene, signal, !!won)
 	const right = new THREE.Vector3()
 	let touched = null // the last throw to have hit it, which won't do so twice
+	let caught = null // your ball, between its paddles
 
 	function play(kind, camera) {
 		if (!camera) return
@@ -73,7 +77,11 @@ export function copycatOn(scene, signal, repertoire, { won, onWin, held }) {
 			const d = hypot(nx, ny, nz)
 			if (d > BODY.r + T.ballRadius) continue
 			touched = throwOf(ball)
-			mind.bop(ball.vx, ball.vz)
+			if (mind.bop(ball.vx)) {
+				caught = ball
+				ball.bounced = true
+				return
+			}
 			// It is soft. The ball drops off it, up and a little back the way it came.
 			const out = (BODY.r + T.ballRadius) / max(d, 0.01)
 			ball.x = mind.x + nx * out
@@ -88,10 +96,36 @@ export function copycatOn(scene, signal, repertoire, { won, onWin, held }) {
 		}
 	}
 
-	// Whether the whole of its kerb is out of your sight: behind you, or behind stone. The cone is
+	// Over its head, and then back to you as you threw it, slow enough to catch.
+	function hold(sim) {
+		if (!sim.balls.includes(caught) || caught.owner !== 'you' || caught.gone) return (caught = null)
+		const from = mind.y + 1.05
+		Object.assign(caught, {
+			x: mind.x,
+			y: from,
+			z: mind.z,
+			vx: 0,
+			vy: 0,
+			vz: 0,
+			gravity: 0,
+			rest: 0,
+		})
+		if (mind.mode === 'catch') return
+		const { x, y, z } = sim.hand()
+		const time = min(1.7, max(0.8, hypot(x - mind.x, z - mind.z) / 8))
+		Object.assign(caught, {
+			vx: (x - mind.x) / time,
+			vy: (y - from) / time + (T.ballGravity * time) / 2,
+			vz: (z - mind.z) / time,
+			gravity: T.ballGravity,
+		})
+		caught = null
+	}
+
+	// Whether the whole of its wall is out of your sight: behind you, or behind stone. The cone is
 	// wider than any screen, and turns with you, so looking up or down makes no odds.
 	const eye = {}
-	const spot = { y: bridge.kerbTop + 0.7, z: bridge.kerb }
+	const spot = { y: ledge.y + 0.5, z: ledge.z }
 	function unseen(sim) {
 		const p = sim.player
 		eye.x = p.x
@@ -118,12 +152,13 @@ export function copycatOn(scene, signal, repertoire, { won, onWin, held }) {
 		feel(min(dt, 1 / 30), sim)
 		const before = mind.mode
 		mind.step(dt, sim.player, () => unseen(sim), !!challenged)
-		const youWon = mind.mode === 'lost' && before !== 'lost'
-		banners(dt, youWon && mind.dir)
-		if (youWon) {
+		if (caught) hold(sim)
+		const across = mind.mode === 'won' && before !== 'won'
+		banners(dt, across && mind.dir)
+		if (across) {
 			playSample('/sfx/kept/ball-hit--impact-bell-heavy-004.ogg', { gain: 0.4, rate: 1.25 })
-			if (!won) onWin()
-			won = true
+			if (!friend) onAcross()
+			friend = true
 		}
 		for (const kind of mind.cues.splice(0)) play(kind, camera)
 		draw()
@@ -131,10 +166,10 @@ export function copycatOn(scene, signal, repertoire, { won, onWin, held }) {
 	copycat.reset = () => {
 		mind.reset()
 		banners(Infinity)
-		touched = null
+		touched = caught = null
 		draw()
 	}
-	copycat.state = () => ({ mode: mind.mode, act: mind.act, pose: mind.pose })
+	copycat.state = () => ({ mode: mind.mode, act: mind.act, u: mind.u, dir: mind.dir })
 	draw()
 	signal.addEventListener('abort', () => figure.dispose(), { once: true })
 	return copycat

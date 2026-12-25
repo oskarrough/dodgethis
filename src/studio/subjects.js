@@ -39,7 +39,7 @@ import { createBarquero } from '../modes/campaign/creatures/barquero.js'
 import { guacharoFigure } from '../modes/campaign/creatures/guacharo-figure.js'
 import { copycatFigure, standing } from '../modes/campaign/creatures/copycat-figure.js'
 import { adorePose, kerbPose } from '../modes/campaign/creatures/copycat-poses.js'
-import { bridge } from '../modes/campaign/creatures/copycat-mind.js'
+import { bridge, ledge } from '../modes/campaign/creatures/copycat-mind.js'
 import { copycatScenes, playScene } from '../modes/campaign/creatures/copycat-scenes.js'
 import { studioSlip, studioSundial } from '../modes/campaign/creatures/sundial-botijo.js'
 import { studioWelcome } from '../modes/campaign/creatures/tinaja-welcome.js'
@@ -1015,6 +1015,27 @@ function copycatBridge() {
 			const { length } = bridge
 			block(length + 10, 0.1, 3.2, 'sand', -length / 2, -0.05, 0)
 			for (const side of [-1, 1]) block(length, 0.44, 0.26, 'sand', -length / 2, 0.12, side * 1.73)
+			const edges = [ledge.ends[0], ...ledge.gaps.flat(), ledge.ends[1]]
+			const top = ledge.y - bridge.y
+			for (let i = 0; i < edges.length; i += 2)
+				block(
+					edges[i + 1] - edges[i],
+					top,
+					ledge.wide,
+					'celadon',
+					-(edges[i] + edges[i + 1]) / 2,
+					top / 2,
+					ledge.z - bridge.z,
+				)
+			block(
+				0.7,
+				0.42,
+				ledge.wide,
+				'porcelain',
+				-length / 2,
+				top + ledge.opening + 0.21,
+				ledge.z - bridge.z,
+			)
 			for (let x = 0; x >= -length; x -= length / 10) block(0.05, 0.012, 3.2, 'hole', x, 0, 0)
 			holder.add(figure.root)
 			const played = {}
