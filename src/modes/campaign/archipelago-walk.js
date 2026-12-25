@@ -2031,10 +2031,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (ground) {
 			count('world.fall')
 			const over = { ...p }
+			const lost = !leaptAtHeron(lastSafe, p) && backOnWestGlass(lastSafe)
 			const back = leaptAtHeron(lastSafe, p)
 				? places.heronLeap.to
 				: (upTowerStair(lastSafe) ??
-					backOnWestGlass(lastSafe) ??
+					lost ??
 					backOnWestBridge(lastSafe, p, cleared.has('island-level-3')) ??
 					backOnRaceBridge(lastSafe, p) ??
 					backOnPorch(lastSafe, p) ??
@@ -2043,7 +2044,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const look = { yaw, pitch }
 			cancelBeckon()
 			settle(ground)
-			swoop.begin(over, { ...lastSafe })
+			swoop.begin(over, { ...lastSafe }, !!lost && back === lost)
 			;({ yaw, pitch } = look)
 		}
 		if (sailing && !ferry.sailing) saveProgress()
@@ -2195,7 +2196,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					? posting.heading
 					: heed
 						? Math.atan2(p.x - stands.x, p.z - stands.z)
-						: rest
+						: // He is on the skyline from West Glass, over a drop. Until you know the way he looks elsewhere.
+							s.heron && !cleared.has('island-level-6')
+							? rest + Math.PI
+							: rest
 			let turn = want - figure.root.rotation.y
 			turn = Math.atan2(Math.sin(turn), Math.cos(turn))
 			figure.root.rotation.y += turn * k
@@ -2359,7 +2363,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			active ? camera : null,
 			!!challenging || swoop.active,
 		)
-		twins(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null, sim.balls)
+		twins(
+			active && !flying && !closeEditor ? dt : 0,
+			sim.player,
+			active ? camera : null,
+			sim.balls,
+			cleared.has('island-level-7') && !cleared.has('island-level-6'),
+		)
 		copycat(
 			active && !flying && !closeEditor ? dt : 0,
 			sim,

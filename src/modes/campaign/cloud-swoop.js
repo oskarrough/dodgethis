@@ -23,6 +23,7 @@ export const SWOOP = {
 	meantKey: 0.3, // or steer sideways this long
 	back: 2.5, // how far from the edge it sets you down, where there is room
 	idle: 6, // this long without steering and it takes you home; a key held still counts half
+	patience: 15, // and this long however you steer, until you have once called the wind yourself
 	deaf: 0.5, // a jump this soon after the catch was meant for the fall
 	fallSpeed: 15,
 	catchTime: 0.9, // the bend from falling to flying
@@ -273,6 +274,9 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 	let spray = 0
 	let hint = 0
 	let heldAtCatch = null
+	let astray = false // fell at a wrong turn, so no flight this time
+	let flown = 0 // seconds of this flight
+	let knows = false // you have called the wind yourself
 	let slipped = null // how you looked and leaned as you went over, until you show you meant to fall
 	let edge = null // where you went over
 	let column = null // the open air you drop down and are carried up
@@ -426,6 +430,7 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 	// Forward and back are only a child trying to walk; looking about or a new sideways key is steering.
 	function meansIt(dt, move, yaw, pitch) {
 		slipped ??= { yaw, pitch, aside: move.x, steering: 0 }
+		if (astray) return false
 		const aside = Math.abs(move.x) > 0.5 && move.x * slipped.aside <= 0
 		if (!aside && Math.abs(move.x) < 0.3) slipped.aside = 0
 		slipped.steering += aside ? dt : 0
@@ -701,8 +706,11 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 			const spot = stepBack(at)
 			return { ...spot, yaw: wayOn(spot, lastSafe.yaw), pitch: 0 }
 		},
-		begin(p, ground) {
+		// `lost` is for a fall at a wrong turn: straight home, however you look about on the way down.
+		begin(p, ground, lost = false) {
 			landing = ground
+			astray = lost
+			flown = 0
 			column = openColumn(p)
 			roof = Infinity
 			for (const o of still)
@@ -738,6 +746,7 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 			const free = phase === 'fly' || (phase === 'carried' && eye.y < SWOOP.ceiling)
 			if (free && jump && age > SWOOP.deaf) {
 				rider = null
+				knows = true
 				goHome(yaw, pitch)
 			}
 
@@ -839,7 +848,10 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 				}
 				roll = damp(roll, clamp(turning * 0.42, -1, 1), 7, dt)
 				fov = damp(fov, 74 + 26 * smoothstep(speed, SWOOP.cruise, SWOOP.fastest), 4, dt)
-				if (quiet >= SWOOP.idle && !awaited) goHome(yaw, pitch)
+				flown += dt
+				// A child who does not know about the jump would otherwise fly for as long as they steer.
+				const enough = quiet >= SWOOP.idle || (!knows && flown >= SWOOP.patience)
+				if (enough && !awaited) goHome(yaw, pitch)
 			} else if (phase === 'carried') {
 				const there = rider(dt, eye, velocity)
 				speed = velocity.length()

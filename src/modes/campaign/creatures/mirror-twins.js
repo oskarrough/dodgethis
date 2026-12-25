@@ -46,6 +46,11 @@ const REACH = 0.45 // metres from a post's middle at which a ball would touch th
 const TOP = 1.45 // a ball's middle above this clears its head
 const COWER = 1.65 // seconds from the ball's passing until it is all the way up again
 
+// Between Level 7 and Level 6 the near one on West Glass also shows you the stair beside it: it looks at you,
+// then hops with a flipper out towards the stair and its head turned that way, and looks at you again.
+const STAIR = { x: -3.4, z: 63 }
+const SHOW = { every: 3, from: 0.9, to: 2.7, hop: 0.45, high: 0.16 }
+
 const TAP = '/sfx/kept/loose.hit--impact-wood-light-001.ogg'
 const CLINK = '/sfx/kept/ball-hit--impact-glass-heavy-003.ogg'
 
@@ -274,6 +279,8 @@ export function mirrorTwins(scene, signal) {
 	let side = 'west' // the near one
 	const watch = { body: POSTS.west.rest, head: 0, nod: 0, tilt: 0 }
 	const history = [] // the near one's poses, oldest first, for the reflection to copy late
+	let showsStair = false
+	let showing = 0
 	let still = 0
 	let calm = REST_AGAIN * 0.6
 	let acts = 0
@@ -332,10 +339,22 @@ export function mirrorTwins(scene, signal) {
 		}
 		p.body = watch.body
 		p.head = watch.head
+		showing = here && showsStair && side === 'west' ? showing + dt : 0
 		p.nod = watch.nod
 		p.tilt = watch.tilt + Math.sin(t * 1.7) * 0.03
 		p.squash = Math.sin(t * 2.3) * 0.015
 		p.blink = t % 3.7 < 0.12 ? 0.12 : 1
+		const beat = showing % SHOW.every
+		if (beat > SHOW.from) {
+			const k = ease((beat - SHOW.from) / 0.2) * ease((SHOW.to - beat) / 0.2)
+			const way = wrap(Math.atan2(STAIR.x - post.x, STAIR.z - post.z) - p.body)
+			p.head += (THREE.MathUtils.clamp(way, -1.3, 1.3) - p.head) * k
+			p.nod *= 1 - k
+			p.hop = k * SHOW.high * Math.abs(Math.sin((Math.PI * (beat - SHOW.from)) / SHOW.hop))
+			// The flipper on the stair's side, up and out, beating with the hops.
+			const arm = Math.sin(way) > 0 ? 'armR' : 'armL'
+			p[arm] += (1.75 + 0.35 * Math.sin(t * 14) - p[arm]) * k
+		}
 		// After a cheat it has a feeling something went on behind it.
 		const s = (since - SUSPECT[0]) / SUSPECT[1]
 		if (s > 0 && s < 1) {
@@ -505,8 +524,9 @@ export function mirrorTwins(scene, signal) {
 		{ once: true },
 	)
 
-	const update = (dt, player, camera, balls = []) => {
+	const update = (dt, player, camera, balls = [], stair = false) => {
 		if (!dt) return
+		showsStair = stair
 		listen(camera)
 		step(Math.min(dt, 1 / 20), player, camera, balls)
 	}

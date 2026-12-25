@@ -39,7 +39,8 @@ export const places = {
 	// Coming up from Level 7 you see the forecourt's stair straight ahead over the drop, but the way on to
 	// Level 6 is the stair behind you, back to the Aqueduct. Fall from West Glass and you stand before it.
 	westGlassFall: {
-		from: { x0: -9.2, x1: -2.2, z0: 50.8, z1: 59.2, low: -0.4, high: 0.4 },
+		// Out as far as the second of the Glass Steps.
+		from: { x0: -9.2, x1: -2.2, z0: 46, z1: 59.2, low: -0.4, high: 1.3 },
 		to: { x: -4.75, y: 0, z: 55.6, yaw: -2.85, pitch: 0 },
 	},
 	// Any other fall from that stair ends on it again, on the landing below, facing the way up.
@@ -75,10 +76,10 @@ export const pennantSpots = [
 	{ x: 49.15, y: 9.6, z: 43.1, wide: 9.2, turn: 1.21, tilt: 0.35, count: 13 },
 	{ x: 46, y: 8.04, z: 47.15, wide: 3.2, turn: Math.PI, count: 7 },
 	{ x: 48.75, y: 8.16, z: 54.68, wide: 2.6, turn: Math.PI, count: 6 },
-	// On West Glass, from the north kerb to the arch, along it to the stair down to the Aqueduct, and across
-	// that stair's head. The first is the one you see while the forecourt's stair draws you to the drop.
-	{ x: -4.35, y: 3.2, z: 52.21, wide: 2.63, turn: -1.031, tilt: 0.27, count: 6 },
-	{ x: -4.13, y: 3.2, z: 56.2, wide: 5.55, turn: 1.416, tilt: 0.127, count: 12 },
+	// On West Glass, along both sides of the stair to the Aqueduct and across its head. None on the arch:
+	// it is a mirror, and flags make a doorway of it.
+	{ x: -4.65, y: 3.1, z: 63, wide: 8.1, turn: Math.PI / 2, tilt: -0.06, count: 16 },
+	{ x: -2.15, y: 3.1, z: 63, wide: 8.1, turn: Math.PI / 2, tilt: -0.06, count: 16 },
 	{ x: -3.4, y: 2.85, z: 58.95, wide: 2.5, turn: Math.PI, count: 6, posts: 0 },
 	{ x: 71.26, y: 4.6, z: 45.75, wide: 2.46, turn: Math.PI / 2, posts: 1.4 },
 ]
@@ -230,8 +231,11 @@ function buildMirrors(collision, glassSteps) {
 		addSpan(local, collision, { from: [23, 3.6, 59.2], to: [23, 3.6, 65.05], width: 3 })
 		const posts = solid(local, collision)
 		pennantPosts(posts, pennantSpots.at(-2))
-		posts.block('biscuit', -5, 51.13, 0.24, 0.24, 0, 2.95, 0.05)
-		posts.block('celadon', -5, 51.13, 0.36, 0.36, 2.91, 3.01, 0.03)
+		// And two on the stair's kerbs, for the far ends of the strings beside it.
+		for (const px of [-4.65, -2.15]) {
+			posts.block('biscuit', px, 67.05, 0.24, 0.24, 0.2, 3.44, 0.05)
+			posts.block('celadon', px, 67.05, 0.36, 0.36, 3.4, 3.5, 0.03)
+		}
 		// The Glass Steps: stone posts rising toward the forecourt's south kerb.
 		const w = solid(local, glassSteps)
 		for (const { x, z, top } of places.glassSteps) {
