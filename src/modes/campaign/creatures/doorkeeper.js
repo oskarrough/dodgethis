@@ -368,7 +368,13 @@ export function doorkeeper(
 	scene,
 	spots,
 	signal,
-	{ solved: open = false, onSolved = () => {}, woken = false, onWoken = () => {} } = {},
+	{
+		solved: open = false,
+		onSolved = () => {},
+		woken = false,
+		onWoken = () => {},
+		leads = () => true,
+	} = {},
 ) {
 	const { keeper: home, gate, slab, meet } = spots
 	const at = { ...home } // where he is now
@@ -872,7 +878,8 @@ export function doorkeeper(
 		const near = Math.hypot(player.x - gate.x, player.z - gate.z) < COME
 		const waits =
 			i === 1 && one.gone >= halt && one.gone < halt + 0.1 && !near && spots.within(player)
-		if (!waits) one.gone += PACE * dt
+		// Past the door he has to be at the turn before you, however you run.
+		if (!waits) one.gone += (i === 1 && one.gone > halt ? 2.2 : 1) * PACE * dt
 		let left = one.gone
 		let n = 0
 		while (n < legs.length && left > legs[n]) left -= legs[n++]
@@ -909,14 +916,14 @@ export function doorkeeper(
 	function queue(one, k0, dt, player) {
 		let spot = spots.queue[one.i]
 		if (one.i === 1) {
-			// Back to the turn while you are on the porch, else down the stairs ahead of you.
+			// At the turn until you are well down the stairs, then after you.
 			const { turn, lane } = spots
 			const road = [turn, { x: lane[1].x + 0.6, z: 74.6 }, spot]
 			const legs = [0, 1].map((n) =>
 				Math.hypot(road[n + 1].x - road[n].x, road[n + 1].z - road[n].z),
 			)
 			const whole = legs[0] + legs[1]
-			const goal = player.x < turn.from && player.y > 0 ? 0 : whole
+			const goal = leads() && player.y > spot.y - 0.5 ? 0 : whole
 			one.down = Math.min(one.down, whole)
 			if (one.down !== goal) {
 				const dir = Math.sign(goal - one.down)
@@ -933,7 +940,13 @@ export function doorkeeper(
 				wear(one, moods.hailing, k0)
 				return
 			}
-			if (!goal) spot = turn
+			if (!goal) {
+				// Out of your road, on the side away from the stairs, if you go on to the race.
+				const near = Math.hypot(player.x - turn.x, player.z - turn.z) < 1.3
+				one.aside =
+					(one.aside ?? 0) + ((near ? 1 : 0) - (one.aside ?? 0)) * (1 - Math.exp(-dt * 12))
+				spot = { ...turn, z: turn.z + (player.z > turn.z + 0.5 ? -0.8 : 1.1) * one.aside }
+			}
 		}
 		const k = k0
 		const beat = (age + 0.12 * one.i) % HAIL

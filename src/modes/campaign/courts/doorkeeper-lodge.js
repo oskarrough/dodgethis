@@ -62,8 +62,8 @@ export const lodgeSpots = {
 		bell: { x: room.west - 0.12, y: sill + nook.tall + 0.58 },
 		door: { x: gate.x, y: y + 1.65, z: middle },
 	},
-	// They wait on the steps. The biggest stands in the road at the turn as long as you are on the porch, and
-	// runs down ahead of you when you come.
+	// They wait on the steps. The biggest stands before you at the turn, in the race's mouth, until you have
+	// gone down, and brings up the rear.
 	lane: [
 		{ x: -57, z: 75 },
 		{ x: -54, z: 75.1 },
@@ -73,7 +73,9 @@ export const lodgeSpots = {
 		[-54, 5],
 		[-51.9, 3],
 	].map(([x, step]) => ({ x, ...tread(step) })),
-	turn: { x: -52.5, y, z: 76.2, from: -55.2 },
+	turn: { x: -50.9, y, z: 76.3 },
+	// Beside him the Copycat, who hops over to the first step and back.
+	guide: { stand: { x: -51.3, z: 75.6 }, step: { x: -52.2, z: tread(1).z } },
 	ramp: (z) =>
 		z > middle - half
 			? y

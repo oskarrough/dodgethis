@@ -36,9 +36,9 @@ const sounds = {
 	bop: [WOOD, 0.6, 1.6],
 }
 
-export function copycatOn(scene, signal, repertoire, { won, onWin }) {
+export function copycatOn(scene, signal, repertoire, { won, onWin, guide }) {
 	const figure = copycatFigure()
-	const mind = copycatMind(repertoire)
+	const mind = copycatMind(repertoire, guide)
 	scene.add(figure.root)
 	const banners = raceBanners(scene, signal, !!won)
 	const right = new THREE.Vector3()

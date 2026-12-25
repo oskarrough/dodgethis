@@ -515,6 +515,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	architecture.stonework.push(rosca.solid)
 	const chair = chairFigure(walk, chairSpots, run.signal)
 	architecture.stonework.push(chair.solid)
+	const snapperWaits = () => !cleared.has('island-level-4')
 	const keeper = doorkeeper(
 		walk,
 		{
@@ -528,6 +529,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			solved: memory?.doorkeeper,
 			woken: memory?.little,
 			onWoken: () => memory?.remember({ little: true }),
+			leads: snapperWaits,
 			onSolved: () => {
 				found('doorkeeper')
 				memory?.remember({ doorkeeper: true })
@@ -550,6 +552,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const copycat = copycatOn(walk, run.signal, () => repertoire(starts, cleared), {
 		won: memory?.copycat,
 		onWin: () => memory?.remember({ copycat: true }),
+		// From the little ones' waking to the Snapper's defeat it shows you the stairs down to him.
+		guide: {
+			...lodgeSpots.guide,
+			ground: lodgeSpots.ramp,
+			shows: () => keeper.woken() && snapperWaits(),
+		},
 	})
 	const { crackedKiln } = archipelago
 	const pot = crackedKiln && softPot(walk, crackedKiln.pot, run.signal, memory?.softClay)
