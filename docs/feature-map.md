@@ -400,4 +400,3 @@ Plugin in `src/modes/dodgeball/`; its snapshots are locked by `tests/characteriz
 - Builder tools: play a link with real input, start a new level, land on `main`. `scripts/play-link.js`, `scripts/play-browser.js`, `scripts/new-trial.js`, `scripts/land.js`; [Verify](verify.md)
 - Chase trial, `?mode=jars&trial=chase`. `src/modes/campaign/playground-chase.json`
 - Chase 2 trial, `?mode=jars&trial=chase-2`. `src/modes/campaign/playground-chase-2.json`
-- Keepaway trial (`?mode=jars&trial=keepaway`): four Gabáns have your ball. Cut in on a pass and hit the one who had his hands out for it. Stand in the way too soon and the throw is for you instead. The last one comes after you himself. `src/modes/campaign/playground-keepaway.json` `keepaway.js` `createKeepaway`
