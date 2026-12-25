@@ -605,6 +605,12 @@ export function createSimulation(
 	// A Snapper who holds his mouth open for you (`gapes` in tune.js) gives you all the time you stand still.
 	const gaping = () =>
 		!!encounter.gapes && snappers.some((s) => s.downAt === null && s.attackAt !== null)
+	// Until he is before you he comes in real time, though you stand still.
+	const coming = () =>
+		!!encounter.gapes &&
+		!gaping() &&
+		snappers.some((s) => s.downAt === null && Math.hypot(s.x - player.x, s.z - player.z) > 3.55) &&
+		!balls.some((b) => b.owner === 'jar' && !b.bounced && !b.gone)
 	// In a first fight nobody waits in slow motion for the next to arrive.
 	const between = () =>
 		!!firstFight &&
@@ -630,6 +636,7 @@ export function createSimulation(
 	sim.hurried = () =>
 		!sim.over &&
 		(between() ||
+			coming() ||
 			deflated() ||
 			scolding() ||
 			sitting() ||

@@ -267,10 +267,11 @@ export default {
 				firstFight: { mercy: 1, patience: 0.8 },
 				ballHome: true,
 				gapes: { windup: 0.9, again: 1.5 },
-				first: { fireAt: 0.6, opening: { flight: 1.25, gentle: true, soft: true } },
+				// She stands a step aside, so that you see both of them past her from the start.
+				first: { x: -11.2, fireAt: 0.6, opening: { flight: 1.25, gentle: true, soft: true } },
 				arrivals: [
 					{
-						x: -8.6,
+						x: -8.2,
 						z: 20.4,
 						r: 0.8,
 						put: true,
@@ -280,20 +281,20 @@ export default {
 						count: 1,
 						waitForDefeat: true,
 						afterJars: true,
-						bench: { opens: 0, behind: true, seats: [[-8.6, 20.4]] },
+						bench: { opens: 0, behind: true, seats: [[-8.2, 20.4]] },
 					},
 					{
-						x: -11.4,
+						x: -10.3,
 						z: 20.4,
 						r: 0.8,
 						put: true,
 						preset: 'snapper',
-						firstAt: 1.2,
+						firstAt: 0.5, // at once: he has just seen the other beaten
 						interval: 1,
 						count: 1,
 						waitForDefeat: true,
 						after: 0,
-						bench: { opens: 1, behind: true, seats: [[-11.4, 20.4]] },
+						bench: { opens: 1, behind: true, seats: [[-10.3, 20.4]] },
 					},
 				],
 			},
@@ -384,7 +385,9 @@ export default {
 						at: { x: -12.6, z: 15.4 },
 						look: { x: -21.5, y: 2, z: 18 },
 					},
-					{ from: { x: -11.5, z: 18 }, at: { x: -6.5, z: 15.8 }, look: { x: -1.5, y: 1.8, z: 18 } },
+					// Round the corner already, before the stair up to the bridge. From the court you see only
+					// the wall beside it.
+					{ from: { x: -2.7, z: 17.4 }, at: { x: -0.1, z: 14.1 }, look: { x: 4, y: 1.8, z: 14.9 } },
 				],
 				8: [
 					{
@@ -412,10 +415,11 @@ export default {
 						at: { x: 24.2, z: -6.3 },
 						look: { x: 26.1, y: 1.7, z: -3.5 },
 					},
+					// Square before the doorway in the west wall, clear of the pillar beside it.
 					{
-						from: { x: 26.8, z: -7 },
-						at: { x: 26.7, z: -12.5 },
-						look: { x: 23.5, y: 1.8, z: -14 },
+						from: { x: 29.5, z: -18.4 },
+						at: { x: 23.8, z: -21.2 },
+						look: { x: 20.5, y: 1.6, z: -18.5 },
 					},
 				],
 				10: [

@@ -582,6 +582,9 @@ export function createLevelView(
 					)
 					seat.up += ((meant || near ? 0 : 1) - seat.up) * 0.3
 					holder.position.y = 0.25 + 0.05 * Math.sin(1.9 * slice.t + x) - 1.9 * (1 - seat.up)
+					// The one before him is beaten: up he hops, for he is next.
+					const next = came === turn && came > 0 && slice.snappers.every((s) => s.downAt !== null)
+					if (next) holder.position.y += 0.6 * Math.abs(Math.sin(9 * slice.t))
 					const gape = 0.12 + 0.4 * Math.max(0, Math.sin(2.4 * slice.t + x)) ** 3
 					figure.draw(
 						{
