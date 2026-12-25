@@ -1,8 +1,9 @@
-// bun run review -- --title "…" --ask "…" --thread $BB_THREAD_ID <files…> [--link url] [--at ISO]
+// bun run review -- --title "…" --ask "…" [files…] [--link "Label=/path"] [--at ISO]
 //   [--pair before.png after.png]  one side-by-side image, labelled before and after
 //   [--body notes.md]              prose shown under the ask (markdown)
 //   [--update <slug>]              change an existing page in place: new media and text replace the old
-// Copies media, writes reviews/<date>-<slug>/index.html and appends a "To review" item to reviews/items.json.
+//   [--update <slug> --decision "…"] record the outcome and move the item into the archive
+// Playable links need only an anchor on Reviews. Media and notes get a page of their own.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -17,6 +18,33 @@ export const slugOf = (item) =>
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, '-')
 		.slice(0, 40)}`
+
+// A bare URL may have = in its query. Only split a label before the path.
+function reviewLink(value) {
+	const [, label, href] = value.match(/^(?:([^/=?]+)=)?(\/(?![/\\]).*|https:\/\/.+)$/) ?? []
+	if (!href || !URL.canParse(href, 'https://dodgethis.0sk.ar')) {
+		console.error('review: use --link "Label=/path" or --link /path')
+		process.exit(1)
+	}
+	// Save the full destination, so the very same view works on Vite and after a short link moves.
+	let destination = href
+	if (href.startsWith('/play/')) {
+		const line = readFileSync(join(pages, '../public/_redirects'), 'utf8')
+			.split('\n')
+			.find((rule) => rule.startsWith(`${href} `))
+		if (!line) {
+			console.error(`review: no such short link: ${href}`)
+			process.exit(1)
+		}
+		destination = line.split(' ')[1]
+	}
+	return { label: label?.trim() || 'Play', href: destination }
+}
+
+function pageLink(link) {
+	const href = link.href ?? link
+	return `<a href="${Bun.escapeHTML(href)}">${Bun.escapeHTML(link.label ?? href)}</a>`
+}
 
 export function writePage(item) {
 	const directory = join(pages, item.page)
@@ -35,18 +63,18 @@ export function writePage(item) {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>${item.title} · DodgeThis</title>
+<title>${Bun.escapeHTML(item.title)} · DodgeThis</title>
 <link rel="stylesheet" href="/reviews/page.css" />
 </head>
 <body class="page">
 <main>
-<h1>${item.title}</h1>
-<p><small>${item.status} · ${item.at.slice(0, 10)}${item.thread ? ' · ' + item.thread : ''}</small></p>
-<p><b>${item.ask}</b></p>
+<h1>${Bun.escapeHTML(item.title)}</h1>
+<p><small>${item.status} · ${item.at.slice(0, 10)}</small></p>
+<p><b>${Bun.escapeHTML(item.ask)}</b></p>
 ${item.body ? Bun.markdown.html(item.body) : ''}
-${item.decision ? `<p>Decided: ${item.decision}</p>` : ''}
+${item.decision ? `<p>Decided: ${Bun.escapeHTML(item.decision)}</p>` : ''}
 <div class="media">${item.media.map(figure).join('\n')}</div>
-${item.links.length ? `<p>${item.links.map((link) => `<a href="${link}">${link}</a>`).join(' · ')}</p>` : ''}
+${item.links.length ? `<p>${item.links.map(pageLink).join(' · ')}</p>` : ''}
 <script src="../viewer.js"></script>
 </main>
 </body>
@@ -96,7 +124,8 @@ if (import.meta.main) {
 		options: {
 			title: { type: 'string' },
 			ask: { type: 'string' },
-			thread: { type: 'string' },
+			decision: { type: 'string' },
+			thread: { type: 'string' }, // Accept older invocations without publishing a thread ID.
 			link: { type: 'string', multiple: true },
 			at: { type: 'string' },
 			body: { type: 'string' },
@@ -105,13 +134,11 @@ if (import.meta.main) {
 	})
 	const root = join(import.meta.dir, '..')
 	const items = existsSync(itemsPath) ? JSON.parse(readFileSync(itemsPath, 'utf8')) : []
-	// --update takes the folder name or any unique part of it
-	const want = values.update?.replace(/^(reviews|pages)\//, '').replace(/\/$/, '')
-	const matches = want
-		? items.filter((entry) => entry.page.replace(/\/$/, '') === want).length
-			? items.filter((entry) => entry.page.replace(/\/$/, '') === want)
-			: items.filter((entry) => entry.page.includes(want))
-		: []
+	// --update takes the anchor or folder name, or any unique part of it.
+	const slug = (page) => page.replace(/^#/, '').replace(/\/$/, '')
+	const want = slug(values.update?.replace(/^(reviews|pages)\//, '') ?? '')
+	const exact = items.filter((entry) => slug(entry.page) === want)
+	const matches = want && !exact.length ? items.filter((entry) => entry.page.includes(want)) : exact
 	if (want && matches.length !== 1) {
 		console.error(
 			matches.length
@@ -124,11 +151,23 @@ if (import.meta.main) {
 		process.exit(1)
 	}
 	const existing = matches[0] ?? null
+	if (
+		existing &&
+		!existing.page.startsWith('#') &&
+		!/^\d{4}-\d{2}-\d{2}-[^/]+\/$/.test(existing.page)
+	) {
+		console.error(`review: ${existing.page} is a hand-written page, edit it directly`)
+		process.exit(1)
+	}
 	const files = positionals.filter((file) => mediaFile.test(file) && existsSync(file))
-	const slug = existing ? existing.page.replace(/\/$/, '') : null
-	const stage = join(process.env.TMPDIR || '/tmp', 'dodgethis-review-pairs')
-	mkdirSync(stage, { recursive: true })
+	const links = values.link?.map(reviewLink)
+	if (values.decision !== undefined && (!existing || !values.decision.trim())) {
+		console.error('review: use --update <slug> --decision "What was decided"')
+		process.exit(1)
+	}
 	if (pair) {
+		const stage = join(process.env.TMPDIR || '/tmp', 'dodgethis-review-pairs')
+		mkdirSync(stage, { recursive: true })
 		const [before, after] = pair
 		if (
 			!before ||
@@ -145,13 +184,16 @@ if (import.meta.main) {
 		pairImage(before, after, out)
 		files.unshift(out)
 	}
-	if (!existing && (!values.title || !files.length)) {
+	const body = values.body ? readFileSync(values.body, 'utf8').trim() : undefined
+	if (
+		!existing &&
+		(!values.title?.trim() || !values.ask?.trim() || !(files.length || links || body))
+	) {
 		console.error(
-			'usage: bun run review -- --title "…" --ask "…" --thread $BB_THREAD_ID <files…> [--pair a.png b.png] [--body notes.md] [--link url]\n       bun run review -- --update <slug> [--title …] [--ask …] [--body notes.md] [files…]',
+			'usage: bun run review -- --title "…" --ask "…" [--link "Label=/path"] [files…] [--pair a.png b.png] [--body notes.md]\n       bun run review -- --update <slug> [--decision …] [--title …] [--ask …] [--body notes.md] [files…]',
 		)
 		process.exit(1)
 	}
-	const body = values.body ? readFileSync(values.body, 'utf8').trim() : undefined
 	const item = existing ?? {
 		at: (values.at ? new Date(values.at) : new Date()).toISOString(),
 		title: values.title,
@@ -159,17 +201,25 @@ if (import.meta.main) {
 		status: 'To review',
 		decision: '',
 		media: [],
-		links: values.link ?? [],
-		thread: values.thread ?? process.env.BB_THREAD_ID ?? '',
+		links: links ?? [],
 	}
 	if (existing) {
 		if (values.title) item.title = values.title
 		if (values.ask !== undefined) item.ask = values.ask
-		if (values.link) item.links = values.link
+		if (links) item.links = links
+		if (values.decision) {
+			item.decision = values.decision
+			item.status = 'Decided'
+		}
 	}
 	if (body !== undefined) item.body = body
-	const pageSlug = slug ?? slugOf(item)
-	item.page = `${pageSlug}/`
+	const pageSlug = existing ? slug(existing.page) : slugOf(item)
+	if (!existing && items.some((entry) => slug(entry.page) === pageSlug)) {
+		console.error(`review: already queued, use --update ${pageSlug}`)
+		process.exit(1)
+	}
+	item.page =
+		files.length || item.media.length || item.body ? `${pageSlug}/` : (item.page ?? `#${pageSlug}`)
 	if (files.length) {
 		const mediaDir = join(pages, 'media', pageSlug)
 		// read first: on --update the new media may sit in the folder that is about to be cleared
@@ -183,7 +233,7 @@ if (import.meta.main) {
 	writeFileSync(itemsPath, JSON.stringify(items, null, '\t') + '\n')
 	// JSON.stringify spreads short arrays over lines; oxfmt (bun run check) wants them on one
 	Bun.spawnSync(['bunx', 'oxfmt', itemsPath])
-	writePage(item)
+	if (!item.page.startsWith('#')) writePage(item)
 	// A --lan server for this checkout gets the page checked and its tailnet link; else the live link
 	const port = lanPort(root)
 	if (port) {

@@ -91,10 +91,14 @@ One machine cannot test two networks. Use the same build on Wi-Fi and mobile dat
 
 ## Review pages
 
-For a page Oskar wants to keep or share, shrink stills to WebP and clips to VP9, at most 1440 pixels wide. They ship with the game.
+When a playable variant needs a verdict, put it in [Studio → Reviews](/reviews/) with the change. Give both views the same starting point and angle. For a single view, `--link /play/10` gives you a Play button.
 
 ```sh
-bun run review -- --title "…" --ask "…" --thread "$BB_THREAD_ID" --pair before.webp after.webp
+bun run review -- --title 'Workshop' --ask 'Can you see the tools by lamplight?' \
+  --link 'Night=/play/workshop' \
+  --link 'Day=/?mode=jars&world&guest&at=-25.3,2.7,-20.6,-1.6,0.12'
 ```
 
-Pass individual files instead of `--pair` for a clip, `--body notes.md` for prose or `--update <slug>` to replace a page. The command writes `reviews/items.json`. Once `main` deploys, send `https://dodgethis.0sk.ar/reviews/<folder>/`, not a storage path or a dev address.
+Commit `reviews/items.json`. Whoever hears the verdict closes the item with `bun run review -- --update workshop --decision '…'`. The question, links and decision are public. Record the outcome, not the conversation.
+
+For a separate page Oskar wants to keep or share, pass `--pair before.webp after.webp`, a clip or `--body notes.md`. Use WebP stills and VP9 clips at most 1440 pixels wide. Commit the page and media too. Once `main` deploys, share the printed `https://dodgethis.0sk.ar/reviews/…` link.

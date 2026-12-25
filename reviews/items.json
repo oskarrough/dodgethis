@@ -1,5 +1,99 @@
 [
 	{
+		"at": "2026-12-25T23:11:53.017Z",
+		"title": "Crayon sky",
+		"ask": "Which dusk belongs over the islands?",
+		"status": "Decided",
+		"decision": "Keep the crayon sky for dusk alone.",
+		"media": [],
+		"links": [
+			{
+				"label": "Crayon",
+				"href": "/?mode=jars&world&guest&at=-7.9,21.7,2.5,3.14,0.05&night=4&sky=crayon"
+			}
+		],
+		"page": "#2026-12-25-crayon-sky"
+	},
+	{
+		"at": "2026-12-25T23:11:52.946Z",
+		"title": "Model buildings",
+		"ask": "Can you tell the four buildings apart during a fight?",
+		"status": "To review",
+		"decision": "",
+		"media": [],
+		"links": [
+			{
+				"label": "Level 10",
+				"href": "/?mode=jars&level=10&from=studio"
+			}
+		],
+		"page": "#2026-12-25-model-buildings"
+	},
+	{
+		"at": "2026-12-25T23:11:52.878Z",
+		"title": "Workshop",
+		"ask": "At night, do the lamps give you enough light to see the potter’s tools?",
+		"status": "Decided",
+		"decision": "Use pale cream-white lamps on the buildings instead of orange ones.",
+		"media": [],
+		"links": [
+			{
+				"label": "Night",
+				"href": "/?mode=jars&world&guest&at=-25.3,2.7,-20.6,-1.6,0.12&night"
+			},
+			{
+				"label": "Day",
+				"href": "/?mode=jars&world&guest&at=-25.3,2.7,-20.6,-1.6,0.12"
+			}
+		],
+		"page": "#2026-12-25-workshop"
+	},
+	{
+		"at": "2026-12-25T23:11:52.805Z",
+		"title": "Tinaja’s shot",
+		"ask": "Does the pop when Tinaja spits give you fair warning to dodge?",
+		"status": "To review",
+		"decision": "",
+		"media": [],
+		"links": [
+			{
+				"label": "Level 1",
+				"href": "/?mode=jars&level=1&from=studio"
+			}
+		],
+		"page": "#2026-12-25-tinaja-s-shot"
+	},
+	{
+		"at": "2026-12-25T23:11:52.726Z",
+		"title": "Touch controls",
+		"ask": "With your phone sideways, can you sidestep and aim at the same time?",
+		"status": "To review",
+		"decision": "",
+		"media": [],
+		"links": [
+			{
+				"label": "Level 2",
+				"href": "/?mode=jars&level=2&from=studio"
+			}
+		],
+		"page": "#2026-12-25-touch-controls"
+	},
+	{
+		"at": "2026-12-25T23:11:52.575Z",
+		"title": "Painted Baths",
+		"ask": "Should the Baths keep the shell paving and the waves in the glaze?",
+		"status": "Decided",
+		"decision": "Keep the painted stone.",
+		"media": [],
+		"links": [
+			{
+				"label": "Painted",
+				"href": "/?mode=jars&world&guest&at=-48,1.8,32.4,-.78,-.04"
+			}
+		],
+		"page": "#2026-12-25-painted-baths"
+	},
+	{
 		"at": "2026-11-15T21:51:24.000Z",
 		"title": "Ibis, the drawn bow",
 		"ask": "Ibis draws against the bow, sends a volley overhead, then folds into a short leap. Before and after, from real input.",
@@ -880,7 +974,7 @@
 		"media": [],
 		"links": [],
 		"thread": "thr_hvktytzm83",
-		"page": "sound/"
+		"page": "/studio/sound/"
 	},
 	{
 		"at": "2026-10-11T11:27:20.618Z",
