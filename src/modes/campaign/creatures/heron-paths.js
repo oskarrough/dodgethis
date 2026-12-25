@@ -103,6 +103,16 @@ export function heronPaths({ floor, lineClear, clear }) {
 		return smooth.slice(1)
 	}
 
+	// Whether his neck and skull have room on both sides, and a little beyond.
+	function roomy(from, to, heading) {
+		return [-0.3, 0.3].every((side) => {
+			const x = side * cos(heading)
+			const z = -side * sin(heading)
+			const end = { x: to.x + x + 0.25 * sin(heading), y: to.y, z: to.z + z + 0.25 * cos(heading) }
+			return lineClear({ x: from.x + x, y: from.y, z: from.z + z }, end)
+		})
+	}
+
 	// Where he should stand for you to see him: before you, as near the middle of the picture as there is
 	// floor, or else beside you, with a `heading` in which his neck reaches into it.
 	function spot(from, player, camera) {
@@ -141,7 +151,7 @@ export function heronPaths({ floor, lineClear, clear }) {
 				// Nor may his bill go into stone.
 				const past = heading + eyeing(atan2(player.x - head.x, player.z - head.z) - heading)
 				const tip = { x: head.x + BILL * sin(past), y: head.y, z: head.z + BILL * cos(past) }
-				if (!lineClear(head, tip)) continue
+				if (!lineClear(head, tip) || !roomy({ ...p, y: head.y }, head, heading)) continue
 				least = score
 				best = { ...p, heading }
 			}
