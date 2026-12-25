@@ -1,15 +1,22 @@
+import { Vector3 } from 'three'
 import { onBus } from '../../../core/audio.js'
 import { playSound } from '../sound-uses.js'
 import { clamp, wrap } from './motion.js'
 import { restingHeron } from './resting-heron.js'
+import { eyeing, heronPaths, LOW, NECK } from './heron-paths.js'
 
 // Between Level 7 and Level 6 the Heron leaves his causeway and waits on West Glass, where you come up. He looks
 // at you, then stalks off down the stair to the Aqueduct, a few steps ahead, and stops at the foot of the last
 // stair with the bears in view above him. Fall behind and he waits; turn back and he comes after you. Throw at
 // him and he ducks, is pleased with himself, and goes on. He has no collider, so he can never be in your way.
 //
-// Hook: `const guide = heronGuide(walk, bird, floor, signal)`, then `yaw += guide(dt, sim, on, eased, inkBall,
-// lineClear)` each frame. `on` is whether he leads at all, `eased` whether your view may be turned towards him.
+// Lose sight of him and he comes to fetch you: he walks back into your picture, or where there is only a drop
+// before you he stands beside you and leans his neck round into it. Then he sets off again, no faster than you
+// turn. The third time he stays where you see him until you turn or walk. Walk away from him and he lets you go.
+//
+// Hook: `const guide = heronGuide(walk, bird, ground, signal)`, then `yaw += guide(dt, sim, on, eased, inkBall,
+// camera)` each frame. `on` is whether he leads at all, `eased` whether your view may be turned towards him.
+// `ground` has `floor`, `lineClear(a, b)` and `clear(p, r)`, whether stone leaves room for him to stand at `p`.
 
 const { sin, cos, hypot, atan2, exp, min, max, abs } = Math
 
@@ -63,7 +70,21 @@ function nearest({ x, z }) {
 	return best
 }
 
-export function heronGuide(scene, bird, floor, signal) {
+// Fetching you.
+const FETCH = {
+	lost: 2, // seconds out of your picture
+	tries: 2,
+	pace: 3.4, // m/s while you cannot see him
+	seen: 2.2, // and while you can
+	turning: 1.4, // leading off again, near the edge of your picture
+	eye: 1.1, // seconds he holds your eye
+	lean: 1.8, // and with his neck round the corner
+}
+const STROLL = 2.2 // m/s: walking faster than this you are going somewhere, and he does not come after you
+
+export function heronGuide(scene, bird, ground, signal) {
+	const { floor, lineClear } = ground
+	const paths = heronPaths(ground)
 	const heron = restingHeron(bird, () => root.position.y, signal)
 	const { root } = heron.figure
 	root.rotation.order = 'YXZ'
@@ -81,6 +102,17 @@ export function heronGuide(scene, bird, floor, signal) {
 	let lastYaw = null
 	let rested = 0
 	let turned = false // you have taken the view yourself since he set off
+	let mode = 'road' // or 'fetch', 'eye', 'lead', 'wait' and 'home', all of them off his road
+	let path = [] // still to walk, off his road
+	let spot = null // where he means to catch your eye; `heading` if he has to lean there
+	let held = 0 // seconds he has held your eye
+	let lost = 0
+	let tries = 0
+	let facing = 0 // you, when he last set out to fetch you
+	let furthest = 0 // along his road you have come since he last fetched you
+	let lean = 0
+	let last = null
+	let speed = 0 // yours
 
 	function call(player) {
 		const dx = root.position.x - player.x
@@ -116,7 +148,127 @@ export function heronGuide(scene, bird, floor, signal) {
 		return by
 	}
 
-	return (dt, sim, on, eased, inkBall, lineClear) => {
+	// Where he is in your picture: 0 in the middle, 1 at its edge, more outside it or behind stone.
+	const point = new Vector3()
+	function edge(camera) {
+		if (!camera) return 0
+		let best = Infinity
+		const { x, y, z } = root.position
+		const sideways = lean * NECK
+		for (const [up, on] of [
+			[1.5, 0],
+			[2.4 + (LOW - 2.4) * lean, sideways],
+		]) {
+			point.set(x + sin(root.rotation.y) * on, y + up, z + cos(root.rotation.y) * on)
+			if (!lineClear(camera.position, point)) continue
+			point.project(camera)
+			if (point.z < 1) best = min(best, max(abs(point.x), abs(point.y) - 0.4))
+		}
+		return best
+	}
+
+	// One step along the path. True once he is at its end.
+	function follow(pace, dt) {
+		let left = pace * dt
+		const at = { x: root.position.x, z: root.position.z }
+		while (path.length && left > 0) {
+			const [to] = path
+			const d = hypot(to.x - at.x, to.z - at.z)
+			const k = d > left ? left / d : 1
+			at.x += (to.x - at.x) * k
+			at.z += (to.z - at.z) * k
+			left -= d
+			if (k === 1) path.shift()
+		}
+		stride += STRIDE * hypot(at.x - root.position.x, at.z - root.position.z)
+		put(at, dt)
+		return !path.length
+	}
+
+	function set(next, to, player) {
+		mode = next
+		held = lost = 0
+		path = to ? paths.route(root.position, to, player) : []
+	}
+
+	function fetch(player, camera) {
+		spot = paths.spot(root.position, player, camera)
+		if (spot) {
+			tries++
+			facing = player.yaw
+			set('fetch', spot, player)
+		} else {
+			// By his road, as near you as it comes.
+			const by = nearest(player).u
+			set('wait', along(by), player)
+		}
+	}
+
+	// Everything he does off his road. Answers which way he faces.
+	function offRoad(dt, player, camera, yours, near) {
+		const where = edge(camera)
+		const seen = where < 1
+		const toYou = atan2(player.x - root.position.x, player.z - root.position.z)
+		const away = hypot(player.x - root.position.x, player.z - root.position.z)
+		const ahead = () =>
+			path[0] ? atan2(path[0].x - root.position.x, path[0].z - root.position.z) : toYou
+		if (!near && mode !== 'home') set('home', along(nearest(root.position).u), player)
+		const { heading } = spot || {}
+		const leaning = heading !== undefined && mode === 'eye'
+		lean += ((leaning ? 1 : 0) - lean) * (1 - exp(-5 * dt))
+
+		if (mode === 'home') {
+			if (follow(FETCH.seen, dt)) {
+				u = nearest(root.position).u
+				mode = 'road'
+			}
+			return ahead()
+		}
+		if (mode === 'fetch') {
+			const there = follow(seen ? FETCH.seen : FETCH.pace, dt)
+			held = where < 0.7 && away < 4.5 && away > 1.6 ? held + dt : 0
+			if (there || held > 0.4) {
+				if (!there) spot = null
+				set('eye')
+				call(player)
+			}
+			return ahead()
+		}
+		if (mode === 'eye') {
+			if (seen) {
+				held += dt
+				lost = 0
+			} else if (speed < STROLL) lost += dt
+			// The third time he stays there until you turn or walk.
+			const stays = tries > FETCH.tries && abs(wrap(player.yaw - facing)) < 0.35 && speed < 0.5
+			if (!stays && held > (leaning ? FETCH.lean : FETCH.eye))
+				set('lead', along(min(length, yours + LEAD)), player)
+			else if (lost > FETCH.lost) fetch(player, camera)
+			return leaning ? heading : toYou
+		}
+		if (mode === 'wait') {
+			const there = follow(FETCH.seen, dt)
+			held = where < 0.85 ? held + dt : 0
+			if (held > NOTICE) set('lead', along(min(length, yours + LEAD)), player)
+			return there ? toYou : ahead()
+		}
+		// Leading off again. He stops wherever you lose him, once he has left you room to turn.
+		lost = seen ? 0 : lost + (speed < STROLL ? dt : 0)
+		if (lost > FETCH.lost) {
+			fetch(player, camera)
+			return toYou
+		}
+		if (!seen && away > (speed < STROLL ? 2.6 : 3)) return toYou
+		const quick = where > 0.45 ? FETCH.turning : FETCH.seen
+		if (follow(away < 2.4 ? max(quick, min(5, speed + 0.6)) : quick, dt)) {
+			u = nearest(root.position).u
+			mode = 'road'
+			lost = 0
+		}
+		return ahead()
+	}
+
+	return (dt, sim, on, eased, inkBall, camera) => {
 		const { player } = sim
 		if (!on) {
 			u = null
@@ -132,15 +284,26 @@ export function heronGuide(scene, bird, floor, signal) {
 			const at = along(u)
 			root.position.set(at.x, floor(at.x, 3, at.z), at.z)
 			root.rotation.y = atan2(player.x - at.x, player.z - at.z)
-			going = pace = noticed = 0
+			going = pace = noticed = lost = lean = tries = furthest = 0
+			mode = 'road'
+			last = null
 			lastYaw = null
 			turned = false
 			heron.reset()
 			heron.walk(stride)
 		}
-		root.visible = hypot(player.x - root.position.x, player.z - root.position.z) > 1.3
+		root.visible =
+			hypot(player.x - root.position.x, player.z - root.position.z) > (mode === 'road' ? 1.3 : 0.6)
 		if (!dt) return 0
 		age += dt
+		paths.measure()
+		if (last)
+			speed += (hypot(player.x - last.x, player.z - last.z) / dt - speed) * (1 - exp(-6 * dt))
+		last = { x: player.x, z: player.z }
+		if (yours > furthest + 3) {
+			furthest = yours
+			tries = 0
+		}
 
 		heron.step(dt, sim, inkBall, false, lineClear)
 		if (near) {
@@ -150,6 +313,31 @@ export function heronGuide(scene, bird, floor, signal) {
 			noticed = 0
 			turned = false
 		}
+		// Off to Level 7 again, or out on the stones to the north: that is your affair.
+		const yoursToo =
+			near && player.x > -8.2 && player.z > 51 && abs(player.y - root.position.y) < 1.5
+		if (mode !== 'road') {
+			if (heron.busy) raised = 0
+			const want = heron.busy
+				? atan2(player.x - root.position.x, player.z - root.position.z)
+				: offRoad(dt, player, camera, yours, yoursToo)
+			root.rotation.y += wrap(want - root.rotation.y) * (1 - exp(-6 * dt))
+			if (!heron.busy) {
+				raised = min(1, raised + dt / 0.35)
+				const headX = root.position.x + sin(root.rotation.y) * NECK
+				const headZ = root.position.z + cos(root.rotation.y) * NECK
+				const look = atan2(player.x - headX, player.z - headZ) - root.rotation.y
+				heron.walk(stride, raised, lean, eyeing(look))
+			}
+			return ease(dt, player, eased)
+		}
+		const seen = edge(camera) < 1
+		if (seen || !noticed || yours > length - 4) lost = 0
+		else if (speed < STROLL && yoursToo) lost += dt
+		if (lost > FETCH.lost && !heron.busy) {
+			going = pace = 0
+			fetch(player, camera)
+		}
 		const goal = min(length, yours + (near ? LEAD : 0))
 		const ahead = goal - u
 		if (heron.busy) {
@@ -158,6 +346,8 @@ export function heronGuide(scene, bird, floor, signal) {
 			if (near && noticed > NOTICE && (ahead > SLACK || (ahead > 0.1 && goal === length))) going = 1
 			else if (ahead < -(near ? BACK : 1)) going = -1
 			else if (going * ahead < 0.1) going = 0
+			// Nor does he leave your picture, unless you have gone by him.
+			if (going > 0 && !seen && u > yours + 1 && speed < STROLL) going = 0
 			// He does not hurry, unless you are about to tread on his heels.
 			const wish = going && min(6.5, 2.2 + 1.2 * abs(ahead))
 			pace += (wish - pace) * (1 - exp(-7 * dt))

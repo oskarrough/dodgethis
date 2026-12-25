@@ -2380,7 +2380,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			!closeEditor && heronLeads(),
 			!challenging && !rig.detached && !arrows.size,
 			view.inkBall,
-			lineClear,
+			app.camera.view,
 		)
 		copycat(
 			active && !flying && !closeEditor ? dt : 0,
@@ -3205,7 +3205,21 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		return { start, behind: behindBack(start) }
 	}
 
-	const leader = heronGuide(walk, starts.find((s) => s.heron).first, architecture.floor, run.signal)
+	const leader = heronGuide(
+		walk,
+		starts.find((s) => s.heron).first,
+		{
+			floor: architecture.floor,
+			lineClear,
+			clear(p, r) {
+				const walls = architecture
+					.near(p.x - r, p.x + r, p.z - r, p.z + r)
+					.filter((o) => o.height > p.y + 0.3 && (o.bottom ?? -Infinity) < p.y + 2.2)
+				return mesa.navigation.sweepObstacles(p, p, r, walls) === null
+			},
+		},
+		run.signal,
+	)
 	// He is back on his causeway for anyone who finds another way up to it.
 	function heronLeads() {
 		const won = (name) => cleared.has(name)
