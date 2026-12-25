@@ -94,10 +94,10 @@ export function buildCopycatLedge({ block }) {
 
 // Over the side all the same, and you stand where you left the course, facing the way you were heading.
 export function backOnRaceBridge(last, at) {
-	const ran = { x0: race.from + 0.2, x1: race.to + 0.4, z0: race.north, z1: race.south }
+	const ran = { x0: race.from + 0.2, x1: race.to + 0.4, z0: race.north - 0.4, z1: race.south + 0.4 }
 	const beside = { x0: race.from - 6, x1: race.to + 6, z0: 66, z1: 87 }
-	// From the top of the Copycat's wall or its arch as well.
-	if (last.y < deck - 0.6 || last.y > deck + 1.8 || !inside(ran, last) || !inside(beside, at))
+	// From the Copycat's wall as well, or from the rail, which a hop off that wall can reach.
+	if (last.y < deck - 0.6 || last.y > deck + 2.6 || !inside(ran, last) || !inside(beside, at))
 		return null
 	const x = Math.max(race.from + 1, Math.min(race.to - 1, last.x))
 	return { x, y: deck, z: 76.5, yaw: (Math.sin(last.yaw) >= 0 ? 1 : -1) * (Math.PI / 2), pitch: 0 }
