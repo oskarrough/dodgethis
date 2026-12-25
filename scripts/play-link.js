@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { lstat, mkdir, symlink, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
+import { savedGames } from '../src/modes/campaign/saved-games.js'
 import { GPU_ARGS, runLocked, UNCAPPED_ARGS } from './capture.js'
 import { lanHost } from './dev-agent-lan.js'
 
@@ -28,8 +29,12 @@ const HELP = `bun run play [options] <link> [step…]
          key:KeyW[:1.5]    press, or hold for seconds; KeyW+ShiftLeft together
          move:640,360  click:640,360  right:640,360  down:right  up:right
          touch:200,600>200,500[:1.5]   one finger: tap, or slide and hold for seconds
+         reload            reload the page, keeping what the game has saved since
          shot[:name]       a JPEG in runs/screenshots/play/ (the default step)
          eval:<js>         print the result
+  --save '<json>'  put a saved game into the fresh browser before the game loads, e.g.
+                   --save '{"cleared":[1,2],"at":{"x":0,"y":0.9,"z":75,"yaw":0,"pitch":0}}'
+                   (numbers in cleared are island levels); ignored by a preview link
   --wsl            draw on home-wsl: 60 fps, needs no slot
   --fps            turn off vsync to measure real frame cost, draw calls and triangles
   --world-fps      tour fixed World spots (day, night and L2 Challenge) with vsync off and print a table
@@ -137,6 +142,7 @@ const { values, positionals } = parseArgs({
 		time: { type: 'string', default: '90' },
 		size: { type: 'string', default: '1280x720' },
 		settle: { type: 'string', default: '2' },
+		save: { type: 'string' },
 	},
 })
 const worldFps = Boolean(values['world-fps'])
@@ -155,6 +161,66 @@ const targetLink = link || WORLD_SPOTS[0].link
 const given = /^https?:/.test(targetLink)
 	? new URL(targetLink)
 	: new URL(targetLink.startsWith('?') ? `/${targetLink}` : targetLink, 'http://127.0.0.1')
+
+// The game ignores a save on a preview link (archipelago-walk.js), so a run that asked for one
+// would quietly test the wrong thing.
+const PREVIEW = ['guest', 'at', 'start', 'trial', 'editor', 'voyage']
+
+// Use the game's own shelf so the key and record it writes can't drift from saved-games.js.
+function savedGame(text) {
+	let game
+	try {
+		game = JSON.parse(text)
+	} catch (error) {
+		return { error: `--save is not valid JSON: ${error.message}` }
+	}
+	if (!game || typeof game !== 'object' || Array.isArray(game))
+		return { error: '--save must be a JSON object' }
+	const changes = { ...game, turn: game.turn ?? 1 }
+	if (Array.isArray(game.cleared))
+		changes.cleared = game.cleared.map((level) =>
+			typeof level === 'number' ? `island-level-${level}` : level,
+		)
+	const previous = globalThis.localStorage
+	const store = new Map()
+	globalThis.localStorage = {
+		getItem: (key) => (store.has(key) ? store.get(key) : null),
+		setItem: (key, value) => store.set(key, String(value)),
+		removeItem: (key) => store.delete(key),
+	}
+	let shelf
+	let failure
+	try {
+		shelf = savedGames()
+		failure = shelf ? shelf.remember(changes) : 'blocked'
+	} catch {
+		failure = 'blocked'
+	} finally {
+		if (previous === undefined) delete globalThis.localStorage
+		else globalThis.localStorage = previous
+	}
+	if (failure || !store.size) return { error: 'could not build the saved game' }
+	const [[key, value]] = store
+	return { key, value }
+}
+
+let save
+if (values.save !== undefined) {
+	const preview = PREVIEW.find((key) => given.searchParams.has(key))
+	const from = given.searchParams.get('from')
+	if (preview || from === 'studio') {
+		console.error(
+			`play: --save does nothing on a preview link (${preview ? `?${preview}` : 'from=studio'})`,
+		)
+		process.exit(1)
+	}
+	save = savedGame(values.save)
+	if (save.error) {
+		console.error(`play: ${save.error}`)
+		process.exit(1)
+	}
+}
+
 let url = given.href
 let origin = given.origin
 let server
@@ -213,6 +279,7 @@ const WSL_ARGS =
 const job = {
 	url,
 	origin,
+	save: save ?? null,
 	seconds,
 	size,
 	cpu: Number(values.cpu) || 0,

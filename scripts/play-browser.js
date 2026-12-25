@@ -332,6 +332,19 @@ async function touch(text) {
 const point = (text) => text.split(',').map((n) => String(Math.round(Number(n))))
 const button = (name) => name || 'left'
 
+// A frame-time ring for the report. A reload loses it, so it goes back in afterwards.
+async function installPlay() {
+	await evaluate(`(() => {
+		window.__play = { on: true, last: 0, ms: [] }
+		const tick = (now) => {
+			if (__play.on && __play.last && __play.ms.length < 20000) __play.ms.push(now - __play.last)
+			__play.last = __play.on ? now : 0
+			requestAnimationFrame(tick)
+		}
+		requestAnimationFrame(tick)
+	})()`)
+}
+
 async function step(text) {
 	const colon = text.indexOf(':')
 	const verb = colon < 0 ? text : text.slice(0, colon)
@@ -355,7 +368,11 @@ async function step(text) {
 		for (const half of ['down', 'up'])
 			await agent(['mouse', half, verb === 'right' ? 'right' : 'left'])
 	} else if (verb === 'down' || verb === 'up') await agent(['mouse', verb, button(rest)])
-	else if (verb === 'touch') await touch(rest)
+	else if (verb === 'reload') {
+		await agent(['reload'])
+		await waitForBoot()
+		await installPlay()
+	} else if (verb === 'touch') await touch(rest)
 	else if (verb === 'shot') await shoot(rest || `shot${report.shots.length + 1}`)
 	else throw new Error(`unknown step "${text}"`)
 }
@@ -370,6 +387,14 @@ try {
 	if (job.tour) {
 		await runTour(job.tour)
 	} else {
+		// The save goes in on a plain page of the same site, before the game boots for the first
+		// time and has a chance to read or rewrite it. Never again, so a later reload keeps the walk.
+		if (job.save) {
+			await agent(['open', `${job.origin}/favicon.png`])
+			await evaluate(
+				`localStorage.setItem(${JSON.stringify(job.save.key)}, ${JSON.stringify(job.save.value)})`,
+			)
+		}
 		await agent(['open', job.url])
 		await waitForBoot()
 		await sleep(job.settle)
@@ -377,15 +402,7 @@ try {
 			const gl = window.game?.renderer?.getContext() ?? document.createElement('canvas').getContext('webgl2')
 			return gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)
 		})()`)
-		await evaluate(`(() => {
-			window.__play = { on: true, last: 0, ms: [] }
-			const tick = (now) => {
-				if (__play.on && __play.last && __play.ms.length < 20000) __play.ms.push(now - __play.last)
-				__play.last = __play.on ? now : 0
-				requestAnimationFrame(tick)
-			}
-			requestAnimationFrame(tick)
-		})()`)
+		await installPlay()
 		for (const text of job.steps) {
 			try {
 				await step(text)
