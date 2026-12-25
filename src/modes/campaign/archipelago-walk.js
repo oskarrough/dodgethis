@@ -3117,7 +3117,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		start.clearOpening(localFeet(start.island)) && !crowded(start) && !behindBack(start)
 	// Where a throw opens the fight. One with a post hears it from a few strides beyond the reach of a
 	// beckon, if there is a way for you to its flagstone and one for it to its post.
-	const HEARS = 7 // metres
+	const HEARS = 8 // metres
 	function hears(s) {
 		const { at, ground, post, start } = s
 		if (!post) return opensFrom(s)
@@ -3144,7 +3144,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		solids: () => architecture.stonework,
 		navigation: mesa.navigation,
 	})
-	const puffers = restingPuffers(starts, architecture, lineClear, hitResting)
+	const puffers = restingPuffers(starts, architecture, lineClear, cleared, hitResting)
 	const homecoming = homecomings(walk, starts, cleared, run.signal, {
 		pool: view.basin,
 		inkBall: view.inkBall,

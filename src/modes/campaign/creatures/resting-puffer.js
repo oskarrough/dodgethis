@@ -8,8 +8,9 @@ import { still, throwOf } from './your-throw.js'
 // decides, puffer-figure.js draws, and this puts the two in the World and lets your ball touch them.
 //
 // `answers(start, ball)` hears of a ball that hits him, and says whether he takes it for a Challenge.
+// Until he is beaten he keeps low, in the way of a level throw, and a near miss counts as well.
 //
-// Hook: `const puffers = restingPuffers(starts, architecture, lineClear, answers)` once the walk's `starts` exist,
+// Hook: `const puffers = restingPuffers(starts, architecture, lineClear, cleared, answers)` once the walk's `starts` exist,
 // then `puffers(dt, sim, camera, challenged)` each frame after they are posed, with `dt` 0 while paused and
 // `challenged` the start now being accepted; `puffers.reset()` on a restart. He belongs to this only while
 // you are within EARSHOT of him. Beyond it he is exactly as the walk built him, and anyone may borrow him.
@@ -17,6 +18,7 @@ import { still, throwOf } from './your-throw.js'
 const { abs, atan2, cos, hypot, max, min, sin, PI } = Math
 
 const EARSHOT = 20
+const GRAZE = 0.6 // metres of air between him and a throw he still takes personally
 // Metres and radians at which he takes your look for a look, and at which he believes it has gone.
 const NOTICES = { reach: 6.5, cone: PI / 9 }
 const FORGETS = { reach: 8, cone: (32 * PI) / 180 }
@@ -123,7 +125,7 @@ export function drawBreath({ root, draw }, pose, { x, y, z }) {
 	root.scale.set(pose.wide, pose.tall, pose.wide)
 }
 
-function restingPuffer(start, seed, { stonework, floor }, lineClear, answers) {
+function restingPuffer(start, seed, { stonework, floor }, lineClear, cleared, answers) {
 	const { figure, at, ground } = start
 	const { root } = figure
 	const breath = pufferBreath(seed)
@@ -182,7 +184,25 @@ function restingPuffer(start, seed, { stonework, floor }, lineClear, answers) {
 				nz = z - ball.vz * back
 			const d = max(hypot(nx, ny, nz), 0.01)
 			const reach = pose.radius + T.ballRadius
-			if (d > reach) continue
+			if (d > reach) {
+				// Gone by him, or, while he is off on the wing, by the place he left.
+				const by = (px, py, pz, r) => {
+					const [ox, oy, oz] = [ball.x - px, ball.y - py, ball.z - pz]
+					const past = (ox * ball.vx + oy * ball.vy + oz * ball.vz) / speed
+					if (past < 0 || past > speed * dt + 0.05) return false
+					return (
+						Math.sqrt(max(0, ox * ox + oy * oy + oz * oz - past * past)) <
+							r + T.ballRadius + GRAZE && lineClear(ball, { x: px, y: py, z: pz })
+					)
+				}
+				const grazed =
+					by(x0, y0, z0, pose.radius) || (breath.out && by(at.x, ground + 0.72, at.z, 0.55))
+				if (!grazed || ball.bounced || cleared.has(start.island.name)) continue
+				touched = throwOf(ball)
+				if (answers(start, ball)) breath.recall(you)
+				breath.bop(you)
+				continue
+			}
 			touched = throwOf(ball)
 			// Taken for a Challenge, it brings him back to his place instead of sending him flying.
 			if (answers(start, ball)) breath.recall(you)
@@ -241,6 +261,7 @@ function restingPuffer(start, seed, { stonework, floor }, lineClear, answers) {
 				if (start.aside) you.watching = () => false // he is showing you the way
 				if (challenged === start) breath.recall(you)
 				else breath.dismiss()
+				breath.keepLow(!cleared.has(start.island.name))
 				feel(min(dt, 1 / 30), sim)
 				breath.step(dt, you, yard)
 				hear(camera)
@@ -259,10 +280,12 @@ function restingPuffer(start, seed, { stonework, floor }, lineClear, answers) {
 	}
 }
 
-export function restingPuffers(starts, architecture, lineClear, answers = () => false) {
+export function restingPuffers(starts, architecture, lineClear, cleared, answers = () => false) {
 	const puffers = starts
 		.filter(({ encounter }) => encounter.jars[0]?.preset === 'small')
-		.map((start) => restingPuffer(start, Math.random() * 2 ** 32, architecture, lineClear, answers))
+		.map((start) =>
+			restingPuffer(start, Math.random() * 2 ** 32, architecture, lineClear, cleared, answers),
+		)
 	function step(dt, sim, camera, challenged) {
 		for (const puffer of puffers) puffer.step(dt, sim, camera, challenged)
 	}

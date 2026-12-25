@@ -55,7 +55,7 @@ function rng(seed) {
 // The way he goes: loops that shrink as the air runs out, on a wandering line that ends on the deck. It is
 // laid out as you see it, `a` across, `h` up from his floor and `b` away from you, so that every loop
 // shows as a loop. `size` draws the whole of it in.
-function lay(random, size, you) {
+function lay(random, size, you, rise) {
 	const between = (lo, hi) => lo + (hi - lo) * random()
 	const side = random() < 0.5 ? -1 : 1
 	const turns = random() < 0.4 ? 3 : 2
@@ -89,7 +89,7 @@ function lay(random, size, you) {
 			x: a * cos(f.yaw) - b * sin(f.yaw),
 			z: -a * sin(f.yaw) - b * cos(f.yaw),
 			y:
-				mix(mix(1.9, 1.9 + f.up, easeOver(w, 0, 0.4)), SPENT, down * down) +
+				mix(mix(centreOf(1, rise), 1.9 + f.up, easeOver(w, 0, 0.4)), SPENT, down * down) +
 				loop * (1 - cos(turn)) * 0.6,
 			radius: mix(0.94, SPENT, w ** 0.8),
 		}
@@ -106,6 +106,7 @@ export function pufferBreath(seed = 1) {
 	const cues = []
 	let yaw = null // the way he faces, or null to leave it to the walk
 	let pose
+	let rise = RISE.high
 
 	const go = (next) => {
 		mode = next
@@ -147,7 +148,7 @@ export function pufferBreath(seed = 1) {
 
 	function take(you, yard) {
 		for (let i = 0; i < 36; i++) {
-			const f = lay(random, 1 - i * 0.02, you)
+			const f = lay(random, 1 - i * 0.02, you, rise)
 			const end = f.at(1)
 			if (!yard.floor(end.x, end.z)) continue
 			let fits = true
@@ -167,7 +168,7 @@ export function pufferBreath(seed = 1) {
 			if (fits) return f
 		}
 		// Hemmed in, he goes round and round on the spot.
-		const f = lay(random, 0, you)
+		const f = lay(random, 0, you, rise)
 		return f
 	}
 
@@ -325,7 +326,7 @@ export function pufferBreath(seed = 1) {
 	}
 
 	function draw() {
-		const p = figureOf(mode, t, { clock, strain, air, quirk, alibi, flight, from, tries })
+		const p = figureOf(mode, t, { clock, strain, air, quirk, alibi, flight, from, tries, rise })
 		p.x = at.x + shoved.x
 		p.z = at.z + shoved.z
 		p.yaw = yaw === null ? null : yaw + (p.turn ?? 0)
@@ -357,12 +358,16 @@ export function pufferBreath(seed = 1) {
 				x: at.x,
 				z: at.z,
 				air: max(0, air),
-				y: pose.center - centreOf(air),
+				y: pose.center - centreOf(air, rise),
 				radius: pose.radius,
 				roll: wrap(pose.roll),
 			}
 			yaw = pose.yaw ?? you.yaw
 			go('recall')
+		},
+		// Whether he swells close to the floor. He changes his ways only between one breath and the next.
+		keepLow(low) {
+			if (mode === 'rest') rise = low ? RISE.low : RISE.high
 		},
 		dismiss() {
 			if (called) cool = max(cool, B.again)
@@ -407,18 +412,20 @@ const LEAKS = [0.34, 0.56, 0.72, 0.84, 0.94]
 const leaking = (strain, patience = 4) =>
 	max(...LEAKS.map((at) => bump(((strain - at) * patience) / 0.2)))
 
-const centreOf = (air) => 0.72 + 1.18 * air
+// How far the middle of him goes up as he fills. Kept low, his belly is a hand's breadth or so off the floor.
+const RISE = { high: 1.18, low: 0.48 }
+const centreOf = (air, rise) => 0.72 + rise * air
 const radiusOf = (air) => 0.55 + 0.39 * air
 
 // What you see of him at a moment. `face` goes to the figure: `press` lips held tight, `open` and `hole` a
 // mouth and its size in metres, `purse` the lips pushed out, `smug` a smile, `wide` the eyes flung open and
 // `big` grown out of his head, `shut` closed, `daze` crossed by a knock, `lookX` and `lookY` where the
 // pupils are, `cross` how far they meet, `cheeks` left and right, `brace` the fins held out stiff.
-function figureOf(mode, t, { clock, strain, air, quirk, alibi, flight, from, tries }) {
+function figureOf(mode, t, { clock, strain, air, quirk, alibi, flight, from, tries, rise }) {
 	const face = { cheeks: [0, 0], lookX: 0, lookY: 0 }
 	const p = {
 		puff: air,
-		center: centreOf(air),
+		center: centreOf(air, rise),
 		radius: radiusOf(air),
 		y: 0,
 		pitch: 0,
@@ -612,7 +619,7 @@ function figureOf(mode, t, { clock, strain, air, quirk, alibi, flight, from, tri
 	} else if (mode === 'recall') {
 		const k = 1 - ease(t / B.recall)
 		p.radius = mix(REST.radius, from.radius, k)
-		p.center = centreOf(air) + from.y * k + 0.3 * bump(t / B.recall)
+		p.center = centreOf(air, rise) + from.y * k + 0.3 * bump(t / B.recall)
 		p.roll = from.roll * k
 		face.wide = 0.8 * k
 		face.press = 1 - k
