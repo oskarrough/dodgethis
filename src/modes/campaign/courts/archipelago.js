@@ -30,6 +30,7 @@ import {
 	upperCourts,
 } from './upper-courts.js'
 import { bathsBell } from './still-water.js'
+import { buildChaseTerrace } from './chase-doors.js'
 import { buildGlazierPorch, glazierGap } from './glazier-door.js'
 import { buildCrackedKiln, crackedKilnSpots, shaftMouth } from './cracked-kiln.js'
 import { clayColors, clayPalette } from './light.js'
@@ -587,6 +588,7 @@ const BETWEEN = {
 	'bridges-west': 'West bridges',
 	doorkeeper: 'The doorkeeper’s lodge',
 	glazier: 'The glazier’s porch',
+	chases: 'The chases',
 	'bridges-east': 'East bridges',
 }
 
@@ -1023,6 +1025,12 @@ export function buildArchipelago() {
 			},
 		},
 		{
+			name: 'chases',
+			build(local) {
+				buildChaseTerrace(local, collision)
+			},
+		},
+		{
 			name: 'bridges-east',
 			build(local) {
 				// The Sluice's lookout, behind its door in the south wall, and the little cage on it.
@@ -1054,7 +1062,7 @@ export function buildArchipelago() {
 					d: 4.4,
 					clay: 'sand',
 					kerb: 'biscuit',
-					open: ['west', 'north', ...regionGaps.eastLanding],
+					open: ['west', 'north', 'south', ...regionGaps.eastLanding],
 				})
 				addBridge(local, collision, {
 					from: [49, 3.6, 67.8],

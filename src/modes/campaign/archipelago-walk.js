@@ -39,6 +39,7 @@ import { kingAtHome } from './creatures/king-home.js'
 import { carried, createReins } from './creatures/king.js'
 import kingTrial from './playground-king.json'
 import { bellGable } from './courts/bell-gable.js'
+import { chaseDoors } from './courts/chase-doors.js'
 import { glazierDoor, pouredGlaze } from './courts/glazier-door.js'
 import { nidoDoor } from './courts/nido-door.js'
 import { wheelDoor } from './courts/wheel-door.js'
@@ -1076,7 +1077,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function pause() {
 		saveProgress()
 		hud.setPlace(whereAmI().name)
-		hud.setTally(starts.filter((s) => cleared.has(s.island.name)).length, starts.length)
+		const challenges = [...starts.map((s) => s.island.name), ...chases.map((room) => room.id)]
+		hud.setTally(challenges.filter((id) => cleared.has(id)).length, challenges.length)
 		water()
 		ferry.quiet()
 		active = fresh = false
@@ -3541,7 +3543,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		enter: () => flyer.visited(),
 		home: (won) => won && espira.visit(),
 	})
+	const chases = chaseDoors(walk, run.signal, memory, cleared)
 	const rooms = [
+		...chases,
 		nido,
 		glazierDoor(walk, run.signal, memory),
 		wheelDoor(walk, run.signal, memory, architecture.pots),
@@ -3741,6 +3745,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		for (const level of friends.split(',').map(Number)) {
 			const friend = starts.find(({ island }) => island.level === level)
 			if (friend) cleared.add(friend.island.name)
+			const chase = chases.find((room) => room.level === level)
+			if (chase) cleared.add(chase.id)
 		}
 	seatHeron()
 	seatGaban()

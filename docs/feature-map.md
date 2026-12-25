@@ -398,5 +398,4 @@ Plugin in `src/modes/dodgeball/`; its snapshots are locked by `tests/characteriz
   - `sim-snapshot.js`: `snapshot`; `sim-kit.js`: `SLOTS`, `ticks`, `yawOf`, `dirOf`
 - Core engine: `src/core/` (`input.js`/`intents.js` controls, `proof.js` is `window.dt`, `body.js` bodies, `app.js` the clock and modes).
 - Builder tools: play a link with real input, start a new level, land on `main`. `scripts/play-link.js`, `scripts/play-browser.js`, `scripts/new-trial.js`, `scripts/land.js`; [Verify](verify.md)
-- Chase trial, `?mode=jars&trial=chase`. `src/modes/campaign/playground-chase.json`
-- Chase 2 trial, `?mode=jars&trial=chase-2`. `src/modes/campaign/playground-chase-2.json`
+- Levels 12 and 13, the chases. At the [Sluice landing](/?mode=jars&world&at=49,3.6,70,3.14159,.11), take the bridge south. The Snapper’s door stands open from the start. Win there and the bars come off the Heron’s door. A gold lamp marks each win. The fights are the trials [`chase`](/?mode=jars&trial=chase) and [`chase-2`](/?mode=jars&trial=chase-2), unchanged. `src/modes/campaign/courts/chase-doors.js` (`buildChaseTerrace`, `chaseDoors`), `archipelago-walk.js` (`rooms`), `playground-chase.json`, `playground-chase-2.json`
