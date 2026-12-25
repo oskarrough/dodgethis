@@ -212,8 +212,12 @@
 	{
 		"title": "9",
 		"seed": 158,
+		"crossfire": { "stops": true },
 		"spawn": { "x": 26.25, "z": -7 },
-		"jars": [{ "preset": "big", "x": 26.25, "z": -13.5, "fireAt": 0.15 }],
+		"snappers": [{ "preset": "snapper", "x": 25.15, "z": -12.3 }],
+		"jars": [
+			{ "preset": "big", "x": 26.75, "z": -13.5, "fireAt": 0.39, "opening": { "loft": 0.15 } }
+		],
 		"boxes": [
 			{ "x": 29, "z": -25.25, "halfX": 9, "halfZ": 0.25, "height": 8 },
 			{ "x": 29, "z": -4.75, "halfX": 9, "halfZ": 0.25, "height": 4 },
@@ -276,7 +280,7 @@
 				"preset": "snapper",
 				"firstAt": 1.1,
 				"interval": 1.15,
-				"count": 2,
+				"count": 1,
 				"waitForDefeat": true
 			}
 		]
