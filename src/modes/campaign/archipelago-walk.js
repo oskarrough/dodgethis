@@ -2765,9 +2765,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			mark.y += figure.root.position.y
 			const posted =
 				T.post.levels.includes(island.level) && clearWay(spawn, first, bodies[0].r * 0.5, true)
+			const waits = posted && !cleared.has(island.name) && T.post.waits[island.level]
+			if (waits) Object.assign(mark, { x: waits.x + island.offset.x, z: waits.z + island.offset.z })
 			const at = posted ? mark : home
 			figure.root.position.copy(at)
-			const rest = Math.atan2(spawn.x - first.x, spawn.z - first.z)
+			const rest = waits
+				? Math.atan2(waits.towards.x - waits.x, waits.towards.z - waits.z)
+				: Math.atan2(spawn.x - first.x, spawn.z - first.z)
 			figure.root.rotation.order = 'YXZ' // a nod tips it towards whoever it faces
 			figure.root.rotation.y = rest
 			walk.add(figure.root)

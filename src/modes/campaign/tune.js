@@ -301,6 +301,9 @@ export default {
 		// Which of its cast rests on a level until its first win, counted from 0. On Level 3 the bell's screen
 		// hides the far Puffer from the west bridge, so the near one waits there.
 		rests: { 3: 1 },
+		// Where it waits until then, if not on the flagstone where its fight opens, and which way it faces:
+		// on the island's own plan, in metres. Level 10's is behind a wall as you come off the bridge.
+		waits: { 10: { x: -5.8, z: 3.4, towards: { x: 3, z: 5.5 } } },
 		// Win a level for the first time in the World and you come back at `from`, looking along the way out to
 		// the next fight not yet won, in this order: the nearest first, and Heltborg last. The beaten one is `at`
 		// its side and shows you the way (creatures/way-on.js). `look` is what you see, or else the next
