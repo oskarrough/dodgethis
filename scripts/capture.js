@@ -25,8 +25,34 @@ function holder(slot) {
 		return null
 	}
 }
-const describe = (info) =>
-	info ? `${info.command} (since ${info.since}, pid ${info.pid})` : 'nobody'
+// Holders written before `started` was recorded only carry a UTC clock time.
+function startedAt(info) {
+	if (info.started != null && Number.isFinite(Number(info.started))) return Number(info.started)
+	const match = /^(\d\d):(\d\d):(\d\d)Z$/.exec(info.since ?? '')
+	if (!match) return null
+	const now = new Date()
+	let epoch =
+		Date.UTC(
+			now.getUTCFullYear(),
+			now.getUTCMonth(),
+			now.getUTCDate(),
+			+match[1],
+			+match[2],
+			+match[3],
+		) / 1000
+	if (epoch > now.getTime() / 1000 + 60) epoch -= 86400
+	return epoch
+}
+const duration = (seconds) =>
+	seconds < 60
+		? `${seconds}s`
+		: `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`
+const describe = (info) => {
+	if (!info) return 'nobody'
+	const since = startedAt(info)
+	const age = since == null ? null : duration(Math.max(0, Math.round(Date.now() / 1000 - since)))
+	return `${info.command} (${age == null ? '' : `for ${age}, `}since ${info.since}, pid ${info.pid})`
+}
 
 // Re-runs the calling script under the lock unless it already holds it, then exits with its status.
 // Call first in a script. DT_CAPTURE_WAIT is the longest wait in seconds (default 60).
@@ -36,10 +62,14 @@ export function holdCaptureLock(script = process.argv[1]) {
 }
 
 // Runs a command in a free slot, leaving a note of who holds it, and exits with its status.
-export function runLocked(command, env = {}) {
-	const wait = Number(process.env.DT_CAPTURE_WAIT ?? 60)
+// wait, in seconds, defaults to DT_CAPTURE_WAIT or 60.
+export function runLocked(
+	command,
+	env = {},
+	{ wait = Number(process.env.DT_CAPTURE_WAIT ?? 60) } = {},
+) {
 	const note =
-		'printf \'{"pid":%s,"command":"%s","since":"%s"}\' "$$" "$DT_CAPTURE_NOTE" "$(date -u +%H:%M:%S)Z" > "$DT_CAPTURE_HOLDER"; ' +
+		'printf \'{"pid":%s,"command":"%s","since":"%s","started":%s}\' "$$" "$DT_CAPTURE_NOTE" "$(date -u +%H:%M:%S)Z" "$(date +%s)" > "$DT_CAPTURE_HOLDER"; ' +
 		'"$@"; code=$?; rm -f "$DT_CAPTURE_HOLDER"; exit $code'
 	const label = command.map((part) => part.split('/').pop()).join(' ')
 	const giveUp = Date.now() + wait * 1000
@@ -61,14 +91,17 @@ export function runLocked(command, env = {}) {
 			)
 			if (child.exitCode !== 200) return child.exitCode ?? 1
 		}
-		if (!told && wait > 0) console.error(`all capture slots busy; waiting up to ${wait}s`)
+		if (!told && wait > 0) console.error(`all browser slots busy; waiting up to ${wait}s`)
 		told = true
 		if (Date.now() >= giveUp) {
-			for (const slot of SLOTS) console.error(describe(holder(slot)))
+			const held = SLOTS.map((slot, index) => {
+				const info = holder(slot)
+				return `slot ${index + 1}: ${info ? describe(info) : 'held by an unmarked process'}`
+			}).join('; ')
 			console.error(
-				wait > 0
-					? `no capture slot within ${wait}s; carry on with other work and try again later`
-					: 'no capture slot free right now; carry on with other work and try again later',
+				`nothing was run: ${
+					wait > 0 ? `no browser slot came free in ${wait}s` : 'all browser slots are busy'
+				}; ${held}; run the same command again.`,
 			)
 			return 200
 		}

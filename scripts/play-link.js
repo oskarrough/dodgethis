@@ -46,10 +46,12 @@ const HELP = `bun run play [options] <link> [step…]
   --size 1280x720  viewport, under 2000 px a side
   --settle 2       seconds to wait after the page loads
 Two or more shots also make one sheet, HHMMSS-sheet.jpg, at most 2000 px a side, each labelled with its name.
-Prints pictures, script errors and frame times. Waits up to a minute for a free slot by itself,
-so allow --time plus 60 s for the call and write no retry loop. Exit 200: none came free; come back later.`
+Prints pictures, script errors and frame times. Waits up to 90 s for a free slot by itself (allow --time plus 90 s, no retry loop); exit 200 means nothing was run because every slot stayed busy, names who holds them and for how long, and says to run the same command again.`
 
 const root = join(import.meta.dir, '..')
+// Another play can hold a slot for 120 s and capture for 180 s; a normal play takes about 5 s, so 90 s
+// still keeps a contended call under two minutes.
+const SLOT_WAIT = 90
 
 // One labelled grid of the run's shots, fitted under 2000 px a side with their proportions intact.
 function makeSheet(entries, out) {
@@ -240,7 +242,11 @@ if (values.wsl && external && loopback) {
 }
 
 if (!values.wsl && process.env.DT_CAPTURE_LOCKED !== '1') {
-	const code = runLocked([process.execPath, import.meta.path, ...Bun.argv.slice(2)])
+	const code = runLocked(
+		[process.execPath, import.meta.path, ...Bun.argv.slice(2)],
+		{},
+		{ wait: SLOT_WAIT },
+	)
 	process.exit(code)
 }
 
