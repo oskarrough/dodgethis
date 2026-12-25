@@ -1757,15 +1757,24 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// A creature you have beaten stands in nobody's way. Come near and it steps aside, to whichever
 	// side has room, and steps back once you have gone. It can still be challenged from there.
 	function makesRoom(s, dt) {
-		if (!cleared.has(s.island.name) || s.heron || challenging?.start === s) {
-			if (!s.madeWay) return null
-		}
+		// Not the Heron, nor one that is off on business of its own (the ball thief, the Snapper at
+		// the turn), nor Level 3's Puffer, who has his own way of moving about.
+		const free =
+			cleared.has(s.island.name) &&
+			!s.heron &&
+			!takerOf(s)?.waits &&
+			!(channel.waits && s.island.level === 2) &&
+			!s.keeps &&
+			T.post.rests[s.island.level] === undefined &&
+			challenging?.start !== s
+		if (!free && !s.madeWay) return null
 		const p = sim.player
 		const { at } = s
 		const reach = s.bodies[0].r + T.radius
 		const d = Math.hypot(p.x - at.x, p.z - at.z)
 		const here = Math.abs(p.y - s.ground) < 1.2
-		const wanted = cleared.has(s.island.name) && !s.heron && challenging?.start !== s
+		// With your ball out of your hand it keeps its place, to answer the ball there.
+		const wanted = free && sim.player.held !== null
 		s.madeWay ??= { x: 0, z: 0, to: null }
 		const m = s.madeWay
 		if (wanted && here && !m.to && d < reach + 2.2 && d > 0.2) {
@@ -1773,32 +1782,54 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const ux = (at.x - p.x) / d
 			const uz = (at.z - p.z) / d
 			const from = { x: at.x, y: s.ground, z: at.z }
-			for (const side of [1, -1])
-				for (const far of [reach + 0.9, reach + 0.4]) {
-					const to = { x: at.x - uz * side * far, y: s.ground, z: at.z + ux * side * far }
-					// Only onto floor at its own height: never up a kerb, down a channel or off an edge.
-					const r = s.bodies[0].r
-					const level = [
-						[0, 0],
-						[r, 0],
-						[-r, 0],
-						[0, r],
-						[0, -r],
-					].every(
-						([ox, oz]) =>
-							Math.abs(architecture.floor(to.x + ox, s.ground + 0.4, to.z + oz) - s.ground) < 0.12,
-					)
-					if (!m.to && level && canWalk(from, to)) m.to = { x: to.x - at.x, z: to.z - at.z }
-				}
+			for (const back of [0])
+				for (const side of [1, -1])
+					for (const far of [reach + 0.9, reach + 0.4]) {
+						const out = far * Math.sqrt(1 - back * back)
+						const to = {
+							x: at.x - uz * side * out + ux * back * far,
+							y: s.ground,
+							z: at.z + ux * side * out + uz * back * far,
+						}
+						// Only onto floor at its own height: never up a kerb, down a channel or off an edge.
+						const r = s.bodies[0].r
+						const level = [
+							[0, 0],
+							[r, 0],
+							[-r, 0],
+							[0, r],
+							[0, -r],
+						].every(
+							([ox, oz]) =>
+								Math.abs(architecture.floor(to.x + ox, s.ground + 0.4, to.z + oz) - s.ground) <
+								0.12,
+						)
+						if (!m.to && level && canWalk(from, to)) m.to = { x: to.x - at.x, z: to.z - at.z }
+					}
 		} else if (m.to && (!wanted || d > reach + 4.5)) m.to = null
-		const k = Math.min(1, 6 * dt)
-		m.x += ((m.to?.x ?? 0) - m.x) * k
-		m.z += ((m.to?.z ?? 0) - m.z) * k
-		if (!m.to && Math.hypot(m.x, m.z) < 0.02) {
+		// It goes in two small hops, and comes back the same way.
+		const goal = m.to ?? { x: 0, z: 0 }
+		if (!m.leg && Math.hypot(goal.x - m.x, goal.z - m.z) > 0.02)
+			m.leg = { fx: m.x, fz: m.z, tx: goal.x, tz: goal.z, t: 0 }
+		let hop = 0
+		let squash = 0
+		let k = 0
+		if (m.leg) {
+			m.leg.t += dt
+			k = Math.min(1, m.leg.t / (m.leg.quick ? 0.22 : 0.6))
+			const e = k * k * (3 - 2 * k)
+			m.x = m.leg.fx + (m.leg.tx - m.leg.fx) * e
+			m.z = m.leg.fz + (m.leg.tz - m.leg.fz) * e
+			const up = Math.abs(Math.sin(2 * Math.PI * k))
+			hop = up
+			squash = Math.max(0, 1 - 5 * up)
+			if (k >= 1) m.leg = null
+		}
+		if (!m.to && !m.leg && Math.hypot(m.x, m.z) < 0.02) {
 			s.madeWay = null
 			return null
 		}
-		return { x: at.x + m.x, z: at.z + m.z }
+		return { x: at.x + m.x, z: at.z + m.z, hop, squash, k, going: !!m.leg }
 	}
 
 	// The creatures that wait in the World are not solid, so a throw is aimed at whatever stands far
@@ -1812,6 +1843,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		for (const s of starts) {
 			if ((meeting && s === bird) || !s.figure.root.visible) continue
 			const { x, z } = s.figure.root.position
+			const m = s.madeWay
 			const body = s.bodies[0]
 			const dx = x - eye.x
 			const dz = z - eye.z
@@ -1829,6 +1861,20 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (!(time > 0)) continue
 			nearest = ahead
 			const to = foot + Math.min(height, tall - 0.15)
+			if (m && Math.hypot(m.x, m.z) > 0.3) {
+				// Thrown at where it stepped aside to: it hops straight back to its place, and the
+				// ball goes there to meet it, since that is where it answers a ball.
+				m.to = null
+				m.leg = { fx: m.x, fz: m.z, tx: 0, tz: 0, t: 0, quick: true }
+				const speed = Math.hypot(ball.vx, ball.vz)
+				const hx = s.at.x - ball.x
+				const hz = s.at.z - ball.z
+				const far = Math.hypot(hx, hz) || 1
+				ball.vx = (speed * hx) / far
+				ball.vz = (speed * hz) / far
+				ball.vy = (to - ball.y) / (far / speed) + 0.5 * ball.gravity * (far / speed)
+				continue
+			}
 			ball.vy = (to - ball.y) / time + 0.5 * ball.gravity * time
 		}
 	}
@@ -2317,6 +2363,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			} else if (room) {
 				figure.root.position.x = room.x
 				figure.root.position.z = room.z
+				// A Snapper has feet for it.
+				if (room.going) s.gait?.(2 * Math.PI * room.k)
 				s.astray = true
 			} else if (s.astray) {
 				figure.root.position.x = at.x
@@ -2397,7 +2445,17 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				hop = 0.5 * Math.abs(Math.sin(Math.PI * Math.round(posting.trip / 1.5) * stands.u))
 			else if (answering && challenging.room && (!challenging.room.blown || challenging.room.ring))
 				hop = 0.5 * Math.sin(Math.PI * challenging.room.k)
+			// Making room: small hops, smaller still for Gabán, who steps, and none for one with feet.
+			if (room && !s.gait) hop = Math.max(hop, (s.steps ? 0.18 : 0.42) * room.hop)
 			figure.root.position.y = at.y + scale * (0.06 * s.heed - 0.04 * nod + 0.55 * hop) + aloft
+			// And a little squash as it lands.
+			if (room?.going && !s.gait) {
+				s.tall ??= figure.root.scale.y
+				figure.root.scale.y = s.tall * (1 - 0.1 * room.squash)
+			} else if (s.tall !== undefined) {
+				figure.root.scale.y = s.tall
+				s.tall = undefined
+			}
 			const blow =
 				answering && challenging.room?.blown && !challenging.room.ring && challenging.room
 			if (blow || s.puffed) {
@@ -3032,6 +3090,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				figure,
 				at,
 				post: posted ? home : null,
+				steps: shooter?.id === 'gaban',
 				ring: home.clone(),
 				gait,
 				ahead,
