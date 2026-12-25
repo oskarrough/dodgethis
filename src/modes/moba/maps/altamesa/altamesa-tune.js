@@ -136,7 +136,7 @@ export default {
 			{ x: 46, z: 20, r: 0.7, ruin: 'column' },
 			{ x: 37.5, z: 29, r: 0.7, ruin: 'column' },
 		],
-		view: { waystone: { top: 0.5, radius: 0.7, height: 1.4, sides: 8 }, pillarRelief: 0.14 },
+		view: { waystone: { top: 0.5, radius: 0.7, height: 1.4, sides: 8 } },
 		// Painted images from public/art/altamesa/ (map-art.js): inlays on the court, a face over
 		// every wall, a plate under the isle. Empty until Oskar's paintings land (applies on restart).
 		art: {
