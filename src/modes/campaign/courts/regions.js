@@ -33,7 +33,7 @@ export const places = {
 	heronLeap: {
 		from: { x0: -2, x1: 6.5, z0: 52, z1: 66, high: 2.5 },
 		over: { x0: -2.4, x1: 2.4, z0: 43.5, z1: 59.4 },
-		to: { x: -7.3, y: 0, z: 54.6, yaw: -0.11, pitch: 0 },
+		to: { x: -5.2, y: 0, z: 56.5, yaw: 0, pitch: 0 },
 	},
 	// Any other fall from that stair ends on it again, on the landing below, facing the way up.
 	towerStair: {

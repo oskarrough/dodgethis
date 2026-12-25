@@ -10,12 +10,18 @@ import T from './tune.js'
 // wind catches you, and you fly. Speed is what you have: look down and you dive and gather it, look
 // up and you spend it on height, and low along the clouds they tear into spray and give you more.
 // Jump, and the wind throws you home, the higher the faster you were going.
+// All that is for whoever plays with the fall. If you only slipped, and do nothing or just keep walking,
+// the wind catches you early and lifts you straight back.
 // Only the lens falls. The player already stands on the ground the wind will bring you to, so
 // nothing in the flight can be reached, set off or lost.
 //
 // Every time is in seconds, every length in metres.
 export const SWOOP = {
 	drop: 2.8, // from the edge until the wind catches you
+	slip: 1.5, // but this soon, and straight home, if you only slipped
+	meant: 0.5, // turn your head this far on the way down, in radians, and you meant to fall
+	meantKey: 0.3, // or steer sideways this long
+	back: 2.5, // how far from the edge it sets you down, where there is room
 	idle: 6, // this long without steering and it takes you home; a key held still counts half
 	deaf: 0.5, // a jump this soon after the catch was meant for the fall
 	fallSpeed: 15,
@@ -267,6 +273,7 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 	let spray = 0
 	let hint = 0
 	let heldAtCatch = null
+	let slipped = null // how you looked and leaned as you went over, until you show you meant to fall
 	let edge = null // where you went over
 	let column = null // the open air you drop down and are carried up
 	let roof = Infinity // the first stone above it
@@ -298,12 +305,29 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 			return
 		if (asked !== -Infinity && Math.hypot(p.x - asked.x, p.z - asked.z) < 0.15) return
 		asked = { x: p.x, z: p.z }
-		if (Math.abs(stillFloor(p.x, p.y + 0.05, p.z) - p.y) > 0.06) return
+		if (roomy(p.x, p.y, p.z)) haven = { x: p.x, y: p.y, z: p.z }
+	}
+	function roomy(x, y, z) {
+		if (Math.abs(stillFloor(x, y + 0.05, z) - y) > 0.06) return false
 		for (let i = 0; i < 8; i++) {
 			const a = (i * Math.PI) / 4
-			if (!level(p.x + Math.sin(a) * 0.8, p.y, p.z + Math.cos(a) * 0.8)) return
+			if (!level(x + Math.sin(a) * 0.8, y, z + Math.cos(a) * 0.8)) return false
 		}
-		haven = { x: p.x, y: p.y, z: p.z }
+		return true
+	}
+
+	// A few steps back from the edge you went over, as far as the ground stays broad and flat.
+	function stepBack(at) {
+		const far = Math.hypot(edge.x - at.x, edge.z - at.z)
+		if (far < 0.05) return at
+		let back = at
+		for (let d = 0.25; d <= SWOOP.back; d += 0.25) {
+			const x = at.x - ((edge.x - at.x) / far) * d
+			const z = at.z - ((edge.z - at.z) / far) * d
+			if (!roomy(x, at.y, z) || stops(x, at.y, z)) break
+			back = { x, y: at.y, z }
+		}
+		return back
 	}
 
 	// On a wall top or a narrow bridge nowhere is broad: the spot with most ground about it will do.
@@ -315,6 +339,8 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 				const x = at.x + Math.sin(a) * r
 				const z = at.z + Math.cos(a) * r
 				if (!level(x, at.y, z) || walled(x, at.y, z)) break
+				// Against a kerb your feet have no room, though your eyes do.
+				if (stops(x, at.y, z)) continue
 				let room = 0
 				for (let j = 0; j < 8; j++)
 					for (const d of [0.25, 0.5, 0.75])
@@ -329,22 +355,33 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 		return best?.room >= 5 ? { x: best.x, y: best.y, z: best.z } : null
 	}
 
-	// Whichever way has the most ground before it, and of those the one that turns from the edge.
-	function inland(at) {
-		const away = Math.atan2(edge.x - at.x, edge.z - at.z)
+	const stops = (x, y, z) =>
+		still.some(
+			(o) => o.height > y + 0.26 && (o.bottom ?? 0) < y + 1 && within(o, x, z, T.radius - 0.02),
+		)
+
+	// Whichever way has the most ground before it, so a key still held does not walk you off again, and
+	// of those the one nearest to the way you were going.
+	function wayOn(at, going) {
 		let best = null
 		for (let i = 0; i < 16; i++) {
-			const yaw = away + (i * Math.PI) / 8
+			const yaw = going + (i * Math.PI) / 8
 			let run = 0
-			let y = at.y
+			let { x, y, z } = at
+			const dx = -Math.sin(yaw) * 0.25
+			const dz = -Math.cos(yaw) * 0.25
 			while (run < 6) {
-				const x = at.x - Math.sin(yaw) * (run + 0.5)
-				const z = at.z - Math.cos(yaw) * (run + 0.5)
-				if (!level(x, y, z) || walled(x, y, z)) break
+				// As your feet do: a kerb or a wall stops you, and you slide along it.
+				if (!stops(x + dx, y, z + dz)) {
+					x += dx
+					z += dz
+				} else if (!stops(x + dx, y, z)) x += dx
+				else if (!stops(x, y, z + dz)) z += dz
+				if (!level(x, y, z)) break
 				y = stillFloor(x, y + 0.5, z)
-				run += 0.5
+				run += 0.25
 			}
-			const score = run + 1.5 * Math.cos(yaw - away)
+			const score = run + 1.5 * Math.cos(yaw - going)
 			if (!best || score > best.score) best = { yaw, score }
 		}
 		return wrap(best.yaw)
@@ -384,6 +421,18 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 				if (!blocks(x, z)) return { x, z }
 			}
 		return { x: p.x, z: p.z }
+	}
+
+	// Forward and back are only a child trying to walk; looking about or a new sideways key is steering.
+	function meansIt(dt, move, yaw, pitch) {
+		slipped ??= { yaw, pitch, aside: move.x, steering: 0 }
+		const aside = Math.abs(move.x) > 0.5 && move.x * slipped.aside <= 0
+		if (!aside && Math.abs(move.x) < 0.3) slipped.aside = 0
+		slipped.steering += aside ? dt : 0
+		return (
+			slipped.steering > SWOOP.meantKey ||
+			Math.hypot(wrap(yaw - slipped.yaw), pitch - slipped.pitch) > SWOOP.meant
+		)
 	}
 
 	// Bend into the open column, ride it up past the edge, then come down on the ground. With speed to
@@ -649,7 +698,8 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 			const { x, y, z } = lastSafe
 			const ledge = level(x, y, z) && !walled(x, y, z) && { x, y: stillFloor(x, y + 0.5, z), z }
 			const at = (near && haven) || middleOf(lastSafe) || ledge || haven || lastSafe
-			return { ...at, yaw: inland(at), pitch: 0 }
+			const spot = stepBack(at)
+			return { ...spot, yaw: wayOn(spot, lastSafe.yaw), pitch: 0 }
 		},
 		begin(p, ground) {
 			landing = ground
@@ -662,7 +712,8 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 			age = roll = tip = quiet = turn = nod = skimming = spray = rising = 0
 			hint = SWOOP.hint - 2.5
 			steered = false
-			looked = awaited = rider = null
+			looked = awaited = rider = slipped = null
+			edge.meant = edge.letGo = false
 			fov = 74
 			eye.set(p.x, p.y + T.eye, p.z)
 			velocity.set(p.vx, Math.max(p.vy, -SWOOP.fallSpeed), p.vz)
@@ -698,9 +749,12 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 				const drift = smoothstep(age, 0, 0.5)
 				eye.x = damp(eye.x, column.x, 7 * drift, dt)
 				eye.z = damp(eye.z, column.z, 7 * drift, dt)
-				tip = edge.tip * smoothstep(age, 0, 0.6)
+				// Let go of on the way up, you tip over again gently.
+				const nose = edge.tip * smoothstep(age, 0, 0.6)
+				tip = edge.letGo ? damp(tip, nose, 4, dt) : nose
 				roll = 0.14 * Math.sin(age * 1.7) * smoothstep(age, 0, 0.8)
 				fov = 74 + 12 * smoothstep(age, 0, 1.2)
+				edge.meant ||= meansIt(dt, move, yaw, pitch)
 				// The clouds must have closed over the last stone before you can go sideways.
 				if (age >= SWOOP.drop && eye.y < SWOOP.ceiling) {
 					phase = 'fly'
@@ -710,6 +764,11 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 					heldAtCatch = { ...move }
 					looked = { yaw, pitch, turned: 0, move: { ...move } }
 					play('you.caught', { gain: 1 })
+				} else if (age >= SWOOP.slip && !edge.meant && !awaited) {
+					speed = SWOOP.slowest
+					rising = velocity.y
+					goHome(yaw, pitch)
+					path.slip = true
 				}
 			} else if (phase === 'fly') {
 				const turned = Math.abs(wrap(yaw - looked.yaw)) + Math.abs(pitch - looked.pitch)
@@ -809,9 +868,20 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 					} else if (!setDown(yaw, pitch) && age > SWOOP.rideLimit) down = true
 				}
 			} else {
+				const was = step.copy(eye)
 				ride()
 				gaze(yaw, pitch)
 				;({ yaw, pitch } = looked)
+				// Dive or steer before the wind has you on the way up, and it lets you go again.
+				if (path.slip && age < path.legs[0].time) {
+					if (meansIt(dt, move, slipped.yaw + path.aside, slipped.pitch + path.up)) {
+						velocity.copy(eye).sub(was).divideScalar(Math.max(dt, 1e-4))
+						velocity.y = Math.min(velocity.y, 0)
+						phase = 'drop'
+						age = SWOOP.slip
+						edge.meant = edge.letGo = true
+					}
+				}
 				tip = damp(tip, 0, 4, dt)
 				roll = damp(roll, 0, 4, dt)
 				fov = damp(fov, 74, 3, dt)
