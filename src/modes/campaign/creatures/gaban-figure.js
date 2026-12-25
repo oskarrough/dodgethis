@@ -663,6 +663,8 @@ export function gabanFigure() {
 
 	const { scale } = T.shooters.find((j) => j.id === 'gaban')
 	const ball = add(new THREE.IcosahedronGeometry(T.ballRadius / scale, 2), material('ammo'))
+	const other = ball.clone() // when he throws two (`pair`)
+	ball.parent.add(other)
 	// Struck once, he has a bruised lump on the place, scuffed as the Puffer's is, and keeps a hand by it.
 	const lump = new THREE.Group()
 	body.add(lump)
@@ -793,6 +795,14 @@ export function gabanFigure() {
 		if (held) ball.position.set(...held)
 		// Held up to be seen from across the Aqueduct, it is drawn larger than it is.
 		ball.scale.setScalar(mode === 'taunt' ? lerp(1, PROUD, ease(age / 0.25)) : 1)
+		other.visible = !!held && !!coat?.pair
+		if (other.visible) {
+			const apart = (1.1 * T.ballRadius * ball.scale.x) / scale
+			other.position.copy(ball.position)
+			ball.position.x -= apart
+			other.position.x += apart
+			other.scale.copy(ball.scale)
+		}
 		lump.visible = cracked || beaten >= 0
 		const r = radiusAt(sore[1]) + 0.03
 		lump.position.set(sin(sore[0]) * r, sore[1], cos(sore[0]) * r)

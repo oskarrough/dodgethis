@@ -286,15 +286,17 @@ export function createSimulation(
 	if (floors) player.footing = floors.at(player)
 	// Tinaja's first fight, until you have won it once. The round keeps the terms it began with: the
 	// World counts your losses in the encounter, and this copy never changes (see `firstFight` in tune.js).
-	const learning = !!encounter.firstFight || !!encounter.borrowed?.first // the glove forgives you
-	const firstFight = encounter.firstFight
-		? {
-				losses: encounter.firstFight.losses ?? 0,
-				...(encounter.firstFight.mercy && { mercy: encounter.firstFight.mercy }),
-				...(encounter.firstFight.patience && { patience: encounter.firstFight.patience }),
-				...(encounter.firstFight.rolls && { rolls: encounter.firstFight.rolls }),
-			}
-		: null
+	const earnest = encounter.firstFight?.earnest // a first fight with none of that (Level 2)
+	const learning = (!!encounter.firstFight && !earnest) || !!encounter.borrowed?.first // the glove forgives you
+	const firstFight =
+		encounter.firstFight && !earnest
+			? {
+					losses: encounter.firstFight.losses ?? 0,
+					...(encounter.firstFight.mercy && { mercy: encounter.firstFight.mercy }),
+					...(encounter.firstFight.patience && { patience: encounter.firstFight.patience }),
+					...(encounter.firstFight.rolls && { rolls: encounter.firstFight.rolls }),
+				}
+			: null
 	let reachedAt = -Infinity
 	function makeShooter(
 		{ preset, x, y = 0, z, fireAt, opening, loft, waits, holds, put, yields },
@@ -1144,7 +1146,10 @@ export function createSimulation(
 		for (const jar of jars) {
 			if (!jar.alive) {
 				// Out of the fight, but still in the way of a ball. He sits lower than he stood.
-				const seated = jar.yields !== undefined && { ...jar, y: jar.y - 0.2 * jar.scale }
+				const seated = (jar.yields !== undefined || (earnest && jar.coat)) && {
+					...jar,
+					y: jar.y - 0.2 * jar.scale,
+				}
 				const hide = seated && jarHit(a, b, seated, radius)
 				if (hide && hide.time < (hit?.time ?? Infinity)) hit = { ...hide, precision: false, jar }
 				continue
@@ -1461,7 +1466,7 @@ export function createSimulation(
 	// In a first fight you can't walk into those out of it either. Whoever is already well inside one,
 	// say because he shuffled up against them by a wall, may walk out again.
 	function slideResting(p) {
-		if (!firstFight) return
+		if (!firstFight && !earnest) return
 		for (const jar of [...jars, ...waiting]) {
 			if (!jar.coat || jar.alive || (jar.here && !jar.here())) continue
 			if (p.y > jar.y + jar.mouth) continue
@@ -1566,6 +1571,7 @@ export function createSimulation(
 	function releaseJarShot(jar) {
 		jar.windup = 0
 		throwFrom(jar)
+		if (jar.opening?.pair) jar.second = sim.t + jar.opening.pair
 		if (jar.step) planHop(jar, sim.t + (jar.step.afterSpit ?? jar.step.rest))
 		else jar.released = sim.t
 	}
@@ -1678,8 +1684,10 @@ export function createSimulation(
 			jar.cramped = false
 		}
 		// `seen` in a first fight: nobody throws from behind you, or from behind a wall.
-		if (firstFight && !sentries && jar.opening?.seen) {
-			if (hidden(jar)) {
+		// In earnest he calls first, and then he does.
+		if ((firstFight || earnest) && !sentries && jar.opening?.seen) {
+			const warned = earnest && jar.cramped && sim.t - jar.calledAt >= earnest
+			if (hidden(jar) && !warned) {
 				jar.unseen ??= sim.t
 				jar.next = sim.t + 0.1
 				if (sim.t - jar.unseen >= ROUND.after) {
@@ -1701,6 +1709,7 @@ export function createSimulation(
 				return
 			}
 			jar.unseen = undefined
+			if (earnest) jar.cramped = false
 		}
 		// Check sight even for a sentry set to fire at zero. Once the jar draws
 		// breath a dash behind the reveal still sends its shot into the clay.
@@ -1852,7 +1861,16 @@ export function createSimulation(
 			if (!jar.alive) continue
 			if (drawn && jar.id === 'botijo' && jar.windup <= 0) jar.next = Math.min(jar.next, sim.t)
 			stepHop(jar)
+			if (jar.coat && jar.opening?.pair) jar.coat.pair = true // he holds up both
 			if (jar.coat && !sim.over) gaban.step(jar, sim.t)
+			// `pair`: a second ball hard on the first. One glove can't take both, so you must step aside.
+			if (jar.second !== undefined && sim.t + 1e-9 >= jar.second) {
+				jar.second = undefined
+				if (jar.coat.mode !== 'hurt') {
+					throwFrom(jar)
+					jar.coat.shots = jar.shots
+				}
+			}
 			jar.yaw = Math.atan2(player.x - jar.x, player.z - jar.z)
 			if (jar.windup > 0 && firstFight?.rolls && player.held !== null) {
 				// You have a ball after all. He swallows his again: one at a time, while you are learning.
@@ -2679,7 +2697,7 @@ export function createSimulation(
 				const back = sim.landing({ x: player.x * 0.9, y: 0, z: player.z * 0.9 })
 				Object.assign(player, back ?? { x: king.homeX, y: 0, z: king.homeZ })
 				Object.assign(player, { vx: 0, vy: 0, vz: 0, dash: 0, grounded: true, jumping: false })
-			} else if (firstFight?.rolls && sim.landing({ ...player, y: 0.5 })) {
+			} else if ((firstFight?.rolls || earnest) && sim.landing({ ...player, y: 0.5 })) {
 				// Beyond the rim lie bridges that bear nobody during a fight. While you are learning, a leap
 				// over it costs nothing: you are back on the nearest stone of the court.
 				Object.assign(player, sim.landing({ ...player, y: 0.5 }))
@@ -2848,6 +2866,7 @@ export function createSimulation(
 		'yields',
 		'unseen',
 		'cramped',
+		'second',
 	]
 	function storedShooter(j) {
 		const s = {}

@@ -53,14 +53,14 @@ export default {
 		// Each drops down where Gabán stood, in the middle of the view you began with, and stays `put`.
 		// Level 7: the jar, then two Snappers, one at a time, who look on over the hurdle until their turn.
 		lessons: {
-			// Level 2: one Gabán, while the other waits his turn in the arch behind him. Every ball comes low
-			// and floats, so you see it all the way.
+			// Level 2: both Gabáns at once, throwing by turns, and nothing eased. While you aim at one, mind the
+			// other. `earnest`: the glove forgives nothing, but the beaten are solid, a leap over the rim
+			// costs nothing, and one you can't see calls this many seconds before he throws (`seen`).
 			2: {
-				// As in the Yard, and a ball of yours that comes back to your feet rolls into your empty hand.
-				firstFight: { mercy: 1, reaches: true, rolls: 2.6 }, // metres from the glove
+				firstFight: { earnest: 1.2 },
 				first: {
 					yields: -10.1, // beaten, he makes room and points at the other
-					opening: { flight: 1.4, loft: 0.15, lesson: true, patient: true, soft: true, seen: true },
+					opening: { seen: true, pair: 0.1 },
 				},
 				arrivals: [
 					{
@@ -69,21 +69,11 @@ export default {
 						r: 1.5,
 						put: true,
 						preset: 'gaban',
-						firstAt: 1.7,
+						firstAt: 0,
 						interval: 1,
 						count: 1,
-						waitForDefeat: true,
-						afterJars: true,
-						bench: { opens: 1, seats: [[-5.5, -1.2]] }, // he fights from where he waited
-						shotDelay: 2.6,
-						opening: {
-							flight: 1.4,
-							loft: 0.15,
-							lesson: true,
-							patient: true,
-							soft: true,
-							seen: true,
-						},
+						shotDelay: 4.8, // half his round of throws after the other's first
+						opening: { seen: true, pair: 0.1 },
 					},
 				],
 			},
