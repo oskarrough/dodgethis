@@ -5,6 +5,7 @@ import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass
 import { onSlab } from '../courts/doorkeeper-lodge.js'
 import T from '../tune.js'
 import { jarFace } from './jar-face.js'
+import { lodgeTug } from './lodge-tug.js'
 import { lampSpark } from './lamp-spark.js'
 import { bump, clamp, ease, easeOver, wrap } from './motion.js'
 import { stairPennants } from './stair-pennants.js'
@@ -27,16 +28,13 @@ import { stairPennants } from './stair-pennants.js'
 // swallows it, sits down hard, and the door goes down and stays. He gives the ball back, and holds
 // the door for you ever after, beaming. He will never know.
 //
-// Behind the door a little one stirs while you are in the room: he bumps his head on the shelf, his lamp
-// sways and chimes, and the shutter drops for a while. He looks at your ball and up at the lamp, and
-// then he is shut in again. Only a lamp you have lit is ever gold, and it stays so. A ball at a shutter sets the one behind it off at once,
-// and one thrown in at the open window he catches and knocks up against his own lamp (`KNOCKS`).
+// Behind the door sleep his three little ones, and one of them is after your ball (lodge-tug.js).
 //
 // With all three little ones awake there is nothing more to do in their room. They look past you at the
 // door, jump down and hop out by you on either side, and the biggest waits in the doorway until you come.
 // He calls you from out there, and they wait for you on the stairs.
-// The last bell sends a spark past your head to the door (lamp-spark.js), since they leave behind your back.
-// A lamp in the bells' gold burns at the head of them from then on, and none of the three sleeps again.
+// The last one caught sends a spark past your head to the door (lamp-spark.js), since they leave behind your back.
+// A golden lamp burns at the head of them from then on, and none of the three sleeps again.
 //
 // Hook: `const keeper = doorkeeper(scene, lodgeSpots, signal, { solved, onSolved, woken, onWoken })`; push
 // `keeper.solid` into the walk's collider; give `keeper.weights(player)` to the sim; `keeper.ball(sim)`
@@ -67,9 +65,6 @@ const STAMP = 4.5 // seconds between his visits to whoever stands at the shut do
 // his second visit on), until he goes home; metres he leaps up, the seconds you take to stagger back, and how near
 // you must be for him to take it.
 const MEET = { leap: 0.55, shows: 1, takes: 1.8, home: 4.2, high: 1.75, stagger: 0.35, reach: 2.2 }
-const KNOCKS = { catch: 0.14, up: 0.6, hit: 0.95 } // seconds from a sleeper's catch to his lamp
-const STIR = { first: 0.7, bonk: 0.4, up: 1.1, out: 3, long: 6, rest: 1.4 } // seconds of a sleeper's try at his lamp
-const STIRS = [1, 0, 2] // whose turn it is, the one straight ahead first
 const SNAP = 0.16 // to tip forward and catch a throw that would have hit him in the face
 const GULP = 0.42 // from the catch to the bottom
 const KEEP = 1.7 // and how long he holds on to it before it comes back up
@@ -82,7 +77,6 @@ const SLAM = '/sfx/kept/loose.hit--impact-wood-medium-001.ogg'
 const SIGH = '/sfx/kept/creature.windup--loud-quick-hoarse-breath-sucked-in-throu-002.ogg'
 const KNOCK = '/sfx/kept/rosca.pop--ceramic-lid-003.ogg'
 const CORK = '/sfx/kept/creature.shot--punchy-hollow-bottle-cork-pop-with-a-sho-001.ogg'
-const BELL = '/sfx/kept/ball-hit--impact-bell-heavy-004.ogg'
 const CHEER = '/sfx/kept/rosca.delighted--owl-001.ogg'
 
 // Everything a mood does to him. `mouth` runs from a sulk (-1) to a beam (1).
@@ -381,13 +375,24 @@ export function doorkeeper(
 	scene.add(pot.root)
 	const little = spots.little.map((spot, i) => {
 		const one = buildPot(owned)
-		one.root.scale.setScalar([0.56, 0.66, 0.5][i])
+		one.root.scale.setScalar([0.74, 0.8, 0.68][i])
 		const { x, y, z } = woken ? spots.queue[i] : spot
 		one.root.position.set(x, y, z)
 		one.root.rotation.y = Math.PI / 2
 		scene.add(one.root)
 		// `way` is his road out of the room and `gone` how far along it he is, in metres.
 		return { ...one, up: woken, age: 9, i, way: null, gone: 0, out: woken }
+	})
+	const tug = lodgeTug(scene, spots, owned, (act) => {
+		const heard = {
+			hop: [HOP, 0.5, 1.6],
+			gulp: [KNOCK, 0.6, 1.2],
+			stretch: [STRAIN, 0.5, 1.5],
+			squash: [SLAM, 0.6, 1.2],
+			slide: [GRIND, 0.35, 1.8],
+			pop: [CORK, 0.7, 1.2],
+		}[act]
+		if (heard) sound(...heard, CALL)
 	})
 	const lamp = stairLamp(owned)
 	lamp.root.position.set(spots.lamp.x, spots.lamp.y, spots.lamp.z)
@@ -434,8 +439,6 @@ export function doorkeeper(
 		met,
 		stamped,
 		visits,
-		stir,
-		knocks,
 		trip,
 		lift,
 		push,
@@ -447,15 +450,14 @@ export function doorkeeper(
 		asking = helped = stood = met = false
 		stamped = STAMP
 		visits = 0
-		stir = null // which sleeper is trying, and for how long
 		blow = cheer = begged = 9
 		swallowed = null // the ball in him, for how long, and where he caught it
+		tug.reset()
 		refused = null // the ball that last bounced off him
 		spat = null
 		solid.ballsPass = false
 		yaw = outward
 		Object.assign(at, home)
-		knocks = null // the ball a sleeper has caught, for how long, and where
 		trip = null // his way from one place to another: points, metres a second or one leap
 		push = null // where you stood when the gate knocked you back
 		lift = 0
@@ -548,7 +550,6 @@ export function doorkeeper(
 	}
 	reset()
 	let you = null // the player, for facts that come without him
-	let clock = 0 // the sim's own, which the bells swing by
 	let family = 0 // seconds since all three were up, while they are
 
 	const ear = { far: Infinity, pan: 0 }
@@ -612,48 +613,11 @@ export function doorkeeper(
 		solve()
 	}
 
-	const ajar = (i) => stir?.i === i && stir.age > STIR.bonk && stir.age < stir.out + 0.1
-	// A ball in at a sleeper's open window: he holds it a moment, then knocks it up at his lamp from below.
-	function windows(sim) {
-		if (knocks) {
-			const b = sim.balls.find((o) => o.id === knocks.id && o.owner === 'you')
-			const spot = spots.little[knocks.i]
-			const { bell } = spots
-			const { age: since, from } = knocks
-			if (!b || little[knocks.i].up) return (knocks = null)
-			const lips = { x: spots.spark.wall + 0.16, y: spot.y + 0.45 }
-			const before = bell.x + bell.before
-			const caught = easeOver(since, 0, KNOCKS.catch)
-			const k = easeOver(since, KNOCKS.up, KNOCKS.hit - KNOCKS.up)
-			b.x = from.x + (lips.x - from.x) * caught + (before - lips.x) * Math.min(1, 2 * k)
-			b.y = from.y + (lips.y - from.y) * caught + (bell.y - lips.y) * k
-			b.z = from.z + (spot.z - from.z) * caught
-			Object.assign(b, { vx: 0, vy: 0, vz: 0, gravity: 0, rest: 0, bounced: true })
-			if (since < KNOCKS.hit) return
-			// The last hand's breadth it flies by itself, and rings the bell as any throw does.
-			Object.assign(b, { vx: -6, vy: 0.4, gravity: T.ballGravity })
-			b.rung?.clear()
-			knocks = null
-			return
-		}
-		const { shutters, spark: mark } = spots
-		for (const b of sim.balls) {
-			if (b.owner !== 'you' || b.bounced || b.x > mark.wall + 0.45 || b.x < mark.wall) continue
-			const i = spots.little.findIndex((s) => Math.abs(b.z - s.z) < shutters.half)
-			if (i < 0 || !ajar(i) || little[i].up) continue
-			if (b.y < spots.little[i].y - 0.1 || b.y > shutters.top) continue
-			knocks = { id: b.id, i, age: 0, from: { x: b.x, y: b.y, z: b.z } }
-			stir.age = STIR.up
-			sound(KNOCK, 0.6, 1.5, CALL)
-			return
-		}
-	}
-
 	// After each step of the sim. A ball at his lips goes in; once he has had the idea he leans out
 	// for any ball thrown his way.
 	function ball(sim) {
 		stagger(sim.player)
-		windows(sim)
+		tug.ball(sim)
 		helpsHimself(sim)
 		if (swallowed) {
 			const b = sim.balls.find((o) => o.id === swallowed.id && o.owner === 'you')
@@ -721,11 +685,6 @@ export function doorkeeper(
 
 	function tell(fact) {
 		if (fact.kind !== 'wall' && fact.kind !== 'bounce') return
-		if (fact.x < spots.spark.wall + 0.3) {
-			const { shutters } = spots
-			const i = spots.little.findIndex((s) => Math.abs(fact.z - s.z) < shutters.half)
-			if (i >= 0 && fact.y < shutters.top && !little[i].up) stir = { i, age: 0, out: STIR.long }
-		}
 		const atDoor =
 			Math.abs(fact.x - gate.x) < 0.3 &&
 			Math.abs(fact.z - gate.z) < 0.95 &&
@@ -756,24 +715,6 @@ export function doorkeeper(
 		return list
 	}
 
-	// While you are in the room the sleepers take turns, until their lamps burn.
-	function stirring(dt, player) {
-		if (stir && little[stir.i].up) stir = null
-		if (!stir) {
-			const i = STIRS.find((i) => !little[i].up)
-			if (i === undefined || !spots.within(player)) return
-			stir = { i, age: -STIR.first, out: STIR.out }
-		}
-		const { age: was } = stir
-		if (knocks) knocks.age += dt
-		else stir.age += dt
-		const passed = (when) => was < when && stir.age >= when
-		if (passed(0) || passed(STIR.bonk / 2)) sound(KNOCK, 0.5, 1.5, CALL)
-		if (passed(STIR.bonk)) sound(BELL, 0.5, 1.25, CALL)
-		if (passed(stir.out)) sound(SLAM, 0.3, 1.5, CALL)
-		if (stir.age > stir.out + STIR.rest) stir = null
-	}
-
 	function step(dt, sim) {
 		const { player } = sim
 		you = player
@@ -801,11 +742,11 @@ export function doorkeeper(
 			woken = true
 			onWoken()
 			const last = little.reduce((a, b) => (b.age < a.age ? b : a))
-			spark.go({ ...spots.spark.bell, z: spots.little[last.i].z })
+			spark.go(spots.perch[last.i])
 		}
 		lamp.burn(woken, age)
 		pennants.flutter(age)
-		stirring(dt, player)
+		tug.step(dt, player, woken)
 		const call = Math.floor((family - 1.2) / HAIL)
 		if (all && call > Math.floor((before - 1.2) / HAIL) && call < CALLS && spots.within(player)) {
 			sound(CHEER, 0.6, 1.2, CALL)
@@ -893,9 +834,9 @@ export function doorkeeper(
 	// His road out, by the wall that you are not at.
 	function wayOut({ i }, player) {
 		const { down, walls, turn, door, side } = spots.exit
-		const from = spots.little[i]
+		const from = spots.perch[i]
 		const middle = (walls[0] + walls[1]) / 2
-		const s = i === 1 ? (player.z > middle ? 0 : 1) : i / 2
+		const s = player.z > middle ? 0 : 1 // down the side you are not on
 		const z = gate.z + (s ? side : -side)
 		return [
 			from,
@@ -967,40 +908,7 @@ export function doorkeeper(
 		one.root.position.set(spot.x, spot.y + hop, spot.z)
 	}
 
-	// He bumps his head, his lamp sways, and he looks from your ball to it for as long as he can see you.
-	function tryLamp(one, k, player) {
-		const spot = spots.little[one.i]
-		const s = stir.age
-		const sees = s > STIR.bonk && s < stir.out + 0.2
-		const points = s > STIR.up
-		const turn = clamp(wrap(Math.atan2(player.x - spot.x, player.z - spot.z) - outward), -0.8, 0.8)
-		one.root.rotation.y += (outward + turn - one.root.rotation.y) * k
-		const mine = knocks?.i === one.i ? knocks.age : -1
-		const mood =
-			mine >= 0
-				? mine < KNOCKS.up
-					? moods.beaming
-					: moods.hailing
-				: !sees
-					? moods.crushed
-					: points
-						? moods.offering
-						: moods.startled
-		wear(one, { ...mood, lean: points && sees ? -0.15 : 0 }, k, {
-			y: sees && points ? 1 : 0,
-		})
-		const bonk = s > 0 ? 0.13 * bump(s / (STIR.bonk * 1.5)) : 0
-		const hops =
-			mine >= 0
-				? 0.2 * bump((mine - KNOCKS.up + 0.1) / 0.35)
-				: sees && points
-					? 0.08 * Math.abs(Math.sin((s - STIR.up) * 8))
-					: 0
-		one.root.position.y = spot.y + bonk + hops
-	}
-
 	function draw(dt, sim) {
-		clock = sim.t
 		const { player } = sim
 		const k = 1 - Math.exp(-dt * (swallowed ? 26 : 11))
 		const holding = player.held !== null
@@ -1139,9 +1047,8 @@ export function doorkeeper(
 				arm.hinge.rotation.z = arm.side * (arm.side === side ? 1.05 : -0.25)
 		}
 
-		const state = sim.deviceState()
 		for (const one of little) {
-			const up = !!state.targets[spots.bells + one.i]
+			const up = woken || tug.freed(one.i)
 			if (up !== one.up) {
 				one.up = up
 				one.age = 0
@@ -1151,6 +1058,15 @@ export function doorkeeper(
 				}
 			}
 			one.age += dt
+			const taken = tug.at(one.i)
+			if (taken) {
+				one.root.position.set(taken.x, taken.y, taken.z)
+				one.root.rotation.y += wrap(taken.turn - one.root.rotation.y) * k
+				wear(one, moods[taken.mood], k, { x: taken.look })
+				one.body.scale.multiply(taken.squash)
+				tug.shine(one)
+				continue
+			}
 			if (one.out) {
 				queue(one, k, dt, player)
 				continue
@@ -1163,10 +1079,6 @@ export function doorkeeper(
 				hopOut(one, dt, player)
 				continue
 			}
-			if (stir?.i === one.i && !up) {
-				tryLamp(one, k, player)
-				continue
-			}
 			const asleep = {
 				...moods.crushed,
 				open: 0.05,
@@ -1177,7 +1089,9 @@ export function doorkeeper(
 			const since = one.age - 0.3
 			// Then past you, all together, at the door.
 			const toFather = family > 0.8
-			const spot = spots.little[one.i]
+			const spot = (up ? spots.perch : spots.little)[one.i]
+			one.root.position.x += (spot.x - one.root.position.x) * k
+			one.root.position.z += (spot.z - one.root.position.z) * k
 			const aim = toFather ? at : player
 			const turn = up
 				? clamp(wrap(Math.atan2(aim.x - spot.x, aim.z - spot.z) - outward), -0.8, 0.8)
@@ -1214,30 +1128,13 @@ export function doorkeeper(
 		weights,
 		reset,
 		solved: () => solved,
+		tug,
+		call: (player) => tug.call(player),
 		woken: () => woken,
-		// Whoever has been up stays up in a new sim, his bell lit and his shutter down.
-		wake(state, bed) {
-			little.forEach((one, i) => {
-				if (woken || one.up) state.targets[spots.bells + i] = state.doors[bed + i] = 1
-			})
-		},
 		// The door gives a little under him. Only the drawing: its stone stays shut.
 		shake(devices, door) {
 			if (!devices) return
 			if (dip > devices.doors[door]) devices.doors[door] = dip
-			// His shutter stays down while the real one follows.
-			little.forEach((one, i) => {
-				if (one.up && one.age < 0.5) devices.doors[door + 1 + i] = 1
-			})
-			// The same for a sleeper's try: his lamp is not lit, and his shutter stops a ball as before.
-			if (!stir || little[stir.i].up || stir.age < 0) return
-			const s = stir.age
-			const [bed, bell] = [door + 1 + stir.i, spots.bells + stir.i]
-			const opens = 0.9 * ease((s - STIR.bonk) / 0.15) * (1 - ease((s - stir.out) / 0.2))
-			const rattle = s < STIR.bonk ? 0.08 * Math.abs(Math.sin(s * 16)) : 0
-			devices.doors[bed] = Math.max(devices.doors[bed], opens, rattle)
-			// Never gold: a glow that goes out again looks like a lamp you had lit and lost.
-			if (s > STIR.bonk) devices.calledAt[bell] = clock - (s - STIR.bonk)
 		},
 		state: () => ({
 			solved,

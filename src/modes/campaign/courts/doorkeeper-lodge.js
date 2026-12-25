@@ -5,7 +5,7 @@ import { rail } from './west-bridge.js'
 // The doorkeeper's lodge, at the end of the west bridge where the road turns down to the Snapper.
 // Walk straight on instead and you come to a porch, a teal door and a small pot standing on the
 // slab that opens it. He is far too light (creatures/doorkeeper.js). Behind the door his three
-// little ones sleep in the wall, each behind a shutter with a bell over it.
+// little ones sleep on one long shelf in the wall (creatures/lodge-tug.js).
 //
 // The slab has room for a walker beside him, and lies far enough from the door that nobody
 // strolls through on borrowed weight. Whoever dashes through all the same has opened it for good.
@@ -19,7 +19,7 @@ const back = -67.3
 const gate = { x: -61.7, half: 0.9, height: 2.2 }
 const slab = { x: -57.3, y, z: 77.45 }
 const sill = y + 0.42 // the little ones' floor
-const nook = { half: 0.38, tall: 0.72 }
+const nook = { tall: 0.72 }
 const flight = { foot: [-1.8, 63], steps: 12 } // the stairs, as archipelago.js builds them
 // The middle of a step, counted from the top one, 0.
 function tread(step) {
@@ -31,6 +31,14 @@ function tread(step) {
 	}
 }
 const beds = [75.15, middle, 77.85]
+// One long shelf with two thin posts at its front, so that whoever slides along it is seen going.
+const posts = [75.825, 77.175]
+const post = 0.11
+const openings = [
+	[middle - half + 0.42, posts[0] - post],
+	[posts[0] + post, posts[1] - post],
+	[posts[1] + post, middle + half - 0.42],
+]
 
 export const lodgeSpots = {
 	slab,
@@ -41,11 +49,12 @@ export const lodgeSpots = {
 	// strips along either rail by which he goes home.
 	meet: { x: -61.1, z: middle, line: -59.8, half: 1.1, lanes: [75, 78], turn: -60.2 },
 	little: beds.map((z) => ({ x: room.west - 0.42, y: sill, z })),
-	shutters: { half: nook.half + 0.1, top: sill + nook.tall + 0.1 },
+	openings,
+	tall: nook.tall,
+	// Where each sits once he is caught, over his own bed.
+	perch: beds.map((z) => ({ x: room.west - 0.24, y: sill + nook.tall + 0.24, z })),
 	stairs: { x: -53, z: 73 }, // the way on, down to the Snapper
 	below: { x: -53, z: 60 },
-	// The bells by their middles, and how far before one a ball is let go to ring it.
-	bell: { x: room.west - 0.12, y: sill + nook.tall + 0.58, before: 0.5 },
 	// How the little ones leave their room once all three are up: by the walls, round whoever stands in the
 	// middle, out of the door and along the rail to the head of the stairs, where they wait.
 	exit: {
@@ -56,10 +65,9 @@ export const lodgeSpots = {
 		door: [-62.5, -60.9],
 		side: 0.45, // either side of the door's middle
 	},
-	// The last bell's spark: the wall it starts from, and where in the doorway it waits.
+	// The spark: the wall it starts from, and where in the doorway it waits.
 	spark: {
 		wall: room.west,
-		bell: { x: room.west - 0.12, y: sill + nook.tall + 0.58 },
 		door: { x: gate.x, y: y + 1.65, z: middle },
 	},
 	// They wait on the steps.
@@ -93,8 +101,6 @@ export const lodgeSpots = {
 	within: ({ x, y: at, z }) =>
 		x < room.east && x > back && Math.abs(z - middle) < half && at > y - 0.5 && at < y + 2.6,
 }
-
-const shutter = (i) => `doorkeeper:bed-${i}`
 
 // A fall from the porch or the landing ends on the porch again, facing the stairs.
 const stood = { x0: porch.west, x1: -50.6, z0: 71, z1: 83 }
@@ -147,17 +153,17 @@ export function buildDoorkeeperLodge({ block, dome }) {
 	const head = sill + nook.tall
 	block('oxide', x, middle, deep, half * 2, y, sill, 0.03)
 	block('oxide', x, middle, deep, half * 2, head, head + 0.24, 0.05)
-	block('oxide', back + 0.06, middle, 0.12, half * 2, sill, head, 0.01)
-	const edges = [
-		middle - half,
-		...beds.flatMap((z) => [z - nook.half, z + nook.half]),
-		middle + half,
-	]
-	for (let i = 0; i < edges.length; i += 2)
-		block('oxide', x, mid(edges[i], edges[i + 1]), deep, edges[i + 1] - edges[i], sill, head, 0.02)
+	// Pale behind the beds, so that an empty one looks open from the door.
+	block('porcelain', back + 0.06, middle, 0.12, half * 2, sill, head, 0.01)
+	for (const [z0, z1] of [
+		[middle - half, openings[0][0]],
+		[openings[2][1], middle + half],
+	])
+		block('oxide', x, mid(z0, z1), deep, z1 - z0, sill, head, 0.02)
+	for (const z of posts) block('oxide', room.west - 0.09, z, 0.18, post * 2, sill, head, 0.02)
 
-	// A window over the shelf, with the sky behind the bells. A hop clears the shelf alone, so the walls'
-	// coping runs on across it; the glazing bars stand behind the bells, out of the way of a throw.
+	// A window over the shelf, with the sky behind it. A hop clears the shelf alone, so the walls'
+	// coping runs on across it; the glazing bars stand behind whoever sits up there.
 	// Any further back and the front of the shelf is a step to hop again from.
 	const pane = room.west - 0.49
 	block('celadon', pane, middle, 0.16, half * 2, y + 2.1, y + 2.26, 0.05)
@@ -181,30 +187,6 @@ export function doorkeeperDevices() {
 			height: gate.height,
 		},
 		{ device: 'plate', ...slab, to: [LODGE_GATE] },
-		...beds.flatMap((z, i) => [
-			{
-				device: 'door',
-				id: shutter(i),
-				travel: 0.35,
-				x: room.west - 0.1,
-				y: sill,
-				z,
-				halfX: 0.05,
-				halfZ: nook.half,
-				height: nook.tall,
-			},
-			{
-				device: 'target',
-				// At the very front of the shelf, or its edge stops a ball thrown from close below.
-				x: room.west - 0.12,
-				y: sill + nook.tall + 0.24,
-				z,
-				r: 0.25,
-				centre: 0.34,
-				stays: true, // once awake, a second ball does not send them back to sleep
-				to: [shutter(i)],
-			},
-		]),
 	]
 }
 

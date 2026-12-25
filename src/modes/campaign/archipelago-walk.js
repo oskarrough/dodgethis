@@ -523,26 +523,16 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const chair = chairFigure(walk, chairSpots, run.signal)
 	architecture.stonework.push(chair.solid)
 	const snapperWaits = () => !cleared.has('island-level-4')
-	const keeper = doorkeeper(
-		walk,
-		{
-			...lodgeSpots,
-			// His little ones' bells, the last the world has of its own.
-			bells:
-				archipelago.devices.filter((d) => d.device === 'target').length - lodgeSpots.little.length,
+	const keeper = doorkeeper(walk, lodgeSpots, run.signal, {
+		solved: memory?.doorkeeper,
+		// &little, in a preview, has his little ones up already, so the Snapper waits at the turn.
+		woken: memory?.little ?? (preview && params.has('little')),
+		onWoken: () => memory?.remember({ little: true }),
+		onSolved: () => {
+			found('doorkeeper')
+			memory?.remember({ doorkeeper: true })
 		},
-		run.signal,
-		{
-			solved: memory?.doorkeeper,
-			// &little, in a preview, has his little ones up already, so the Snapper waits at the turn.
-			woken: memory?.little ?? (preview && params.has('little')),
-			onWoken: () => memory?.remember({ little: true }),
-			onSolved: () => {
-				found('doorkeeper')
-				memory?.remember({ doorkeeper: true })
-			},
-		},
-	)
+	})
 	architecture.stonework.push(keeper.solid)
 	const seesaw = pufferSeesaw(walk, run.signal, () => !cleared.has('island-level-9'))
 	const pennants = roadPennants(walk, run.signal)
@@ -864,7 +854,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				})
 			}
 			next.restoreDevices(state)
-		} else if (bellOpened || waterOpen || glassLatched || keeper.solved() || keeper.woken()) {
+		} else if (bellOpened || waterOpen || glassLatched || keeper.solved()) {
 			// Lower the open doors before checking the walker's footing. Other devices start afresh.
 			const state = next.deviceState()
 			if (bellOpened) state.targets[bellTarget] = state.doors[bellDoor] = 1
@@ -872,7 +862,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (waterOpen && waterLever >= 0 && waterDoor >= 0)
 				state.levers[waterLever] = state.doors[waterDoor] = 1
 			if (keeper.solved()) state.plates[lodgePlate] = state.doors[lodgeDoor] = 1
-			keeper.wake(state, lodgeDoor + 1)
 			next.restoreDevices(state)
 		}
 		editableIslands.forEach((island, i) => {
@@ -2570,6 +2559,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				slice.dropAge = challenging.nod
 			}
 			play.stepLiveHand(slice, camera, dt, rightHeld)
+			play.hand.rig.translateY(-keeper.tug.lowers(dt))
 			scarf(
 				walking ? dt : 0,
 				sim,
@@ -3607,7 +3597,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	})
 	// Whoever makes off with your ball instead of fighting you where he sits.
 	const takerOf = (start) => (start === channeled ? channel : start === landed ? landing : null)
-	const answersCall = () => channel.call(sim.player) || landing.call(sim.player)
+	const answersCall = () =>
+		channel.call(sim.player) || landing.call(sim.player) || keeper.call(sim.player)
 	function seatGaban(won) {
 		const has = (level) => cleared.has(`island-level-${level}`)
 		gabans.rise()
