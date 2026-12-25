@@ -2795,7 +2795,15 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// Where the Yard's jar goes when you have first beaten it: in front of you, but well clear of your way
 	// to the stair and of your view of whoever waits at the top. Null, and it goes
 	// straight to its rug, if you stand too near the stair for that.
-	const ASIDE = { reach: 1.2, clear: 2.3, near: 2.9, far: 10, off: 0.42, stair: { x: 0, z: 95 } }
+	const ASIDE = {
+		reach: 1.2,
+		facing: 0.45,
+		clear: 2.3,
+		near: 2.9,
+		far: 10,
+		off: 0.42,
+		stair: { x: 0, z: 95 },
+	}
 	function asideOf(s, next) {
 		const p = sim.player
 		const { offset } = s.island
@@ -3055,6 +3063,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const ahead = -(at.x - p.x) * Math.sin(yaw) - (at.z - p.z) * Math.cos(yaw)
 		return ahead < -Math.max(scale, bodies[0].r)
 	}
+	// On your way past one that is showing you where to go. Turn to it and it is yours to challenge.
+	function passing({ aside, at }) {
+		const p = sim.player
+		const [dx, dz] = [p.x - at.x, p.z - at.z]
+		const ahead = dx * Math.sin(yaw) + dz * Math.cos(yaw)
+		return !!aside && ahead < Math.cos(ASIDE.facing) * Math.hypot(dx, dz)
+	}
 	// The one of its opening cast you would be standing in.
 	function crowded({ island, bodies }, { x, y, z } = localFeet(island)) {
 		return bodies.find(
@@ -3067,7 +3082,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function nearbyChallenger() {
 		const p = sim.player
 		if (!active || flying || swoop.active || closeEditor || !p.grounded) return {}
-		const start = starts.find(inReach)
+		const start = starts.find((s) => inReach(s) && (challenging?.start === s || !passing(s)))
 		if (!start) return {}
 		return { start, behind: behindBack(start) }
 	}
@@ -3451,6 +3466,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					spawn: opening,
 					jars,
 					...(terms && { firstFight: terms }),
+					unbeaten: !start.king && !cleared.has(island.name),
 				},
 				walked,
 				stairOffset,

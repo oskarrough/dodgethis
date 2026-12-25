@@ -362,6 +362,39 @@ const blend = (a, b, k) => {
 	return out
 }
 
+// Stand there with the ball and he asks you for it: he bounces, wide-eyed, throws his hands out and scoops
+// them in towards his belly. With his arms folded only the top pair does, for the belly is still covered.
+// `age` is in real seconds, since the world all but stops while you stand still.
+const ASKS = { after: 3, every: 3.2, long: 2.4 }
+function askingFor(pose, age, bare) {
+	const beat = age % ASKS.every
+	const k = easeOver(beat, 0, 0.25) * (1 - easeOver(beat, ASKS.long - 0.3, 0.3))
+	const pull = 0.5 - 0.5 * cos((beat * 2 * PI) / 0.8)
+	const hands = asking.map((pair) =>
+		pair.map((one) => {
+			const [x, y, z] = one.wrist
+			const [fx, fy, fz] = one.fingers
+			return {
+				...one,
+				wrist: [x + (0.75 - 0.6 * pull), y + 0.4 - 0.2 * pull, z + 0.25 - 0.1 * pull],
+				fingers: [fx + 0.5 - 1.3 * pull, fy + 0.5, fz - 0.5 * pull],
+			}
+		}),
+	)
+	const hop = abs(sin((beat * PI) / 0.8))
+	const wish = {
+		...pose,
+		lean: 0.1,
+		lift: 0.16 * hop,
+		squash: 0.05 * (1 - hop),
+		open: 2.2,
+		lid: 0,
+		bend: 0.2,
+		arms: bare ? hands : withPair(pose.arms, 0, hands[0], 1),
+	}
+	return blend(pose, wish, k)
+}
+
 function sat(age) {
 	const landed = easeOver(age, 0.3, 0.1)
 	const quiet = easeOver(age, 1.3, 0.6)
@@ -621,13 +654,15 @@ export function gabanFigure() {
 
 	// Out for a walk: `stride` in radians, a step for every half turn, and `much` from 0 to 1.
 	const stroll = { stride: 0, much: 0 }
-	function draw({ t, windup = 0, coat, cracked = false, blow, beaten = -1 }) {
+	function draw({ t, windup = 0, coat, cracked = false, blow, beaten = -1, kept = 0 }) {
 		const { mode = 'guard', was = 'guard', since = -9, slow = false, lesson = false } = coat ?? {}
 		const now = beaten >= 0 ? t - beaten : t
 		const age = max(0, now - since)
 		const told = { t: now, was, slow, lesson }
 		const takes = slow ? 0.8 : TAKES[mode]
 		let pose = blend(acts[was](9, told), acts[mode](age, told), ease(age / takes))
+		if (beaten < 0 && kept > ASKS.after && (mode === 'guard' || mode === 'beg'))
+			pose = askingFor(pose, kept - ASKS.after, mode === 'beg')
 		if (blow) {
 			sore[0] = clamp(blow.turn ?? 0.2, -0.5, 0.5)
 			sore[1] = clamp(blow.rise ?? 0.9, 0.62, 1.12)

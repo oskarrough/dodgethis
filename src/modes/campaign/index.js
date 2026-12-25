@@ -214,6 +214,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let turnAge = 0
 			let stillFor = 0 // real seconds stood still with an empty hand
 			let idleFor = 0 // and with or without one
+			let keptFor = 0 // real seconds stood still with a ball in it
 			let restedFor = 0 // and since you last turned your head
 			let settledFor = 0 // and since the hand last turned the view by more than a fidget
 			const strayed = { yaw: 0, pitch: 0, fromYaw: 0, fromPitch: 0 }
@@ -224,6 +225,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let cheer = null // after a win: 'due' until the glove is free, then the seconds until its gesture sounds
 			let wonAt = null // where you stood when the slow motion after a win was over
 			let usedMouse = !!island && mouseCaptured
+			let interrupted = false // paused since this try began
 			// A key that starts play again takes the mouse back for a player who was using it.
 			const regainMouse = () => {
 				if (usedMouse && !locked()) canvas.requestPointerLock?.()?.catch?.(() => {})
@@ -238,7 +240,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			function resetTurn() {
 				holdingJump = false
 				arrows.clear()
-				turnAge = stillFor = idleFor = restedFor = settledFor = 0
+				turnAge = stillFor = idleFor = keptFor = restedFor = settledFor = 0
 				beckoning = false
 				callAt = null
 				turn = turnSpeed = 0
@@ -282,6 +284,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			}
 			function startPlay() {
 				if (phase === 'done' || phase === 'portal') active = true
+				interrupted = false
 				endFlight()
 				told = checkpoint ? sim.facts.length : 0
 				phase = 'play'
@@ -325,6 +328,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				// A paused fight stays still. Only the replay and an explicit time-machine link
 				// open the recording and give the camera its own controls.
 				if (active) paused = phase !== 'done'
+				interrupted = true
 				rig.freeze()
 				const replay = phase === 'replay' || phase === 'done'
 				if (active && (replay || preview) && !portal && timeline.duration > 0) {
@@ -667,12 +671,13 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				if (phase === 'done') return confirmCard(true)
 				if (!locked() && inControl()) {
 					// Enter or R can leave play running without the mouse. That click takes the
-					// mouse back; throwing from an aim the player couldn't steer isn't the intent.
+					// mouse back. A try that has just begun looks where it should, so there the click
+					// also throws; after a pause it doesn't.
 					// Every fresh press asks again, so one refusal never strands the player.
 					// Only a device without pointer lock throws straight away; C still does.
 					if (canvas.requestPointerLock) {
 						canvas.requestPointerLock()?.catch?.(() => {})
-						return
+						if (interrupted) return
 					}
 				}
 				clickAction()
@@ -988,6 +993,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				const moving = body.moving(input) || input.jump || input.dash
 				stillFor = moving || sim.player.held !== null ? 0 : stillFor + dt
 				idleFor = moving ? 0 : idleFor + dt
+				keptFor = moving || sim.player.held === null ? 0 : keptFor + dt
 				restedFor = turn > 0 ? 0 : restedFor + dt
 				// Nudged to and fro, the mouse gets nowhere; a turn of some six degrees is meant.
 				strayed.yaw += yaw - strayed.fromYaw
@@ -1129,6 +1135,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				})
 				const slice = timeline.at(sim.t, { liveKnock: knock })
 				slice.tumble = tumble
+				if (encounter.unbeaten && phase === 'play') slice.keptFor = keptFor
 				camera = rig.evaluate(slice, { sim, realDt, inspecting: flying })
 				// It does what your click would do, where you can see it, so you know when to click the next.
 				const helped =

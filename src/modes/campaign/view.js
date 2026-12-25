@@ -1050,7 +1050,15 @@ export function createLevelView(
 					jar.shadow.scale.setScalar(1.15 * jar.spec.scale)
 					jar.holder.position.set(x, y, jar.spec.z)
 					const { t } = slice
-					const pose = { t, windup, coat: slice.coats?.[i], cracked, blow, beat }
+					const pose = {
+						t,
+						windup,
+						coat: slice.coats?.[i],
+						cracked,
+						blow,
+						beat,
+						kept: slice.keptFor,
+					}
 					return jar.figure.draw({ ...pose, beaten: alive ? -1 : t - brokeAt })
 				}
 				jar.figure.fracture.visible = !!cracked || !alive
