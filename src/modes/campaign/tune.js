@@ -275,7 +275,7 @@ export default {
 						r: 0.8,
 						put: true,
 						preset: 'snapper',
-						firstAt: 1.2,
+						firstAt: 0.4, // while her pieces are still falling
 						interval: 1,
 						count: 1,
 						waitForDefeat: true,

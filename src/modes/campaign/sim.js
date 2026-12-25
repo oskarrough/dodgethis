@@ -389,6 +389,15 @@ export function createSimulation(
 		const ahead = -dx * Math.sin(player.yaw) - dz * Math.cos(player.yaw)
 		return ahead > 0.64 * Math.hypot(dx, dz)
 	}
+	// One who `gapes` opens his mouth only well inside your picture, not at its edge. Once it is open
+	// you may look a little aside.
+	const faced = (s) => (!encounter.gapes || s.attackAt !== null ? inView(s) : within(s, GAZE))
+	const within = (s, cosine) => {
+		const dx = s.x - player.x
+		const dz = s.z - player.z
+		const ahead = -dx * Math.sin(player.yaw) - dz * Math.cos(player.yaw)
+		return ahead > cosine * Math.hypot(dx, dz)
+	}
 	// Somewhere a Snapper can stand in front of you: straight ahead if there is room, else a little
 	// to one side. Closer than two paces his teeth would fill your view, so with your nose to a
 	// wall there is nowhere, and he waits behind you.
@@ -423,9 +432,9 @@ export function createSimulation(
 			? createSnappers(encounter.snappers ?? [], player, walls('snapper'), jars, {
 					...(ballHome && {
 						gapes: encounter.gapes && { ...encounter.gapes, losses: firstFight?.losses ?? 0 },
-						calm: (s) => player.held === null || !inView(s),
+						calm: (s) => player.held === null || !faced(s),
 						// With no room before you he stays where he is until you look round.
-						goal: (s) => (inView(s) ? player : frontOf() === player ? s : frontOf()),
+						goal: (s) => (faced(s) ? player : frontOf() === player ? s : frontOf()),
 					}),
 					...(bitesStone && {
 						lesson: bitesStone,
@@ -552,7 +561,7 @@ export function createSimulation(
 			(s) =>
 				s.downAt === null &&
 				s.attackAt === null &&
-				(!inView(s) || Math.hypot(s.x - player.x, s.z - player.z) > 3.55),
+				(!faced(s) || Math.hypot(s.x - player.x, s.z - player.z) > 3.55),
 		)
 			? 1
 			: 0
@@ -561,7 +570,20 @@ export function createSimulation(
 			? 0
 			: Math.max(lesson(jars, balls, sim.hand(), sim.catchable), impatience(still), prowl(idle))
 	// Whom your eye is drawn to after standing a while: a Snapper behind you with no way round.
-	if (ballHome)
+	// For one who `gapes` too if he has not got round to your front in good time. That never pulls against
+	// a hand that is turning the view.
+	if (encounter.gapes) {
+		let turning = false
+		sim.lookTo = (idle, rested) => {
+			const s = snappers.find((s) => s.downAt === null)
+			const face = s && { x: s.x, y: 1.2, z: s.z, speed: 2.6 }
+			if (!s || rested < GLANCE.after || s.attackAt !== null || player.held === null)
+				turning = false
+			else if (turning) turning = !within(s, GLANCE.done)
+			else turning = !faced(s) && (frontOf() === player || sim.t - s.cameAt > 2)
+			return turning ? face : null
+		}
+	} else if (ballHome)
 		sim.lookTo = (idle) =>
 			idle >= T.firstFight.patience && player.held !== null && frontOf() === player
 				? (snappers?.find((s) => s.downAt === null && !inView(s)) ?? null)
@@ -614,7 +636,9 @@ export function createSimulation(
 	const coming = () =>
 		!!encounter.gapes &&
 		!gaping() &&
-		snappers.some((s) => s.downAt === null && Math.hypot(s.x - player.x, s.z - player.z) > 3.55) &&
+		snappers.some(
+			(s) => s.downAt === null && (!faced(s) || Math.hypot(s.x - player.x, s.z - player.z) > 3.55),
+		) &&
 		!balls.some((b) => b.owner === 'jar' && !b.bounced && !b.gone)
 	// In a first fight nobody waits in slow motion for the next to arrive.
 	const between = () =>
@@ -1633,6 +1657,7 @@ export function createSimulation(
 		if (walkers[preset]) {
 			actor = groups[preset].add({ x, z })
 			actor.readyAt = readyAt
+			if (encounter.gapes) actor.cameAt = sim.t
 		} else {
 			actor = makeShooter({ preset, x, y, z, fireAt: readyAt, opening, holds, put }, jars.length)
 			jars.push(actor)
@@ -1663,7 +1688,9 @@ export function createSimulation(
 			if (ballHome && everHeld && player.held === null) continue
 			// `put`: at the very middle of the zone, or as near as there is room.
 			const angle = zone.put ? undefined : zone.random() * Math.PI * 2
-			const point = findArrival(zone, ground, sim, angle)
+			// One who `gapes` comes though you stand beside his seat: he bumps you out of the way.
+			const cast = encounter.gapes ? { ...sim, player: { x: 1e3, z: 1e3 } } : sim
+			const point = findArrival(zone, ground, cast, angle)
 			if (!point) {
 				zone.next = sim.t + 0.1
 				continue
