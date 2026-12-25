@@ -6,8 +6,8 @@ import { restingHeron } from './resting-heron.js'
 import { heronPaths, LOW, NECK, TWIST } from './heron-paths.js'
 
 // Between Level 7 and Level 6 the Heron leaves his causeway and waits on West Glass, where you come up. He looks
-// at you, then stalks off down the stair to the Aqueduct, a few steps ahead, and stops at the foot of the last
-// stair with the bears in view above him. Fall behind and he waits; turn back and he comes after you. Throw at
+// at you, then stalks off down the stair to the Aqueduct, a few steps ahead, up the last stair, and stands aside
+// at the top with the bears before you. Fall behind and he waits; turn back and he comes after you. Throw at
 // him and he ducks, is pleased with himself, and goes on. He has no collider, so he can never be in your way.
 //
 // Lose sight of him and he comes to fetch you: he walks back into your picture, or where there is only a drop
@@ -15,9 +15,13 @@ import { heronPaths, LOW, NECK, TWIST } from './heron-paths.js'
 // turn. The third time he stays where you see him until you turn or walk.
 // With your nose to a wall he comes up behind you and calls, and your view turns to him if you and your mouse are still. Walk away from him and he lets you go.
 //
+// On the Aqueduct there is much else to look at. Look away from the last stair there and he keeps before you, on
+// the side the stair is, glancing from you to it, wherever you wander. Turn to it and he leads you up.
+//
 // Hook: `const guide = heronGuide(walk, bird, ground, signal)`, then `yaw += guide(dt, sim, on, eased, inkBall,
 // camera)` each frame. `on` is whether he leads at all, `eased` whether your view may be turned towards him.
 // `ground` has `floor`, `lineClear(a, b)` and `clear(p, r)`, whether stone leaves room for him to stand at `p`,
+// `gaban`, the place of the one who sits there, whom he does not tread on,
 // and `watching()`, whether you are taken up with somebody else, whom he then leaves you to.
 
 const { sin, cos, hypot, atan2, exp, min, max, abs } = Math
@@ -30,14 +34,30 @@ const road = [
 	[-3.4, 69.8],
 	[-2.2, 73],
 	[4, 74],
-	[9.8, 77.2],
+	[9.6, 76.6],
+	[11.4, 76.5],
+	[19.8, 76.5],
+	[21.3, 79.3],
 ]
-const BEARS = { x: 24.5, z: 75.5 }
+const BEARS = { x: 26, z: 77.25 }
 const legs = road.slice(1).map(([x, z], i) => {
 	const [fromX, fromZ] = road[i]
 	return { x: fromX, z: fromZ, dx: x - fromX, dz: z - fromZ, long: hypot(x - fromX, z - fromZ) }
 })
 const length = legs.reduce((sum, leg) => sum + leg.long, 0)
+
+// The Aqueduct, where he ushers you to the foot of the last stair.
+const YARD = { x0: -10.6, x1: 10.4, z0: 70.2, z1: 85.8, low: 0.5, high: 2.4 }
+export const FOOT = { x: 9.6, y: 0.9, z: 76.6 }
+const USHER = {
+	out: 0.75, // this far to the edge of your picture he comes back into it
+	turned: 0.45, // radians off the stair at which you have turned to it
+	aside: [0.3, 0.45, 0.6, 0.1, -0.2], // radians from the middle of your picture, towards the stair
+	reach: [3.8, 3.1, 2.5, 2], // metres before you
+	room: 2.1, // metres he keeps from Gabán
+	past: 3.2, // and at which he takes you round him
+	glance: 2.6, // seconds from one look at you to the next
+}
 
 const NEAR = 5.5 // metres from his road at which you are following him
 const LEAD = 5 // metres he keeps ahead
@@ -71,6 +91,8 @@ function nearest({ x, z }) {
 	}
 	return best
 }
+
+const footAt = nearest(FOOT).u
 
 // Fetching you.
 const FETCH = {
@@ -123,6 +145,11 @@ export function heronGuide(scene, bird, ground, signal) {
 	let still = 0 // seconds you have stood with your hand off the mouse
 	let brought = 0 // 1 while your view comes round to him from a wall, 2 once it has
 	let yoursStill = false // whether you are by his road and free to be fetched
+	let walking = false // while he ushers you
+	let cramped = 0 // seconds he has found no room before you
+	let shown = null // where you stood when your view last came round to the stair
+	let showing = false
+	let planned = 0 // seconds until he thinks again how to walk round a stone
 	let called = 0 // seconds since he last called you from where you cannot see him
 
 	// How fast he runs out of patience with your not seeing him: a lost child stands still.
@@ -145,6 +172,22 @@ export function heronGuide(scene, bird, ground, signal) {
 		if (Number.isFinite(y)) root.position.y += (y - root.position.y) * (1 - exp(-12 * dt))
 	}
 
+	// On the Aqueduct, stand still with your hand off the mouse and your view comes round to the last stair: once,
+	// until you have walked on, for there is much to look at.
+	function easeToStair(dt, player, eased) {
+		const off = offStair(player)
+		const fresh = !shown || hypot(player.x - shown.x, player.z - shown.z) > 4
+		if (still > TURN.still && fresh && yoursStill && abs(off) > USHER.turned) {
+			showing = true
+			shown = { x: player.x, z: player.z }
+		}
+		if (!still || !eased || abs(off) < TURN.enough) showing = false
+		if (!showing) return 0
+		const by = clamp(off * 1.6, -TURN.speed, TURN.speed) * dt
+		lastYaw += by
+		return by
+	}
+
 	// How far to turn your view this frame.
 	function ease(dt, player, eased) {
 		const mine = lastYaw !== null && abs(wrap(player.yaw - lastYaw)) > 1e-4
@@ -158,6 +201,8 @@ export function heronGuide(scene, bird, ground, signal) {
 		still = speed < 0.4 && rested > 0 ? still + dt : 0
 		if (mode !== 'wait' && mode !== 'lead') brought = brought && 2
 		if (mode === 'wait' && !brought && still > TURN.still && yoursStill) brought = 1
+		if (inYard(player)) return easeToStair(dt, player, eased)
+		showing = false
 		if (!eased || !noticed || rested < TURN.rest || (turned && brought !== 1)) return 0
 		if (player.x < -12 || player.z > TURN.until || player.z < 50.5) return 0
 		const off = wrap(atan2(player.x - root.position.x, player.z - root.position.z) - player.yaw)
@@ -216,14 +261,106 @@ export function heronGuide(scene, bird, ground, signal) {
 		return clamp(by, -TWIST, TWIST)
 	}
 
+	const inYard = ({ x, y, z }) =>
+		x > YARD.x0 && x < YARD.x1 && z > YARD.z0 && z < YARD.z1 && y > YARD.low && y < YARD.high
+
+	// The way to the last stair: its foot, or past Gabán where he sits between you and it.
+	function wayOut({ x, z }) {
+		const { gaban } = ground
+		const d = hypot(FOOT.x - x, FOOT.z - z)
+		const dx = (FOOT.x - x) / d
+		const dz = (FOOT.z - z) / d
+		const on = (gaban.x - x) * dx + (gaban.z - z) * dz
+		const beside = (gaban.x - x) * dz - (gaban.z - z) * dx
+		if (on < 0 || on > d || abs(beside) > 1.7) return FOOT
+		return { x: gaban.x - 0.4, z: gaban.z - USHER.past }
+	}
+
+	// How far to your left it is, in radians.
+	function offStair(player) {
+		const to = wayOut(player)
+		return wrap(atan2(player.x - to.x, player.z - to.z) - player.yaw)
+	}
+
+	// Once you have turned to it he goes before you, straight there.
+	function leading(player) {
+		const to = wayOut(player)
+		const d = hypot(to.x - player.x, to.z - player.z)
+		for (const reach of [LEAD, 4, 3]) {
+			const k = min(1, reach / d)
+			const p = { x: player.x + (to.x - player.x) * k, z: player.z + (to.z - player.z) * k }
+			if (!paths.stands(p)) continue
+			if (hypot(p.x - ground.gaban.x, p.z - ground.gaban.z) > USHER.room) return p
+		}
+		return null
+	}
+
+	// Where he stands to be before you, on the side the stair is.
+	function before(player) {
+		const off = offStair(player)
+		const eye = { x: player.x, y: player.y + 1.05, z: player.z }
+		for (const reach of USHER.reach) {
+			for (const aside of USHER.aside) {
+				const way = player.yaw + (abs(off) < aside ? off : Math.sign(off) * aside)
+				const p = { x: player.x - sin(way) * reach, z: player.z - cos(way) * reach }
+				if (!paths.stands(p)) continue
+				if (hypot(p.x - ground.gaban.x, p.z - ground.gaban.z) < USHER.room) continue
+				if (lineClear(eye, { ...p, y: player.y + 1.5 })) return p
+			}
+		}
+		return null
+	}
+
+	// Keeping before you on the Aqueduct. Answers which way he faces.
+	function usher(dt, player, where, camera) {
+		held += dt
+		const { x, z } = root.position
+		const toYou = atan2(player.x - x, player.z - z)
+		const turned = where < USHER.out && abs(offStair(player)) < USHER.turned
+		const to = (turned && leading(player)) || before(player)
+		// Up against a kerb there is no room before you, so he leans in from beside you.
+		cramped = to ? 0 : cramped + dt
+		if (cramped > 0.6) {
+			cramped = 0
+			walking = false
+			fetch(player, camera)
+			return toYou
+		}
+		const gap = to ? hypot(to.x - x, to.z - z) : 0
+		if (gap > (walking ? 0.25 : 0.9)) walking = true
+		else if (walking) {
+			walking = false
+			held = 0
+		}
+		if (turned && hypot(player.x - FOOT.x, player.z - FOOT.z) < LEAD + 0.5) {
+			set('lead', along(footAt), player)
+			return toYou
+		}
+		if (walking) {
+			const low = root.position.y + 0.7
+			if (lineClear({ x, y: low, z }, { ...to, y: low })) path = [to]
+			else if (!path.length || (planned -= dt) < 0) {
+				path = paths.route(root.position, to, player)
+				planned = 0.5
+			}
+			follow(min(7, 2.2 + 2 * gap), dt)
+			const d = hypot(root.position.x - x, root.position.z - z)
+			if (d > 1e-4) return atan2(root.position.x - x, root.position.z - z)
+		}
+		// You, and then the stair, and then you again.
+		return held % USHER.glance < 1 ? toYou : atan2(FOOT.x - x, FOOT.z - z)
+	}
+
 	function set(next, to, player) {
 		mode = next
 		held = lost = 0
 		path = to ? paths.route(root.position, to, player) : []
 	}
 
+	const onward = (player) => (inYard(player) ? FOOT : along(nearest(player).u + LEAD))
+
 	function fetch(player, camera) {
-		spot = paths.spot(root.position, player, camera, along(nearest(player).u + LEAD))
+		spot = paths.spot(root.position, player, camera, onward(player))
 		if (spot) {
 			tries++
 			facing = player.yaw
@@ -239,6 +376,10 @@ export function heronGuide(scene, bird, ground, signal) {
 	function offRoad(dt, player, camera, yours, near) {
 		const where = edge(camera)
 		const seen = where < 1
+		if (mode === 'usher') {
+			if (near && inYard(player)) return usher(dt, player, where, camera)
+			set('home', along(nearest(root.position).u), player)
+		}
 		const toYou = atan2(player.x - root.position.x, player.z - root.position.z)
 		const away = hypot(player.x - root.position.x, player.z - root.position.z)
 		const ahead = () =>
@@ -287,7 +428,7 @@ export function heronGuide(scene, bird, ground, signal) {
 			lost = seen ? 0 : lost + missing(dt)
 			if (lost > FETCH.again) {
 				lost = 0
-				const found = paths.spot(root.position, player, camera, along(yours + LEAD))
+				const found = paths.spot(root.position, player, camera, onward(player))
 				if (found) {
 					spot = found
 					tries++
@@ -340,8 +481,8 @@ export function heronGuide(scene, bird, ground, signal) {
 			going = pace = noticed = lost = lean = tries = furthest = brought = 0
 			mode = 'road'
 			last = null
-			lastYaw = null
-			turned = false
+			lastYaw = shown = null
+			turned = showing = false
 			heron.reset()
 			heron.walk(stride)
 		}
@@ -358,22 +499,31 @@ export function heronGuide(scene, bird, ground, signal) {
 			tries = brought = 0
 		}
 
+		const yard = inYard(player) && !ground.watching()
 		heron.step(dt, sim, inkBall, false, lineClear)
 		if (near) {
 			if (!noticed) call(player)
 			noticed += dt
-		} else if (off > 2 * NEAR) {
+		} else if (off > 2 * NEAR && !yard) {
 			noticed = 0
 			turned = false
 		}
 		// Off to Level 7 again, or out on the stones to the north: that is your affair.
 		const yoursToo =
-			near &&
+			(yard || (near && yours < footAt)) &&
 			player.x > -8.2 &&
 			player.z > 51 &&
 			abs(player.y - root.position.y) < 1.5 &&
 			!ground.watching()
 		yoursStill = yoursToo
+		if (yard && yoursToo && mode !== 'usher' && !heron.busy && noticed > NOTICE) {
+			// Fetching you from beside a kerb he stays at it, until there is room before you again.
+			if (edge(camera) > USHER.out && before(player)) {
+				lean = turn = 0
+				walking = true
+				set('usher')
+			}
+		}
 		if (mode !== 'road') {
 			if (heron.busy) raised = 0
 			const want = heron.busy

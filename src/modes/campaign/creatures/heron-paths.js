@@ -12,7 +12,7 @@ const BILL = 1.9 // metres, with a little to spare
 const ASIDE = [0.85, 1, 0.7, 1.15]
 export const TWIST = 3.1 // radians he can turn his head on his neck, right round over his own back
 const CELL = 0.25
-const BOX = { x: -8.2, z: 51.2, wide: 85, deep: 112 }
+const BOX = { x: -8.2, z: 51.2, wide: 85, deep: 140 }
 const GIRTH = 0.25
 const STEP = 0.32 // metres he climbs from one cell to the next
 const ROOM = 0.8 // metres from you
@@ -167,5 +167,12 @@ export function heronPaths({ floor, lineClear, clear }) {
 		return best
 	}
 
-	return { measure, route, spot }
+	// Whether he can stand there, clear of stone.
+	const stands = (p) => {
+		const c = round((p.x - BOX.x) / CELL)
+		const r = round((p.z - BOX.z) / CELL)
+		return c >= 0 && c < BOX.wide && r >= 0 && r < BOX.deep && heights[r * BOX.wide + c] > -1
+	}
+
+	return { measure, route, spot, stands }
 }

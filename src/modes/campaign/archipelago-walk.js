@@ -54,7 +54,7 @@ import { copycatOn } from './creatures/copycat.js'
 import { repertoire } from './creatures/copycat-impressions.js'
 import { createBerths } from './creatures/berth.js'
 import { still, throwOf, yourBall } from './creatures/your-throw.js'
-import { heronGuide } from './creatures/heron-guide.js'
+import { FOOT, heronGuide } from './creatures/heron-guide.js'
 import { restingHeron } from './creatures/resting-heron.js'
 import { restingSnappers } from './creatures/resting-snapper.js'
 import { restingPuffers } from './creatures/resting-puffer.js'
@@ -2208,12 +2208,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				: // A Heron going to his post does not look back until he is there, nor Gabán until he nearly is.
 					posting && stands.u < (s.heron ? 1 : s.ahead) && posting.heading !== undefined
 					? posting.heading
-					: heed
-						? Math.atan2(p.x - stands.x, p.z - stands.z)
-						: // He is on the skyline from West Glass, over a drop. Until you know the way he looks elsewhere.
-							s.heron && !cleared.has('island-level-6')
-							? rest + Math.PI
-							: rest
+					: s.towards != null && !posting
+						? s.towards
+						: heed
+							? Math.atan2(p.x - stands.x, p.z - stands.z)
+							: // He is on the skyline from West Glass, over a drop. Until you know the way he looks elsewhere.
+								s.heron && !cleared.has('island-level-6')
+								? rest + Math.PI
+								: rest
 			let turn = want - figure.root.rotation.y
 			turn = Math.atan2(Math.sin(turn), Math.cos(turn))
 			figure.root.rotation.y += turn * k
@@ -3222,6 +3224,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				return mesa.navigation.sweepObstacles(p, p, r, walls) === null
 			},
 			watching: owl.watched,
+			gaban: starts.find((s) => s.island.level === 2).at,
 		},
 		run.signal,
 	)
@@ -3356,6 +3359,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		(fact, player) => sounds.play(fact, player),
 		({ island }) => island.level === 6 && !cleared.has(island.name),
 		lineClear,
+		// While the Heron leads you to Level 6, Level 2's sends you there too.
+		({ island }) => (island.level === 2 && heronLeads() ? FOOT : null),
 	)
 	const rail = railWelcome(starts, cleared)
 	const friends = params.get('friends') ?? (aboard ? '5,6,10' : null)
