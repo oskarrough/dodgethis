@@ -283,6 +283,7 @@ export function createSimulation(
 	if (floors) player.footing = floors.at(player)
 	// Tinaja's first fight, until you have won it once. The round keeps the terms it began with: the
 	// World counts your losses in the encounter, and this copy never changes (see `firstFight` in tune.js).
+	const learning = !!encounter.firstFight || !!encounter.borrowed?.first // the glove forgives you
 	const firstFight = encounter.firstFight
 		? {
 				losses: encounter.firstFight.losses ?? 0,
@@ -788,7 +789,7 @@ export function createSimulation(
 		if (distance <= T.ballRadius) return 0
 		const dot = (dx * f.x + dy * f.y + dz * f.z) / distance
 		// While you are learning, the glove goes for any ball of hers in view.
-		if (firstFight && ball.owner === 'jar' && !ball.bounced)
+		if (learning && ball.owner === 'jar' && !ball.bounced)
 			return dot < Math.cos(T.firstFight.cone) || screened(eye, ball) ? 0 : dot
 		const edge = Math.asin(T.ballRadius / distance)
 		if (dot <= 0 || dot < Math.cos(Math.max(T.catchAngle, edge + 0.04))) return 0
@@ -965,7 +966,7 @@ export function createSimulation(
 		const ball = sim.catchable(bob)
 		if (ball) return catchBall(ball)
 		const incoming = sim.catchable(bob, true)
-		if (firstFight) reachedAt = sim.t
+		if (learning) reachedAt = sim.t
 		if (incoming) closing = { ball: incoming, until: now + T.grace }
 		if (firstFight?.rolls && answered()) return 'catch'
 		// Reach for a Snapper with nothing to throw, and his next charge shows where it is going.
@@ -1623,7 +1624,7 @@ export function createSimulation(
 			return
 		}
 		// While you are learning she never throws at a full hand. Take your time and aim.
-		if (firstFight && player.held !== null) {
+		if (learning && player.held !== null) {
 			jar.unseen = undefined
 			jar.cramped = false
 			jar.next = sim.t + 0.1
@@ -1873,6 +1874,36 @@ export function createSimulation(
 			if (i % 9 === 0) dots.push({ x: next.x, y: next.y, z: next.z })
 		}
 		return dots
+	}
+
+	// At the bells, until you have won there: where her next ball is going, as things stand, and once it is
+	// in the air, the rest of its way. `bell` is the one it will ring.
+	sim.sight = () => {
+		if (!borrowed?.first || sim.over || borrowed.realisedAt !== null || player.held !== null)
+			return null
+		const [jar] = jars
+		let next = balls.find((ball) => ball.owner === 'jar' && !ball.bounced && !ball.gone)
+		if (next) next = { ...next }
+		else {
+			if (jar.hop) return null
+			const at = loan.aim() ?? player
+			const x = jar.x + Math.sin(jar.yaw) * 0.6 * jar.scale,
+				y = jar.y + jar.mouth,
+				z = jar.z + Math.cos(jar.yaw) * 0.6 * jar.scale
+			const time = Math.max(0.001, Math.hypot(at.x - x, at.z - z) / T.ballSpeed)
+			const gravity = T.ballGravity * loan.loft(jar)
+			const ty = at === player ? player.y + T.eye - 0.35 : at.y
+			const vy = (ty - y + 0.5 * gravity * time * time) / time
+			next = { owner: 'jar', gravity, x, y, z, vx: (at.x - x) / time, vy, vz: (at.z - z) / time }
+		}
+		const path = [{ x: next.x, y: next.y, z: next.z }]
+		for (let i = 0; i < 240; i++) {
+			flyBall(next, 1 / 120)
+			const hit = stoneHit(rewind(next, 1 / 120), next, T.ballRadius)
+			if (hit || touchesPlayer(next)) return { path, bell: hit?.target }
+			path.push({ x: next.x, y: next.y, z: next.z })
+		}
+		return { path }
 	}
 
 	// Sweep the two balls against each other over the straight step just taken by flyBall().
@@ -2380,7 +2411,7 @@ export function createSimulation(
 					ball.skipped = false
 					ball.rest = T.linger
 				} else if (ball.soft && player.held === null) catchBall(ball)
-				else if (!firstFight || player.held !== null) reboundBall(ball)
+				else if (!learning || player.held !== null) reboundBall(ball)
 				else if (sim.t - reachedAt < T.firstFight.early) catchBall(ball)
 				else ball.touchedAt ??= sim.t
 			}

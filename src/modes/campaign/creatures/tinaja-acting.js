@@ -62,6 +62,7 @@ function feel(scene) {
 		fallen,
 		news,
 		gulpAt,
+		vexed,
 		keeps,
 		glares,
 	} = scene
@@ -83,6 +84,7 @@ function feel(scene) {
 		const cut = later.length ? ease(t, Math.min(...later), 0.1) : 0
 		bereft(mix, t - fallen.at, fallen.look, (1 - cut) * (1 - ease(t, next - HOME, 0.32)))
 	}
+	if (vexed) vex(mix, pose, t - vexed.at, vexed.bell)
 	if (news) realise(mix, pose, t - news.at, { ...news, hand })
 	if (gulpAt !== undefined) swallow(mix, pose, t - gulpAt)
 	return pose
@@ -250,6 +252,19 @@ function realise(mix, pose, age, { bell, gate, hand }) {
 	mix({ ...proud, x: 0 }, meant)
 	pose.toward = PI
 	pose.lean = 0.1 * meant
+}
+
+// She has rung a bell that she never meant to. She gapes at it, and then she rounds on you, and stamps.
+const ROUNDS = 0.55
+function vex(mix, pose, age, [bearing, rise]) {
+	const k = 1 - ease(age, 1.6, 0.3)
+	const spin = clamp(bearing, -0.9, 0.9)
+	const x = clamp((bearing - spin) / 0.35, -1, 1)
+	const gape = { ...rest, open: 3.3, pupil: 0.7, brow: 0.22, droop: -0.3 }
+	mix({ ...gape, spin, x, y: clamp(rise / 0.3, -1, 1) }, k * ease(age, 0, 0.1))
+	const cross = { spin: 0, x: 0, y: 0, open: 2.4, lid: 0.2, cheek: 0.18, brow: -0.02, bend: -0.6 }
+	mix({ ...cross, pupil: 1, droop: 0.55 }, k * ease(age, ROUNDS, 0.12))
+	for (const at of [ROUNDS + 0.15, ROUNDS + 0.45]) pose.squash += 0.12 * bump((age - at) / 0.24)
 }
 
 // Down it goes, eyes shut.

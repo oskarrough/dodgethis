@@ -965,7 +965,7 @@ export function createLevelView(
 	}
 
 	// Where the ball and your glove lie from her face. She breaks in the attitude she was struck in.
-	function moodOf(slice, beat, jar, x, y, yaw, windup, brokeAt, realised, gulpAt) {
+	function moodOf(slice, beat, jar, x, y, yaw, windup, brokeAt, realised, gulpAt, _depth, vexed) {
 		const eye = y + 1.1 * jar.spec.scale
 		const toward = (px, py, pz) => {
 			const dx = px - x,
@@ -1019,6 +1019,7 @@ export function createLevelView(
 			fallen,
 			news,
 			gulpAt,
+			vexed: vexed && { at: vexed.t, bell: at(vexed) },
 			keeps: keeps(slice, jar),
 			glares: dueIn(slice, jar.spec) < 1.3,
 		})

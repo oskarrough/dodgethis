@@ -7,6 +7,7 @@ import { easeOver } from './creatures/motion.js'
 // are there from the start.
 let rounds = 0
 const patience = 6 // seconds of world time
+const soon = 1.4 // and until the first win in the World
 const BEADS = 48
 const burst = 0.9 // seconds of world time a ringing bell sparkles
 // Where to stand for the side bell and, until the first win in the World, for the last one too,
@@ -98,6 +99,42 @@ export function addBorrowedView(layout, keep, jar, placed, wayOut, first) {
 		beads.instanceMatrix.needsUpdate = true
 	}
 
+	// And in the live round a row of dots on the paving shows the way her next ball will go (`sim.sight`):
+	// red to your feet, or gold to the bell it will ring. They run from her towards you.
+	const line =
+		first &&
+		new THREE.InstancedMesh(
+			keep(new THREE.CircleGeometry(0.18, 16).rotateX(-Math.PI / 2)),
+			keep(new THREE.MeshBasicMaterial()),
+			BEADS,
+		)
+	const toBell = new THREE.Color(3.4, 2.1, 0.5)
+	const toYou = new THREE.Color(0.95, 0.03, 0.05)
+	if (line) {
+		line.layers.set(FORWARD_LAYER)
+		line.frustumCulled = false
+		for (let i = 0; i < BEADS; i++) line.setColorAt(i, toYou)
+		line.count = 0
+		layout.add(line)
+	}
+	const apart = 0.62 // metres between dots
+	function aimLine(sight, t) {
+		line.count = 0
+		if (!sight) return
+		let gap = apart * (1 - ((t * 1.6) % 1))
+		const { path, bell } = sight
+		for (let i = 1; i < path.length && line.count < BEADS; i++) {
+			const a = path[i - 1],
+				b = path[i]
+			gap += Math.hypot(b.x - a.x, b.z - a.z)
+			if (gap < apart) continue
+			gap -= apart
+			line.setColorAt(line.count, bell === undefined ? toYou : toBell)
+			line.setMatrixAt(line.count++, bead.makeTranslation(b.x, 0.035, b.z))
+		}
+		line.instanceMatrix.needsUpdate = line.instanceColor.needsUpdate = true
+	}
+
 	// The way back to the World is the one lit opening in the wall.
 	if (wayOut) {
 		const { x, z, half } = wayOut
@@ -115,7 +152,8 @@ export function addBorrowedView(layout, keep, jar, placed, wayOut, first) {
 			path.length = 0
 			thrown = null
 		},
-		draw({ devices, balls, t }, eye, live) {
+		draw({ devices, balls, sight, held, t }, eye, live) {
+			if (line) aimLine(live ? sight : null, t)
 			if (beads) trace(balls, t, live)
 			crowns.forEach(({ crown, strokes }, i) => {
 				const k = (t - (devices?.litAt?.[i] ?? -Infinity)) / burst
@@ -130,14 +168,15 @@ export function addBorrowedView(layout, keep, jar, placed, wayOut, first) {
 				})
 			})
 			const next = devices ? [1, 2].find((i) => !devices.targets[i]) : undefined
-			const waiting = next === 1 || (first && next === 2)
+			// With a ball in your hand you had better throw it, so then they are gone.
+			const waiting = first ? !!next && held === null : next === 1
 			if (waiting) {
 				const { x, z } = stands.get(next)
 				feet.position.set(x, 0.03, z) // the paving is a sheet at 0.018
 				feet.rotation.y = Math.atan2(x - jar.x, z - jar.z) // toes towards her open post
 			}
 			const last = Math.max(...(devices?.litAt ?? []))
-			const late = Number.isFinite(last) ? t - last - patience : -1
+			const late = Number.isFinite(last) ? t - last - (first ? soon : patience) : -1
 			const age = !waiting ? -1 : rounds > 2 ? t : late
 			feet.visible = age > 0
 			paint.opacity = easeOver(age, 0, 1.2) * (0.72 + 0.28 * Math.sin(age * 3))

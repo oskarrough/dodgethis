@@ -12,6 +12,10 @@
 // The next bell calls for you, since nothing here is written down: it sways and chimes a moment after the
 // last one rang, and again whenever she lands on the post whose throw suits it.
 //
+// And until that first win you see where her next ball is going (`sim.sight`): red dots run
+// over the paving to your feet, or gold ones to the bell you have put in the way, which stirs. She holds her fire while
+// you have a ball, and the bell you could throw it at keeps calling.
+//
 // The first bell stands in plain sight between the two of you, and until it has rung she throws at it rather
 // than at you, wherever you have wandered, unless you are already hiding behind the side bell.
 //
@@ -24,6 +28,8 @@ export const step = { stride: -1.5, lift: 0.24, time: 0.88, afterSpit: 0.5 }
 const loft = { flat: 0.28, lob: 1.5 } // gravity on each throw as a share of normal
 
 const corner = { x: -5.4, z: 3 } // the last bell's, behind the low wall
+const again = 2.6 // seconds between calls while you hold a ball
+const fume = 0.9 // seconds she stays where you can see how she likes that
 const callAfter = 0.5 // seconds from one bell ringing to the next one calling
 const suits = ['any', 'any', 'lob'] // the throw for each bell, in the order they call
 
@@ -33,6 +39,7 @@ export const createBorrowed = ({ first = false }) => ({
 	post: 'flat',
 	callAt: Infinity,
 	rung: 0,
+	...(first && { aimed: -1 }), // the bell her dots stop at
 })
 
 export function createBorrowedRules(state, { player, jars, balls, devices, z, emit, win }) {
@@ -42,7 +49,15 @@ export function createBorrowedRules(state, { player, jars, balls, devices, z, em
 	function call(t) {
 		const next = bells.findIndex((bell) => !bell.on)
 		const rung = bells.filter((bell) => bell.on).length
-		if (rung > state.rung) state.callAt = t + callAfter
+		if (rung > state.rung) {
+			state.callAt = t + callAfter
+			if (state.first && next >= 0) {
+				const { x, y, z } = bells.reduce((a, b) => (b.litAt > a.litAt ? b : a))
+				const [jar] = jars
+				if (jar.hop?.at > t) jar.hop.at = Math.max(jar.hop.at, t + fume)
+				emit('vexed', { jar: jars[0].index, x, y, z })
+			}
+		}
 		state.rung = rung
 		const [jar] = jars
 		const hopping = jar.hop && t >= jar.hop.at
@@ -50,6 +65,13 @@ export function createBorrowedRules(state, { player, jars, balls, devices, z, em
 			state.post = postOf(jar)
 			if (suits[next] === 'any' || suits[next] === state.post)
 				state.callAt = Math.min(state.callAt, t)
+		}
+		if (state.first) {
+			const aimed = hopping || player.held !== null ? -1 : bells.indexOf(aim())
+			const stirred = aimed >= 0 && aimed !== state.aimed && t - bells[aimed].calledAt > callAfter
+			state.aimed = aimed
+			if (stirred) return devices.call(aimed, t, emit)
+			if (player.held !== null && t - bells[next].calledAt > again) state.callAt = t
 		}
 		if (t < state.callAt) return
 		state.callAt = Infinity
@@ -74,6 +96,8 @@ export function createBorrowedRules(state, { player, jars, balls, devices, z, em
 		if (state.first && !last.on && player.x > corner.x && player.z > corner.z) return last
 		return null
 	}
+	// A bell to throw at in your stead: the first until it rings, or the one you hide behind.
+	const aim = () => shelter() ?? (bells[0].on ? null : bells[0])
 	return {
 		// Waiting always brings her next throw. Time slows for your feet only once she draws breath, and not even
 		// then while she is throwing at a bell instead of you.
@@ -83,9 +107,9 @@ export function createBorrowedRules(state, { player, jars, balls, devices, z, em
 				? gates.some((gate) => gate.lift < 1)
 				: !bells[0].on ||
 					!!shelter() ||
+					(state.first && player.held !== null) ||
 					(balls.every((ball) => ball.bounced) && jars.every((jar) => !jar.windup)),
-		// A bell to throw at in your stead: the first until it rings, or the one you hide behind.
-		aim: () => shelter() ?? (bells[0].on ? null : bells[0]),
+		aim,
 		// Thrown at the last bell for your sake, it clears the low wall from either post.
 		loft: (jar) => (state.first && shelter() === bells[2] ? loft.lob : loft[postOf(jar)]),
 		// Jump as she throws at a bell and she still throws at the bell, the first time you meet.

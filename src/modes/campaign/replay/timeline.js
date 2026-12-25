@@ -360,6 +360,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 				Math.abs(raw.p[4] - prev.p[4]) > 0.004,
 			catchable: sim.catchable(bob)?.id ?? null,
 			arc: !sim.over && showArc ? sim.arc() : [],
+			sight: sim.sight?.() ?? null,
 		}
 		frames.push(frame)
 		return trim(sim)
@@ -556,6 +557,12 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		return gulps
 	}
 
+	// The last bell she rang by mistake, while she still minds.
+	function vexedAt(t) {
+		for (let i = firstFactFrom(t - 2); i < facts.length && facts[i].t <= t; i++)
+			if (facts[i].kind === 'vexed') return facts[i]
+	}
+
 	function shardsAt(t) {
 		const bursts = []
 		for (const info of jarInfo.values()) {
@@ -631,6 +638,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		}
 		const beats = beatsAt(t)
 		const gulps = gulpsAt(t)
+		const vexed = vexedAt(t)
 		const jars = a.jars.map((ja, idx) => {
 			const jb = b.jars[idx] ?? ja
 			const info = jarInfo.get(idx)
@@ -653,6 +661,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 				realised?.jar === idx && realised.t <= t ? realised : undefined,
 				gulps.get(idx),
 				mix(ja[8], jb[8]),
+				vexed?.jar === idx ? vexed : undefined,
 			]
 		})
 
@@ -722,6 +731,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 			jumping: a.jumping,
 			dash: dashAt(t, a, b),
 			arc: a.arc,
+			sight: a.sight,
 			catchable: a.catchable,
 			bob,
 			scale,
