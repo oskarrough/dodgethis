@@ -1172,13 +1172,13 @@ export function doorkeeper(
 		{ once: true },
 	)
 
-	const update = (dt, sim, camera = null) => {
+	const update = (dt, sim, camera = null, met = false) => {
 		if (!dt) return
 		listen(camera)
 		const small = Math.min(dt, 1 / 20)
 		step(small, sim)
 		draw(small, sim)
-		spark(small, camera, sim.player)
+		spark(small, camera, sim.player, met)
 	}
 	return Object.assign(update, {
 		solid,

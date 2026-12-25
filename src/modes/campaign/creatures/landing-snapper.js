@@ -29,6 +29,8 @@ const COMES = 5.2 // metres from the head of the stairs at which he takes you to
 const ARRIVED = 6 // metres from his flagstone, once you are off the stairs
 const EDGE = { stop: 0.62, go: 0.36 } // radians off the middle of your view, as the Gabán has them
 const NEAR = 3
+const CLOSE = 2.8 // metres at which he goes down though you can't see down the stairs yet, or you would walk round him
+const OPENING = 1.45 // metres either side of the middle of the stairs that you can look down them between the posts
 const ROOM = 1.25 // metres he leaves whoever walks by him
 const LEAP = { time: 0.95, high: 3.7 }
 const GONE = { away: 4, lost: 11 } // seconds you are out of his reach, or have him out of sight
@@ -51,13 +53,22 @@ export function landingSnapper(host, spots, { floor, lineClear, wanted, cue, cal
 	let clock = 0
 	let stride = 0
 	let unseen = 0
+	let leaves = false // you have looked at him at the head of the stairs, and he is off down them
 	let sinceCall = Infinity
 	let last = null
 	let speed = 0
 
-	const seen = (player, at, y) => sees(player, at, y, lineClear)
+	// From the landing you see down the stairs only through their opening. Between the bars of the railing
+	// doesn't count.
+	const rail = head.z - 0.6
+	const inOpening = (player, at) => {
+		if (player.z <= rail || at.z >= rail) return true
+		const k = (player.z - rail) / (player.z - at.z)
+		return abs(player.x + (at.x - player.x) * k - head.x) < OPENING
+	}
+	const seen = (player, at, y) => inOpening(player, at) && sees(player, at, y, lineClear)
 	const far = (player, at = host.at) => hypot(player.x - at.x, player.z - at.z)
-	const off = (player) => wrap(atan2(player.x - host.at.x, player.z - host.at.z) - player.yaw)
+	const off = (player, at = host.at) => wrap(atan2(player.x - at.x, player.z - at.z) - player.yaw)
 	const within = ({ x, z }) =>
 		x > reach.west && x < reach.east && z > reach.north && z < reach.south
 	const below = (player) => within(player) && player.y < seat.y - 0.55
@@ -153,16 +164,20 @@ export function landingSnapper(host, spots, { floor, lineClear, wanted, cue, cal
 			if (age < SHOW || (visible && aside > (view.rests ? EDGE.stop : EDGE.go) && away > NEAR))
 				return
 			path = [head, foot, home]
+			leaves = false
 			set('go')
 		}
 		if (onStairs(player) && host.at.z > head.z - 0.6) {
 			const to = landingSpot(player)
 			return to ? jump(to, true) : stand(player)
 		}
-		// At the head of the stairs he waits until you come and look at him. From there on he is in your view all
-		// the way down.
+		// At the head of the stairs he waits until you look at him from where you can also see down them, or
+		// from close by.
 		const atHead = path.length === 2 && abs(host.at.z - head.z) < 0.6
-		const waits = atHead && !onStairs(player) && (away > COMES || aside > EDGE.go || !visible)
+		const looks = away < COMES && aside < EDGE.go && visible
+		if (atHead && (onStairs(player) || (looks && (away < CLOSE || inOpening(player, foot)))))
+			leaves = true
+		const waits = atHead && !leaves
 		const turned = visible && aside > (mode === 'wait' ? EDGE.go : EDGE.stop) && away > NEAR
 		if (waits || (turned && path.length === 3)) {
 			if (mode !== 'wait') set('wait')
@@ -248,7 +263,15 @@ export function landingSnapper(host, spots, { floor, lineClear, wanted, cue, cal
 		},
 		follow(dt, player, eased) {
 			if (!on) return 0
-			return view.turn(dt, player, off(player), eased && !!ball && (!down || !!path), speed)
+			// Hidden on the stairs, he is looked for where they begin. Close by him at their head you look down
+			// them, for your view would go round and round after him.
+			const leads = leaves && path?.length === 2 && player.z > rail && far(player) < CLOSE
+			const at = !inOpening(player, host.at)
+				? { x: head.x, z: rail }
+				: leads
+					? { x: head.x, z: rail - 3.4 }
+					: host.at
+			return view.turn(dt, player, off(player, at), eased && !!ball && (!down || !!path), speed)
 		},
 		hit() {
 			if (!on || (down && !leap)) return false

@@ -7,7 +7,8 @@ import { clamp, easeOver } from './motion.js'
 // the wall it hangs on, so the spark comes down in front of your eyes, wherever you look, then sweeps out of
 // the side of your view, past your head and out to the door, leaving a string of lights behind it. There it waits for you, and when you come
 // it flies on to the lamp at the head of the stairs, waits for you over the turn and goes down them before you. If you still haven't looked its way after a while it
-// fetches you again. Drawing only, and it never touches the view.
+// fetches you again. While someone else waits at the turn (`met`), it only fetches you as far as the door and leaves
+// him the rest, so that nothing hangs between him and you. Drawing only, and it never touches the view.
 
 const T = { fall: 0.45, show: 0.75, pass: 1.5, out: 1.6, down: 2.6, patience: 4.5 } // seconds
 const TIMES = 3 // that it comes for you
@@ -77,7 +78,7 @@ export function lampSpark(scene, { wall, door, lamp, turn, foot, within }, owned
 	// Near your eyes it is as small as it must be, and far off as large as it needs to be.
 	const size = (p, eye, near, far) => clamp(p.distanceTo(eye) * 0.055, near, far)
 
-	function update(dt, camera, player) {
+	function update(dt, camera, player, met = false) {
 		if (!root.visible || !camera) return
 		t += dt
 		const { eye } = camera
@@ -86,6 +87,7 @@ export function lampSpark(scene, { wall, door, lamp, turn, foot, within }, owned
 		up.set(0, 1, 0).applyQuaternion(camera.quaternion)
 		const inside = within(player)
 		if (!inside && ['fall', 'show', 'pass', 'wait'].includes(act)) play('out')
+		if (met && ['out', 'over', 'turn'].includes(act)) play('gone')
 		if (act === 'fall' || act === 'show') {
 			// Low in the view and on the far side from your hand, over dark stone rather than the lamps.
 			front.copy(look).addScaledVector(up, -0.24).addScaledVector(right, 0.12)
@@ -115,7 +117,8 @@ export function lampSpark(scene, { wall, door, lamp, turn, foot, within }, owned
 			at.y += 0.12 * Math.sin(t * 4)
 			front.subVectors(gate, eye)
 			const seen = front.dot(look) > 0.75 * front.length()
-			if (Math.hypot(player.x - door.x, player.z - door.z) < 2.2) play('out')
+			if (met && seen) play('gone')
+			else if (Math.hypot(player.x - door.x, player.z - door.z) < 2.2) play('out')
 			else if (t > T.patience && !seen && come < TIMES) {
 				come++
 				play('fall')
@@ -145,7 +148,7 @@ export function lampSpark(scene, { wall, door, lamp, turn, foot, within }, owned
 			dropped.copy(at)
 			const bead = beads[next++ % BEADS]
 			bead.age = 0
-			bead.last = act === 'pass' && at.x < eye.x + 0.4 ? BRIEF : LAST
+			bead.last = met || (act === 'pass' && at.x < eye.x + 0.4) ? BRIEF : LAST
 			bead.mesh.position.copy(at)
 		}
 		let lit = spark.visible

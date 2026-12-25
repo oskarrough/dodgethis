@@ -2483,7 +2483,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			slice.balls,
 			active ? camera : null,
 		)
-		keeper(active && !flying && !closeEditor ? dt : 0, sim, active ? camera : null)
+		keeper(active && !flying && !closeEditor ? dt : 0, sim, active ? camera : null, landing.waits)
 		seesaw.draw(walking ? dt : 0, sim.player)
 		pennants(walking ? dt : 0)
 		owl(walking ? dt : 0, sim, !!challenging || ferry.sailing || swoop.active)
