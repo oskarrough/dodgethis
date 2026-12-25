@@ -291,7 +291,7 @@ export function createSimulation(
 		: null
 	let reachedAt = -Infinity
 	function makeShooter(
-		{ preset, x, y = 0, z, fireAt, opening, loft, wakes, waits, holds, put, yields },
+		{ preset, x, y = 0, z, fireAt, opening, loft, waits, holds, put, yields },
 		index,
 	) {
 		const j = T.shooters.find((spec) => spec.preset === preset)
@@ -315,7 +315,6 @@ export function createSimulation(
 			shots: 0,
 			opening,
 			loft: loft ?? j.loft,
-			wakes, // asleep until the player is this far north
 			holds, // a Puffer being taught stays swollen this long after he spits
 			...(yields !== undefined && { yields }), // where he goes once beaten, out of the others' way
 			hover,
@@ -1363,7 +1362,8 @@ export function createSimulation(
 			if (emit) trackPlayerMotion(dt, p.x - beforeX, p.z - beforeZ, mx, mz)
 			return
 		}
-		for (const o of obstacles) if (p.y < o.height) slide(p, o)
+		// Nobody leaps onto a stage, however low it is.
+		for (const o of obstacles) if (o.stage || p.y < o.height) slide(p, o)
 		slideJars(p)
 		// Someone gliding is as easy to read as someone walking there on purpose.
 		const [wx, wz] = floors?.gliding(p) ? [p.vx, p.vz] : [mx, mz]
@@ -1536,11 +1536,6 @@ export function createSimulation(
 	}
 
 	function startWindup(jar, live) {
-		if (player.z > jar.wakes) {
-			jar.next = sim.t + 0.1
-			return
-		}
-		jar.wakes = undefined
 		// Once the ball is yours nobody throws another. A Puffer still swells to show where it goes.
 		if (ballHome && everHeld) {
 			if (jar.holds && (jar.released === undefined || sim.t - jar.released > jar.holds + 1.3))
@@ -2590,7 +2585,6 @@ export function createSimulation(
 		'shots',
 		'opening',
 		'loft',
-		'wakes',
 		'alive',
 		'cracked',
 		'next',

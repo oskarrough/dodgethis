@@ -187,7 +187,6 @@ const json = (draft) =>
 			'fireAt',
 			'opening',
 			'loft',
-			'wakes',
 			'range',
 			'flight',
 			'above',
@@ -433,13 +432,15 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 		...(footing && { footing: structuredClone(footing) }),
 		...(Number.isFinite(borrowed?.z) && { borrowed: { z: borrowed.z } }),
 		spawn: point(spawn),
-		jars: jars.map(({ preset, fireAt, loft, wakes, ...p }) => {
+		jars: jars.map(({ preset, fireAt, loft, put, ...p }) => {
 			if (!presets.includes(preset) || !Number.isFinite(fireAt) || fireAt < 0)
 				throw Error(
 					'Use big for Tinaja, tall for Botijo, small for Puffer and gaban for Gabán. First shot must be 0 s or later.',
 				)
-			const jar = { preset, ...point(p), fireAt, ...(loft && { loft }) }
-			if (wakes !== undefined) jar.wakes = wakes
+			// One who is put stays where he stands, and may stand on a wall.
+			const raised = put === true && !architecture && Number.isFinite(p.y)
+			const at = raised ? { ...point({ x: p.x, z: p.z }), y: p.y } : point(p)
+			const jar = { preset, ...at, fireAt, ...(loft && { loft }), ...(put === true && { put }) }
 			if (architecture && p.opening !== undefined) {
 				const { range, z, flight, above, seen } = p.opening
 				const gated = range !== undefined
@@ -472,13 +473,14 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 			}
 			return jar
 		}),
-		boxes: boxes.map(({ id, halfX, halfZ, height, finish, ...p }) => {
+		boxes: boxes.map(({ id, halfX, halfZ, height, finish, stage, ...p }) => {
 			if (![halfX, halfZ, height].every((v) => Number.isFinite(v) && v > 0))
 				throw Error('Give each wall positive dimensions.')
 			if (finish !== undefined && !finishes.includes(finish))
 				throw Error(`Choose a wall finish from ${finishes.join(', ')} or omit it for Auto.`)
 			if (id !== undefined && typeof id !== 'string') throw Error('A wall id is a name.')
-			const wall = { ...point(p), halfX, halfZ, height, ...(finish ? { finish } : {}) }
+			const wall = { ...point(p), halfX, halfZ, height, ...(finish && { finish }) }
+			if (stage === true) wall.stage = true
 			return id ? { id, ...wall } : wall
 		}),
 	}

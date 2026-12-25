@@ -656,14 +656,6 @@ export function createLevelView(
 		}
 		return lift && lift + 0.05 * Math.sin(1.9 * t + spec.x)
 	}
-	// Botijo asleep behind a slab stands on tiptoe to look over it for you, and ducks from your ball.
-	// Drawing only, like a Puffer's: come near enough to wake him and he is down on the paving.
-	function tiptoe({ wakes }, { t, p, balls }, windup) {
-		if (wakes === undefined || balls.some((b) => b.owner === 'you' && !b.bounced)) return 0
-		const near = THREE.MathUtils.smoothstep(p[2], wakes + 0.3, wakes + 2.5)
-		const up = THREE.MathUtils.smoothstep(Math.sin(1.5 * t + 1.2), -0.75, -0.2)
-		return windup ? 0 : near * up * (2 + 0.08 * Math.sin(6 * t))
-	}
 	function setLayout({
 		boxes,
 		zones = [],
@@ -1182,8 +1174,7 @@ export function createLevelView(
 					const { tilt, width, height } = jarPose(windup, crouch * keep)
 					jar.figure.root.rotation.x = tilt * keep
 					jar.figure.root.scale.set(width, height, width)
-					const over = tiptoe(jar.spec, slice, windup)
-					jar.holder.position.set(x, base + (y - base) * keep + over, jar.spec.z)
+					jar.holder.position.set(x, base + (y - base) * keep, jar.spec.z)
 					rockPot(jar.rocker, blow, blow ? slice.t - blow.t : -1, {
 						...stance,
 						calm: 1 - THREE.MathUtils.smoothstep(windup, 0, 0.4),
