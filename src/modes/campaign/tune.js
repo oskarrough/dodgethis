@@ -253,7 +253,7 @@ export default {
 						count: 1,
 						waitForDefeat: true,
 						after: 0,
-						shotDelay: 1.6,
+						shotDelay: 0.9,
 						opening: { flight: 1.3, gentle: true, soft: true },
 						holds: 2.5,
 						bench: { opens: 1, seats: [[23.4, -15.1]] },

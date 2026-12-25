@@ -453,6 +453,12 @@ export function createLevelView(
 	// A Puffer at rest behind a low wall floats just high enough to show his prickles over it, and
 	// bobs there, so you can tell where he is before he swells. Drawing only: he is no easier to hit.
 	let lips = []
+	// In real time, since the world all but stops while you stand and look at him.
+	function dare(jar) {
+		const now = performance.now() / 1000
+		jar.holder.position.y += 0.22 * Math.abs(Math.sin(5.2 * now))
+		jar.holder.rotation.x = -0.24 - 0.06 * Math.sin(10.4 * now)
+	}
 	// A first meeting sends its creatures one at a time (`post.lessons` in tune.js). Those still to
 	// come wait in view on the bench its arrival names, and one leaves it each time one arrives, so
 	// you can see that the next is another and how many are left. They are drawings only: nothing
@@ -1088,6 +1094,10 @@ export function createLevelView(
 						return
 					}
 					jar.holder.rotation.x = jar.holder.rotation.z = 0
+					// Holding himself swollen for your ball he is not gaping in alarm. He scowls and
+					// smirks with his cheeks out, sticks his belly at you and bounces: go on, then.
+					const asking = alive && jar.spec.holds && windup < 0 && windup > -0.01
+					const cheek = asking ? { press: 1, smug: 0.9, cheeks: [1, 1] } : null
 					// One being taught behind a lip keeps his eyes over it between swells, on his
 					// beaten friend and then on you, and never sinks out of sight. A ball that comes
 					// at his face then makes him duck and shake his head: not like that.
@@ -1101,11 +1111,13 @@ export function createLevelView(
 						jar.holder.position.y = y + (1 - pose.puff) * (lip + 0.62) * (1 - 0.85 * jar.no)
 						jar.holder.rotation.y = jarYaw + 0.5 * jar.no * Math.sin(30 * jar.no)
 						const glance = Math.sin(1.1 * slice.t + x) > 0.55 ? -0.9 : 0
-						const face = pose.puff < 0.05 ? { big: 0.7, wide: 0.25, lookX: glance } : null
-						jar.figure.draw(slice.t, windup, pose, cracked, 0, face)
+						const face = pose.puff < 0.05 ? { big: 0.7, wide: 0.25, lookX: glance } : cheek
+						jar.figure.draw(slice.t, asking ? 0 : windup, pose, cracked, 0, face)
+						if (asking) dare(jar)
 						return
 					}
-					jar.figure.draw(slice.t, windup, pose, cracked, flight)
+					jar.figure.draw(slice.t, asking ? 0 : windup, pose, cracked, flight, cheek)
+					if (asking) dare(jar)
 					return
 				}
 				if (jar.spec.id === 'gaban') {
