@@ -106,9 +106,11 @@ export function worldMemory(onFailure) {
 		borrowed: world?.borrowed === true,
 		// The king has lost his crown to you, and carries you about.
 		king: world?.king === true,
-		// The rosette on the Copycat's bridge, and whether you have had it across its wall, so that it plays catch.
+		// The rosette on the Copycat's bridge, catch friendship, and best winning race time (seconds).
 		copycat: world?.copycat === true,
 		copycatCatch: world?.copycatCatch === true,
+		copycatBest:
+			Number.isFinite(world?.copycatBest) && world.copycatBest > 0 ? world.copycatBest : null,
 		// Each end of the bay crossing remembers its own visit.
 		roofPortal: earned(world?.roofPortal),
 		porchPortal: earned(world?.porchPortal),

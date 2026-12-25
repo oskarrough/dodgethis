@@ -1,0 +1,171 @@
+/* Copycat bridge race stopwatch: drawn ink-and-cream pocket chronograph,
+   three-decimal readout + personal best, and a quiet keyboard-only A/D rhythm cue. */
+.copycat-watch {
+	position: fixed;
+	top: 14px;
+	left: 50%;
+	translate: -50% 0;
+	z-index: 6;
+	pointer-events: none;
+	user-select: none;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	color: var(--ui-text, #26445f);
+	opacity: 1;
+	transition:
+		opacity 0.22s ease,
+		translate 0.22s ease;
+}
+.copycat-watch[hidden] {
+	display: none;
+}
+.copycat-watch.fading {
+	opacity: 0;
+	translate: -50% -4px;
+}
+
+.copycat-watch-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.copycat-dial {
+	width: 62px;
+	height: 72px;
+	overflow: visible;
+	filter: var(--paper-shadow);
+	transform-origin: center 56%;
+	transition: transform 0.14s cubic-bezier(0.2, 1.8, 0.4, 1);
+}
+.copycat-watch[data-phase='done'] .copycat-dial {
+	transform: scale(1.04);
+}
+.copycat-dial .cw-crown {
+	transition: transform 0.08s ease-out;
+}
+.copycat-watch[data-phase='running'] .cw-crown {
+	transform: translateY(2px);
+}
+.copycat-dial .cw-pace {
+	stroke-dasharray: 163.36;
+	stroke-dashoffset: calc(163.36 * (1 - var(--pace, 0)));
+	opacity: calc(var(--pace, 0) * 0.95);
+	transition: opacity 0.1s linear;
+}
+
+/* Swiss-grid cream card: appears at finish without interrupting the walk. */
+.copycat-readout {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	min-width: 118px;
+	padding: 8px 13px 7px;
+	background: var(--ui-cream, #fffdf4);
+	border: 2px solid var(--ui-text, #26445f);
+	border-radius: 6px;
+	box-shadow: 3px 4px 0 color-mix(in srgb, var(--ui-text, #26445f) 24%, transparent);
+	animation: cw-card-in 0.2s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.copycat-readout[hidden] {
+	display: none;
+}
+@keyframes cw-card-in {
+	from {
+		opacity: 0;
+		translate: -8px 0;
+	}
+	to {
+		opacity: 1;
+		translate: 0 0;
+	}
+}
+
+.copycat-time {
+	font: 400 28px / 1 var(--number-font, Redaction-35-Bold, serif);
+	font-variant-numeric: tabular-nums;
+	letter-spacing: 0.01em;
+	color: var(--ui-text, #26445f);
+}
+.copycat-watch[data-won='false'] .copycat-time {
+	color: var(--ui-muted, #5f7897);
+}
+
+.copycat-best {
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	width: 100%;
+	margin-top: 5px;
+	padding-top: 4px;
+	border-top: 1px solid color-mix(in srgb, var(--ui-text, #26445f) 26%, transparent);
+	font: 400 14px / 1.1 var(--body-font, Redaction-20-Regular, serif);
+	font-variant-numeric: tabular-nums;
+	color: var(--ui-muted, #5f7897);
+}
+.copycat-best[hidden] {
+	display: none;
+}
+.copycat-best-val {
+	font: 400 15px / 1.1 var(--number-font, Redaction-35-Bold, serif);
+	color: var(--ui-text, #26445f);
+}
+.copycat-best.is-new {
+	color: #b83d2e;
+}
+.copycat-best.is-new .copycat-best-val {
+	color: #b83d2e;
+}
+.copycat-star {
+	display: inline-block;
+	width: 11px;
+	height: 11px;
+	margin-right: -2px;
+	translate: 0 1px;
+}
+.copycat-star[hidden] {
+	display: none;
+}
+
+/* Quiet keyboard-only A/D rhythm cue tucked beneath the dial while racing. */
+.copycat-stride {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	opacity: 0.88;
+}
+.copycat-stride[hidden] {
+	display: none;
+}
+.copycat-cap {
+	display: inline-grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	border: 1.5px solid var(--ui-text, #26445f);
+	border-radius: 4px;
+	background: var(--ui-paper, #fbf0d9);
+	box-shadow: 0 2px 0 color-mix(in srgb, var(--ui-text, #26445f) 45%, transparent);
+	font: 400 12px / 1 var(--key-font, Redaction-70-Bold, serif);
+	color: var(--ui-text, #26445f);
+	transition:
+		transform 0.07s ease,
+		background-color 0.08s ease;
+}
+.copycat-cap.cue {
+	background: var(--ui-wash, #f6cf9c);
+	transform: translateY(-1px);
+}
+.copycat-cap.hit {
+	background: var(--ui-wash, #f6cf9c);
+	transform: translateY(2px);
+	box-shadow: 0 0 0 color-mix(in srgb, var(--ui-text, #26445f) 45%, transparent);
+}
+
+@media (max-width: 560px) {
+	.copycat-watch {
+		top: 60px;
+	}
+}

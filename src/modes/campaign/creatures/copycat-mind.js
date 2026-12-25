@@ -78,6 +78,8 @@ export const ledge = {
 
 const finishLine = L - C.line
 const inRace = ['race', 'skid', 'scramble', 'mimic', 'act', 'tiptoe', 'teeter', 'tempt']
+const DONE_HOLD = 5.5
+const LOST_GRACE = 2.5
 
 const mixPose = (from, to, k) => {
 	const out = {}
@@ -103,6 +105,7 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 	let hop, hopDue, wasGrounded, stillFor, forwardFor, idleFor, awayFor, kerbFor, visits
 	let last, finish, bopped, caughtFrom, scrambleCaught, fooled, heard
 	let act, known, done, held, watchedFor, patience, wobble, dropped
+	let timer, playerOnBridge
 	const cues = []
 
 	const cue = (kind) => cues.push(kind)
@@ -111,6 +114,9 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 		age = 0
 		if (next !== 'race' && next !== 'skid' && next !== 'mimic') hop = null
 		if (next !== 'scramble') scrambleCaught = false
+	}
+	function clearTimer() {
+		timer = { phase: 'idle', elapsed: 0, time: null, won: false, hold: 0, lostGrace: 0 }
 	}
 	function reset() {
 		u = C.line
@@ -131,7 +137,9 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 		patience = C.attend
 		wobble = 1
 		dropped = Infinity
+		playerOnBridge = false
 		cues.length = 0
+		clearTimer()
 		enter('kerb')
 	}
 
@@ -189,6 +197,7 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 		const d = hypot(p.x - x, p.z - z)
 		// How you are moving, by where you have been. A portal or a fall is no running.
 		const jumpCut = !last || hypot(p.x - last.x, p.z - last.z) > 2
+		const prevPu = jumpCut ? pu : bridge.x - last.x
 		const pv = jumpCut ? 0 : (last.x - p.x) / dt
 		const pw = jumpCut ? 0 : (p.z - last.z) / dt
 		last = { x: p.x, z: p.z }
@@ -206,11 +215,13 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 		const seen = sees(p, d)
 		const onBridge =
 			abs(p.z - bridge.z) < 1.8 && abs(p.y - bridge.y) < 2 && pu > -1.3 && pu < L + 1.3
+		playerOnBridge = onBridge
 		awayFor = seen ? 0 : awayFor + dt
 		const bearing = atan2(p.x - x, p.z - z)
 		const look = clamp(wrap(bearing - yaw), -2.5, 2.5)
 		const you = () => along(pu)
 		const me = () => along(u)
+		const prevMe = me()
 
 		// It keeps to whichever side of you has the room, and only changes over well in front.
 		const off = p.z - bridge.z
@@ -238,6 +249,7 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 			return far - go < 0.05
 		}
 		const racing = inRace.includes(mode)
+		let catCrossed = false
 
 		// Only from the near line. Turning back halfway is not a win at the other end.
 		const nearEnd = pu > L / 2 ? -1 : 1
@@ -359,7 +371,8 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 				if (hop) {
 					// Committed to its clumsy copy-jump and faceplant: slows in mid-air, stops dead on its chin.
 					if (!hop.down) {
-						v += clamp(C.hopPace - v, -10 * dt, 4 * dt)
+						const airPace = max(C.hopPace, min(hop.pace ?? C.hopPace, 5.6))
+						v += clamp(airPace - v, -10 * dt, 4 * dt)
 						setAlong(min(finishLine, me() + v * dt))
 					} else {
 						v = max(0, v - 9 * dt)
@@ -367,8 +380,8 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 					}
 					drift(lane(), 1.4)
 				} else {
-					// Keeps a cheeky nose ahead of an ordinary run — and surges to match a straight-line dash
-					// while alert, though once you fool it into a mistake its chase speed is capped at C.top.
+					// Keeps a cheeky nose ahead of an ordinary run or straight sprint/dash while alert;
+					// once fooled into a mistake its flat-out chase speed is capped at C.top.
 					if (fooled > 0) fooled = max(0, fooled - dt)
 					const surging = fooled <= 0 && now > T.speed + 1.5
 					const cap = surging ? max(C.top, now + 2) : C.top
@@ -381,7 +394,7 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 					stride += (v * dt) / 0.36
 					target = cheeky ? P.beamPose(stride, v, look) : P.runPose(stride, v, 0)
 				}
-				if (me() >= finishLine && you() < finishLine && !hop?.down) win()
+				if (me() >= finishLine && !hop?.down) catCrossed = true
 				else if (!hop && (stillFor > C.stopped || pv * dir < -1)) enter('skid')
 				break
 			}
@@ -503,7 +516,7 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 				target.gaze = [0, 0.1]
 				target.open = 1.2
 				if (forwardFor > C.moving) resume(true)
-				else if (me() >= finishLine) win()
+				else if (me() >= finishLine) catCrossed = true
 				break
 			}
 			case 'won':
@@ -616,12 +629,62 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 			}
 		}
 
-		// Count the whole crossing even if you dash past it in the middle of an impression.
+		// Real line-crossing stopwatch and honest photo-finish resolution (interpolated, pause-safe).
+		let prevYou = along(prevPu)
+		let curYou = along(pu)
+		const fracCross = (line, a, b) => clamp((line - a) / max(1e-6, b - a), 0, 1)
+
 		if (racing) {
-			if (jumpCut || busy || !onBridge || (you() < C.line - 0.5 && pv * dir < -0.5)) {
+			if (jumpCut || busy || !onBridge || (curYou < C.line - 0.5 && pv * dir < -0.5)) {
 				v = 0
 				enter('mark')
-			} else if (you() >= finishLine) lose()
+				clearTimer()
+			} else {
+				// Arm/start stopwatch at exact start line crossing.
+				if (timer.phase === 'armed') {
+					if (prevYou < C.line && curYou >= C.line) {
+						timer.phase = 'running'
+						timer.elapsed = (1 - fracCross(C.line, prevYou, curYou)) * dt
+						cue('tick')
+					} else if (curYou >= C.line && prevYou >= C.line) {
+						timer.phase = 'running'
+						timer.elapsed = 0
+					}
+				} else if (timer.phase === 'running') {
+					timer.elapsed += dt
+				}
+
+				const youCrossed = curYou >= finishLine
+				if (youCrossed && catCrossed) {
+					// Same-frame finish: whoever's interpolated crossing fraction is earlier genuinely won.
+					const youFrac = fracCross(finishLine, prevYou, curYou)
+					const catFrac = fracCross(finishLine, prevMe, me())
+					const youFirst = youFrac < catFrac
+					if (timer.phase === 'running') {
+						timer.time = max(0.001, timer.elapsed - dt + youFrac * dt)
+						timer.phase = 'done'
+						timer.won = youFirst
+						timer.hold = 0
+						cue('tick')
+					}
+					if (youFirst) lose()
+					else win()
+				} else if (youCrossed) {
+					const youFrac = fracCross(finishLine, prevYou, curYou)
+					if (timer.phase === 'running') {
+						timer.time = max(0.001, timer.elapsed - dt + youFrac * dt)
+						timer.phase = 'done'
+						timer.won = true
+						timer.hold = 0
+						cue('tick')
+					}
+					lose()
+				} else if (catCrossed) {
+					if (timer.phase === 'running') timer.lostGrace = LOST_GRACE
+					else if (timer.phase === 'armed') clearTimer()
+					win()
+				}
+			}
 		} else if (
 			setsOff &&
 			['lying', 'adore', 'mark', 'puff', 'won', 'lost', 'home'].includes(mode)
@@ -632,7 +695,40 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 			dir = nearEnd
 			finish = null
 			enter(ready ? 'race' : 'scramble')
-		} else if (awayFor > 3 && ['adore', 'puff'].includes(mode)) enter('home')
+			prevYou = along(prevPu)
+			curYou = along(pu)
+			timer = { phase: 'armed', elapsed: 0, time: null, won: false, hold: 0, lostGrace: 0 }
+			if (!jumpCut && prevYou < C.line && curYou >= C.line) {
+				timer.phase = 'running'
+				timer.elapsed = (1 - fracCross(C.line, prevYou, curYou)) * dt
+				cue('tick')
+			} else if (curYou >= C.line && curYou < C.line + 1.4) {
+				timer.phase = 'running'
+				timer.elapsed = 0
+			}
+		} else {
+			if (awayFor > 3 && ['adore', 'puff'].includes(mode)) enter('home')
+			// After Copycat beats you, keep timing briefly so crossing right behind him still shows your real time.
+			if (timer.phase === 'running') {
+				if (mode === 'won' && onBridge && !jumpCut && !busy && timer.lostGrace > 0) {
+					timer.elapsed += dt
+					timer.lostGrace -= dt
+					if (prevYou < finishLine && curYou >= finishLine) {
+						const youFrac = fracCross(finishLine, prevYou, curYou)
+						timer.time = max(0.001, timer.elapsed - dt + youFrac * dt)
+						timer.phase = 'done'
+						timer.won = false
+						timer.hold = 0
+						cue('tick')
+					}
+				} else clearTimer()
+			} else if (timer.phase === 'armed') {
+				clearTimer()
+			} else if (timer.phase === 'done') {
+				timer.hold += dt
+				if (timer.hold > DONE_HOLD || jumpCut || busy || d > 18) clearTimer()
+			}
+		}
 
 		// Your jump, a beat late.
 		if (jumped && hopDue === null && !hop && (mode === 'race' || mode === 'mimic')) hopDue = C.late
@@ -641,7 +737,7 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 			if (mode !== 'race' && mode !== 'mimic' && mode !== 'skid') hopDue = null
 			else if (hopDue <= 0) {
 				hopDue = null
-				hop = { age: 0, down: false, standing: mode === 'mimic' }
+				hop = { age: 0, down: false, standing: mode === 'mimic', pace: v * 0.92 }
 				cue('hop')
 			}
 		}
@@ -760,6 +856,7 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 		const from = ['kerb', 'spot'].includes(mode) ? 'kerb' : 'floor'
 		v = 0
 		hop = hopDue = null
+		clearTimer()
 		if (friend()) {
 			caughtFrom = from
 			enter('catch')
@@ -815,6 +912,18 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 		},
 		get speed() {
 			return v
+		},
+		get racing() {
+			return inRace.includes(mode) && playerOnBridge
+		},
+		get timer() {
+			return {
+				phase: timer.phase,
+				elapsed: timer.elapsed,
+				time: timer.time,
+				won: timer.won,
+				fading: timer.phase === 'done' && timer.hold > DONE_HOLD - 0.5,
+			}
 		},
 	}
 }

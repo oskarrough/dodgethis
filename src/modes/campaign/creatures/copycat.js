@@ -4,18 +4,20 @@ import T from '../tune.js'
 import { copycatFigure } from './copycat-figure.js'
 import { bridge, copycatMind } from './copycat-mind.js'
 import { raceBanners } from './copycat-race.js'
+import { raceSprint, raceWatch } from './copycat-watch.js'
 import { still, throwOf } from './your-throw.js'
 
-// The Copycat on its bridge west of Level 3: copycat-mind.js decides, copycat-figure.js draws, and
-// this puts the two in the World and lets your ball touch it.
+// The Copycat on its bridge west of Level 3: copycat-mind.js decides, copycat-figure.js draws,
+// copycat-watch.js runs the analogue stopwatch and race-only A/D rhythm sprint, and this puts
+// everything in the World and lets your ball touch it.
 //
-// Hook: `const copycat = copycatOn(scene, signal, repertoire, { won, friend, onAcross, held })`, then `copycat(dt, sim, camera, challenged)`
-// each frame, with `camera` null and `dt` 0 while paused. `repertoire()` is whom you have beaten
-// (copycat-impressions.js), `won` whether the rosette is up, `friend` whether you have beaten it and
-// it plays catch; `challenged` is the start now being accepted; `copycat.reset()` on a restart. It
-// has no collider and no weight, so it can neither stop you nor press a plate.
+// Hook: `const copycat = copycatOn(scene, signal, repertoire, { won, friend, best, onAcross, onBest, held })`,
+// then `copycat(dt, sim, camera, challenged, ui)` each frame, with `camera` null and `dt` 0 while paused.
+// `copycat.stride(move, p, yaw, dt)` applies the optional bridge-only sprint; `copycat.stroke(code)` takes
+// fresh non-repeat KeyA/KeyD strokes; `copycat.hide()` hides the stopwatch when leaving the walk;
+// `copycat.reset()` resets on restart.
 
-const { hypot, max, min } = Math
+const { abs, hypot, max, min } = Math
 const BODY = { r: 0.34, y: 0.42 }
 const earshot = 22
 
@@ -36,20 +38,36 @@ const sounds = {
 	joy: [LIGHT[1], 0.4, 2],
 	bop: [WOOD, 0.6, 1.6],
 	throw: [LIGHT[0], 0.5, 1.3],
+	tick: [TICK, 0.28, 2.1],
 }
 
-export function copycatOn(scene, signal, repertoire, { won, friend, onAcross, held }) {
+export function copycatOn(
+	scene,
+	signal,
+	repertoire,
+	{ won, friend, best = null, onAcross, onBest, held },
+) {
 	const figure = copycatFigure()
 	const mind = copycatMind(repertoire, held, () => friend)
+	const watch = raceWatch(signal)
+	const sprint = raceSprint()
 	scene.add(figure.root)
 	const banners = raceBanners(scene, signal, !!won)
 	const right = new THREE.Vector3()
 	let touched = null // the last throw to have hit it, which won't do so twice
 	let caught = null // your ball, between its paddles
+	let bestTime = Number.isFinite(best) && best > 0 ? best : null
+	let newBest = false
+	let lastTimerPhase = 'idle'
+	let strideParity = 0
 
 	function play(kind, camera) {
 		if (!camera) return
 		const [url, loud, rate] = sounds[kind]
+		if (kind === 'tick') {
+			playSample(url, { gain: loud, rate, rateJitter: 0.03 })
+			return
+		}
 		const gain = mind.act ? 0.5 * loud : loud // an impression is only for you
 		const dx = mind.x - camera.eye.x,
 			dz = mind.z - camera.eye.z
@@ -146,8 +164,26 @@ export function copycatOn(scene, signal, repertoire, { won, friend, onAcross, he
 		figure.draw(mind.pose)
 	}
 
-	function copycat(dt, sim, camera, challenged) {
-		if (!(dt > 0)) return
+	function onBridgeDeck(p) {
+		const pu = bridge.x - p.x
+		return (
+			abs(p.z - bridge.z) < 1.8 && abs(p.y - bridge.y) < 2 && pu > -0.6 && pu < bridge.length + 0.6
+		)
+	}
+
+	function copycat(dt, sim, camera, challenged, ui = {}) {
+		const visible = ui.visible !== false && !challenged
+		if (!(dt > 0)) {
+			watch.update({
+				visible,
+				...mind.timer,
+				best: bestTime,
+				newBest,
+				keyboard: !!ui.keyboard,
+				sprint: sprint.state,
+			})
+			return
+		}
 		feel(min(dt, 1 / 30), sim)
 		const before = mind.mode
 		mind.step(dt, sim.player, () => unseen(sim), !!challenged)
@@ -156,17 +192,57 @@ export function copycatOn(scene, signal, repertoire, { won, friend, onAcross, he
 		banners(dt, youWon && mind.dir)
 		if (youWon) {
 			playSample('/sfx/kept/ball-hit--impact-bell-heavy-004.ogg', { gain: 0.4, rate: 1.25 })
-			if (!won || !friend) onAcross()
+			if (!won || !friend) onAcross?.()
 			won = true
 			friend = true
 		}
+
+		const t = mind.timer
+		if (t.phase === 'done' && lastTimerPhase !== 'done') {
+			newBest = false
+			if (t.won && Number.isFinite(t.time) && (bestTime === null || t.time < bestTime)) {
+				bestTime = t.time
+				newBest = true
+				onBest?.(bestTime)
+			}
+		} else if (t.phase === 'armed' || t.phase === 'running') {
+			newBest = false
+		}
+		lastTimerPhase = t.phase
+
+		if (sprint.takeCue() && camera) {
+			strideParity = 1 - strideParity
+			playSample(LIGHT[strideParity], { gain: 0.16, rate: strideParity ? 1.55 : 1.38 })
+		}
 		for (const kind of mind.cues.splice(0)) play(kind, camera)
+		watch.update({
+			visible,
+			...t,
+			best: bestTime,
+			newBest,
+			keyboard: !!ui.keyboard,
+			sprint: sprint.state,
+		})
 		draw()
+	}
+
+	copycat.stroke = (code) => {
+		if (mind.racing) sprint.stroke(code)
+	}
+	copycat.stride = (move, p, yaw, dt) =>
+		sprint.stride(move, mind.racing && onBridgeDeck(p), mind.dir, yaw, dt)
+	copycat.hide = () => {
+		sprint.reset()
+		watch.hide()
 	}
 	copycat.reset = () => {
 		mind.reset()
+		sprint.reset()
 		banners(Infinity)
+		watch.hide()
 		touched = caught = null
+		newBest = false
+		lastTimerPhase = 'idle'
 		draw()
 	}
 	copycat.state = () => ({
@@ -175,6 +251,9 @@ export function copycatOn(scene, signal, repertoire, { won, friend, onAcross, he
 		u: mind.u,
 		dir: mind.dir,
 		pose: mind.pose,
+		timer: mind.timer,
+		best: bestTime,
+		cadence: sprint.state.cadence,
 	})
 	draw()
 	signal.addEventListener('abort', () => figure.dispose(), { once: true })

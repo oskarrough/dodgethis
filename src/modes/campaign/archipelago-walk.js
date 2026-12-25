@@ -550,7 +550,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const copycat = copycatOn(walk, run.signal, () => repertoire(starts, cleared), {
 		won: memory?.copycat,
 		friend: memory?.copycatCatch,
+		best: memory?.copycatBest,
 		onAcross: () => memory?.remember({ copycat: true, copycatCatch: true }),
+		onBest: (copycatBest) => memory?.remember({ copycatBest }),
 		// With the Snapper before its bridge, it leaves you to him.
 		held: () => landing.waits,
 	})
@@ -2134,6 +2136,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			})
 		}
 		const p = sim.player
+		if (!sailing && !riding() && !falling && !challenging)
+			input.move = copycat.stride(input.move, p, yaw, Math.min(dt, 1 / 30))
 		const { x: side, z: ahead } = input.move
 		const wish = {
 			x: side * Math.cos(yaw) + ahead * Math.sin(yaw),
@@ -2612,6 +2616,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			sim,
 			active ? camera : null,
 			challenging?.start,
+			{
+				visible: active && !flying && !closeEditor && !challenging,
+				keyboard: !touch.using && app.input.activeDevice() !== 'gamepad',
+			},
 		)
 		if (!closeEditor) gabans(active && !flying ? dt : 0, sim, challenging?.start)
 		// While he hops for you he has no breath to hold.
@@ -2773,6 +2781,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// The walk itself (including doors, bells and the current) outlives each round.
 	function controlWalk(scope) {
 		// Leaving for Home or waking a fight ends this scope. The round never owns a bookmark.
+		scope.signal.addEventListener('abort', () => copycat.hide(), { once: true })
 		scope.signal.addEventListener('abort', saveProgress, { once: true })
 		window.addEventListener('pagehide', saveProgress, { signal: scope.signal })
 		rig = createCamera(canvas, scope.signal, () => null, architecture.floors[0])
@@ -2812,6 +2821,17 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			'keydown',
 			(e) => {
 				if (!e.repeat && /^(Key[WASD]|Arrow)/.test(e.code)) heldOver = false
+				if (
+					!e.repeat &&
+					active &&
+					!flying &&
+					!closeEditor &&
+					!e.ctrlKey &&
+					!e.metaKey &&
+					!e.altKey &&
+					(e.code === 'KeyA' || e.code === 'KeyD')
+				)
+					copycat.stroke(e.code)
 			},
 			{ capture: true, signal: scope.signal },
 		)
