@@ -18,7 +18,8 @@ import { stairPennants } from './stair-pennants.js'
 // he jumps for joy as long as you stay. Step off and it shuts at once: he leaps on the slab with all his might, it
 // gives a little and throws him back, and he looks to your ball. Run at the gate instead and it knocks you back a
 // step as it shuts, and he leaps over your head, lands before your nose, looks at your ball and opens his mouth
-// wide (`MEET`). Then he hops home round you and waits there. A throw he catches out there takes him straight
+// wide (`MEET`). The second time he comes and the ball is still in your hand, he helps himself to it (`helpsHimself`).
+// Otherwise he hops home round you and waits there. A throw he catches out there takes him straight
 // back to the slab. A ball in the belly rocks him, and the door
 // jumps with the blow, which gives him an idea. A ball at the shut door sets him hopping on the slab for
 // your attention, and the door gives a little each time he lands: it is him you want. (One try of his own gives him the same.) From then on he
@@ -62,9 +63,10 @@ const LOOK = { hops: 3, each: 0.5 } // when a ball hits his door: how often he j
 // You have stepped off: he gapes at the closing door, is in the air until `land`, and holds it until `slip`.
 const LEFT = { gape: 0.4, land: 0.95, slip: 1.75, end: 2.1, dip: 0.34 }
 const STAMP = 4.5 // seconds between his visits to whoever stands at the shut door
-// Seconds of a visit: the leap, until he shows you his mouth, until he goes home; metres he leaps up, and
-// the seconds you take to stagger back.
-const MEET = { leap: 0.55, shows: 1, home: 4.2, high: 1.75, stagger: 0.35 }
+// Seconds of a visit: the leap, until he shows you his mouth, until he takes the ball from your hand himself (from
+// his second visit on), until he goes home; metres he leaps up, the seconds you take to stagger back, and how near
+// you must be for him to take it.
+const MEET = { leap: 0.55, shows: 1, takes: 1.8, home: 4.2, high: 1.75, stagger: 0.35, reach: 2.2 }
 const KNOCKS = { catch: 0.14, up: 0.6, hit: 0.95 } // seconds from a sleeper's catch to his lamp
 const STIR = { first: 0.7, bonk: 0.4, up: 1.1, out: 3, long: 6, rest: 1.4 } // seconds of a sleeper's try at his lamp
 const STIRS = [1, 0, 2] // whose turn it is, the one straight ahead first
@@ -431,6 +433,7 @@ export function doorkeeper(
 		stood,
 		met,
 		stamped,
+		visits,
 		stir,
 		knocks,
 		trip,
@@ -443,6 +446,7 @@ export function doorkeeper(
 		t = age = fails = dip = 0
 		asking = helped = stood = met = false
 		stamped = STAMP
+		visits = 0
 		stir = null // which sleeper is trying, and for how long
 		blow = cheer = begged = 9
 		swallowed = null // the ball in him, for how long, and where he caught it
@@ -534,6 +538,7 @@ export function doorkeeper(
 	// Once you have run at the gate.
 	function visit(player) {
 		asking = true
+		visits++
 		stamped = 0
 		push = { x: player.x, age: 0 }
 		play('meet')
@@ -588,6 +593,25 @@ export function doorkeeper(
 		if (player.x < line) player.x = Math.min(line, meet.line)
 	}
 
+	// You have seen his open mouth before, and still the ball is in your hand. He takes it out of your glove.
+	function helpsHimself(sim) {
+		const { player } = sim
+		if (act !== 'meet' || trip || isHome() || solved || swallowed || helped) return
+		if (visits < 2) return
+		if (t < MEET.takes || player.held === null || !player.grounded) return
+		const dx = player.x - at.x
+		const dz = player.z - at.z
+		if (Math.hypot(dx, dz) > MEET.reach) return
+		const b = sim.balls.find((o) => o.id === player.held)
+		if (!b) return
+		const from = sim.hand()
+		player.held = null
+		Object.assign(b, from, { owner: 'you', releasedAt: sim.t, bounced: true, rest: 0, gone: false })
+		swallowed = { id: b.id, age: 0, from }
+		sound(KNOCK, 0.6, 0.8)
+		solve()
+	}
+
 	const ajar = (i) => stir?.i === i && stir.age > STIR.bonk && stir.age < stir.out + 0.1
 	// A ball in at a sleeper's open window: he holds it a moment, then knocks it up at his lamp from below.
 	function windows(sim) {
@@ -630,6 +654,7 @@ export function doorkeeper(
 	function ball(sim) {
 		stagger(sim.player)
 		windows(sim)
+		helpsHimself(sim)
 		if (swallowed) {
 			const b = sim.balls.find((o) => o.id === swallowed.id && o.owner === 'you')
 			if (!b) swallowed = null // called home out of his belly
@@ -815,8 +840,10 @@ export function doorkeeper(
 			return
 		}
 		if (helped) return
-		const atDoor = player.x < gate.x + 1.7 && Math.abs(player.z - gate.z) < 1.6
-		stamped = atDoor ? stamped + dt : Math.min(stamped, STAMP - 0.4)
+		// As far off as he pushes you back.
+		const atDoor = player.x < meet.line + 0.4 && Math.abs(player.z - gate.z) < 1.6
+		// Come back to the shut door and he doesn't let you wait again.
+		stamped = atDoor ? stamped + dt : visits ? STAMP - 1 : Math.min(stamped, STAMP - 0.4)
 		if (stamped > STAMP && act !== 'left') return visit(player)
 		if (act === 'left') {
 			const passed = (when) => t >= when && t - dt < when
