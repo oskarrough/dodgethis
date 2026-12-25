@@ -9,21 +9,78 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 export const burrows = [
 	// The bridge south of the Aqueduct's east quay, well off the sparks that lead to Nido's door.
 	{ name: 'quay', x: 18.2, y: 0.9, z: 91, face: Math.PI },
-	{ name: 'landing', x: -6.9, y: 0, z: 58.25, face: Math.PI }, // west landing, south of Heltborg's forecourt
+	// In the south-west corner of West Glass, let into the slanting kerb (`cornerKerb`).
+	{ name: 'landing', x: -6.873, y: 0, z: 57.815, face: 2.527 },
 	{ name: 'terrace', x: -36, y: -0.9, z: 15.2, face: Math.PI / 2 }, // below the potter's workshop
 ]
 export const DOOR = 0.62 // from the middle of the house to its threshold
 const HOLE = { half: 0.32, high: 0.94 }
 const FRONT = { half: 0.6, high: 1.22 }
 
-export const burrowSolids = burrows.map(({ x, y, z }) => ({
-	x,
-	z,
-	halfX: 0.58,
-	halfZ: 0.58,
-	bottom: y,
-	height: y + FRONT.high,
-}))
+// Upright boxes for a wall that stands at an angle: `w` wide and `d` deep about its middle, turned by `face`.
+// Cut across x into slices thin enough to slide along.
+function slices({ x, z, w, d, face, bottom, height }) {
+	const s = Math.sin(face)
+	const c = Math.cos(face)
+	if (Math.abs(s * c) < 1e-6) {
+		const across = Math.abs(s) > 0.5
+		return [{ x, z, halfX: (across ? d : w) / 2, halfZ: (across ? w : d) / 2, bottom, height }]
+	}
+	const reach = (Math.abs(w * c) + Math.abs(d * s)) / 2
+	const count = Math.ceil((2 * reach) / 0.08)
+	const halfX = reach / count
+	return Array.from({ length: count }, (_, i) => {
+		const dx = (2 * i + 1) * halfX - reach
+		// Where the line at `dx` goes through the two pairs of sides.
+		const a = [(-w / 2 - dx * c) / -s, (w / 2 - dx * c) / -s].sort((p, q) => p - q)
+		const b = [(-d / 2 - dx * s) / c, (d / 2 - dx * s) / c].sort((p, q) => p - q)
+		const from = Math.max(a[0], b[0])
+		const to = Math.min(a[1], b[1])
+		return { x: x + dx, z: z + (from + to) / 2, halfX, halfZ: (to - from) / 2, bottom, height }
+	}).filter((o) => o.halfZ > 0)
+}
+
+export const burrowSolids = burrows.flatMap(({ x, y, z, face }) =>
+	slices({ x, z, w: 1.16, d: 1.16, face, bottom: y, height: y + FRONT.high }),
+)
+
+// The kerb that cuts off the corner of West Glass, in two lengths with the landing's house between them, so
+// that whoever leans on it slides along to the stair.
+export function cornerKerb(local, collision) {
+	const { x, z, face } = burrows[1]
+	const [thick, low, top] = [0.28, -0.05, 0.362]
+	for (const [from, to] of [
+		[-2.42, -0.56],
+		[0.56, 1.95],
+	]) {
+		const mid = (from + to) / 2
+		const out = 0.6 - thick / 2 // its face in line with the house's
+		const at = {
+			x: x + mid * Math.cos(face) + out * Math.sin(face),
+			z: z - mid * Math.sin(face) + out * Math.cos(face),
+		}
+		const half = (to - from) / 2
+		local.geometry.forms.push({
+			clay: 'celadon',
+			...at,
+			w: 2 * half,
+			d: thick,
+			low,
+			top,
+			bevel: 0.05,
+			turn: face,
+			outline: [
+				[-half, low],
+				[half, low],
+				[half, top],
+				[-half, top],
+			],
+			holes: [],
+		})
+		const box = { ...at, w: 2 * half, d: thick, face, bottom: low, height: top }
+		collision.geometry.stonework.push(...slices(box))
+	}
+}
 
 // Where each stick takes root, seen from the house: one either side of the door, then one round the corner.
 export const beds = [

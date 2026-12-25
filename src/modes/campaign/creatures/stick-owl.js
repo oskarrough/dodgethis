@@ -837,6 +837,8 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 	owl.ball = ball
 	owl.tell = tell
 	owl.memory = memory
+	// Whether you are watching him, for the Heron who would otherwise come between you.
+	owl.watched = () => !!house && !!player && you.far < 9 && inSight(house, player, 0.6)
 	owl.reset = leave
 	owl.state = () => ({
 		due,

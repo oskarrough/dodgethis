@@ -16,7 +16,8 @@ import { eyeing, heronPaths, LOW, NECK } from './heron-paths.js'
 //
 // Hook: `const guide = heronGuide(walk, bird, ground, signal)`, then `yaw += guide(dt, sim, on, eased, inkBall,
 // camera)` each frame. `on` is whether he leads at all, `eased` whether your view may be turned towards him.
-// `ground` has `floor`, `lineClear(a, b)` and `clear(p, r)`, whether stone leaves room for him to stand at `p`.
+// `ground` has `floor`, `lineClear(a, b)` and `clear(p, r)`, whether stone leaves room for him to stand at `p`,
+// and `watching()`, whether you are taken up with somebody else, whom he then leaves you to.
 
 const { sin, cos, hypot, atan2, exp, min, max, abs } = Math
 
@@ -72,8 +73,9 @@ function nearest({ x, z }) {
 
 // Fetching you.
 const FETCH = {
-	lost: 2, // seconds out of your picture
+	lost: 2, // seconds out of your picture, or half that while you stand still
 	tries: 2,
+	calls: 3, // seconds between his calls meanwhile
 	again: 0.8, // seconds between looks for a place, while he has found none
 	pace: 3.4, // m/s while you cannot see him
 	seen: 2.2, // and while you can
@@ -120,6 +122,10 @@ export function heronGuide(scene, bird, ground, signal) {
 	let posed = 0 // seconds he has leant there
 	let last = null
 	let speed = 0 // yours
+	let called = 0 // seconds since he last called you from where you cannot see him
+
+	// How fast he runs out of patience with your not seeing him: a lost child stands still.
+	const missing = (dt) => (speed < 0.4 ? 2 * dt : speed < STROLL ? dt : 0)
 
 	function call(player) {
 		const dx = root.position.x - player.x
@@ -245,7 +251,7 @@ export function heronGuide(scene, bird, ground, signal) {
 			if (seen) {
 				held += dt
 				lost = 0
-			} else if (speed < STROLL) lost += dt
+			} else lost += missing(dt)
 			// The third time he stays there until you turn or walk.
 			const stays = tries > FETCH.tries && abs(wrap(player.yaw - facing)) < 0.35 && speed < 0.5
 			if (!stays && held > (leaning ? FETCH.lean : FETCH.eye))
@@ -257,7 +263,7 @@ export function heronGuide(scene, bird, ground, signal) {
 			const there = follow(FETCH.seen, dt)
 			held = where < 0.85 ? held + dt : 0
 			// There was no place in your picture for him. Look again now and then, for you may have moved.
-			lost = seen ? 0 : lost + (speed < STROLL ? dt : 0)
+			lost = seen ? 0 : lost + missing(dt)
 			if (lost > FETCH.again) {
 				lost = 0
 				const found = paths.spot(root.position, player, camera, along(yours + LEAD))
@@ -269,11 +275,17 @@ export function heronGuide(scene, bird, ground, signal) {
 					return ahead()
 				}
 			}
+			// With your nose to a wall there is no such place, so let him be heard.
+			called = seen ? 0 : called + dt
+			if (called > FETCH.calls) {
+				called = 0
+				call(player)
+			}
 			if (held > NOTICE) set('lead', along(min(length, yours + LEAD)), player)
 			return there ? toYou : ahead()
 		}
 		// Leading off again. He stops wherever you lose him, once he has left you room to turn.
-		lost = seen ? 0 : lost + (speed < STROLL ? dt : 0)
+		lost = seen ? 0 : lost + missing(dt)
 		if (lost > FETCH.lost) {
 			fetch(player, camera)
 			return toYou
@@ -335,7 +347,11 @@ export function heronGuide(scene, bird, ground, signal) {
 		}
 		// Off to Level 7 again, or out on the stones to the north: that is your affair.
 		const yoursToo =
-			near && player.x > -8.2 && player.z > 51 && abs(player.y - root.position.y) < 1.5
+			near &&
+			player.x > -8.2 &&
+			player.z > 51 &&
+			abs(player.y - root.position.y) < 1.5 &&
+			!ground.watching()
 		if (mode !== 'road') {
 			if (heron.busy) raised = 0
 			const want = heron.busy
@@ -359,7 +375,7 @@ export function heronGuide(scene, bird, ground, signal) {
 		}
 		const seen = edge(camera) < 1
 		if (seen || !noticed || yours > length - 4) lost = 0
-		else if (speed < STROLL && yoursToo) lost += dt
+		else if (yoursToo) lost += missing(dt)
 		if (lost > FETCH.lost && !heron.busy) {
 			going = pace = 0
 			fetch(player, camera)

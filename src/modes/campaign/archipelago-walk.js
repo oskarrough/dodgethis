@@ -3218,6 +3218,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					.filter((o) => o.height > p.y + 0.3 && (o.bottom ?? -Infinity) < p.y + 2.2)
 				return mesa.navigation.sweepObstacles(p, p, r, walls) === null
 			},
+			watching: owl.watched,
 		},
 		run.signal,
 	)

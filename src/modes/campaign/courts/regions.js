@@ -12,6 +12,7 @@ import { addSpan, addTerrace, makeSegment } from './arch-route.js'
 import { cutAltamesa, lowSun } from './altamesa.js'
 import { buildGnomonHint } from './gnomon-hint.js'
 import { buildMirrorPair } from './mirror-pair.js'
+import { cornerKerb } from './stick-burrows.js'
 
 // Positions for whoever details these places later.
 export const places = {
@@ -205,6 +206,7 @@ function buildMirrors(collision, glassSteps) {
 				east: [[55, 1.6]],
 			},
 		})
+		cornerKerb(local, collision)
 		addTerrace(local, collision, {
 			cx: east.x,
 			cz: east.z,

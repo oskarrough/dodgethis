@@ -23,7 +23,7 @@ const CELL = 0.25
 const BOX = { x: -8.2, z: 51.2, wide: 85, deep: 112 }
 const GIRTH = 0.25
 const STEP = 0.32 // metres he climbs from one cell to the next
-const ROOM = 0.95 // metres from you
+const ROOM = 0.8 // metres from you
 
 export function heronPaths({ floor, lineClear, clear }) {
 	const heights = new Float32Array(BOX.wide * BOX.deep).fill(NaN)
