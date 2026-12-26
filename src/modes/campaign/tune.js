@@ -1,7 +1,7 @@
 // Campaign and Playground (`?mode=jars`): numbers in metres, seconds of world time and m/s unless noted.
 const tinajaScale = 0.765
 const botijoScale = 0.846
-const gabanScale = 0.88
+const gabanScale = 0.704
 const ballRadius = 0.1377
 
 export default {
@@ -399,8 +399,8 @@ export default {
 		quick: 0.62, // seconds before passing, then with only two left
 		flight: 1.15,
 		fast: 0.85, // seconds from hand to hand
-		hand: 1.12,
-		chest: 2.07, // metres out in front of his coat, and up
+		hand: 1.27 * gabanScale,
+		chest: 2.35 * gabanScale, // metres out in front of his coat, and up
 		low: 0.36,
 		high: 3.25, // metres above his hands, through the gap and over the wall
 		slow: 0.22, // least share of world speed with a pass in reach
