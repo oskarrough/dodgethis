@@ -81,6 +81,7 @@ import { places } from './courts/regions.js'
 import { clayPalette } from './courts/light.js'
 import { washingLine } from './courts/washing-line.js'
 import { altamesaMural } from './courts/altamesa-mural.js'
+import { worldGraffiti } from './graffiti.js'
 import { copyText } from '../../core/player-feedback.js'
 import { createHud } from './hud.js'
 import { createDevices, deviceGroups, triggers } from './devices.js'
@@ -566,6 +567,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		saveProgress()
 	})
 	const mural = altamesaMural(view.root, run.signal, archipelago.islands)
+	const graffiti = worldGraffiti(view.root, run.signal, {
+		architecture,
+		extras: [mural.plaster],
+		devices: () => sim.deviceSolids,
+	})
 	const sleeper = sleeperSolid()
 	architecture.stonework.push(sleeper)
 	const sundial = sundialStone()
@@ -1106,6 +1112,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 	function cancelBeckon() {
 		rightHeld = false
+		graffiti.still()
 		challenging = calling = null
 		play.hand.beckon(false)
 	}
@@ -1883,8 +1890,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (!active || flying || swoop.active || rig.detached || closeEditor || challenging) return
 		rightHeld = false
 		calling = null
-		// A can of paint is taken up, used and set down with the same click that throws.
-		if (mural.press(sight(), button === true)) return
+		// The cans leave their shelf and go back to it with the same click that throws, and so does paint
+		// leave a can.
+		if (mural.aimed(sight()) !== null) {
+			if (graffiti.carried) graffiti.putBack()
+			else graffiti.take(mural.aimed(sight()))
+			return
+		}
+		if (graffiti.press(button === true)) return
 		sim.player.yaw = yaw
 		sim.player.pitch = pitch
 		mirrorEcho.beforeSim(sim)
@@ -1936,7 +1949,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function beckonPress(canCall) {
 		// A creature already answering isn't hurried or put off.
 		if (challenging || swoop.active) return
-		if (mural.undo()) return
+		if (graffiti.rinse()) return
 		// An empty hand only ever beckons the ball. With the ball in it, the beckon is for the ferryman
 		// or a creature, unless you look right away from the creature.
 		if (sim.player.held !== null) {
@@ -1978,6 +1991,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (start && !behind) challenge(start)
 	}
 
+	// The cans come out and go away only on a plain walk.
+	const paints = () =>
+		active && !flying && !closeEditor && !rig.detached && !challenging && !swoop.active
+	const onWheel = (e) => {
+		if (!graffiti.carried || !paints()) return
+		e.preventDefault()
+		graffiti.swap(e.deltaY)
+	}
 	const onDown = (e) => {
 		if (closeEditor || touch.answered()) return
 		if (!active && e.button === 0) return confirmCard(true)
@@ -2043,6 +2064,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			else if (!flying && e.timeStamp - returnedAt >= T.resetGuard * 1000) answerInvitation()
 		} else if (e.code === 'KeyC') {
 			throwBall()
+		} else if (e.code === 'KeyQ' && paints()) {
+			graffiti.swap()
 		} else if (e.code === 'KeyR' && active && swoop.active) {
 			settle(swoop.ground)
 		} else if (!fromStudio && !debugWalk) {
@@ -2596,9 +2619,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				slice.dropAge = challenging.nod
 			}
 			// With a can in it the glove closes as it does round the ball, wherever the ball is.
-			if (mural.holding) slice.held ??= -1
+			if (graffiti.hand !== null) slice.held ??= -1
 			play.stepLiveHand(slice, camera, dt, rightHeld)
-			mural.dress(play.hand)
+			graffiti.dress(play.hand)
 			play.hand.rig.translateY(-keeper.tug.lowers(dt))
 			scarf(
 				walking ? dt : 0,
@@ -2669,12 +2692,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					: challenging?.start,
 			)
 		washing.update(active ? dt : 0, sim.player, !walking || !!challenging || swoop.active)
-		mural.update(
-			active ? dt : 0,
-			sight(),
-			sim.player,
-			!walking || !!challenging || swoop.active || ferry.sailing || riding(),
-		)
+		const noPaint = !walking || !!challenging || swoop.active || ferry.sailing || riding()
+		graffiti.update(active ? dt : 0, sight(), noPaint)
+		mural.update(active ? dt : 0, sight(), sim.player, graffiti.carried, noPaint)
 		chair(
 			active && !flying && !closeEditor ? dt : 0,
 			sim.player,
@@ -2733,6 +2753,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					? 'held'
 					: 'idle',
 			hinting !== null,
+			paints() ? graffiti.next : null,
 		)
 		if (challenging) {
 			// Read the real glove: the nod starts as the last beckon runs out, the fight once the
@@ -2844,9 +2865,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			look,
 			act: throwBall,
 			beckon: () => beckonPress(true),
+			swap: () => paints() && graffiti.swap(),
 			release: () => {
 				rightHeld = false
-				mural.releaseUndo()
+				graffiti.rinsed()
 			},
 			pause,
 		})
@@ -2900,16 +2922,17 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			{ capture: true, signal: scope.signal },
 		)
 		canvas.addEventListener('mousedown', onDown, { signal: scope.signal })
+		canvas.addEventListener('wheel', onWheel, { passive: false, signal: scope.signal })
 		canvas.addEventListener('pointercancel', cancelBeckon, {
 			signal: scope.signal,
 		})
 		window.addEventListener(
 			'mouseup',
 			(e) => {
-				if (e.button === 0) mural.release()
+				if (e.button === 0) graffiti.release()
 				if (e.button === 2) {
 					rightHeld = false
-					mural.releaseUndo()
+					graffiti.rinsed()
 				}
 			},
 			{ signal: scope.signal },
@@ -4126,6 +4149,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		espira.asleep()
 		const towerStone = view.focus(island)
 		const eye = new THREE.Vector3()
+		graffiti.hide(true)
 		const stopRound = run.use((scope) => {
 			round = playRound(scope, {
 				level: island.level,
@@ -4163,6 +4187,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				leave(result = {}) {
 					stopRound()
 					round = null
+					graffiti.hide(false)
 					view.focus(null)
 					walk.visible = true
 					const { won, retreat } = result

@@ -1,20 +1,16 @@
 import * as THREE from 'three'
-import { noise, onBus } from '../../../core/audio.js'
 import { PALETTE, hex } from '../../../core/style.js'
 import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
-import T from '../tune.js'
+import { PAINTS, canKit } from '../graffiti.js'
 import { pigment } from './architecture-view.js'
 import { clayColors } from './light.js'
 import { night } from './night.js'
 
 // Somebody has drawn the whole World on the north wall of Altamesa's hollow, east of the passage,
 // and you are in the picture: a small cream dot that walks when you walk. Three cans of paint
-// stand on a shelf beneath it. Look at one and click to take it up, and your ball waits in its
-// place. Hold the button and the can paints wherever you look; a right-click takes back the last
-// line, and held down it goes on taking them back. Click the shelf to set the can down, or just
-// walk off, and it goes home by itself and the ball is in your hand again.
-// The paint is a glaze over the plaster and the drawing is ink, so no amount of it hides the map.
-// Nothing here is kept in the save: the wall is clean again on your next visit.
+// stand on a shelf beneath it. Look at one and click, and all three go with you (graffiti.js);
+// click the shelf again and they are back on it. The drawing is a glaze of ink over the plaster,
+// and so is your paint, so no amount of it hides the map.
 
 export const MURAL = {
 	x: 76.9,
@@ -25,11 +21,7 @@ export const MURAL = {
 	proud: 0.05,
 }
 const SHELF = { y: 2.42, wide: 1.2, deep: 0.2, thick: 0.045 }
-const CAN = { radius: 0.05, tall: 0.19, reach: 2.6, aim: 0.14 }
-// Each can's cap and its paint, by palette role.
-const PAINTS = ['gabanBand', 'seaTeal', 'enamelDusk']
-const SPRAY = { far: 7, near: 0.045, spread: 0.022, strokes: 240, dabs: 16000 }
-const LEAVE = 9 // metres from the wall at which a can you still hold goes home
+const CAN = { radius: 0.05, tall: 0.19, reach: 2.6, aim: 0.16 }
 const face = MURAL.z + MURAL.proud + 0.006
 
 // The plaster is part of the rock, so the hollow's shadow falls across it as across the wall.
@@ -203,30 +195,6 @@ function drawWorld(islands) {
 	return { map, place }
 }
 
-// A soft round of paint with a few stray drops about it.
-function dabOf(colour) {
-	const size = 64
-	const canvas = document.createElement('canvas')
-	canvas.width = canvas.height = size
-	const c = canvas.getContext('2d')
-	const fade = c.createRadialGradient(32, 32, 0, 32, 32, 32)
-	const { r, g, b } = new THREE.Color(colour)
-	const rgb = `${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}`
-	fade.addColorStop(0, `rgba(${rgb}, 0.6)`)
-	fade.addColorStop(0.45, `rgba(${rgb}, 0.42)`)
-	fade.addColorStop(0.8, `rgba(${rgb}, 0.08)`)
-	fade.addColorStop(1, `rgba(${rgb}, 0)`)
-	c.fillStyle = fade
-	c.fillRect(0, 0, size, size)
-	c.fillStyle = `rgba(${rgb}, 0.5)`
-	for (let i = 0; i < 26; i++) {
-		const a = i * 2.4
-		const far = 20 + ((i * 7) % 11)
-		c.fillRect(32 + Math.cos(a) * far, 32 + Math.sin(a) * far, 1.5, 1.5)
-	}
-	return canvas
-}
-
 // Whatever lies behind is darkened by the picture and never covered by it.
 function glazeOver(map, order) {
 	const material = new THREE.MeshBasicMaterial({
@@ -262,50 +230,12 @@ export function altamesaMural(scene, signal, islands) {
 	own(picture.material)
 	root.add(picture)
 
-	// The paint is a sheet of its own under the same glaze.
-	const sheet = document.createElement('canvas')
-	sheet.width = sheet.height = 1024
-	const wet = sheet.getContext('2d')
-	const paintMap = own(new THREE.CanvasTexture(sheet))
-	paintMap.anisotropy = 4
-	const paint = glazeOver(paintMap, 2)
-	own(paint.geometry)
-	own(paint.material)
-	root.add(paint)
-	const dabs = PAINTS.map((role) => dabOf(PALETTE[role]))
-	const strokes = []
-	function stamp(colour, u, v, r, strength) {
-		const d = r * sheet.width
-		wet.globalAlpha = strength
-		wet.drawImage(dabs[colour], u * sheet.width - d, v * sheet.height - d, 2 * d, 2 * d)
-	}
-	function repaint() {
-		wet.globalAlpha = 1
-		wet.fillStyle = '#fff'
-		wet.fillRect(0, 0, sheet.width, sheet.height)
-		for (const { colour, marks } of strokes)
-			for (let i = 0; i < marks.length; i += 4)
-				stamp(colour, marks[i], marks[i + 1], marks[i + 2], marks[i + 3])
-		paintMap.needsUpdate = true
-	}
-	repaint()
-
 	// You, in the picture: a cream dot ringed in ink, with a red scarf end pointing the way you face.
 	const you = new THREE.Group()
 	const flat = (colour) =>
-		own(
-			new THREE.MeshBasicMaterial({
-				color: colour,
-				transparent: true,
-				depthWrite: false,
-			}),
-		)
-	const youInks = [
-		flat(PALETTE.ink),
-		flat(PALETTE.yours),
-		flat(PALETTE.gabanBand),
-		flat(PALETTE.yours),
-	]
+		own(new THREE.MeshBasicMaterial({ color: colour, transparent: true, depthWrite: false }))
+	const roles = ['ink', 'yours', 'gabanBand', 'yours']
+	const youInks = roles.map((role) => flat(PALETTE[role]))
 	const youParts = [
 		part(own(new THREE.CircleGeometry(0.05, 20)), youInks[0], you),
 		part(own(new THREE.CircleGeometry(0.036, 20)), youInks[1], you),
@@ -334,11 +264,8 @@ export function altamesaMural(scene, signal, islands) {
 	you.position.z = face + 0.004
 	root.add(you)
 
-	// The shelf, the three cans and the place a ball can wait.
+	// The shelf and the three cans.
 	const wood = own(makeStyleMaterial('driftwood'))
-	const tin = own(makeStyleMaterial('cream'))
-	const nozzle = own(makeStyleMaterial('ink', { flat: true }))
-	const caps = PAINTS.map((role) => own(makeStyleMaterial(role)))
 	const shelf = part(own(new THREE.BoxGeometry(SHELF.wide, SHELF.thick, SHELF.deep)), wood)
 	shelf.position.set(MURAL.x, SHELF.y - SHELF.thick / 2, MURAL.z + SHELF.deep / 2)
 	const bracket = own(new THREE.BoxGeometry(0.05, 0.16, SHELF.deep * 0.8))
@@ -348,19 +275,7 @@ export function altamesaMural(scene, signal, islands) {
 			SHELF.y - SHELF.thick - 0.08,
 			MURAL.z + SHELF.deep * 0.4,
 		)
-	// One can, a metre tall and two across, to be scaled to the shelf or to the hand.
-	const tinShape = own(new THREE.CylinderGeometry(1, 1, 3, 14).translate(0, 1.5, 0))
-	const bandShape = own(new THREE.CylinderGeometry(1.03, 1.03, 0.9, 14).translate(0, 1.55, 0))
-	const capShape = own(new THREE.CylinderGeometry(0.62, 0.98, 0.55, 14).translate(0, 3.27, 0))
-	const nozzleShape = own(new THREE.CylinderGeometry(0.3, 0.3, 0.3, 8).translate(0, 3.69, 0))
-	function can(colour) {
-		const group = new THREE.Group()
-		part(tinShape, tin, group)
-		part(bandShape, caps[colour], group)
-		part(capShape, caps[colour], group)
-		part(nozzleShape, nozzle, group)
-		return group
-	}
+	const can = canKit(own)
 	const slots = PAINTS.map((_, i) => ({
 		x: MURAL.x + (i - (PAINTS.length - 1) / 2) * 0.34,
 		y: SHELF.y,
@@ -374,33 +289,22 @@ export function altamesaMural(scene, signal, islands) {
 		root.add(group)
 		return group
 	})
-	const waiting = part(
-		own(new THREE.SphereGeometry(T.ballRadius, 18, 12)),
-		own(makeStyleMaterial('ammo')),
-	)
-	waiting.visible = false
 	scene.add(root)
 
-	let holding = null // which can is in your hand
-	let spraying = null // { latched } while paint is coming out
-	let stroke = null // the line being painted
-	let last = null // where the paint last landed
-	let hiss = 0
-	let undoing = null // seconds the right button has been down
 	let offered = false
 	let t = 0
-	let hands = null
+	signal.addEventListener(
+		'abort',
+		() => {
+			root.removeFromParent()
+			for (const o of owned) o.dispose()
+		},
+		{ once: true },
+	)
 
-	const sound = (play) => onBus('world', play)
-	const rattle = () =>
-		sound(() => {
-			for (const [i, from] of [2600, 3100, 2400].entries())
-				setTimeout(() => noise({ from, to: from * 0.8, dur: 0.04, gain: 0.08, q: 6 }), i * 70)
-		})
-	const clink = () => sound(() => noise({ from: 1900, to: 900, dur: 0.07, gain: 0.1, q: 5 }))
-
-	// What the eye rests on: a place on the shelf within reach, or a spot on the plaster.
-	function aimOf({ x, y, z, yaw, pitch }) {
+	// Which place on the shelf the eye rests on, within reach, or null.
+	function aimed({ x, y, z, yaw, pitch }) {
+		if (Math.hypot(x - MURAL.x, z - MURAL.z) > CAN.reach + 1) return null
 		const dx = -Math.sin(yaw) * Math.cos(pitch)
 		const dy = Math.sin(pitch)
 		const dz = -Math.cos(yaw) * Math.cos(pitch)
@@ -412,151 +316,32 @@ export function altamesaMural(scene, signal, islands) {
 			const along = sx * dx + sy * dy + sz * dz
 			if (along <= 0 || along > CAN.reach) continue
 			const off = Math.hypot(sx - dx * along, sy - dy * along, sz - dz * along)
-			if (off < CAN.aim && (!best || off < best.off)) best = { kind: 'can', i, off }
+			if (off < CAN.aim && (!best || off < best.off)) best = { i, off }
 		}
-		if (best || dz >= -0.05) return best
-		const far = (face - z) / dz
-		if (far <= 0 || far > SPRAY.far) return null
-		const u = (x + dx * far - MURAL.x) / MURAL.wide + 0.5
-		const v = 1 - (y + dy * far - MURAL.y) / MURAL.tall
-		if (u < 0 || u > 1 || v < 0 || v > 1) return null
-		return { kind: 'wall', u, v, far }
+		return best ? best.i : null
 	}
-
-	function stop() {
-		spraying = stroke = last = null
-	}
-	function putDown() {
-		if (holding === null) return
-		holding = null
-		stop()
-		undoing = null
-		clink()
-	}
-	function take(i) {
-		stop()
-		holding = i
-		rattle()
-	}
-
-	function spray(aim) {
-		if (!stroke) {
-			stroke = { colour: holding, marks: [] }
-			strokes.push(stroke)
-		}
-		const r = (SPRAY.near + SPRAY.spread * aim.far) / MURAL.wide
-		const strength = THREE.MathUtils.clamp(1.15 - aim.far * 0.13, 0.35, 1)
-		const from = last ?? aim
-		const steps = Math.min(
-			40,
-			Math.max(1, Math.ceil(Math.hypot(aim.u - from.u, aim.v - from.v) / (r * 0.3))),
-		)
-		for (let k = 1; k <= steps; k++) {
-			const u = from.u + ((aim.u - from.u) * k) / steps
-			const v = from.v + ((aim.v - from.v) * k) / steps
-			stroke.marks.push(u, v, r, strength)
-			stamp(stroke.colour, u, v, r, strength)
-		}
-		last = aim
-		paintMap.needsUpdate = true
-		// The oldest lines dry into the wall and are forgotten when there are too many to keep.
-		let count = 0
-		for (const s of strokes) count += s.marks.length / 4
-		if (strokes.length > SPRAY.strokes || count > SPRAY.dabs) {
-			strokes.shift()
-			repaint()
-		}
-	}
-
-	function undo() {
-		stop()
-		if (!strokes.pop()) return
-		repaint()
-		sound(() => noise({ from: 700, to: 1500, dur: 0.09, gain: 0.05, q: 1.5 }))
-	}
-
-	signal.addEventListener(
-		'abort',
-		() => {
-			root.removeFromParent()
-			for (const group of hands ?? []) group.removeFromParent()
-			for (const o of owned) o.dispose()
-		},
-		{ once: true },
-	)
 
 	return {
-		get holding() {
-			return holding !== null
+		// The plaster as a stone of its own, so that paint lands on its face and not on the rock behind.
+		plaster: {
+			x: MURAL.x,
+			z: MURAL.z + MURAL.proud / 2,
+			halfX: MURAL.wide / 2 + 0.15,
+			halfZ: MURAL.proud / 2,
+			bottom: MURAL.y - 0.15,
+			height: MURAL.y + MURAL.tall + 0.15,
 		},
-		// Whether a click would take up, change or set down a can.
+		aimed,
+		// Whether a click would take the cans from the shelf or set them back on it.
 		get offers() {
 			return offered
 		},
-		// A click or a tap. True when the wall has taken it and no ball is to be thrown. A finger, having
-		// no button to hold down, starts the paint with one tap and stops it with the next.
-		press(sight, button) {
-			const aim = aimOf(sight)
-			if (holding === null) {
-				if (aim?.kind !== 'can') return false
-				take(aim.i)
-				return true
-			}
-			if (aim?.kind === 'can') {
-				if (aim.i === holding) putDown()
-				else take(aim.i)
-			} else if (spraying?.latched && !button) stop()
-			else {
-				stop()
-				spraying = { latched: !button }
-			}
-			return true
-		},
-		release() {
-			if (spraying && !spraying.latched) stop()
-		},
-		// A right-click with a can in hand. True when it was the wall's to answer.
-		undo() {
-			if (holding === null) return false
-			undo()
-			undoing = 0
-			return true
-		},
-		releaseUndo() {
-			undoing = null
-		},
-		update(dt, sight, player, busy) {
-			if (!dt) {
-				stop()
-				undoing = null
-				return
-			}
+		update(dt, sight, player, carried, busy) {
+			if (!dt) return
 			t += dt
-			const away = Math.hypot(player.x - MURAL.x, player.z - MURAL.z)
-			if (holding !== null && (busy || away > LEAVE)) putDown()
-			const aim = busy || away > LEAVE ? null : aimOf(sight)
-			offered = aim?.kind === 'can'
-			if (spraying && aim?.kind === 'wall') {
-				spray(aim)
-				if ((hiss -= dt) <= 0) {
-					hiss = 0.07
-					sound(() => noise({ from: 5200, to: 4300, dur: 0.11, gain: 0.035, q: 0.6 }))
-				}
-			} else last = null
-			if (undoing !== null) {
-				const before = undoing
-				undoing += dt
-				if (undoing > 0.5 && Math.floor(undoing / 0.16) > Math.floor(before / 0.16)) undo()
-			}
-
-			shelved.forEach((group, i) => (group.visible = i !== holding))
-			waiting.visible = holding !== null && player.held !== null
-			if (waiting.visible) {
-				const slot = slots[holding]
-				waiting.position.set(slot.x, slot.y + T.ballRadius, slot.z)
-			}
-
-			if (away > 40) return
+			offered = !busy && aimed(sight) !== null
+			for (const group of shelved) group.visible = !carried
+			if (Math.hypot(player.x - MURAL.x, player.z - MURAL.z) > 40) return
 			const [u, v] = place(player.x, player.y, player.z)
 			you.position.x = MURAL.x + (u - 0.5) * MURAL.wide
 			you.position.y = MURAL.y + (1 - v) * MURAL.tall + 0.03
@@ -566,32 +351,7 @@ export function altamesaMural(scene, signal, islands) {
 			ring.scale.setScalar(0.05 + 0.17 * beat)
 			youInks[3].opacity = 0.85 * (1 - beat)
 			const dim = 1 - 0.45 * night.value
-			youInks[0].color.set(PALETTE.ink).multiplyScalar(dim)
-			youInks[1].color.set(PALETTE.yours).multiplyScalar(dim)
-			youInks[2].color.set(PALETTE.gabanBand).multiplyScalar(dim)
-			youInks[3].color.set(PALETTE.yours).multiplyScalar(dim)
-		},
-		// After the glove is drawn: the can stands in it where the ball would lie.
-		dress(hand) {
-			if (!hands) {
-				hands = PAINTS.map((_, i) => {
-					const group = can(i)
-					hand.ball.parent.add(group)
-					return group
-				})
-			}
-			for (const [i, group] of hands.entries()) {
-				group.visible = i === holding
-				if (!group.visible) continue
-				const { ball } = hand
-				if (!ball.geometry.boundingSphere) ball.geometry.computeBoundingSphere()
-				const r = ball.geometry.boundingSphere.radius * ball.scale.x
-				group.scale.set(r * 0.62, r * 0.62, r * 0.62)
-				group.position.copy(ball.position)
-				group.position.y -= r * 0.75
-				group.rotation.set(spraying ? -0.5 : -0.18, 0.5, 0.1)
-				ball.visible = false
-			}
+			youInks.forEach((ink, i) => ink.color.set(PALETTE[roles[i]]).multiplyScalar(dim))
 		},
 	}
 }

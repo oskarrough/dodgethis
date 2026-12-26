@@ -1,0 +1,495 @@
+import * as THREE from 'three'
+import { noise, onBus } from '../../core/audio.js'
+import { PALETTE } from '../../core/style.js'
+import { FORWARD_LAYER, makeStyleMaterial, sceneDepth } from '../../core/stylepass.js'
+
+// Three cans of paint, taken from the shelf under Altamesa's mural and carried wherever you walk.
+// Turn the wheel (or press Q, or the can button under a thumb) and the ball in your hand gives way to
+// the red can, then the green, then the violet, then the ball again. With a can out, hold the button
+// and it paints the stone you look at: wall, bridge, paving or step, within a few paces. A right-click
+// takes back the last line. Hold the right button instead and the little sprayer on the can throws a
+// jet of water, which washes your paint off wherever it lands and nothing else.
+// The paint is printed on the stone that is already drawn, so it lies on the wall and nowhere else:
+// never in the air past a corner, never through a wall, and never on a creature, a door or the ball.
+// It tints the stone and cannot cover it, so whatever was drawn there first still shows. Nothing is
+// kept in the save, and at most a few thousand dabs are remembered; the oldest go first.
+
+// Each can's cap by palette role, and what its paint does to the red, green and blue of the stone.
+export const PAINTS = [
+	{ role: 'gabanBand', tint: [1.05, 0.3, 0.26] },
+	{ role: 'seaTeal', tint: [0.42, 1.05, 0.95] },
+	{ role: 'enamelDusk', tint: [0.62, 0.45, 1.05] },
+]
+const SPRAY = { far: 6, near: 0.05, spread: 0.02, most: 4000, shed: 250 }
+const WASH = { far: 7, wide: 0.24, tap: 0.22 } // a shorter press than `tap` seconds is an undo
+const SKIN = 0.06 // metres either side of the painted face that still take the paint
+
+// One can, a metre in radius, to be scaled to the shelf or to the hand. The blue stud is its sprayer.
+export function canKit(own) {
+	const tin = own(makeStyleMaterial('cream'))
+	const nozzle = own(makeStyleMaterial('ink', { flat: true }))
+	const water = own(makeStyleMaterial('teamA'))
+	const caps = PAINTS.map(({ role }) => own(makeStyleMaterial(role)))
+	const shapes = [
+		[own(new THREE.CylinderGeometry(1, 1, 3, 14).translate(0, 1.5, 0)), () => tin],
+		[own(new THREE.CylinderGeometry(1.03, 1.03, 0.9, 14).translate(0, 1.55, 0)), (i) => caps[i]],
+		[own(new THREE.CylinderGeometry(0.62, 0.98, 0.55, 14).translate(0, 3.27, 0)), (i) => caps[i]],
+		[own(new THREE.CylinderGeometry(0.3, 0.3, 0.3, 8).translate(0, 3.69, 0)), () => nozzle],
+		[own(new THREE.SphereGeometry(0.34, 10, 8).translate(0.86, 2.6, 0)), () => water],
+	]
+	return (colour) => {
+		const group = new THREE.Group()
+		for (const [shape, material] of shapes) group.add(new THREE.Mesh(shape, material(colour)))
+		return group
+	}
+}
+
+const vertexShader = /* glsl */ `
+	attribute vec3 centre;
+	attribute vec4 facing;
+	attribute float ink;
+	varying vec3 vCentre;
+	varying vec4 vFacing;
+	varying float vInk;
+	void main() {
+		vCentre = centre;
+		vFacing = facing;
+		vInk = ink;
+		gl_Position = projectionMatrix * viewMatrix * vec4(centre + position * facing.w, 1.);
+	}`
+// Read the depth already drawn and tint only what lies on the painted face, as a ball's chalk mark does.
+const fragmentShader = /* glsl */ `
+	uniform highp sampler2D tSceneDepth;
+	uniform mat4 uFromClip;
+	uniform vec3 tints[${PAINTS.length}];
+	varying vec3 vCentre;
+	varying vec4 vFacing;
+	varying float vInk;
+	void main() {
+		vec2 uv = gl_FragCoord.xy / vec2(textureSize(tSceneDepth, 0));
+		float depth = texelFetch(tSceneDepth, ivec2(gl_FragCoord.xy), 0).x;
+		vec4 world = uFromClip * vec4(vec3(uv, depth) * 2. - 1., 1.);
+		vec3 p = world.xyz / world.w - vCentre;
+		float proud = dot(p, vFacing.xyz);
+		float d = length(p - proud * vFacing.xyz) / vFacing.w;
+		if (abs(proud) > ${SKIN.toFixed(2)} || d > 1.) discard;
+		// A fine mist at the rim, as a can leaves.
+		float mist = fract(sin(dot(floor((p + vCentre) * 140.), vec3(12.99, 78.23, 37.72))) * 43758.5);
+		float a = .34 * (1. - smoothstep(.3, 1., d + .22 * mist * d));
+		vec3 tint = tints[int(vInk + .5)];
+		gl_FragColor = vec4(a * tint, a);
+	}`
+
+export function worldGraffiti(scene, signal, { architecture, extras = [], devices = () => [] }) {
+	const root = new THREE.Group()
+	root.name = 'graffiti'
+	const owned = []
+	const own = (thing) => (owned.push(thing), thing)
+
+	// Every dab is one small box round a point on the stone.
+	const centre = new Float32Array(SPRAY.most * 3)
+	const facing = new Float32Array(SPRAY.most * 4)
+	const ink = new Float32Array(SPRAY.most)
+	const line = new Int32Array(SPRAY.most) // which stroke each dab belongs to
+	let count = 0
+	let lines = 0
+	const box = new THREE.BoxGeometry(2, 2, 2)
+	const geometry = own(new THREE.InstancedBufferGeometry())
+	geometry.index = box.index
+	geometry.setAttribute('position', box.attributes.position)
+	const instanced = {
+		centre: new THREE.InstancedBufferAttribute(centre, 3),
+		facing: new THREE.InstancedBufferAttribute(facing, 4),
+		ink: new THREE.InstancedBufferAttribute(ink, 1),
+	}
+	for (const [name, attribute] of Object.entries(instanced)) {
+		attribute.setUsage(THREE.DynamicDrawUsage)
+		geometry.setAttribute(name, attribute)
+	}
+	geometry.instanceCount = 0
+	const paint = new THREE.Mesh(
+		geometry,
+		own(
+			new THREE.ShaderMaterial({
+				uniforms: {
+					...sceneDepth,
+					tints: { value: PAINTS.map(({ tint }) => new THREE.Vector3(...tint)) },
+				},
+				vertexShader,
+				fragmentShader,
+				// The far faces, without a depth test, so an eye inside a dab still sees it.
+				side: THREE.BackSide,
+				transparent: true,
+				depthTest: false,
+				depthWrite: false,
+				// The stone times the tint where the paint lies, and the stone alone elsewhere.
+				blending: THREE.CustomBlending,
+				blendSrc: THREE.DstColorFactor,
+				blendDst: THREE.OneMinusSrcAlphaFactor,
+				blendSrcAlpha: THREE.ZeroFactor,
+				blendDstAlpha: THREE.OneFactor,
+			}),
+		),
+	)
+	paint.layers.set(FORWARD_LAYER)
+	paint.frustumCulled = false
+	paint.renderOrder = 1
+	root.add(paint)
+	function show() {
+		geometry.instanceCount = count
+		for (const attribute of Object.values(instanced)) attribute.needsUpdate = true
+	}
+	// Close the ranks over every dab that `gone` names.
+	function strike(gone) {
+		let kept = 0
+		for (let i = 0; i < count; i++) {
+			if (gone(i)) continue
+			if (kept !== i) {
+				centre.copyWithin(kept * 3, i * 3, i * 3 + 3)
+				facing.copyWithin(kept * 4, i * 4, i * 4 + 4)
+				ink[kept] = ink[i]
+				line[kept] = line[i]
+			}
+			kept++
+		}
+		const struck = count - kept
+		count = kept
+		if (struck) show()
+		return struck
+	}
+	function dab(x, y, z, n, r, colour) {
+		if (count === SPRAY.most) strike((i) => i < SPRAY.shed)
+		centre.set([x, y, z], count * 3)
+		facing.set([n.x, n.y, n.z, r], count * 4)
+		ink[count] = colour
+		line[count] = lines
+		count++
+	}
+
+	// The jet: a thin stream from the can to where it lands, and a ring of splash there.
+	const wet = own(
+		new THREE.MeshBasicMaterial({
+			color: 0xd4eefc,
+			transparent: true,
+			opacity: 0.62,
+			depthWrite: false,
+		}),
+	)
+	const stream = new THREE.Mesh(
+		own(new THREE.CylinderGeometry(0.026, 0.008, 1, 7, 6).translate(0, 0.5, 0)),
+		wet,
+	)
+	const splash = new THREE.Mesh(own(new THREE.RingGeometry(0.6, 1, 20)), wet)
+	const drops = Array.from({ length: 5 }, () => {
+		const drop = new THREE.Mesh(stream.geometry, wet)
+		drop.scale.set(0.5, 0.07, 0.5)
+		return drop
+	})
+	for (const mesh of [stream, splash, ...drops]) {
+		mesh.layers.set(FORWARD_LAYER)
+		mesh.renderOrder = 8
+		mesh.visible = false
+		root.add(mesh)
+	}
+	const rest = stream.geometry.attributes.position.clone()
+	scene.add(root)
+
+	// The nearest stone along the eye's line: where, which way it faces, and whether it may be painted.
+	function cast({ x, y, z, yaw, pitch }, far) {
+		const dx = -Math.sin(yaw) * Math.cos(pitch)
+		const dy = Math.sin(pitch)
+		const dz = -Math.cos(yaw) * Math.cos(pitch)
+		const ex = x + dx * far,
+			ez = z + dz * far
+		let best = null
+		const look = (o, fixture) => {
+			if (o.ballsPass) return
+			let t0 = 0,
+				t1 = best ? best.t : far
+			let axis = -1
+			const slabs = [
+				[x, dx, o.x - o.halfX, o.x + o.halfX],
+				[y, dy, o.bottom ?? -Infinity, o.height],
+				[z, dz, o.z - o.halfZ, o.z + o.halfZ],
+			]
+			for (let k = 0; k < 3; k++) {
+				const [from, by, lo, hi] = slabs[k]
+				if (Math.abs(by) < 1e-9) {
+					if (from <= lo || from >= hi) return
+					continue
+				}
+				let u = (lo - from) / by,
+					v = (hi - from) / by
+				if (u > v) [u, v] = [v, u]
+				if (u > t0) {
+					t0 = u
+					axis = k
+				}
+				if (v < t1) t1 = v
+				if (t0 > t1) return
+			}
+			// Standing inside a stone, there is no face of it to paint.
+			if (axis < 0) return
+			const n = new THREE.Vector3()
+			n.setComponent(axis, -Math.sign([dx, dy, dz][axis]))
+			best = { t: t0, n, stone: !fixture && !o.r && !o.turns }
+		}
+		const pool = architecture.near
+			? architecture.near(Math.min(x, ex), Math.max(x, ex), Math.min(z, ez), Math.max(z, ez))
+			: architecture.stonework
+		for (let i = 0; i < pool.length; i++) look(pool[i], false)
+		for (const o of architecture.base ?? []) look(o, false)
+		for (const o of extras) look(o, false)
+		for (const o of devices() ?? []) look(o, true)
+		const t = best ? best.t : far
+		return {
+			x: x + dx * t,
+			y: y + dy * t,
+			z: z + dz * t,
+			t,
+			n: best?.n ?? null,
+			stone: !!best?.stone,
+		}
+	}
+
+	let carried = false // the cans are on your belt
+	let hand = null // which can is out
+	let spraying = null // { latched } while paint is coming out
+	let last = null // where the paint last landed
+	let water = null // seconds the right button has been down
+	let hiss = 0
+	let t = 0
+	let hands = null
+	let swapped = -Infinity
+
+	const sound = (play) => onBus('world', play)
+	const rattle = () =>
+		sound(() => {
+			for (const [i, from] of [2600, 3100, 2400].entries())
+				setTimeout(() => noise({ from, to: from * 0.8, dur: 0.04, gain: 0.08, q: 6 }), i * 70)
+		})
+	const clink = () => sound(() => noise({ from: 1900, to: 900, dur: 0.07, gain: 0.1, q: 5 }))
+
+	function stop() {
+		spraying = last = null
+	}
+	function hold(next) {
+		if (next === hand) return
+		stop()
+		water = null
+		hand = next
+		if (next === null) clink()
+		else rattle()
+	}
+
+	function spray(sight) {
+		const hit = cast(sight, SPRAY.far)
+		if (!hit.n || !hit.stone) return void (last = null)
+		const r = SPRAY.near + SPRAY.spread * hit.t
+		const joined =
+			last &&
+			last.n.equals(hit.n) &&
+			Math.hypot(hit.x - last.x, hit.y - last.y, hit.z - last.z) < 1.5
+		const from = joined ? last : hit
+		const far = Math.hypot(hit.x - from.x, hit.y - from.y, hit.z - from.z)
+		const steps = Math.min(40, Math.max(1, Math.ceil(far / (r * 0.4))))
+		for (let k = 1; k <= steps; k++) {
+			const s = k / steps
+			dab(
+				from.x + (hit.x - from.x) * s,
+				from.y + (hit.y - from.y) * s,
+				from.z + (hit.z - from.z) * s,
+				hit.n,
+				r,
+				hand,
+			)
+		}
+		last = hit
+		show()
+	}
+
+	function undo() {
+		stop()
+		if (!count) return
+		const newest = line[count - 1]
+		strike((i) => line[i] === newest)
+		sound(() => noise({ from: 700, to: 1500, dur: 0.09, gain: 0.05, q: 1.5 }))
+	}
+
+	const up = new THREE.Vector3(0, 1, 0)
+	const toward = new THREE.Vector3()
+	function wash(sight, dt) {
+		const hit = cast(sight, WASH.far)
+		// From just below and to the left of the eye, where the glove holds the can.
+		const fx = sight.x - 0.13 * Math.cos(sight.yaw) - 0.3 * Math.sin(sight.yaw)
+		const fy = sight.y - 0.17
+		const fz = sight.z + 0.13 * Math.sin(sight.yaw) - 0.3 * Math.cos(sight.yaw)
+		toward.set(hit.x - fx, hit.y - fy, hit.z - fz)
+		const reach = toward.length()
+		stream.visible = true
+		stream.position.set(fx, fy, fz)
+		stream.quaternion.setFromUnitVectors(up, toward.normalize())
+		stream.scale.set(1, reach, 1)
+		// The stream wavers as water does.
+		const p = stream.geometry.attributes.position
+		for (let i = 0; i < p.count; i++) {
+			const along = rest.getY(i)
+			const sway = 0.02 * along * Math.sin(t * 31 - along * 9)
+			p.setX(i, rest.getX(i) + sway)
+			p.setZ(i, rest.getZ(i) + 0.6 * sway)
+		}
+		p.needsUpdate = true
+		for (const [i, drop] of drops.entries()) {
+			const along = (t * 2.3 + i / drops.length) % 1
+			drop.visible = true
+			drop.position.set(fx, fy, fz).addScaledVector(toward, along * reach)
+			drop.quaternion.copy(stream.quaternion)
+		}
+		splash.visible = !!hit.n
+		if (hit.n) {
+			const beat = (t * 5) % 1
+			splash.position.set(hit.x, hit.y, hit.z).addScaledVector(hit.n, 0.02)
+			splash.quaternion.setFromUnitVectors(toward.set(0, 0, 1), hit.n)
+			splash.scale.setScalar(0.05 + 0.16 * beat)
+			strike(
+				(i) =>
+					Math.hypot(centre[i * 3] - hit.x, centre[i * 3 + 1] - hit.y, centre[i * 3 + 2] - hit.z) <
+					WASH.wide,
+			)
+		}
+		if ((hiss -= dt) <= 0) {
+			hiss = 0.09
+			sound(() => noise({ from: 1500, to: 900, dur: 0.14, gain: 0.04, q: 0.5 }))
+		}
+	}
+
+	signal.addEventListener(
+		'abort',
+		() => {
+			root.removeFromParent()
+			for (const group of hands ?? []) group.removeFromParent()
+			for (const o of owned) o.dispose()
+			box.dispose()
+		},
+		{ once: true },
+	)
+
+	return {
+		// Whether the cans have left the shelf.
+		get carried() {
+			return carried
+		},
+		// The can that is out, or null with the ball in hand.
+		get hand() {
+			return hand
+		},
+		get dabs() {
+			return count
+		},
+		// For the thumb's button: what the next turn of the wheel would bring out.
+		get next() {
+			if (!carried) return null
+			const then = hand === null ? 0 : hand + 1
+			return then < PAINTS.length ? PALETTE[PAINTS[then].role] : PALETTE.ammo
+		},
+		take(colour) {
+			carried = true
+			hold(colour)
+		},
+		putBack() {
+			carried = false
+			hold(null)
+		},
+		// The wheel, Q, or the thumb's can button: ball, red, green, violet and the ball again.
+		swap(by = 1) {
+			if (!carried || performance.now() - swapped < 140) return carried
+			swapped = performance.now()
+			const places = PAINTS.length + 1
+			const at = hand === null ? 0 : hand + 1
+			const to = (((at + Math.sign(by)) % places) + places) % places
+			hold(to ? to - 1 : null)
+			return true
+		},
+		// A click or a tap. True when a can answered it and no ball is to be thrown. A finger, having no
+		// button to hold down, starts the paint with one tap and stops it with the next.
+		press(button) {
+			if (hand === null) return false
+			if (spraying?.latched && !button) stop()
+			else {
+				stop()
+				spraying = { latched: !button }
+				lines++
+			}
+			return true
+		},
+		release() {
+			if (spraying && !spraying.latched) stop()
+		},
+		// The right button, or the thumb's beckon. True when a can answered it.
+		rinse() {
+			if (hand === null) return false
+			stop()
+			water = 0
+			return true
+		},
+		// Let go soon and it was only an undo.
+		rinsed() {
+			if (water !== null && water < WASH.tap) undo()
+			water = null
+		},
+		// A press that was called off: neither paint nor water, and no undo.
+		still() {
+			stop()
+			water = null
+		},
+		// A live fight is fought on clean stone. The paint is there again afterwards.
+		hide(on) {
+			root.visible = !on
+		},
+		update(dt, sight, busy) {
+			stream.visible = splash.visible = false
+			for (const drop of drops) drop.visible = false
+			if (!dt) {
+				stop()
+				water = null
+				return
+			}
+			t += dt
+			if (busy && hand !== null) hold(null)
+			if (hand === null) return
+			if (water !== null) {
+				water += dt
+				if (water >= WASH.tap) wash(sight, dt)
+			} else if (spraying) {
+				spray(sight)
+				if ((hiss -= dt) <= 0) {
+					hiss = 0.07
+					sound(() => noise({ from: 5200, to: 4300, dur: 0.11, gain: 0.035, q: 0.6 }))
+				}
+			}
+		},
+		// After the glove is drawn: the can stands in it where the ball would lie.
+		dress(glove) {
+			if (!hands) {
+				const can = canKit(own)
+				hands = PAINTS.map((_, i) => {
+					const group = can(i)
+					glove.ball.parent.add(group)
+					return group
+				})
+			}
+			for (const [i, group] of hands.entries()) {
+				group.visible = i === hand
+				if (!group.visible) continue
+				const { ball } = glove
+				if (!ball.geometry.boundingSphere) ball.geometry.computeBoundingSphere()
+				const r = ball.geometry.boundingSphere.radius * ball.scale.x
+				group.scale.setScalar(r * 0.62)
+				group.position.copy(ball.position)
+				group.position.y -= r * 0.75
+				group.rotation.set(spraying || water !== null ? -0.5 : -0.18, 0.5, 0.1)
+				ball.visible = false
+			}
+		},
+	}
+}

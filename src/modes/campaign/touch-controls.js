@@ -15,6 +15,8 @@ const buttons = {
 	dash: ['Dash', icon('M8 8 16 16 8 24M17 8 25 16 17 24')],
 	beckon: ['Call ball / beckon', icon('M10 27V18Q10 14 14 14H21Q25 14 25 10 25 6 21 6 17 6 17 10')],
 	retry: ['Retry', icon('M24 11A10 10 0 1 0 26 18M25 5V12H18')],
+	// Shown only while you carry paint (graffiti.js): the next thing to come into your hand.
+	paint: ['Ball / paint', icon('M11 27V13Q11 10 14 10H18Q21 10 21 13V27ZM14 10V6H18V10')],
 }
 
 // A tap on the scene is over within this many milliseconds and wanders less than this many pixels,
@@ -102,6 +104,7 @@ export function createTouchControls(canvas, run) {
 		nodes[role].dataset.held = ''
 		if (role === 'act') owner.act()
 		else if (role === 'beckon') owner.beckon()
+		else if (role === 'paint') owner.swap?.()
 		else if (role !== 'retry') run.intents.press('local', role)
 	}
 
@@ -289,6 +292,7 @@ export function createTouchControls(canvas, run) {
 		own(scope, next) {
 			owner = next
 			nodes.retry.hidden = !next.retry
+			nodes.paint.hidden = true
 			scope.addEventListener('abort', () => owner === next && (owner = null), { once: true })
 		},
 		// A finger must never ask for the mouse.
@@ -304,12 +308,21 @@ export function createTouchControls(canvas, run) {
 		// Phones follow a tap with mouse events of their own. We have already answered those.
 		answered: () => using && (played || live()),
 		// Once a frame: a pause, a blow or the end of a round takes the controls away.
-		frame(aim, calling = false) {
+		// `paint`: the colour of what the can button would bring out next, or null to hide it.
+		frame(aim, calling = false, paint = null) {
 			const on = live()
 			if (!on && pointers.size) cancel()
 			if (layer.hidden !== (!shown || !on)) layer.hidden = !shown || !on
 			if (nodes.act.dataset.aim !== aim) nodes.act.dataset.aim = aim
 			nodes.beckon.toggleAttribute('data-calling', calling)
+			if (nodes.paint.hidden !== (paint === null)) nodes.paint.hidden = paint === null
+			if (paint !== null) {
+				const colour = `#${paint.toString(16).padStart(6, '0')}`
+				if (nodes.paint.dataset.next !== colour) {
+					nodes.paint.dataset.next = colour
+					nodes.paint.style.setProperty('--next', colour)
+				}
+			}
 		},
 	}
 }

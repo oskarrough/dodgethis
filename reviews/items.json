@@ -28,13 +28,13 @@
 	{
 		"at": "2026-12-26T21:01:00.308Z",
 		"title": "Living mural",
-		"ask": "Can you still read the map after painting over it?",
+		"ask": "Can you take a can across the bridge, paint a trail and wash it off again? Can you still read the map after painting over it?",
 		"status": "To review",
 		"media": [],
 		"links": [
 			{
 				"label": "Play",
-				"href": "/?mode=jars&world&guest&at=76.9,1.8,64.6,0,0.33"
+				"href": "/?mode=jars&world&guest&at=76.9,1.8,63.3,0,0.2"
 			}
 		],
 		"page": "#2026-12-26-living-mural"
