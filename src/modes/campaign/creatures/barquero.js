@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
+import { straw, cord, grain, wool, salt } from './barquero-cloth.js'
 import { barqueroHat } from './barquero-hat.js'
 import { barqueroPlea } from './barquero-plea.js'
 import { clamp, wrap } from './motion.js'
@@ -14,17 +15,24 @@ export function createBarquero() {
 	const root = new THREE.Group()
 	root.name = 'barquero'
 	const materials = {}
-	function part(geometry, role, parent = root) {
-		const material = (materials[role] ??= makeStyleMaterial(role, {
+	function part(geometry, role, parent = root, print) {
+		const key = print ? `${role}:${print.name}` : role
+		const material = (materials[key] ??= makeStyleMaterial(role, {
+			print,
 			flat: role === 'cream' || role === 'hole',
 		}))
 		const mesh = new THREE.Mesh(geometry, material)
 		parent.add(mesh)
 		return mesh
 	}
-	function turned(profile, role, parent, shape) {
+	function turned(profile, role, parent, print, shape) {
 		const points = profile.map(([r, y]) => new THREE.Vector2(r, y))
 		const lathe = new THREE.LatheGeometry(points, 8)
+		if (print === straw) {
+			const courses = [0, 13, 14, 21, 24, 25, 30]
+			const uv = lathe.attributes.uv
+			for (let i = 0; i < uv.count; i++) uv.setY(i, courses[i % points.length])
+		}
 		if (shape) {
 			const positions = lathe.attributes.position
 			const point = new THREE.Vector3()
@@ -36,7 +44,7 @@ export function createBarquero() {
 		}
 		const geometry = lathe.toNonIndexed()
 		geometry.computeVertexNormals()
-		return part(geometry, role, parent)
+		return part(geometry, role, parent, print)
 	}
 	// The skirt hangs in heavy folds, with a shorter fall over his leading foot.
 	const fall = [0, 0.008, 0.015, 0.004, 0.032, 0.01, 0.005, 0.012]
@@ -54,6 +62,7 @@ export function createBarquero() {
 		],
 		'enamelViolet',
 		root,
+		wool,
 		skirt,
 	)
 	coat.scale.z = 0.7
@@ -66,6 +75,7 @@ export function createBarquero() {
 		],
 		'enamelDusk',
 		coat,
+		salt,
 		skirt,
 	)
 	// The folded collar comes to a point a little to one side of his chin.
@@ -79,6 +89,7 @@ export function createBarquero() {
 		],
 		'enamelDusk',
 		coat,
+		wool,
 		(p, panel) => {
 			if (p.z < 0) p.z *= 1.28
 			if (panel === 4) {
@@ -106,6 +117,7 @@ export function createBarquero() {
 		],
 		'sand',
 		face,
+		straw,
 	)
 	hat.position.y = 0.1
 	hat.rotation.order = 'XZY'
@@ -119,6 +131,7 @@ export function createBarquero() {
 		],
 		'driftwood',
 		hat,
+		cord,
 	)
 	// Across one flat of the octagon, from the underside back through the straw.
 	function stitch(x, depth, lean) {
@@ -160,6 +173,7 @@ export function createBarquero() {
 		],
 		'driftwood',
 		root,
+		grain,
 		timber,
 	)
 	turned(
@@ -170,6 +184,7 @@ export function createBarquero() {
 		],
 		'sand',
 		pole,
+		grain,
 		timber,
 	)
 	turned(
@@ -181,6 +196,7 @@ export function createBarquero() {
 		],
 		'driftwood',
 		pole,
+		grain,
 		timber,
 	)
 	const up = new THREE.Vector3(0, 1, 0)
