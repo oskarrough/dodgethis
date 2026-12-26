@@ -28,6 +28,7 @@
 /play/mirrors /?mode=jars&world&guest&at=-5.8,0,56.6,-1.07,0.185 302
 /play/sopor /?mode=jars&world&guest&at=-4.85,0,55.35,1.57,-.44 302
 /play/altamesa /?mode=jars&world&guest&at=73.6,4.5,69.65,-0.98,-0.2 302
+/play/skimmer /?mode=jars&world&guest&at=72.9,1.8,55.4,-0.85,0.1 302
 /play/heltborg /?mode=jars&world&guest&at=1.8,0,20.55,0.19,0.354 302
 
 /pages/sound/* /studio/sound/:splat 301
