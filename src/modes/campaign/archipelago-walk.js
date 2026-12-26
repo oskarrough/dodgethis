@@ -571,7 +571,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		architecture,
 		extras: [mural.plaster],
 		devices: () => sim.deviceSolids,
+		// The creatures that are stone to the ball are not stone to the can, and neither is the snake.
+		spared: (point, stone) => espiraCoil.has(stone) || onCreature(point),
 	})
+	const espiraCoil = new Set(espiraStones)
 	const sleeper = sleeperSolid()
 	architecture.stonework.push(sleeper)
 	const sundial = sundialStone()
@@ -1920,7 +1923,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 	function stepCallHint(dt) {
 		const p = sim.player
-		const away = p.held === null && !challenging && !swoop.active && !riding()
+		// With a can out the right button is the sprayer's, so nobody is told it calls the ball.
+		const away =
+			p.held === null && graffiti.hand === null && !challenging && !swoop.active && !riding()
 		astray = away ? astray + dt : 0
 		const ball = yourBall(sim.balls)
 		const flying = ball && !ball.bounced && Math.hypot(ball.vx, ball.vz) > 0.5
@@ -2380,8 +2385,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			}
 		} else if (eager && (nearby === eager.start || eager.age > 2 * EAGER)) eager = null
 		const passage = active && !flying && !swoop.active && ferry.invite(sim.player)
-		// An empty hand's right-click calls the ball, so only Enter is offered then.
-		const keys = sim.player.held === null ? 'enter' : 'all'
+		// An empty hand's right-click calls the ball and a can's throws water, so only Enter is offered then.
+		const keys = sim.player.held === null || graffiti.hand !== null ? 'enter' : 'all'
 		if (mountable()) hud.invite('Climb on', keys)
 		else if (passage) hud.invite(passage, keys)
 		else if (challenging?.nod != null) hud.invite('Challenge accepted')

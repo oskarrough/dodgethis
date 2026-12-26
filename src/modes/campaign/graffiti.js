@@ -20,7 +20,9 @@ export const PAINTS = [
 	{ role: 'seaTeal', tint: [0.42, 1.05, 0.95] },
 	{ role: 'enamelDusk', tint: [0.62, 0.45, 1.05] },
 ]
-const SPRAY = { far: 6, near: 0.05, spread: 0.02, most: 4000, shed: 250 }
+// Dabs of one colour lie no nearer than `apart` of their radius, and no more than `coats` of the others
+// lie on one spot.
+const SPRAY = { far: 6, near: 0.05, spread: 0.02, most: 4000, shed: 250, apart: 0.45, coats: 2 }
 const WASH = { far: 7, wide: 0.24, tap: 0.22 } // a shorter press than `tap` seconds is an undo
 const SKIN = 0.06 // metres either side of the painted face that still take the paint
 
@@ -75,12 +77,17 @@ const fragmentShader = /* glsl */ `
 		if (abs(proud) > ${SKIN.toFixed(2)} || d > 1.) discard;
 		// A fine mist at the rim, as a can leaves.
 		float mist = fract(sin(dot(floor((p + vCentre) * 140.), vec3(12.99, 78.23, 37.72))) * 43758.5);
-		float a = .34 * (1. - smoothstep(.3, 1., d + .22 * mist * d));
+		float a = .4 * (1. - smoothstep(.3, 1., d + .22 * mist * d));
 		vec3 tint = tints[int(vInk + .5)];
 		gl_FragColor = vec4(a * tint, a);
 	}`
 
-export function worldGraffiti(scene, signal, { architecture, extras = [], devices = () => [] }) {
+// `spared(point, stone)` names what must stay clean though it is solid: a creature and whatever it sits on.
+export function worldGraffiti(
+	scene,
+	signal,
+	{ architecture, extras = [], devices = () => [], spared = () => false },
+) {
 	const root = new THREE.Group()
 	root.name = 'graffiti'
 	const owned = []
@@ -157,7 +164,18 @@ export function worldGraffiti(scene, signal, { architecture, extras = [], device
 		if (struck) show()
 		return struck
 	}
+	// Paint laid on paint adds nothing after the first few coats: a can held still neither uses up the
+	// dabs nor darkens the stone past its own colour, and the drawing beneath stays legible.
+	function soaked(x, y, z, r, colour) {
+		let coats = 0
+		for (let i = count - 1; i >= 0; i--) {
+			const far = Math.hypot(centre[i * 3] - x, centre[i * 3 + 1] - y, centre[i * 3 + 2] - z)
+			if (far < r * SPRAY.apart && (ink[i] === colour || ++coats >= SPRAY.coats)) return true
+		}
+		return false
+	}
 	function dab(x, y, z, n, r, colour) {
+		if (soaked(x, y, z, r, colour)) return
 		if (count === SPRAY.most) strike((i) => i < SPRAY.shed)
 		centre.set([x, y, z], count * 3)
 		facing.set([n.x, n.y, n.z, r], count * 4)
@@ -232,7 +250,7 @@ export function worldGraffiti(scene, signal, { architecture, extras = [], device
 			if (axis < 0) return
 			const n = new THREE.Vector3()
 			n.setComponent(axis, -Math.sign([dx, dy, dz][axis]))
-			best = { t: t0, n, stone: !fixture && !o.r && !o.turns }
+			best = { t: t0, n, o, stone: !fixture && !o.r && !o.turns }
 		}
 		const pool = architecture.near
 			? architecture.near(Math.min(x, ex), Math.max(x, ex), Math.min(z, ez), Math.max(z, ez))
@@ -242,14 +260,9 @@ export function worldGraffiti(scene, signal, { architecture, extras = [], device
 		for (const o of extras) look(o, false)
 		for (const o of devices() ?? []) look(o, true)
 		const t = best ? best.t : far
-		return {
-			x: x + dx * t,
-			y: y + dy * t,
-			z: z + dz * t,
-			t,
-			n: best?.n ?? null,
-			stone: !!best?.stone,
-		}
+		const hit = { x: x + dx * t, y: y + dy * t, z: z + dz * t, t, n: best?.n ?? null, stone: false }
+		hit.stone = !!best?.stone && !spared(hit, best.o)
+		return hit
 	}
 
 	let carried = false // the cans are on your belt
@@ -292,7 +305,7 @@ export function worldGraffiti(scene, signal, { architecture, extras = [], device
 			Math.hypot(hit.x - last.x, hit.y - last.y, hit.z - last.z) < 1.5
 		const from = joined ? last : hit
 		const far = Math.hypot(hit.x - from.x, hit.y - from.y, hit.z - from.z)
-		const steps = Math.min(40, Math.max(1, Math.ceil(far / (r * 0.4))))
+		const steps = Math.min(40, Math.max(1, Math.ceil(far / (r * 0.5))))
 		for (let k = 1; k <= steps; k++) {
 			const s = k / steps
 			dab(
