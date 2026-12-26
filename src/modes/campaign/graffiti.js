@@ -11,6 +11,9 @@ import { FORWARD_LAYER, makeStyleMaterial, sceneDepth } from '../../core/stylepa
 // jet of water, which washes your paint off wherever it lands and nothing else.
 // The paint is printed on the stone that is already drawn, so it lies on the wall and nowhere else:
 // never in the air past a corner, never through a wall, and never on a creature, a door or the ball.
+// A can rattles as it comes out, and again if you shake it: a few quick turns of the wrist, to and fro.
+// Each line has a fine overspray about it. On a wall, a long line or a can held too long in one place
+// lets a short run of paint down the stone; a floor holds its paint where it fell.
 // It tints the stone and cannot cover it, so whatever was drawn there first still shows. Nothing is
 // kept in the save, and at most a few thousand dabs are remembered; the oldest go first.
 
@@ -23,6 +26,14 @@ export const PAINTS = [
 // Dabs of one colour lie no nearer than `apart` of their radius, and no more than `coats` of the others
 // lie on one spot.
 const SPRAY = { far: 6, near: 0.05, spread: 0.02, most: 4000, shed: 250, apart: 0.45, coats: 2 }
+// A run starts after `every` metres of line on a wall (the first figure, or the second at most), or
+// after `pool` seconds in one place, falls `long` metres at the most and takes `fall` seconds over it.
+const DRIP = { every: [0.9, 2.2], pool: 0.7, long: [0.07, 0.24], wide: 0.2, fall: 1.9 }
+// Flecks thrown clear as the paint starts: so many, within so many radii of the first dab.
+const FLECKS = { count: 4, within: 2.6 }
+// Turns of the wrist faster than `quick` radians a second that reverse `turns` times within `within`
+// seconds are a shake of the can, and nothing else is.
+const SHAKE = { quick: 2.4, turns: 3, within: 0.6, lasts: 0.45 }
 const WASH = { far: 7, wide: 0.24, tap: 0.22 } // a shorter press than `tap` seconds is an undo
 const SKIN = 0.06 // metres either side of the painted face that still take the paint
 
@@ -50,6 +61,8 @@ const vertexShader = /* glsl */ `
 	attribute vec3 centre;
 	attribute vec4 facing;
 	attribute float ink;
+	attribute vec2 run;
+	varying vec2 vRun;
 	varying vec3 vCentre;
 	varying vec4 vFacing;
 	varying float vInk;
@@ -57,7 +70,10 @@ const vertexShader = /* glsl */ `
 		vCentre = centre;
 		vFacing = facing;
 		vInk = ink;
-		gl_Position = projectionMatrix * viewMatrix * vec4(centre + position * facing.w, 1.);
+		vRun = run;
+		// Room for the overspray round a dab, or for the whole fall of a run.
+		float reach = max(facing.w * 1.75, run.x + facing.w);
+		gl_Position = projectionMatrix * viewMatrix * vec4(centre + position * reach, 1.);
 	}`
 // Read the depth already drawn and tint only what lies on the painted face, as a ball's chalk mark does.
 const fragmentShader = /* glsl */ `
@@ -67,17 +83,34 @@ const fragmentShader = /* glsl */ `
 	varying vec3 vCentre;
 	varying vec4 vFacing;
 	varying float vInk;
+	varying vec2 vRun;
+	uniform float now;
 	void main() {
 		vec2 uv = gl_FragCoord.xy / vec2(textureSize(tSceneDepth, 0));
 		float depth = texelFetch(tSceneDepth, ivec2(gl_FragCoord.xy), 0).x;
 		vec4 world = uFromClip * vec4(vec3(uv, depth) * 2. - 1., 1.);
 		vec3 p = world.xyz / world.w - vCentre;
 		float proud = dot(p, vFacing.xyz);
-		float d = length(p - proud * vFacing.xyz) / vFacing.w;
-		if (abs(proud) > ${SKIN.toFixed(2)} || d > 1.) discard;
-		// A fine mist at the rim, as a can leaves.
-		float mist = fract(sin(dot(floor((p + vCentre) * 140.), vec3(12.99, 78.23, 37.72))) * 43758.5);
-		float a = .4 * (1. - smoothstep(.3, 1., d + .22 * mist * d));
+		if (abs(proud) > ${SKIN.toFixed(2)}) discard;
+		vec3 on = p - proud * vFacing.xyz;
+		float a;
+		if (vRun.x > 0.) {
+			// A run: quick at first, then slower, narrowing as it goes and ending in a bead.
+			float fallen = clamp((now - vRun.y) / ${DRIP.fall.toFixed(2)}, 0., 1.);
+			float reach = vRun.x * (1. - (1. - fallen) * (1. - fallen));
+			float down = clamp(-on.y, 0., reach);
+			float along = reach > 0. ? down / reach : 0.;
+			float wide = vFacing.w * (mix(1., .5, along) + .55 * smoothstep(.82, 1., along));
+			a = .5 * (1. - smoothstep(.55 * wide, wide, length(on + vec3(0., down, 0.))));
+		} else {
+			float d = length(on) / vFacing.w;
+			float mist = fract(sin(dot(floor((p + vCentre) * 140.), vec3(12.99, 78.23, 37.72))) * 43758.5);
+			a = .5 * (1. - smoothstep(.42, 1., d + .22 * mist * d));
+			// The overspray: fine flecks that thin out with distance from the line.
+			float fleck = fract(sin(dot(floor((p + vCentre) * 105.), vec3(41.3, 17.9, 63.1))) * 24634.6);
+			a = max(a, .26 * step(.935 + .05 * smoothstep(.9, 1.7, d), fleck) * (1. - smoothstep(1.2, 1.7, d)));
+		}
+		if (a < .004) discard;
 		vec3 tint = tints[int(vInk + .5)];
 		gl_FragColor = vec4(a * tint, a);
 	}`
@@ -98,6 +131,7 @@ export function worldGraffiti(
 	const facing = new Float32Array(SPRAY.most * 4)
 	const ink = new Float32Array(SPRAY.most)
 	const line = new Int32Array(SPRAY.most) // which stroke each dab belongs to
+	const run = new Float32Array(SPRAY.most * 2) // how far a run falls and when it began; 0 for a dab
 	let count = 0
 	let lines = 0
 	const box = new THREE.BoxGeometry(2, 2, 2)
@@ -108,6 +142,7 @@ export function worldGraffiti(
 		centre: new THREE.InstancedBufferAttribute(centre, 3),
 		facing: new THREE.InstancedBufferAttribute(facing, 4),
 		ink: new THREE.InstancedBufferAttribute(ink, 1),
+		run: new THREE.InstancedBufferAttribute(run, 2),
 	}
 	for (const [name, attribute] of Object.entries(instanced)) {
 		attribute.setUsage(THREE.DynamicDrawUsage)
@@ -121,6 +156,7 @@ export function worldGraffiti(
 				uniforms: {
 					...sceneDepth,
 					tints: { value: PAINTS.map(({ tint }) => new THREE.Vector3(...tint)) },
+					now: { value: 0 },
 				},
 				vertexShader,
 				fragmentShader,
@@ -156,6 +192,7 @@ export function worldGraffiti(
 				facing.copyWithin(kept * 4, i * 4, i * 4 + 4)
 				ink[kept] = ink[i]
 				line[kept] = line[i]
+				run.copyWithin(kept * 2, i * 2, i * 2 + 2)
 			}
 			kept++
 		}
@@ -169,19 +206,27 @@ export function worldGraffiti(
 	function soaked(x, y, z, r, colour) {
 		let coats = 0
 		for (let i = count - 1; i >= 0; i--) {
+			// Flecks and runs are too slight to count as a coat.
+			if (run[i * 2] > 0 || facing[i * 4 + 3] < r * 0.5) continue
 			const far = Math.hypot(centre[i * 3] - x, centre[i * 3 + 1] - y, centre[i * 3 + 2] - z)
 			if (far < r * SPRAY.apart && (ink[i] === colour || ++coats >= SPRAY.coats)) return true
 		}
 		return false
 	}
-	function dab(x, y, z, n, r, colour) {
-		if (soaked(x, y, z, r, colour)) return
+	function lay(x, y, z, n, r, colour, fall = 0) {
 		if (count === SPRAY.most) strike((i) => i < SPRAY.shed)
 		centre.set([x, y, z], count * 3)
 		facing.set([n.x, n.y, n.z, r], count * 4)
 		ink[count] = colour
 		line[count] = lines
+		run.set([fall, t], count * 2)
 		count++
+	}
+	// True when the stone took it.
+	function dab(x, y, z, n, r, colour) {
+		if (soaked(x, y, z, r, colour)) return false
+		lay(x, y, z, n, r, colour)
+		return true
 	}
 
 	// The jet: a thin stream from the can to where it lands, and a ring of splash there.
@@ -274,6 +319,8 @@ export function worldGraffiti(
 	let t = 0
 	let hands = null
 	let swapped = -Infinity
+	let shook = -Infinity // when the can last rattled
+	const wrist = { yaw: 0, pitch: 0, way: 0, turns: [] }
 
 	const sound = (play) => onBus('world', play)
 	const rattle = () =>
@@ -291,11 +338,16 @@ export function worldGraffiti(
 		stop()
 		water = null
 		hand = next
+		wrist.turns.length = 0
 		if (next === null) clink()
-		else rattle()
+		else {
+			shook = t
+			rattle()
+		}
 	}
 
-	function spray(sight) {
+	const between = ([a, b]) => a + Math.random() * (b - a)
+	function spray(sight, dt) {
 		const hit = cast(sight, SPRAY.far)
 		if (!hit.n || !hit.stone) return void (last = null)
 		const r = SPRAY.near + SPRAY.spread * hit.t
@@ -306,9 +358,10 @@ export function worldGraffiti(
 		const from = joined ? last : hit
 		const far = Math.hypot(hit.x - from.x, hit.y - from.y, hit.z - from.z)
 		const steps = Math.min(40, Math.max(1, Math.ceil(far / (r * 0.5))))
+		let took = 0
 		for (let k = 1; k <= steps; k++) {
 			const s = k / steps
-			dab(
+			took += dab(
 				from.x + (hit.x - from.x) * s,
 				from.y + (hit.y - from.y) * s,
 				from.z + (hit.z - from.z) * s,
@@ -316,6 +369,49 @@ export function worldGraffiti(
 				r,
 				hand,
 			)
+		}
+		// Two directions that lie in the face, for whatever is thrown about on it.
+		const across = side.set(hit.n.z, 0, -hit.n.x)
+		if (across.lengthSq() < 0.01) across.set(1, 0, 0)
+		const upward = rise.crossVectors(hit.n, across.normalize())
+		if (spraying.fresh && took) {
+			// The first breath of a can throws a few flecks clear.
+			spraying.fresh = false
+			for (let i = 0; i < FLECKS.count; i++) {
+				const a = Math.random() * Math.PI * 2
+				const out = r * (1.2 + Math.random() * (FLECKS.within - 1.2))
+				lay(
+					hit.x + (across.x * Math.cos(a) + upward.x * Math.sin(a)) * out,
+					hit.y + (across.y * Math.cos(a) + upward.y * Math.sin(a)) * out,
+					hit.z + (across.z * Math.cos(a) + upward.z * Math.sin(a)) * out,
+					hit.n,
+					r * (0.1 + 0.16 * Math.random()),
+					hand,
+				)
+			}
+		}
+		// Paint runs on a wall: after enough line, or once where the can dwells.
+		if (Math.abs(hit.n.y) < 0.5) {
+			const here = spraying.pool
+			if (!here || Math.hypot(hit.x - here.x, hit.y - here.y, hit.z - here.z) > r)
+				spraying.pool = { x: hit.x, y: hit.y, z: hit.z, age: 0, run: false }
+			else here.age += dt
+			spraying.owed -= took ? far : 0
+			const pooled = spraying.pool.age > DRIP.pool && !spraying.pool.run
+			if (spraying.owed <= 0 || pooled) {
+				spraying.owed = between(DRIP.every)
+				spraying.pool.run = true
+				const aside = (Math.random() - 0.5) * r
+				lay(
+					hit.x + across.x * aside,
+					hit.y - r * 0.4,
+					hit.z + across.z * aside,
+					hit.n,
+					r * DRIP.wide * (0.7 + 0.6 * Math.random()),
+					hand,
+					between(DRIP.long) * (pooled ? 1.3 : 1),
+				)
+			}
 		}
 		last = hit
 		show()
@@ -330,6 +426,8 @@ export function worldGraffiti(
 	}
 
 	const up = new THREE.Vector3(0, 1, 0)
+	const side = new THREE.Vector3()
+	const rise = new THREE.Vector3()
 	const toward = new THREE.Vector3()
 	function wash(sight, dt) {
 		const hit = cast(sight, WASH.far)
@@ -364,11 +462,17 @@ export function worldGraffiti(
 			splash.position.set(hit.x, hit.y, hit.z).addScaledVector(hit.n, 0.02)
 			splash.quaternion.setFromUnitVectors(toward.set(0, 0, 1), hit.n)
 			splash.scale.setScalar(0.05 + 0.16 * beat)
-			strike(
-				(i) =>
-					Math.hypot(centre[i * 3] - hit.x, centre[i * 3 + 1] - hit.y, centre[i * 3 + 2] - hit.z) <
-					WASH.wide,
-			)
+			// A run is washed anywhere along its fall.
+			strike((i) => {
+				const fallen = Math.min(Math.max(centre[i * 3 + 1] - hit.y, 0), run[i * 2])
+				return (
+					Math.hypot(
+						centre[i * 3] - hit.x,
+						centre[i * 3 + 1] - fallen - hit.y,
+						centre[i * 3 + 2] - hit.z,
+					) < WASH.wide
+				)
+			})
 		}
 		if ((hiss -= dt) <= 0) {
 			hiss = 0.09
@@ -430,7 +534,7 @@ export function worldGraffiti(
 			if (spraying?.latched && !button) stop()
 			else {
 				stop()
-				spraying = { latched: !button }
+				spraying = { latched: !button, fresh: true, owed: between(DRIP.every), pool: null }
 				lines++
 			}
 			return true
@@ -469,12 +573,35 @@ export function worldGraffiti(
 			}
 			t += dt
 			if (busy && hand !== null) hold(null)
+			paint.material.uniforms.now.value = t
 			if (hand === null) return
+			// A shake is the eye thrown to and fro, quicker and oftener than anyone aims.
+			const turned = Math.atan2(Math.sin(sight.yaw - wrist.yaw), Math.cos(sight.yaw - wrist.yaw))
+			const tipped = sight.pitch - wrist.pitch
+			wrist.yaw = sight.yaw
+			wrist.pitch = sight.pitch
+			const most = Math.abs(turned) > Math.abs(tipped) ? turned : tipped
+			if (Math.abs(most) / dt > SHAKE.quick) {
+				const way = Math.sign(most) * (most === turned ? 1 : 2)
+				if (way === -wrist.way) wrist.turns.push(t)
+				wrist.way = way
+			}
+			while (wrist.turns.length && wrist.turns[0] < t - SHAKE.within) wrist.turns.shift()
+			if (
+				wrist.turns.length >= SHAKE.turns &&
+				t - shook > SHAKE.lasts &&
+				!spraying &&
+				water === null
+			) {
+				wrist.turns.length = 0
+				shook = t
+				rattle()
+			}
 			if (water !== null) {
 				water += dt
 				if (water >= WASH.tap) wash(sight, dt)
 			} else if (spraying) {
-				spray(sight)
+				spray(sight, dt)
 				if ((hiss -= dt) <= 0) {
 					hiss = 0.07
 					sound(() => noise({ from: 5200, to: 4300, dur: 0.11, gain: 0.035, q: 0.6 }))
@@ -501,6 +628,14 @@ export function worldGraffiti(
 				group.position.copy(ball.position)
 				group.position.y -= r * 0.75
 				group.rotation.set(spraying || water !== null ? -0.5 : -0.18, 0.5, 0.1)
+				// A rattle shows in the hand: up and down, twisting, and still again.
+				const since = (t - shook) / SHAKE.lasts
+				if (since >= 0 && since < 1) {
+					const swing = Math.sin(since * Math.PI * 7) * (1 - since)
+					group.position.y += r * 0.55 * swing
+					group.rotation.z += 0.42 * swing
+					group.rotation.x += 0.2 * swing
+				}
 				ball.visible = false
 			}
 		},
