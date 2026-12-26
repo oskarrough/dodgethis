@@ -486,6 +486,42 @@ function pointing(pose, { t, side, noAt = -9 }) {
 	}
 }
 
+// A flattened lock of fur follows a bend from its buried root to a fine point.
+function lock(root, bend, tip, width, depth) {
+	const path = new THREE.QuadraticBezierCurve3(root, bend, tip)
+	const taper = [0.54, 0.95, 1, 0.78, 0.42, 0.015]
+	const points = [],
+		indices = []
+	const count = 8
+	for (const [i, scale] of taper.entries()) {
+		const t = i / (taper.length - 1)
+		const center = path.getPoint(t)
+		const along = path.getTangent(t)
+		const across = v(0, 0, 1).cross(along).normalize()
+		const out = v().crossVectors(along, across)
+		for (let j = 0; j < count; j++) {
+			const angle = (j * 2 * PI) / count
+			const point = center
+				.clone()
+				.addScaledVector(across, scale * width * cos(angle))
+				.addScaledVector(out, scale * depth * sin(angle))
+			points.push(point.x, point.y, point.z)
+			const a = i * count + j,
+				b = i * count + ((j + 1) % count)
+			if (i) indices.push(a - count, b - count, a, b - count, b, a)
+		}
+	}
+	const geometry = new THREE.BufferGeometry()
+	geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
+	geometry.setAttribute(
+		'uv',
+		new THREE.BufferAttribute(new Float32Array(taper.length * count * 2), 2),
+	)
+	geometry.setIndex(indices)
+	geometry.computeVertexNormals()
+	return geometry
+}
+
 let sharedParts = null
 function gabanParts() {
 	if (sharedParts) return sharedParts
@@ -510,6 +546,35 @@ function gabanParts() {
 			),
 		),
 	]
+	// Two short locks on the crown, and a dark undercoat beneath each cheek ruff.
+	const deepParts = [
+		lock(v(-0.22, 2.31, 0.14), v(0.02, 2.42, 0.33), v(0.27, 2.3, 0.35), 0.069, 0.074),
+	]
+	hideParts.push(
+		lock(v(-0.1, 2.33, 0.18), v(-0.2, 2.39, 0.33), v(-0.37, 2.245, 0.32), 0.048, 0.075),
+	)
+	for (const s of sides) {
+		deepParts.push(
+			lock(v(s * 0.47, 2, 0.24), v(s * 0.61, 1.8, 0.33), v(s * 0.78, 1.68, 0.35), 0.132, 0.125),
+		)
+		hideParts.push(
+			lock(
+				v(s * 0.46, 2.06, 0.19),
+				v(s * 0.64, 1.94, 0.27),
+				v(s * 0.85, 1.86 + s * 0.025, 0.23),
+				0.107,
+				0.11,
+			),
+			lock(v(s * 0.42, 1.99, 0.29), v(s * 0.51, 1.81, 0.44), v(s * 0.6, 1.57, 0.45), 0.109, 0.09),
+			lock(
+				v(s * 0.43, 2.02, 0.29),
+				v(s * 0.54, 1.88, 0.435),
+				v(s * 0.72, 1.81, 0.39),
+				0.079,
+				0.077,
+			),
+		)
+	}
 	const bareParts = [
 		patch((u) => {
 			const round = sqrt(max(0, 1 - u ** 4))
@@ -542,17 +607,7 @@ function gabanParts() {
 		bodyBare: merged(bareParts),
 		innerEars,
 		nose: new THREE.SphereGeometry(0.085, 8, 6).scale(1.35, 0.8, 0.7).translate(0, 1.86, 0.71),
-		fringe: merged(
-			[-0.85, -0.5, -0.16, 0.18, 0.52, 0.86].map((a, i) =>
-				new THREE.ConeGeometry(0.15, 0.26 + 0.06 * (i % 2), 4, 1)
-					.toNonIndexed()
-					.scale(1, 1, 0.45)
-					.rotateX(PI - 0.55)
-					.rotateZ(0.2 - 0.08 * i)
-					.translate(0, 2.27, 0.47)
-					.rotateY(a),
-			),
-		),
+		deepFur: merged(deepParts),
 		legCyl: new THREE.CylinderGeometry(0.36, 0.34, 0.34, 10),
 		foot: new THREE.SphereGeometry(0.3, 10, 7).scale(1, 0.55, 1.4).translate(0, -0.06, 0.3),
 		limb: limb(THICK),
@@ -599,7 +654,7 @@ export function gabanFigure() {
 	addShared(parts.bodyBare, bare)
 	addShared(parts.nose, ink)
 	addShared(parts.innerEars, paw)
-	const fringe = addShared(parts.fringe, deep)
+	addShared(parts.deepFur, deep)
 	const look = jarFace(body, {
 		body: outline,
 		first,
@@ -801,7 +856,6 @@ export function gabanFigure() {
 		body.position.set(0.13 * roll, lift - LEGS * sit, 0)
 		body.rotation.set(lean, 0.12 * much * cos(stride) + pose.twist, -0.13 * roll)
 		body.scale.set(1 + 0.6 * squash, 1 - squash, 1 + 0.6 * squash)
-		fringe.position.y = -0.03 * pose.lid + 0.04 * clamp(pose.open - 1)
 		look({ ...pose, bow: 0.4 * nod, open: 1.55 + 0.5 * (pose.open - 1) })
 		pose.arms.flat().forEach((one, i) => reach(arms[i], one))
 		// Sitting, his feet come out from under him and show you their soles.
