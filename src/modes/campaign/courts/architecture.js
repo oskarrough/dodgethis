@@ -311,7 +311,7 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 	const { block, dome, vault, geometry } = world
 	// The slate lip carries the west tower's splayed foot. The causeway meets it at z = 12.
 	block('slate', 0, 0, 24, 24, -11, 0, 0.22)
-	block('slate', 0, 25, 7.2, 26, -6, 0, 0.1)
+	block('slate', 0, 25, 7.2, 26, -6, 0, 0.1).carving = 'causeway'
 	for (const s of [-1, 1]) {
 		seatKerbs(0, [block(celadon, s * 3.48, 25, 0.24, 26, -0.5, 0.35, 0.055)])
 		block(red, s * 11.2, 0, 0.8, 23.2, -0.5, 0.7)

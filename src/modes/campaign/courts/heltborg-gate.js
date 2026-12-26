@@ -199,7 +199,56 @@ function fan(lay, [, , radius, spring]) {
 	}
 }
 
+// The primaries sweep in from the kerbs, leaving the middle of the span bare.
+function causeway(add, x, z) {
+	const feathers = [
+		[
+			clayColors.oxide,
+			[
+				[3.4, 2.4, 3.38, 2.4, 0],
+				[3.4, 3.6, 2.93, 3.48, 0.04],
+				[3.27, 4.77, 2.76, 4.61, 0.034],
+				[2.62, 5.76, 2.6, 5.75, 0],
+			],
+		],
+		[
+			'#3d817c',
+			[
+				[3.4, 1.21, 3.39, 1.19, 0],
+				[3.26, 2.51, 2.59, 2.27, 0.037],
+				[2.75, 3.72, 2.07, 3.45, 0.043],
+				[2.46, 4.65, 1.98, 4.47, 0.031],
+				[1.83, 5.48, 1.81, 5.48, 0],
+			],
+		],
+		[
+			ivory,
+			[
+				[3.4, 0.14, 3.39, 0.13, 0],
+				[3.22, 1.15, 2.63, 0.95, 0.033],
+				[2.18, 2.48, 1.56, 2.18, 0.044],
+				[1.76, 3.46, 1.31, 3.25, 0.03],
+				[1.1, 4.36, 1.08, 4.35, 0],
+			],
+		],
+	]
+	for (const [tint, cuts] of feathers) {
+		for (const side of [-1, 1]) {
+			const blade = side > 0 ? cuts : cuts.map(([a, b, c, d, h]) => [-c, d, -a, b, h])
+			for (const start of [12, 6, 0, -6]) {
+				add(
+					plume(blade)
+						.rotateX(-Math.PI / 2)
+						.translate(x, 0, z + start),
+					tint,
+				)
+			}
+		}
+	}
+}
+
 export function carveGate({ x, z, d, openings, carving }, add) {
+	if (carving === 'causeway') return causeway(add, x, z)
 	const lay = (g, tint) => add(g.translate(x, 0, z + d / 2), tint)
 	if (carving === 'fan') return fan(lay, openings[0])
 	if (carving === 'heron') heron(lay)
