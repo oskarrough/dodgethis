@@ -26,11 +26,11 @@
 	background: none;
 	border: 0;
 	padding: 0;
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 }
 .moba-tally button:disabled {
 	opacity: 0.3;
-	cursor: default;
+	cursor: var(--cursor, default);
 }
 /* Tally and reset on top, the segment and its arrows beneath. */
 .moba-tally header {
@@ -111,7 +111,7 @@
 	z-index: -1;
 }
 .moba-tally li[tabindex] {
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 }
 .moba-tally li[tabindex]:hover,
 .moba-tally li[tabindex]:focus-visible {

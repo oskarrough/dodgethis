@@ -17,7 +17,7 @@
 			0,
 			1fr
 		) clamp(254px, 22vw, 350px);
-	gap: calc(var(--gutter)*0.7) var(--gutter);
+	gap: calc(var(--gutter) * 0.7) var(--gutter);
 }
 .jars-editor[open] {
 	display: grid;
@@ -56,7 +56,7 @@
 	border: var(--line-thin) solid currentColor;
 	border-radius: var(--edge);
 	font: 1.25em var(--action-font);
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 }
 header .je-level + .je-title {
 	display: flex;
@@ -77,7 +77,7 @@ header .je-level + .je-title {
 	border: 0;
 	border-radius: 0;
 	background: none;
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 }
 .jars-editor
 	button:not(.back-button):enabled:is(
@@ -90,7 +90,7 @@ header .je-level + .je-title {
 }
 .jars-editor button:disabled {
 	opacity: 0.46;
-	cursor: default;
+	cursor: var(--cursor, default);
 }
 .jars-editor button[data-act='play'] {
 	display: flex;
@@ -441,7 +441,7 @@ header .je-level + .je-title {
 .je-selection .je-wait {
 	display: flex;
 	gap: 8px;
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 	grid-column: 1/-1;
 }
 .je-wait input {
@@ -452,7 +452,7 @@ header .je-level + .je-title {
 .je-selection select {
 	grid-column: 2/-1;
 	font: 1em var(--action-font);
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 }
 .je-selection label:has([data-field='finish']) {
 	grid-template-columns: auto 1fr;
@@ -512,7 +512,7 @@ header .je-level + .je-title {
 	background: var(--ui-paper);
 	color: inherit;
 	padding: 6px;
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 }
 .je-floors button {
 	padding: 8px 11px;

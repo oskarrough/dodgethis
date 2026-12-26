@@ -26,7 +26,7 @@
 	border: 2px solid var(--ui-text);
 	border-radius: 7px 5px 8px 6px;
 	box-shadow: 2px 3px 4px color-mix(in srgb, var(--ui-text) 22%, transparent);
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 	transition:
 		transform 0.18s cubic-bezier(0.2, 1.9, 0.45, 1),
 		background 0.12s;
@@ -41,7 +41,7 @@
 	stroke-linejoin: round;
 }
 .volumes span.volume-icon {
-	cursor: default;
+	cursor: var(--cursor, default);
 	background: none;
 	border-color: transparent;
 	box-shadow: none;
@@ -71,7 +71,7 @@
 	height: 1.6em;
 	margin: 0;
 	background: none;
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 	appearance: none;
 	-webkit-appearance: none;
 	touch-action: none;

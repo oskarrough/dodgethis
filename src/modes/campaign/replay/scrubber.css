@@ -78,7 +78,7 @@
 	background: none;
 	font: 400 clamp(16px, 1.55cqi, 24px) / 1 var(--action-font);
 	white-space: nowrap;
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 	touch-action: manipulation;
 	transition: background-color 0.12s;
 }

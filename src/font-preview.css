@@ -31,7 +31,7 @@
 		serif;
 }
 #font-preview button {
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 	color: inherit;
 	background: transparent;
 	border: 1px solid transparent;

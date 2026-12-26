@@ -25,7 +25,7 @@
 	border: 0;
 	background: none;
 	color: inherit;
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 	font: 400 clamp(17px, 1.3vw, 22px) / 1.1 var(--action-font);
 	text-align: left;
 }

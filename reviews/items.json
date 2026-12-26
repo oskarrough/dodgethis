@@ -1,5 +1,19 @@
 [
 	{
+		"at": "2026-12-26T20:50:28.408Z",
+		"title": "Cursor",
+		"ask": "Does the sight feel right as a pointer on Home and in menus, and is the ring over buttons enough?",
+		"status": "To review",
+		"media": [],
+		"links": [
+			{
+				"label": "Play",
+				"href": "/"
+			}
+		],
+		"page": "#2026-12-26-cursor"
+	},
+	{
 		"at": "2026-12-26T06:34:28.406Z",
 		"title": "Level 15",
 		"ask": "When the second shutter opened, did you want the Heron gone or another moment with him there?",

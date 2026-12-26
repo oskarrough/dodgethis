@@ -31,7 +31,7 @@
 	border: 0;
 	color: inherit;
 	font-family: var(--action-font);
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 }
 
 /* Hazard tape: you can drag the Tuner by it. */

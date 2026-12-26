@@ -130,7 +130,7 @@
 	color: inherit;
 	font: inherit;
 	font-family: var(--action-font);
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 	border: 0;
 }
 .moba-front button:focus {

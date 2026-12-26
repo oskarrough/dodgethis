@@ -29,7 +29,7 @@
 	border-image: var(--score-paper);
 	filter: var(--paper-shadow);
 	font-size: 17px;
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 	pointer-events: auto;
 	transition: transform 0.08s;
 }
@@ -138,7 +138,7 @@
 	font: inherit;
 	background: transparent;
 	border: 0;
-	cursor: default;
+	cursor: var(--cursor, default);
 }
 .moba-talents .talent .icon svg {
 	display: block;
@@ -195,7 +195,7 @@
 	border-image: url('/splash/wash-day.webp') 0 48 fill / 0 16px / 0 6px stretch;
 }
 .moba-talents .talent:enabled {
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 	transition: transform 0.1s;
 }
 .moba-talents .talent:enabled:is(:hover, :focus-visible) {

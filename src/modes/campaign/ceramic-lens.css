@@ -42,7 +42,7 @@
 	box-shadow: 1px 2px 0;
 	font: 15px/1 var(--action-font);
 	padding: 6px 10px;
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 }
 .ceramic-lens button:hover:not([aria-pressed='true']) {
 	background: var(--ui-wash);

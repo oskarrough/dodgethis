@@ -61,7 +61,7 @@
 	appearance: none;
 	position: relative;
 	color: var(--ui-text);
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 	flex: none;
 	display: grid;
 	place-items: center;
@@ -89,7 +89,7 @@
 	padding: 0;
 	rotate: 1deg;
 	color: var(--ui-text);
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 	pointer-events: auto;
 }
 .studio-share svg {
@@ -105,7 +105,7 @@
 	border: 0;
 	background: none;
 	color: inherit;
-	cursor: pointer;
+	cursor: var(--cursor-point, pointer);
 	text-align: left;
 }
 .studio-list button[aria-current] {
@@ -172,7 +172,7 @@
 	color: inherit;
 	font: inherit;
 	text-align: left;
-	cursor: default;
+	cursor: var(--cursor, default);
 }
 .studio-flip {
 	display: none;
@@ -206,7 +206,7 @@
 		position: relative;
 		margin-left: -8px;
 		padding: 4px 30px 6px 8px;
-		cursor: pointer;
+		cursor: var(--cursor-point, pointer);
 		background: no-repeat right 8px center / 14px
 			url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f6e3c8' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M5 9l7 7 7-7'/></svg>");
 	}
@@ -238,7 +238,7 @@
 		height: 44px;
 		padding: 0 4px 4px 0;
 		color: var(--ui-text);
-		cursor: pointer;
+		cursor: var(--cursor-point, pointer);
 	}
 	.studio-actions {
 		flex-flow: row wrap;
