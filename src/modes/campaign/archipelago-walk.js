@@ -73,6 +73,7 @@ import { roadPennants } from './creatures/road-pennants.js'
 import { stickOwl } from './creatures/stick-owl.js'
 import { burrowSolids } from './courts/stick-burrows.js'
 import { chairSpots } from './courts/chair-terrace.js'
+import { loftChair } from './courts/orchard-loft.js'
 import { backOnPorch, LODGE_GATE, lodgeSpots } from './courts/doorkeeper-lodge.js'
 import { statueRoom } from './courts/statue-room.js'
 import { statueMirror } from './courts/statue-mirror.js'
@@ -530,6 +531,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	architecture.stonework.push(rosca.solid)
 	const chair = chairFigure(walk, chairSpots, run.signal)
 	architecture.stonework.push(chair.solid)
+	const loft = chairFigure(walk, loftChair, run.signal)
+	architecture.stonework.push(loft.solid)
 	const snapperWaits = () => !cleared.has('island-level-4')
 	const keeper = doorkeeper(walk, lodgeSpots, run.signal, {
 		solved: memory?.doorkeeper,
@@ -791,7 +794,16 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// to draw them fading. The creatures' own solids are left out: a chalk ring there would read as a hit.
 	const struck = []
 	const onCreature = ({ x, y, z }) =>
-		[statue.solid, rosca.solid, chair.solid, keeper.solid, sleeper, sundial, ...chairSolids()].some(
+		[
+			statue.solid,
+			rosca.solid,
+			chair.solid,
+			loft.solid,
+			keeper.solid,
+			sleeper,
+			sundial,
+			...chairSolids(),
+		].some(
 			(o) =>
 				Math.abs(x - o.x) < (o.r ?? o.halfX) + 0.01 &&
 				Math.abs(z - o.z) < (o.r ?? o.halfZ) + 0.01 &&
@@ -842,6 +854,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					bell.weight(),
 					captive.weight(),
 					chair.weight(),
+					loft.weight(),
 					...(sim ? keeper.weights(sim.player) : []),
 					...[...placedChairs.values()].flat().map((c) => c.weight()),
 					// While the small bell crosses, its plate stays down whoever steps off it.
@@ -1049,6 +1062,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		statue.reset()
 		rosca.reset()
 		chair.reset()
+		loft.reset()
 		keeper.reset()
 		seesaw.reset()
 		dream.reset()
@@ -2717,12 +2731,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const noPaint = !walking || !!challenging || swoop.active || ferry.sailing || riding()
 		graffiti.update(active ? dt : 0, sight(), noPaint)
 		mural.update(active ? dt : 0, sight(), sim.player, graffiti.carried, noPaint)
-		chair(
-			active && !flying && !closeEditor ? dt : 0,
-			sim.player,
-			slice.balls,
-			active ? camera : null,
-		)
+		for (const seat of [chair, loft])
+			seat(
+				active && !flying && !closeEditor ? dt : 0,
+				sim.player,
+				slice.balls,
+				active ? camera : null,
+			)
 		keeper(active && !flying && !closeEditor ? dt : 0, sim, active ? camera : null, landing.waits)
 		seesaw.draw(walking ? dt : 0, sim.player)
 		skim(walking ? dt : 0, sim, !!challenging || ferry.sailing || swoop.active)

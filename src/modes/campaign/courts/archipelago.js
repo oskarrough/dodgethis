@@ -35,6 +35,7 @@ import { buildGlazierPorch, glazierGap } from './glazier-door.js'
 import { buildCrackedKiln, crackedKilnSpots, shaftMouth } from './cracked-kiln.js'
 import { clayColors, clayPalette } from './light.js'
 import { buildArchRoute } from './arch-route.js'
+import { buildOrchardLoft, loftDevices } from './orchard-loft.js'
 import { buildBellGable } from './bell-gable.js'
 import { buildWorkshop } from './workshop.js'
 import { buildWheelTerrace } from './wheel-door.js'
@@ -589,6 +590,7 @@ const BETWEEN = {
 	doorkeeper: 'The doorkeeper’s lodge',
 	glazier: 'The glazier’s porch',
 	chases: 'The chases',
+	'orchard-loft': 'The Orchard’s loft',
 	'bridges-east': 'East bridges',
 }
 
@@ -1102,6 +1104,8 @@ export function buildArchipelago() {
 	devices.push(...regions.devices)
 	devices.push(...chairDevices())
 	devices.push(...doorkeeperDevices())
+	islands.push(buildOrchardLoft(collision))
+	devices.push(...loftDevices())
 
 	// Two-way same-scene portal pairs:
 	// 1) Heltborg's summit roof arch ↔ L2 Aqueduct north overlook (closes the grand loop)
