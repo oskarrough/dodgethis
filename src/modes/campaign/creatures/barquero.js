@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
 import { barqueroHat } from './barquero-hat.js'
 import { barqueroPlea } from './barquero-plea.js'
@@ -21,26 +22,71 @@ export function createBarquero() {
 		parent.add(mesh)
 		return mesh
 	}
-	function turned(profile, role, parent) {
+	function turned(profile, role, parent, shape) {
 		const points = profile.map(([r, y]) => new THREE.Vector2(r, y))
-		const geometry = new THREE.LatheGeometry(points, 8).toNonIndexed()
+		const lathe = new THREE.LatheGeometry(points, 8)
+		if (shape) {
+			const positions = lathe.attributes.position
+			const point = new THREE.Vector3()
+			for (let i = 0; i < positions.count; i++) {
+				point.fromBufferAttribute(positions, i)
+				shape(point, Math.floor(i / points.length) % 8)
+				positions.setXYZ(i, point.x, point.y, point.z)
+			}
+		}
+		const geometry = lathe.toNonIndexed()
 		geometry.computeVertexNormals()
 		return part(geometry, role, parent)
 	}
+	// The skirt hangs in heavy folds, with a shorter fall over his leading foot.
+	const fall = [0, 0.008, 0.015, 0.004, 0.032, 0.01, 0.005, 0.012]
+	function skirt(p, panel) {
+		if (p.y < 0.15) p.y += fall[panel]
+		if (panel === 4) p.x -= 0.085 * (0.7 - p.y)
+	}
 	const coat = turned(
 		[
-			[0.29, 0],
-			[0.34, 0.045],
-			[0.33, 0.095],
-			[0.31, 0.1],
-			[0.16, 0.69],
-			[0.205, 0.72],
-			[0.19, 0.76],
-			[0, 0.76],
+			[0.32, 0.05],
+			[0.29, 0.18],
+			[0.18, 0.55],
+			[0.17, 0.71],
+			[0, 0.71],
 		],
 		'enamelViolet',
+		root,
+		skirt,
 	)
 	coat.scale.z = 0.7
+	turned(
+		[
+			[0.29, 0],
+			[0.345, 0.026],
+			[0.326, 0.105],
+			[0.295, 0.11],
+		],
+		'enamelDusk',
+		coat,
+		skirt,
+	)
+	// The folded collar comes to a point a little to one side of his chin.
+	turned(
+		[
+			[0.15, 0.63],
+			[0.235, 0.635],
+			[0.21, 0.7],
+			[0.22, 0.76],
+			[0.14, 0.76],
+		],
+		'enamelDusk',
+		coat,
+		(p, panel) => {
+			if (p.z < 0) p.z *= 1.28
+			if (panel === 4) {
+				p.x -= 0.045
+				p.y -= p.y < 0.69 ? 0.13 : 0.04
+			}
+		},
+	)
 	const face = part(new THREE.CylinderGeometry(0.17, 0.135, 0.22, 8), 'hole')
 	face.rotation.order = 'YXZ'
 	const eyes = [-1, 1].map((side) => {
@@ -63,9 +109,80 @@ export function createBarquero() {
 	)
 	hat.position.y = 0.1
 	hat.rotation.order = 'XZY'
+	// He mends the edge he takes hold of with the same cord he winds round the crown.
+	turned(
+		[
+			[0.168, 0.077],
+			[0.176, 0.081],
+			[0.17, 0.101],
+			[0.159, 0.105],
+		],
+		'driftwood',
+		hat,
+	)
+	// Across one flat of the octagon, from the underside back through the straw.
+	function stitch(x, depth, lean) {
+		const thread = new THREE.CatmullRomCurve3([
+			new THREE.Vector3(x, 0.01, depth),
+			new THREE.Vector3(x, -0.003, depth),
+			new THREE.Vector3(x, -0.003, 0.292),
+			new THREE.Vector3(x + lean, 0.027, 0.302),
+			new THREE.Vector3(x + lean, 0.032 + (0.3 - depth) * 0.35, depth),
+			new THREE.Vector3(x + lean, 0.02, depth),
+		])
+		return new THREE.TubeGeometry(thread, 12, 0.007, 5)
+	}
+	const seam = mergeGeometries([
+		stitch(-0.027, 0.259, 0.009),
+		stitch(0.005, 0.24, 0.014),
+		stitch(0.039, 0.254, 0.006),
+	])
+	part(seam, 'driftwood', hat).rotation.y = Math.PI + Math.PI / 8
 	const wits = barqueroHat()
 	const plea = barqueroPlea()
-	const pole = part(new THREE.BoxGeometry(0.06, 1.9, 0.06).translate(0, 0.95, 0), 'driftwood')
+	// His palm has taken the corners off the timber and worn through the stain.
+	function timber(p, edge) {
+		if (p.y < 0.25 || p.y > 0.95) {
+			if (edge % 2) {
+				p.x *= Math.SQRT2
+				p.z *= Math.SQRT2
+			}
+		} else {
+			p.y += p.x * 1.8 + (edge % 2) * (p.y < 0.55 ? 0.048 : -0.024)
+		}
+	}
+	const pole = turned(
+		[
+			[0, 0],
+			[0.03, 0],
+			[0.03, 0.22],
+			[0.032, 0.36],
+		],
+		'driftwood',
+		root,
+		timber,
+	)
+	turned(
+		[
+			[0.032, 0.36],
+			[0.029, 0.55],
+			[0.032, 0.77],
+		],
+		'sand',
+		pole,
+		timber,
+	)
+	turned(
+		[
+			[0.032, 0.77],
+			[0.03, 1],
+			[0.03, 1.9],
+			[0, 1.9],
+		],
+		'driftwood',
+		pole,
+		timber,
+	)
 	const up = new THREE.Vector3(0, 1, 0)
 	const reach = new THREE.Vector3()
 	const foot = new THREE.Vector3()
