@@ -1,19 +1,5 @@
 [
 	{
-		"at": "2026-12-26T23:18:58.124Z",
-		"title": "Sopor",
-		"ask": "What did you notice first about Sopor’s reflection?",
-		"status": "To review",
-		"media": [],
-		"links": [
-			{
-				"label": "Play",
-				"href": "/?mode=jars&world&guest&at=-4.85,0,55.35,1.57,-.44"
-			}
-		],
-		"page": "#2026-12-26-sopor"
-	},
-	{
 		"at": "2026-12-26T22:11:39.129Z",
 		"title": "Four districts",
 		"ask": "Does each district have a character of its own while still feeling part of the same city?",
