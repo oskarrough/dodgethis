@@ -334,6 +334,11 @@ function roots(runner, add) {
 const KNOCKED = [4, 5, 3, 6, 2, 7, 1, 8] // his upper teeth, in the order the walls have them
 const idle = { turn: 0, dip: 0, gape: null, heels: 0, pull: 0, scowl: 0 }
 
+// He is drawn a tenth smaller than the rules weigh him. His middle stays where they put it and his feet on
+// the floor; a bite stretches further, so that his teeth still reach what they hit.
+const SIZE = 0.9,
+	REACH = 0.107
+
 export function snapperFigure(index = 0) {
 	const root = new THREE.Group(),
 		runner = new THREE.Group(),
@@ -485,7 +490,7 @@ export function snapperFigure(index = 0) {
 				pop = sin(PI * ease(u, 0, 0.74))
 			runner.position.set(0, 1.95 * pop + out, -2.6 * out - 0.5 * sat)
 			runner.rotation.set(-out * PI * 1.6, sat * (pose.turn ?? 0), out * 0.75)
-			runner.scale.setScalar(1 - out)
+			runner.scale.setScalar(SIZE * (1 - out))
 			const stop = skid > 0 ? 1 - ease(skid, 0.35, 0.55) : 0
 			const slide = Math.max(stop * ease(skid, 0.01, 0.15), heels)
 			const clack = stop * sin(PI * ease(skid, 0.018, 0.12))
@@ -511,7 +516,11 @@ export function snapperFigure(index = 0) {
 			const squeeze = 0.12 * coil + 0.17 * clack + 0.07 * (1 - hop) * run
 			// Stretch around the rear hinge. At full gape the tooth tips travel
 			// 1.15 m past the feet, just as on the swept bite sphere.
-			fruit.position.set(0.05 * lean, center - 0.28 * trip, 0.088 * coil + 0.265 * chomp)
+			fruit.position.set(
+				0.05 * lean,
+				(center - 0.28 * trip) / SIZE,
+				0.088 * coil + (0.265 / SIZE + REACH) * chomp,
+			)
 			fruit.rotation.set(0.84 * trip - 0.18 * slide, 0.034 * lean, -0.114 * lean + 0.13 * slide)
 			fruit.scale.set(1 + 0.55 * squeeze, 1 - squeeze, 1 + 0.446 * chomp)
 			if (whip) {
@@ -534,7 +543,9 @@ export function snapperFigure(index = 0) {
 			pivot(chin, 0.361 * gape)
 			open(crown, chin)
 			step(fruit, chin, stride, run, coil, chomp, slide, trip)
-			shadow.scale.set(0.61, 1, 0.55).multiplyScalar((1 - 0.22 * hop) * (1 - ease(age, 0.04, 0.49)))
+			shadow.scale
+				.set(0.61, 1, 0.55)
+				.multiplyScalar(SIZE * (1 - 0.22 * hop) * (1 - ease(age, 0.04, 0.49)))
 			const blink = ease(sin(t * 2.7 + phase), 0.993, 1) * run
 			const shock = stop * ease(skid, 0.057, 0.118)
 			face.uniforms.acting.value.set(
