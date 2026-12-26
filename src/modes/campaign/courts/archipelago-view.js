@@ -4,6 +4,7 @@ import { sandstone } from '../../../core/sandstone.js'
 import { clayGeometry } from './architecture-view.js'
 import { glaze } from './light.js'
 import { drawnBaths } from './drawn-baths.js'
+import { drawnSun } from './altamesa-sun.js'
 import { addNightSky, dark } from './night.js'
 import { addCrayonSky } from './crayon-sky.js'
 import { addFarCities } from './far-cities.js'
@@ -57,10 +58,12 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 	const biome = new URLSearchParams(location.search).get('biome')
 	// The Challenge borrows the same transfers as the walk, even as the walls close.
 	const baths = drawnBaths(own)
+	const sun = drawnSun(own)
 	const tiles = mirrorTiles(own)
 	const surfaceFor = (island) => {
 		if (island.level === 5) return baths
 		if (island.name === 'mirrors') return tiles
+		if (island.name === 'altamesa') return sun
 	}
 
 	// Shared sky dome and sun disc, matching view.js's ceramic-world light.
