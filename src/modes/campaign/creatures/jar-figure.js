@@ -36,24 +36,41 @@ function firing(id, light) {
 			varying vec3 p, n, eye;
 			void main() {
 				vec3 N = normalize(n), V = normalize(eye);
-				float height = p.y + .025 * sin(11. * p.x + 5. * p.z);
 				float sun = smoothstep(-.4,.85,dot(N,uLightDir));
-				float gleam = dot(reflect(-V,N),uLightDir);
 				float inkEdge = smoothstep(.02,.3,dot(N,V));
+				// The slip ran down the pot in slow lobes. The last of it gathered
+				// above the wiped foot; a second pool sits in the turn of the neck.
+				float run = sin(6. * p.x + 3. * p.z + p.y) + .42 * sin(13. * p.z - 10. * p.x);
+				float height = p.y + .039 * run;
 				#ifdef BOTIJO
-					float cover = smoothstep(.18, .22, height);
-					vec3 blue = mix(vec3(.047,.112,.206), vec3(.26,.465,.585), sun);
-					blue *= .55 + .45 * smoothstep(.25,.68,height);
-					blue += vec3(.61,.65,.63) * smoothstep(.953,.998,gleam) * smoothstep(1.35,1.66,p.y);
-					gl_FragColor = vec4(blue, .86 * cover * inkEdge);
+					float cover = smoothstep(.16,.19,height);
+					vec3 glaze = mix(vec3(.032,.086,.205), vec3(.225,.432,.615), sun);
+					glaze *= .42 + .58 * smoothstep(.34,.74,height + .045 * run);
+					glaze += vec3(.062,.09,.085) * smoothstep(.55,1.35,run) * smoothstep(.22,.62,height);
+					float collar = 1.86;
 				#else
-					vec3 jade = mix(vec3(.052,.16,.18), vec3(.255,.49,.5), sun);
-					vec3 milk = vec3(.82,.82,.69) * (.72 + .28 * sun);
-					jade = mix(milk, jade, smoothstep(.03,.85,height));
-					float ripple = .012 * sin(p.x * 23. + p.z * 14.) * sin(p.y * 19.);
-					jade += vec3(.59,.62,.60) * smoothstep(.933,.999,gleam + ripple);
-					gl_FragColor = vec4(jade, .89 * inkEdge);
+					float cover = 1.;
+					vec3 glaze = mix(vec3(.035,.123,.14), vec3(.185,.395,.395), sun);
+					vec3 milk = vec3(.57,.81,.82) * (.79 + .21 * sun);
+					glaze = mix(milk, glaze, smoothstep(.07,1.13,height));
+					glaze = mix(vec3(.44,.31,.204), glaze, smoothstep(.075,.21,p.y + .018 * run));
+					glaze += vec3(.15,.128,.071) * smoothstep(1.91,1.96,p.y);
+					float collar = 1.57;
 				#endif
+				float pool = 1. - smoothstep(.005,.095,abs(p.y - collar + .012 * run));
+				glaze *= 1. + .055 * run - .36 * pool;
+
+				// A broad window in the glaze and a smaller light beside it. The
+				// reflections bend a little where the potter's fingers turned the clay.
+				vec3 ray = reflect(-V,N);
+				ray.y += .017 * sin(48. * p.y + run);
+				ray.x += .018 * sin(36. * p.x + 23. * p.z);
+				vec3 d = abs(ray - uLightDir);
+				float pane = max(d.x, max(d.y, d.z));
+				float gleam = .24 * (1. - smoothstep(.09,.34,pane)) + .74 * (1. - smoothstep(.09,.16,pane));
+				float spark = distance(ray, normalize(uLightDir + vec3(.48,-.17,.2)));
+				gleam += .73 * (1. - smoothstep(.035,.094,spark));
+				gl_FragColor = vec4(glaze + vec3(.94,.99,1.) * gleam, .91 * cover * inkEdge);
 			}`,
 	})
 }
