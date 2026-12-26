@@ -507,6 +507,20 @@ export function createFerry(
 		if (ball.bounced && !pointBlank && (toHim <= 0 || Math.hypot(ball.vx, ball.vz) < 1))
 			return false
 		if (!barquero.struck(ball, dt, -0.05, ball.bounced ? 1.2 : 0.62, T.ballRadius)) return false
+		// Standing in his hat, he has it where your ball comes up off the post. That is a hit on the hat, not a catch.
+		if (barquero.boating && ball.y < him.y + T.ballRadius) {
+			barquero.knock(false)
+			lobbed = now
+			Object.assign(ball, {
+				vx: 0.22 * Math.sign(ball.x - him.x),
+				vy: 3,
+				vz: 0.22 * Math.sign(ball.z - him.z),
+				gravity: T.ballGravity,
+				bounced: true,
+				turnedAt: now,
+			})
+			return true
+		}
 		const { x, y, z } = ball
 		kept = { ball, x, y, z, age: 0, from: Math.hypot(p.x - him.x, p.z - him.z) }
 		barquero.caught()
@@ -679,7 +693,8 @@ export function createFerry(
 			drift.x = drift.z = 0
 			const him = barquero.root.position
 			const you = { x: p.x - him.x, z: p.z - him.z }
-			const eyed = p.held !== null && lookingAt(p, -you.x, -you.z, { reach: 9, cone: 0.3 })
+			const watched = lookingAt(p, -you.x, -you.z, { reach: 9, cone: 0.3 })
+			const eyed = p.held !== null && watched
 			const distance = Math.hypot(p.x - home, p.z - lane)
 			if (kept && (level !== earned() || level === 1 || Math.hypot(you.x, you.z) > kept.from + 2.5))
 				if (kept.age > 0.35) lob(p)
@@ -694,6 +709,7 @@ export function createFerry(
 			const from = (to) => ({ x: to.x - him.x, z: to.z - him.z })
 			const ashore = !leap && {
 				near: distance < T.ferry.approach && level === earned(),
+				watched,
 				boat: from(deck),
 				lamps: from({ x: deck.x + yard.x, z: deck.z + yard.z }),
 				goal: from(goal(him) ?? deck),

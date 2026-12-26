@@ -21,6 +21,8 @@ const LENGTH = { pop: 3, blind: 2.75, hold: 2 }
 // Metres above his planks, and from the middle of him.
 const HEAD = { low: 0.6, high: 1.2, r: 0.33 }
 const BRIM = 0.92
+// The same for a ball at his hat when it is off his head and upside down, from the middle of its brim.
+export const LOOSE = { low: -0.3, high: 0.18, r: HEAD.r }
 
 const rest = {
 	busy: 0, // 1 while he leaves off whatever he was doing
@@ -139,21 +141,21 @@ export function barqueroHat() {
 
 	// `at` is the middle of him on his planks, `shift` how far the boat has come since you let go and
 	// `drift` its speed. Follows each simulation step. True when the ball came off him.
-	function touch(ball, dt, at, shift, drift, sailing) {
+	function touch(ball, dt, at, shift, drift, sailing, { low, high, r } = HEAD) {
 		const up = aloft() ? hat.pose.lift : 0
 		for (let i = 8; i >= 0; i--) {
 			const back = (i / 8) * dt
 			const x = ball.x - ball.vx * back + shift.x
 			const y = ball.y - ball.vy * back
 			const z = ball.z - ball.vz * back + shift.z
-			if (hypot(x - at.x, z - at.z) > HEAD.r + T.ballRadius) continue
+			if (hypot(x - at.x, z - at.z) > r + T.ballRadius) continue
 			const h = y - at.y
 			if (up > 0.12 && Math.abs(h - BRIM - up) > 0.24) {
 				// Bareheaded, he bobs under it without taking his eyes off the hat.
-				if (h > HEAD.low && h < BRIM + 0.1 && ducked > 0.34) ducked = 0
+				if (h > low && h < BRIM + 0.1 && ducked > 0.34) ducked = 0
 				continue
 			}
-			if (up <= 0.12 && (h < HEAD.low || h > HEAD.high)) continue
+			if (up <= 0.12 && (h < low || h > high)) continue
 			knock(sailing)
 			Object.assign(ball, { x, y, z })
 			ball.vx = drift.x - 0.22 * ball.vx

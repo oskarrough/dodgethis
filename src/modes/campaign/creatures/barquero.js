@@ -2,11 +2,11 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
 import { straw, cord, grain, wool, salt } from './barquero-cloth.js'
-import { barqueroHat } from './barquero-hat.js'
+import { barqueroHat, LOOSE } from './barquero-hat.js'
 import { barqueroPlea } from './barquero-plea.js'
 import { clamp, wrap } from './motion.js'
 
-const { smoothstep: ease, damp } = THREE.MathUtils
+const { smoothstep: ease, damp, lerp } = THREE.MathUtils
 const pulse = (t, start, peak, end) => ease(t, start, peak) - ease(t, peak, end)
 
 // The three shapes of Studio's ferryman, at half scale: eight-sided violet coat,
@@ -14,6 +14,7 @@ const pulse = (t, start, peak, end) => ease(t, start, peak) - ease(t, peak, end)
 export function createBarquero() {
 	const root = new THREE.Group()
 	root.name = 'barquero'
+	root.rotation.order = 'YXZ'
 	const materials = {}
 	function part(geometry, role, parent = root, print) {
 		const key = print ? `${role}:${print.name}` : role
@@ -201,6 +202,7 @@ export function createBarquero() {
 	)
 	const up = new THREE.Vector3(0, 1, 0)
 	const reach = new THREE.Vector3()
+	const grip = new THREE.Vector3()
 	const foot = new THREE.Vector3()
 	const along = new THREE.Vector3()
 	const at = new THREE.Vector3()
@@ -226,9 +228,54 @@ export function createBarquero() {
 	let waiting = 0
 	let rowing = 0
 	let hailing = Infinity
+	// While he ferries his empty hat, both it and the pole leave their places. Disturb him and they are back at once.
+	let props = null
+	let apart = 0
+	const lid = new THREE.Vector3()
+	const turnedOver = new THREE.Quaternion()
+	const tumble = new THREE.Euler(0, 0, 0, 'ZXY')
+	const unturn = new THREE.Quaternion()
+	// Then his hat with him in it. Whatever cuts him short, it finds its own way back to his head.
+	const worn = { off: 0, side: 0, loft: 0, flip: 0, raise: 0, pitch: 0, roll: 0, punt: 0 }
+	const craft = { ...worn, spin: 0, foot: [0, 0, 0], grip: [0, 0, 0] }
+	const ahull = new THREE.Vector3(1, 0, 0)
+	function float(dt, next) {
+		if (!next) {
+			for (const key in worn) craft[key] = damp(craft[key], 0, 13, dt)
+			craft.spin = 0
+			return 0
+		}
+		const spun = next.spin - craft.spin
+		Object.assign(craft, next)
+		return spun
+	}
+	// From his head, round the side of him and in under his feet.
+	function boardHat() {
+		const { off, side, loft, flip, raise } = craft
+		if (off < 0.001) return
+		unturn.copy(face.quaternion).invert()
+		lid
+			.set(0, 0.155 - raise, 0)
+			.sub(face.position)
+			.applyQuaternion(unturn)
+		hat.position.lerp(lid, off)
+		lid.set(-side - 0.4 * Math.sin(Math.PI * off), loft, 0).applyQuaternion(unturn)
+		hat.position.add(lid)
+		turnedOver.setFromAxisAngle(ahull, flip).premultiply(unturn)
+		hat.quaternion.slerp(turnedOver, off)
+	}
+	function carryHat({ k, at: [x, y, z], roll, tip, spin }) {
+		const off = k * apart
+		if (!off) return
+		unturn.copy(face.quaternion).invert()
+		lid.set(x, y, z).sub(face.position).applyQuaternion(unturn)
+		hat.position.lerp(lid, off)
+		turnedOver.setFromEuler(tumble.set(tip, spin, roll)).premultiply(unturn)
+		hat.quaternion.slerp(turnedOver, ease(off, 0, 0.12))
+	}
 	// `you` is where you stand from the middle of him, and `eyed` whether you have him and your ball in mind.
 	// While he waits on the quay, `ashore` holds whether you are `near` and where the boat, the lamps and
-	// the goal lie from him.
+	// the goal lie from him, and `watched` whether you have your eye on him.
 	function update(dt, fill, afloat, sailing, you = null, eyed = false, ashore = null) {
 		wits.step(dt, sailing, eyed)
 		let {
@@ -246,12 +293,20 @@ export function createBarquero() {
 		} = wits.pose
 		// With your ball in his hand, the hat can come down by itself.
 		if (plea.holding) busy = hand = turn = 0
-		if (ashore) plea.step(dt * (1 - busy), ashore.near)
+		if (busy > 0) plea.startle()
+		if (ashore) plea.step(dt * (1 - busy), ashore.near, ashore.watched)
 		const say = plea.pose
 		const saying = ashore ? say.busy * (1 - busy) : 0
 		const to = ashore && (busy > 0.5 ? you : say.toward === 'you' ? you : ashore[say.toward])
 		const facing = to ? Math.atan2(-to.x, -to.z) : 0
-		root.rotation.y += wrap(facing - root.rotation.y) * (1 - Math.exp(-11 * dt))
+		root.rotation.y += float(dt, ashore && say.craft)
+		root.rotation.y += wrap(facing + craft.spin - root.rotation.y) * (1 - Math.exp(-11 * dt))
+		root.rotation.x = craft.pitch
+		root.rotation.z = craft.roll
+		if (ashore && say.hat) {
+			props = say
+			apart = 1
+		} else apart = Math.max(0, apart - dt / 0.24)
 		const idle = (1 - busy) * (1 - saying)
 		time += dt * idle
 		waiting = afloat ? waiting + dt * idle : 0
@@ -284,7 +339,9 @@ export function createBarquero() {
 			0.013 * Math.sin(time * 2.6) -
 			knees -
 			say.sag * saying
-		face.position.set(0.076 * listen, 0.74 * coat.scale.y + 0.075, -0.025)
+		const lean = say.lean * saying
+		coat.rotation.z = -lean
+		face.position.set(0.076 * listen + 0.7 * lean, 0.74 * coat.scale.y + 0.075, -0.025)
 		// Aboard he looks along the boat; on the quay his whole body has turned already.
 		const ahead = (1 - shown) * (-0.88 - 0.45 * parched) + 0.56 * welcome + 0.22 * stroke
 		const toYou = you
@@ -295,8 +352,10 @@ export function createBarquero() {
 			ahead + turn * toYou + say.turn * saying,
 			-0.43 * listen + 0.28 * peek,
 		)
-		hat.position.y = 0.1 + air
+		hat.position.set(0, 0.1 + air, 0)
 		hat.rotation.set(0.16 * knock - 0.28 * peek + pitch, 0, roll + say.tilt * saying)
+		if (apart) carryHat(props.hat)
+		boardHat()
 		for (const eye of eyes) {
 			eye.position.y = 0.005 + 0.062 * look
 			eye.scale.y = 1 + 0.25 * Math.max(wide, say.wide * saying) - 0.72 * smug
@@ -322,18 +381,54 @@ export function createBarquero() {
 			0.21 * knock + 0.39 * raise - 0.87 * dip + 0.59 * recovery,
 			0.025 + 0.72 * over,
 		)
-		const grip = hold(
+		grip.set(
 			0.435 + 0.07 * over + 0.08 * stroke,
 			0.56 + 0.21 * knock + 0.3 * raise - 0.16 * dip,
 			0.025 + 0.255 * over - 0.1 * dip,
 		)
-		pole.quaternion.setFromUnitVectors(up, reach.subVectors(grip, pole.position).normalize())
+		pole.position.lerp(foot.fromArray(craft.foot), craft.punt)
+		grip.lerp(foot.fromArray(craft.grip), craft.punt)
+		reach.subVectors(grip, pole.position)
+		const level = apart && props.pole.k * apart
+		if (level) {
+			// Laid over by the top. It slides through his fist until it balances, and comes out from beside
+			// him before the foot swings past his coat.
+			const { hand, along, angle } = props.pole
+			const slid = lerp(reach.length(), along, level)
+			const slant = lerp(Math.atan2(reach.x, reach.y), angle, level)
+			grip.set(
+				lerp(grip.x, hand[0], level),
+				lerp(grip.y, hand[1], level) + 0.08 * Math.sin(Math.PI * level),
+				lerp(grip.z, hand[2], ease(level, 0, 0.55)),
+			)
+			reach.set(Math.sin(slant), Math.cos(slant), 0)
+			pole.position.copy(grip).addScaledVector(reach, -slid)
+		}
+		pole.quaternion.setFromUnitVectors(up, reach.normalize())
+		hold(grip.x, grip.y - 0.05 * level, grip.z)
+	}
+	function settle() {
+		apart = 0
+		Object.assign(craft, worn, { spin: 0 })
+		root.rotation.set(0, 0, 0)
 	}
 	update(0, 0, false, false)
 	return {
 		root,
 		update,
-		touch: wits.touch,
+		// Both feet in his hat.
+		get boating() {
+			return craft.off > 0.7
+		},
+		// With his hat off there are two things to hit: it, wherever you see it, and his bare head.
+		touch(ball, dt, at, ...rest) {
+			if (Math.max(craft.off, apart && props.hat.k * apart) > 0.3) {
+				lid.copy(hat.position).applyQuaternion(face.quaternion).add(face.position)
+				lid.applyQuaternion(root.quaternion).add(at)
+				if (wits.touch(ball, dt, lid, ...rest, LOOSE)) return true
+			}
+			return wits.touch(ball, dt, at, ...rest)
+		},
 		caught: plea.caught,
 		letGo: plea.letGo,
 		get holding() {
@@ -367,11 +462,11 @@ export function createBarquero() {
 		calm() {
 			wits.calm()
 			plea.calm()
-			root.rotation.y = 0
+			settle()
 		},
 		// How far off his feet he is, and what he has just said.
 		get hop() {
-			return plea.pose.hop * (1 - wits.pose.busy)
+			return plea.pose.hop * (1 - wits.pose.busy) + craft.raise
 		},
 		cues: plea.cues,
 		glad: plea.glad,
@@ -382,7 +477,7 @@ export function createBarquero() {
 			hailing = Infinity
 			wits.calm()
 			plea.calm()
-			root.rotation.y = 0
+			settle()
 		},
 		hail() {
 			hailing = 0

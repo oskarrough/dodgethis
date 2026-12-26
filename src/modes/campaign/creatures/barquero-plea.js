@@ -1,11 +1,15 @@
+import { coracling, LENGTH as CORACLE } from './barquero-coracle.js'
+import { crossing, LENGTH as CROSSING } from './barquero-crossing.js'
 import { bump, easeOver as ease } from './motion.js'
 
 // What Barquero has to say while his boat lies dry. He is up on the quay's post, where you can see him. He
 // hails you, shows you his boat as if you were both off this minute, looks down into the empty dock and
 // remembers. No, no. Then he counts the lanterns on her rigging for you, turns to whoever is still waiting
-// to be beaten and throws a ball that isn't there. After that he looks at you: well, go on.
+// to be beaten and throws a ball that isn't there. After that he looks at you: well, go on. Stay on and he
+// forgets you are there: he ferries his empty hat across his pole (barquero-crossing.js), goes back to work for
+// a bit, then gets in and punts it himself (barquero-coracle.js). Once each, until you leave and come back.
 //
-// Hook: `const plea = barqueroPlea()`, `plea.step(dt, near)` each frame, then `plea.pose`, which barquero.js
+// Hook: `const plea = barqueroPlea()`, `plea.step(dt, near, watched)` each frame, then `plea.pose`, which barquero.js
 // wears. `plea.cues()` hands over what he has just done, once each, for the ferry to sound and rattle.
 
 const { PI, sin } = Math
@@ -43,7 +47,16 @@ const acts = {
 	tell: { length: LENGTH, wait: REST, cues, pose: telling },
 	glad: { length: JOY, wait: 0.6, cues: [], pose: gladly },
 	caught: { length: CAUGHT, wait: REST, cues: catchCues, pose: catching },
+	cross: { length: CROSSING, wait: 8, cues: [], pose: crossing },
+	coracle: { length: CORACLE, wait: REST, cues: [], pose: coracling },
 }
+const WINDOW = 3 // seconds he is ready for one, if you look his way
+// What he gets up to unobserved, in order, and the seconds he spends at his pole before each. The second
+// leaves time for two knocks and a listen.
+const pastimes = [
+	{ kind: 'cross', lull: 1.1 },
+	{ kind: 'coracle', lull: 5.2 },
+]
 
 const rest = {
 	busy: 0, // 1 while he leaves his pole alone
@@ -56,6 +69,10 @@ const rest = {
 	wide: 0,
 	arm: 0, // how far the free hand has left his side
 	hand: [-0.3, 0.6, -0.2],
+	lean: 0, // his coat, towards the pole when positive
+	hat: null, // where it is while it is off his head
+	pole: null,
+	craft: null, // the hat again, with him in it
 }
 
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k)
@@ -114,7 +131,6 @@ function telling(t) {
 function gladly(t) {
 	const up = during(t, 0, JOY, 0.14)
 	return {
-		...rest,
 		busy: up,
 		toward: 'you',
 		hop: 0.28 * (bump(t / 0.42) + bump((t - 0.46) / 0.42)),
@@ -160,6 +176,11 @@ export function barqueroPlea() {
 	let act = null // { kind, t }
 	let wait = 0
 	let told = []
+	let alone = false // his piece is said, and nothing has disturbed him since
+	let idle = 0 // seconds since he last did anything
+	let done = 0 // pastimes finished on this visit
+	let gone = false
+	const pastime = () => pastimes.some(({ kind }) => kind === act?.kind)
 	const plea = {
 		pose: rest,
 		step,
@@ -171,15 +192,27 @@ export function barqueroPlea() {
 			return act?.kind === 'caught' && act.t < LOB
 		},
 		calm,
+		startle,
 		cues: () => told.splice(0),
 	}
 
-	function step(dt, near) {
+	function step(dt, near, watched) {
 		if (!act) {
 			wait -= dt
+			idle += dt
 			// Walk off and he is ready to tell you afresh.
-			if (!near) wait = Math.min(wait, 0.25)
-			else if (wait <= 0) act = { kind: 'tell', t: 0 }
+			if (!near) {
+				wait = Math.min(wait, 0.25)
+				alone = false
+				done = 0
+			} else if (alone && watched && idle >= pastimes[done]?.lull) {
+				act = { kind: pastimes[done].kind, t: 0 }
+				gone = false
+			} else if (wait <= 0) act = { kind: 'tell', t: 0 }
+		} else if (pastime()) {
+			// Walk off and he carries on. Come back and he has you to greet.
+			if (near && gone) act = { kind: 'tell', t: 0 }
+			gone = !near
 		}
 		if (act) {
 			const was = act.t
@@ -188,10 +221,15 @@ export function barqueroPlea() {
 			for (const [at, cue] of cues) if (was <= at && act.t > at) told.push(cue)
 			if (act.t >= length) {
 				wait = pause
+				idle = 0
+				if (pastime()) done++
+				else alone = act.kind === 'tell'
+				// Look away and miss one, and there is time for it after the next greeting too.
+				if (alone && pastimes[done]) wait = Math.max(wait, pastimes[done].lull + WINDOW)
 				act = null
 			}
 		}
-		plea.pose = act ? acts[act.kind].pose(act.t) : rest
+		plea.pose = act ? { ...rest, ...acts[act.kind].pose(act.t) } : rest
 		if (!act && near) plea.pose = { ...rest, toward: 'you' }
 	}
 
@@ -212,13 +250,24 @@ export function barqueroPlea() {
 	// You try the rope or the boat itself: no.
 	function refuse() {
 		// Keep leaning and he still gets to the end of it.
-		if (act?.kind === 'glad' || act?.kind === 'caught' || act?.t >= NO - 0.15) return
+		if (act?.kind === 'glad' || act?.kind === 'caught') return
+		if (act?.kind === 'tell' && act.t >= NO - 0.15) return
 		act = { kind: 'tell', t: NO - 0.12 }
+	}
+
+	// His hat has been hit, wherever it was, so it had better be on his head.
+	function startle() {
+		if (!pastime()) return
+		act = null
+		alone = false
+		wait = REST
 	}
 
 	function calm() {
 		act = null
 		wait = 0
+		idle = done = 0
+		alone = gone = false
 		told = []
 		plea.pose = rest
 	}
