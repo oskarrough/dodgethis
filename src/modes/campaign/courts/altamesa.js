@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { muralPlaster } from './altamesa-mural.js'
 import { pigment } from './architecture-view.js'
 import { clayColors, clayPalette } from './light.js'
 
@@ -165,6 +166,7 @@ export function cutAltamesa(parts, places, { base, exit, walk, edge, local, coll
 	const west = -Math.PI / 2
 	sunWindow(parts, places, base)
 	archBand(parts, a.floor)
+	muralPlaster(parts)
 	for (const w of [local, collision]) gallery(w, places, base, walk, edge)
 	strata(parts, a.x0, centre, a.z1 - a.z0, west, 0.5)
 	strata(parts, h.x1, (eastWallEnd + h.z0) / 2, eastWallEnd - h.z0, west, 3.55)

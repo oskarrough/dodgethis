@@ -80,6 +80,7 @@ import { createSlowSun } from './courts/slow-sun.js'
 import { places } from './courts/regions.js'
 import { clayPalette } from './courts/light.js'
 import { washingLine } from './courts/washing-line.js'
+import { altamesaMural } from './courts/altamesa-mural.js'
 import { copyText } from '../../core/player-feedback.js'
 import { createHud } from './hud.js'
 import { createDevices, deviceGroups, triggers } from './devices.js'
@@ -564,6 +565,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		play.hand.admireSleeve()
 		saveProgress()
 	})
+	const mural = altamesaMural(view.root, run.signal, archipelago.islands)
 	const sleeper = sleeperSolid()
 	architecture.stonework.push(sleeper)
 	const sundial = sundialStone()
@@ -1871,10 +1873,18 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 	}
 
-	function throwBall() {
+	// Where you look from, for whatever answers to being looked at.
+	const sight = () => {
+		const { x, y, z } = sim.player
+		return { x, y: y + T.eye + bob(), z, yaw, pitch }
+	}
+
+	function throwBall(button = false) {
 		if (!active || flying || swoop.active || rig.detached || closeEditor || challenging) return
 		rightHeld = false
 		calling = null
+		// A can of paint is taken up, used and set down with the same click that throws.
+		if (mural.press(sight(), button === true)) return
 		sim.player.yaw = yaw
 		sim.player.pitch = pitch
 		mirrorEcho.beforeSim(sim)
@@ -1926,6 +1936,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function beckonPress(canCall) {
 		// A creature already answering isn't hurried or put off.
 		if (challenging || swoop.active) return
+		if (mural.undo()) return
 		// An empty hand only ever beckons the ball. With the ball in it, the beckon is for the ferryman
 		// or a creature, unless you look right away from the creature.
 		if (sim.player.held !== null) {
@@ -1979,7 +1990,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			// only takes the mouse back.
 			if (!fresh) return
 		}
-		throwBall()
+		throwBall(true)
 	}
 	function look(across, down) {
 		if (challenging?.posting || challenging?.room?.blown) return
@@ -2584,7 +2595,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				slice.held = challenging.offered
 				slice.dropAge = challenging.nod
 			}
+			// With a can in it the glove closes as it does round the ball, wherever the ball is.
+			if (mural.holding) slice.held ??= -1
 			play.stepLiveHand(slice, camera, dt, rightHeld)
+			mural.dress(play.hand)
 			play.hand.rig.translateY(-keeper.tug.lowers(dt))
 			scarf(
 				walking ? dt : 0,
@@ -2655,6 +2669,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					: challenging?.start,
 			)
 		washing.update(active ? dt : 0, sim.player, !walking || !!challenging || swoop.active)
+		mural.update(
+			active ? dt : 0,
+			sight(),
+			sim.player,
+			!walking || !!challenging || swoop.active || ferry.sailing || riding(),
+		)
 		chair(
 			active && !flying && !closeEditor ? dt : 0,
 			sim.player,
@@ -2700,14 +2720,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			action: active ? null : 'Resume',
 			knocked: false,
 			impact: false,
-			aim: sim.leverInReach(bob()) !== undefined || catchable ? 'catch' : 'idle',
+			aim: sim.leverInReach(bob()) !== undefined || catchable || mural.offers ? 'catch' : 'idle',
 			replay: false,
 			canPause: active && !locked(),
 			waiting: !active,
 			hideCross: !camera.lockedPov || swoop.active,
 		})
 		touch.frame(
-			sim.leverInReach(bob()) !== undefined || catchable
+			sim.leverInReach(bob()) !== undefined || catchable || mural.offers
 				? 'catch'
 				: sim.player.held !== null
 					? 'held'
@@ -2826,6 +2846,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			beckon: () => beckonPress(true),
 			release: () => {
 				rightHeld = false
+				mural.releaseUndo()
 			},
 			pause,
 		})
@@ -2885,7 +2906,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		window.addEventListener(
 			'mouseup',
 			(e) => {
-				if (e.button === 2) rightHeld = false
+				if (e.button === 0) mural.release()
+				if (e.button === 2) {
+					rightHeld = false
+					mural.releaseUndo()
+				}
 			},
 			{ signal: scope.signal },
 		)

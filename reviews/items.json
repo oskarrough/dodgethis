@@ -1,5 +1,19 @@
 [
 	{
+		"at": "2026-12-26T21:01:00.308Z",
+		"title": "Living mural",
+		"ask": "Would a child find the can, paint and put it down unaided, and does the map still read under the paint?",
+		"status": "To review",
+		"media": [],
+		"links": [
+			{
+				"label": "Play",
+				"href": "/?mode=jars&world&guest&at=76.9,1.8,64.6,0,0.33"
+			}
+		],
+		"page": "#2026-12-26-living-mural"
+	},
+	{
 		"at": "2026-12-26T20:50:28.408Z",
 		"title": "Cursor",
 		"ask": "Does the sight feel right as a pointer on Home and in menus, and is the ring over buttons enough?",
