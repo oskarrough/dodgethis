@@ -64,6 +64,12 @@ In the free World the player may come at a creature from any side, so teach the 
 
 A long level can carry several such turns. When a fight feels like a sudden leap, look for the lesson we skipped before shortening the fight. By the time the flock comes down Heltborg's causeway under fire from the balcony, the player should know what happens when one Heron misses.
 
+## The pursuit
+
+_If I take one step, who has to change his plans?_
+
+A Heron is running at you, and Botijo has a ball ready on the far side of the yard. Stay where you are and the bird arrives. Step to the left and he turns after you, straight into the path of the ball. Place the runner and the thrower so that each can spoil the other's work, and let the player see both before having to choose. A good step should answer the two of them at once, and a careless one should carry you out of reach of the bill and into the way of the ball. If the player can finish with the runner and then turn to the thrower, you have built two fights and stood them in the same yard.
+
 ## The family resemblance
 
 _If I put Tinaja in Botijo’s place, would the player have to change a single step?_

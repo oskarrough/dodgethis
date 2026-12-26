@@ -8,7 +8,7 @@ Read [Game design](../game-design.md) before laying out a level and [World](worl
 
 > the game feels alive, in sackboy the menu IS the game. i love that.
 
-Oskar’s idea for the menu has taken hold. The World is free to walk now, with eleven Challenges in it, and you pick the next one by walking towards something that caught your eye. The numbered campaign stays intact.
+Oskar’s idea for the menu has taken hold. The World is free to walk now, and you pick the next Challenge by walking towards something that caught your eye. The numbered campaign stays intact.
 
 The [feature map](feature-map.md) lists everything that stands there. These rules hold across all of it:
 
@@ -19,13 +19,19 @@ The [feature map](feature-map.md) lists everything that stands there. These rule
 
 ## Where the walk goes
 
-Within each region you keep a free order, with more than one way to contribute and no checklist to tick off. The neighbourhood changes as you go, so returning to the Aqueduct should feel like coming home. Each region owes us a new verb rather than a prescribed number of levels. Water has its drained stair and Mirrors its reflection; Altamesa still owes us its keepers of time, and old friends might gather back at the quay.
+Within each region you keep a free order, with more than one way to contribute and no checklist to tick off. The neighbourhood changes as you go, so returning to the Aqueduct should feel like coming home. Each region owes us a new verb rather than a prescribed number of levels. Let us meet a lone Heron before the flock.
 
-Give a Snapper room to charge and a wall the player can trick it into biting. Let us meet a lone Heron before the flock. When considering an old friend like Espejo, ask what a reflection would let the player do.
+## Where the fights go
+
+> combination of ranged and melee chasers is best, ala superhot i have to admit. it just feels like your every move makes a difference.
+
+Oskar asked for a place in the World where Levels 12 to 15 are much more competitive than the rest. The two chases south of the Sluice have made a start, and two more fights stand as trials. The next ones should send somebody running at you while somebody else throws, so that every step you take changes what both of them do. See [The pursuit](../game-design.md#the-pursuit).
+
+Ice and slowing sand are an experiment, laid so far only in the glazier's yard. Most fights are halfway puzzles with delicate timings, so try a floor in one fight and see whether it gives the player a new decision before laying it anywhere else.
 
 ## Open questions
 
-On the walk, time passes freely and your one ball always finds its way back. In a fight, movement spends time and you begin empty-handed. Whether the walk should keep its single ball is still unsettled. Put a Tinaja beside a switch and let her fire at it; when you stand still to judge the shot, what should slow down with her?
+On the walk, time passes freely and your one ball always finds its way back. In a fight, movement spends time and you begin empty-handed. Whether the walk should keep its single ball is still unsettled.
 
 Let Oskar walk each step himself:
 
@@ -35,9 +41,7 @@ Let Oskar walk each step himself:
 
 ## The inhabitants
 
-Some levels need no enemies. Try a pressure plate, a lever or a shutter that yields to a well-aimed throw. Give each a rule we can use again somewhere else.
-
-Suppose a chair scuttles under the table whenever a ball whistles past. Now put a pressure plate under the table. The chair need know nothing about the door.
+Some levels need no enemies. Give each thing in them a rule we can use again somewhere else.
 
 A plate responds to weight, a lever remembers its position, a target feels a blow and a socket holds a ball. Try connecting them to doors, moving platforms, deflectors, launchers and portals. Would a Snapper’s weight do? Would a shot from a Tinaja do? Favour yes.
 

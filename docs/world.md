@@ -4,6 +4,17 @@ Read this before you draw, write, compose or name anything. It sets the mood; [l
 
 The game is called Ekko. What follows is the current direction. **Settled** means it is built or Oskar has said so; **Open** means nobody should treat it as decided, least of all in a commit.
 
+## The World on foot
+
+The campaign comes first. Its World is one city of islands above the clouds, walked in the first person with a ball in your hand, and four of its districts are known by what they are made of:
+
+- **Water** has a painted wave across its gate, which sinks with the door.
+- **The Mirrors** are framed in indigo tile and broken silver leaf.
+- **Altamesa** is a hollow of red rock with a sun drawn round its corner in wax crayon.
+- **Heltborg** keeps its terracotta towers and teal arches, and a Heron carved in ivory porcelain curls round its gate.
+
+The lobby, the heroes, Overthrow, Flagfall, the keeps and the falling Ball described below belong to the MOBA, and so does Altamesa as a dungeon with seven keepers. Several of those keepers turn up in the campaign too, where Tinaja is the first jar you meet and Barquero runs the ferry. Take their names and tempers from here, and what they do from the [feature map](feature-map.md). The sky, the stone and the rules for names are shared.
+
 ## The setting
 
 The world is called Tepui. High over a sea of cloud hang the mesas: flat-topped towers of red and violet stone, cut loose from whatever ground once held them and kept aloft by an old magic that nobody tends and nobody quite trusts. Their tops are courtyards. Someone laid them with terracotta flags long ago, built stairs that go nowhere and arches that open onto sky, and then left. Moebius would know the light, a huge pale sun over an empty desert of air, and Escher would know the stairs.
