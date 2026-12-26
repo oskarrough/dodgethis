@@ -319,6 +319,7 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 
 	// The gate, set back between unequal towers. The stair passes above its inner arch.
 	vault(celadon, 0, 10.1, 9.6, 1.65, 0, 11.6, 3.05, 6.35, { flare: 0.65, bevel: 0.19 })
+	geometry.forms.at(-1).carving = 'fan'
 	vault(red, 0, 8.95, 8, 0.95, 0, 7, 2.45, 3.9, { bevel: 0.13 })
 	vault(white, 6.95, 10.35, 5.4, 2.1, 0, 27.8, 1.55, 16.9, {
 		rise: 2.1,
@@ -329,6 +330,7 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 			[19.9, 22.1].map((y) => [x, y, 0.29, y + (y < 21 ? 0.68 : 1.7), 0.32]),
 		),
 	})
+	geometry.forms.at(-1).carving = 'seams'
 	// A second arch peeks through the long white slit, four metres behind its lip.
 	vault(white, 6.93, 5.4, 4.65, 0.9, 11.6, 25.9, 1.18, 13.95, {
 		lights: [[0.08, 16.25, 1.18, 21.5, 0.65]],
@@ -338,7 +340,7 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 	block(white, 6.95, 12, 2.5, 1.45, 15.1, 15.55)
 	block(white, 6.95, 12.59, 2.5, 0.28, 15.5, 16.12)
 	vault(white, 9.4, 7, 5.5, 1.2, 0, 23.75, 1.42, 13, { side: true, flare: 0.8 })
-	vault(ochre, -6.9, 10.1, 5.9, 2.5, 0, 16.4, 1.38, 6.7, {
+	vault(white, -6.9, 10.1, 5.9, 2.5, 0, 16.4, 1.38, 6.7, {
 		flare: 1.25,
 		bevel: 0.17,
 		lights: [
@@ -346,6 +348,7 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 			[-0.44, 10, 0.2, 14.8, 0.25],
 		],
 	})
+	geometry.forms.at(-1).carving = 'heron'
 	vault(red, -8, 7.35, 4.2, 3.6, 14.1, 19.8, 0.89, 15.2, { side: true })
 	dome(pale, -8, 7.35, 19.78, 1.75, { walkable: true })
 

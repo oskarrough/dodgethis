@@ -6,6 +6,7 @@ import { glaze, clayColors } from './light.js'
 import { addSkyline } from './skyline.js'
 import { addGarden } from './garden.js'
 import { addInkCaps } from './inkcaps.js'
+import { carveGate } from './heltborg-gate.js'
 import { addMetreGrid } from '../range-view.js'
 
 // Draw the principal opening as part of the outside contour; only the high
@@ -204,6 +205,7 @@ export function clayGeometry(forms, parts = []) {
 		if ((form.low ?? form.feet?.[0][1]) === 0 && !form.radius) pressIntoFloor(g, form.bevel)
 		const glazeTop = form.clay === 'celadon' ? (form.top ?? form.feet.at(-1)[1]) : -1
 		parts.push(pigment(g, clayColors[form.clay], glazeTop))
+		if (form.carving) carveGate(form, (cut, tint) => parts.push(pigment(cut, tint)))
 	}
 	const geometry = mergeGeometries(parts)
 	for (const part of parts) part.dispose()
