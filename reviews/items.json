@@ -1,5 +1,31 @@
 [
 	{
+		"at": "2026-12-26T22:11:39.129Z",
+		"title": "Four districts",
+		"ask": "Does each district have a character of its own while still feeling part of the same city?",
+		"status": "To review",
+		"media": [],
+		"links": [
+			{
+				"label": "Water",
+				"href": "/?mode=jars&world&guest&at=-79.45,-1.8,61.1,-1.06,0.22"
+			},
+			{
+				"label": "Mirrors",
+				"href": "/?mode=jars&world&guest&at=-5.8,0,56.6,-1.07,0.185"
+			},
+			{
+				"label": "Altamesa",
+				"href": "/?mode=jars&world&guest&at=73.6,4.5,69.65,-0.98,-0.2"
+			},
+			{
+				"label": "Heltborg",
+				"href": "/?mode=jars&world&guest&at=1.8,0,20.55,0.19,0.354"
+			}
+		],
+		"page": "#2026-12-26-four-districts"
+	},
+	{
 		"at": "2026-12-26T21:01:00.308Z",
 		"title": "Living mural",
 		"ask": "Can you still read the map after painting over it?",
