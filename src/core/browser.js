@@ -293,7 +293,8 @@ export function createBrowserApp() {
 	window.addEventListener(
 		'keydown',
 		(e) => {
-			if (e.defaultPrevented || e.repeat || e.code !== 'Backquote') return
+			if (e.defaultPrevented || e.repeat) return
+			if (e.code !== 'Backquote' && !(app.modes.active === 'home' && e.key === '~')) return
 			if (tunerShut(app.modes.active)) return
 			setDiagnostics(!diagnostics)
 		},

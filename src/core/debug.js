@@ -80,6 +80,7 @@ function hasSavedTunerValues() {
 // The Tuner UI loads lazily when opened (or immediately if saved local overrides exist).
 export function createDebugPanel() {
 	const registry = createRegistry()
+	const controls = new Set()
 	let tuner = null
 	let loading = null
 	let visible = false
@@ -89,6 +90,7 @@ export function createDebugPanel() {
 		loading ??= import('./tuner.js')
 			.then(({ createTuner }) => {
 				tuner = createTuner(registry)
+				for (const row of controls) tuner.addControl(row)
 				tuner.setInert(inert)
 				tuner.ignoreSaved(ignoring)
 				tuner.show(visible)
@@ -119,6 +121,15 @@ export function createDebugPanel() {
 			return adding(path, object, options, build && ((f) => build(f, object)))
 		},
 		cheat: (label, fn) => adding('cheats', {}, {}, (f) => f.add({ [label]: fn }, label)),
+		// Temporary controls belong to the screen, never to saved tune values.
+		addControl(row, signal) {
+			controls.add(row)
+			tuner?.addControl(row)
+			signal.addEventListener('abort', () => {
+				controls.delete(row)
+				row.remove()
+			})
+		},
 		// Backquote opens and hides the tuner.
 		show() {
 			visible = true

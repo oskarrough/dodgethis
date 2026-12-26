@@ -86,7 +86,15 @@ export function createTuner(source) {
 	const note = root.querySelector('.tuner-note')
 	if (state.at) Object.assign(root.style, { left: `${state.at[0]}px`, top: `${state.at[1]}px` })
 	for (const type of ['keydown', 'keyup', 'wheel', 'contextmenu'])
-		root.addEventListener(type, (e) => e.stopPropagation())
+		root.addEventListener(type, (e) => {
+			if (
+				type === 'keydown' &&
+				e.target.type === 'range' &&
+				(e.code === 'Backquote' || e.key === '~')
+			)
+				return
+			e.stopPropagation()
+		})
 
 	let modules = []
 	let shown = true
@@ -403,12 +411,25 @@ export function createTuner(source) {
 		save()
 	})
 
+	// A position saved on a larger display can put the whole panel out of reach.
+	function fit() {
+		if (root.hidden) return
+		const box = root.getBoundingClientRect()
+		if (box.left < 0 || box.right > innerWidth) root.style.left = '16px'
+		if (box.top < 0 || box.bottom > innerHeight) root.style.top = '16px'
+	}
+	window.addEventListener('resize', fit)
 	return {
 		pin,
+		addControl(row) {
+			root.querySelector('.tuner-head').after(row)
+			fit()
+		},
 		// Backquote hides the Tuner; pins and values stay.
 		show(on) {
 			shown = on
 			rebuild()
+			fit()
 		},
 		// Registrations come in bursts as a screen loads: rebuild once per frame.
 		refresh() {
@@ -435,6 +456,7 @@ export function createTuner(source) {
 			root.inert = inert
 		},
 		dispose() {
+			window.removeEventListener('resize', fit)
 			cancelAnimationFrame(frame)
 			root.remove()
 		},

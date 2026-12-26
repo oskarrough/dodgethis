@@ -36,9 +36,11 @@ export function mountImpact(home, signal, knock) {
 	const motion = matchMedia('(prefers-reduced-motion: no-preference)')
 	const tall = matchMedia('(aspect-ratio <= 4/5)')
 	const frame = el('div', 'front-impact')
+	home.prepend(frame)
 	frame.setAttribute('aria-hidden', 'true')
-	const layers = el('div', 'front-depth', frame)
-	const strip = el('div', 'front-rewind', frame)
+	const print = el('div', 'front-print', frame)
+	const layers = el('div', 'front-depth', print)
+	const strip = el('div', 'front-rewind', print)
 	const ball = el('div', 'front-orb', frame)
 	const gold = el('div', 'front-gold', ball)
 	let scale, drag, spring, tick, last, knockTimer
@@ -50,28 +52,27 @@ export function mountImpact(home, signal, knock) {
 
 	function aim(x, y) {
 		layers.classList.toggle('shifted', x !== 0 || y !== 0)
-		frame.style.setProperty('--pan', x)
-		frame.style.setProperty('--lift', y)
+		home.style.setProperty('--pan', x)
+		home.style.setProperty('--lift', y)
 	}
 	function center() {
 		aim(0, 0)
 	}
 	function resize() {
-		// Portrait is the same lens shifted up the page. Match the cover crop in front.css.
-		scale = tall.matches
-			? Math.max(innerWidth / 1296, innerHeight / 2160)
-			: Math.max(innerWidth / 1920, innerHeight / 1080)
+		// Fit the letters and the jar together, even on a narrow screen. The o is
+		// 192 pixels across on this sheet and half an em on the title page.
+		scale = Math.max(innerWidth / 1920, Math.min(innerHeight / 1080, innerWidth / 1560))
 		frame.style.scale = scale
+		home.style.setProperty('--word-size', `${384 * scale}px`)
+		home.style.setProperty('--ball-x', `${innerWidth * 0.35 + 414 * scale}px`)
 		center()
 	}
 	async function prepare() {
+		resize()
 		if (!motion.matches) {
 			reset()
-			frame.remove()
 			return
 		}
-		resize()
-		home.prepend(frame)
 		if (loading) return
 		loading = true
 		const [depth, rewind] = await Promise.all([load('depth'), load('rewind')])
@@ -206,13 +207,18 @@ export function mountImpact(home, signal, knock) {
 				moveGold(drag.x, drag.y)
 				seek(Math.min(pull === 1 ? 1 : 5 / 24, Math.max(0, dx / 265)))
 			} else if (
+				!home.classList.contains('front-intro') &&
 				!spring &&
 				!time &&
 				motion.matches &&
 				!tall.matches &&
 				event.pointerType === 'mouse'
 			) {
-				aim((event.clientX / innerWidth) * 2 - 1, (event.clientY / innerHeight) * 2 - 1)
+				const parallax = 2 / 3
+				aim(
+					((event.clientX / innerWidth) * 2 - 1) * parallax,
+					((event.clientY / innerHeight) * 2 - 1) * parallax,
+				)
 			}
 		},
 		{ signal },
@@ -223,4 +229,5 @@ export function mountImpact(home, signal, knock) {
 	home.addEventListener('pointerleave', center, { signal })
 	signal.addEventListener('abort', reset, { once: true })
 	prepare()
+	return center
 }

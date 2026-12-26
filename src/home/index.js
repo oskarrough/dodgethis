@@ -1,5 +1,6 @@
 import { count } from '../core/telemetry.js'
 import { createMusicToggle } from '../core/volume.js'
+import { homeIntro } from './intro.js'
 import { mountImpact } from './impact.js'
 import { tune } from '../modes/moba/front/tune.js'
 import { tuneUnitResolver } from '../modes/moba/front/tune-units.js'
@@ -9,18 +10,6 @@ import { tileControls } from './controls.js'
 import { gameMenu } from './saved-games.js'
 import { SECTIONS, addStyle } from '../../studio/nav.js'
 import './home.css'
-
-function firstVisit() {
-	const replay = new URLSearchParams(location.search).has('intro')
-	try {
-		if (!replay && sessionStorage.getItem('ekko.intro')) return false
-		sessionStorage.setItem('ekko.intro', 'seen')
-		return true
-	} catch {
-		// With storage blocked, only play on request.
-		return replay
-	}
-}
 
 function homeHtml() {
 	return `<div class="front-start front-modes" aria-live="polite"></div>
@@ -35,10 +24,9 @@ function homeHtml() {
 	</div>`
 }
 
-// The Moog comes in after eight bars of dodgethis-theme. The two A4s fall on the
-// downbeat and the snare one beat later. Leave the Ball's transform to the hop.
-function trumpet(ball, duration) {
-	const hop = ball.animate(
+// The Moog comes in after eight bars of dodgethis-theme. The second k dances to it.
+function trumpet(letter, duration) {
+	const hop = letter.animate(
 		[
 			{ offset: 0, translate: '0 0', scale: '1', rotate: '0deg' },
 			{ offset: 0.12, translate: '0 0.035em', scale: '1.08 0.88', rotate: '-4deg' },
@@ -75,7 +63,7 @@ function trumpet(ball, duration) {
 // Wait for the matching print, not a frame of bare canvas between the two pages.
 async function transitionMenu(others, signal, switchPage) {
 	const print = new Image()
-	const tall = matchMedia('(max-aspect-ratio: 4/5)').matches
+	const tall = others && matchMedia('(max-aspect-ratio: 4/5)').matches
 	print.src = `/splash/impact${others ? '-empty' : ''}${tall ? '-tall' : ''}.webp`
 	try {
 		await print.decode()
@@ -342,35 +330,11 @@ export function homeMenu(
 			// The lobby hands back its sky on Esc. Keep it offstage until a map is picked.
 			let backdrop = options.backdrop ?? null
 			activeBackdrop = backdrop
-			const letters = [...el.querySelectorAll('.front-letter')]
+			const letters = [
+				...el.querySelectorAll(others ? '.front-letter' : '.front-letter:not(.front-ball)'),
+			]
 			const ball = el.querySelector('.front-ball')
 			const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-			let intro = null
-			function finishIntro() {
-				intro?.remove()
-				intro = null
-				el.classList.remove('front-intro')
-			}
-			if (options.intro && !reduced.matches && firstVisit()) {
-				intro = document.createElement('p')
-				intro.className = 'front-credit'
-				intro.innerHTML = '<span>A game by Heltborg Studios</span>'
-				// Cancel the tap itself, or its delayed click can start the game underneath.
-				const skip = (event) => {
-					event.preventDefault()
-					finishIntro()
-				}
-				intro.addEventListener('touchstart', skip, { passive: false })
-				intro.onpointerdown = (event) => {
-					if (event.pointerType !== 'touch') skip(event)
-				}
-				intro.onanimationend = (event) => {
-					if (event.target === intro) finishIntro()
-				}
-				reduced.addEventListener('change', finishIntro, { once: true, signal: run.signal })
-				chrome.querySelector('.front-heading').after(intro)
-				el.classList.add('front-intro')
-			}
 			let hop = null
 			if (!others) {
 				const beat = 60 / 112
@@ -379,7 +343,10 @@ export function homeMenu(
 				// Reserve the length of one idle dodge before the breath, even across a loop.
 				const quiet = 0.62
 				run.system('present', () => {
-					const at = reduced.matches ? null : app.audio.musicPosition('theme', breath + quiet)
+					const at =
+						intro?.playing || reduced.matches
+							? null
+							: app.audio.musicPosition('theme', breath + quiet)
 					if (at === null || at < 0 || at >= quiet + duration) {
 						hop?.cancel()
 						hop = null
@@ -387,7 +354,7 @@ export function homeMenu(
 					}
 					// Never catch up on a missed downbeat when returning or unmuting.
 					if (!hop && at > quiet + breath) return
-					hop ??= trumpet(ball, duration)
+					hop ??= trumpet(letters[2], duration)
 					hop.currentTime = (at - quiet) * 1000
 				})
 			}
@@ -400,7 +367,7 @@ export function homeMenu(
 			const next = () => {
 				blip = setTimeout(
 					() => {
-						if (hop || reduced.matches) return next()
+						if (intro?.playing || hop || reduced.matches) return next()
 						if (Math.random() < 0.3) play(ball, 'front-glint')
 						else {
 							const letter = letters[Math.floor(Math.random() * letters.length)]
@@ -440,7 +407,9 @@ export function homeMenu(
 			const inert = outside.map((child) => child.inert)
 			outside.forEach((child) => (child.inert = true))
 			document.body.append(el)
-			if (!others) mountImpact(el, run.signal, () => playUse(app.audio, 'splash.knock'))
+			const center =
+				!others && mountImpact(el, run.signal, () => playUse(app.audio, 'splash.knock'))
+			const intro = !others && homeIntro(el, run, reduced, options.intro, center)
 			// The lobby takes `el` and the backdrop in it; the tiles fly away above it on their own sheet.
 			const sheet = document.createElement('div')
 			sheet.className = 'moba-front front-leaving'
@@ -652,9 +621,11 @@ export function homeMenu(
 			window.addEventListener(
 				'keydown',
 				(event) => {
-					if (intro) {
-						if (!event.ctrlKey && !event.altKey && !event.metaKey) event.preventDefault()
-						return finishIntro()
+					if (event.code === 'Backquote' || event.key === '~') return
+					if (intro?.playing) {
+						if (event.ctrlKey || event.altKey || event.metaKey || event.key === 'Shift') return
+						event.preventDefault()
+						return intro.skip()
 					}
 					if (event.code === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey) {
 						const end = event.shiftKey ? 0 : buttons.length - 1
@@ -681,9 +652,9 @@ export function homeMenu(
 			run.system('input', () => {
 				const input = app.input.consumeMenuInput()
 				const pad = app.input.pad()
-				if (intro && (input.move || input.confirm || pad?.buttons.some(Boolean))) {
+				if (intro?.playing && (input.move || input.confirm || pad?.buttons.some(Boolean))) {
 					app.input.resetActions()
-					return finishIntro()
+					return intro.skip()
 				}
 				if (!chooserOpen()) return controls.pad(input, pad)
 				const held = !!pad?.buttons[1]
