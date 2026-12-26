@@ -17,6 +17,7 @@ const coilTime = 0.62,
 	pinned = 1.65,
 	recovery = 0.48
 const impact = coilTime + strikeTime
+const billLength = 1.65
 
 export function createHeron(x, z, stride, lane = x, enterAt = 0) {
 	return {
@@ -61,9 +62,9 @@ export function heronPose(bird, t) {
 	}
 	const pitch = 0.48 - 0.23 * coil + lunge * (1.09 - 0.12 * reach)
 	const yaw = 0.17 * (1 - lunge)
-	const dx = 1.65 * Math.sin(yaw) * Math.cos(pitch),
-		dy = -1.65 * Math.sin(pitch),
-		dz = 1.65 * Math.cos(yaw) * Math.cos(pitch)
+	const dx = billLength * Math.sin(yaw) * Math.cos(pitch),
+		dy = -billLength * Math.sin(pitch),
+		dz = billLength * Math.cos(yaw) * Math.cos(pitch)
 	const head = {
 		x: 0.16 * (1 - lunge) - lunge * dx,
 		y: (2.85 - 0.52 * coil) * (1 - lunge) + lunge * (target.y - dy),
@@ -145,7 +146,7 @@ export function stepHerons(
 	t,
 	dt,
 	player,
-	{ blocked, supported, touches, emit, miss, chase, walkBlocked },
+	{ blocked, supported, touches, emit, miss, chase, walkBlocked, spear },
 ) {
 	if (birds[flockSize - 1]?.enterAt === Infinity) reinforce(birds, t, player, emit)
 	const ready = !birds.some((b) => b.attackAt !== null && t - b.attackAt < 1.05)
@@ -173,6 +174,7 @@ export function stepHerons(
 			const from = world(bird, heronPose(bird, t - dt).tip)
 			if (blocked(head, tip, 0.07) || blocked(from, tip, 0.07)) continue
 			if (touches(from, tip) && !blocked(tip, player, 0.04)) return { ...tip, shooter: head }
+			if (bird.followThrough) spear(from, tip, 0.07)
 			if (age >= impact) {
 				emit('pin', tip)
 				miss(bird)
@@ -207,6 +209,13 @@ export function stepHerons(
 		if (!supported(target) || blocked({ ...bird, y: 0.15 }, target, 0.12)) continue
 		attacker = bird
 		bird.reach = reach
+		// He drives the bill through your place. Inside a bill's length, or up against
+		// a wall, he must stab down as usual or the point would pass over your head.
+		if (bird.followThrough && d > billLength) {
+			const far = reach + Math.min(bird.followThrough, d - billLength)
+			const end = world(bird, { x: 0, y: 0.03, z: far })
+			if (supported(end) && !blocked(target, end, 0.12)) bird.reach = far
+		}
 	}
 	if (attacker) {
 		attacker.attackAt = attacker.lastAttack = t

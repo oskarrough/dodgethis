@@ -1,0 +1,38 @@
+{
+	"title": "The spearfisher",
+	"seed": 4876,
+	"shadows": true,
+	"aloft": 0.55,
+	"spawn": { "x": -6, "z": 3, "yaw": -0.64, "pitch": -0.23 },
+	"jars": [
+		{
+			"preset": "big",
+			"x": -4.8,
+			"z": 1.66,
+			"put": true,
+			"fireAt": 0.13,
+			"opening": { "gentle": true, "flight": 1, "loft": 0.24 }
+		},
+		{ "preset": "big", "x": -9.3, "z": -4.7, "put": true, "fireAt": 1.95 },
+		{ "preset": "tall", "x": -2.7, "z": -4.7, "put": true, "fireAt": 2.75 }
+	],
+	"boxes": [
+		{ "id": "north", "x": -6, "z": -7.25, "halfX": 7, "halfZ": 0.25, "height": 2.4 },
+		{ "id": "south", "x": -6, "z": 7.25, "halfX": 7, "halfZ": 0.25, "height": 2.4 },
+		{ "id": "west", "x": -13.25, "z": 0, "halfX": 0.25, "halfZ": 7.5, "height": 2.4 },
+		{ "id": "east", "x": 1.25, "z": 0, "halfX": 0.25, "halfZ": 7.5, "height": 2.4 }
+	],
+	"zones": [
+		{
+			"preset": "heron",
+			"hunter": { "pace": 4.3, "pinned": 0.72, "followThrough": 1.45 },
+			"x": -8.65,
+			"z": 5.12,
+			"r": 0.8,
+			"put": true,
+			"count": 1,
+			"firstAt": 0,
+			"shotDelay": 0
+		}
+	]
+}

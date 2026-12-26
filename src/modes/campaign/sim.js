@@ -2356,16 +2356,19 @@ export function createSimulation(
 		if (ball.y < ballLimit || (range && sim.t - ball.sight.at > 3.5)) ball.gone = true
 	}
 
+	// How the blow landed, for the eye and ear only: which way it drove, and how squarely.
+	function impact(normal, vx, vy, vz) {
+		const speed = Math.hypot(vx, vy, vz) || 1
+		const push = { x: vx / speed, y: vy / speed, z: vz / speed }
+		return { push, square: Math.max(0, -dot(normal, push)) }
+	}
+
 	function landShot(ball, hit) {
 		if (range) return markRangeHit(ball, hit)
 		if (!hit.jar && !hit.foe) return bounceShot(ball, hit)
 		const { point: contact, precision, jar, foe } = hit
 		if (jar && loan) return loan.gulp(jar, ball)
-		const speed = Math.hypot(ball.vx, ball.vy, ball.vz) || 1
-		const push = { x: ball.vx / speed, y: ball.vy / speed, z: ball.vz / speed }
-		const { x, y, z } = hit.normal
-		// How the blow landed, for the eye and ear only: which way it drove, and how squarely.
-		const blow = { push, square: Math.max(0, -(x * push.x + y * push.y + z * push.z)) }
+		const blow = impact(hit.normal, ball.vx, ball.vy, ball.vz)
 		Object.assign(ball, along(contact, hit.normal, T.ballRadius))
 		ball.vx *= -0.25
 		ball.vz *= -0.25
@@ -2410,6 +2413,10 @@ export function createSimulation(
 			defeat(foe)
 			return
 		}
+		strikeJar(jar, contact, blow, precision, ball)
+	}
+
+	function strikeJar(jar, contact, blow, precision, ball) {
 		// Where on the pot it landed: round from its face, and up from its foot in its own size.
 		blow.turn = Math.atan2(contact.x - jar.x, contact.z - jar.z) - jar.yaw
 		blow.rise = (contact.y - jar.y) / jar.scale
@@ -2432,7 +2439,7 @@ export function createSimulation(
 			x: jar.x,
 			y: jar.y,
 			z: jar.z,
-			ball: ball.id,
+			...(ball ? { ball: ball.id } : { speared: true }),
 			precision: precision && !jar.coat,
 			...(jar.id === 'puffer' ? { puff: pufferPose(jar.windup).puff } : {}),
 			contact,
@@ -2747,6 +2754,16 @@ export function createSimulation(
 		blocked: (a, b, radius) => obstacles.some((o) => crossing(a, b, o, radius) !== null),
 		supported: architecture ? ({ x, z }) => architecture.floor(x, 0.25, z) === 0 : onFloor,
 		touches: (a, b) => playerContact(a, b, 0.07) !== null,
+		// Only the sweeping point can pierce clay, not the shadow or the pinned bill.
+		spear(from, tip, radius) {
+			for (const jar of jars) {
+				if (!jar.alive || (jar.id !== 'tinaja' && jar.id !== 'botijo')) continue
+				const hit = jarHit(from, tip, jar, radius)
+				if (!hit) continue
+				const { x, y, z } = delta(from, tip)
+				strikeJar(jar, hit.point, impact(hit.normal, x, y, z), true)
+			}
+		},
 		emit: fact,
 		miss: (bird) => (bird.hunter && jars.some((j) => j.alive) ? undefined : catchOnMiss()),
 	}
