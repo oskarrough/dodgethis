@@ -34,12 +34,17 @@ export function drawnSun(own) {
 		paint: /* glsl */ `
 			bool east = p.x >= 78.84 && p.x <= 79.01 && p.z >= 61. && p.z < 72.3 && N.x < -.9;
 			bool north = p.z >= 60.99 && p.z < 61.02 && p.x >= 74.8 && p.x <= 79. && N.z > .9;
-			if (painted && (east || north) && p.y >= 1.8 && p.y < 6.87) {
-				vec2 sheet = vec2(east ? p.z - 56.75 : p.x - 74.75, 7.18 - p.y) / vec2(15.5, 5.5);
-				vec3 stick = texture2D(wax, sheet + vec2(.0012,.003) * vec2(fleck - .5, pore - .5)).rgb;
-				vec3 shade = stick * vec3(.23,.2,.24) + vec3(.009,.009,.027);
-				vec3 honey = stick * vec3(1.34,1.08,.8);
-				col = mix(shade, honey, direct) * (1. + .24 * (pore - .5));
+			bool wall = (east || north) && p.y >= 1.8 && p.y < 6.87;
+			bool stair = p.x >= 67. && p.x <= 72.4 && abs(p.z - 70.) < 1.2 && p.y >= 4.5 && (N.y > .1 || N.x > .9);
+			if (painted && (wall || stair)) {
+				// Distance along the stone includes both the run and the drop.
+				vec2 sheet = stair ? vec2(p.x - 67. + 7.2 - p.y, p.z - 70. + 6.75)
+				                   : vec2(east ? p.z - 56.75 : p.x - 74.75, 7.18 - p.y);
+				vec2 grain = vec2(.0012,.00206) * vec2(fleck - .5, pore - .5);
+				vec4 pigment = texture2D(wax, sheet / vec2(15.5, 8.) + grain);
+				vec3 shade = pigment.rgb * vec3(.23,.2,.24) + vec3(.009,.009,.027);
+				vec3 honey = pigment.rgb * vec3(1.34,1.08,.8);
+				col = mix(col, mix(shade, honey, direct) * (1. + .24 * (pore - .5)), pigment.a);
 			}
 		`,
 	}

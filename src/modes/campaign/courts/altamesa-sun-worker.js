@@ -4,7 +4,7 @@ import { crayonBox } from '../../../core/crayon.js'
 // centre of the carving is just below the floor, six metres past the fold.
 function drawSun() {
 	const { mark, rnd, pick, stroke, arc } = crayonBox(73)
-	const canvas = new OffscreenCanvas(1984, 704)
+	const canvas = new OffscreenCanvas(1984, 1024)
 	const ctx = canvas.getContext('2d', { willReadFrequently: true })
 	const sheet = { ctx }
 	const x = 1312,
@@ -15,7 +15,11 @@ function drawSun() {
 
 	// Rub the side of the stick across the red ground, then scratch through it.
 	ctx.fillStyle = '#8d372c'
-	ctx.fillRect(0, 0, canvas.width, canvas.height)
+	ctx.save()
+	ctx.beginPath()
+	ctx.rect(0, 0, canvas.width, y)
+	ctx.clip()
+	ctx.fillRect(0, 0, canvas.width, y)
 	ctx.fillStyle = '#762a2a'
 	ctx.beginPath()
 	ctx.arc(x, y, radius * 0.9, -Math.PI, 0)
@@ -139,6 +143,54 @@ function drawSun() {
 			v = rnd(-650, 0)
 		const line = stroke(u, v, u + rnd(23, 102), v - rnd(24, 80), -0.09)
 		drag(line, pick(['peach', 'vermilion', 'apricot']), rnd(1, 2.4), 2, 0.53)
+	}
+	ctx.restore()
+
+	// Unroll the upper flight, risers and all, below the wall. The two margins
+	// wander in and out of the steps, with a few long slivers caught in the wax.
+	ctx.translate(0, 864)
+	for (const side of [-1, 1]) {
+		ctx.save()
+		ctx.scale(1, side)
+		const line = [
+			[18, 123],
+			[138, 70],
+			[286, 97],
+			[500, 140],
+			[685, 66],
+			[865, 107],
+			[990, 117],
+			[1030, 88],
+		]
+		if (side < 0) line.reverse().forEach((p) => (p[0] = 1048 - p[0]))
+		drag(line, 'vermilion', 66, 3, 1, 14)
+		drag(line, 'apricot', 38, 3, 1, 9)
+		drag(line, 'paleyellow', 9, 3, 1, 3)
+		drag(
+			line.map(([u, v]) => [u, v - 40]),
+			'peach',
+			5,
+			2,
+			1,
+			2,
+		)
+		for (const u of side > 0 ? [240, 785] : [432]) {
+			ctx.save()
+			ctx.translate(u, 91)
+			ctx.rotate(1.37)
+			hatch(
+				[
+					[0, 134],
+					[-32, -40],
+					[0, -89],
+					[29, -40],
+				],
+				false,
+				-0.84,
+			)
+			ctx.restore()
+		}
+		ctx.restore()
 	}
 	return canvas.transferToImageBitmap()
 }
