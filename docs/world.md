@@ -44,7 +44,7 @@ When the text gets long, count the articles. A paragraph that reads "the Gate, t
 
 ## Names
 
-Names are characters first. A boss, a place or a hero should sound like someone you could meet, and a child in Madrid, Osaka or Lagos should be able to shout it across a playground after hearing it once.
+Names are characters first. A boss, a place or a hero should sound like someone you could meet, and someone in Madrid, Osaka or Lagos should be able to shout it across a crowded room after hearing it once.
 
 - **A proper name, no article.** Altamesa, not the Hollow Mesa; Gnomon, not the Sundial. Common things that have no personality stay common nouns (the Ball, the portal, a waystone, a keep), and that is fine, but anything you fight or visit gets a name.
 - **Short and sayable.** Two or three syllables, at most four. Spelled the way it sounds in most European languages and in Japanese katakana, with no silent letters and no apostrophes.

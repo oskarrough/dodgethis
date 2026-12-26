@@ -12,7 +12,7 @@ Leave the player room to fool about, even while choosing a level or waiting for 
 
 ## The delight
 
-_What would a child drag somebody across the room to see?_
+_What would you drag somebody across the room to see?_
 
 It is seldom the largest thing in the World. A wheel still turning in an empty room tells you that somebody was there a moment ago. A Heron who finds you staring, holds your eye and leaves through a hole in the wall has treated you as a person, and a rude one. Delight begins when the World seems to have been getting on with its life and then takes notice of you in particular.
 
@@ -30,7 +30,7 @@ The statue under the Aqueduct moves only while you are not looking. The first ti
 
 Hitting three things that sit still and wait for it is a chore, however prettily they light up. Before you build a room, write down the question the player will be asking a few seconds after walking in, and two different things they might try to answer it. If you can't, the room has no idea in it yet.
 
-When something small stirs in the distance, and stirs again, give the player a way to make it happen now. A child who has seen a wonder once will stand and wait for it a second time, but not a third. Put a ball in the right place, or a step on the right stone, and the wonder becomes theirs to show to somebody else.
+When something small stirs in the distance, and stirs again, give the player a way to make it happen now. A player who has seen a wonder once will stand and wait for it a second time, but not a third. Put a ball in the right place, or a step on the right stone, and the wonder becomes theirs to show to somebody else.
 
 A thrown ball is the first thing a new player says to anybody. Whoever it reaches should answer, and answer in character: the first jar takes it for a Challenge, the resting Puffer is offended, the vain Heron throws it back. If a ball passes through a creature as though nobody were there, the player learns that nobody is.
 
