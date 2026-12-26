@@ -527,6 +527,11 @@ export const sounds = {
 	'rosca.clink': sound('Rosca', 'The glaze rings after the lid shuts', (a, point, gain, how) =>
 		a.blip({ ...how, freq: 1700, dur: 0.12, gain: 0.12 * gain }),
 	),
+	'ippo.bell': sound('Ippo', "The goat's bell on his chimney", (a, point, gain, how) => {
+		a.blip({ ...how, freq: 1480, type: 'triangle', dur: 0.5, gain: 0.16 * gain })
+		a.blip({ ...how, freq: 2230, dur: 0.3, gain: 0.08 * gain, delay: 0.02 })
+		a.blip({ ...how, freq: 1320, type: 'triangle', dur: 0.4, gain: 0.1 * gain, delay: 0.19 })
+	}),
 	'tinaja.gulp': sound('Tinaja', 'She swallows a ball', (a, point, gain, how) =>
 		a.playSample(WOOD, { ...how, gain: 0.9 * gain, rate: 0.65 }),
 	),

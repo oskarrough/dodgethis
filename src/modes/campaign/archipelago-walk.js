@@ -35,6 +35,7 @@ import { softPot } from './creatures/soft-pot.js'
 import { sleeperSolid } from './creatures/door-snapper.js'
 import { sundialStone } from './creatures/sundial-botijo.js'
 import { homecomings } from './creatures/homecoming.js'
+import { ippoStroll } from './creatures/ippo.js'
 import { fetchingSnapper } from './creatures/fetching-snapper.js'
 import { kingAtHome } from './creatures/king-home.js'
 import { carried, createReins } from './creatures/king.js'
@@ -544,6 +545,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const seesaw = pufferSeesaw(walk, run.signal, () => !cleared.has('island-level-9'))
 	const skim = skimmer(walk, run.signal)
 	const pennants = roadPennants(walk, run.signal)
+	const ippo = ippoStroll(walk, run.signal)
+	architecture.stonework.push(...ippo.solids)
 	architecture.stonework.push(...burrowSolids)
 	// ?owl has the stick owl about at once, at the nearest of his houses.
 	const owl = stickOwl(walk, run.signal, memory?.stickOwl, {
@@ -1010,7 +1013,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			spot = sim.landing(spawn) ?? sim.landing(home) ?? sim.landing({ ...home, y: Infinity })
 		}
 		placePlayer({ ...spot, yaw: at.yaw, pitch: at.pitch })
-		Object.assign(lastSafe, spot, { yaw, pitch })
+		if (!ippo.bears(spot)) Object.assign(lastSafe, spot, { yaw, pitch })
 	}
 
 	function saveProgress() {
@@ -1050,6 +1053,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		seesaw.reset()
 		dream.reset()
 		skim.reset()
+		ippo.reset()
 		copycat.reset()
 		owl.reset()
 		puffers.reset()
@@ -2247,6 +2251,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			keeper.ball(sim)
 			seesaw.ball(sim)
 			dream.step(sim, sub)
+			ippo.ball(sim)
 			owl.ball(sim, sub)
 			ferry.skim(sim, sub)
 			dial.hold(sim, Math.hypot(input.move.x, input.move.z) > 0.01 || input.jump || input.dash)
@@ -2261,7 +2266,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		tellFacts()
 		if (p.grounded) {
 			walked += Math.hypot(p.x - beforeX, p.z - beforeZ)
-			if (!falling && !ferry.sailing && p.y > fallY + 2) {
+			if (!falling && !ferry.sailing && p.y > fallY + 2 && !ippo.bears(p)) {
 				swoop.stand(p)
 				lastSafe.x = p.x
 				lastSafe.y = p.y
@@ -2721,6 +2726,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		keeper(active && !flying && !closeEditor ? dt : 0, sim, active ? camera : null, landing.waits)
 		seesaw.draw(walking ? dt : 0, sim.player)
 		skim(walking ? dt : 0, sim, !!challenging || ferry.sailing || swoop.active)
+		ippo.update(walking ? dt : 0, sim.player)
 		pennants(walking ? dt : 0)
 		owl(walking ? dt : 0, sim, !!challenging || ferry.sailing || swoop.active)
 		eachChair((c) =>
@@ -3034,6 +3040,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				fall: () => swoop.flight,
 				flyer,
 				owl,
+				ippo,
 				homecoming,
 				copycat,
 			},
