@@ -2022,6 +2022,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	}
 
 	function answerInvitation() {
+		if (momo.asleep) return rouse()
 		if (swoop.active || climbOn()) return
 		if (ferry.depart(sim.player)) return
 		// Enter answers only the invitation that is showing. A creature behind your shoulders
@@ -2052,6 +2053,26 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}
 		throwBall(true)
 	}
+	// Whatever wakes you beside Momo does only that: a stick, a key or a finger still down has to be let go
+	// before it counts again.
+	function rouse(pixels) {
+		if (!momo.rouse(pixels)) return
+		heldOver = true
+		rested = 0
+		touch.drop()
+	}
+	// Any button of a gamepad, whether the walk has a use for it or not, and either stick. Start is for
+	// the pause. Read in every frame, so a button held since before you fell asleep is no news.
+	let padDown = []
+	function padStirs() {
+		const pad = app.input.pad()
+		const was = padDown
+		padDown = pad?.buttons ?? []
+		return (
+			padDown.some((down, i) => down && !was[i] && i !== 9) ||
+			!!pad?.axes.some((push) => Math.abs(push) > 0.3)
+		)
+	}
 	function look(across, down) {
 		if (challenging?.posting || challenging?.room?.blown) return
 		yaw -= across
@@ -2059,7 +2080,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	}
 	const onMove = (e) => {
 		if (!active || !locked()) return
-		if (momo.asleep) momo.rouse(Math.abs(e.movementX) + Math.abs(e.movementY))
+		if (momo.asleep) rouse(Math.abs(e.movementX) + Math.abs(e.movementY))
 		else look(e.movementX * T.look, e.movementY * T.look)
 	}
 	const onKey = (e) => {
@@ -2201,8 +2222,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		rested = resting ? rested + dt : 0
 		if (rested > 0.3 && (touch.using || app.input.activeDevice() === 'gamepad')) heldOver = false
 		const dozing = momo.asleep
-		// Keys and fingers wake you before they get this far (controlWalk). This is for a gamepad.
-		if (dozing && (intent.pressed.length || Math.hypot(push.x, push.z) > 0.3)) momo.rouse()
 		const input = {
 			move: sailing || heldOver || dozing ? { x: 0, z: 0 } : push,
 			jump: !sailing && !dozing && pressed('jump'),
@@ -2368,6 +2387,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	function presentWalk({ dt }) {
 		if (active) elapsed += dt
 		const walking = active && !flying && !closeEditor
+		// Keys and fingers wake you in controlWalk.
+		if (padStirs() && walking && momo.asleep) rouse()
 		if (walking) stepWalk(dt)
 		else swoop.hush()
 		view.setTime(elapsed, dt, walking ? sim.player : null)
@@ -2931,7 +2952,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		})
 		touch.own(scope.signal, {
 			live: () => active && !flying && !closeEditor,
-			look,
+			look(across, down) {
+				if (momo.asleep) rouse(Math.hypot(across, down) / T.touch.look)
+				else look(across, down)
+			},
 			act: throwBall,
 			beckon: () => beckonPress(true),
 			swap: () => paints() && graffiti.swap(),
@@ -2964,7 +2988,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					// Refusing the press also keeps a finger from arriving again later as a mouse.
 					e.preventDefault()
 					e.stopImmediatePropagation()
-					momo.rouse()
+					rouse()
 				},
 				{ capture: true, passive: false, signal: scope.signal },
 			)

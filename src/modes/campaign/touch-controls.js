@@ -304,6 +304,8 @@ export function createTouchControls(canvas, run) {
 			return move
 		},
 		held,
+		// Fingers already down count for nothing until they lift and come down again.
+		drop: cancel,
 		shown: () => shown,
 		// Phones follow a tap with mouse events of their own. We have already answered those.
 		answered: () => using && (played || live()),

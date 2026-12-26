@@ -1,9 +1,10 @@
 import * as THREE from 'three'
-import { blip, noise, onBus } from '../../../core/audio.js'
+import { onBus, worldLoop } from '../../../core/audio.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
 import { createTraveller } from '../../../core/traveller/figure.js'
 import { canKit } from '../graffiti.js'
 import { createOutfit } from '../outfit.js'
+import { playSound } from '../sound-uses.js'
 import T from '../tune.js'
 import { pose as jarPose } from './jar-pipe-acting.js'
 import { momoFigure } from './momo-figure.js'
@@ -20,14 +21,14 @@ import './momo.css'
 // Hook: `const momo = momoAt(scene, signal, { jars, clear })`; push `momo.solids` into the walk's collider;
 // `momo(dt, sim, { busy, can })` each frame, with `dt` 0 while paused; `momo.away()` when the walk is
 // left, for flight, an editor or a fight. While `momo.asleep` the walk takes no input: `momo.rouse()` hears that
-// there was some. `momo.lens(camera)` gives the lens to draw with, and `momo.tell(fact)` hears what balls hit.
+// there was some, and says whether it woke you. `momo.lens(camera)` gives the lens to draw with, and `momo.tell(fact)` hears what balls hit.
 
 const AT = { x: 28.2, y: 1.8, z: 49, face: Math.PI }
 const HEAD = { x: AT.x, y: AT.y + 0.5, z: AT.z - 1.3 }
 const NOTICES = 6.5 // metres
 const CATCHING = 5 // near enough to catch it from him
 const LEFT = 8 // far enough off to count as gone
-const STROLL = 1.2 // m/s: any faster and you are only passing
+const STILL = 0.3 // m/s: any faster and you are only passing
 const YAWN = { shut: 2.35, over: 4.1 }
 const PAUSE = 1.3 // seconds between two yawns while you look on
 const FORGETS = 12 // seconds unwatched until he starts his count again
@@ -171,7 +172,7 @@ export function momoAt(scene, signal, { jars, clear }) {
 	let struck = Infinity // seconds since a ball hit him
 	let turn = 0
 	let aside = 1 // which cheek he yawns over
-	let puffed = 0
+	let given = null // { jar, age }: who has caught it from you, and how far on she is
 	let jogged = 0
 	const his = [1, 1]
 	const lensEye = new THREE.Vector3()
@@ -187,6 +188,7 @@ export function momoAt(scene, signal, { jars, clear }) {
 		unseen = Infinity
 		share = { seen: 0, all: 0 }
 		spent = false
+		given = null
 		nap = null
 		outside = false
 		jogged = 0
@@ -195,32 +197,29 @@ export function momoAt(scene, signal, { jars, clear }) {
 	}
 
 	// Heard from where you stand, whichever place you see it from.
-	function voice(at, player, make) {
+	function heard(at, player) {
 		const dx = at.x - player.x
 		const dz = at.z - player.z
 		const d = hypot(dx, dz)
-		if (d > 20) return
 		const right = dx * cos(player.yaw) - dz * sin(player.yaw)
-		const spatial = {
-			gain: 1 / (1 + (d / 5) ** 2),
+		return {
+			gain: d > 16 ? 0 : 1 / (1 + (d / 5) ** 2),
 			pan: clamp((0.8 * right) / Math.max(d, 1), -0.8, 0.8),
 		}
-		onBus('world', () => make(spatial))
 	}
-	// A breath is many short puffs: `noise` has only a quarter of a second in it.
-	function breathe(dt, player, gain, from) {
-		puffed -= dt
-		if (gain < 0.004 || puffed > 0) return
-		puffed = 0.09
-		voice(HEAD, player, (spatial) =>
-			noise({ spatial, from, to: from * 0.85, dur: 0.24, attack: 0.09, gain, q: 0.9 }),
-		)
+	function voice(id, at, player) {
+		const spatial = heard(at, player)
+		if (spatial.gain) onBus('world', () => playSound(id, { spatial, rateJitter: 0.04 }))
 	}
-	const groan = (player, gain = 1) =>
-		voice(HEAD, player, (spatial) => {
-			blip({ spatial, freq: 128, slideTo: 74, type: 'triangle', dur: 1.25, gain: 0.3 * gain })
-			blip({ spatial, freq: 193, slideTo: 109, type: 'sine', dur: 1.05, gain: 0.14 * gain })
-		})
+	// His breath is one loop swelling and sinking, so the music never dips for it.
+	const breath = worldLoop('/sfx/kept/you.wind--rushing-loop-003.ogg', signal)
+	function breathe(player) {
+		const { gain, pan } = heard(HEAD, player)
+		const slow = 0.1 * Math.max(0, sin(t * 1.5))
+		const gape = yawn === null || yawn > 2.9 ? 0 : gapeAt(yawn)
+		const level = Math.max(yawn === null ? slow : 0, 0.3 * gape)
+		breath(gain * level, pan, 420 + 900 * gape)
+	}
 
 	function looksAt(player, at, y, within) {
 		const dx = at.x - player.x
@@ -236,6 +235,8 @@ export function momoAt(scene, signal, { jars, clear }) {
 		const d = hypot(player.x - HEAD.x, player.z - HEAD.z)
 		const level = Math.abs(player.y - AT.y) < 0.6
 		const seen = d < NOTICES && level && looksAt(player, HEAD, HEAD.y, 0.86)
+		// Standing safe and still before him with your eyes on him, now.
+		const rapt = seen && able && d < CATCHING && hypot(player.vx, player.vz) < STILL
 		struck += dt
 		carrying -= dt
 		if (d > LEFT) {
@@ -245,10 +246,11 @@ export function momoAt(scene, signal, { jars, clear }) {
 		unseen = seen ? 0 : unseen + dt
 		if (unseen > FORGETS) count = 0
 		noticed = unseen < 1.5 ? noticed + dt : 0
-		if (nap?.kind === 'asleep') return breathe(dt, player, 0.05 * Math.max(0, sin(t * 1.5)), 260)
+		if (nap?.kind === 'fall' && !rapt) stir()
+		if (nap?.kind === 'droop' && !able) wake(WAKE.quickly)
+		if (nap?.kind === 'asleep') return
 
 		if (yawn === null) {
-			breathe(dt, player, 0.035 * Math.max(0, sin(t * 1.5)), 240)
 			wait -= dt
 			// With nobody looking he yawns now and then all the same.
 			if (wait <= 0 && (noticed > 1.1 || (!seen && wait < -9))) {
@@ -261,19 +263,13 @@ export function momoAt(scene, signal, { jars, clear }) {
 		const before = yawn
 		yawn += dt
 		const past = (at) => before < at && yawn >= at
-		const gape = gapeAt(yawn)
-		if (yawn < 1.7) breathe(dt, player, 0.13 * gape, 420 + 500 * gape)
-		else if (yawn < 2.9) breathe(dt, player, 0.16 * gape, 520)
-		if (past(1.5)) groan(player)
-		if (past(YAWN.shut + 0.36))
-			voice(HEAD, player, (spatial) =>
-				blip({ spatial, freq: 210, slideTo: 90, type: 'triangle', dur: 0.07, gain: 0.25 }),
-			)
+		if (past(1.5)) voice('momo.yawn', HEAD, player)
+		if (past(YAWN.shut + 0.36)) voice('momo.smack', HEAD, player)
 		if (yawn > 0.5 && yawn < YAWN.shut) {
 			share.all += dt
-			if (seen && able && d < CATCHING && hypot(player.vx, player.vz) < STROLL) share.seen += dt
+			if (rapt) share.seen += dt
 		}
-		if (past(YAWN.shut) && share.seen > 0.65 * share.all && !nap) {
+		if (past(YAWN.shut) && rapt && share.seen > 0.65 * share.all && !nap) {
 			if (!spent) count++
 			carrying = CARRIES
 			nap =
@@ -300,14 +296,26 @@ export function momoAt(scene, signal, { jars, clear }) {
 			if (!looksAt(player, jar, (jar.ground + jar.lip) / 2, 0.93)) continue
 			carrying = 0
 			jar.play(stifled, {})
-			voice(jar, player, (spatial) => {
-				blip({ spatial, delay: 0.5, freq: 240, slideTo: 420, dur: 1.1, gain: 0.12 })
-				blip({ spatial, delay: 2.2, freq: 390, slideTo: 170, dur: 0.6, gain: 0.2 })
-			})
+			given = { jar, age: 0 }
 			return
 		}
 	}
 
+	// Her sounds go by what she is seen doing, so they stop when she is called away to a Challenge.
+	function hearJar(player, able) {
+		if (!given) return
+		const { jar, age } = given
+		if (!able || jar.playing?.act !== stifled) return (given = null)
+		given.age = jar.playing.age
+		if (age < 0.5 && given.age >= 0.5) voice('jar.stifle', jar, player)
+		if (age < 2.2 && given.age >= 2.2) voice('jar.sigh', jar, player)
+	}
+
+	// Disturbed on the way down: he has to begin nearly all over again.
+	function stir() {
+		count = 1
+		wake(WAKE.quickly)
+	}
 	function wake(how) {
 		nap = { kind: 'wake', age: 0, how, from: drawn }
 	}
@@ -333,7 +341,7 @@ export function momoAt(scene, signal, { jars, clear }) {
 		}
 	}
 
-	function stepNap(dt, sim, able) {
+	function stepNap(dt, sim) {
 		if (!nap) return lids(0)
 		const { player } = sim
 		nap.age += dt
@@ -344,10 +352,7 @@ export function momoAt(scene, signal, { jars, clear }) {
 			if (age > 1.45) nap = null
 			lids(shut)
 		} else if (kind === 'fall') {
-			if (!able || stirred(nap.from, player)) {
-				count = 1
-				return wake(WAKE.quickly)
-			}
+			if (stirred(nap.from, player)) return stir()
 			lids(
 				age < 0.45
 					? 0.7 * ease(age / 0.45)
@@ -446,23 +451,27 @@ export function momoAt(scene, signal, { jars, clear }) {
 
 	// `able` is an ordinary walk with your feet on the floor. `can` is the paint can in your hand, or null.
 	const momo = (dt, sim, { busy = false, can = null } = {}) => {
-		if (!dt) return
+		if (!dt) return breath(0)
 		const step = Math.min(dt, 1 / 20)
 		const { player } = sim
 		const able = !busy && player.grounded && Math.abs(player.y - AT.y) < 0.3
 		t += step
 		if (outside && !able) momo.away()
 		stepMomo(step, player, able)
+		breathe(player)
+		hearJar(player, !busy)
 		if (able) giveAway(player)
-		stepNap(step, sim, able)
+		stepNap(step, sim)
 		if (outside) sleeper.draw(t, player, can ?? (player.held === null ? null : 'ball'))
 		if (hypot(player.x - AT.x, player.z - AT.z) < 45) draw(step, player)
 	}
 	momo.solids = solids
 	Object.defineProperty(momo, 'asleep', { get: () => outside })
 	momo.rouse = (pixels = Infinity) => {
+		if (!outside) return false
 		jogged += pixels
-		if (outside && nap.kind === 'asleep' && jogged > JOG) wake(WAKE.quickly)
+		if (nap.kind === 'asleep' && jogged > JOG) wake(WAKE.quickly)
+		return nap.kind !== 'asleep'
 	}
 	momo.lens = (camera) => {
 		if (!outside) return camera
@@ -494,6 +503,8 @@ export function momoAt(scene, signal, { jars, clear }) {
 	}
 	// Whatever takes you out of the walk opens your eyes at once.
 	momo.away = () => {
+		breath(0)
+		given = null
 		nap = null
 		outside = false
 		count = 0

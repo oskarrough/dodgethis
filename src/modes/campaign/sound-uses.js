@@ -532,6 +532,26 @@ export const sounds = {
 		a.blip({ ...how, freq: 2230, dur: 0.3, gain: 0.08 * gain, delay: 0.02 })
 		a.blip({ ...how, freq: 1320, type: 'triangle', dur: 0.4, gain: 0.1 * gain, delay: 0.19 })
 	}),
+	'momo.yawn': sound(
+		'Momo',
+		'The old pack beast groans at the top of his yawn',
+		(a, point, gain, how) => {
+			a.blip({ ...how, type: 'triangle', freq: 128, slideTo: 74, dur: 1.25, gain: 0.3 * gain })
+			a.blip({ ...how, freq: 193, slideTo: 109, dur: 1.05, gain: 0.14 * gain })
+		},
+	),
+	'momo.smack': sound('Momo', 'His lips meet again after a yawn', (a, point, gain, how) =>
+		a.blip({ ...how, type: 'triangle', freq: 210, slideTo: 90, dur: 0.07, gain: 0.25 * gain }),
+	),
+	'jar.stifle': sound(
+		'Jars',
+		'A jar holds back a yawn she caught from you',
+		(a, point, gain, how) =>
+			a.blip({ ...how, freq: 240, slideTo: 420, dur: 1.1, gain: 0.12 * gain }),
+	),
+	'jar.sigh': sound('Jars', 'The yawn gets out of her after all', (a, point, gain, how) =>
+		a.blip({ ...how, freq: 390, slideTo: 170, dur: 0.6, gain: 0.2 * gain }),
+	),
 	'tinaja.gulp': sound('Tinaja', 'She swallows a ball', (a, point, gain, how) =>
 		a.playSample(WOOD, { ...how, gain: 0.9 * gain, rate: 0.65 }),
 	),
