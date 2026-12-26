@@ -59,9 +59,9 @@ const TAIL = {
 		[0.2, 0.16, -0.5],
 		[0.44, 0.22, -0.24],
 		[0.42, 0.34, 0.12],
-		[0.22, 0.46, 0.33],
-		[0.02, 0.56, 0.38],
-		[-0.14, 0.64, 0.34],
+		[0.22, 0.46, 0.35],
+		[0.02, 0.54, 0.411],
+		[-0.257, 0.678, 0.29],
 	],
 	loose: [
 		[0, 0.24, -0.3],
@@ -89,96 +89,136 @@ function ippoFigure() {
 		parent.add(mesh)
 		return mesh
 	}
-	const turned = (profile) =>
-		new THREE.LatheGeometry(
-			profile.map(([r, y]) => new THREE.Vector2(r, y)),
-			14,
+	// One skin across the changes of colour. Adjacent strips share their normals, so the
+	// light follows the animal underneath rather than the edge of a marking.
+	function skin(parent, rows, around, roles, colour) {
+		const geometry = own(new THREE.BufferGeometry())
+		const points = new THREE.BufferAttribute(new Float32Array(rows * around * 3), 3)
+		geometry.setAttribute('position', points)
+		const strips = roles.map(() => [])
+		for (let i = 0; i < rows - 1; i++) {
+			for (let j = 0; j < around; j++) {
+				const a = i * around + j
+				const b = i * around + ((j + 1) % around)
+				strips[colour(i, j)].push(a, b, a + around, b, b + around, a + around)
+			}
+		}
+		let start = 0
+		strips.forEach((strip, i) => {
+			geometry.addGroup(start, strip.length, i)
+			start += strip.length
+		})
+		geometry.setIndex(strips.flat())
+		const mesh = new THREE.Mesh(
+			geometry,
+			roles.map((role) => paint(role)),
 		)
+		parent.add(mesh)
+		return mesh
+	}
+	// Each section gives height, width, depth, offset and the two angles where the
+	// white gives way to the mask and the mask to the grey. On the belly they coincide.
+	function coat(parent, sections) {
+		const mesh = skin(parent, sections.length, 24, ['cream', 'hole', 'driftwood'], (i, j) => {
+			const band = min(j, 23 - j)
+			return band < 4 ? 0 : band < 8 ? 1 : 2
+		})
+		sections.forEach(([y, w, d, offset, white, mask], i) => {
+			const angles = [0, white, mask ?? white, PI]
+			for (let j = 0; j < 24; j++) {
+				const k = min(j, 24 - j)
+				const sector = min(2, Math.floor(k / 4))
+				const t = lerp(angles[sector], angles[sector + 1], k / 4 - sector)
+				mesh.geometry.attributes.position.setXYZ(
+					i * 24 + j,
+					(j > 12 ? -1 : 1) * w * sin(t),
+					y,
+					offset + d * cos(t),
+				)
+			}
+		})
+		mesh.geometry.computeVertexNormals()
+		return mesh
+	}
 	const egg = (rx, ry, rz) => new THREE.SphereGeometry(1, 14, 10).scale(rx, ry, rz)
 
 	// All of him above the feet leans and sinks together.
 	const trunk = new THREE.Group()
 	root.add(trunk)
 	// Pear-shaped, as a dormouse is in autumn: narrow shoulders over heavy haunches.
-	const body = part(
-		turned([
-			[0.001, 0.14],
-			[0.17, 0.15],
-			[0.3, 0.24],
-			[0.36, 0.38],
-			[0.35, 0.52],
-			[0.29, 0.66],
-			[0.215, 0.78],
-			[0.15, 0.87],
-			[0.001, 0.9],
-		]),
-		'driftwood',
-		trunk,
-	)
-	body.scale.z = 1.08
-	// The pale belly, which the grey coat meets in a clean line down each flank.
-	part(egg(0.25, 0.34, 0.2), 'cream', trunk, 0, 0.47, 0.2)
-	part(egg(0.15, 0.13, 0.12), 'cream', trunk, 0, 0.76, 0.14)
+	const body = coat(trunk, [
+		[0.14, 0, 0, 0, 1.3],
+		[0.16, 0.18, 0.18, 0, 1.25],
+		[0.24, 0.3, 0.31, 0, 1.1],
+		[0.38, 0.36, 0.36, 0, 0.98],
+		[0.49, 0.35, 0.35, 0, 0.89],
+		[0.61, 0.305, 0.3, 0, 0.77],
+		[0.72, 0.235, 0.24, 0.018, 0.83],
+		[0.82, 0.165, 0.18, 0.038, 1.07],
+		[0.93, 0.125, 0.12, 0.06, 1.35],
+		[0.97, 0, 0, 0.06, 1.35],
+	])
 
 	const head = new THREE.Group()
 	head.position.set(0, 0.92, 0.07)
 	head.rotation.order = 'YXZ'
 	trunk.add(head)
-	part(egg(0.19, 0.165, 0.2), 'driftwood', head, 0, 0.04, 0)
-	// A long, pointed muzzle, grey above and white below.
-	const muzzle = part(
-		new THREE.ConeGeometry(0.125, 0.3, 12).rotateX(PI / 2),
-		'driftwood',
-		head,
-		0,
-		0.0,
-		0.2,
-	)
-	muzzle.scale.y = 0.82
-	const chin = part(
-		new THREE.ConeGeometry(0.1, 0.24, 10).rotateX(PI / 2),
-		'cream',
-		head,
-		0,
-		-0.05,
-		0.19,
-	)
-	chin.scale.y = 0.6
-	part(egg(0.13, 0.09, 0.12), 'cream', head, 0, -0.07, 0.04)
-	part(egg(0.032, 0.026, 0.028), 'terracotta', head, 0, 0.005, 0.35)
+	// From the nape to the nose. The mask hooks down behind each ear and narrows
+	// to a point where the long whiskers spring from the white of the muzzle.
+	coat(head, [
+		[-0.2, 0, 0, -0.035, 1.3],
+		[-0.155, 0.124, 0.118, -0.04, 1.35],
+		[-0.09, 0.174, 0.154, -0.044, 0.83, 1.56],
+		[-0.035, 0.19, 0.169, -0.042, 0.96, 1.85],
+		[0.046, 0.192, 0.164, -0.035, 1.26, 2.02],
+		[0.126, 0.163, 0.139, -0.023, 1.25, 2.29],
+		[0.18, 0.128, 0.112, -0.004, 1.32, 2.25],
+		[0.23, 0.092, 0.083, 0.014, 1.56, 1.95],
+		[0.274, 0.078, 0.065, 0.018, 1.67],
+		[0.315, 0.055, 0.047, 0.012, 1.7],
+		[0.35, 0, 0, 0, 1.7],
+	]).rotation.x = PI / 2
+	const nose = part(egg(0.036, 0.023, 0.022), 'terracotta', head, 0, 0.009, 0.343)
+	nose.rotation.x = -0.36
+	const stroke = (parent, role, radius, from, via, to) => {
+		const path = new THREE.QuadraticBezierCurve3(
+			...[from, via, to].map((p) => new THREE.Vector3(...p)),
+		)
+		return part(new THREE.TubeGeometry(path, 8, radius, 5), role, parent, 0, 0, 0, true)
+	}
 	const eyes = sides.map((side) => {
-		// The mask of his kind: a black band from the whiskers through the eye to under the ear.
-		const band = part(egg(0.042, 0.062, 0.15), 'hole', head, side * 0.118, 0.045, 0.1)
-		band.rotation.set(-0.38, side * 0.5, 0)
-		const patch = part(egg(0.03, 0.05, 0.05), 'hole', head, side * 0.17, 0.02, -0.06)
-		patch.rotation.x = 0.2
 		const eye = new THREE.Group()
-		eye.position.set(side * 0.128, 0.062, 0.135)
-		eye.rotation.y = side * 0.75
+		eye.position.set(side * 0.149, 0.052, 0.135)
+		eye.rotation.set(-0.2, side * 0.99, 0, 'YXZ')
 		head.add(eye)
 		// Shut, the lid shows as a pale seam. Open, a black bead with the sky in it.
-		const lid = part(egg(0.04, 0.007, 0.012), 'sand', eye, 0, 0, 0.03, true)
-		const bead = part(egg(0.038, 0.04, 0.022), 'ink', eye, 0, 0, 0.022, true)
-		const rim = part(new THREE.TorusGeometry(0.041, 0.006, 5, 14), 'sand', eye, 0, 0, 0.026, true)
-		part(egg(0.011, 0.011, 0.006), 'cream', bead, -0.012, 0.014, 0.02, true)
+		const lid = stroke(
+			eye,
+			'sand',
+			0.007,
+			[-0.047, 0.01, 0.004],
+			[0, -0.027, 0.027],
+			[0.047, 0.01, 0.004],
+		)
+		const bead = part(egg(0.039, 0.04, 0.023), 'ink', eye, 0, 0, 0.01, true)
+		const rim = part(new THREE.TorusGeometry(0.04, 0.005, 5, 16), 'sand', eye, 0, 0, 0.01, true)
+		part(egg(0.014, 0.014, 0.009), 'cream', bead, -0.012, 0.012, 0.023, true)
 		const ear = new THREE.Group()
-		ear.position.set(side * 0.13, 0.16, -0.06)
+		ear.position.set(side * 0.114, 0.132, -0.06)
 		ear.rotation.order = 'YXZ'
 		head.add(ear)
 		// Big, thin and bare inside, set well apart.
 		part(egg(0.105, 0.135, 0.022), 'driftwood', ear, 0, 0.1, 0)
 		part(egg(0.08, 0.108, 0.014), 'terracotta', ear, 0, 0.098, 0.014, true)
 		for (let i = 0; i < 3; i++) {
-			const hair = part(
-				new THREE.CylinderGeometry(0.0035, 0.0015, 0.26, 4).rotateZ(PI / 2),
-				'cream',
+			stroke(
 				head,
-				side * 0.2,
-				-0.02 - 0.012 * i,
-				0.25,
-				true,
+				'cream',
+				0.0026,
+				[side * 0.05, -0.021 - i * 0.012, 0.293],
+				[side * 0.19, 0.036 - i * 0.035, 0.31],
+				[side * (0.36 - i * 0.034), 0.012 - i * 0.066, 0.18 + i * 0.05],
 			)
-			hair.rotation.set(0, side * (0.5 - 0.16 * i), side * (0.2 - 0.2 * i))
 		}
 		return { side, lid, bead, rim, ear }
 	})
@@ -186,14 +226,15 @@ function ippoFigure() {
 	// Short forelegs, with the hands a dormouse climbs by.
 	const arms = sides.map((side) => {
 		const shoulder = new THREE.Group()
-		shoulder.position.set(side * 0.2, 0.7, 0.08)
+		shoulder.position.set(side * 0.176, side < 0 ? 0.745 : 0.69, side < 0 ? 0.138 : 0.16)
 		shoulder.rotation.order = 'YXZ'
 		trunk.add(shoulder)
-		part(new THREE.CapsuleGeometry(0.052, 0.2, 3, 8).translate(0, -0.12, 0), 'driftwood', shoulder)
-		const hand = part(egg(0.05, 0.035, 0.06), 'terracotta', shoulder, 0, -0.27, 0.02)
+		part(new THREE.CapsuleGeometry(0.048, 0.24, 3, 8).translate(0, -0.12, 0), 'driftwood', shoulder)
+		const hand = part(egg(0.045, 0.032, 0.054), 'terracotta', shoulder, 0, -0.29, 0.025)
+		hand.rotation.x = 1.8
 		for (let i = -1; i <= 1; i++) {
 			const finger = part(
-				new THREE.CapsuleGeometry(0.011, 0.05, 2, 5).rotateX(PI / 2),
+				new THREE.CapsuleGeometry(0.011, 0.062, 2, 5).rotateX(PI / 2),
 				'terracotta',
 				hand,
 				i * 0.026,
@@ -210,7 +251,7 @@ function ippoFigure() {
 		const hip = new THREE.Group()
 		hip.position.set(side * 0.19, 0.27, 0)
 		root.add(hip)
-		part(egg(0.13, 0.17, 0.19), 'driftwood', hip, 0, 0, 0)
+		part(egg(0.119, 0.212, 0.159), 'driftwood', hip, 0, 0, 0)
 		const foot = new THREE.Group()
 		foot.position.set(0, -0.22, 0.06)
 		hip.add(foot)
@@ -233,19 +274,46 @@ function ippoFigure() {
 	// white brush at the end that tells his kind from any other.
 	const curve = (points) =>
 		new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)))
-	const shapes = { hugged: curve(TAIL.hugged), loose: curve(TAIL.loose) }
-	const tail = Array.from({ length: JOINTS }, (_, i) => {
-		const u = i / (JOINTS - 1)
-		const brush = u > 0.72
-		const girth = brush ? 0.04 + 0.035 * bump((u - 0.72) / 0.36) : 0.046 - 0.012 * u
-		const role = u > 0.9 ? 'cream' : brush ? 'hole' : 'driftwood'
-		const joint = part(new THREE.CapsuleGeometry(1, 1.5, 3, 8).rotateX(PI / 2), role, trunk)
-		joint.scale.set(girth * (brush ? 1.35 : 1), girth * (brush ? 0.7 : 1), 0.075)
-		return { joint, u }
-	})
-	const a = new THREE.Vector3()
-	const b = new THREE.Vector3()
-	const ahead = new THREE.Vector3(0, 0, 1)
+	const hugged = curve(TAIL.hugged).getPoints(JOINTS - 1)
+	const looseTail = curve(TAIL.loose).getPoints(JOINTS - 1)
+	const centres = hugged.map((p) => p.clone())
+	const tail = skin(trunk, JOINTS, 10, ['driftwood', 'hole', 'cream'], (i) =>
+		i < 17 ? 0 : i < 21 ? 1 : 2,
+	)
+	tail.frustumCulled = false
+	const tangent = new THREE.Vector3()
+	const across = new THREE.Vector3()
+	const normal = new THREE.Vector3()
+	function sweepTail(loose, breath) {
+		for (let i = 0; i < JOINTS; i++) {
+			const u = i / (JOINTS - 1)
+			centres[i].lerpVectors(hugged[i], looseTail[i], loose)
+			centres[i].x += 0.03 * u * sin(breath * 1.3 + u * 4) * (1 + 3 * loose)
+		}
+		// Carry the flat of the brush back along the curve without a twist at the bend.
+		const points = tail.geometry.attributes.position
+		across.set(-loose, 1 - loose, 0)
+		for (let i = JOINTS - 1; i >= 0; i--) {
+			const p = centres[i]
+			tangent.subVectors(centres[i + 1] ?? p, centres[i - 1] ?? p).normalize()
+			normal.crossVectors(tangent, across).normalize()
+			across.crossVectors(normal, tangent)
+			const brush = bump((i - 16) / 9)
+			const r = i === JOINTS - 1 ? 0 : 0.045 - 0.0006 * i
+			for (let j = 0; j < 10; j++) {
+				const a = (r + 0.047 * brush) * cos((j * PI) / 5)
+				const b = (r + 0.017 * brush) * sin((j * PI) / 5)
+				points.setXYZ(
+					i * 10 + j,
+					p.x + a * across.x + b * normal.x,
+					p.y + a * across.y + b * normal.y,
+					p.z + a * across.z + b * normal.z,
+				)
+			}
+		}
+		points.needsUpdate = true
+		tail.geometry.computeVertexNormals()
+	}
 
 	return {
 		root,
@@ -294,9 +362,9 @@ function ippoFigure() {
 			for (const { side, shoulder } of arms)
 				// Round the tail, or flung wide when there is no tail there to hold.
 				shoulder.rotation.set(
-					lerp(-1.05, -2.5 * reach, loose),
+					lerp(-1.12, -2.5 * reach, loose),
 					0,
-					lerp(side * 0.55, -side * (0.9 + 0.5 * reach), loose),
+					lerp(-side * 0.34, side * (0.9 + 0.5 * reach), loose),
 				)
 			for (const { side, hip, foot } of legs) {
 				const swing = sin(step * PI * 2 + (side > 0 ? 0 : PI))
@@ -306,21 +374,7 @@ function ippoFigure() {
 				foot.rotation.x = -0.5 * gait * lift
 				hip.scale.y = 1 - 0.25 * curl
 			}
-			for (const { joint, u } of tail) {
-				const sway = 0.03 * u * sin(breath * 1.3 + u * 4) * (1 + 3 * loose)
-				shapes.hugged.getPoint(u, a)
-				shapes.loose.getPoint(u, b)
-				a.lerp(b, loose)
-				a.x += sway
-				joint.position.copy(a)
-				shapes.hugged.getPoint(u < 0.95 ? u + 0.04 : u - 0.04, a)
-				shapes.loose.getPoint(u < 0.95 ? u + 0.04 : u - 0.04, b)
-				a.lerp(b, loose)
-				a.x += sway
-				a.sub(joint.position)
-				if (u >= 0.95) a.negate()
-				if (a.lengthSq() > 1e-8) joint.quaternion.setFromUnitVectors(ahead, a.normalize())
-			}
+			sweepTail(loose, breath)
 		},
 	}
 }
