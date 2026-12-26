@@ -240,17 +240,97 @@ function wings(c, roll, brush) {
 	tide(brush)
 }
 
-export function waterGate(devices, own) {
+// A pair of carp swim up the end stones of the ferry arches.
+function carp(c, roll, brush) {
+	c.scale(0.75, 0.75)
+	brush(wash, 'M238 71 Q53 361 226 570 T127 1090 Q397 815 265 568 T238 71', 0.65)
+	brush(
+		blue,
+		'M307 149 C88 230 27 402 173 667 Q219 767 127 854 Q71 896 60 1027 Q124 931 190 915 Q244 932 313 1031 Q298 911 241 858 Q200 829 245 739 C351 545 167 479 303 249 Q330 200 307 149',
+	)
+	brush(
+		wash,
+		'M88 389 Q119 246 295 165 Q93 365 233 645 Q269 739 203 814 Q239 726 153 624 Q76 510 88 389',
+	)
+	brush(
+		ivory,
+		'M306 158 Q155 301 276 299 Q205 323 170 268 Q221 205 306 158 M160 384 Q180 476 78 562 Q110 486 120 372 Q127 417 160 384 M202 873 Q129 907 89 972 Q109 911 202 873',
+	)
+	brush(blue, 'M190 230 Q207 192 245 222 Q218 266 190 230')
+	c.beginPath()
+	c.arc(215, 230, 9, 0, Math.PI * 2)
+	c.fillStyle = ivory
+	c.fill()
+	for (let i = 0; i < 6; i++) {
+		c.save()
+		c.translate(185 + i * i * 2, 447 + i * 32)
+		c.scale(1 - 0.06 * i, 1)
+		brush(ivory, 'M-49 -7 Q-20 23 9 -10 Q34 17 62 -8 Q42 29 9 2 Q-15 33 -49 -7', 0.65)
+		c.restore()
+	}
+	for (let i = 0; i < 13; i++) {
+		const x = 39 + roll() * 308,
+			y = 41 + roll() * 830
+		if (x > 87 && x < 280 && y > 141) continue
+		c.beginPath()
+		c.arc(x, y, 5 + roll() * 13, 0, Math.PI * 2)
+		c.lineWidth = 5
+		c.strokeStyle = wash
+		c.stroke()
+	}
+}
+
+const paving = /* glsl */ `
+	vec2 drift = .02 * (vec2(tuft,fleck)-.5) + .038 * (vec2(bed,drip)-.5);
+	vec3 shell = texture2D(shells,(p.xz+drift)/4.3).rgb;
+	vec3 flags = shell * mix(vec3(.29,.26,.39), vec3(1.14,1.,.89), direct);
+`
+
+export function waterQuay(own, baths) {
+	return {
+		uniforms: { ...baths.uniforms, carp: { value: own(transfer(300, 810, carp)) } },
+		declarations: baths.declarations + 'uniform sampler2D carp;\n',
+		paint: /* glsl */ `
+			vec2 drag = .016 * (vec2(tuft,fleck)-.5) + .032 * (vec2(bed,drip)-.5);
+			float grain = 1. + .43*(pore-.5) + .25*(fleck-.5);
+			float height = p.y - .9;
+			if (porcelain > .9 && height > 0. && !glazed) {
+				vec2 uv = vec2((p.x+p.z)/5.5, height/4.) + drag * .24;
+				if (uv.y > .7) uv.y = .7 + .25*sin(4.*(uv.y-.7));
+				vec3 dye = texture2D(breakers,uv).rgb;
+				bool west = p.x < -78.;
+				if (N.z < -.9 && p.z < 81.5) {
+					float across = west ? (p.x+81.65)/1.33 : (-73.85-p.x)/1.7;
+					vec2 panel = vec2(.5+across,(height-.66)/(west ? 6.6 : 4.8));
+					vec4 fish = texture2D(carp,panel + drag * .45);
+					dye = mix(dye,fish.rgb,fish.a);
+				}
+				vec3 ink = mix(vec3(.38,.41,.62),vec3(1.09,.98,.89),dry);
+				col = mix(col,dye*ink*grain,.97-.45*rim);
+			} else if (abs(height) < .01) {
+				${paving}
+				col = mix(col,flags,.8*up);
+			}
+		`,
+	}
+}
+
+export function waterGate(devices, own, baths) {
 	const { x, y, z } = devices.find((d) => d.id === 'water:gate')
 	return {
 		uniforms: {
+			shells: baths.uniforms.shells,
 			wings: { value: own(transfer(1380, 990, wings)) },
 			gate: { value: new THREE.Vector3(x, y, z) },
 		},
-		declarations: 'uniform vec3 gate; uniform sampler2D wings;\n',
+		declarations: 'uniform vec3 gate; uniform sampler2D wings, shells;\n',
 		paint: /* glsl */ `
 			vec3 v = p - gate;
-			if (abs(v.x) < .67 && v.y > -.44 && (clay.g < .2 || porcelain > .9 || glazed)) {
+			if (p.z > 61.67 && p.z < 80.28 && abs(p.x+78.) < 1.6 && p.y > -2.) {
+				${paving}
+				vec3 slip = vec3(.08,.27,.32) * (.5+.5*direct+.38*(fleck-.5));
+				col = mix(col,mix(slip,flags,up),.86-.35*rim);
+			} else if (abs(v.x) < .67 && v.y > -.44 && (clay.g < .2 || porcelain > .9 || glazed)) {
 				vec2 drag = vec2(tuft, fleck) - .5;
 				vec2 uv = (v.zy + vec2(4.6,.5) + drag * .026) / vec2(9.2,6.6);
 				vec3 dye = texture2D(wings, uv).rgb;
