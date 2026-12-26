@@ -21,7 +21,7 @@ import './momo.css'
 // Hook: `const momo = momoAt(scene, signal, { jars, clear })`; push `momo.solids` into the walk's collider;
 // `momo(dt, sim, { busy, can })` each frame, with `dt` 0 while paused; `momo.away()` when the walk is
 // left, for flight, an editor or a fight. While `momo.asleep` the walk takes no input: `momo.rouse()` hears that
-// there was some, and says whether it woke you. `momo.lens(camera)` gives the lens to draw with, and `momo.tell(fact)` hears what balls hit.
+// there was some, and says whether this was what woke you: true once a nap, and what comes after is new. `momo.lens(camera)` gives the lens to draw with, and `momo.tell(fact)` hears what balls hit.
 
 const AT = { x: 28.2, y: 1.8, z: 49, face: Math.PI }
 const HEAD = { x: AT.x, y: AT.y + 0.5, z: AT.z - 1.3 }
@@ -468,10 +468,11 @@ export function momoAt(scene, signal, { jars, clear }) {
 	momo.solids = solids
 	Object.defineProperty(momo, 'asleep', { get: () => outside })
 	momo.rouse = (pixels = Infinity) => {
-		if (!outside) return false
+		if (!outside || nap.heard) return false
 		jogged += pixels
-		if (nap.kind === 'asleep' && jogged > JOG) wake(WAKE.quickly)
-		return nap.kind !== 'asleep'
+		if (jogged <= JOG) return false
+		if (nap.kind === 'asleep') wake(WAKE.quickly)
+		return (nap.heard = true)
 	}
 	momo.lens = (camera) => {
 		if (!outside) return camera

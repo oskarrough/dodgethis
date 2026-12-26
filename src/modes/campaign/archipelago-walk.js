@@ -2054,12 +2054,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		throwBall(true)
 	}
 	// Whatever wakes you beside Momo does only that: a stick, a key or a finger still down has to be let go
-	// before it counts again.
+	// before it counts again. Anything pressed after it counts at once.
+	let pushSpent = false
+	let wakingKey = null
 	function rouse(pixels) {
-		if (!momo.rouse(pixels)) return
-		heldOver = true
-		rested = 0
+		if (!momo.rouse(pixels)) return false
+		pushSpent = true
 		touch.drop()
+		return true
 	}
 	// Any button of a gamepad, whether the walk has a use for it or not, and either stick. Start is for
 	// the pause. Read in every frame, so a button held since before you fell asleep is no news.
@@ -2222,8 +2224,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		rested = resting ? rested + dt : 0
 		if (rested > 0.3 && (touch.using || app.input.activeDevice() === 'gamepad')) heldOver = false
 		const dozing = momo.asleep
+		// A thumb that lay on the stick before you slept wakes you when it pushes.
+		if (dozing && !resting) rouse()
+		if (resting) pushSpent = false
 		const input = {
-			move: sailing || heldOver || dozing ? { x: 0, z: 0 } : push,
+			move: sailing || heldOver || pushSpent || dozing ? { x: 0, z: 0 } : push,
 			jump: !sailing && !dozing && pressed('jump'),
 			dash: !sailing && !dozing && pressed('dash'),
 			yaw,
@@ -2980,15 +2985,27 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			window.addEventListener(
 				kind,
 				(e) => {
-					if (!active || !momo.asleep || e.ctrlKey || e.metaKey || e.altKey) return
+					if (!active || e.ctrlKey || e.metaKey || e.altKey) return
 					const key = kind === 'keydown'
+					// The key that woke you goes on repeating until you let it go.
+					const stale = key && e.repeat && e.code === wakingKey
+					if (!momo.asleep && !stale) return
 					if (key && (e.code === 'Escape' || e.target.closest?.('input, textarea, select, dialog')))
 						return
 					if (!key && e.target !== canvas && !e.target.closest?.('.touch-controls')) return
+					const woke = !stale && rouse()
+					if (woke) wakingKey = key ? e.code : null
+					// Already on your way up: a new step or a new finger is meant for the walk.
+					else if (
+						!stale &&
+						(key
+							? !e.repeat && /^(Key[WASD]|Arrow(Up|Down))$/.test(e.code)
+							: e.pointerType === 'touch' && e.target === canvas)
+					)
+						return
 					// Refusing the press also keeps a finger from arriving again later as a mouse.
 					e.preventDefault()
 					e.stopImmediatePropagation()
-					rouse()
 				},
 				{ capture: true, passive: false, signal: scope.signal },
 			)
