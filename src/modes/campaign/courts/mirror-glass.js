@@ -127,20 +127,35 @@ function quicksilver(print, weather, radius, centre, scale) {
 				vec2 ray = sight.xy / max(.01, -sight.z);
 				float ripple = texture(weather, vec3(p * vec2(.13,.25), .3)).r - .5;
 				float tarnish = texture(weather, vec3(p * 1.2, .7)).r;
-				vec2 slope = (ray + p / 10. + vec2(.027, .009) * ripple + distort) * scale;
+				// Three sheets of silvered glass, each tilted a little differently. The
+				// lead stays put as the orchard slips from one sheet to the next.
+				float low = p.y + centre - .895 - .30 * p.x + .042 * p.x * p.x + .019 * ripple;
+				float high = p.x - .066 - .46 * (p.y + centre - .91) + .026 * ripple;
+				float base = step(low, 0.);
+				float right = (1. - base) * step(0., high);
+				vec2 tilt = vec2(.03, -.003) + right * vec2(.052, .044) + base * vec2(.115, .024);
+				vec2 slope = (ray + p / 10. + tilt + vec2(.027, .009) * ripple + distort) * scale;
 				vec3 image = texture2D(print, .5 + vec2(-.5,.5) * slope).rgb;
 				float silver = dot(image, vec3(.3,.55,.15));
-				vec3 col = mix(vec3(.032,.042,.09), vec3(.54,.75,.77), silver) + image * .14;
-				col = mix(col, vec3(.44,.55,.66), smoothstep(.63,1.,length(slope)));
+				vec3 col = mix(vec3(.046,.048,.077), vec3(.55,.599,.591), silver) + image * .105;
+				col = mix(col, vec3(.41,.44,.53), smoothstep(.63,1.,length(slope)));
+				col += right * vec3(.052,-.015,.063);
 
-				// A pair of slanting catches of light follows the eye, not the reflected stones.
-				float cut = p.x - .52 * p.y + ray.x * .55 + ripple * .025;
-				float shine = .24 * (1. - smoothstep(.09,.12,abs(cut+.63)))
-					+ .36 * (1. - smoothstep(.011,.022,abs(cut+.43)))
-					+ .11 * (1. - smoothstep(.16,.24,abs(cut-.94)));
-				col = mix(col, vec3(.86,.95,1.), shine);
-				col *= .43 + .57 * smoothstep(.02,.16,edge + tarnish * .036);
-				col += vec3(.47,.67,.65) * (1. - smoothstep(.005,.012,abs(edge-.038))) * (.35+tarnish);
+				// Old silver blooms around the edges. A thin bright cut runs along
+				// just one side of the lead, all the way to the foot of the arch.
+				float grain = tarnish + .86 * texture(weather, vec3(p * 4., .1)).r - .93;
+				float bloom = 1. - smoothstep(.0,.41,edge + .112 * grain);
+				col = mix(col, vec3(.88,.64,.34), .34 * bloom * smoothstep(.16,.68,grain + .21));
+				col *= 1. + (.095 + .32 * bloom) * grain;
+				col *= .33 + .67 * smoothstep(.037,.095,edge);
+				float joint = low > abs(high) ? high : low;
+				float pixel = max(.0025, length(fwidth(p)) * .45);
+				float line = min(abs(joint), abs(edge - .038));
+				float catchLight = min(abs(joint - .006), abs(edge - .044));
+				float lead = 1. - smoothstep(.009 - pixel,.009 + pixel,line);
+				float gleam = 1. - smoothstep(.005 - pixel,.005 + pixel,catchLight);
+				col *= 1. - .82 * lead * min(1., .009 / pixel);
+				col += vec3(.94,.83,.68) * (1.04 + .45 * grain) * gleam * min(1., .005 / pixel);
 
 				// Quicksilver ripple glint on catch, return or recall.
 				col = mix(col, vec3(.89, .96, 1.), waveBand * (echoMode > 1.5 ? .72 : .48));

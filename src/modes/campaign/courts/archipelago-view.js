@@ -25,6 +25,7 @@ import { addAqueductWater } from './aqueduct-water.js'
 import { addCrownLamp, heltborgCrown } from './heltborg-crown.js'
 import { addCrownSwifts } from './crown-swifts.js'
 import { bathsPool, stillWater } from './still-water.js'
+import { mirrorTiles } from './mirror-tiles.js'
 import { addMirrorGlass } from './mirror-glass.js'
 import { addLitWindow } from './lit-window.js'
 import { towerRoom } from './aqueduct-tower.js'
@@ -56,7 +57,11 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 	const biome = new URLSearchParams(location.search).get('biome')
 	// The Challenge borrows the same transfers as the walk, even as the walls close.
 	const baths = drawnBaths(own)
-	const surfaceFor = (island) => (island.level === 5 ? baths : undefined)
+	const tiles = mirrorTiles(own)
+	const surfaceFor = (island) => {
+		if (island.level === 5) return baths
+		if (island.name === 'mirrors') return tiles
+	}
 
 	// Shared sky dome and sun disc, matching view.js's ceramic-world light.
 	const dome = own(new THREE.SphereGeometry(180, 32, 16))
