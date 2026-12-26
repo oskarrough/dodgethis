@@ -50,6 +50,7 @@ import { railWelcome } from './creatures/rail-welcome.js'
 import { gabanFigure } from './creatures/gaban-figure.js'
 import { comesAfter } from './creatures/comes-after.js'
 import { restingGabans } from './creatures/resting-gaban.js'
+import { sopor } from './creatures/sopor.js'
 import { mirrorTwins } from './creatures/mirror-twins.js'
 import { chairFigure } from './creatures/chair.js'
 import { doorkeeper } from './creatures/doorkeeper.js'
@@ -588,6 +589,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// is put down before the bricks, not behind them.
 	const outOfKiln = (at) =>
 		crackedKiln && !kilnOpen && crackedKiln.inside(at) ? { ...at, ...crackedKiln.before } : at
+	const dream = sopor(walk, run.signal)
 	const twins = mirrorTwins(walk, run.signal)
 	const mirrorEcho = createMirrorEcho(archipelago, view.root)
 	let mirrorPortalOpen = () => false
@@ -957,6 +959,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let returnedAt = -Infinity
 
 	function placePlayer({ x, y, z, yaw: ny = yaw, pitch: np = pitch }) {
+		dream.away(sim)
 		if (riding()) sim.court.after(false, sim.t)
 		const p = sim.player
 		p.x = x
@@ -1040,6 +1043,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		chair.reset()
 		keeper.reset()
 		seesaw.reset()
+		dream.reset()
 		copycat.reset()
 		owl.reset()
 		puffers.reset()
@@ -2236,6 +2240,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			washing.watch(sim.balls)
 			keeper.ball(sim)
 			seesaw.ball(sim)
+			dream.step(sim, sub)
 			owl.ball(sim, sub)
 			ferry.skim(sim, sub)
 			dial.hold(sim, Math.hypot(input.move.x, input.move.z) > 0.01 || input.jump || input.dash)
@@ -2593,6 +2598,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const arrival = portals.update(dt, app.camera.view, sim.player, bob())
 		if (riding()) portals.syncAll(sim.player, bob())
 		else if (arrival && active && !flying) {
+			dream.away(sim)
 			const p = sim.player
 			const floorY = architecture.floor(arrival.foot.x, arrival.foot.y + 0.5, arrival.foot.z)
 			p.x = arrival.foot.x
@@ -3595,7 +3601,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		return sim.player.z > 44 && !challenging?.start.heron
 	}
 	const glassSlide = createGlassSlide()
-	const berths = createBerths(starts, {
+	const berths = createBerths([...starts, dream.berth], {
 		floor: architecture.floor,
 		solids: () => architecture.stonework,
 		navigation: mesa.navigation,
@@ -4024,6 +4030,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	}
 
 	function pauseWalk() {
+		dream.away(sim)
 		stopWalk()
 		view.pauseSky()
 		ferry.quiet()
