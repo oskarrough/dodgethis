@@ -1,0 +1,83 @@
+{
+	"title": "The shutters",
+	"seed": 7190,
+	"shadows": true,
+	"crossfire": { "stops": true },
+	"haste": 0.53,
+	"aloft": 0.48,
+	"spawn": { "x": -7, "z": 4.4, "pitch": -0.035 },
+	"jars": [
+		{
+			"preset": "big",
+			"x": -7.65,
+			"y": 0.1,
+			"z": -5.15,
+			"put": true,
+			"fireAt": 0.68,
+			"loft": [0.2, 0.83]
+		},
+		{ "preset": "tall", "x": 0.25, "y": 0.1, "z": 0.85, "put": true, "fireAt": 2.38 }
+	],
+	"boxes": [
+		{ "x": -13.25, "z": 0, "halfX": 0.25, "halfZ": 6.5, "height": 2.65 },
+		{ "x": -5.75, "z": 6.75, "halfX": 7.75, "halfZ": 0.25, "height": 2.65 },
+		{ "x": -5.75, "z": -6.75, "halfX": 7.75, "halfZ": 0.25, "height": 3.6 },
+		{ "x": 1.75, "z": 0, "halfX": 0.25, "halfZ": 6.5, "height": 3.6 },
+		{ "x": -11.15, "z": -5.15, "halfX": 1.85, "halfZ": 1.35, "height": 3.2 },
+		{ "x": -2.25, "z": -5.15, "halfX": 3.75, "halfZ": 1.35, "height": 3.2 },
+		{ "x": 0.15, "z": -2.3, "halfX": 1.35, "halfZ": 1.5, "height": 3.2 },
+		{ "x": 0.15, "z": 4.5, "halfX": 1.35, "halfZ": 2, "height": 3.2 },
+		{ "x": -7.65, "z": -5.65, "halfX": 1.65, "halfZ": 0.85, "height": 0.1, "stage": true },
+		{ "x": 0.65, "z": 0.85, "halfX": 0.85, "halfZ": 1.65, "height": 0.1, "stage": true }
+	],
+	"devices": [
+		{ "device": "plate", "x": -8.45, "z": 0.9, "to": ["north"] },
+		{
+			"device": "door",
+			"id": "north",
+			"x": -7.65,
+			"y": -0.1,
+			"z": -4,
+			"halfX": 1.65,
+			"halfZ": 0.2,
+			"height": 3.3,
+			"travel": 0.2
+		},
+		{ "device": "plate", "x": -4.8, "z": 0.85, "to": ["east"] },
+		{
+			"device": "door",
+			"id": "east",
+			"x": -1,
+			"y": -0.1,
+			"z": 0.85,
+			"halfX": 0.2,
+			"halfZ": 1.65,
+			"height": 3.3,
+			"travel": 0.2
+		}
+	],
+	"zones": [
+		{
+			"preset": "heron",
+			"hunter": { "pace": 4.25, "pinned": 1.1, "followThrough": 1.45 },
+			"x": -9.3,
+			"z": -1.05,
+			"r": 0.8,
+			"put": true,
+			"firstAt": 0,
+			"count": 1,
+			"shotDelay": 0.5
+		},
+		{
+			"preset": "heron",
+			"hunter": { "pace": 4.4, "pinned": 0.85, "followThrough": 1.45 },
+			"x": -3.1,
+			"z": -2.05,
+			"r": 1.9,
+			"put": true,
+			"firstAt": 1.45,
+			"count": 1,
+			"shotDelay": 0.72
+		}
+	]
+}
