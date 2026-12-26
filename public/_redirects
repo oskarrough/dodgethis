@@ -30,6 +30,8 @@
 /play/altamesa /?mode=jars&world&guest&at=73.6,4.5,69.65,-0.98,-0.2 302
 /play/skimmer /?mode=jars&world&guest&at=72.9,1.8,55.4,-0.85,0.1 302
 /play/heltborg /?mode=jars&world&guest&at=1.8,0,20.55,0.19,0.354 302
+/play/ippo /?mode=jars&world&guest&at=-28.2,3.6,-44.7,-1.27,0 302
+/play/momo /?mode=jars&world&guest&friends=1,2,3,4,5,6,7,8,9,10,11&at=28.2,1.8,45,3.14,-0.2 302
 
 /pages/sound/* /studio/sound/:splat 301
 /pages/type/* /studio/type/:splat 301
