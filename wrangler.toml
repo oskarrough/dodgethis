@@ -5,6 +5,11 @@ compatibility_date = "2026-06-13"
 preview_urls = true
 
 [[routes]]
+pattern = "ekko.0sk.ar"
+custom_domain = true
+
+# The old address keeps serving, without a redirect: saved games belong to the origin.
+[[routes]]
 pattern = "dodgethis.0sk.ar"
 custom_domain = true
 
