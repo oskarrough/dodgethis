@@ -43,8 +43,10 @@ export const statueRoom = {
 	plate: lurePlate,
 }
 
+export const statueDoor = 'aqueduct:statue-door'
+
 export function statueRoomDevices({ x, y, z }) {
-	const id = 'aqueduct:statue-door'
+	const id = statueDoor
 	return [
 		{ device: 'door', id, ...door, x: door.x + x, y, z: door.z + z },
 		{ device: 'plate', x: lurePlate.x + x, y, z: lurePlate.z + z, to: [id] },

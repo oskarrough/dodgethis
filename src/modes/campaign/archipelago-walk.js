@@ -74,6 +74,7 @@ import { burrowSolids } from './courts/stick-burrows.js'
 import { chairSpots } from './courts/chair-terrace.js'
 import { backOnPorch, LODGE_GATE, lodgeSpots } from './courts/doorkeeper-lodge.js'
 import { statueRoom } from './courts/statue-room.js'
+import { statueMirror } from './courts/statue-mirror.js'
 import { sluiceCage } from './courts/upper-courts.js'
 import { createGnomonDial } from './courts/gnomon-hint.js'
 import { createMoonflowers } from './courts/moonflowers.js'
@@ -616,6 +617,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			closeEditor?.()
 			if (document.pointerLockElement === canvas) document.exitPointerLock()
 			play.dispose()
+			silver.dispose()
 			statue.dispose()
 			moonflowers.dispose()
 			nightfall.dispose()
@@ -748,6 +750,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 	// The world's own devices come first, so a draft rebuilt over them keeps them as they were.
 	const authored = deviceGroups(archipelago.devices)
+	const silver = statueMirror(walk, aqueductOffset, statue.root, authored)
 	const bellTarget = authored.targets.findIndex((d) => d.to?.includes(bellDoorId))
 	const bellDoor = authored.doors.findIndex((d) => d.id === bellDoorId)
 	const glassBell = authored.targets.findIndex((d) => d.to?.includes(glassId))
@@ -2740,6 +2743,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			app.camera.view.aspect,
 			sim.deviceSolids,
 		)
+		silver.draw(app.renderer, app.camera.view, slice.devices)
 		// A region's score follows where you stand, a few times a second; pause leaves the music alone.
 		if (active && !closeEditor && !round && (regionClock += dt) >= 0.25) {
 			const p = sim.player
