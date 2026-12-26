@@ -4,6 +4,7 @@ import { glows, makeStyleMaterial } from '../../core/stylepass.js'
 import { glowMaterial } from '../../core/marks.js'
 import { hex } from '../../core/style.js'
 import { sandstone } from '../../core/sandstone.js'
+import { paintWaterDoor } from './courts/water-gate.js'
 import { lever, plateHalf, socket, target } from './devices.js'
 
 // Plates sit a hand's breadth proud of the paving and settle when weighed. A bell
@@ -196,6 +197,7 @@ export function createDeviceView(parent, keep, shotMesh) {
 					continue
 				}
 				const shutter = new THREE.Mesh(keep(sandstone(d.halfX * 2, d.height, d.halfZ * 2)), teal)
+				if (d.id === 'water:gate') paintWaterDoor(shutter, keep)
 				staticSlots.push(
 					new THREE.PlaneGeometry(d.halfX * 2, d.halfZ * 2)
 						.rotateX(-Math.PI / 2)
