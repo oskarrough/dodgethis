@@ -1,0 +1,25 @@
+/* Your own eyelids, when you have caught Momo's yawn (momo.js). They pass under the buttons and the pause card. */
+.momo-lids {
+	position: fixed;
+	inset: 0;
+	z-index: 4;
+	overflow: hidden;
+	pointer-events: none;
+}
+.momo-lids i {
+	position: absolute;
+	left: -20%;
+	right: -20%;
+	height: 72%;
+	background: #1c1226;
+}
+.momo-lids i:first-child {
+	bottom: 100%;
+	border-radius: 0 0 50% 50% / 0 0 26% 26%;
+	box-shadow: 0 0 3rem 1rem #1c1226;
+}
+.momo-lids i:last-child {
+	top: 100%;
+	border-radius: 50% 50% 0 0 / 20% 20% 0 0;
+	box-shadow: 0 0 3rem 1rem #1c1226;
+}

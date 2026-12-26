@@ -31,6 +31,7 @@ import { scarfSnake } from './creatures/scarf-snake.js'
 import { littleBell } from './creatures/little-bell.js'
 import { stoneFollower } from './creatures/stone-follower.js'
 import { roscaFigure } from './creatures/rosca.js'
+import { momoAt } from './creatures/momo.js'
 import { softPot } from './creatures/soft-pot.js'
 import { sleeperSolid } from './creatures/door-snapper.js'
 import { sundialStone } from './creatures/sundial-botijo.js'
@@ -529,6 +530,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	architecture.stonework.push(statue.solid)
 	const rosca = roscaFigure(walk, archipelago, run.signal)
 	architecture.stonework.push(rosca.solid)
+	const momo = momoAt(walk, run.signal, { jars: () => pipe.jars, clear: lineClear })
+	architecture.stonework.push(...momo.solids)
 	const chair = chairFigure(walk, chairSpots, run.signal)
 	architecture.stonework.push(chair.solid)
 	const loft = chairFigure(walk, loftChair, run.signal)
@@ -797,6 +800,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		[
 			statue.solid,
 			rosca.solid,
+			...momo.solids,
 			chair.solid,
 			loft.solid,
 			keeper.solid,
@@ -1061,6 +1065,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		astray = 0
 		statue.reset()
 		rosca.reset()
+		momo.reset()
 		chair.reset()
 		loft.reset()
 		keeper.reset()
@@ -1919,6 +1924,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 
 	function throwBall(button = false) {
 		if (!active || flying || swoop.active || rig.detached || closeEditor || challenging) return
+		if (momo.asleep) return
 		rightHeld = false
 		calling = null
 		// The cans leave their shelf and go back to it with the same click that throws, and so does paint
@@ -1981,7 +1987,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// the ferryman or a creature.
 	function beckonPress(canCall) {
 		// A creature already answering isn't hurried or put off.
-		if (challenging || swoop.active) return
+		if (challenging || swoop.active || momo.asleep) return
 		if (graffiti.rinse()) return
 		// An empty hand only ever beckons the ball. With the ball in it, the beckon is for the ferryman
 		// or a creature, unless you look right away from the creature.
@@ -2052,7 +2058,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		pitch = THREE.MathUtils.clamp(pitch - down, -1.35, Math.PI / 2 - 0.001)
 	}
 	const onMove = (e) => {
-		if (active && locked()) look(e.movementX * T.look, e.movementY * T.look)
+		if (!active || !locked()) return
+		if (momo.asleep) momo.rouse(Math.abs(e.movementX) + Math.abs(e.movementY))
+		else look(e.movementX * T.look, e.movementY * T.look)
 	}
 	const onKey = (e) => {
 		const altGrTilde = e.key === '~' && e.getModifierState('AltGraph')
@@ -2143,6 +2151,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			if (pot?.tell(fact)) saveProgress()
 			keeper.tell(fact)
 			rosca.tell(fact)
+			momo.tell(fact)
 			owl.tell(fact)
 			for (const room of rooms) room.tell(fact)
 			if (fact.kind === 'strike' && fact.target === bellTarget && fact.on && !bellOpened) {
@@ -2191,10 +2200,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const resting = !push.x && !push.z
 		rested = resting ? rested + dt : 0
 		if (rested > 0.3 && (touch.using || app.input.activeDevice() === 'gamepad')) heldOver = false
+		const dozing = momo.asleep
+		// Keys and fingers wake you before they get this far (controlWalk). This is for a gamepad.
+		if (dozing && (intent.pressed.length || Math.hypot(push.x, push.z) > 0.3)) momo.rouse()
 		const input = {
-			move: sailing || heldOver ? { x: 0, z: 0 } : push,
-			jump: !sailing && pressed('jump'),
-			dash: !sailing && pressed('dash'),
+			move: sailing || heldOver || dozing ? { x: 0, z: 0 } : push,
+			jump: !sailing && !dozing && pressed('jump'),
+			dash: !sailing && !dozing && pressed('dash'),
 			yaw,
 			pitch,
 		}
@@ -2607,6 +2619,23 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			realDt: active ? dt : 0,
 			inspecting: active && flying,
 		})
+		if (flying || closeEditor) momo.away()
+		momo(walking ? dt : 0, sim, {
+			can: graffiti.hand,
+			busy:
+				!!challenging ||
+				!!calling ||
+				!!eager ||
+				rightHeld ||
+				rig.detached ||
+				ferry.sailing ||
+				ferry.holding ||
+				swoop.active ||
+				channel.bears ||
+				landing.bears ||
+				riding(),
+		})
+		camera = momo.lens(camera)
 		app.camera.update(0)
 		view.skyAt(camera.eye)
 
@@ -2921,6 +2950,24 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		scope.camera.frame(() => camera)
 		scope.system('present', presentWalk)
 		scope.intents.suspend(() => !active)
+		// Asleep beside Momo, whatever you press wakes you, and that is all it does. Pause and the buttons
+		// of the page still answer.
+		for (const kind of ['keydown', 'pointerdown', 'mousedown', 'wheel'])
+			window.addEventListener(
+				kind,
+				(e) => {
+					if (!active || !momo.asleep || e.ctrlKey || e.metaKey || e.altKey) return
+					const key = kind === 'keydown'
+					if (key && (e.code === 'Escape' || e.target.closest?.('input, textarea, select, dialog')))
+						return
+					if (!key && e.target !== canvas && !e.target.closest?.('.touch-controls')) return
+					// Refusing the press also keeps a finger from arriving again later as a mouse.
+					e.preventDefault()
+					e.stopImmediatePropagation()
+					momo.rouse()
+				},
+				{ capture: true, passive: false, signal: scope.signal },
+			)
 		window.addEventListener(
 			'keydown',
 			(e) => {
@@ -3011,6 +3058,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					return 'walk'
 				},
 				// For checks: where each resting creature belongs and where its figure stands now.
+				momo,
 				get resting() {
 					return starts.map((s) => ({
 						level: s.island.level,
@@ -4070,6 +4118,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		arrows.clear()
 		turnAge = 0
 		cancelBeckon()
+		momo.away()
 		run.intents.cancel('local')
 		walk.visible = false
 		struck.length = 0
