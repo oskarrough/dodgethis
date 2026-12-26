@@ -56,6 +56,11 @@ export const PALETTE = {
 	...gabanCoats.aubergine, // Gabán's colours: name another of her coats to change them
 	gabanBand: 0xd8433a, // the bands on the wrists of the two that ask for the ball
 	eye: 0xfffdf4, // cream, but it shines in the dark (night.js)
+	skimmerFur: 0xb8561f, // the skimmer (skimmer-figure.js): its flanks, its back…
+	skimmerBack: 0x5e3029,
+	skimmerSail: 0xe9ab78, // …its ears with the sun through them, and what runs in them
+	skimmerVein: 0xa85a3c,
+	skimmerIvory: 0xf6e2bd,
 }
 
 // '#rrggbb' for canvas textures, CSS and anything that wants a string.

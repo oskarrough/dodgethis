@@ -67,6 +67,7 @@ import { restingSnappers } from './creatures/resting-snapper.js'
 import { restingPuffers } from './creatures/resting-puffer.js'
 import { onwardFrom, showTheWay } from './creatures/way-on.js'
 import { pufferSeesaw } from './creatures/puffer-seesaw.js'
+import { skimmer } from './creatures/skimmer.js'
 import { roadPennants } from './creatures/road-pennants.js'
 import { stickOwl } from './creatures/stick-owl.js'
 import { burrowSolids } from './courts/stick-burrows.js'
@@ -540,6 +541,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	})
 	architecture.stonework.push(keeper.solid)
 	const seesaw = pufferSeesaw(walk, run.signal, () => !cleared.has('island-level-9'))
+	const skim = skimmer(walk, run.signal)
 	const pennants = roadPennants(walk, run.signal)
 	architecture.stonework.push(...burrowSolids)
 	// ?owl has the stick owl about at once, at the nearest of his houses.
@@ -1044,6 +1046,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		keeper.reset()
 		seesaw.reset()
 		dream.reset()
+		skim.reset()
 		copycat.reset()
 		owl.reset()
 		puffers.reset()
@@ -2714,6 +2717,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		)
 		keeper(active && !flying && !closeEditor ? dt : 0, sim, active ? camera : null, landing.waits)
 		seesaw.draw(walking ? dt : 0, sim.player)
+		skim(walking ? dt : 0, sim, !!challenging || ferry.sailing || swoop.active)
 		pennants(walking ? dt : 0)
 		owl(walking ? dt : 0, sim, !!challenging || ferry.sailing || swoop.active)
 		eachChair((c) =>
@@ -3022,6 +3026,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				keeper,
 				slowSun,
 				espira: espira.state,
+				skimmer: skim.state,
 				fall: () => swoop.flight,
 				flyer,
 				owl,

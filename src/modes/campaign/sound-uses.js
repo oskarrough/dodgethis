@@ -785,6 +785,53 @@ export const sounds = {
 	'guacharo.shrug': sound('Guácharo', 'You missed, and it does not mind', (a, point, gain, how) =>
 		a.playSample(OWL, { ...how, gain: 0.5 * gain, rate: 0.75 }),
 	),
+	'skimmer.rise': sound(
+		'Skimmer',
+		'It opens its ears and goes up on the end of its tail',
+		(a, point, gain, how) =>
+			a.noise({
+				...how,
+				from: 260,
+				to: 900,
+				dur: 0.7,
+				gain: 0.16 * gain,
+				attack: 0.25,
+			}),
+	),
+	'skimmer.go': sound('Skimmer', 'It is off behind your ball', (a, point, gain, how) => {
+		a.noise({
+			...how,
+			from: 500,
+			to: 2400,
+			dur: 0.5,
+			gain: 0.22 * gain,
+			attack: 0.05,
+		})
+		a.playSample(TICK, { ...how, gain: 0.4 * gain, rate: 0.7 })
+	}),
+	'skimmer.tumble': sound(
+		'Skimmer',
+		'You called the ball home from under it',
+		(a, point, gain, how) =>
+			a.blip({
+				...how,
+				type: 'triangle',
+				freq: 1250,
+				slideTo: 520,
+				dur: 0.28,
+				gain: 0.2 * gain,
+			}),
+	),
+	'skimmer.drum': sound(
+		'Skimmer',
+		'It drums a hind foot on the kerb, for another go',
+		(a, point, gain, how) =>
+			a.playSample(WOOD, {
+				...how,
+				gain: 0.7 * gain,
+				rate: 0.62 * (how?.rate ?? 1),
+			}),
+	),
 }
 
 // `how` takes playSample's options: spatial, gain, rate, rateJitter, delay, and whatever the built-in sound reads

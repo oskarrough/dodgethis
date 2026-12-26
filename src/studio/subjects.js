@@ -37,6 +37,7 @@ import {
 } from '../modes/campaign/creatures/vain-heron.js'
 import { createBarquero } from '../modes/campaign/creatures/barquero.js'
 import { guacharoFigure } from '../modes/campaign/creatures/guacharo-figure.js'
+import { skimmerFigure } from '../modes/campaign/creatures/skimmer-figure.js'
 import { copycatFigure, standing } from '../modes/campaign/creatures/copycat-figure.js'
 import { adorePose, kerbPose } from '../modes/campaign/creatures/copycat-poses.js'
 import { bridge, ledge } from '../modes/campaign/creatures/copycat-mind.js'
@@ -1222,6 +1223,54 @@ function guacharo() {
 	}
 }
 
+// The skimmer, on the kerb's height and off it.
+function skimmer() {
+	const poses = {
+		sit: () => ({}),
+		coil: () => ({ coil: 1, lay: 0.8 }),
+		kite: (t) => ({
+			at: [0, 1.5 + 0.1 * Math.sin(t * 2), -0.6],
+			pitch: 0.4,
+			roll: 0.12 * Math.sin(t * 1.4),
+			air: 0.75,
+			sail: 0.85,
+			gust: 1,
+			grip: [0, 0, -0.9],
+			hold: 1,
+		}),
+		glide: (t) => ({
+			at: [0, 1.2, 0],
+			roll: 0.4 * Math.sin(t),
+			air: 1,
+			sail: 1,
+			gust: 1,
+		}),
+		comb: () => ({ comb: 1, shut: 0.7 }),
+		drum: (t) => ({ drum: Math.max(0, Math.sin(t * 14)), look: [0.8, 0.1] }),
+	}
+	return {
+		id: 'skimmer',
+		name: 'Skimmer',
+		group: 'campaign',
+		actions: [
+			clip('sit', 'On its haunches', 4),
+			clip('coil', 'About to go', 2),
+			clip('kite', 'Flying itself by the tail', 4.5),
+			clip('glide', 'Gliding home', 6.3),
+			clip('comb', 'Eating what its ears caught', 3),
+			clip('drum', 'Again', 1.8),
+		],
+		build(holder) {
+			const figure = skimmerFigure()
+			holder.add(figure.root)
+			return {
+				draw: (t, action) => figure.draw({ t, ...poses[action](t) }),
+				dispose: () => figure.dispose(),
+			}
+		},
+	}
+}
+
 const names = {
 	tinaja: 'Tinaja',
 	botijo: 'Botijo',
@@ -1255,6 +1304,7 @@ export const subjects = [
 	ferryman(),
 	copycat(),
 	guacharo(),
+	skimmer(),
 	copycatBridge(),
 	traveller(),
 	...heroes.filter((h) => h.id !== 'salvia').map(hero),
