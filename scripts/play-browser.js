@@ -58,7 +58,7 @@ async function waitForBoot() {
 			const hud = document.querySelector('.hud:not([hidden])')
 			if (hud?.textContent.startsWith('boot error — see console')) return hud.textContent
 			if (document.readyState === 'complete' && !document.querySelector('canvas.app'))
-				return 'not a DodgeThis game page: ' + location.href
+				return 'not a Ekko game page: ' + location.href
 			return Boolean(${pageReady})
 		})()`).catch(() => false)
 		if (state === true) return

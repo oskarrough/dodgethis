@@ -1,6 +1,6 @@
 # Configure online connections
 
-DodgeThis uses pinned PeerJS 1.5.4, loaded when a player hosts or joins a room, with private lobby codes and a host-to-guests connection pattern adapted from Doodle District. [net.js](../src/online/net.js) owns the handshake, version checks, timeouts, and connection cleanup.
+Ekko uses pinned PeerJS 1.5.4, loaded when a player hosts or joins a room, with private lobby codes and a host-to-guests connection pattern adapted from Doodle District. [net.js](../src/online/net.js) owns the handshake, version checks, timeouts, and connection cleanup.
 
 The defaults use PeerJS's public signaling service, Google/Cloudflare STUN, and the reference's public OpenRelay TURN configuration. Signaling connects peers; STUN discovers direct routes; TURN relays traffic when direct routes fail. These third-party services can be blocked, rate-limited, or unavailable. The public relay is for best-effort use and carries no production reliability guarantee.
 
@@ -43,7 +43,7 @@ Envelopes target 20 Hz with approximately 80 ms guest interpolation. A human-onl
 
 # Join by link
 
-A room's link is its code as the path: `dodgethis.0sk.ar/ABCDE`. The Worker serves the game page for that path (Vite's dev server already does), and `main.js` skips the splash into solo practice in the lobby while online joins the room on the first frame. A dead or refused code stays in solo practice with a notice and drops the code from the address, so a refresh doesn't retry it. The room panel's Copy link copies it, falling back to a selected field on plain-http LAN play.
+A room's link is its code as the path: `ekko.0sk.ar/ABCDE`. The Worker serves the game page for that path (Vite's dev server already does), and `main.js` skips the splash into solo practice in the lobby while online joins the room on the first frame. A dead or refused code stays in solo practice with a notice and drops the code from the address, so a refresh doesn't retry it. The room panel's Copy link copies it, falling back to a selected field on plain-http LAN play.
 
 A room in the lobby reseats everyone. Mid-lane, the host keeps accepting while a bot holds a seat: the mode's `seatLate` gives the joiner the bot's seat on the side with fewer humans, hero, spot and HP as they stand, and the sim drops only that bot's brain. The joiner's participant id is the seat's (`bot-B-0`, say), not its peer id; the room roster maps each peer to its seat, and the link feeds each peer's frames to that seat. For the next few seconds (MOBA's `handoffFor`) lane snapshots carry the seating (roster and setup), and a late guest, which starts waiting for it rather than building a lane, builds the running lane from it and lands in its seat with no descent. A human who leaves mid-lane hands the hero back to a bot and reopens the seat. A guest sends a keepalive once a second even from a hidden tab; a peer silent for `SEAT_TIMEOUT` (10 s), such as a killed tab, is let go.
 

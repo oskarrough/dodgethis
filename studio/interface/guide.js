@@ -219,7 +219,7 @@ for (const name of [
 	)
 }
 for (const [role, sample] of Object.entries({
-	title: 'DodgeThis',
+	title: 'Ekko',
 	subtitle: 'Other games',
 	action: 'Resume',
 	body: 'Destroy the enemy core to win',

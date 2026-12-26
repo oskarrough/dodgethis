@@ -9,7 +9,7 @@ export function isOtherGames(pathname) {
 	return pathname === OTHER_GAMES || pathname === `${OTHER_GAMES}/`
 }
 
-// A room link is the bare code as the path: dodgethis.0sk.ar/ABCDE.
+// A room link is the bare code as the path: ekko.0sk.ar/ABCDE.
 export function roomCode(pathname) {
 	const match = /^\/([A-HJ-NP-Z2-9]{5})\/?$/i.exec(pathname)
 	return match ? match[1].toUpperCase() : null

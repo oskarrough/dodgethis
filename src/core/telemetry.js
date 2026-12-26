@@ -1,7 +1,7 @@
 // Error reports and a handful of counters, sent to Sentry from the deployed game only.
 // Development builds and builds without a DSN never load the SDK or remember anything for it.
 const dsn = import.meta.env?.VITE_SENTRY_DSN
-const ourHost = globalThis.location?.origin === 'https://dodgethis.0sk.ar'
+const ourHost = /^https:\/\/(ekko|dodgethis)\.0sk\.ar$/.test(globalThis.location?.origin)
 export const telemetryOn = Boolean(import.meta.env?.PROD && dsn && ourHost)
 
 // Start a clean series: the old production environment mixed both kinds of play.
@@ -160,7 +160,7 @@ function scrubEvent(event) {
 		if (value.mechanism) delete value.mechanism.data
 		if (value.stacktrace) {
 			value.stacktrace.frames = value.stacktrace.frames.filter((frame) =>
-				/^https:\/\/dodgethis\.0sk\.ar\/assets\/[\w.-]+\.js$/.test(frame.filename),
+				/^https:\/\/(ekko|dodgethis)\.0sk\.ar\/assets\/[\w.-]+\.js$/.test(frame.filename),
 			)
 		}
 	}

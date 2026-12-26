@@ -30,7 +30,7 @@ export const slugOf = (item) =>
 // A bare URL may have = in its query. Only split a label before the path.
 function reviewLink(value) {
 	const [, label, href] = value.match(/^(?:([^/=?]+)=)?(\/(?![/\\]).*|https:\/\/.+)$/) ?? []
-	if (!href || !URL.canParse(href, 'https://dodgethis.0sk.ar')) {
+	if (!href || !URL.canParse(href, 'https://ekko.0sk.ar')) {
 		console.error('review: use --link "Label=/path" or --link /path')
 		process.exit(1)
 	}
@@ -71,7 +71,7 @@ export function writePage(item) {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>${Bun.escapeHTML(item.title)} · DodgeThis</title>
+<title>${Bun.escapeHTML(item.title)} · Ekko</title>
 <link rel="stylesheet" href="/reviews/page.css" />
 </head>
 <body class="page">
@@ -274,5 +274,5 @@ if (import.meta.main) {
 		)
 		process.exit(check.exitCode)
 	}
-	console.log(`https://dodgethis.0sk.ar/reviews/${item.page} (live once pushed to main)`)
+	console.log(`https://ekko.0sk.ar/reviews/${item.page} (live once pushed to main)`)
 }

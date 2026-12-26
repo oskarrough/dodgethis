@@ -2,7 +2,7 @@
 
 Read this before you draw, write, compose or name anything. It sets the mood; [look.md](look.md) holds the art rules, [sound.md](sound.md) the audio rules, and the Voice section of [AGENTS.md](../AGENTS.md#voice) says how we write. Where this page and those disagree, they win.
 
-The game is called DodgeThis. What follows is the current direction. **Settled** means it is built or Oskar has said so; **Open** means nobody should treat it as decided, least of all in a commit.
+The game is called Ekko. What follows is the current direction. **Settled** means it is built or Oskar has said so; **Open** means nobody should treat it as decided, least of all in a commit.
 
 ## The setting
 

@@ -19,7 +19,7 @@ export default {
 // Its link preview names the room, and points at this host so a preview build unfurls its own art.
 function roomPage(page, url, code) {
 	const content = {
-		'og:title': `Join my DodgeThis game · ${code.toUpperCase()}`,
+		'og:title': `Join my Ekko game · ${code.toUpperCase()}`,
 		'og:description': 'Tap to join. No install; it plays in the browser.',
 		'og:url': url.href,
 		'og:image': new URL('/og-home-vase-and-ball.jpg', url).href,

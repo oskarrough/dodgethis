@@ -3,7 +3,7 @@
 // Exit 0: live. Exit 1: not within the wait. A later commit on top of yours counts as live too.
 import { join } from 'node:path'
 
-const SITE = 'https://dodgethis.0sk.ar'
+const SITE = 'https://ekko.0sk.ar'
 const WAIT = 100 // seconds, under an agent's two-minute call
 const SURE = 2 // reads in a row, since a deploy can flicker back to the old build while it spreads
 

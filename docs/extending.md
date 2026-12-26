@@ -40,7 +40,7 @@ Press `` ` `` (Backquote, the key above Tab) while playing to open the **Tuner**
 
 When a change feels better, **Share** opens a GitHub issue (Tuning idea template, `tuning` label) with old → new values and the JSON. **Copy** puts that JSON on the clipboard. A maintainer or agent can then write it into the matching `<id>-tune.js`.
 
-## Folders: How DodgeThis can be modified
+## Folders: How Ekko can be modified
 
 It's an ongoing goal of the game to be extremely malleable, inspired by emacs, neovim plugins, Claude Code mods and many others. Folders add features; synchronous aura hooks let them react to each other.
 
