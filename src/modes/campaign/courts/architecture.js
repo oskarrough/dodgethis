@@ -330,7 +330,6 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 			[19.9, 22.1].map((y) => [x, y, 0.29, y + (y < 21 ? 0.68 : 1.7), 0.32]),
 		),
 	})
-	geometry.forms.at(-1).carving = 'seams'
 	// A second arch peeks through the long white slit, four metres behind its lip.
 	vault(white, 6.93, 5.4, 4.65, 0.9, 11.6, 25.9, 1.18, 13.95, {
 		lights: [[0.08, 16.25, 1.18, 21.5, 0.65]],

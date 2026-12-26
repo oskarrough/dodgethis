@@ -161,24 +161,21 @@ function heron(lay) {
 }
 
 function fan(lay, [, , radius, spring]) {
-	const rim = radius + 0.24
-	const band = (r, width, tint) => {
+	const rim = radius + 0.3
+	const width = 0.115
+	lay(
+		new THREE.RingGeometry(rim, rim + width, 54, 1, 0, Math.PI)
+			.translate(0, spring, 0.012)
+			.toNonIndexed(),
+		ivory,
+	)
+	for (const s of [-1, 1])
 		lay(
-			new THREE.RingGeometry(r, r + width, 54, 1, 0, Math.PI)
-				.translate(0, spring, 0.012)
+			new THREE.PlaneGeometry(width, spring)
+				.translate(s * (rim + width / 2), spring / 2, 0.012)
 				.toNonIndexed(),
-			tint,
+			ivory,
 		)
-		for (const s of [-1, 1])
-			lay(
-				new THREE.PlaneGeometry(width, spring)
-					.translate(s * (r + width / 2), spring / 2, 0.012)
-					.toNonIndexed(),
-				tint,
-			)
-	}
-	band(rim, 0.06, cobalt)
-	band(rim + 0.06, 0.115, ivory)
 
 	// A fan of shorter feathers unfurls over the teal arch.
 	for (const side of [-1, 1]) {
@@ -194,7 +191,7 @@ function fan(lay, [, , radius, spring]) {
 			]
 			const blade = plume(side > 0 ? cuts : cuts.map(([a, b, c, d, h]) => [-c, d, -a, b, h]), 2)
 			blade
-				.translate(0, rim + 0.19, 0)
+				.translate(0, rim + 0.13, 0)
 				.rotateZ(-angle * side)
 				.translate(0, spring, 0)
 			lay(blade, '#b8dcd1')
@@ -202,19 +199,8 @@ function fan(lay, [, , radius, spring]) {
 	}
 }
 
-export function carveGate({ x, z, d, feet, openings, carving }, add) {
+export function carveGate({ x, z, d, openings, carving }, add) {
 	const lay = (g, tint) => add(g.translate(x, 0, z + d / 2), tint)
 	if (carving === 'fan') return fan(lay, openings[0])
 	if (carving === 'heron') heron(lay)
-	// Thin runs of blue glaze follow both flared edges of the tower.
-	for (const s of [-1, 1]) {
-		const strip = new THREE.PlaneGeometry(0.06, 1, 1, feet.length - 1)
-		const p = strip.attributes.position
-		for (const [i, [r, y, bend]] of [...feet].reverse().entries()) {
-			const centre = s * (r - 0.25) + bend
-			for (const j of [2 * i, 2 * i + 1])
-				p.setXYZ(j, centre + p.getX(j), Math.max(0.1, Math.min(y, feet.at(-1)[1] - 0.2)), 0.012)
-		}
-		lay(strip.toNonIndexed(), cobalt)
-	}
 }
