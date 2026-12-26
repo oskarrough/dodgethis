@@ -33,7 +33,7 @@ function silverLeaf() {
 }
 
 // Both terraces and the arches use this wash. Keep the low run against the glass,
-// including the first course below the kerb, but leave the stair and paving alone.
+// including the first course below the kerb.
 const paint = /* glsl */ `
 	float across = (p.z - 55.) * -sign(p.x);
 	float span = abs(across);
@@ -45,11 +45,14 @@ const paint = /* glsl */ `
 	bool post = p.x < 0. && p.y <= .161 && clay.g < .2 && span > 1.9;
 	bool sill = abs(p.x) < 2.69 && span < 4.01 && (kerb || plinth || post);
 	float pixel = max(.0025, length(fwidth(p)) * .42);
-	if (frameTile || cornice || sill) {
+	// Fold one half of the arch onto both edges of each tread on the Aqueduct stair.
+	float edge = abs(p.x + 3.4);
+	bool border = p.z > 59. && p.z < 69.5 && edge > .56 && edge < 1.1 && up > .8 && lipHeight < .7;
+	if (frameTile || cornice || sill || border) {
 		glazed = true;
 		float grain = .53 * tuft + .88 * fleck + .78 * pore - 1.095;
 		float chip = smoothstep(.27, .65, grain);
-		vec2 uv = vec2(across, p.y);
+		vec2 uv = border ? vec2(edge, p.z - 59.) : vec2(across, p.y);
 		vec2 tile = uv + .005 * (vec2(tuft, fleck) - .5);
 		tile.y += sill ? -.012 : .245;
 		float row = floor(tile.y / .42);
@@ -73,14 +76,15 @@ const paint = /* glsl */ `
 		indigo += lip * vec3(.11,.062,.032) * fade * (.63 + grain);
 		indigo *= 1. - .76 * joint;
 		if (cornice) indigo += vec3(.45,.25,.115) * smoothstep(.37,.58,grain);
-		if (frameTile) {
+		if (frameTile || border) {
+			if (border) uv = vec2((edge - .56) * 3.7, mod(uv.y, 2.625) * (4. / 2.625));
 			vec2 ragged = (.006 + .04 * chip) * (vec2(fleck, pore) - .5);
 			vec2 leaf = texture2D(foil, (uv + ragged) * .25 + vec2(.5,0.)).rg;
 			vec3 metal = vec3(.63,.54,.426) * (1. + .59 * grain);
 			metal += vec3(.23,.044,-.074) * (tuft - .5) + vec3(.14,.08,.008) * (drip - .5);
 			float flake = .13 * joint + .46 * smoothstep(.51,.77,-grain);
 			indigo = mix(indigo * (1. - leaf.g * .76), metal, leaf.r * (1. - flake));
-			if (abs(p.x) > 2.66) {
+			if (frameTile && abs(p.x) > 2.66) {
 				indigo *= .32 + .68 * smoothstep(.013, .033, arch);
 				indigo += vec3(.37,.18,.079) * (1. - smoothstep(.0,.015,abs(arch - .03))) * (.63 + grain);
 			}
