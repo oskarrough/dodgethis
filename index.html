@@ -38,7 +38,7 @@
 			type="font/woff2"
 			crossorigin
 		/>
-		<title>DodgeThis</title>
+		<title>Ekko</title>
 		<script>
 			// Each deploy takes the last build's files away, and for some seconds may not serve its own. When a
 			// script is missing, wait until it is back or a newer build is up, then reload: once for each file,
@@ -230,6 +230,9 @@
 			h2,
 			h3 {
 				font-family: var(--title-font);
+			}
+			body[data-booting='home'] {
+				--page-bg: var(--ui-paper);
 			}
 			/* Match Studio's backdrop from the first paint, before the renderer loads. */
 			body[data-booting='studio'],
@@ -1443,6 +1446,8 @@
 				const query = new URLSearchParams(location.search)
 				if (query.get('mode') === 'jars' && query.has('studio'))
 					document.body.dataset.booting = 'studio'
+				else if (location.pathname === '/' && !query.has('mode') && !query.has('level'))
+					document.body.dataset.booting = 'home'
 			}
 		</script>
 		<canvas class="app"></canvas>

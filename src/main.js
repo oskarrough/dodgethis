@@ -260,7 +260,8 @@ try {
 			return app.modes.current.switchPage(others)
 		// Keep the game mounted until the destination can replace it in one step.
 		if (others) await home.loadOtherGames()
-		if (token === navToken) app.modes.start('home', { options: { others } })
+		if (token === navToken)
+			app.modes.start('home', { options: { others, intro: booting && !others } })
 	}
 
 	await route(new URL(location.href), true)

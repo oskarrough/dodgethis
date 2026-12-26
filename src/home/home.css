@@ -156,26 +156,32 @@
 	top: max(20px, 5vh);
 	left: max(72px, 5vw);
 	margin: 0;
-	font:
-		400 clamp(min(44px, 11vw), 6.2vw, 104px) / 0.9 Redaction-20-Regular,
-		serif;
-	letter-spacing: 0.01em;
-	color: var(--ui-cream);
-	-webkit-text-stroke: 0.08em var(--ui-text);
-	paint-order: stroke fill;
-	text-shadow: 0.05em 0.05em 0 var(--ui-text);
-	transform: rotate(-2deg);
-	transform-origin: left center;
+	font: 400 clamp(min(60px, 16vw), min(9vw, 15vh), 148px) / 0.9 var(--action-font);
+	letter-spacing: -0.015em;
+	color: var(--ui-paper);
+	white-space: nowrap;
 	pointer-events: none;
 }
 .front-letter {
 	position: relative;
 	display: inline-block;
 }
-/* The Ball: gold, sitting a hair lower and rounder than its neighbours. */
+/* The same gold ball as the one in the jar, with flat gold until the print arrives. */
 .front-ball {
-	color: var(--ui-gold);
-	translate: 0 0.03em;
+	color: transparent;
+	width: 0.5em;
+	height: 0.5em;
+	vertical-align: -0.245em;
+	margin-left: 0.035em;
+	background: radial-gradient(closest-side, #ffc044 96%, transparent 100%);
+}
+.front-ball::before {
+	content: '';
+	position: absolute;
+	inset: -8.333%;
+	/* 224px cutout at the right edge, 1232px down the 1712px sheet. */
+	background: url('/splash/impact-depth.webp') right 0 top calc(100% * 1232 / (1712 - 224)) /
+		calc(100% * 1984 / 224) calc(100% * 1712 / 224) no-repeat;
 }
 /* A four-point twinkle on the Ball's shoulder; hidden until it glints. */
 .front-ball::after {
@@ -381,18 +387,133 @@
 	gap: 7vh;
 	padding-left: var(--margin);
 }
-:is(.front-home, .front-catalog) .front-heading {
-	color: var(--ui-paper);
-	letter-spacing: -0.035em;
-	-webkit-text-stroke: 0;
-	text-shadow: none;
-	transform: none;
+/* The title itself goes home to its corner as the paper fades away. */
+.front-intro .front-chrome {
+	--print-size: min(33vw, 35vh);
+	--ink: #16283a;
+	z-index: 21;
 }
-:is(.front-home, .front-catalog) .front-letter {
-	letter-spacing: inherit;
+.front-credit {
+	z-index: 1;
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	display: grid;
+	place-items: center;
+	pointer-events: auto;
+	touch-action: none;
+	background: var(--ui-paper) url('/splash/paper.webp') center / max(130vw, 130vh) no-repeat;
+	color: var(--ink);
+	font-size: var(--print-size);
+	padding-top: 0.88em;
+	animation: front-paper-away 290ms 2810ms ease-in both;
 }
-:is(.front-home, .front-catalog) .front-ball {
-	color: #ffc044;
+.front-credit span {
+	font: 400 max(16px, 0.135em) / 1 var(--body-font);
+	letter-spacing: 0.035em;
+	animation:
+		front-credit 240ms 910ms ease-out backwards,
+		front-paper-away 150ms 2560ms ease-in forwards;
+}
+.front-intro .front-heading {
+	z-index: 2;
+	animation: front-title-home 510ms 2590ms cubic-bezier(0.65, 0, 0.18, 1) backwards;
+}
+@keyframes front-title-home {
+	from {
+		left: 50%;
+		top: 50%;
+		translate: -50% -64%;
+		color: var(--ink);
+		font-size: var(--print-size);
+	}
+}
+@keyframes front-paper-away {
+	to {
+		opacity: 0;
+	}
+}
+@keyframes front-credit {
+	from {
+		opacity: 0;
+		translate: 0 0.28em;
+	}
+}
+/* The two stems give under the ball at 300 and 580 ms. */
+.front-intro .front-letter:nth-child(2),
+.front-intro .front-letter:nth-child(3) {
+	transform-origin: 50% 83%;
+	animation: front-echo 320ms 300ms ease-out;
+}
+.front-intro .front-letter:nth-child(3) {
+	animation-delay: 580ms;
+}
+@keyframes front-echo {
+	15% {
+		transform: scale(1.09, 0.78) skew(-5deg);
+	}
+	48% {
+		transform: scale(0.95, 1.09) skew(3deg);
+	}
+	75% {
+		transform: scale(1.02, 0.97);
+	}
+}
+.front-intro .front-ball {
+	animation:
+		front-throw 1200ms linear,
+		front-bounce 1200ms linear;
+}
+@keyframes front-throw {
+	from {
+		transform: translateX(-2.01em);
+	}
+	48.33% {
+		transform: translateX(-0.77em);
+	}
+	80% {
+		transform: translateX(0.06em);
+	}
+	to {
+		transform: translateX(0);
+	}
+}
+@keyframes front-bounce {
+	from {
+		translate: 0 calc(-50vh - 0.25em);
+		animation-timing-function: ease-in;
+	}
+	25%,
+	48.33% {
+		translate: 0 -0.73em;
+	}
+	29%,
+	52.33% {
+		translate: 0 -0.575em;
+		animation-timing-function: ease-out;
+	}
+	38.66%,
+	62% {
+		translate: 0 -0.99em;
+		animation-timing-function: ease-in;
+	}
+	80% {
+		translate: 0 0;
+		scale: 1;
+	}
+	82% {
+		translate: 0 0.045em;
+		scale: 1.11 0.82;
+		animation-timing-function: ease-out;
+	}
+	90% {
+		translate: 0 -0.1em;
+		scale: 1;
+		animation-timing-function: ease-in;
+	}
+	to {
+		translate: 0 0;
+	}
 }
 .front-start {
 	display: grid;

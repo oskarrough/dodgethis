@@ -10,6 +10,18 @@ import { gameMenu } from './saved-games.js'
 import { SECTIONS, addStyle } from '../../studio/nav.js'
 import './home.css'
 
+function firstVisit() {
+	const replay = new URLSearchParams(location.search).has('intro')
+	try {
+		if (!replay && sessionStorage.getItem('ekko.intro')) return false
+		sessionStorage.setItem('ekko.intro', 'seen')
+		return true
+	} catch {
+		// With storage blocked, only play on request.
+		return replay
+	}
+}
+
 function homeHtml() {
 	return `<div class="front-start front-modes" aria-live="polite"></div>
 	<div class="front-aside">
@@ -238,15 +250,15 @@ export function homeMenu(
 			const el = document.createElement('main')
 			el.className = 'moba-front'
 			el.dataset.screen = 'modes'
-			el.setAttribute('aria-label', others ? 'Other games' : 'DodgeThis')
+			el.setAttribute('aria-label', others ? 'Other games' : 'Ekko')
 			el.classList.add(others ? 'front-catalog' : 'front-home')
 			// Everything but the backdrop moves as one sticker sheet: it flies out under the lobby
 			// shot and pops back in on return.
 			// The title's o is the Ball; now and then one letter sidesteps a throw you never saw.
-			const title = [...'DodgeThis']
-				.map((c, i) => `<span class="front-letter${i === 1 ? ' front-ball' : ''}">${c}</span>`)
+			const title = [...'Ekko']
+				.map((c) => `<span class="front-letter${c === 'o' ? ' front-ball' : ''}">${c}</span>`)
 				.join('')
-			el.innerHTML = `<div class="front-chrome"><h1 class="front-heading" aria-label="DodgeThis"><span aria-hidden="true">${title}</span></h1><p class="front-notice" role="status" hidden></p>
+			el.innerHTML = `<div class="front-chrome"><h1 class="front-heading" aria-label="Ekko"><span aria-hidden="true">${title}</span></h1><p class="front-notice" role="status" hidden></p>
 				${others ? catalog.otherGamesHtml() : homeHtml()}</div>`
 			const chrome = el.querySelector('.front-chrome')
 			let music
@@ -333,6 +345,32 @@ export function homeMenu(
 			const letters = [...el.querySelectorAll('.front-letter')]
 			const ball = el.querySelector('.front-ball')
 			const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+			let intro = null
+			function finishIntro() {
+				intro?.remove()
+				intro = null
+				el.classList.remove('front-intro')
+			}
+			if (options.intro && !reduced.matches && firstVisit()) {
+				intro = document.createElement('p')
+				intro.className = 'front-credit'
+				intro.innerHTML = '<span>A game by Heltborg Studios</span>'
+				// Cancel the tap itself, or its delayed click can start the game underneath.
+				const skip = (event) => {
+					event.preventDefault()
+					finishIntro()
+				}
+				intro.addEventListener('touchstart', skip, { passive: false })
+				intro.onpointerdown = (event) => {
+					if (event.pointerType !== 'touch') skip(event)
+				}
+				intro.onanimationend = (event) => {
+					if (event.target === intro) finishIntro()
+				}
+				reduced.addEventListener('change', finishIntro, { once: true, signal: run.signal })
+				chrome.querySelector('.front-heading').after(intro)
+				el.classList.add('front-intro')
+			}
 			let hop = null
 			if (!others) {
 				const beat = 60 / 112
@@ -614,6 +652,10 @@ export function homeMenu(
 			window.addEventListener(
 				'keydown',
 				(event) => {
+					if (intro) {
+						if (!event.ctrlKey && !event.altKey && !event.metaKey) event.preventDefault()
+						return finishIntro()
+					}
 					if (event.code === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey) {
 						const end = event.shiftKey ? 0 : buttons.length - 1
 						if (event.target === buttons[end] || event.target === music) {
@@ -638,8 +680,13 @@ export function homeMenu(
 			let padBack = false
 			run.system('input', () => {
 				const input = app.input.consumeMenuInput()
-				if (!chooserOpen()) return controls.pad(input, app.input.pad())
-				const held = !!app.input.pad()?.buttons[1]
+				const pad = app.input.pad()
+				if (intro && (input.move || input.confirm || pad?.buttons.some(Boolean))) {
+					app.input.resetActions()
+					return finishIntro()
+				}
+				if (!chooserOpen()) return controls.pad(input, pad)
+				const held = !!pad?.buttons[1]
 				if (held && !padBack) closeChooser(true)
 				else if (input.move) setChoice(choosing + input.move)
 				else if (input.confirm) choices[choosing].click()
