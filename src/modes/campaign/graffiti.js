@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { noise, onBus } from '../../core/audio.js'
 import { PALETTE } from '../../core/style.js'
+import { night } from './courts/night.js'
 import { FORWARD_LAYER, makeStyleMaterial, sceneDepth } from '../../core/stylepass.js'
 
 // Three cans of paint, taken from the shelf under Altamesa's mural and carried wherever you walk.
@@ -17,11 +18,12 @@ import { FORWARD_LAYER, makeStyleMaterial, sceneDepth } from '../../core/stylepa
 // It tints the stone and cannot cover it, so whatever was drawn there first still shows. Nothing is
 // kept in the save, and at most a few thousand dabs are remembered; the oldest go first.
 
-// Each can's cap by palette role, and what its paint does to the red, green and blue of the stone.
+// Each can's cap by palette role, what its paint does to the red, green and blue of the stone, and
+// the colour of its own `body`, which shows where the stone is too dark to be tinted.
 export const PAINTS = [
-	{ role: 'gabanBand', tint: [1.05, 0.3, 0.26] },
-	{ role: 'seaTeal', tint: [0.42, 1.05, 0.95] },
-	{ role: 'enamelDusk', tint: [0.62, 0.45, 1.05] },
+	{ role: 'gabanBand', tint: [1.05, 0.3, 0.26], body: [0.95, 0.22, 0.18] },
+	{ role: 'seaTeal', tint: [0.42, 1.05, 0.95], body: [0.2, 0.92, 0.7] },
+	{ role: 'enamelDusk', tint: [0.62, 0.45, 1.05], body: [0.62, 0.46, 1] },
 ]
 // Dabs of one colour lie no nearer than `apart` of their radius, and no more than `coats` of the others
 // lie on one spot.
@@ -35,6 +37,7 @@ const FLECKS = { count: 4, within: 2.6 }
 // seconds are a shake of the can, and nothing else is.
 const SHAKE = { quick: 2.4, turns: 3, within: 0.6, lasts: 0.45 }
 const WASH = { far: 7, wide: 0.24, tap: 0.22 } // a shorter press than `tap` seconds is an undo
+const BODY = 0.55 // how much of a paint's own colour it lends to dark stone
 const SKIN = 0.06 // metres either side of the painted face that still take the paint
 
 // One can, a metre in radius, to be scaled to the shelf or to the hand. The blue stud is its sprayer.
@@ -85,6 +88,7 @@ const fragmentShader = /* glsl */ `
 	varying float vInk;
 	varying vec2 vRun;
 	uniform float now;
+	uniform float lift;
 	void main() {
 		vec2 uv = gl_FragCoord.xy / vec2(textureSize(tSceneDepth, 0));
 		float depth = texelFetch(tSceneDepth, ivec2(gl_FragCoord.xy), 0).x;
@@ -112,7 +116,7 @@ const fragmentShader = /* glsl */ `
 		}
 		if (a < .004) discard;
 		vec3 tint = tints[int(vInk + .5)];
-		gl_FragColor = vec4(a * tint, a);
+		gl_FragColor = lift > 0. ? vec4(a * lift * tint, 0.) : vec4(a * tint, a);
 	}`
 
 // `spared(point, stone)` names what must stay clean though it is solid: a creature and whatever it sits on.
@@ -157,6 +161,7 @@ export function worldGraffiti(
 					...sceneDepth,
 					tints: { value: PAINTS.map(({ tint }) => new THREE.Vector3(...tint)) },
 					now: { value: 0 },
+					lift: { value: 0 },
 				},
 				vertexShader,
 				fragmentShader,
@@ -174,10 +179,38 @@ export function worldGraffiti(
 			}),
 		),
 	)
-	paint.layers.set(FORWARD_LAYER)
-	paint.frustumCulled = false
-	paint.renderOrder = 1
-	root.add(paint)
+	// A second coat over the same dabs lends the paint's own colour to dark stone and next to none to
+	// pale: on the red rock a green line is green, and on the plaster the map's ink stays as dark as it was.
+	const body = new THREE.Mesh(
+		geometry,
+		own(
+			new THREE.ShaderMaterial({
+				uniforms: {
+					...sceneDepth,
+					tints: { value: PAINTS.map((can) => new THREE.Vector3(...can.body)) },
+					now: paint.material.uniforms.now,
+					lift: { value: BODY },
+				},
+				vertexShader,
+				fragmentShader,
+				side: THREE.BackSide,
+				transparent: true,
+				depthTest: false,
+				depthWrite: false,
+				blending: THREE.CustomBlending,
+				blendSrc: THREE.OneMinusDstColorFactor,
+				blendDst: THREE.OneFactor,
+				blendSrcAlpha: THREE.ZeroFactor,
+				blendDstAlpha: THREE.OneFactor,
+			}),
+		),
+	)
+	for (const [order, mesh] of [paint, body].entries()) {
+		mesh.layers.set(FORWARD_LAYER)
+		mesh.frustumCulled = false
+		mesh.renderOrder = 1 + order
+		root.add(mesh)
+	}
 	function show() {
 		geometry.instanceCount = count
 		for (const attribute of Object.values(instanced)) attribute.needsUpdate = true
@@ -574,6 +607,7 @@ export function worldGraffiti(
 			t += dt
 			if (busy && hand !== null) hold(null)
 			paint.material.uniforms.now.value = t
+			body.material.uniforms.lift.value = BODY * (1 - 0.6 * night.value)
 			if (hand === null) return
 			// A shake is the eye thrown to and fro, quicker and oftener than anyone aims.
 			const turned = Math.atan2(Math.sin(sight.yaw - wrist.yaw), Math.cos(sight.yaw - wrist.yaw))
