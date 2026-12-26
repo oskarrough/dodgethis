@@ -124,6 +124,23 @@ export function potter({ box, turned, rod, put, thing }, roll) {
 		bowl: known('bowl', bowl, (r) => [r, r * 0.65]),
 		nest: known('nest', nest, (r, n) => [r, r * (0.4 + 0.24 * n)]),
 		jar: known('jar', jar, (r, h, tint, over = 0.4) => [r, h, over]),
+		twin(at) {
+			const r = 0.18
+			const h = 0.41
+			thing({ what: 'twin', at, r, h }, () => {
+				jar(at, r, h, '#168885')
+				for (const y of [0.16, 0.21])
+					turned(
+						[
+							[r, y],
+							[r + 0.003, y + 0.023],
+						],
+						'#ffecb4',
+						at,
+						16,
+					)
+			})
+		},
 		mug: known('mug', mug, (r = 0.05, h = 0.11) => [r, h]),
 		brushes: known('brushes', brushes, () => [0.07, 0.3]),
 		boards: known('boards', boards, (r, n) => [r, n * 0.03]),

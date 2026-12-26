@@ -43,6 +43,16 @@ export function furnish(still) {
 	pots.jar([-3.1, table.top, -3.2], 0.13, 0.32, '#8a4f3c')
 	pots.mug([-2.75, table.top, -3.12])
 
+	// A matching pair on little shelves either side of the small window.
+	for (const [z, y] of [
+		[room.side.z1 + 0.4, 1.15],
+		[room.side.z0 - 0.4, 1.26],
+	]) {
+		box(room.x0, room.x0 + 0.47, y - 0.05, y, z - 0.29, z + 0.29, timber, wood)
+		rod([room.x0, y - 0.27, z], [room.x0 + 0.36, y - 0.04, z], 0.03, timber, wood)
+		pots.twin([room.x0 + 0.23, y, z])
+	}
+
 	// The far bench, and over it the white shelf in the corner, full to the top.
 	trestle(farBench, 0.14)
 	pots.clutter([-3.25, 0.14, -6.55], [-2.15, 0.14, -6.55], 0.3)

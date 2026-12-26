@@ -11,6 +11,9 @@ const reach = 0.32 // metres from the touch to the pot that takes it
 const scale = [0, 3, 5, 7, 10] // the notes there are, in semitones
 const stare = 1.7 // seconds
 
+const rocking = 8 // seconds to call the ball and throw again
+const knocks = [0.85, 1.56, 2.1, 2.62]
+
 const wooden = { boards: true, tin: true, brushes: true }
 
 function ring({ what, r, h }, k, spatial) {
@@ -58,6 +61,14 @@ export function rattle(root, light, geometry, things) {
 	const head = light.add(root, somebody(), true)
 	head.visible = false
 	const jars = things.filter((it) => it.what === 'jar' && it.over > 0.2)
+	const twins = things.filter((it) => it.what === 'twin')
+	for (const jar of twins) {
+		jar.swing = { x: 0, z: 0, vx: 0, vz: 0 }
+		jar.head = light.add(root, somebody(), true)
+		jar.head.visible = false
+	}
+	let answer = null
+	let exchange = null
 	let hits = 0
 	let due = 3
 	let guest = null // { jar, t }
@@ -71,6 +82,40 @@ export function rattle(root, light, geometry, things) {
 		it.swing.vx += dx * force
 		it.swing.vz += dz * force
 		live.add(it)
+	}
+	function drawTwins(dt) {
+		if (answer) {
+			const { jar } = answer
+			const t = (answer.t += dt)
+			// A long, slow rock from one edge of the foot to the other.
+			jar.swing.z =
+				0.34 * Math.sin(t * Math.PI * 2) * (1 - THREE.MathUtils.smoothstep(t, rocking - 1, rocking))
+			jar.swing.vz = 0
+			pose(jar)
+			if (t >= rocking) answer = null
+		}
+		if (!exchange) return
+		const { pair, spatial } = exchange
+		const t = (exchange.t += dt)
+		if (exchange.next < knocks.length && t >= knocks[exchange.next]) {
+			const jar = pair[exchange.next++ % 2]
+			jar.knocked = t
+			push(jar, 0, jar === twins[0] ? -1 : 1, 3.5)
+			ring(jar, 0.25, spatial)
+		}
+		const up = THREE.MathUtils.smoothstep(t, 0.22, 0.44) - THREE.MathUtils.smoothstep(t, 3.4, 3.58)
+		for (const jar of pair) {
+			const { head, at, swing } = jar
+			const side = jar === twins[0] ? -1 : 1
+			const dip = Math.max(0, 1 - (t - jar.knocked) / 0.22)
+			head.visible = up > 0
+			head.scale.setScalar(jar.r * 0.78)
+			const high = jar.h - 0.15 + up * 0.28 - dip * 0.1
+			head.position.set(at[0] + swing.x * high, at[1] + high, at[2] + swing.z * high)
+			head.rotation.y = Math.PI / 2 - side * 1.24 * THREE.MathUtils.smoothstep(t, 0.44, 0.72)
+			head.settle()
+		}
+		if (t >= 3.58) exchange = null
 	}
 	function pose(it) {
 		const { x, z } = it.swing
@@ -130,6 +175,18 @@ export function rattle(root, light, geometry, things) {
 			ring(best, k, spatial)
 			// A ball on its way back only rattles them.
 			if (hard < 12) return true
+			if (best.what === 'twin') {
+				if (exchange) return true
+				const other = twins.find((jar) => jar !== best)
+				if (answer?.jar === best) {
+					answer = null
+					other.knocked = best.knocked = -1
+					exchange = { pair: [other, best], t: 0, next: 0, spatial }
+				} else {
+					answer = { jar: other, t: 0 }
+				}
+				return true
+			}
 			hits++
 			if (hits >= due && !guest) {
 				const far = (jar) => Math.hypot(...jar.at.map((v, i) => v - best.at[i]))
@@ -158,6 +215,7 @@ export function rattle(root, light, geometry, things) {
 				}
 				pose(it)
 			}
+			drawTwins(dt)
 			if (!guest) return
 			const { jar } = guest
 			const before = guest.t
@@ -183,7 +241,10 @@ export function rattle(root, light, geometry, things) {
 			}
 		},
 		show(on) {
-			if (!on) head.visible = false
+			if (!on) {
+				head.visible = false
+				for (const jar of twins) jar.head.visible = false
+			}
 		},
 	}
 }
