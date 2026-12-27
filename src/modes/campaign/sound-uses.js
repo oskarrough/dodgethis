@@ -810,6 +810,28 @@ export const sounds = {
 	'guacharo.shrug': sound('Guácharo', 'You missed, and it does not mind', (a, point, gain, how) =>
 		a.playSample(OWL, { ...how, gain: 0.5 * gain, rate: 0.75 }),
 	),
+	// The ball's own tick on the water, run backwards: it swells and shuts.
+	'carp.echo': sound(
+		'Carp',
+		'A ring on the ferry current closes up again under your ball’s mark',
+		(a, point, gain, how) =>
+			a.noise({
+				...how,
+				from: 420,
+				to: 1500,
+				dur: 0.14,
+				gain: 0.13 * gain,
+				q: 2.2,
+				attack: 0.11,
+			}),
+	),
+	'carp.leap': sound('Carp', 'It leaps out of the current', (a, point, gain, how) =>
+		a.noise({ ...how, from: 500, to: 1900, dur: 0.22, gain: 0.14 * gain, q: 1.4, attack: 0.02 }),
+	),
+	'carp.flop': sound('Carp', 'It lands flat in front of you', (a, point, gain, how) => {
+		a.noise({ ...how, from: 1300, to: 260, dur: 0.26, gain: 0.3 * gain, q: 1.1, attack: 0.003 })
+		a.blip({ ...how, freq: 150, slideTo: 80, dur: 0.12, gain: 0.12 * gain })
+	}),
 	'skimmer.rise': sound(
 		'Skimmer',
 		'It opens its ears and goes up on the end of its tail',

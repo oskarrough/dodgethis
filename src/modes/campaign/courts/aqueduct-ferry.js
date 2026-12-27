@@ -331,11 +331,18 @@ export function createFerry(
 	})
 	current.rotation.y = Math.PI / 2
 	current.position.set(home - length / 2, 0, lane)
+	const deck = { x: home, z: lane, halfX: length / 2, halfZ: 1.26 }
 	const skips = ferrySkips(root, own, {
 		y: quay - draught,
 		halfWidth: 2,
 		across: (x, z) =>
 			x < home - length / 2 && x > water - length / 2 ? z - lane - bend(x) : Infinity,
+		berth(x, z) {
+			const along = clamp(x, water - length / 2 + 0.8, home - length / 2 - 0.8)
+			const mid = lane + bend(along)
+			return { x: along, z: clamp(z, mid - 1.05, mid + 1.05) }
+		},
+		deck,
 	})
 	// The spill turns east, so its width runs south to north along -z.
 	const falls = flow.spill(
@@ -373,7 +380,6 @@ export function createFerry(
 		bottom: bed - 0.1,
 		height: bed,
 	}
-	const deck = { x: home, z: lane, halfX: length / 2, halfZ: 1.26 }
 	const rails = [-1, 1].map((side) => ({ side, halfX: 2.4, halfZ: 0.12 }))
 	const stop = { halfX: 0.045, halfZ: 1 }
 	const barrier = {
@@ -551,6 +557,7 @@ export function createFerry(
 	function reset(point) {
 		voyage = null
 		homecoming = false
+		skips.clear()
 		if (kept) Object.assign(kept.ball, { gravity: T.ballGravity, bounced: true })
 		kept = null
 		barquero.calm()
@@ -665,7 +672,7 @@ export function createFerry(
 		step(dt, p, push = null) {
 			time.value += dt
 			ballAway = p.held === null
-			skips.draw(dt)
+			skips.draw(dt, p)
 			clamber(p, push, dt)
 			seen.x = deck.x
 			seen.z = deck.z

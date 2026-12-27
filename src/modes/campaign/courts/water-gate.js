@@ -7,7 +7,7 @@ const blue = '#42577a'
 const wash = '#798f95'
 const ivory = '#e0ccb1'
 
-function transfer(width, height, paint) {
+export function transfer(width, height, paint) {
 	const canvas = document.createElement('canvas')
 	canvas.width = width
 	canvas.height = height
