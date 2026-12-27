@@ -12,7 +12,7 @@ const word = args
 	.trim()
 if (!word || word === '--help') {
 	console.log(
-		'Usage: bun run where <word or phrase | World location link> [--all]\nFeature-map entries and source locations; --all shows every match.\nA pasted World link (/play?at=x,y,z,yaw,pitch) names the island, level-local and editor-plan coordinates and build source.',
+		'Usage: bun run where <word or phrase | World location link> [--all]\nImplementation locations and feature-map entries; --all shows every match.\nA pasted World link (/play?at=x,y,z,yaw,pitch) names the island, level-local and editor-plan coordinates and build source.',
 	)
 	process.exit(word ? 0 : 1)
 }
@@ -88,51 +88,125 @@ if (link) {
 	}
 	process.exit(0)
 }
+
+const fold = (s) =>
+	s
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.toLowerCase()
+const clip = (s, max) => (s.length <= max ? s : `${s.slice(0, max - 1)}…`)
+const query = fold(word)
+const kebab = query.replace(/\s+/g, '-')
+const joined = query.replace(/[\s-]+/g, '')
+
+const titleOf = (text) => clip(text.slice(2).split(/:\s|\s\((?![^)]*\/)|\.\s/)[0], 72)
 const rows = readFileSync(`${root}/docs/feature-map.md`, 'utf8')
 	.split('\n')
 	.map((text, index) => ({ text, line: index + 1 }))
-	.filter(({ text }) => text.startsWith('- ') && text.toLowerCase().includes(word.toLowerCase()))
-const shown = all ? rows : rows.slice(0, 6)
-for (const row of shown) console.log(`docs/feature-map.md:${row.line}:${row.text}`)
-if (shown.length < rows.length)
-	console.log(`${rows.length - shown.length} more feature entries; add --all.`)
-const needles = new Set([word])
-if (word.includes(' '))
-	for (const [, symbol] of (shown[0]?.text ?? '').matchAll(/`([A-Za-z_$][\w$]*)`/g))
-		needles.add(symbol)
-const search = spawnSync(
-	'rg',
-	[
-		'-n',
-		'-i',
-		'-F',
-		...[...needles].flatMap((needle) => ['-e', needle]),
-		'--glob',
-		'*.js',
-		'--glob',
-		'*.css',
-		'src',
-	],
-	{ cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
-)
-if (search.error || search.status > 1) {
-	console.error(search.error?.message ?? search.stderr)
-	process.exit(1)
+	.filter(({ text }) => text.startsWith('- ') && fold(text).includes(query))
+	.sort(
+		(a, b) =>
+			Number(fold(titleOf(b.text)).includes(query)) - Number(fold(titleOf(a.text)).includes(query)),
+	)
+
+const pathRank = (file) => {
+	const base = file.slice(file.lastIndexOf('/') + 1, file.lastIndexOf('.'))
+	const dir = file.split('/').at(-2) ?? ''
+	if (base === kebab || base === joined) return 3
+	if (dir === kebab || base.startsWith(`${kebab}-`)) return 2
+	if (base.endsWith(`-${kebab}`) || base.includes(`-${kebab}-`)) return 1
+	return 0
 }
-const owners = new Set()
-for (const [, path] of (shown[0]?.text ?? '').matchAll(/`([^`]+\.js)`/g))
-	owners.add(path.startsWith('src/') ? path : `src/modes/moba/${path}`)
-const hits = search.stdout.trim().split('\n').filter(Boolean)
-// Mapped files first, then definitions; preserve rg's order within each group.
+
+const rg = (rgArgs) => {
+	const res = spawnSync('rg', rgArgs, { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
+	if (res.error || res.status > 1) {
+		console.error(res.error?.message ?? res.stderr)
+		process.exit(1)
+	}
+	return res.stdout.trim().split('\n').filter(Boolean)
+}
+
+const needles = new Set([query])
+if (word.toLowerCase() !== query) needles.add(word)
+if (word.includes(' ')) {
+	needles.add(kebab)
+	needles.add(joined)
+}
+
+const ownerPaths = [...(rows[0]?.text ?? '').matchAll(/`([^`]+\.js)`/g)].map(([, p]) => p)
+const isOwner = (file) =>
+	ownerPaths.some((p) => (p.startsWith('src/') ? file === p : file.endsWith(`/${p}`)))
+const isDef = (line) =>
+	!line.startsWith('import ') &&
+	!line.startsWith('//') &&
+	/^(?:export\b|(?:async\s+)?function\b|(?:const|let|class)\b|[\w$]+\s*[:(])/.test(line)
+
+const seen = new Set()
+const hits = []
+const addHit = (file, line, text) => {
+	const key = `${file}:${line}`
+	if (seen.has(key)) return
+	seen.add(key)
+	hits.push({ file, line, text: text.trim() })
+}
+
+for (const file of rg(['--files', '--glob', '*.js', '--glob', '*.css', 'src'])) {
+	if (!pathRank(file)) continue
+	const lines = readFileSync(`${root}/${file}`, 'utf8').split('\n')
+	const i = lines.findIndex((l) => /^export\b/.test(l.trim()))
+	const at =
+		i >= 0
+			? i
+			: Math.max(
+					0,
+					lines.findIndex((l) => isDef(l.trim())),
+				)
+	addHit(file, at + 1, lines[at] ?? '')
+}
+
+for (const raw of rg([
+	'-n',
+	'-i',
+	'-F',
+	...[...needles].flatMap((needle) => ['-e', needle]),
+	'--glob',
+	'*.js',
+	'--glob',
+	'*.css',
+	'src',
+])) {
+	const [, file, line, text] = raw.match(/^([^:]+):(\d+):(.*)$/) ?? []
+	if (file) addHit(file, Number(line), text)
+}
+
 hits.sort(
 	(a, b) =>
-		Number(owners.has(b.split(':')[0])) - Number(owners.has(a.split(':')[0])) ||
-		Number(/:\d+:\s*(?:export\b|(?:const|function|class)\b|[\w$]+:)/.test(b)) -
-			Number(/:\d+:\s*(?:export\b|(?:const|function|class)\b|[\w$]+:)/.test(a)),
+		pathRank(b.file) - pathRank(a.file) ||
+		Number(isOwner(b.file)) - Number(isOwner(a.file)) ||
+		Number(isDef(b.text)) - Number(isDef(a.text)) ||
+		a.file.localeCompare(b.file) ||
+		a.line - b.line,
 )
-for (const hit of all ? hits : hits.slice(0, 8)) console.log(hit)
-if (!all && hits.length > 8)
-	console.log(`${hits.length - 8} more source hits; add --all or search an entry symbol.`)
+
+const pickedFiles = new Set()
+const shownHits = all
+	? hits
+	: hits.filter((h) => !pickedFiles.has(h.file) && pickedFiles.size < 8 && pickedFiles.add(h.file))
+for (const h of shownHits) console.log(`${h.file}:${h.line}: ${all ? h.text : clip(h.text, 120)}`)
+if (!all && shownHits.length < hits.length)
+	console.log(`${hits.length - shownHits.length} more source hits; add --all.`)
+
+const compactRow = ({ text }) => {
+	if (all || text.length <= 200) return text
+	const refs = [...new Set([...text.matchAll(/`([^`]+(?:\.js|\.css|\/))`/g)].map(([, p]) => p))]
+	return refs.length ? clip(`- ${titleOf(text)} — ${refs.join(', ')}`, 200) : clip(text, 200)
+}
+const shownRows = all ? rows : rows.slice(0, 5)
+for (const row of shownRows) console.log(`docs/feature-map.md:${row.line}:${compactRow(row)}`)
+if (!all && shownRows.length < rows.length)
+	console.log(`${rows.length - shownRows.length} more feature entries; add --all.`)
+
 if (!rows.length && !hits.length) {
 	console.log(`No feature or source match for ${JSON.stringify(word)}.`)
 	process.exitCode = 1
