@@ -5,10 +5,11 @@
 // use the words pick (every use without words) and writes the top five to sounds/shortlists.json for the board.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { devServer } from './capture.js'
 import { libraryNumbers, writeShortlists } from './sound-library.js'
 
 const args = process.argv.slice(2)
-const base = args.find((arg) => arg.startsWith('http')) ?? 'http://127.0.0.1:5199'
+const url = args.find((arg) => arg.startsWith('http'))
 const words = args.filter((arg) => !arg.startsWith('http') && !arg.startsWith('--'))
 const session = `sound-check-${process.pid}`
 const browser = (...rest) =>
@@ -27,9 +28,12 @@ if (args.includes('--files')) {
 	process.exit(0)
 }
 
+// Without a URL, measure the dev server of this checkout, never whoever holds the usual port.
+const base = url ?? devServer()
+console.log(`Measuring ${base}`)
 let result
 try {
-	browser('open', `${base}/studio/sound/?check`)
+	browser('open', new URL('/studio/sound/?check', base).href)
 	// The page counts as open before the board has read its library, so wait for the board itself.
 	const ready = `(async () => {
 		for (let i = 0; i < 200 && !globalThis.soundNumbers; i++) await new Promise((r) => setTimeout(r, 100))
