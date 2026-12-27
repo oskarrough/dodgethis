@@ -245,13 +245,13 @@ export function createGabanRules({ player, emit, toss, returning, tries = G.trie
 }
 
 // The polite lob: from his hands to just in front of your eyes, where a click will take it. It is your
-// own ball, so it does no harm if you miss it.
-export function politely(jar, player) {
+// own ball, so it does no harm if you miss it. `hand` is where it leaves from, if not from there.
+export function politely(jar, player, hand) {
 	const dx = player.x - jar.x
 	const dz = player.z - jar.z
 	const distance = Math.hypot(dx, dz) || 1
 	const at = (reach) => ({ x: jar.x + (dx / distance) * reach, z: jar.z + (dz / distance) * reach })
-	const from = { ...at(1.35 * jar.scale), y: jar.y + 2.15 * jar.scale }
+	const from = hand ?? { ...at(1.35 * jar.scale), y: jar.y + 2.15 * jar.scale }
 	const to = { ...at(Math.max(1.6, distance - 0.8)), y: player.y + T.eye }
 	const time = 1.15 + 0.045 * distance
 	return {

@@ -1,6 +1,7 @@
 import T from '../tune.js'
 import { G, createCoat, politely } from './gaban.js'
 import { ASKS } from './gaban-figure.js'
+import { TURN, turnAt, turnTakes } from './gaban-juggle.js'
 import { touch } from './jar-pipe.js'
 import { still, throwOf, yourBall } from './your-throw.js'
 
@@ -21,6 +22,9 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // `gabans.sitAside(start, spot, onward)`, both in the World. Challenge him or throw him a ball and he gets
 // up. Leave him behind and he is back at his place.
 
+// `juggles(start)` says who has a turn to show (gaban-juggle.js). The first exchange is the plain one, and
+// from the second on he performs. Challenge him or go out of earshot and he begins again with the plain one.
+
 // While he is `eager` (Level 6's until it is won, Level 2's while it is the next to win) Gabán notices you as you come up to him: he starts, turns to you and hops with
 // all six hands out for your ball, over and over. Walk past him and he turns after you and asks again.
 // `eager(start)` says whether he is that keen, `clear(a, b)` whether he can see you, `start.calls` has him call for
@@ -38,7 +42,9 @@ const LEFT_BEHIND = 14 // metres from where he sits, before he goes back to his 
 const RISING = 0.35 // seconds to get up again
 const SEATED = 5 // seconds since he sat down, as far as the drawing cares
 
-function restingGaban(start, answers, say, eager, clear) {
+const PERFORMING = ['juggle', 'tada', 'fumble', 'bow', 'shrug']
+
+function restingGaban(start, answers, say, eager, clear, juggles) {
 	// Level 6's has another floor under him while he sits in the channel (channel-gaban.js).
 	const { figure, at, scale, bodies } = start
 	const coat = createCoat()
@@ -47,6 +53,11 @@ function restingGaban(start, answers, say, eager, clear) {
 	let held = null // the ball in his hands
 	let taken = false // for a Challenge, so he keeps it
 	let lobbed = null // the ball on its way back to you
+
+	let exchanges = 0 // balls of yours he has had in this game
+	let saves = 0 // of his turns that you have rescued, one after another
+	let fell = null // when the ball he sent you came down with nobody under it
+	let stood = null // where you were when he took the ball
 
 	let aside = null // where he rests otherwise, and which way he points
 	let spotted = false // he has seen you, and wants your ball
@@ -113,15 +124,65 @@ function restingGaban(start, answers, say, eager, clear) {
 		figure.root.rotation.y = facing
 	}
 
+	const cue = (act, sim, loud = 1) =>
+		say({ kind: 'gaban', act, x: at.x, y: start.ground, z: at.z, loud }, sim.player)
 	const go = (mode, sim, loud = 1) => {
 		Object.assign(coat, { was: coat.mode, mode, since: t })
 		voice = null
-		if (sim && loud)
-			say({ kind: 'gaban', act: mode, x: at.x, y: start.ground, z: at.z, loud }, sim.player)
+		if (sim && loud) cue(mode, sim, loud)
 	}
-	function lob(sim) {
+	const performing = () => PERFORMING.includes(coat.mode)
+	function perform(sim) {
+		const { x, y, z } = sim.player
+		stood = { x, y, z }
+		const beat = Math.max(TURN.least, TURN.beat * TURN.quicker ** saves)
+		coat.turn = { beat, blind: saves > 0, flip: saves % 2 === 1, step: -1 }
+		go('juggle')
+		cue('inspect', sim, 0.6)
+	}
+	function finish(sim) {
+		const { x, y, z } = figure.ballAt()
+		const { blind } = coat.turn
+		fell = null
+		lob(sim, blind ? stood : sim.player, { x, y, z })
+		go(blind ? 'tada' : 'fumble')
+		if (!blind) cue('hit', sim, 0.6)
+	}
+	function flop(sim) {
+		lobbed = null
+		saves = 0
+		go('shrug')
+		cue('no', sim, 0.6)
+	}
+	// The ball is out of his hands, and so is the rest of it.
+	function watch(sim) {
+		const age = t - coat.since
+		if (coat.mode === 'bow' || coat.mode === 'shrug') {
+			if (age > TURN[coat.mode]) go('beg', sim)
+			return
+		}
+		if (!lobbed) return go('guard')
+		if (sim.player.held === lobbed.id && fell === null) {
+			lobbed = null
+			saves++
+			go('bow')
+			return cue('startle', sim)
+		}
+		if (lobbed.gone || age > TURN.lost) return flop(sim)
+		if (lobbed.bounced) fell ??= t
+		if (fell !== null && (coat.mode === 'fumble' || t - fell > TURN.proud)) flop(sim)
+	}
+	function forget() {
+		start.performs = false
+		exchanges = saves = 0
+		if (!performing()) return
+		lobbed = null
+		go('guard')
+		figure.draw({ t, coat })
+	}
+	function lob(sim, to = sim.player, hand) {
 		const from = { x: at.x, y: start.ground, z: at.z, scale }
-		Object.assign(held, politely(from, sim.player), {
+		Object.assign(held, politely(from, to, hand), {
 			gravity: T.ballGravity,
 			releasedAt: sim.t,
 			toss: true,
@@ -140,7 +201,12 @@ function restingGaban(start, answers, say, eager, clear) {
 		const accepting = challenged === start && start.encounter.keepaway
 		if (held && (held !== ball || !still(known, ball))) {
 			held = null
-			go('guard')
+			if (coat.mode === 'juggle' && !challenged) flop(sim)
+			else go('guard')
+		}
+		if (challenged) {
+			exchanges = saves = 0
+			if (!held && performing()) go('guard')
 		}
 		if (held) {
 			// Out of sight inside him: the one in his hands is drawn with them.
@@ -152,10 +218,22 @@ function restingGaban(start, answers, say, eager, clear) {
 				go('taunt', sim)
 			if (accepting || (taken && (challenged === start || start.keeps))) return
 			taken = false
+			if (coat.mode === 'juggle' && !challenged) {
+				const { turn } = coat
+				const age = t - coat.since
+				const { step } = turnAt(age, turn)
+				if (step > turn.step) {
+					turn.step = step
+					cue(step === 5 && !turn.blind ? 'taunt' : 'guard', sim)
+				}
+				if (age > turnTakes(turn)) finish(sim)
+				return
+			}
 			if (challenged || t - coat.since > G.look) lob(sim)
 			return
 		}
-		if (lobbed && sim.player.held === lobbed.id) {
+		if (performing()) watch(sim)
+		else if (lobbed && sim.player.held === lobbed.id) {
 			lobbed = null
 			coat.soft = true
 			go('startle', sim)
@@ -177,16 +255,19 @@ function restingGaban(start, answers, say, eager, clear) {
 		taken = !accepting && answers(start, ball)
 		held = ball
 		lobbed = null
-		go('inspect', sim)
+		if (exchanges > 0 && !taken && !challenged && juggles(start)) perform(sim)
+		else go('inspect', sim)
+		exchanges++
 	}
 
 	return {
 		step(dt, sim, challenged) {
 			const { player } = sim
 			t += dt
-			if (!held && Math.hypot(player.x - at.x, player.z - at.z) > EARSHOT) return
+			if (!held && Math.hypot(player.x - at.x, player.z - at.z) > EARSHOT) return forget()
 			mind(dt, sim, challenged)
 			start.holds = !!held
+			start.performs = performing()
 			spot(sim, challenged)
 			if (aside) {
 				const dx = at.x - player.x
@@ -220,14 +301,16 @@ function restingGaban(start, answers, say, eager, clear) {
 			figure.draw({ t, coat, kept: ASKS.after + age })
 		},
 		start,
-		minds: () => spotted,
+		// In the middle of a game he does not turn his back on you.
+		minds: () => spotted || performing() || (juggles(start) && (!!lobbed || coat.mode !== 'guard')),
 		sitAside,
 		rise,
 		reset() {
 			rise()
 			known = held = lobbed = null
-			start.holds = false
+			start.holds = start.performs = false
 			spotted = ahead = passed = false
+			exchanges = saves = 0
 			calledAt = -Infinity
 			voice = null
 			Object.assign(coat, createCoat())
@@ -236,10 +319,10 @@ function restingGaban(start, answers, say, eager, clear) {
 	}
 }
 
-export function restingGabans(starts, answers, say, eager, clear) {
+export function restingGabans(starts, answers, say, eager, clear, juggles) {
 	const all = starts
 		.filter(({ encounter }) => encounter.jars[0]?.preset === 'gaban')
-		.map((start) => restingGaban(start, answers, say, eager, clear))
+		.map((start) => restingGaban(start, answers, say, eager, clear, juggles))
 	const frame = (dt, sim, challenged) => {
 		if (dt > 0) for (const one of all) one.step(Math.min(dt, 1 / 20), sim, challenged)
 	}

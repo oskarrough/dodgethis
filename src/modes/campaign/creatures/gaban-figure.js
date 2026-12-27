@@ -4,6 +4,7 @@ import { makeStyleMaterial } from '../../../core/stylepass.js'
 import { jarPose } from '../sim.js'
 import T from '../tune.js'
 import { G } from './gaban.js'
+import { TURN, turnAt, WAIT } from './gaban-juggle.js'
 import { jarFace } from './jar-face.js'
 import { bump, clamp, ease, easeOver } from './motion.js'
 
@@ -196,6 +197,21 @@ const lap = [
 	twice(arm([1.02, 0.24, 1.0], [1, 0.2, 0], [0, -0.2, 1], [0, 1, 0.2])),
 ]
 
+// His turn (gaban-juggle.js). Every hand waits for the ball, palm up.
+const waiting = WAIT.map((wrist) => twice(arm(wrist, [0.8, -1, 0], [0.3, 0.1, 1], [-0.1, 1, 0])))
+// Ta-da! Six hands flung as wide as they go.
+const flourish = [
+	twice(arm([1.35, 2.62, 0.5], [1, -0.5, 0], [0.5, 1, 0], [0, 0, 1])),
+	twice(arm([2.0, 1.6, 0.6], [0.4, -1, 0], [1, 0.4, 0.2], [0, 0, 1])),
+	twice(arm([1.55, 0.72, 0.95], [0.5, -0.4, -1], [1, 0, 0.3], [0, 0.6, 1])),
+]
+const shrugging = [
+	twice(arm([1.4, 1.86, 0.75], [0.5, -1, 0], [1, 0.25, 0.3], [0, 1, 0.2])),
+	twice(arm([1.72, 1.36, 0.8], [0.5, -1, 0], [1, 0.2, 0.3], [0, 1, 0.2])),
+	twice(arm([1.42, 0.84, 1.0], [0.5, -1, 0], [1, 0.15, 0.4], [0, 1, 0.2])),
+]
+const SHUT = { open: 0.35, lid: 0.8, pupil: 0 }
+
 const PROUD = 1.7
 const calm = {
 	lean: 0,
@@ -375,6 +391,96 @@ const acts = {
 			ball: [sway, 3.1, 0.24],
 		}
 	},
+	// The ball climbs his hands, and he looks at you all the while instead of at the ball.
+	juggle(age, turn) {
+		const { ball, hand, give, back = 0, after = 0 } = turnAt(age, turn)
+		const { blind } = turn
+		const arms = waiting.map((pair, p) =>
+			pair.map((one, i) => {
+				const has = hand.pair === p && hand.side === sides[i]
+				const [x, y, z] = one.wrist
+				const bob = 0.05 * sin(age * 11 + 2 * p + i)
+				return {
+					...one,
+					wrist: has ? [x, y - 0.16 * give - 0.1 * back, z - 0.55 * back] : [x, y + bob, z],
+				}
+			}),
+		)
+		const pose = {
+			...calm,
+			twist: 0.12 * sin(age * 6),
+			squash: 0.02 * give,
+			open: 1.5,
+			lid: 0.25,
+			pupil: 0.8,
+			...(blind && SHUT),
+			arms,
+			ball,
+		}
+		if (blind || after < TURN.early) return pose
+		const proud = easeOver(after, TURN.early, 0.18)
+		return { ...blend(pose, acts.tada(after), proud), ball }
+	},
+	// Waiting for the applause.
+	tada(age) {
+		return {
+			...calm,
+			lean: -0.12,
+			lift: 0.05,
+			nod: -0.12,
+			squash: -0.04 + 0.012 * sin(age * 5),
+			...SHUT,
+			arms: flourish,
+		}
+	},
+	// It came down on his head. Would you mind?
+	fumble(age) {
+		const pose = acts.beg(age)
+		const bonk = 1 - easeOver(age, 0.12, 0.2)
+		return {
+			...pose,
+			lean: 0.2 - 0.1 * bonk,
+			squash: pose.squash + 0.16 * bump(age / 0.26),
+			nod: 0.3 * bonk,
+			open: 2.5,
+			y: 0.5,
+			arms: blendArms(asking, flourish, bonk),
+		}
+	},
+	// Saved: a deep bow, as though it had always gone like that. Eyes shut, it was you who did it, and six
+	// hands clap.
+	bow(age, { blind }) {
+		if (blind) {
+			const arms = asking.map((_, p) => {
+				const apart = abs(sin(age * 10 + 0.8 * p))
+				const wrist = [0.18 + 0.42 * apart, 1.95 - 0.55 * p, 1.5]
+				return twice(arm(wrist, [1, -0.6, 0], [0, 0.9, 0.5], [-1, 0, 0]))
+			})
+			const hop = abs(sin(age * 10))
+			return { ...calm, lean: 0.08, lift: 0.08 * hop, open: 2.1, pupil: 0.9, arms }
+		}
+		const down = easeOver(age, 0.25, 0.25) * (1 - easeOver(age, 0.85, 0.3))
+		return {
+			...acts.tada(age),
+			lean: 0.5 * down - 0.08,
+			nod: 0.25 * down,
+			...(age > 0.95 && { open: 1.9, lid: 0, pupil: 0.9 }),
+		}
+	},
+	// He has six hands and it is in none of them.
+	shrug(age) {
+		const looks = 1 - easeOver(age, 0.7, 0.2)
+		return {
+			...calm,
+			lift: 0.05 * (1 - looks),
+			nod: 0.16 * looks,
+			open: 1.8,
+			pupil: 0.9,
+			x: sin(age * 9) * looks,
+			y: -0.8 * looks,
+			arms: shrugging,
+		}
+	},
 	hurt(age, { teaches }) {
 		const shake = sin(age * 38) * (1 - clamp(age / 0.45))
 		// In a first fight he then uncovers the lump and holds up a single hand: one more.
@@ -404,6 +510,11 @@ const TAKES = {
 	inspect: 0.1,
 	no: 0.2,
 	taunt: 0.16,
+	juggle: 0.14,
+	tada: 0.1,
+	fumble: 0.06,
+	bow: 0.12,
+	shrug: 0.2,
 	hurt: 0.07,
 }
 const blend = (a, b, k) => {
@@ -783,10 +894,11 @@ export function gabanFigure() {
 			lesson = false,
 			wave,
 			teaches,
+			turn,
 		} = coat ?? {}
 		const now = beaten >= 0 ? t - beaten : t
 		const age = max(0, now - since)
-		const told = { t: now, was, slow, lesson, wave, teaches }
+		const told = { t: now, was, slow, lesson, wave, teaches, ...turn }
 		const takes = slow ? 0.8 : TAKES[mode]
 		let pose = blend(acts[was](9, told), acts[mode](age, told), ease(age / takes))
 		if (beaten < 0 && kept > ASKS.after && (mode === 'guard' || mode === 'beg'))
@@ -893,6 +1005,8 @@ export function gabanFigure() {
 		root,
 		draw,
 		stroll,
+		// Where the ball in his hands was last drawn, in the World.
+		ballAt: () => ball.getWorldPosition(v()),
 		dispose() {
 			root.removeFromParent()
 			for (const thing of owned) thing.dispose()

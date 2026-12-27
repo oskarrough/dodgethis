@@ -1815,7 +1815,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			!ball.bounced &&
 			(at.x - ball.x) * ball.vx + (at.z - ball.z) * ball.vz > 0 &&
 			Math.hypot(ball.vx, ball.vz) > 3
-		const wanted = free && !coming
+		// Nor does Gabán leave the stage in the middle of his turn.
+		const wanted = free && !coming && !s.performs
 		s.madeWay ??= { x: 0, z: 0, to: null }
 		const m = s.madeWay
 		if (wanted && here && !m.to && d < reach + 2.2 && d > 0.2) {
@@ -3951,6 +3952,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			(start.island.level === 6 && !cleared.has(start.island.name)) ||
 			(start.island.level === 2 && isNext(start)),
 		lineClear,
+		(start) => start.island.level === 2 && cleared.has(start.island.name),
 	)
 	const after = comesAfter(starts, isNext, {
 		floor: architecture.floor,
