@@ -110,10 +110,11 @@ function inkSkin(role, uniforms, winged = false) {
 
 // The painted skin over it, in the World's own light: honey in the sun, violet in the shade, and the
 // tower's shadow falling round the far side.
-function paintSkin(uniforms, { scaled = false, banded = false, winged = false } = {}) {
+function paintSkin(uniforms, { scaled = false, banded = false, winged = false, lid = false } = {}) {
 	const creeps = !!uniforms.track
 	return new THREE.ShaderMaterial({
 		defines: {
+			...(lid && { LID: 1 }),
 			...(scaled && { SCALED: 1 }),
 			...(banded && { BANDED: 1 }),
 			...(winged && { WINGED: 1 }),
@@ -143,6 +144,8 @@ function paintSkin(uniforms, { scaled = false, banded = false, winged = false } 
 			}`,
 		fragmentShader: /* glsl */ `
 			uniform vec3 sun;
+			uniform mat4 modelMatrix;
+			uniform vec4 laugh;
 			uniform vec4 drum; // x, z, radius, top
 			uniform vec2 lantern; // 1 in the open sky, and how much brighter than day a lamp is there
 			varying vec3 dye, n, p, wp;
@@ -183,13 +186,39 @@ function paintSkin(uniforms, { scaled = false, banded = false, winged = false } 
 				lit = mix(.34, .9, max(spot, under));
 				#endif
 				#ifdef SCALED
-				// Rows of scales down her flanks, fading as they fall below a pixel.
-				vec2 q = vec2(skin.x, skin.y) / .56;
-				vec2 cell = abs(fract(vec2(q.x + q.y, q.x - q.y)) - .5);
-				float w = max(.05, fwidth(q.x) + fwidth(q.y));
-				float seam = smoothstep(.5 - w, .5, max(cell.x, cell.y)) * (1. - smoothstep(12., 34., far));
-				float flank = step(1.75, skin.y);
-				clay *= 1. - .34 * seam * flank;
+				// Bow each diagonal into the one behind it. The free tip faces the tail;
+				// leave a little ink beneath it and let the upper edge pick up the sky.
+				vec2 q = skin * vec2(1.48, 1.94);
+				float show = smoothstep(1.86, 2.24, skin.y) * (1. - smoothstep(3.55, 4.65, skin.y));
+				#ifdef BANDED
+				show *= 1. - .82 * spot;
+				float crest = laugh.y * (1. - smoothstep(0., 3., abs(skin.x - laugh.x)));
+				// A few pale scales turn over at the sides of each tread.
+				show += (.25 + crest) * smoothstep(.5, 1.2, skin.y) * (1. - smoothstep(1.23, 1.37, skin.y));
+				#else
+				q *= vec2(1.6, 2.3);
+				show *= .65 * (1. - smoothstep(2.4, 3.1, skin.x));
+				float crest = 0.;
+				#endif
+				float pixel = max(fwidth(q.x), fwidth(q.y));
+				show *= 1. - smoothstep(.06, .23, pixel);
+				if (show > 0.) {
+					q.y += .14 * sin(q.x * 1.3 + q.y * .6);
+					float u = fract(q.y * 2.);
+					q.x += .46 * u * (1. - u);
+					vec2 scale = fract(vec2(q.x + q.y, q.x - q.y));
+					float tip = min(scale.x, scale.y);
+					float root = 1. - max(scale.x, scale.y);
+					float w = max(.035, pixel);
+					float seam = 1. - smoothstep(0., w, min(tip, root));
+					float edge = smoothstep(0., w, tip) * (1. - smoothstep(w, w + .095, tip));
+					vec3 normalWorld = normalize(mat3(modelMatrix) * N);
+					float turn = abs(dot(normalize(cameraPosition - wp), normalWorld));
+					float sheen = smoothstep(.35, 1.1, turn + .32 * (scale.x - scale.y));
+					vec3 pearl = mix(vec3(.085,.35,.38), vec3(.44,.24,.31), sheen);
+					clay *= 1. - show * (.39 * seam + .24 * (tip - root));
+					clay += pearl * show * (edge + .14) * (.08 + .58 * sheen + crest * 2.);
+				}
 				#endif
 				float sky = .46 + .3 * N.y;
 				vec3 shade = clay * vec3(.42,.33,.5) * sky * 1.3 + vec3(.01,.012,.034);
@@ -198,6 +227,14 @@ function paintSkin(uniforms, { scaled = false, banded = false, winged = false } 
 				float haze = smoothstep(24., 72., far) * .43;
 				col = mix(col, vec3(.83,.59,.52), haze);
 				col = mix(col, max(col, clay * 1.15), lantern.x) * (1. + lantern.y * lit);
+				#ifdef LID
+				// The upper fold and the lash travel with the lid, even when she peeks.
+				float fold = p.y + .16 * p.z;
+				float arc = fold + .45 * p.x * p.x;
+				col *= 1. - .4 * (1. - smoothstep(.0, .018, abs(arc - .155)));
+				col += vec3(.12,.07,.095) * (1. - smoothstep(.0, .04, abs(arc - .115)));
+				col = mix(vec3(.012,.012,.05), col, smoothstep(.018, .026, abs(fold)));
+				#endif
 				gl_FragColor = vec4(col, .9);
 			}`,
 	})
@@ -646,7 +683,7 @@ export function espiraFigure(sun) {
 	// Two eyes, each a yellow-green almond with a slit, under a heavy violet lid that opens a crack.
 	const eyes = [-1, 1].map((side) => {
 		const eye = new THREE.Group()
-		const [x, y, z] = face(1.95, 0.76, side, -0.2)
+		const [x, y, z] = face(1.95, 0.76, side, -0.09)
 		eye.position.set(x, y, z)
 		eye.rotation.set(0, side * 0.72, 0)
 		eye.scale.setScalar(1.05)
@@ -658,20 +695,19 @@ export function espiraFigure(sun) {
 			flat('ink'),
 			eye,
 		)
-		const ball = add(new THREE.SphereGeometry(0.32, 20, 12).scale(1.24, 1, 0.4), flat('ammo'), eye)
+		const ball = add(new THREE.SphereGeometry(0.32, 20, 12).scale(1.24, 1, 0.55), flat('ammo'), eye)
 		ball.position.z = 0.045
-		const slit = add(new THREE.CircleGeometry(0.25, 14).scale(0.27, 1, 1), flat('ink'), eye)
-		slit.position.z = 0.185
+		const slit = add(new THREE.CircleGeometry(0.19, 14).scale(0.34, 1, 1), flat('ink'), eye)
+		slit.position.z = 0.23
 		const glint = add(new THREE.CircleGeometry(0.045, 8), flat('cream'), eye)
-		glint.position.set(0.05, 0.09, 0.19)
+		glint.position.set(0.05, 0.06, 0.24)
 		const lidSun = { value: new THREE.Vector3() }
-		const lidPaint = own(paintSkin({ ...headUniforms, sun: lidSun }))
+		const lidPaint = own(paintSkin({ ...headUniforms, sun: lidSun }, { lid: true }))
 		const lids = [1, -1].map((up) => {
-			const g = new THREE.SphereGeometry(0.36, 20, 8, 0, PI * 2, 0, PI / 2).scale(
-				1.24,
-				up * 1,
-				0.62,
-			)
+			// Round in the plane of rotation, so the gold never breaks through the brow.
+			const g = new THREE.SphereGeometry(0.38, 24, 9, 0, PI * 2, 0, PI / 2)
+				.scale(1.22, up, 1)
+				.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0, 0, 0, -0.16))
 			const lid = add(g, own(makeStyleMaterial('enamelViolet', { side: THREE.DoubleSide })), eye)
 			const n = g.attributes.position.count
 			const tone = color(up > 0 ? dye.violet : dye.red)
@@ -691,14 +727,7 @@ export function espiraFigure(sun) {
 			lid.add(wash)
 			return lid
 		})
-		// Shut, the lids meet on this one curved line.
-		const lash = add(
-			new THREE.TorusGeometry(0.4, 0.028, 5, 16, PI * 0.8).rotateZ(PI * 1.1).scale(1.08, 0.42, 1),
-			flat('ink'),
-			eye,
-		)
-		lash.position.set(0, 0.1, 0.2)
-		return { eye, rim, ball, slit, glint, lids, lash, side, lidSun }
+		return { eye, rim, ball, slit, glint, lids, side, lidSun }
 	})
 
 	for (const side of [-1, 1]) {
@@ -844,7 +873,6 @@ export function espiraFigure(sun) {
 				for (const m of [e.ball, e.slit, e.glint]) m.visible = open > 0.03
 				e.lids[0].rotation.x = -1.25 * open
 				e.lids[1].rotation.x = 1.0 * open
-				e.lash.visible = open < 0.12
 				e.slit.position.x = clamp(gaze.x * e.side, -1, 1) * 0.12
 				e.slit.position.y = clamp(gaze.y, -1, 1) * 0.06
 				e.slit.scale.x = lerp(1.5, 0.9, open)
