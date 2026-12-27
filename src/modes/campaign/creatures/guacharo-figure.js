@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeStyleMaterial, styleId } from '../../../core/stylepass.js'
+import { figureParts } from './figure-parts.js'
 
 // The guácharo, after a child's pencil drawing marked "rare" and "fly": a round shaggy dark thing with a
 // forked horn sweeping up from each side, slit eyes, a small mouth of zigzag teeth and a ragged fringe.
@@ -77,17 +78,7 @@ const curl = (x, h) =>
 	)
 
 export function guacharoFigure() {
-	const owned = []
-	const own = (thing) => (owned.push(thing), thing)
-	const materials = {}
-	const material = (role, flat = false) =>
-		(materials[role + flat] ??= own(makeStyleMaterial(role, { flat })))
-	const part = (geometry, role, parent, x = 0, y = 0, z = 0, flat = false) => {
-		const mesh = new THREE.Mesh(own(geometry), material(role, flat))
-		mesh.position.set(x, y, z)
-		parent.add(mesh)
-		return mesh
-	}
+	const { own, part, dispose } = figureParts()
 
 	const root = new THREE.Group()
 	root.name = 'guacharo'
@@ -238,8 +229,6 @@ export function guacharoFigure() {
 			}
 			body.scale.set(1 + 0.08 * full, 1 + 0.03 * full - 0.06 * shrug, 1 + 0.08 * full)
 		},
-		dispose: () => {
-			for (const thing of owned) thing.dispose()
-		},
+		dispose,
 	}
 }

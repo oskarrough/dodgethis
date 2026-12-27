@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { makeStyleMaterial } from '../../../core/stylepass.js'
+import { figureParts } from './figure-parts.js'
 import { POINTS } from './king.js'
 
 // The king, after a child's drawing: a fat lumpy caterpillar, green, with ringed yellow
@@ -24,17 +24,7 @@ const slab = (shape, depth) =>
 	new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 8 })
 
 export function kingFigure(jewel) {
-	const owned = []
-	const own = (thing) => (owned.push(thing), thing)
-	const materials = {}
-	const material = (role, flat) =>
-		(materials[role + flat] ??= own(makeStyleMaterial(role, { flat })))
-	const part = (geometry, role, parent, x = 0, y = 0, z = 0, flat = false) => {
-		const mesh = new THREE.Mesh(own(geometry), material(role, flat))
-		mesh.position.set(x, y, z)
-		parent.add(mesh)
-		return mesh
-	}
+	const { own, material, part, dispose } = figureParts()
 	const group = (parent, x = 0, y = 0, z = 0) => {
 		const g = new THREE.Group()
 		g.position.set(x, y, z)
@@ -279,8 +269,6 @@ export function kingFigure(jewel) {
 			}
 			fringeMesh.instanceMatrix.needsUpdate = true
 		},
-		dispose: () => {
-			for (const thing of owned) thing.dispose()
-		},
+		dispose,
 	}
 }

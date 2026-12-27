@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { noise, onBus } from '../../../core/audio.js'
-import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
+import { FORWARD_LAYER } from '../../../core/stylepass.js'
 import { playSound } from '../sound-uses.js'
 import { night } from '../courts/night.js'
+import { figureParts } from './figure-parts.js'
 import { mochueloFigure } from './mochuelo.js'
 import { bump, clamp, ease, wrap } from './motion.js'
 
@@ -72,7 +73,7 @@ const asleep = { ...plain, open: 0.32, y: -0.5, lift: -0.35 }
 
 // Three firings: shade and sun for each, the paler colour where glaze runs thin over an edge, and
 // for the lid a painted line (its height, half-width and colour).
-export const GLAZES = {
+const GLAZES = {
 	petrol: { deep: [0.01, 0.07, 0.13], lit: [0.03, 0.21, 0.31], thin: [0.2, 0.5, 0.56] },
 	jade: { deep: [0.1, 0.32, 0.29], lit: [0.4, 0.7, 0.56], thin: [0.72, 0.88, 0.74] },
 	dusk: { deep: [0.05, 0.07, 0.2], lit: [0.17, 0.24, 0.48], thin: [0.45, 0.5, 0.78] },
@@ -150,21 +151,9 @@ export function faceted(geometry) {
 	return flat
 }
 
-export function roscaFigure(scene, archipelago, signal) {
-	const floorY = archipelago.islands.find((i) => i.level === LEVEL).offset.y
-	const bodyTop = FOOT + RINGS.length * RING
-
-	const owned = []
-	const own = (thing) => (owned.push(thing), thing)
-	const materials = {}
-	const material = (role, flat = false) =>
-		(materials[role + flat] ??= own(makeStyleMaterial(role, { flat })))
-	const part = (geometry, role, parent, x = 0, y = 0, z = 0, flat = false) => {
-		const mesh = new THREE.Mesh(own(geometry), material(role, flat))
-		mesh.position.set(x, y, z)
-		parent.add(mesh)
-		return mesh
-	}
+// The parts of a figure fired in Rosca's glazes.
+export function glazedParts() {
+	const { own, material, part, dispose } = figureParts()
 	// The glaze lies over the biscuit as the jars' does: the ink pass still draws the clay beneath,
 	// and the coat thins to nothing at the outline so the line survives it.
 	const light = material('driftwood').uniforms.uLightDir
@@ -185,6 +174,14 @@ export function roscaFigure(scene, archipelago, signal) {
 				8,
 			),
 		)
+	return { part, glaze, glazed, thrown, dispose }
+}
+
+export function roscaFigure(scene, archipelago, signal) {
+	const floorY = archipelago.islands.find((i) => i.level === LEVEL).offset.y
+	const bodyTop = FOOT + RINGS.length * RING
+
+	const { part, glaze, glazed, thrown, dispose } = glazedParts()
 
 	const root = new THREE.Group()
 	root.name = 'rosca'
@@ -952,7 +949,7 @@ export function roscaFigure(scene, archipelago, signal) {
 		() => {
 			scene.remove(root)
 			scene.remove(dust)
-			for (const o of owned) o.dispose()
+			dispose()
 		},
 		{ once: true },
 	)

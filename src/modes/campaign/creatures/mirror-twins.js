@@ -1,9 +1,8 @@
 import * as THREE from 'three'
 import { playSample } from '../../../core/audio.js'
-import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
 import { mirrorPair } from '../courts/mirror-pair.js'
 import T from '../tune.js'
-import { GLAZES, faceted, firing } from './rosca.js'
+import { glazedParts } from './rosca.js'
 import { ease, wrap } from './motion.js'
 
 // Two small glazed figures on the empty posts of Mirrors, one on each terrace, both at the south end
@@ -131,34 +130,8 @@ function duck(p, fright) {
 	return p
 }
 
-function buildTwin(scene, owned, at) {
-	const own = (thing) => (owned.push(thing), thing)
-	const materials = {}
-	const material = (role, flat = false) =>
-		(materials[role + flat] ??= own(makeStyleMaterial(role, { flat })))
-	const part = (geometry, role, parent, x = 0, y = 0, z = 0, flat = false) => {
-		const mesh = new THREE.Mesh(own(geometry), material(role, flat))
-		mesh.position.set(x, y, z)
-		parent.add(mesh)
-		return mesh
-	}
-	const light = material('driftwood').uniforms.uLightDir
-	const glazes = {}
-	const glaze = (name) => (glazes[name] ??= own(firing(GLAZES[name], light)))
-	const glazed = (geometry, name, parent, x = 0, y = 0, z = 0, biscuit = 'driftwood') => {
-		const mesh = part(geometry, biscuit, parent, x, y, z)
-		const coat = new THREE.Mesh(geometry, glaze(name))
-		coat.layers.set(FORWARD_LAYER)
-		mesh.add(coat)
-		return mesh
-	}
-	const thrown = (profile) =>
-		faceted(
-			new THREE.LatheGeometry(
-				profile.map(([r, y]) => new THREE.Vector2(r, y)),
-				8,
-			),
-		)
+function buildTwin(scene, at) {
+	const { part, glazed, thrown, dispose } = glazedParts()
 
 	const root = new THREE.Group()
 	root.name = 'mirror-twin'
@@ -259,14 +232,14 @@ function buildTwin(scene, owned, at) {
 		arms[1].rotation.z = p.armR
 	}
 	show.root = root
+	show.dispose = dispose
 	return show
 }
 
 export function mirrorTwins(scene, signal) {
-	const owned = []
 	const show = {
-		west: buildTwin(scene, owned, POSTS.west),
-		east: buildTwin(scene, owned, POSTS.east),
+		west: buildTwin(scene, POSTS.west),
+		east: buildTwin(scene, POSTS.east),
 	}
 
 	let t = 0
@@ -498,7 +471,8 @@ export function mirrorTwins(scene, signal) {
 		'abort',
 		() => {
 			scene.remove(show.west.root, show.east.root)
-			for (const o of owned) o.dispose?.()
+			show.west.dispose()
+			show.east.dispose()
 		},
 		{ once: true },
 	)

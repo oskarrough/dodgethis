@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { makeStyleMaterial } from '../../../core/stylepass.js'
+import { figureParts } from './figure-parts.js'
 import { clamp } from './motion.js'
 
 // The Copycat's body: a round thing of brown hide on two stub feet, with a paddle for each arm, two
@@ -40,17 +40,7 @@ export const standing = {
 }
 
 export function copycatFigure() {
-	const owned = []
-	const own = (thing) => (owned.push(thing), thing)
-	const materials = {}
-	const material = (role, flat = false) =>
-		(materials[role + flat] ??= own(makeStyleMaterial(role, { flat })))
-	const part = (geometry, role, parent, x = 0, y = 0, z = 0, flat = false) => {
-		const mesh = new THREE.Mesh(own(geometry), material(role, flat))
-		mesh.position.set(x, y, z)
-		parent.add(mesh)
-		return mesh
-	}
+	const { part, dispose } = figureParts()
 	// A slab with its corners struck off, wider at one end than the other.
 	const slab = (wide, narrow, length, thick) => {
 		const shape = new THREE.Shape()
@@ -210,7 +200,7 @@ export function copycatFigure() {
 		},
 		dispose() {
 			root.removeFromParent()
-			for (const thing of owned) thing.dispose()
+			dispose()
 		},
 	}
 }
