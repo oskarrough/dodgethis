@@ -26,7 +26,11 @@ const eases = {
 	settle: (t) => (t < 1 ? 1 - Math.exp(-6 * t) * (Math.cos(8 * t) + 0.75 * Math.sin(8 * t)) : 1),
 }
 // The last pose channel stretches the glove along its fingers, or flattens it when negative.
-const key = (end, drawing, ease, stretch = 0) => [end, [...drawing, 0, 0, stretch], ease]
+// A drawing may add two more channels, the extra curl of the middle finger and of the forefinger.
+const key = (end, drawing, ease, stretch = 0) => {
+	const [middle = 0, fore = 0] = drawing.slice(9)
+	return [end, [...drawing.slice(0, 9), middle, fore, stretch], ease]
+}
 // Snap shut on nothing, tumble on with the swing, then turn up an empty palm.
 const miss = [
 	key(0.05, [0.08, -0.12, -0.78, 0.52, 0.65, 0.83, -0.06, 1, 0], 'snap', 0.16),
@@ -59,6 +63,19 @@ const thumb = [0.27, -0.13, -0.62, 0.42, 0.75, 1.5, 1.05, 0, -0.1]
 const fist = [0.27, -0.09, -0.62, 1.35, 0.25, 0.25, 1.02, 0, 0.95]
 const moved = (drawing, y, pitch = 0) =>
 	drawing.map((v, i) => (i === 1 ? v + y : i === 3 ? v + pitch : v))
+const point = (lean, up) => [
+	0.25 - lean * 0.25,
+	-0.16 + up,
+	-0.62,
+	1.5,
+	lean,
+	0.2,
+	1,
+	0,
+	0.95,
+	0,
+	-1.1,
+]
 const cheers = {
 	empty: [
 		// A thumb up, pushed at you twice.
@@ -87,6 +104,33 @@ const cheers = {
 				key(2.6, ready, 'settle'),
 			],
 		},
+		// The magician's flourish. A closed hand passes across you, turns over and opens
+		// finger by finger. There is nothing in it.
+		{
+			at: 0.62,
+			keys: [
+				key(0.16, [0.08, -0.2, -0.64, 1.0, 0.5, 2.7, 1.02, 0, 0.95], 'smooth', -0.1),
+				key(0.36, [0.25, -0.07, -0.62, 1.35, 0.1, 1.3, 1.02, 0, 0.95], 'snap', 0.08),
+				key(0.45, [0.27, -0.06, -0.62, 1.4, 0, 0.5, -0.05, 0.6, 0.9, 1, 1.05], 'smooth'),
+				key(0.54, [0.28, -0.05, -0.62, 1.4, -0.05, 0.2, -0.1, 0.8, 0.8, 0, 1.05], 'smooth'),
+				key(0.66, [0.29, -0.04, -0.62, 1.35, -0.1, 0.05, -0.12, 1, -0.1], 'snap', 0.12),
+				key(0.85, [0.29, -0.06, -0.62, 1.2, -0.1, 0.1, -0.08, 1, 0], 'smooth'),
+				key(2.3, [0.29, -0.06, -0.62, 1.2, -0.1, 0.1, -0.08, 1, 0]),
+				key(2.6, ready, 'settle'),
+			],
+		},
+		// The fencer's salute. Two fingers for a blade, upright before the face, then lowered to the guard.
+		{
+			at: 0.74,
+			keys: [
+				key(0.2, [0.17, -0.06, -0.62, 1.5, 0, 1.45, 1.05, 0, 0.9, -1.1, -1.1], 'snap', 0.08),
+				key(0.6, [0.17, -0.045, -0.6, 1.55, 0, 1.45, 1.05, 0, 0.9, -1.1, -1.1], 'smooth'),
+				key(0.76, [0.2, -0.3, -0.72, -0.12, 1.05, 1.5, 1.05, 0, 0.9, -1.1, -1.1], 'snap', 0.16),
+				key(0.95, [0.24, -0.25, -0.68, 0.12, 0.95, 1.5, 1.05, 0, 0.9, -1.1, -1.1], 'smooth'),
+				key(2.3, [0.24, -0.25, -0.68, 0.12, 0.95, 1.5, 1.05, 0, 0.9, -1.1, -1.1]),
+				key(2.6, ready, 'settle'),
+			],
+		},
 	],
 	ball: [
 		// One high toss, caught.
@@ -99,10 +143,56 @@ const cheers = {
 				[0.68, 0.46, 0.26],
 			],
 		},
+		// Keaton's catch. The toss goes astray, the glove shuts on nothing, dives, bobbles the ball
+		// at the last inch and comes up as if it had meant to.
+		{
+			at: 0.94,
+			loose: true,
+			tosses: [
+				[0.12, 0.5, 0.34],
+				[0.66, 0.28, 0.1],
+			],
+			keys: [
+				key(0.09, moved(cradle, -0.05), 'smooth', -0.06),
+				key(0.17, [0.33, -0.2, -0.6, 0.5, 0.2, 0.1, 0.1, 0.5, 0.2], 'snap', 0.08),
+				key(0.34, [0.34, -0.1, -0.62, 1.1, 0.2, 0.7, -0.05, 1, 0], 'smooth'),
+				key(0.41, [0.32, -0.05, -0.64, 1.25, 0.3, 0.8, 1, 0, 0.95], 'snap', -0.12),
+				key(0.6, [-0.04, -0.32, -0.74, 0.12, 0.8, 0.2, -0.05, 1, 0], 'snap', 0.2),
+				key(0.66, [-0.05, -0.36, -0.73, 0.2, 0.8, 0.2, 0.05, 0.9, 0.1], 'smooth', -0.1),
+				key(0.92, [0.16, -0.31, -0.66, 0.3, 0.6, 0.3, 0.1, 0.8, 0.2], 'smooth'),
+				key(1.0, [0.17, -0.35, -0.65, 0.45, 0.55, 0.5, 0.6, 0.08, 0.7], 'snap', -0.12),
+				key(1.35, moved(cradle, 0.13), 'smooth'),
+				key(2.3, moved(cradle, 0.13)),
+				key(2.6, cradle, 'settle'),
+			],
+		},
+		// The ball comes down on one raised finger and stays there.
+		{
+			at: 0.6,
+			loose: true,
+			tosses: [
+				[0.12, 0.48, 0.2, true],
+				[2.2, 0.3, 0.1],
+			],
+			keys: [
+				key(0.09, moved(cradle, -0.05), 'smooth', -0.06),
+				key(0.17, [0.31, -0.2, -0.6, 0.5, 0.36, 0.3, 0.1, 0.4, 0.2], 'snap', 0.08),
+				key(0.42, point(0, 0), 'smooth'),
+				key(0.6, point(0, 0), 'smooth'),
+				key(0.68, point(0, -0.03), 'snap', -0.05),
+				key(0.9, point(0.12, 0), 'smooth'),
+				key(1.12, point(-0.1, 0), 'smooth'),
+				key(1.34, point(0.05, 0), 'smooth'),
+				key(2.2, point(0, 0), 'smooth'),
+				key(2.45, moved(cradle, 0.05), 'smooth'),
+				key(2.6, cradle, 'settle'),
+			],
+		},
 	],
 }
 // The palm dips, sends the ball up, waits open beneath it and gives as it lands.
 for (const cheer of cheers.ball) {
+	if (cheer.keys) continue
 	cheer.keys = []
 	for (const [from, air] of cheer.tosses)
 		cheer.keys.push(
@@ -124,8 +214,9 @@ const admire = [
 	key(1.7, vest),
 	key(2.05, ready, 'settle'),
 ]
-// Each win takes the next one, so the same gesture never comes twice running.
+// Each win takes the next one, so the same gesture never comes twice running. Where a visit starts is chance.
 const cheered = { empty: 0, ball: 0 }
+for (const kind in cheers) cheered[kind] = Math.floor(Math.random() * cheers[kind].length)
 const fingerDrag = 0.016 // seconds the thrown-open fingers trail the wrist
 // The ball has already landed its blow. Up goes the glove beside the face, holds there
 // guarding nothing, then wilts. It stays screen left of the sight throughout.
@@ -161,6 +252,7 @@ const brace = [
 const claspTime = 0.14 // real seconds for a resting hand to fold round a ball that simply turns up
 const ballScale = 0.275
 const seat = new THREE.Vector3(0, 0.0276 + T.heldRadius * ballScale, -0.009)
+const fingertip = new THREE.Vector3(0.082, -0.01, -0.186 - T.heldRadius * ballScale) // on the raised forefinger
 const elbow = new THREE.Vector3(0.54, -0.6, -0.38)
 const axis = new THREE.Vector3(0, 0, 1)
 
@@ -184,6 +276,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	arm.add(forearm)
 	const ball = new THREE.Mesh(ballGeometry, ballMaterial)
 	const dropFrom = new THREE.Vector3()
+	const tossedFrom = new THREE.Vector3() // where a loose ball last left the glove
 	sway.add(ball)
 
 	// Two brush cuts along the wrist's path. Only contact gets a crown of short rays.
@@ -582,6 +675,22 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		forearm.scale.z = direction.length()
 		arm.quaternion.setFromUnitVectors(axis, direction.normalize())
 	}
+	// A loose ball flies its own way while the glove goes about its business, and lands where the glove then is.
+	function looseBall() {
+		const seated = direction.copy(ball.position)
+		for (const [from, air, height, onTip] of cheering.tosses) {
+			const t = (age - from) / air
+			if (t <= 0) break
+			if (onTip) ball.position.copy(fingertip).applyQuaternion(palm.quaternion).add(palm.position)
+			else ball.position.copy(seated)
+			if (t < 1) {
+				ball.position.lerpVectors(tossedFrom, ball.position, t)
+				ball.position.y += 4 * height * t * (1 - t)
+				return
+			}
+		}
+		tossedFrom.copy(ball.position)
+	}
 	let relaxing = false
 	function draw(eye, facing, dt, bob, held, beckoning, slice, helped = null) {
 		rig.position.copy(eye)
@@ -643,7 +752,8 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 				ball.position.applyQuaternion(palm.quaternion).add(palm.position)
 				if (action === 'call' && age < callLand)
 					ball.position.y += callDrop * (1 - (age / callLand) ** 2)
-				if (action === 'cheer')
+				if (action === 'cheer' && cheering?.loose) looseBall()
+				else if (action === 'cheer')
 					for (const [from, air, height] of cheering?.tosses ?? []) {
 						const t = (age - from) / air
 						if (t > 0 && t < 1) ball.position.y += 4 * height * t * (1 - t)
