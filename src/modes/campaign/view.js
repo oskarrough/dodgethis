@@ -806,37 +806,9 @@ export function createLevelView(
 		const far = new THREE.Mesh(farGeometry, farMaterial)
 		far.layers.set(FORWARD_LAYER)
 		mesh.add(far)
-		b = { mesh, shadow, ring, trail, far, seen: 0, lowFrom: null, crumbs: null }
+		b = { mesh, shadow, ring, trail, far, seen: 0 }
 		balls.set(id, b)
 		return b
-	}
-
-	// A spent ball lying whole looks like yours for the taking, so in a fight it goes to pieces as it
-	// settles. This is only how it looks: until it is gone the rules still let you snatch it up.
-	const CRUMBS = 9
-	function crumble(id, b, { t, jars: foes, knock }, vy, bounced) {
-		if (!bounced || !foes.length || knock || range || Math.abs(vy) > 0.6) b.lowFrom = null
-		else if (b.lowFrom === null || t < b.lowFrom) b.lowFrom = t
-		// The top of a bounce is as slow, but not for so long.
-		const age = b.lowFrom === null ? -1 : t - b.lowFrom - 0.16
-		b.mesh.visible = age < 0
-		if (b.crumbs) b.crumbs.visible = age >= 0
-		if (age < 0) return
-		if (!b.crumbs) {
-			b.crumbs = new THREE.Group()
-			for (let i = 0; i < CRUMBS; i++) b.crumbs.add(new THREE.Mesh(shardGeometry, ballMaterial))
-			root.add(b.crumbs)
-		}
-		const spread = easeOut(Math.min(1, age / 0.18))
-		const size = 1 - THREE.MathUtils.smoothstep(age, 0.45, 0.95)
-		b.crumbs.position.copy(b.mesh.position)
-		b.crumbs.children.forEach((crumb, i) => {
-			const a = i * 2.4 + id
-			const r = T.ballRadius * (0.3 + 1.5 * Math.sqrt(i / CRUMBS)) * spread
-			crumb.position.set(Math.sin(a) * r, -T.ballRadius * 0.75 * spread, Math.cos(a) * r)
-			crumb.rotation.set(a * 3, a * 5, a * 2)
-			crumb.scale.setScalar(Math.max(0.001, (0.5 + 0.35 * Math.sin(a * 7)) * size))
-		})
 	}
 
 	const hand = createHand(root, own, heldGeometry, ballMaterial)
@@ -1350,7 +1322,6 @@ export function createLevelView(
 				b.mesh.position.addScaledVector(fromGlove, rise(slice.t - releasedAt))
 			}
 			if (teeth) tumble(b.mesh, id, { vx, vy, vz }, slice.t, T.ballRadius)
-			crumble(id, b, slice, vy, bounced)
 			const away = b.mesh.position.distanceTo(viewEye) * FAR
 			b.far.visible = !!farBall && !mine && !bounced && away > T.ballRadius
 			b.far.scale.setScalar(away)
@@ -1382,17 +1353,26 @@ export function createLevelView(
 				b.ring.quaternion.copy(facing)
 			}
 		}
+		// The last chance to catch it has passed. Let the air out without lifting it off the paving.
+		for (const { fact, age } of slice.effects ?? []) {
+			if (fact.kind !== 'spent' || age >= 0.36) continue
+			const b = ball(fact.ball)
+			b.seen = 1
+			b.far.visible = b.trail.visible = b.ring.visible = false
+			const squash = THREE.MathUtils.smoothstep(age, 0, 0.14)
+			const size = 1 - THREE.MathUtils.smoothstep(age, 0.08, 0.36)
+			const width = (1 + 0.16 * squash) * size
+			const height = (1 - 0.65 * squash) * size
+			b.mesh.scale.set(width, height, width)
+			b.mesh.position.set(fact.x, fact.y + T.ballRadius * height, fact.z)
+			b.shadow.scale.setScalar(1.38 * width)
+			b.shadow.position.set(fact.x, fact.y + 0.03, fact.z)
+		}
 		for (const [id, b] of balls) {
-			const visible = b.seen === 1
-			b.shadow.visible = visible && !b.crumbs?.visible
-			if (!visible) b.mesh.visible = false
-			if (!visible) b.ring.visible = b.trail.visible = false
-			if (!visible) {
-				b.mesh.clear()
-				root.remove(b.mesh, b.shadow, b.ring, b.trail)
-				if (b.crumbs) root.remove(b.crumbs)
-				balls.delete(id)
-			}
+			if (b.seen) continue
+			b.mesh.clear()
+			root.remove(b.mesh, b.shadow, b.ring, b.trail)
+			balls.delete(id)
 		}
 
 		sky.position.copy(viewEye)

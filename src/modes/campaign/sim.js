@@ -2609,7 +2609,16 @@ export function createSimulation(
 			}
 			if (ball.bounced) {
 				if (!carried && !ball.tooth) ball.rest += dt
-				if (ball.rest > T.linger) ball.gone = true
+				if (ball.rest > T.linger) {
+					ball.gone = true
+					// Only a ball spent on the paving, never one called back to the glove.
+					if (!one && !range && !ballHome && !sim.over && jars.length) {
+						const { x, y, z } = ball
+						const floor = hit?.normal.y === 1 ? hit.point.y : (architecture?.floor(x, y, z) ?? 0)
+						if (Math.abs(y - T.ballRadius - floor) < 0.01)
+							fact('spent', { ball: ball.id, x, y: floor, z })
+					}
+				}
 			}
 			if (sim.over || borrowed?.realisedAt != null) continue
 			if (

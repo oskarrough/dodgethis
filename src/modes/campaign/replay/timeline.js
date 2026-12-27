@@ -496,6 +496,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 				f.kind === 'dizzied' ||
 				f.kind === 'catch' ||
 				f.kind === 'knock' ||
+				f.kind === 'spent' ||
 				(f.kind === 'bounce' && f.hard) ||
 				f.kind === 'land' ||
 				f.kind === 'pin' ||
