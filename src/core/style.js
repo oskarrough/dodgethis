@@ -61,6 +61,13 @@ export const PALETTE = {
 	skimmerSail: 0xe9ab78, // …its ears with the sun through them, and what runs in them
 	skimmerVein: 0xa85a3c,
 	skimmerIvory: 0xf6e2bd,
+	momoBack: 0x213e69,
+	momoFin: 0x101a39,
+	momoSpot: 0xfff0c9,
+	momoBelly: 0xfff8e6,
+	momoGum: 0xdb4063,
+	momoTongue: 0xff8090,
+	momoPalate: 0x812643,
 }
 
 // '#rrggbb' for canvas textures, CSS and anything that wants a string.

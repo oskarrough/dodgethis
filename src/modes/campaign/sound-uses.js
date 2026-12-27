@@ -534,7 +534,7 @@ export const sounds = {
 	}),
 	'momo.yawn': sound(
 		'Momo',
-		'The old pack beast groans at the top of his yawn',
+		'The old dogfish groans at the top of his yawn',
 		(a, point, gain, how) => {
 			a.blip({ ...how, type: 'triangle', freq: 128, slideTo: 74, dur: 1.25, gain: 0.3 * gain })
 			a.blip({ ...how, freq: 193, slideTo: 109, dur: 1.05, gain: 0.14 * gain })

@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeStyleMaterial, styleId } from '../../../core/stylepass.js'
 import { bump, clamp, ease } from './motion.js'
 
-// Momo's body and the doorway he fills. He is an old pack beast with loose hide, a ridge of worn horn
+// Momo's body and the doorway he fills. He is an old dogfish with loose hide, a ridge of worn horn
 // down his back and a long soft nose. Only his front half is out of doors; the rest is in the dark.
 // He is built facing +Z with the wall at his back, from the floor up, in metres.
 //
@@ -93,10 +93,14 @@ function through(sections, count) {
 	})
 }
 
-// His hide: a dark stripe down the spine, a pale belly, blotches between, and the creases where it folds.
+// Stagger the spots around each section. The pale flank runs higher under his chin.
 const hide = /* glsl */ `
-uniform vec4 uHide; // ground, stripe, belly, muzzle
-uniform vec4 uCut; // creases along it, from, to, and where the muzzle begins
+uniform vec4 uCut; // folds, from, to, edge of the pale belly
+uniform vec2 uGrid;
+uniform float uSnore;
+const float fin = ${styleId('momoFin')}.;
+const float ivory = ${styleId('momoSpot')}.;
+const float belly = ${styleId('momoBelly')}.;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float mottle(vec2 p) {
 	vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -104,16 +108,33 @@ float mottle(vec2 p) {
 }
 float printId(vec2 uv) {
 	float spine = abs(uv.x - .5);
-	float rough = mottle(uv * vec2(22., 13.));
-	if (uv.y > uCut.w + .05 * rough) return uHide.w;
-	if (uv.y > uCut.y && uv.y < uCut.z && spine > .035 && spine < .43) {
+	float edge = mottle(uv * vec2(8., 6.)) - .5 + .26 * (mottle(uv * vec2(23., 17.)) - .5);
+	float rim = spine + .055 * edge;
+	#ifdef FACE
+		// Three crescents behind each eye part with his breath.
+		for (int k = 0; k < 3; k++) {
+			float g = float(k);
+			float h = (spine - .204) / (.058 - .006 * g);
+			float slit = uv.y - (.227 + .041 * g + .021 * h * h);
+			float wide = (1. - h * h) * (.009 + .009 * uSnore);
+			if (abs(slit) < wide) return slit < -.006 ? ${styleId('momoGum')}. : fin;
+		}
+		if (uv.y > .86 + .06 * edge && rim < uCut.w) return fin;
+	#endif
+	#ifdef PAW
+		if (uv.y > .85 + .12 * edge) return belly;
+	#endif
+	if (rim > uCut.w) return belly;
+	vec2 grid = uv * uGrid;
+	grid.x += .5 * mod(floor(grid.y), 2.);
+	vec2 i = floor(grid);
+	vec2 p = fract(grid) - .5 + .51 * (vec2(hash(i), hash(i + 33.)) - .5);
+	if (length(p) < .105 + .126 * hash(i + 9.) && hash(i + 43.) > .17) return ivory;
+	if (uv.y > uCut.y && uv.y < uCut.z) {
 		float fold = fract(uv.y * uCut.x + .55 * mottle(uv * vec2(9., 5.)) + 1.1 * spine);
-		float worn = mottle(uv * vec2(15., 31.) + 7.);
-		if (fold < .1 && worn > .36) return uHide.y;
+		if (fold < .09 && mottle(uv * vec2(15., 31.) + 7.) > .39) return fin;
 	}
-	if (spine < .045 + .035 * rough) return uHide.y;
-	if (spine > .385 + .05 * rough) return uHide.z;
-	return mottle(uv * vec2(26., 17.) + 3.) > .8 ? uHide.y : uHide.x;
+	return rim < .036 ? fin : ${styleId('momoBack')}.;
 }`
 
 export function momoFigure(scene, at) {
@@ -122,16 +143,15 @@ export function momoFigure(scene, at) {
 	const materials = {}
 	const material = (role, flat = false, side = THREE.FrontSide) =>
 		(materials[role + flat + side] ??= own(makeStyleMaterial(role, { flat, side })))
-	const coat = (creases, from, to, muzzle = 2, belly = 'yours') =>
+	const coat = (around, along, folds, from, to, belly, detail = '') =>
 		own(
-			makeStyleMaterial('sand', {
+			makeStyleMaterial('momoBack', {
 				print: {
-					glsl: hide,
+					glsl: detail ? `#define ${detail}\n${hide}` : hide,
 					uniforms: {
-						uHide: {
-							value: new THREE.Vector4(...['sand', 'driftwood', belly, 'enamelDusk'].map(styleId)),
-						},
-						uCut: { value: new THREE.Vector4(creases, from, to, muzzle) },
+						uGrid: { value: new THREE.Vector2(around, along) },
+						uCut: { value: new THREE.Vector4(folds, from, to, belly) },
+						uSnore: { value: 0 },
 					},
 				},
 			}),
@@ -201,8 +221,8 @@ export function momoFigure(scene, at) {
 	// The barrel of his ribs, the dip behind the withers, the withers, and the deep chest.
 	const body = new THREE.Group()
 	root.add(body)
-	const barrel = coat(17, 0.18, 0.97)
-	const blades = coat(9, 0.3, 0.8, 2, 'sand')
+	const barrel = coat(25, 9, 17, 0.18, 0.97, 0.255)
+	const blades = coat(8, 5, 9, 0.3, 0.8, 0.255)
 	part(
 		skin(
 			through(
@@ -234,7 +254,7 @@ export function momoFigure(scene, at) {
 					.translate(0.012 * sin(i * 9), high, z)
 			}),
 		).toNonIndexed(),
-		'enamelViolet',
+		'momoBelly',
 		body,
 	)
 	for (const side of [-1, 1]) {
@@ -274,7 +294,7 @@ export function momoFigure(scene, at) {
 				),
 				12,
 			),
-			coat(15, 0.45, 0.8),
+			coat(7, 10, 15, 0.45, 0.8, 0.32, 'PAW'),
 			root,
 		)
 		part(
@@ -303,14 +323,14 @@ export function momoFigure(scene, at) {
 	// The neck is drawn afresh as his head comes up, thick at the withers, with a dewlap under it.
 	const LINKS = 13
 	const link = Array.from({ length: LINKS }, () => ({ y: 0, z: 0, w: 0.1, up: 0.1, down: 0.1 }))
-	const neck = part(skin(link), coat(15, 0.05, 0.98), root)
+	const neck = part(skin(link), coat(14, 6, 15, 0.05, 0.98, 0.17), root)
 	neck.frustumCulled = false
 
 	const head = new THREE.Group()
 	head.rotation.order = 'YXZ'
 	head.scale.setScalar(HEAD)
 	root.add(head)
-	const face = coat(24, 0.5, 0.79, 0.84)
+	const face = coat(11, 8, 24, 0.5, 0.79, 0.235, 'FACE')
 	part(
 		skin(
 			through(
@@ -337,24 +357,14 @@ export function momoFigure(scene, at) {
 		nostril.scale.set(0.55, 1.15, 0.6)
 		nostril.rotation.z = side * 0.5
 	}
-	// The roof of his mouth, ridged, and the two rows of flat grinders.
+	// Soft gums. Of his old grinders only a pair at the top and one below remain.
+	const oval = (w, h, d, x, y, z) =>
+		new THREE.SphereGeometry(1, 16, 10).scale(w, h, d).translate(x, y, z)
+	part(oval(0.087, 0.027, 0.207, 0, -0.045, 0.255), 'momoGum', head)
+	part(oval(0.071, 0.032, 0.183, 0, -0.049, 0.244), 'momoPalate', head)
 	part(
-		new THREE.SphereGeometry(1, 12, 6).scale(0.074, 0.012, 0.19),
-		'gabanBand',
-		head,
-		0,
-		-0.045,
-		0.27,
-	)
-	const tooth = (x, y, z, w = 0.02, h = 0.026, d = 0.026) => block(w, h, d, x, y, z)
-	part(
-		merge([
-			...[-1, 1].flatMap((side) =>
-				[0.17, 0.202, 0.234, 0.266].map((z, i) => tooth(side * (0.078 - 0.005 * i), -0.06, z)),
-			),
-			...[0.15, 0.2, 0.25, 0.3, 0.35].map((z) => block(0.09, 0.006, 0.01, 0, -0.057, z)),
-		]),
-		'yours',
+		merge([-1, 1].map((side) => oval(0.019, 0.026, 0.022, side * 0.052, -0.062, 0.305))),
+		'momoSpot',
 		head,
 	)
 
@@ -376,69 +386,52 @@ export function momoFigure(scene, at) {
 			),
 			14,
 		),
-		coat(14, 0.1, 0.45, 0.8),
+		'momoBelly',
 		jaw,
 	)
-	part(
-		new THREE.SphereGeometry(1, 12, 6).scale(0.06, 0.012, 0.19),
-		'gabanBand',
+	part(oval(0.077, 0.021, 0.22, 0, -0.009, 0.217), 'momoGum', jaw)
+	part(oval(0.018, 0.021, 0.021, -0.021, 0.001, 0.395), 'momoSpot', jaw)
+
+	// One soft tongue. Roll the last half up in an arc without a hinge across the middle.
+	const tongue = part(
+		skin(
+			through(
+				[
+					{ z: 0, y: 0, w: 0.045, up: 0.017 },
+					{ z: 0.08, y: 0, w: 0.068, up: 0.027 },
+					{ z: 0.19, y: 0, w: 0.066, up: 0.025 },
+					{ z: 0.27, y: 0, w: 0.069, up: 0.024 },
+					{ z: 0.31, y: 0, w: 0.054, up: 0.019 },
+					{ z: 0.33, y: 0, w: 0.012, up: 0.006 },
+				],
+				26,
+			),
+		),
+		'momoTongue',
 		jaw,
 		0,
-		-0.013,
-		0.22,
+		0.013,
+		0.047,
 	)
-	part(
-		merge([
-			...[-1, 1].flatMap((side) =>
-				[0.12, 0.152, 0.184, 0.216].map((z) => tooth(side * 0.066, 0.004, z)),
-			),
-			// Long yellowed nippers in front, one of them missing.
-			...[-0.036, -0.013, 0.034].map((x, i) =>
-				new THREE.BoxGeometry(0.02, 0.042 - 0.004 * i, 0.012)
-					.rotateX(0.35)
-					.rotateZ(-x * 3)
-					.translate(x, 0.014, 0.422 - 4 * x * x),
-			),
-		]),
-		'yours',
-		jaw,
-	)
-	const tongue = new THREE.Group()
-	tongue.position.set(0, 0.004, 0.09)
-	jaw.add(tongue)
-	part(
-		skin(
-			through(
-				[
-					{ z: -0.03, y: 0, w: 0.035, up: 0.02, down: 0.01 },
-					{ z: 0.06, y: 0.008, w: 0.047, up: 0.022, down: 0.01 },
-					{ z: 0.15, y: 0.004, w: 0.046, up: 0.014, down: 0.01 },
-				],
-				8,
-			),
-			10,
-		),
-		'gabanPaw',
-		tongue,
-	)
-	const tip = new THREE.Group()
-	tip.position.set(0, 0.004, 0.145)
-	tongue.add(tip)
-	part(
-		skin(
-			through(
-				[
-					{ z: -0.02, y: 0, w: 0.046, up: 0.014, down: 0.01 },
-					{ z: 0.07, y: 0, w: 0.043, up: 0.011, down: 0.009 },
-					{ z: 0.13, y: 0, w: 0.016, up: 0.006, down: 0.005 },
-				],
-				8,
-			),
-			10,
-		),
-		'gabanPaw',
-		tip,
-	)
+	tongue.frustumCulled = false
+	let lastCurl = 0
+	const flatTongue = tongue.geometry.attributes.position.clone()
+	function rollTongue(curl) {
+		if (curl === lastCurl) return
+		lastCurl = curl
+		const { position } = tongue.geometry.attributes
+		const radius = 0.17 / Math.max(0.001, 1.74 * curl)
+		for (let i = 0; i < position.count; i++) {
+			const z = flatTongue.getZ(i)
+			if (z <= 0.16) continue
+			const a = (z - 0.16) / radius
+			const r = radius - flatTongue.getY(i)
+			position.setY(i, radius - r * cos(a))
+			position.setZ(i, 0.16 + r * sin(a))
+		}
+		position.needsUpdate = true
+		smooth(tongue.geometry, 26)
+	}
 
 	// The skin of each cheek, which stretches between the lips as the jaw drops and folds in as it shuts.
 	const cheekUp = [
@@ -455,8 +448,9 @@ export function momoFigure(scene, at) {
 	]
 	const cheeks = [-1, 1].map((side) => {
 		const geometry = new THREE.BufferGeometry()
-		const rows = 5
-		const across = cheekUp.length
+		const rows = 10
+		// The last column of either cheek meets its fellow at the back of the mouth.
+		const across = cheekUp.length + 1
 		geometry.setAttribute(
 			'position',
 			new THREE.BufferAttribute(new Float32Array(rows * across * 3), 3),
@@ -468,7 +462,7 @@ export function momoFigure(scene, at) {
 				index.push(a, a + across, a + 1, a + 1, a + across, a + across + 1)
 			}
 		geometry.setIndex(index)
-		const mesh = part(geometry, material('terracotta', false, THREE.DoubleSide), head)
+		const mesh = part(geometry, material('momoPalate', false, THREE.DoubleSide), head)
 		mesh.frustumCulled = false
 		return { side, geometry, rows, across }
 	})
@@ -476,7 +470,7 @@ export function momoFigure(scene, at) {
 	function stretch(open) {
 		for (const { side, geometry, rows, across } of cheeks) {
 			const { position } = geometry.attributes
-			for (let k = 0; k < across; k++) {
+			for (let k = 0; k < across - 1; k++) {
 				low
 					.set(...cheekLow[k])
 					.applyAxisAngle(xAxis, open)
@@ -484,8 +478,8 @@ export function momoFigure(scene, at) {
 				for (let r = 0; r < rows; r++) {
 					const u = r / (rows - 1)
 					// Taut at the corner and hollow at the lip.
-					const hollow = 0.03 * sin(PI * u) * (0.3 + k / across)
-					const back = 0.05 * sin(PI * u) * (k / (across - 1)) * Math.min(1, open * 2)
+					const hollow = 0.013 * sin(PI * u) * (0.3 + k / (across - 1))
+					const back = 0.078 * sin(PI * u) * (k / (across - 2)) * Math.min(1, open * 2)
 					position.setXYZ(
 						r * across + k,
 						side * (cheekUp[k][0] + (low.x - cheekUp[k][0]) * u - hollow),
@@ -493,6 +487,10 @@ export function momoFigure(scene, at) {
 						cheekUp[k][2] + (low.z - cheekUp[k][2]) * u - back,
 					)
 				}
+			}
+			for (let r = 0; r < rows; r++) {
+				const i = r * across + across - 1
+				position.setXYZ(i, 0, position.getY(i - 1), position.getZ(i - 1) - 0.055)
 			}
 			position.needsUpdate = true
 			geometry.computeVertexNormals()
@@ -568,11 +566,11 @@ export function momoFigure(scene, at) {
 			g.computeVertexNormals()
 		}
 		const leaf = new THREE.Group()
-		leaf.rotation.y = side * 1.15
+
 		ear.add(leaf)
-		part(flap, 'driftwood', leaf)
-		part(inner, material('gabanPaw', false, THREE.DoubleSide), leaf, 0, -0.012, 0.0125)
-		return { side, ear }
+		part(flap, 'momoFin', leaf)
+		part(inner, material('momoBack', false, THREE.DoubleSide), leaf, 0, -0.012, 0.0125)
+		return { side, ear, leaf }
 	})
 
 	const A = new THREE.Vector3()
@@ -597,14 +595,19 @@ export function momoFigure(scene, at) {
 		const open = 1.04 * gape - 0.055
 		jaw.rotation.x = open
 		stretch(open)
-		tongue.rotation.x = -0.18 * curl
-		tip.rotation.x = -1.15 * curl
-		for (const { side: s, ear } of ears) {
+		tongue.rotation.x = -0.14 * curl
+		rollTongue(curl)
+		const snore = clamp(breath, 0, 1)
+		face.uniforms.uSnore.value = snore
+		for (const { side: s, ear, leaf } of ears) {
+			const fan = 0.24 * snore + 0.76 * gape
+			leaf.scale.x = 1 + 0.44 * fan
+			leaf.rotation.y = s * (1.15 - 0.46 * fan)
 			const jump = s > 0 ? flick : 0
 			ear.rotation.set(
 				-0.35 * lift + 0.75 * laid,
 				0,
-				s * (0.32 + 0.42 * (1 - lift) + 0.25 * laid + 0.8 * jump),
+				s * (0.32 + 0.42 * (1 - lift) + 0.25 * laid + 0.28 * fan + 0.8 * jump),
 			)
 		}
 		eyes.forEach(({ side: s, lid, brow }, i) => {

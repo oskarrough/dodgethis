@@ -11,7 +11,7 @@ import { momoFigure } from './momo-figure.js'
 import { bump, clamp, ease, easeOver } from './motion.js'
 import './momo.css'
 
-// Momo, an old pack beast asleep in a doorway of the Level 10 terrace, round the pier from the jar.
+// Momo, an old dogfish asleep in a doorway of the Level 10 terrace, round the pier from the jar.
 // Look at him and he opens an eye, lifts his head and yawns. Stand and watch him do it and you catch it: your
 // eyelids sink. For a while afterwards a jar you look at catches it from you. Stand through three of his yawns
 // and you are asleep on the paving, seen from outside, for ten seconds, while he has a look at you. Any
