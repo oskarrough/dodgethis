@@ -391,8 +391,9 @@ export function cloudSwoop(scene, architecture, fallY, signal, known = false) {
 		return wrap(best.yaw)
 	}
 
-	// Nothing to land on, either the way you are going or the way you are steering.
+	// Give the player time to stop over the paving, even if they are headed past it.
 	function nothingBelow(p, move, yaw) {
+		if (architecture.floor(p.x, p.y, p.z) > fallY) return false
 		const s = Math.sin(yaw)
 		const c = Math.cos(yaw)
 		const ways = [
@@ -400,10 +401,15 @@ export function cloudSwoop(scene, architecture, fallY, signal, known = false) {
 			[(move.x * c + move.z * s) * T.speed, (move.z * c - move.x * s) * T.speed],
 		]
 		return ways.every(([vx, vz]) => {
+			let previousBottom = p.y
 			for (let t = 0; t < 2; t += 0.06) {
 				const y = p.y + p.vy * t - 0.5 * T.gravity * t * t
+				// From Lasagna's head you can drop more than a metre between samples and miss the bridge.
+				const top = Math.max(previousBottom, y + 0.3)
+				const bottom = Math.max(fallY, y - 0.7)
+				if (architecture.floor(p.x + vx * t, top, p.z + vz * t) > bottom) return false
 				if (y < fallY) return true
-				if (architecture.floor(p.x + vx * t, y + 0.3, p.z + vz * t) > y - 0.7) return false
+				previousBottom = bottom
 			}
 			return true
 		})
