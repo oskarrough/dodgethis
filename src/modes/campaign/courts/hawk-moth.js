@@ -13,6 +13,7 @@ export function createHawkMoth(uniforms) {
 		down = new Color('#bf977a')
 	const russet = new Color('#e37a44'),
 		cream = new Color('#ffebc3')
+	const gold = new Color('#ffdda7')
 	const p = (x, y, z) => new Vector3(x, y, z).multiplyScalar(0.001)
 
 	// A tapering abdomen with cream patches on the flanks and a flat brush at the tail.
@@ -102,7 +103,14 @@ export function createHawkMoth(uniforms) {
 		wing.point(p(74, 5, -20), down, 1),
 		wing.point(p(58, 4, 12), down, 1),
 	)
+	// Pollen rides on the straw and the brow, which is how a moonflower sends it to the next.
+	const dusting = plantKit(uniforms, 619)
+	for (const t of [0.5, 0.58, 0.67, 0.75, 0.84])
+		dusting.dome(straw.getPoint(t), up, 0.0055, { top: gold, foot: gold, light: 1 })
+	dusting.dome(p(0, 163, 88), up, 0.008, { top: gold, foot: gold, light: 1 })
 	const { group, dispose } = body.finish('hawk-moth')
+	const pollen = dusting.finish('pollen')
+	pollen.group.visible = false
 	const right = wing.finish('forewing')
 	nightGlow(group.children[0], 0.35)
 	nightGlow(right.group.children[0], 0.5)
@@ -110,7 +118,7 @@ export function createHawkMoth(uniforms) {
 	left.scale.x = -1
 	right.group.position.copy(p(5, 159, 126))
 	left.position.copy(p(-5, 159, 126))
-	group.add(right.group, left)
+	group.add(right.group, left, pollen.group)
 	group.rotation.order = 'YXZ'
 	group.visible = false
 
@@ -118,16 +126,63 @@ export function createHawkMoth(uniforms) {
 		still = 0,
 		age = 0,
 		stay = Infinity,
-		pause = 1.65
-	const side = new Vector3()
+		pause = 1.65,
+		led = false
+	const side = new Vector3(),
+		from = new Vector3()
 	function leave() {
 		if (flower) flower.guest = false
 		flower = null
+		led = false
 	}
 	function reset() {
 		leave()
 		still = 0
 		group.visible = false
+		pollen.group.visible = false
+	}
+	// Approach broadside to the visitor.
+	function broadside(to, player) {
+		side.subVectors(to, player).setY(0).normalize().applyAxisAngle(up, 1.24)
+	}
+	function beat() {
+		const angle = 0.39 + 0.47 * Math.sin(age * 36 + Math.sin(age * 7))
+		right.group.rotation.z = angle
+		left.rotation.z = -angle
+	}
+	// Led by the shade (moth-follows.js): the tip of the straw makes for a point, `pace` per second
+	// of what is left, nose first while she travels and broadside to you once she hovers.
+	function fly(to, player, dt, pace) {
+		if (flower) leave()
+		led = true
+		age += dt
+		beat()
+		const at = group.position
+		from.copy(at)
+		at.lerp(to, 1 - Math.exp(-pace * dt))
+		from.subVectors(at, from).divideScalar(Math.max(dt, 1e-4))
+		const speed = Math.hypot(from.x, from.z)
+		if (speed > 0.35) side.set(-from.x, 0, -from.z).normalize()
+		else broadside(at, player)
+		const turn = Math.atan2(side.x, side.z) - group.rotation.y
+		group.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-9 * dt))
+		group.rotation.x = 0.05 * Math.sin(age * 8) - Math.min(0.35, speed * 0.12)
+		group.rotation.z = 0.11 * Math.sin(age * 5.6)
+		group.scale.setScalar(1 - MathUtils.smoothstep(at.y, 6, 10))
+	}
+	function appear(at) {
+		leave()
+		group.position.copy(at)
+		group.visible = true
+	}
+	// Down on a flower she has flown to, to drink there as on any night. `stays` keeps her at it.
+	function settle(to, stays) {
+		led = false
+		flower = to
+		flower.guest = true
+		side.set(Math.sin(group.rotation.y), 0, Math.cos(group.rotation.y))
+		age = 2.2 // past the approach, with her straw down
+		stay = stays ? Infinity : age + 6 + Math.random() * 6
 	}
 	// By day you must stand still for her. By night she is bold, and only bolts if you nearly
 	// tread on her; she drinks a while, goes, and comes back to another flower.
@@ -158,15 +213,13 @@ export function createHawkMoth(uniforms) {
 			pause = bold ? 0.5 + Math.random() * 3 : 1.65
 			age = 0
 			group.visible = true
-			// Approach broadside, a little away from the visitor. The whole flight
-			// stays over the open stone between the pin and the stair.
-			side.subVectors(flower.throat, player).setY(0).normalize().applyAxisAngle(up, 1.24)
+			// A little away from the visitor, so that the whole flight stays over the
+			// open stone between the pin and the stair.
+			broadside(flower.throat, player)
 			group.rotation.y = Math.atan2(side.x, side.z)
 		}
 		age += dt
-		const beat = 0.39 + 0.47 * Math.sin(age * 36 + Math.sin(age * 7))
-		right.group.rotation.z = beat
-		left.rotation.z = -beat
+		beat()
 		const at = group.position
 		if (flower) {
 			// Come down out of the sky, brake, shy back once, then lower the straw.
@@ -192,7 +245,19 @@ export function createHawkMoth(uniforms) {
 		group,
 		draw,
 		reset,
+		leave,
+		fly,
+		appear,
+		settle,
+		dust: () => (pollen.group.visible = true),
+		get flower() {
+			return flower
+		},
+		get led() {
+			return led
+		},
 		dispose() {
+			pollen.dispose()
 			right.dispose()
 			dispose()
 		},
