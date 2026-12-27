@@ -49,9 +49,9 @@ function errors() {
 }
 // Install assertions beside dt once per document; batched calls still await every input edge.
 function helpers() {
+	// Both pages opt into diagnostics at boot. Hide the Tuner before clicking through.
+	browser('press', 'Backquote')
 	evaluate(`
-		for (const type of ['keydown','keyup','keydown','keyup'])
-			window.dispatchEvent(new KeyboardEvent(type,{code:'Backquote'}));
 		window.proof = {
 			assert(ok, message) { if (!ok) throw Error(message) },
 			frame: () => new Promise(requestAnimationFrame),
@@ -69,7 +69,7 @@ function helpers() {
 			},
 			picked: () => document.querySelector('[data-picked=true]')?.textContent.toLowerCase(),
 			button(label) {
-				const button=[...document.querySelectorAll('.overlay button')].find((candidate)=>candidate.querySelector('.label').textContent.startsWith(label));
+				const button=[...document.querySelectorAll('.overlay button')].find((candidate)=>candidate.querySelector('.label')?.textContent.startsWith(label));
 				if (!button) throw Error('Missing '+label);
 				button.click();
 			}
@@ -77,6 +77,21 @@ function helpers() {
 		proof.assert(!!window.dt,'Missing proof API');
 		return true;
 	`)
+}
+// A tile can already be in the DOM while the page turn or departing lobby takes the click.
+function clickTile(selector) {
+	browser(
+		'wait',
+		'--timeout',
+		'5000',
+		'--fn',
+		`(()=>{
+			const tile=document.querySelector('${selector}'), box=tile?.getBoundingClientRect();
+			return !!box && !document.querySelector(':active-view-transition') &&
+				tile.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+		})()`,
+	)
+	browser('click', selector)
 }
 function shot(name) {
 	// Keep hover out of evidence; the caller has already asserted the claimed screen.
@@ -87,14 +102,14 @@ function shot(name) {
 try {
 	timed('Splash and lobby', () => {
 		browser('set', 'viewport', '1440', '900')
-		browser('open', base)
-		browser('wait', '.front-home')
+		browser('open', new URL('/?debug', base).href)
+		// The opening credit owns the first tap until the intro ends.
+		browser('wait', '.front-home:not(.front-intro) .front-other')
 		helpers()
 		evaluate(`proof.assert(dt.screen()==='splash','Fresh / did not open the splash'); return true;`)
 		shot('splash')
 		browser('click', '.front-other')
-		browser('wait', '.front-tile')
-		browser('click', '.front-tile[data-mode=moba]')
+		clickTile('.front-tile[data-mode=moba]')
 		browser('wait', '.front-lobby')
 		evaluate(`
 			proof.assert(dt.screen()==='lobby','Mouse MOBA tile failed');
@@ -193,7 +208,7 @@ try {
 			proof.assert(dt.screen()==='splash','Leave did not go home');
 			return true;
 		`)
-		browser('click', '.front-tile[data-mode=moba]')
+		clickTile('.front-tile[data-mode=moba]')
 		browser('wait', '.front-lobby')
 		evaluate(`
 			proof.assert(dt.screen()==='lobby'&&proof.local().heroId==='kappa'&&proof.picked()==='hard','Lobby lost the picks');
@@ -202,15 +217,7 @@ try {
 		`)
 	})
 	timed('Dodgeball portal', () => {
-		// The splash lays its cards back down after the lobby; click once the tile is on top.
-		browser(
-			'wait',
-			'--timeout',
-			'5000',
-			'--fn',
-			`(()=>{const tile=document.querySelector('.front-bonus[data-mode=dodgeball]'),box=tile?.getBoundingClientRect();return !!box&&tile.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))})()`,
-		)
-		browser('click', '.front-bonus[data-mode=dodgeball]')
+		clickTile('.front-bonus[data-mode=dodgeball]')
 		browser('wait', '.splash:not([hidden])')
 		evaluate(`
 			proof.assert(dt.game.phase==='lobby'&&!dt.game.moba,'Dodgeball tile did not open its lobby');
@@ -228,7 +235,7 @@ try {
 			proof.assert(dt.screen()==='match'&&!document.querySelector('.moba-front'),'Direct play did not enter match');
 			proof.assert(dt.game.moba.setup.seed===2&&dt.game.moba.proof.botsOnly,'Completion proof is not seeded bots-only');
 			proof.assert(dt.game.moba.sim.heroes.length===6,'Completion roster is not six heroes');
-			dt.game.pause(true);
+			dt.photo({ hud: true });
 			return {seed:dt.game.moba.setup.seed,difficulty:dt.game.moba.setup.difficulty,players:'six bots; accelerated app frames',roster:dt.game.moba.sim.heroes.map(hero=>({id:hero.id,hero:hero.heroId,team:hero.team}))};
 		`)
 		// A bounded integration proof through app.frame, including presentation; no injected HP.
@@ -251,11 +258,12 @@ try {
 		`)
 		shot('result')
 		evaluate(`
-			proof.button('Again'); await proof.frame();
+			dt.photo(); proof.button('Play again'); await proof.frame();
 			proof.assert(dt.screen()==='match'&&dt.game.moba.sim.tick<60&&dt.game.moba.sim.shots.length===0&&!dt.game.moba.sim.lane.match.winner,'Again did not start clean');
-			await dt.key('Escape'); proof.button('Leave'); await proof.frame();
-			proof.assert(dt.screen()==='splash','Final Leave exit failed'); return true;
+			await dt.key('Escape'); proof.button('Leave'); return true;
 		`)
+		// Direct play has not fetched the menu yet.
+		browser('wait', '--timeout', '5000', '--fn', 'dt.screen()==="splash"')
 		errors()
 	})
 	report.passed = true
