@@ -104,7 +104,15 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 	let surprised = -1
 
 	// The seat bears you only while he offers it.
-	const solid = { x: AWAY, z: pivot.z, halfX: 0.42, halfZ: 0.42, bottom: 2.2, height: 2.45 }
+	const solid = {
+		x: AWAY,
+		z: pivot.z,
+		halfX: 0.42,
+		halfZ: 0.42,
+		bottom: 2.2,
+		height: 2.45,
+		temporary: true,
+	}
 	const at = new THREE.Vector3() // where he is, from the pivot
 	const from = new THREE.Vector3()
 	let offered = null // seconds since he began to offer, or null
@@ -501,5 +509,5 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 		b.turnedAt = sim.t
 		b.rest = T.linger - flight
 	}
-	return { draw, ball, step, reset, solid, bears }
+	return { draw, ball, step, reset, solid }
 }

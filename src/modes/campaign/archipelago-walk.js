@@ -22,6 +22,7 @@ import { snapperFigure } from './creatures/snapper-figure.js'
 import { snapperPose } from './creatures/snapper.js'
 import { levelEncounter } from './level.js'
 import { createWorldPortals } from './world-portals.js'
+import { safeFooting } from './safe-footing.js'
 import { guestOptions, worldOptions, worldViews } from './world-views.js'
 import { discoveries, levelName, worldJourney, worldMemory } from './progress.js'
 import { lasagnaAsleep } from './creatures/lasagna.js'
@@ -702,13 +703,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let camera = null
 	let turnAge = 0
 	const arrows = new Set()
-	const lastSafe = {
-		x: spawn.x,
-		y: spawn.y,
-		z: spawn.z,
-		yaw: spawn.yaw,
-		pitch: spawn.pitch,
-	}
+	const safe = safeFooting(spawn, architecture.stonework)
 
 	const bob = () => Math.sin(walked * 2.2) * 0.035 + stairOffset
 	const locked = () => document.pointerLockElement === canvas
@@ -764,13 +759,13 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			spot = sim.landing(spawn) ?? sim.landing(home) ?? sim.landing({ ...home, y: Infinity })
 		}
 		placePlayer({ ...spot, yaw: at.yaw, pitch: at.pitch })
-		if (!ippo.bears(spot) && !seesaw.bears(spot)) Object.assign(lastSafe, spot, { yaw, pitch })
+		safe.remember(spot, yaw, pitch)
 	}
 
 	function saveProgress() {
 		if (!memory || flying || closeEditor) return
 		memory.remember({
-			at: { ...lastSafe, yaw, pitch },
+			at: { ...safe.at, yaw, pitch },
 			cleared: [...cleared],
 			bell: bellOpened,
 			water: waterOpen,
@@ -920,7 +915,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					Math.PI / 2 - 0.001,
 				),
 			})
-			Object.assign(lastSafe, spot, { yaw, pitch })
+			safe.remember(spot, yaw, pitch)
 		}
 		flying = false
 		hud.setFly(false)
@@ -2051,13 +2046,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		tellFacts()
 		if (p.grounded) {
 			walked += Math.hypot(p.x - beforeX, p.z - beforeZ)
-			if (!falling && !ferry.sailing && p.y > fallY + 2 && !ippo.bears(p) && !seesaw.bears(p)) {
+			const settled = !falling && !ferry.sailing && p.y > fallY + 2
+			if (settled && safe.remember(p, yaw, pitch)) {
 				swoop.stand(p)
-				lastSafe.x = p.x
-				lastSafe.y = p.y
-				lastSafe.z = p.z
-				lastSafe.yaw = yaw
-				lastSafe.pitch = pitch
 				// By the Aqueduct's south bank the kiln is well out of sight.
 				if (p.z < aqueductOffset.z + 12 && kilnOpen && pot?.fire(aqueductOffset)) saveProgress()
 			}
@@ -2067,24 +2058,24 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				earned[spot.flag] = true
 				saveProgress()
 			}
-		const ground = !riding() && swoop.falls(p, input.move, yaw, lastSafe)
+		const ground = !riding() && swoop.falls(p, input.move, yaw, safe.at)
 		if (ground) {
 			count('world.fall')
 			const over = { ...p }
-			const lost = !leaptAtHeron(lastSafe, p) && backOnWestGlass(lastSafe)
-			const back = leaptAtHeron(lastSafe, p)
+			const lost = !leaptAtHeron(safe.at, p) && backOnWestGlass(safe.at)
+			const back = leaptAtHeron(safe.at, p)
 				? places.heronLeap.to
-				: (upTowerStair(lastSafe) ??
+				: (upTowerStair(safe.at) ??
 					lost ??
-					backOnWestBridge(lastSafe, p, cleared.has('island-level-3')) ??
-					backOnRaceBridge(lastSafe, p) ??
-					backOnPorch(lastSafe, p) ??
+					backOnWestBridge(safe.at, p, cleared.has('island-level-3')) ??
+					backOnRaceBridge(safe.at, p) ??
+					backOnPorch(safe.at, p) ??
 					upLasagna(lasagnaStones, ground))
 			if (back) Object.assign(ground, back)
 			const look = { yaw, pitch }
 			cancelBeckon()
 			settle(ground)
-			swoop.begin(over, { ...lastSafe }, !!lost && back === lost)
+			swoop.begin(over, { ...safe.at }, !!lost && back === lost)
 			;({ yaw, pitch } = look)
 		}
 		if (sailing && !ferry.sailing) saveProgress()
@@ -3780,7 +3771,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				Math.abs(spot.y - start.y) < 0.05
 			) {
 				placePlayer({ ...spot, ...facing })
-				Object.assign(lastSafe, spot, facing)
+				safe.remember(spot, facing.yaw, facing.pitch)
 			} else {
 				const near = spot && `${Math.hypot(spot.x - start.x, spot.z - start.z).toFixed(1)} m away`
 				showStartNote(
@@ -3788,7 +3779,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				)
 				if (spot) {
 					placePlayer({ ...spot, ...facing })
-					Object.assign(lastSafe, spot, facing)
+					safe.remember(spot, facing.yaw, facing.pitch)
 				}
 			}
 		}
@@ -3804,7 +3795,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				pitch: THREE.MathUtils.clamp(np, -1.35, Math.PI / 2 - 0.001),
 			}
 			placePlayer({ ...spot, ...facing })
-			Object.assign(lastSafe, spot, facing)
+			safe.remember(spot, facing.yaw, facing.pitch)
 		}
 	}
 	let round = null
@@ -4093,7 +4084,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 								const { x, z } = sim.player
 								yaw = sim.player.yaw = Math.atan2(x - next.at.x, z - next.at.z)
 								pitch = sim.player.pitch = 0.06
-								Object.assign(lastSafe, { yaw, pitch })
+								safe.remember(sim.player, yaw, pitch)
 								const aside = asideOf(start, next)
 								homecoming.stepAside(start, aside, next.at)
 							}
@@ -4107,7 +4098,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 							stairOffset = result.stairOffset
 							turnAge = result.turnAge
 							for (const key of result.arrows) arrows.add(key)
-							Object.assign(lastSafe, spot, { yaw, pitch })
+							safe.remember(spot, yaw, pitch)
 							portals.syncAll(sim.player, bob())
 						}
 						saveProgress()

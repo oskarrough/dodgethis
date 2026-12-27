@@ -510,7 +510,8 @@ export function ippoStroll(scene, signal) {
 	clapper.position.y = -0.2
 	bell.add(clapper)
 
-	// The solids. The chimney stands aside until the walk has put you down, so nobody begins on it.
+	// The solids are all temporary: a fall or a save out here puts you back on the landing you left.
+	// The chimney stands aside until the walk has put you down, so nobody begins on it.
 	const stackSolid = {
 		x: AWAY,
 		z: perch.z,
@@ -518,6 +519,7 @@ export function ippoStroll(scene, signal) {
 		halfZ: perch.half,
 		bottom: perch.foot,
 		height: perch.y,
+		temporary: true,
 	}
 	const paw = own(pawGeometry())
 	const chalk = own(makeStyleMaterial('yours', { flat: true }))
@@ -533,6 +535,7 @@ export function ippoStroll(scene, signal) {
 			bottom: 0,
 			height: 0,
 			topOnly: true,
+			temporary: true,
 		}
 		return { mesh, solid, born: -Infinity, side: i % 2 ? 1 : -1 }
 	})
@@ -859,15 +862,6 @@ export function ippoStroll(scene, signal) {
 	return {
 		solids,
 		reset: start,
-		// Is it a print or the chimney under these feet? The walk remembers no such footing, so a
-		// fall, a save or a fight begun out here puts you back on the landing you left.
-		bears: (p) =>
-			solids.some(
-				(o) =>
-					abs(p.y - o.height) < 0.3 &&
-					abs(p.x - o.x) <= o.halfX + 0.05 &&
-					abs(p.z - o.z) <= o.halfZ + 0.05,
-			),
 		// After every small step of the walk: the ball that finds him, and the knocks he hears.
 		ball(sim) {
 			for (const fact of sim.facts) {
