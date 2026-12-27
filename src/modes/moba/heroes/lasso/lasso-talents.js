@@ -1,13 +1,21 @@
-import { foesNear, scaled, shove, slotOf, statusOn, strike } from '../../talent-kit.js'
+import {
+	foesNear,
+	nth,
+	ownPrimary,
+	ownShot,
+	quicken,
+	ready,
+	scaled,
+	shove,
+	slow,
+	statusOn,
+	strike,
+	svg,
+} from '../../talent-kit.js'
 
 // Lasso's tree (talents.js): row n opens at level 2 + n. Numbers in lasso-tune.js under `talents`.
 // Around the world strikes only heroes, and nothing in Altamesa is one, so its row teaches the loop
 // to take every foe or to do something useful without striking.
-const flick = (event, hero) =>
-	event.source === hero && event.shot?.slot === 'primary' && !event.shot.talent
-const mine = (event, hero, ability) =>
-	event.source === hero && event.shot?.ability === ability && !event.shot.talent
-const svg = (body) => `<svg viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`
 const tangled = (unit, tick, hero) => statusOn(unit, 'tangle.slow', tick, hero?.id)
 const wardenOf = (unit) => !!unit?.threat
 
@@ -43,9 +51,8 @@ export default {
 				text: 'Lasso ties a lead weight to the end of his line. One Yo-yo flick in {every} lands with {factor} the weight.',
 				on: {
 					amplify({ hero, event, numbers, state }) {
-						if (!flick(event, hero)) return
-						state.count = ((state.count ?? 0) + 1) % numbers.every
-						if (state.count === 0) event.factor *= numbers.factor
+						if (!ownPrimary(event, hero)) return
+						if (nth(state, numbers.every)) event.factor *= numbers.factor
 					},
 				},
 			},
@@ -58,12 +65,8 @@ export default {
 				text: 'The flick comes back with a little of its foe on the hook. Whatever it strikes is slowed by {slow} for {duration}.',
 				on: {
 					hit({ hero, sim, event, numbers }) {
-						if (!flick(event, hero) || event.lethal) return
-						sim.apply(event.target, 'tangle.slow', {
-							source: hero.id,
-							mag: 1 - numbers.slow,
-							duration: numbers.duration,
-						})
+						if (!ownPrimary(event, hero) || event.lethal) return
+						slow(sim, hero, event.target, 'tangle.slow', numbers)
 					},
 				},
 			},
@@ -76,7 +79,7 @@ export default {
 				text: 'A fisherman waits for the line to go tight. Yo-yo flick deals {factor} damage to a foe Lasso has slowed.',
 				on: {
 					amplify({ hero, event, numbers, tick }) {
-						if (flick(event, hero) && tangled(event.target, tick, hero))
+						if (ownPrimary(event, hero) && tangled(event.target, tick, hero))
 							event.factor *= numbers.factor
 					},
 				},
@@ -102,12 +105,8 @@ export default {
 				text: 'The yo-yo carries a barb now. A foe reeled in by Throw arrives slowed by {slow} for {duration}, and in no state to leave.',
 				on: {
 					hit({ hero, sim, event, numbers }) {
-						if (!mine(event, hero, 'throw') || event.lethal) return
-						sim.apply(event.target, 'tangle.slow', {
-							source: hero.id,
-							mag: 1 - numbers.slow,
-							duration: numbers.duration,
-						})
+						if (!ownShot(event, hero, 'throw') || event.lethal) return
+						slow(sim, hero, event.target, 'tangle.slow', numbers)
 					},
 				},
 			},
@@ -120,9 +119,8 @@ export default {
 				text: 'Every Throw that lands puts Lasso in a good mood, and the next comes {refund} sooner.',
 				on: {
 					hit({ hero, event, numbers, ticks }) {
-						if (!mine(event, hero, 'throw')) return
-						const slot = slotOf(hero, 'throw')
-						if (slot >= 0) hero.cd[slot] = Math.max(0, hero.cd[slot] - ticks(numbers.refund))
+						if (!ownShot(event, hero, 'throw')) return
+						quicken(hero, 'throw', ticks(numbers.refund))
 					},
 				},
 			},
@@ -167,7 +165,7 @@ export default {
 				text: 'Lasso hauls on the net as it lands. Every foe Tangle strikes is drawn {distance} toward him.',
 				on: {
 					hit({ hero, sim, event, numbers }) {
-						if (!mine(event, hero, 'tangle') || event.lethal) return
+						if (!ownShot(event, hero, 'tangle') || event.lethal) return
 						shove(sim, event.target, hero.body.position, -numbers.distance, numbers.time)
 					},
 				},
@@ -230,8 +228,7 @@ export default {
 				stages: {
 					'around-the-world': {
 						release({ hero }) {
-							const slot = slotOf(hero, 'tangle')
-							if (slot >= 0) hero.cd[slot] = 0
+							ready(hero, 'tangle')
 						},
 					},
 				},
@@ -288,7 +285,8 @@ export default {
 				text: 'Lasso has fished the cloud for things larger than men. Throw deals {factor} damage to a Warden.',
 				on: {
 					amplify({ hero, event, numbers }) {
-						if (mine(event, hero, 'throw') && wardenOf(event.target)) event.factor *= numbers.factor
+						if (ownShot(event, hero, 'throw') && wardenOf(event.target))
+							event.factor *= numbers.factor
 					},
 				},
 			},
@@ -301,7 +299,7 @@ export default {
 				text: 'Throw carries a second hook on the same line. The nearest other foe within {radius} of the first takes {fraction} of the blow and is reeled in too.',
 				on: {
 					hit({ hero, sim, event, numbers }) {
-						if (!mine(event, hero, 'throw') || !(event.damage > 0)) return
+						if (!ownShot(event, hero, 'throw') || !(event.damage > 0)) return
 						const at = event.target.body.position
 						const next = foesNear(sim, hero, at, numbers.radius)
 							.filter((foe) => foe.unit !== event.target)

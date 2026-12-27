@@ -1,11 +1,19 @@
-import { foesNear, scaled, shove, slotOf, statusOn, strike } from '../../talent-kit.js'
+import {
+	foesNear,
+	ownPrimary,
+	ownShot,
+	quicken,
+	ready,
+	scaled,
+	shove,
+	statusOn,
+	strike,
+	svg,
+} from '../../talent-kit.js'
 
 // Undine's tree (talents.js): row n opens at level 2 + n. Numbers in undine-tune.js under `talents`.
 // Balloon and Sprinkler are summons that read the shared numbers, so talents that touch them watch
 // her own summons from a tick hook rather than restating their stats.
-const flick = (event, hero) =>
-	event.source === hero && event.shot?.slot === 'primary' && !event.shot.talent
-const svg = (body) => `<svg viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`
 const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const serial = (unit) => Number(String(unit.id).split('-').pop()) || 0
 const soaked = (unit, tick) => statusOn(unit, 'balloon.soak', tick)
@@ -45,7 +53,7 @@ export default {
 				text: 'Undine flicks water cold enough to make a Warden flinch. Whatever her Water flick strikes is [[Soaked|soak]].',
 				on: {
 					hit({ hero, sim, event }) {
-						if (flick(event, hero) && !event.lethal)
+						if (ownPrimary(event, hero) && !event.lethal)
 							sim.apply(event.target, 'balloon.soak', { source: hero.id })
 					},
 				},
@@ -59,9 +67,8 @@ export default {
 				text: 'Every Water flick that lands is a little water back in the jug, and takes {cut} off the wait for Balloon.',
 				on: {
 					hit({ hero, event, numbers, ticks }) {
-						if (!flick(event, hero)) return
-						const slot = slotOf(hero, 'balloon')
-						if (slot >= 0) hero.cd[slot] = Math.max(0, hero.cd[slot] - ticks(numbers.cut))
+						if (!ownPrimary(event, hero)) return
+						quicken(hero, 'balloon', ticks(numbers.cut))
 					},
 				},
 			},
@@ -74,7 +81,8 @@ export default {
 				text: 'Wet things are easier to knock over. Water flick deals {factor} damage to a [[Soaked|soak]] foe.',
 				on: {
 					amplify({ hero, event, numbers, tick }) {
-						if (flick(event, hero) && soaked(event.target, tick)) event.factor *= numbers.factor
+						if (ownPrimary(event, hero) && soaked(event.target, tick))
+							event.factor *= numbers.factor
 					},
 				},
 			},
@@ -110,8 +118,7 @@ export default {
 				text: 'There is grit in the jug. Balloon deals {factor} damage to the foes it bursts over.',
 				on: {
 					amplify({ hero, event, numbers }) {
-						if (event.source === hero && event.shot?.ability === 'balloon' && !event.shot.talent)
-							event.factor *= numbers.factor
+						if (ownShot(event, hero, 'balloon')) event.factor *= numbers.factor
 					},
 				},
 			},
@@ -351,8 +358,7 @@ export default {
 				after: {
 					slide: {
 						onRelease({ hero }) {
-							const slot = slotOf(hero, 'balloon')
-							if (slot >= 0) hero.cd[slot] = 0
+							ready(hero, 'balloon')
 						},
 					},
 				},

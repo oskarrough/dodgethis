@@ -1,23 +1,24 @@
-import { foesNear, slotOf, strike } from '../../talent-kit.js'
+import {
+	foesNear,
+	nth,
+	ownPrimary,
+	ownShot,
+	quicken,
+	ready,
+	slow,
+	strike,
+	svg,
+} from '../../talent-kit.js'
 import { STEP } from '../../../../core/app.js'
 import { tune } from '../../tune.js'
 
 // Carambola's tree (talents.js): row n opens at level 2 + n. Numbers in carambola-tune.js under `talents`.
 // Pinball's flight is a summon that reads the shared numbers (summons.js), so the talents that touch
 // its chain sit beside it, in aura hooks, rather than restating jumps or falloff.
-const svg = (body) => `<svg viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`
-const mine = (event, hero, ability) =>
-	event.source === hero && event.shot?.ability === ability && !event.shot.talent
-const paddle = (event, hero) =>
-	event.source === hero && event.shot?.slot === 'primary' && !event.shot.talent
-const banked = (event, hero) => mine(event, hero, 'bank') && (event.shot.cushions ?? 0) > 0
-const landing = (event, hero) => mine(event, hero, 'lob') && !event.shot.periodic
+const banked = (event, hero) => ownShot(event, hero, 'bank') && (event.shot.cushions ?? 0) > 0
+const landing = (event, hero) => ownShot(event, hero, 'lob') && !event.shot.periodic
 const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const wardenOf = (unit) => !!unit?.threat
-const quicken = (hero, ability, seconds, ticks) => {
-	const slot = slotOf(hero, ability)
-	if (slot >= 0) hero.cd[slot] = Math.max(0, hero.cd[slot] - ticks(seconds))
-}
 // The flight now arriving on a foe, so a talent can tell the serve from the jumps after it.
 const flightOn = (sim, hero, target) =>
 	sim.summons.find(
@@ -62,11 +63,7 @@ export default {
 				on: {
 					hit({ hero, sim, event, numbers }) {
 						if (!banked(event, hero) || event.lethal) return
-						sim.apply(event.target, 'rain.slow', {
-							source: hero.id,
-							mag: 1 - numbers.slow,
-							duration: numbers.duration,
-						})
+						slow(sim, hero, event.target, 'rain.slow', numbers)
 					},
 				},
 			},
@@ -127,7 +124,7 @@ export default {
 				text: 'Every body the ball finds is a wall that walked into the game. Each Pinball strike takes {cut} off the wait for Ricochet.',
 				on: {
 					hit({ hero, event, numbers, ticks }) {
-						if (mine(event, hero, 'pinball')) quicken(hero, 'bank', numbers.cut, ticks)
+						if (ownShot(event, hero, 'pinball')) quicken(hero, 'bank', ticks(numbers.cut))
 					},
 				},
 			},
@@ -140,7 +137,7 @@ export default {
 				text: 'A harder ball loses less between bodies. Each jump of Pinball strikes only {falloff} softer than the last.',
 				on: {
 					amplify({ hero, sim, event, numbers }) {
-						if (!mine(event, hero, 'pinball')) return
+						if (!ownShot(event, hero, 'pinball')) return
 						const hop = flightOn(sim, hero, event.target)?.data.hop ?? 0
 						const base = hero.definition.abilities.slot3?.stats.falloff ?? tune.pinball.falloff
 						event.factor *= ((1 - numbers.falloff) / (1 - base)) ** hop
@@ -176,7 +173,7 @@ export default {
 						state.marks[event.target.id] = tick
 					},
 					amplify({ hero, event, numbers, state, tick, ticks }) {
-						if (!paddle(event, hero)) return
+						if (!ownPrimary(event, hero)) return
 						const at = state.marks?.[event.target.id]
 						if (at != null && tick - at <= ticks(numbers.window)) event.factor *= numbers.factor
 					},
@@ -191,9 +188,8 @@ export default {
 				text: 'Carambola never lets a ball die. Every {every} paddle strike, the ball jumps on to the nearest other foe within {range} and strikes it for {fraction} of the blow.',
 				on: {
 					hit({ hero, sim, event, numbers, state }) {
-						if (!paddle(event, hero) || !(event.damage > 0)) return
-						state.count = ((state.count ?? 0) + 1) % numbers.every
-						if (state.count !== 0) return
+						if (!ownPrimary(event, hero) || !(event.damage > 0)) return
+						if (!nth(state, numbers.every)) return
 						const from = event.target.body.position
 						const next = foesNear(sim, hero, from, numbers.range)
 							.filter((foe) => foe.unit !== event.target)
@@ -218,7 +214,7 @@ export default {
 				text: 'He keeps the ball in the air between serves. Each paddle strike takes {cut} off the wait for Pinball.',
 				on: {
 					hit({ hero, event, numbers, ticks }) {
-						if (paddle(event, hero)) quicken(hero, 'pinball', numbers.cut, ticks)
+						if (ownPrimary(event, hero)) quicken(hero, 'pinball', ticks(numbers.cut))
 					},
 				},
 			},
@@ -324,9 +320,7 @@ export default {
 				text: 'The rally never ends while Carambola holds the paddle. Every Pinball serve makes Ricochet ready at once.',
 				on: {
 					cast({ hero, event }) {
-						const slot = slotOf(hero, 'bank')
-						if (event.source === hero && event.ability?.id === 'pinball' && slot >= 0)
-							hero.cd[slot] = 0
+						if (event.source === hero && event.ability?.id === 'pinball') ready(hero, 'bank')
 					},
 				},
 			},

@@ -1,13 +1,21 @@
-import { foesNear, scaled, shove, slotOf, statusOn, strike } from '../../talent-kit.js'
+import {
+	foesNear,
+	nth,
+	ownPrimary,
+	ownShot,
+	quicken,
+	scaled,
+	shove,
+	slow,
+	statusOn,
+	strike,
+	svg,
+	taunt,
+} from '../../talent-kit.js'
 
 // Kappa's tree (talents.js): row n opens at level 2 + n. Numbers in kappa-tune.js under `talents`.
 // Nothing in Altamesa throws a shot she can catch, so the tree leans on the slap, Toss, Catch as a
 // brace against blows, and Dive.
-const slap = (event, hero) =>
-	event.source === hero && event.shot?.slot === 'primary' && !event.shot.talent
-const toss = (event, hero) =>
-	event.source === hero && event.shot?.ability === 'toss' && !event.shot.talent
-const svg = (body) => `<svg viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`
 const catching = (hero, tick) => hero.stance?.ability === 'catch' && hero.stance.until > tick
 const struck = (event, hero) =>
 	event.target === hero && event.source?.body && event.source.team !== hero.team
@@ -27,9 +35,8 @@ export default {
 				text: 'Every Glove Slap that lands takes {cut} off the wait for Toss. A keeper who stays close keeps her glove in the air.',
 				on: {
 					hit({ hero, event, numbers, ticks }) {
-						if (!slap(event, hero)) return
-						const slot = slotOf(hero, 'toss')
-						if (slot >= 0) hero.cd[slot] = Math.max(0, hero.cd[slot] - ticks(numbers.cut))
+						if (!ownPrimary(event, hero)) return
+						quicken(hero, 'toss', ticks(numbers.cut))
 					},
 				},
 			},
@@ -42,12 +49,8 @@ export default {
 				text: 'Kappa slaps with a hand still wet from the river. Whatever she strikes is slowed by {slow} for {duration}, and has to wade after her.',
 				on: {
 					hit({ hero, sim, event, numbers }) {
-						if (!slap(event, hero) || event.lethal) return
-						sim.apply(event.target, 'rain.slow', {
-							source: hero.id,
-							mag: 1 - numbers.slow,
-							duration: numbers.duration,
-						})
+						if (!ownPrimary(event, hero) || event.lethal) return
+						slow(sim, hero, event.target, 'rain.slow', numbers)
 					},
 				},
 			},
@@ -60,9 +63,8 @@ export default {
 				text: 'One Glove Slap in {every} catches its foe by the scruff and drags it {distance} toward Kappa, off whoever it was chewing on.',
 				on: {
 					hit({ hero, sim, event, numbers, state }) {
-						if (!slap(event, hero) || event.lethal) return
-						state.count = ((state.count ?? 0) + 1) % numbers.every
-						if (state.count === 0)
+						if (!ownPrimary(event, hero) || event.lethal) return
+						if (nth(state, numbers.every))
 							shove(sim, event.target, hero.body.position, -numbers.distance, numbers.time)
 					},
 				},
@@ -88,7 +90,7 @@ export default {
 				text: 'Toss lands like a stone in a pond. Every other foe within {radius} of the one it strikes takes {fraction} of the blow.',
 				on: {
 					hit({ hero, sim, event, numbers }) {
-						if (!toss(event, hero) || !(event.damage > 0)) return
+						if (!ownShot(event, hero, 'toss') || !(event.damage > 0)) return
 						const at = event.target.body.position
 						for (const foe of foesNear(sim, hero, at, numbers.radius))
 							if (foe.unit !== event.target)
@@ -111,7 +113,7 @@ export default {
 				text: 'Kappa puts her whole back into Toss. The foe it strikes is thrown {distance} away from her.',
 				on: {
 					hit({ hero, sim, event, numbers }) {
-						if (!toss(event, hero) || event.lethal) return
+						if (!ownShot(event, hero, 'toss') || event.lethal) return
 						shove(sim, event.target, hero.body.position, numbers.distance, numbers.time)
 					},
 				},
@@ -226,11 +228,7 @@ export default {
 				text: 'A Toss that strikes a Warden is taken personally. Kappa becomes the thing it hates most, by {threat} to spare.',
 				on: {
 					hit({ hero, sim, event, numbers }) {
-						const threat = event.target?.threat
-						if (!toss(event, hero) || !threat) return
-						const top = Math.max(0, ...Object.values(threat))
-						const gap = top - (threat[hero.id] ?? 0) + numbers.threat
-						sim.dungeon?.addThreat(hero.id, gap, event.target)
+						if (ownShot(event, hero, 'toss')) taunt(sim, hero, event.target, numbers.threat)
 					},
 				},
 			},
@@ -269,7 +267,7 @@ export default {
 				text: 'Toss comes off its first foe still flying. It strikes the nearest other foe within {radius} for {fraction} of the blow.',
 				on: {
 					hit({ hero, sim, event, numbers }) {
-						if (!toss(event, hero) || !(event.damage > 0)) return
+						if (!ownShot(event, hero, 'toss') || !(event.damage > 0)) return
 						const at = event.target.body.position
 						const next = foesNear(sim, hero, at, numbers.radius)
 							.filter((foe) => foe.unit !== event.target)
@@ -317,7 +315,7 @@ export default {
 				},
 				on: {
 					amplify({ hero, event, numbers, state }) {
-						if (!slap(event, hero) || !(state.left > 0)) return
+						if (!ownPrimary(event, hero) || !(state.left > 0)) return
 						event.factor *= numbers.factor
 						state.left--
 					},

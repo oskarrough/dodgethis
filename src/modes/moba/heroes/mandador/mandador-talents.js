@@ -1,12 +1,19 @@
-import { foesNear, scaled, slotOf, statusOn, strike } from '../../talent-kit.js'
+import {
+	foesNear,
+	ownPrimary,
+	quicken,
+	ready,
+	scaled,
+	slow,
+	statusOn,
+	strike,
+	svg,
+} from '../../talent-kit.js'
 
 // Mandador's tree (talents.js): row n opens at level 2 + n. Numbers in mandador-tune.js under `talents`.
 // Pass strikes only heroes and nothing in Altamesa is one, so in a run it is a heal; the tree leans
 // on that, on Tag out and on the ring. Its statuses read shared numbers, so talents add effects
 // beside them rather than restating the guard.
-const ball = (event, hero) =>
-	event.source === hero && event.shot?.slot === 'primary' && !event.shot.talent
-const svg = (body) => `<svg viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`
 const ally = (hero, unit) => unit && unit !== hero && unit.team === hero.team && !unit.dead
 const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 // Living allies within `radius` of a point, the most hurt first.
@@ -34,12 +41,8 @@ export default {
 				text: 'Mandador puts the tennis ball where it hurts. Whatever it strikes is slowed by {slow} for {duration}.',
 				on: {
 					hit({ hero, sim, event, numbers }) {
-						if (!ball(event, hero) || event.lethal) return
-						sim.apply(event.target, 'pass.slow', {
-							source: hero.id,
-							mag: 1 - numbers.slow,
-							duration: numbers.duration,
-						})
+						if (!ownPrimary(event, hero) || event.lethal) return
+						slow(sim, hero, event.target, 'pass.slow', numbers)
 					},
 				},
 			},
@@ -52,7 +55,7 @@ export default {
 				text: 'Every tennis ball that lands is a lesson to the rest of the side. The most hurt ally within {radius} is healed {heal}.',
 				on: {
 					hit({ hero, sim, event, numbers }) {
-						if (!ball(event, hero) || hero.dead) return
+						if (!ownPrimary(event, hero) || hero.dead) return
 						const [friend] = alliesNear(sim, hero, hero.body.position, numbers.radius)
 						if (friend) sim.heal(hero, friend, numbers.heal, 'pass')
 					},
@@ -67,9 +70,8 @@ export default {
 				text: 'Mandador keeps count of every ball that lands, and each one takes {cut} off the wait for Pass.',
 				on: {
 					hit({ hero, event, numbers, ticks }) {
-						if (!ball(event, hero)) return
-						const slot = slotOf(hero, 'pass')
-						if (slot >= 0) hero.cd[slot] = Math.max(0, hero.cd[slot] - ticks(numbers.cut))
+						if (!ownPrimary(event, hero)) return
+						quicken(hero, 'pass', ticks(numbers.cut))
 					},
 				},
 			},
@@ -160,11 +162,7 @@ export default {
 						if (!statusOn(hero, 'tag-out.guard', tick)) return
 						if (near(source.body.position, hero.body.position) > numbers.range + source.body.radius)
 							return
-						sim.apply(source, 'pass.slow', {
-							source: hero.id,
-							mag: 1 - numbers.slow,
-							duration: numbers.duration,
-						})
+						slow(sim, hero, source, 'pass.slow', numbers)
 					},
 				},
 			},
@@ -224,9 +222,7 @@ export default {
 					damaged({ hero, event, numbers, state, tick, ticks }) {
 						if (event.target !== hero || hero.dead || tick < (state.next ?? 0)) return
 						if (hero.hp / hero.maxHp >= numbers.health) return
-						const slot = slotOf(hero, 'tag-out')
-						if (slot < 0) return
-						hero.cd[slot] = 0
+						if (!ready(hero, 'tag-out')) return
 						state.next = tick + ticks(numbers.cooldown)
 					},
 				},
@@ -243,9 +239,7 @@ export default {
 						if (hero.dead || tick < (state.next ?? 0)) return
 						const [friend] = alliesNear(sim, hero, hero.body.position, numbers.radius)
 						if (!friend || friend.hp / friend.maxHp >= numbers.health) return
-						const slot = slotOf(hero, 'pass')
-						if (slot < 0) return
-						hero.cd[slot] = 0
+						if (!ready(hero, 'pass')) return
 						state.next = tick + ticks(numbers.cooldown)
 					},
 				},

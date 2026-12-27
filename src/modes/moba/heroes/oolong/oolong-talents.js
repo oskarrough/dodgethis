@@ -1,10 +1,19 @@
-import { foesNear, scaled, shove, slotOf, statusOn, strike } from '../../talent-kit.js'
+import {
+	foesNear,
+	nth,
+	ownPrimary,
+	ready,
+	scaled,
+	shove,
+	slow,
+	statusOn,
+	strike,
+	svg,
+	taunt,
+} from '../../talent-kit.js'
 
 // Oolong's tree (talents.js): row n opens at level 2 + n. Numbers in oolong-tune.js under `talents`.
-const palm = (event, hero) =>
-	event.source === hero && event.shot?.slot === 'primary' && !event.shot.talent
 const kick = (event, hero) => event.source === hero && event.shot?.ability === 'flying-kick'
-const svg = (body) => `<svg viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`
 const bankOf = (hero) =>
 	hero.statuses.find((status) => status.key === 'stagger.bank' && !status.removed)
 const staggering = (hero, tick) => hero.stance?.ability === 'stagger' && hero.stance.until > tick
@@ -24,7 +33,7 @@ export default {
 				text: 'Every Palm Strike that lands pours {fraction} of its blow back into Oolong as health. A monk who fights well need not stop for tea.',
 				on: {
 					hit({ hero, sim, event, numbers }) {
-						if (palm(event, hero) && event.damage > 0)
+						if (ownPrimary(event, hero) && event.damage > 0)
 							sim.heal(hero, hero, event.damage * numbers.fraction, event.shot.ability)
 					},
 				},
@@ -38,7 +47,7 @@ export default {
 				text: 'Palm Strike sweeps rather than jabs. Every other foe within {radius} of the one you strike takes {fraction} of the blow.',
 				on: {
 					hit({ hero, sim, event, numbers }) {
-						if (!palm(event, hero) || !(event.damage > 0)) return
+						if (!ownPrimary(event, hero) || !(event.damage > 0)) return
 						const at = event.target.body.position
 						for (const foe of foesNear(sim, hero, at, numbers.radius))
 							if (foe.unit !== event.target)
@@ -61,9 +70,8 @@ export default {
 				text: 'One Palm Strike in {every} lands open-handed and shoves the foe {distance} away, out of the fight for a breath.',
 				on: {
 					hit({ hero, sim, event, numbers, state }) {
-						if (!palm(event, hero) || event.lethal) return
-						state.count = ((state.count ?? 0) + 1) % numbers.every
-						if (state.count === 0)
+						if (!ownPrimary(event, hero) || event.lethal) return
+						if (nth(state, numbers.every))
 							shove(sim, event.target, hero.body.position, numbers.distance, numbers.time)
 					},
 				},
@@ -111,7 +119,7 @@ export default {
 				text: 'A Flying Kick that fells its foe is ready again at once. In a pack of small things this makes for a great deal of kicking.',
 				on: {
 					hit({ hero, event }) {
-						if (kick(event, hero) && event.lethal) hero.cd[slotOf(hero, 'flying-kick')] = 0
+						if (kick(event, hero) && event.lethal) ready(hero, 'flying-kick')
 					},
 				},
 			},
@@ -162,11 +170,7 @@ export default {
 						const p = source.body.position
 						const q = hero.body.position
 						if (Math.hypot(p.x - q.x, p.z - q.z) > numbers.range + source.body.radius) return
-						sim.apply(source, 'rain.slow', {
-							source: hero.id,
-							mag: 1 - numbers.slow,
-							duration: numbers.duration,
-						})
+						slow(sim, hero, source, 'rain.slow', numbers)
 					},
 				},
 			},
@@ -234,13 +238,8 @@ export default {
 				after: {
 					stagger: {
 						onStart({ hero, sim, numbers }) {
-							for (const foe of foesNear(sim, hero, hero.body.position, numbers.radius)) {
-								const threat = foe.unit.threat
-								if (!threat) continue
-								const top = Math.max(0, ...Object.values(threat))
-								const gap = top - (threat[hero.id] ?? 0) + numbers.threat
-								sim.dungeon?.addThreat(hero.id, gap, foe.unit)
-							}
+							for (const foe of foesNear(sim, hero, hero.body.position, numbers.radius))
+								taunt(sim, hero, foe.unit, numbers.threat)
 						},
 					},
 				},
@@ -255,7 +254,7 @@ export default {
 				on: {
 					amplify({ hero, event, numbers, tick }) {
 						const shield = statusOn(hero, 'swig.shield', tick)
-						if (palm(event, hero) && shield?.amount > 0) event.factor *= numbers.factor
+						if (ownPrimary(event, hero) && shield?.amount > 0) event.factor *= numbers.factor
 					},
 				},
 			},
@@ -270,7 +269,7 @@ export default {
 					damaged({ hero, event, numbers, state, tick, ticks }) {
 						if (event.target !== hero || hero.dead || tick < (state.next ?? 0)) return
 						if (hero.hp / hero.maxHp >= numbers.health) return
-						hero.cd[slotOf(hero, 'swig')] = 0
+						ready(hero, 'swig')
 						state.next = tick + ticks(numbers.cooldown)
 					},
 				},

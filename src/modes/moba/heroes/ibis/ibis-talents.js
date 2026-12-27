@@ -1,9 +1,18 @@
 import { tune } from '../../tune.js'
-import { foesNear, scaled, slotOf, statusOn, strike } from '../../talent-kit.js'
+import {
+	foesNear,
+	quicken,
+	ready,
+	scaled,
+	slotOf,
+	slow,
+	statusOn,
+	strike,
+	svg,
+} from '../../talent-kit.js'
 
 // Ibis's tree (talents.js): row n opens at level 2 + n. Numbers in ibis-tune.js under `talents`.
 const loose = (event, hero) => event.source === hero && event.shot?.ability === 'loose'
-const svg = (body) => `<svg viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`
 
 export default {
 	// What a bot takes in each row: the reeds that pass through a pack, and the leaps that pay.
@@ -69,11 +78,7 @@ export default {
 					vault: {
 						release({ hero, sim, numbers }) {
 							for (const foe of foesNear(sim, hero, hero.body.position, numbers.radius)) {
-								sim.apply(foe.unit, 'rain.slow', {
-									source: hero.id,
-									mag: 1 - numbers.slow,
-									duration: numbers.duration,
-								})
+								slow(sim, hero, foe.unit, 'rain.slow', numbers)
 								strike(sim, hero, foe, {
 									ability: 'vault',
 									slot: 'slot3',
@@ -186,8 +191,7 @@ export default {
 					onHit({ source, shot, target, ticks }) {
 						if (shot.traitProcs === false || shot.ability !== 'loose' || target.hero || source.dead)
 							return
-						const slot = slotOf(source, 'vault')
-						source.cd[slot] = Math.max(0, source.cd[slot] - ticks(tune.momentum.reduction))
+						quicken(source, 'vault', ticks(tune.momentum.reduction))
 					},
 				},
 			},
@@ -207,8 +211,7 @@ export default {
 							source.dead
 						)
 							return
-						const slot = slotOf(source, 'rain')
-						source.cd[slot] = Math.max(0, source.cd[slot] - ticks(numbers.reduction))
+						quicken(source, 'rain', ticks(numbers.reduction))
 					},
 				},
 			},
@@ -223,7 +226,7 @@ export default {
 				stages: {
 					vault: {
 						release({ hero }) {
-							hero.cd[slotOf(hero, 'loose')] = 0
+							ready(hero, 'loose')
 						},
 					},
 				},
@@ -241,7 +244,7 @@ export default {
 				on: {
 					damaged({ hero, event, numbers, state, tick, ticks }) {
 						if (event.target !== hero || !(event.damage > 0) || tick < (state.next ?? 0)) return
-						hero.cd[slotOf(hero, 'vault')] = 0
+						ready(hero, 'vault')
 						state.next = tick + ticks(numbers.cooldown)
 					},
 				},
