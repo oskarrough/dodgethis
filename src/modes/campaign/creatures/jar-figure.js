@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
+import { FORWARD_LAYER, makeStyleMaterial, styleId } from '../../../core/stylepass.js'
 import { precisionZones } from '../sim.js'
 import T from '../tune.js'
 import { jarFace } from './jar-face.js'
@@ -353,7 +353,7 @@ export function jarFigure(id) {
 	for (let i = 0; i < STAVES; i++) {
 		const span = (Math.PI * 2) / STAVES
 		const start = i * span - span / 2 // the first stave is centred on the face, so no seam crosses it
-		const surface = new THREE.LatheGeometry(body, segments, start, botijo ? span - 0.03 : span)
+		const surface = new THREE.LatheGeometry(body, segments, start, span)
 		const stave = glazed(surface)
 		stave.userData.angle = start + span / 2
 		staves.push(stave)
@@ -407,9 +407,36 @@ export function jarFigure(id) {
 		)
 		// A bail sits in two shoulder lugs, clear of the cream mouth and the spout. It turns about the
 		// end on the far side from the spout, and the other end can spring out.
-		const loop = new THREE.TorusGeometry(0.74, 0.055, 6, 24, Math.PI + 1.1).rotateZ(-0.55)
-		const socket = { x: 0.74 * Math.cos(0.55), y: 2.1 - 0.74 * Math.sin(0.55) }
-		const bail = add(loop.translate(socket.x, 2.1 - socket.y, 0), ink)
+		const socket = { x: 0.61, y: 1.714 }
+		const wire = new THREE.CatmullRomCurve3(
+			[
+				[-socket.x, socket.y],
+				[-0.63, 1.87],
+				[-0.72, 2.04],
+				[-0.64, 2.44],
+				[-0.36, 2.74],
+				[0, 2.83],
+				[0.36, 2.74],
+				[0.64, 2.44],
+				[0.72, 2.04],
+				[0.63, 1.87],
+				[socket.x, socket.y],
+			].map(([x, y]) => new THREE.Vector3(x + socket.x, y - socket.y, 0)),
+		)
+		const copper = makeStyleMaterial('terracotta', {
+			flat: true,
+			print: {
+				glsl: /* glsl */ `
+					float printId(vec2 uv) {
+						vec3 n = normalize(vNormalV);
+						if (reflect(-uLightDir, n).z > .79) return ${styleId('cream')}.0;
+						if (dot(n, uLightDir) > .3) return ${styleId('skimmerSail')}.0;
+						return ${styleId('skimmerVein')}.0;
+					}`,
+			},
+		})
+		owned.push(copper)
+		const bail = add(new THREE.TubeGeometry(wire, 40, 0.026, 8), copper)
 		bail.position.set(-socket.x, socket.y, -0.1)
 		bail.rotation.order = 'YXZ'
 		act = (pose) => {
@@ -424,11 +451,11 @@ export function jarFigure(id) {
 		}
 		for (const side of [-1, 1]) {
 			add(new THREE.CylinderGeometry(0.085, 0.12, 0.27, 7), clay).position.set(
-				0.61 * side,
+				socket.x * side,
 				1.685,
 				-0.1,
 			)
-			add(new THREE.CircleGeometry(0.043, 8), ink).position.set(0.63 * side, 1.714, 0.003)
+			add(new THREE.CircleGeometry(0.043, 8), ink).position.set(0.63 * side, socket.y, 0.003)
 		}
 	} else {
 		// A little stepped Heltborg house on each lug. Keep the walls shallow
