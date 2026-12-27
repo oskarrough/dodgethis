@@ -15,8 +15,10 @@ const report = {
 	errors: [],
 	frames: null,
 	render: null,
+	perfPlace: null,
 	tour: null,
 	renderer: null,
+	viewport: null,
 	failed: null,
 }
 
@@ -131,42 +133,93 @@ async function applyEmulation() {
 	for (const [method, params] of calls) await send(method, params)
 }
 
-function summarize(ms, calls, tris, cpu = null) {
+async function readEnv() {
+	return evaluate(`(() => {
+		const renderer = window.game?.renderer
+		const gl = renderer?.getContext() ?? document.createElement('canvas').getContext('webgl2')
+		const name = gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER) ?? null
+		return {
+			renderer: name,
+			viewport: {
+				width: window.innerWidth,
+				height: window.innerHeight,
+				dpr: renderer?.getPixelRatio() ?? window.devicePixelRatio ?? 1,
+			},
+		}
+	})()`)
+}
+
+function summarize(ms, calls, tris, perfReport = null, wallMs = null) {
 	const sorted = [...ms].sort((a, b) => a - b)
-	const at = (arr, q) =>
-		arr.length ? Math.round(arr[Math.floor((arr.length - 1) * q)] * 10) / 10 : null
+	const r1 = (value) =>
+		value == null || !Number.isFinite(value) ? null : Math.round(value * 10) / 10
+	const at = (arr, q) => (arr.length ? r1(arr[Math.floor((arr.length - 1) * q)]) : null)
 	const medInt = (arr) =>
 		arr.length
 			? Math.round([...arr].sort((a, b) => a - b)[Math.floor((arr.length - 1) * 0.5)])
 			: null
+	const maxInt = (arr) => (arr.length ? Math.round(Math.max(...arr)) : null)
+	const pick = (metric) =>
+		metric ? { mean: r1(metric.mean), p95: r1(metric.p95), max: r1(metric.max) } : null
+	const frame = { p50: at(sorted, 0.5), p95: at(sorted, 0.95), max: at(sorted, 1) }
+	const cpu = pick(perfReport?.ms?.cpu)
+	const effectiveHz = wallMs > 0 && sorted.length ? r1(sorted.length / (wallMs / 1000)) : null
+	const rafCapped = Boolean(
+		frame.p50 != null &&
+		frame.p50 >= 16.0 &&
+		frame.p50 <= 17.2 &&
+		frame.p95 != null &&
+		frame.p95 >= 16.0 &&
+		frame.p95 <= 17.5 &&
+		cpu?.p95 != null &&
+		cpu.p95 < 14,
+	)
 	return {
-		count: sorted.length,
-		median: at(sorted, 0.5),
-		p95: at(sorted, 0.95),
-		max: at(sorted, 1),
-		cpu: cpu != null ? Math.round(cpu * 10) / 10 : null,
+		frames: sorted.length,
+		wallMs: wallMs != null ? Math.round(wallMs) : null,
+		effectiveHz,
+		perfSamples: perfReport?.samples ?? 0,
+		frame,
+		cpu,
+		sim: pick(perfReport?.ms?.simulation),
+		pres: pick(perfReport?.ms?.presentation),
+		render: pick(perfReport?.ms?.render),
 		calls: medInt(calls),
+		callsMax: maxInt(calls),
 		triangles: medInt(tris),
+		trianglesMax: maxInt(tris),
+		rafCapped,
 	}
 }
 
-async function sampleFrames({ seconds = 2, sweep = null } = {}) {
+async function sampleFrames({ seconds = 2, warmupFrames = 12, sweep = null } = {}) {
 	const result = await evaluate(`new Promise((resolve) => {
 		const ms = [], calls = [], tris = []
 		const sweep = ${JSON.stringify(sweep)}
 		const duration = ${seconds * 1000}
+		const warmup = ${Math.max(0, Math.round(warmupFrames))}
 		const perf = window.game?.perf
-		if (perf) { perf.enabled = true; perf.reset() }
-		const t0 = performance.now()
+		let left = warmup
+		let t0 = 0
 		let last = 0
 		const tick = (now) => {
-			if (last) {
-				ms.push(now - last)
-				const info = window.game?.renderer?.info?.render
-				if (info) {
-					calls.push(info.calls)
-					tris.push(info.triangles)
-				}
+			if (left > 0) {
+				left--
+				requestAnimationFrame(tick)
+				return
+			}
+			if (!last) {
+				t0 = now
+				last = now
+				if (perf) { perf.enabled = true; perf.reset() }
+				requestAnimationFrame(tick)
+				return
+			}
+			ms.push(now - last)
+			const info = window.game?.renderer?.info?.render
+			if (info) {
+				calls.push(info.calls)
+				tris.push(info.triangles)
 			}
 			last = now
 			const elapsed = now - t0
@@ -182,33 +235,35 @@ async function sampleFrames({ seconds = 2, sweep = null } = {}) {
 			}
 			if (elapsed < duration) requestAnimationFrame(tick)
 			else {
-				const cpu = perf ? perf.report().ms.cpu?.mean ?? null : null
+				const perfReport = perf ? perf.report() : null
 				if (perf) perf.enabled = false
-				resolve({ ms, calls, tris, cpu })
+				resolve({ ms, calls, tris, perf: perfReport, wallMs: elapsed })
 			}
 		}
 		requestAnimationFrame(tick)
 	})`)
-	return summarize(result.ms, result.calls, result.tris, result.cpu)
+	return summarize(result.ms, result.calls, result.tris, result.perf, result.wallMs)
 }
 
 async function runTour(tour) {
 	const parseAt = (link) => new URL(link, job.origin).searchParams.get('at').split(',').map(Number)
+	const warmupFrames = tour.warmupFrames ?? 12
+	const sampleSeconds = tour.sampleSeconds ?? 2
+	const challengeSeconds = tour.challengeSeconds ?? 4.5
 	const rows = []
 	report.tour = rows
 	const visit = async (suffix, extraQuery, captureBoot) => {
 		await agent(['open', `${job.origin}${tour.spots[0].link}${extraQuery}`])
 		await until('window.game?.jars?.world', 0.05)
 		if (!report.renderer) {
-			report.renderer = await evaluate(`(() => {
-				const gl = window.game?.renderer?.getContext() ?? document.createElement('canvas').getContext('webgl2')
-				return gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)
-			})()`)
+			const env = await readEnv()
+			report.renderer = env.renderer
+			report.viewport = env.viewport
 		}
 		if (captureBoot) {
 			await evaluate('window.game.jars.play()')
-			const boot = await sampleFrames({ seconds: 1.5 })
-			rows.push({ name: 'World boot (first 1.5s)', ...boot })
+			const postPlay = await sampleFrames({ seconds: 1.5, warmupFrames: 0 })
+			rows.push({ name: 'World post-play (1.5s)', ...postPlay })
 		} else {
 			await evaluate('window.game.jars.play()')
 			await sleep(0.4)
@@ -219,7 +274,11 @@ async function runTour(tour) {
 			await sleep(0.3)
 			if (tour.shots)
 				await shoot(`${spot.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${suffix}`)
-			const stats = await sampleFrames({ seconds: 2, sweep: { yaw, pitch } })
+			const stats = await sampleFrames({
+				seconds: sampleSeconds,
+				warmupFrames,
+				sweep: { yaw, pitch },
+			})
 			rows.push({ name: `${spot.name} (${suffix})`, ...stats })
 		}
 	}
@@ -231,25 +290,31 @@ async function runTour(tour) {
 	await evaluate('window.game.jars.play()')
 	await sleep(0.6)
 	await evaluate(`(() => {
-		window.__tourChallenge = { ms: [], calls: [], tris: [], cpu: null, done: false }
+		window.__tourChallenge = { ms: [], calls: [], tris: [], perf: null, done: false }
 		const c = window.__tourChallenge
 		const perf = window.game?.perf
-		if (perf) { perf.enabled = true; perf.reset() }
-		const t0 = performance.now()
+		const duration = ${challengeSeconds * 1000}
+		let t0 = 0
 		let last = 0
 		const tick = (now) => {
-			if (last) {
-				c.ms.push(now - last)
-				const info = window.game?.renderer?.info?.render
-				if (info) {
-					c.calls.push(info.calls)
-					c.tris.push(info.triangles)
-				}
+			if (!last) {
+				t0 = now
+				last = now
+				if (perf) { perf.enabled = true; perf.reset() }
+				requestAnimationFrame(tick)
+				return
+			}
+			c.ms.push(now - last)
+			const info = window.game?.renderer?.info?.render
+			if (info) {
+				c.calls.push(info.calls)
+				c.tris.push(info.triangles)
 			}
 			last = now
-			if (now - t0 < 4500) requestAnimationFrame(tick)
+			if (now - t0 < duration) requestAnimationFrame(tick)
 			else {
-				c.cpu = perf ? perf.report().ms.cpu?.mean ?? null : null
+				c.perf = perf ? perf.report() : null
+				c.wallMs = now - t0
 				if (perf) perf.enabled = false
 				c.done = true
 			}
@@ -263,13 +328,18 @@ async function runTour(tour) {
 	const level = await evaluate('window.game?.jars?.level')
 	if (level !== 2) throw new Error(`Challenge did not start (level=${level})`)
 	const ch = await evaluate('window.__tourChallenge')
-	rows.push({ name: tour.challenge.name, ...summarize(ch.ms, ch.calls, ch.tris, ch.cpu) })
+	rows.push({
+		name: tour.challenge.name,
+		...summarize(ch.ms, ch.calls, ch.tris, ch.perf, ch.wallMs),
+	})
 }
 
 let dir
 async function shoot(name) {
 	const file = join(dir, `${name}.jpg`)
-	await evaluate('window.__play && (__play.on = false)')
+	const pausedPerf = await evaluate(
+		'(() => { if (window.__play) __play.on = false; const was = Boolean(window.game?.perf?.enabled); if (was) window.game.perf.enabled = false; return was })()',
+	)
 	for (const quality of [85, 65, 40]) {
 		await agent([
 			'screenshot',
@@ -282,7 +352,9 @@ async function shoot(name) {
 		if ((await stat(file)).size < 500_000) break
 	}
 	report.shots.push({ name, data: (await readFile(file)).toString('base64') })
-	await evaluate('window.__play && (__play.on = true, __play.last = 0)')
+	await evaluate(
+		`(() => { if (window.__play) { __play.on = true; __play.last = 0 } if (${Boolean(pausedPerf)} && window.game?.perf) window.game.perf.enabled = true })()`,
+	)
 }
 
 // A real finger, sent as the browser's own touch input. It may slide to a second point, then rests.
@@ -337,15 +409,37 @@ const button = (name) => name || 'left'
 
 // A frame-time ring for the report. A reload loses it, so it goes back in afterwards.
 async function installPlay() {
-	await evaluate(`(() => {
-		window.__play = { on: true, last: 0, ms: [] }
-		const tick = (now) => {
-			if (__play.on && __play.last && __play.ms.length < 20000) __play.ms.push(now - __play.last)
-			__play.last = __play.on ? now : 0
+	const warmup = job.fps ? (job.sampling?.warmupFrames ?? 12) : 0
+	const trackPerf = Boolean(job.fps)
+	await evaluate(`new Promise((resolve) => {
+		let left = ${Math.max(0, Math.round(warmup))}
+		const start = () => {
+			window.__play = { on: true, last: 0, startAt: performance.now(), ms: [], calls: [], tris: [] }
+			const perf = ${trackPerf ? 'window.game?.perf' : 'null'}
+			if (perf) { perf.enabled = true; perf.reset() }
+			const tick = (now) => {
+				if (__play.on && __play.last && __play.ms.length < 20000) {
+					__play.ms.push(now - __play.last)
+					if (${trackPerf}) {
+						const info = window.game?.renderer?.info?.render
+						if (info) {
+							__play.calls.push(info.calls)
+							__play.tris.push(info.triangles)
+						}
+					}
+				}
+				__play.last = __play.on ? now : 0
+				requestAnimationFrame(tick)
+			}
 			requestAnimationFrame(tick)
+			resolve()
 		}
-		requestAnimationFrame(tick)
-	})()`)
+		const warm = () => {
+			if (left-- > 0) requestAnimationFrame(warm)
+			else start()
+		}
+		requestAnimationFrame(warm)
+	})`)
 }
 
 async function step(text) {
@@ -411,10 +505,9 @@ async function play() {
 			await until(`!!document.querySelector('.jars-place')`, 0.1)
 		}
 		await sleep(job.settle)
-		report.renderer = await evaluate(`(() => {
-			const gl = window.game?.renderer?.getContext() ?? document.createElement('canvas').getContext('webgl2')
-			return gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)
-		})()`)
+		const env = await readEnv()
+		report.renderer = env.renderer
+		report.viewport = env.viewport
 		await installPlay()
 		for (const text of job.steps) {
 			try {
@@ -434,12 +527,40 @@ async function finish() {
 	// Diagnostics share half a second at the limit. Leave the rest for close and the report.
 	const last = Math.min(end + 500, Date.now() + 1000)
 	try {
-		const ms = JSON.parse(
-			JSON.parse(await agent(['--json', 'eval', 'JSON.stringify(window.__play?.ms ?? [])'], last))
-				.data.result,
-		).sort((a, b) => a - b)
+		const raw = JSON.parse(
+			await agent(
+				[
+					'--json',
+					'eval',
+					`(() => {
+						const p = window.__play
+						const perf = window.game?.perf
+						const perfReport = ${Boolean(job.fps)} && perf ? perf.report() : null
+						if (${Boolean(job.fps)} && perf) perf.enabled = false
+						return {
+							ms: p?.ms ?? [],
+							calls: p?.calls ?? [],
+							tris: p?.tris ?? [],
+							wallMs: p?.startAt ? performance.now() - p.startAt : null,
+							perf: perfReport,
+						}
+					})()`,
+				],
+				last,
+			),
+		).data?.result
+		const ms = [...(raw?.ms ?? [])].sort((a, b) => a - b)
 		const at = (q) => Math.round(ms[Math.floor((ms.length - 1) * q)] * 10) / 10
 		if (ms.length) report.frames = { count: ms.length, median: at(0.5), p95: at(0.95), max: at(1) }
+		if (job.fps) {
+			report.perfPlace = summarize(
+				raw?.ms ?? [],
+				raw?.calls ?? [],
+				raw?.tris ?? [],
+				raw?.perf,
+				raw?.wallMs,
+			)
+		}
 		const errors = await agent(['errors'], last)
 		if (errors) report.errors = errors.split('\n')
 	} catch (error) {

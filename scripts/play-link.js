@@ -7,6 +7,15 @@ import { guestOptions } from '../src/modes/campaign/world-views.js'
 import { savedGames } from '../src/modes/campaign/saved-games.js'
 import { GPU_ARGS, runLocked, UNCAPPED_ARGS } from './capture.js'
 import { lanHost } from './dev-agent-lan.js'
+import {
+	buildPerfRun,
+	formatComparison,
+	formatRunTable,
+	isSoftwareRenderer,
+	loadPerfRun,
+	resolvePerfPath,
+	savePerfRun,
+} from './play-perf.js'
 
 const WORLD_SPOTS = [
 	{ name: 'Start yard', link: '/play?at=0,-3.6,110,0,0.08' },
@@ -41,8 +50,10 @@ const HELP = `bun run play [options] <link> [step…]
                    --save '{"cleared":[1,2],"at":{"x":0,"y":0.9,"z":75,"yaw":0,"pitch":0}}'
                    (numbers in cleared are island levels); /play enters through Home’s first slot
   --wsl            draw on home-wsl: 60 fps, needs no slot
-  --fps            turn off vsync to measure real frame cost, draw calls and triangles
-  --world-fps      tour fixed World spots (day, night and L2 Challenge) with vsync off and print a table
+  --fps            measure frame/CPU cost, draw calls and triangles (defaults to wait:2 if no steps)
+  --world-fps      tour fixed World spots (day, night and L2 Challenge) and print slow-frame costs and work counts
+  --record <name>  save a valid local --fps/--world-fps run as runs/perf/<name>.json (no custom steps, --save, --shots or --wsl)
+  --compare <name> compare a local --fps/--world-fps run against runs/perf/<name>.json, or <base>..<after> offline
   --shots          with --world-fps, save a still at each spot before looking around
   --cpu 4          throttle browser CPU by this factor through CDP
   --dpr 2          override devicePixelRatio through CDP (game caps at 1.5)
@@ -119,7 +130,7 @@ function warnIfPlayIsBehind() {
 				stderr: 'ignore',
 			},
 		)
-	const scripts = 'files(scripts/play-link.js | scripts/play-browser.js)'
+	const scripts = 'files(scripts/play-link.js | scripts/play-browser.js | scripts/play-perf.js)'
 	const newer = log(`latest((@..main@origin) & ${scripts})`, 'commit_id', '--ignore-working-copy')
 	if (newer.exitCode !== 0 || !newer.stdout.length) return
 
@@ -141,21 +152,95 @@ const { values, positionals } = parseArgs({
 		wsl: { type: 'boolean' },
 		fps: { type: 'boolean' },
 		'world-fps': { type: 'boolean' },
+		record: { type: 'string' },
+		compare: { type: 'string' },
 		shots: { type: 'boolean' },
 		cpu: { type: 'string' },
 		dpr: { type: 'string' },
 		time: { type: 'string' },
 		size: { type: 'string', default: '1280x720' },
-		settle: { type: 'string', default: '2' },
+		settle: { type: 'string' },
 		save: { type: 'string' },
 	},
 })
 const worldFps = Boolean(values['world-fps'])
 const uncapped = Boolean(values.fps || worldFps)
 const [link, ...steps] = positionals
+if (values.compare?.includes('..') && !link && !worldFps && !values.fps && !values.record) {
+	const [baseArg, curArg] = values.compare.split('..', 2)
+	try {
+		const base = await loadPerfRun(resolvePerfPath(root, baseArg))
+		const cur = await loadPerfRun(resolvePerfPath(root, curArg))
+		const comparison = formatComparison(base, cur, { baseLabel: baseArg, curLabel: curArg })
+		console.log(comparison.text)
+		process.exit(comparison.ok ? 0 : 1)
+	} catch (error) {
+		console.error(`play: ${error.message}`)
+		process.exit(1)
+	}
+}
 if (values.help || (!link && !worldFps)) {
 	console.log(HELP)
 	process.exit(values.help ? 0 : 1)
+}
+if ((values.record || values.compare) && !uncapped) {
+	console.error(
+		'play: --record and --compare require --fps or --world-fps (or --compare base..after offline)',
+	)
+	process.exit(1)
+}
+let recordFile = null
+if (values.record) {
+	try {
+		recordFile = resolvePerfPath(root, values.record)
+	} catch (error) {
+		console.error(`play: ${error.message}`)
+		process.exit(1)
+	}
+}
+const targetLink = link || WORLD_SPOTS[0].link
+const external = /^(?:https?:)?\/\//i.test(link || '')
+const given = /^(?:https?:)?\/\//i.test(targetLink)
+	? new URL(targetLink.startsWith('//') ? `http:${targetLink}` : targetLink)
+	: new URL(targetLink.startsWith('?') ? `/${targetLink}` : targetLink, 'http://127.0.0.1')
+const usesCheckoutServer = !external && given.origin === 'http://127.0.0.1'
+
+if (values.record || values.compare) {
+	if (steps.length) {
+		console.error('play: --record and --compare use the fixed sample window; omit custom steps')
+		process.exit(1)
+	}
+	if (values.save !== undefined) {
+		console.error('play: --record and --compare do not accept --save')
+		process.exit(1)
+	}
+	if (values.shots) {
+		console.error('play: --record and --compare do not accept --shots')
+		process.exit(1)
+	}
+	if (values.settle !== undefined) {
+		console.error('play: --record and --compare use the fixed settle delay; omit --settle')
+		process.exit(1)
+	}
+	if (values.wsl) {
+		console.error('play: --record and --compare are for local GPU runs; omit --wsl')
+		process.exit(1)
+	}
+	if (!usesCheckoutServer) {
+		console.error(
+			'play: --record and --compare require a local checkout route served by this checkout',
+		)
+		process.exit(1)
+	}
+}
+let baselineRun = null
+if (values.compare) {
+	try {
+		baselineRun = await loadPerfRun(resolvePerfPath(root, values.compare))
+	} catch (error) {
+		console.error(`play: ${error.message}`)
+		process.exit(1)
+	}
 }
 const seconds = Math.min(Number(values.time ?? (worldFps ? MAX_TIME : DEFAULT_TIME)), MAX_TIME)
 if (!(seconds > 0)) {
@@ -168,11 +253,6 @@ const playUntil = deadline - CLEANUP_MS
 const size = values.size
 	.split('x')
 	.map((n) => Math.min(Math.max(Math.round(Number(n)) || 720, 200), 1999))
-
-const targetLink = link || WORLD_SPOTS[0].link
-const given = /^https?:/.test(targetLink)
-	? new URL(targetLink)
-	: new URL(targetLink.startsWith('?') ? `/${targetLink}` : targetLink, 'http://127.0.0.1')
 
 // The game ignores a save on a preview link (archipelago-walk.js), so a run that asked for one
 // would quietly test the wrong thing.
@@ -236,7 +316,6 @@ if (values.save !== undefined) {
 let url = given.href
 let origin = given.origin
 let server
-const external = /^https?:/.test(link || '')
 const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(
 	given.hostname.toLowerCase().replace(/\.$/, ''),
 )
@@ -269,7 +348,7 @@ if (!values.wsl && process.env.DT_CAPTURE_LOCKED !== '1') {
 	process.exit(runLocked(commandLine, {}, { wait, retry: false }))
 }
 
-const settle = Number(values.settle)
+const settle = Number(values.settle ?? 2)
 function checkStart() {
 	if (playUntil - Date.now() < 1000 + (worldFps ? 0 : settle * 1000)) {
 		console.error(
@@ -287,7 +366,7 @@ if (!existsSync(join(root, 'node_modules')))
 		stdio: ['ignore', 'inherit', 'inherit'],
 	})
 
-if (!external && ['127.0.0.1', 'localhost'].includes(given.hostname)) {
+if (usesCheckoutServer) {
 	// A server of our own, inside this process: it cannot outlive the run or be anyone else's.
 	Bun.spawnSync(['bun', 'run', 'collect-mods'], {
 		cwd: root,
@@ -313,6 +392,11 @@ if (!external && ['127.0.0.1', 'localhost'].includes(given.hostname)) {
 checkStart()
 const WSL_ARGS =
 	'--enable-gpu,--use-angle=gl,--ignore-gpu-blocklist,--disable-gpu-sandbox,--disable-gpu-watchdog,--disable-gpu-compositing'
+const sampling = {
+	warmupFrames: 12,
+	sampleSeconds: 2,
+	challengeSeconds: 4.5,
+}
 const job = {
 	url,
 	origin,
@@ -323,12 +407,17 @@ const job = {
 	cpu: Number(values.cpu) || 0,
 	dpr: Number(values.dpr) || 0,
 	settle,
-	steps: steps.length ? steps : ['shot'],
+	fps: Boolean(values.fps && !worldFps),
+	sampling,
+	steps: steps.length ? steps : values.fps && !worldFps ? ['wait:2'] : ['shot'],
 	tour: worldFps
 		? {
 				spots: WORLD_SPOTS,
 				challenge: WORLD_CHALLENGE,
 				shots: Boolean(values.shots),
+				warmupFrames: sampling.warmupFrames,
+				sampleSeconds: sampling.sampleSeconds,
+				challengeSeconds: sampling.challengeSeconds,
 			}
 		: null,
 	args: values.wsl
@@ -417,44 +506,58 @@ console.log(
 	report.errors.length ? `script errors:\n${report.errors.join('\n')}` : 'no script errors',
 )
 if (report.renderer) console.log(`renderer: ${report.renderer}`)
-if (report.tour?.length) {
-	const rows = [...report.tour].sort((a, b) => (b.p95 ?? 0) - (a.p95 ?? 0))
-	const pad = (s, n, right) => (right ? String(s).padStart(n) : String(s).padEnd(n))
-	const head = [
-		pad('Place', 28),
-		pad('p50 ms', 8, true),
-		pad('p95 ms', 8, true),
-		pad('max ms', 8, true),
-		pad('cpu ms', 8, true),
-		pad('calls', 7, true),
-		pad('tris', 10, true),
-	].join('  ')
-	console.log(head)
-	console.log('-'.repeat(head.length))
-	for (const r of rows) {
+let perfFailed = false
+if (uncapped) {
+	const places = worldFps
+		? (report.tour ?? [])
+		: report.perfPlace
+			? [{ name: `${given.pathname}${given.search}`, ...report.perfPlace }]
+			: []
+	const perfRun = buildPerfRun({
+		root,
+		kind: worldFps ? 'world-fps' : 'fps',
+		report,
+		options: {
+			cpu: Number(values.cpu) || 0,
+			link: worldFps ? null : `${given.pathname}${given.search}`,
+		},
+		sampling,
+		places,
+	})
+	console.log(formatRunTable(perfRun))
+	if (recordFile) {
+		if (!perfRun.valid) {
+			console.error(
+				`play: refusing to save invalid baseline (${perfRun.invalidReasons.join('; ')})`,
+			)
+			perfFailed = true
+		} else {
+			await savePerfRun(recordFile, perfRun)
+			console.log(`saved baseline: ${recordFile}`)
+		}
+	}
+	if (baselineRun) {
+		const comparison = formatComparison(baselineRun, perfRun, {
+			baseLabel: values.compare,
+			curLabel: values.record || 'current',
+		})
+		console.log(comparison.text)
+		if (!comparison.ok) perfFailed = true
+	}
+	if (!perfRun.valid) perfFailed = true
+} else {
+	const f = report.frames
+	if (f) {
+		const extra = report.render
+			? `, calls ${report.render.calls}, tris ${report.render.triangles.toLocaleString('en-US')}`
+			: ''
 		console.log(
-			[
-				pad(r.name, 28),
-				pad(r.median?.toFixed(1) ?? '-', 8, true),
-				pad(r.p95?.toFixed(1) ?? '-', 8, true),
-				pad(r.max?.toFixed(1) ?? '-', 8, true),
-				pad(r.cpu?.toFixed(1) ?? '-', 8, true),
-				pad(r.calls ?? '-', 7, true),
-				pad(r.triangles != null ? r.triangles.toLocaleString('en-US') : '-', 10, true),
-			].join('  '),
+			`frames ${f.count}: median ${f.median} ms, p95 ${f.p95} ms, worst ${f.max} ms${extra}`,
 		)
 	}
+	if (isSoftwareRenderer(report.renderer))
+		console.log('drawn in software: frame times mean nothing')
 }
-const f = report.frames
-if (f) {
-	const extra = report.render
-		? `, calls ${report.render.calls}, tris ${report.render.triangles.toLocaleString('en-US')}`
-		: ''
-	console.log(
-		`frames ${f.count}: median ${f.median} ms, p95 ${f.p95} ms, worst ${f.max} ms${extra}`,
-	)
-}
-if (/swiftshader/i.test(report.renderer)) console.log('drawn in software: frame times mean nothing')
 if (report.failed) console.error(`play: ${report.failed}`)
 await closing
-process.exit(report.failed ? 1 : 0)
+process.exit(report.failed || perfFailed ? 1 : 0)

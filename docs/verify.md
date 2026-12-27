@@ -41,7 +41,11 @@ To try a change with real input, use `bun run play`. It starts a server of its o
 ```sh
 bun run play "/play?level=1" wait:1 key:KeyW:1 shot:walked right:640,200 shot:threw
 bun run play "/play" --wsl "until:dt.screen()==='jars'" key:KeyW:2 shot
+bun run play --world-fps --record before
+bun run play --world-fps --compare before
 ```
+
+`--world-fps` tours fixed World spots (day, night and the L2 Challenge) and `--fps` measures a single route (defaulting to `wait:2` when no steps are given). `--record <name>` saves a valid local run as `runs/perf/<name>.json` (no custom steps, `--save`, `--shots`, `--wsl` or external URLs); `--compare <name>` compares the live local run against it, or `--compare a..b` compares two saved runs offline. Both refuse invalid samples, incomplete CPU coverage, software renderers and mismatched runs (machine, renderer, rAF pacing, viewport, DPR, CPU throttle or sampling). Headless Chromium here (`--headless=new --ozone-platform=headless`) still paces rAF at 60 Hz (~16.7 ms) even when `--disable-gpu-vsync` and `--disable-frame-rate-limit` reach Chrome: this is a 60 Hz regression check (`cpu p95`, `ren p95`, `frm max`, `calls`, `tris`), not a 144 Hz rendering proof, and CPU time must not be extrapolated into FPS.
 
 With `&debug` on the link, `eval:dt.game.jars.win()` ends the fight you are in as won: everybody standing or still to arrive is beaten and the game's own win path runs (tally, save, replay, return). It proves what follows a win, not that the fight can be won, so say "forced" when you report it. `bun run play --help` lists the steps. Browsers opened from the checkout close after ten idle minutes. `shot`, `cast` and a local `play` share three browser slots. `shot` and `cast` wait up to a minute. `play` waits at most ten seconds for a slot, then exits 200 and names the holders. Nothing ran. `--wsl` draws on the `home-wsl` machine, which needs no slot. Wrap other browser work in `bun run capture -- <command>`, which draws on the GPU, waits a minute at most for a slot and stops the command after three; `bun run capture --status` shows the owners.
 
@@ -68,7 +72,7 @@ The [browser smoke](../scripts/verify-moba-playability.mjs) (`bun run verify:bro
 - `bun run play:headless --help` drives one match ([protocol](../src/modes/moba/agents.js)). Use a fresh session name. Detached sessions freeze between calls; reply to every `act <seat>` before time advances. For a one-off, use `bootMoba()` from [the harness](../tests/moba-harness.js), step with `h.step(60)` and call `h.dispose()` in `finally`.
 - `bun run refs [--new N]` prints contact sheets of Oskar’s private references. Read the sheets, not the originals.
 - `bun run sound:check [words]` prints numbers and [rule flags](sound.md#tooling), not an opinion by ear.
-- `bun run profile:dodgeball [preset] [seed]` measures physics and AI tick time. Alternate revisions on the same seeds and check outcomes. Collect work counts separately. `bun run shot <map> --fps` measures this GPU with vsync off. Plain agent-browser renders in software. See [performance](../debugging.md#measure-a-regression).
+- `bun run profile:dodgeball [preset] [seed]` measures physics and AI tick time. Alternate revisions on the same seeds and check outcomes. Collect work counts separately. `bun run play --world-fps` and `bun run shot <map> --fps` measure on this GPU; plain agent-browser renders in software. See [performance](../debugging.md#measure-a-regression).
 
 ### Bot matches
 

@@ -5,14 +5,14 @@ diagnostics, and browser-console API. Its **shortcuts** folder lists the live
 controls. A bare `?debug` opens
 diagnostics without starting a match.
 
-To launch a fixture directly, open the URL Vite prints with
-`?debug=20v20&seed=42&godmode=1`. This creates one human plus 19 allies against
+To launch a Dodgeball fixture directly, open the URL Vite prints with
+`?mode=dodgeball&debug=20v20&seed=42&godmode=1`. This creates one human plus 19 allies against
 20 enemies. Godmode protects only the human; bots still fight and die.
 The Tuner also has a “Start 20v20” button under cheats.
 
-For a busy ammo fixture, use `?debug=crowd`. For an exact starting frame, append
+For a busy ammo fixture, use `?mode=dodgeball&debug=crowd`. For an exact starting frame, append
 `&paused=1`. Custom sizes work with, for example,
-`?debug=1&teamA=5&teamB=12&arrows=20&seed=17&ai=0&paused=1`.
+`?mode=dodgeball&debug=1&teamA=5&teamB=12&arrows=20&seed=17&ai=0&paused=1`.
 Validation and the available presets live in [scenario.js](src/modes/dodgeball/scenario.js).
 Invalid setup parameters are logged and leave the hub available. The URL only sets up the
 first run; returning from an online match lands in the hub.
@@ -74,7 +74,17 @@ checks are in [docs/verify.md](docs/verify.md).
 
 ## Measure a regression
 
-On a visible tab on a 144 Hz display, at the same viewport and device pixel ratio:
+For the World or a single campaign route, save a baseline before editing and compare after on the same machine, viewport and DPR:
+
+```sh
+bun run play --world-fps --record before
+# make your change
+bun run play --world-fps --compare before
+```
+
+For one spot, use `bun run play "/play?at=baths" --fps --record before` and `--compare before`. To re-check two saved runs without opening a browser, run `bun run play --compare before..after`. `--record` and `--compare` only accept plain baseline names under `runs/perf/<name>.json` and fixed local runs (no custom steps, `--save`, `--shots`, `--wsl` or external URLs). Comparisons refuse software renderers, script errors, low/empty samples, incomplete CPU coverage and mismatched machine, renderer, rAF pacing or viewport settings. Headless Chromium here (`--headless=new --ozone-platform=headless`) still paces rAF at 60 Hz (~16.7 ms) even though `--disable-gpu-vsync` and `--disable-frame-rate-limit` reach Chrome: treat headless runs as a 60 Hz regression check (`cpu p95`, `ren p95`, `frm max`, `calls`, `tris`), never as a 144 Hz proof, and do not extrapolate FPS from CPU time. For true 144 Hz rendering, measure on a visible 144 Hz tab (`game.benchmark()` records rAF intervals, not guaranteed presented frames) or a headed 144 Hz display. Do not run GPU captures concurrently with another GPU benchmark.
+
+For a visible tab on a 144 Hz display, at the same viewport and device pixel ratio:
 
 ```js
 game.preset('20v20', { seed: 42, godmode: true })

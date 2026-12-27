@@ -117,7 +117,8 @@ export function run(cmd, args, { quiet = false } = {}) {
 }
 
 // Launch flags that put headless Chrome on this box's GPU (a Radeon 780M through Vulkan) instead of
-// SwiftShader: real frame times, about 60 fps capped, and `uncapped` lifts vsync to show the headroom.
+// SwiftShader. Headless Chrome here still clamps rAF to 60 Hz (~16.7 ms) even with UNCAPPED_ARGS,
+// so judge sub-frame cost by game.perf CPU/render timings and renderer work counts (calls, tris).
 export const GPU_ARGS = '--enable-gpu,--use-angle=vulkan,--ignore-gpu-blocklist'
 export const UNCAPPED_ARGS = `${GPU_ARGS},--disable-gpu-vsync,--disable-frame-rate-limit`
 
