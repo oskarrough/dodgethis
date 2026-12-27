@@ -320,8 +320,9 @@ article a h3::after,
 	scroll-margin-top: 0;
 	padding: var(--gap) 0 2em;
 }
-.kicker {
-	font-style: italic;
+.theatre p a,
+.theatre h3 a::after,
+.theatre h3 a:hover {
 	color: #ffb493;
 }
 .theatre h2 {
@@ -341,12 +342,9 @@ figcaption {
 	border-top: 1px solid #676277;
 	padding-block: calc(var(--gap) * 0.66);
 }
-.theatre article :is(img, video) {
+.theatre article video {
 	margin: 1.3em auto 0;
 	max-width: 760px;
-}
-.theatre article img {
-	max-width: 660px;
 }
 footer a {
 	color: inherit;
