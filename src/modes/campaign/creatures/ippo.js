@@ -544,6 +544,7 @@ export function ippoStroll(scene, signal) {
 	let next // which print he lays next
 	let heard // the last knock: when, and on which side of him
 	let rung = -10 // when the bell last rang
+	let beside = false // you, by the bell, and not yet stepped away
 	let who = null // whoever hit him, to look round at
 	let fell = 0
 	let placed = false
@@ -900,14 +901,16 @@ export function ippoStroll(scene, signal) {
 			if (!dt) return
 			ears = player
 			t += dt
-			// The bell answers a hand as well as a ball.
-			if (
-				player.grounded &&
-				t - rung > B.rest &&
-				hypot(player.x - (perch.x + B.x), player.z - (perch.z + B.z)) < B.reach &&
-				abs(player.y - perch.y) < 0.3
-			)
+			// The bell answers a hand as well as a ball, once each time you step up to it.
+			const bx = perch.x + B.x
+			const bz = perch.z + B.z
+			const off = hypot(player.x - bx, player.z - bz)
+			if (off > B.reach + 0.2) beside = false
+			else if (!beside && off < B.reach && player.grounded && abs(player.y - perch.y) < 0.3) {
+				beside = true
 				ring()
+				knock(bx, bz)
+			}
 			advance(dt, player)
 			draw(dt, who && mode === 'woken' ? who : player)
 		},
