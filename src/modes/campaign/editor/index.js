@@ -103,7 +103,8 @@ const enemies = (d) => enemyLists.flatMap((key) => d[key] ?? [])
 // A Gabán who bides counts his first shot from his turn, not from the start.
 const waitsTurn = (p, d) => p.bides && d.jars.some((o) => !o.bides)
 const firstPiece = (d) => enemies(d)[0]
-const kindOf = (p) => p.device ?? p.piece ?? (p.r ? 'zone' : (p.preset ?? 'wall'))
+const isSpawnZone = (p) => p?.firstAt !== undefined
+const kindOf = (p) => (isSpawnZone(p) ? 'zone' : (p.device ?? p.piece ?? p.preset ?? 'wall'))
 const outlet = (p) => p?.device === 'door' || p?.device === 'portal'
 const outlets = (d) => (d.devices ?? []).filter(outlet)
 function freshId(d, kind) {
@@ -344,7 +345,7 @@ function footprint(p) {
 	}
 	if (p.device === 'plate') return { ...p, halfX: plateHalf, halfZ: plateHalf }
 	if (p.device === 'chair') return { ...p, r: chairRoom }
-	if (triggers.includes(p.device)) return { ...p, r: 0.4 }
+	if (triggers.includes(p.device)) return { ...p, r: Math.max(0.4, p.r ?? 0) }
 	if (p.halfX || p.r) return p
 	if (walkers[p.preset]) return { ...p, r: walkers[p.preset].r }
 	return { ...p, r: p.preset ? presetRadius(T.shooters[presets.indexOf(p.preset)]) : T.radius }
@@ -428,6 +429,24 @@ function positive(of, ...keys) {
 	if (!keys.every((key) => Number.isFinite(of?.[key]) && of[key] > 0))
 		throw Error(`Give ${keys.join(', ')} as numbers above zero.`)
 	return Object.fromEntries(keys.map((key) => [key, of[key]]))
+}
+function readFooting(list, bounds) {
+	if (!Array.isArray(list)) throw Error('Give the footing as a list of patches of sand or glaze.')
+	return list.map((patch) => {
+		if (!['sand', 'glaze'].includes(patch?.kind)) throw Error('Each patch must be sand or glaze.')
+		const { kind, x, y, z, round } = patch
+		if (![x, z].every(Number.isFinite) || (y !== undefined && !Number.isFinite(y)))
+			throw Error('Give each patch of sand or glaze a position.')
+		const { halfX, halfZ } = positive(patch, 'halfX', 'halfZ')
+		if (halfX > bounds.halfX || halfZ > bounds.halfZ)
+			throw Error('Keep each patch smaller than the mesa.')
+		if (
+			round !== undefined &&
+			(!Number.isFinite(round) || round < 0 || round > Math.min(halfX, halfZ))
+		)
+			throw Error('Keep rounded corners within the patch.')
+		return { kind, x, y, z, halfX, halfZ, round }
+	})
 }
 function readWheel({ x, z, rate, windows, ...size }) {
 	if (![x, z, rate].every(Number.isFinite) || !Array.isArray(windows))
@@ -548,7 +567,7 @@ export function readDraft(
 		...(oneBall === true && { oneBall }),
 		...(nido === true && { nido }),
 		...(king && { king: point(king) }),
-		...(footing && { footing: structuredClone(footing) }),
+		...(footing !== undefined && { footing: readFooting(footing, bounds) }),
 		...(Number.isFinite(borrowed?.z) && { borrowed: { z: borrowed.z } }),
 		spawn: point(spawn),
 		jars: jars.map(({ preset, fireAt, every, loft, put, bides, ...p }) => {
@@ -643,7 +662,8 @@ export function readDraft(
 				throw Error('Wire each switch to a device id.')
 			const bell = {}
 			if (device === 'target') {
-				for (const key of ['r', 'centre']) if (p[key] > 0) bell[key] = p[key]
+				for (const key of ['r', 'centre'])
+					if (p[key] !== undefined) Object.assign(bell, positive(p, key))
 				if (p.stays === true) bell.stays = true
 			}
 			return { device, ...point(p), ...bell, to }
@@ -732,7 +752,7 @@ export function readDraft(
 	if (total(pieces(draft)) > 40) throw Error(limit)
 	if (castError(draft)) throw Error(castError(draft))
 	// On open ground, what still stands where it was written is taken as it is.
-	const parts = pieces(draft).filter((part) => !part.r)
+	const parts = pieces(draft).filter((part) => !isSpawnZone(part))
 	// Each written piece vouches for one only, so a second on the same spot must find room.
 	const unclaimed = [...home]
 	const asWritten = new Set(
@@ -1112,7 +1132,7 @@ export function openEditor({
 	}
 	function updateSchedule(t) {
 		const zones = draft.zones?.filter(visible)
-		const zone = selected?.r ? selected : zones?.length === 1 ? zones[0] : undefined
+		const zone = isSpawnZone(selected) ? selected : zones?.length === 1 ? zones[0] : undefined
 		if (zone !== markedZone) markZone(zone)
 		if (!zone) return
 		const active = marks.findLast((m) => m.due <= t + 1e-8)
@@ -1126,9 +1146,9 @@ export function openEditor({
 					: ''
 		schedule.lastChild.textContent = status + note
 	}
-	function rehearse() {
+	function rehearse(next) {
+		frames = preview(next)
 		const t = clock.valueAsNumber
-		frames = preview(draft)
 		const last = frames.at(-1)
 		clock.max = last.t
 		clock.value = Math.min(t, last.t)
@@ -1210,7 +1230,7 @@ export function openEditor({
 			return `<g data-piece="${index}" transform="translate(${p.x} ${p.z})" opacity="${focus ? 1 : 0.78}">${block(outline, false, '#e8c3a3')}
 			<g transform="scale(${size})" stroke="currentColor" stroke-width=".095">${stamp(p.piece)}</g></g>`
 		}
-		if (p.r)
+		if (isSpawnZone(p))
 			return `<g data-piece="${index}" transform="translate(${p.x} ${p.z})">
 			<circle r="${p.r}" fill="#67b6a4" fill-opacity="${focus ? 0.4 : 0.22}" stroke="currentColor" stroke-width="${(focus ? 3 : 2) / unit}" stroke-dasharray=".35 .18"/>
 			<text text-anchor="middle" y="${-p.r - 7 / unit}" font-size="${clamp(unit * 0.6, 14, 20) / unit}">${kinds[p.preset].name} × ${p.count} · ${seconds(p.firstAt)}</text></g>`
@@ -1258,7 +1278,7 @@ export function openEditor({
 			if (!visible(p) || (ghost && !tool && p === selected)) return ''
 			let at = p
 			if (!moving && p.fireAt !== undefined) at = frame.jars[i - 1]
-			if (!moving && !p.r && walkers[p.preset]) {
+			if (!moving && !isSpawnZone(p) && walkers[p.preset]) {
 				const { list } = walkers[p.preset]
 				at = frame[list][draft[list].indexOf(p)]
 			}
@@ -1287,8 +1307,9 @@ export function openEditor({
 				: ''
 		// Paint rings underneath the pieces they surround, widest first. Keep
 		// the draft indices for picking and for the preview's moving jars.
-		const order = [...list.keys()].sort((a, b) => (list[b].r ?? 0) - (list[a].r ?? 0))
-		const ring = !tool && selected?.r && visible(selected) && (ghost || selected)
+		const radius = (i) => (isSpawnZone(list[i]) ? list[i].r : 0)
+		const order = [...list.keys()].sort((a, b) => radius(b) - radius(a))
+		const ring = !tool && isSpawnZone(selected) && visible(selected) && (ghost || selected)
 		// The hiding ring's handle sits above every piece, so a plate on the spot can't bury it.
 		const lair = !tool && selected?.hide && visible(selected) && (ghost ?? selected).hide
 		// The switch drives both mouths, whichever one caught the wire.
@@ -1365,6 +1386,7 @@ export function openEditor({
 			panel.innerHTML = `<h2>${kinds.spawn.name}</h2>`
 			return
 		}
+		const zone = isSpawnZone(p)
 		const building = !!p.piece
 		const portal = p.device === 'portal'
 		const devices = draft.devices?.length ?? 0
@@ -1399,7 +1421,7 @@ export function openEditor({
 				? wires
 				: p.device === 'chair'
 					? ''
-					: p.r
+					: zone
 						? `
 			<label>Enemy<select data-field="preset">${zonePresets.map((k) => `<option value="${k}" ${p.preset === k ? 'selected' : ''}>${kinds[k].name}</option>`).join('')}</select></label>
 			${field('Radius', 'r', zoneMin.r, 0.25, 'm')}
@@ -1430,7 +1452,7 @@ export function openEditor({
 				: p.device === 'chair'
 					? '<p class="je-wires">Throw a ball past it and it bolts to the ring. Drag the ring to choose where it hides; put a plate there and it presses it.</p>'
 					: ''
-		panel.innerHTML = `<h2>${p.r ? 'Spawn zone' : kinds[kindOf(p)].name}</h2>${settings}${doorNote}
+		panel.innerHTML = `<h2>${zone ? 'Spawn zone' : kinds[kindOf(p)].name}</h2>${settings}${doorNote}
 			<div class="je-actions">${wall || building || portal ? '<button data-act="turn">Rotate</button>' : ''}
 				${
 					portal
@@ -1443,7 +1465,7 @@ export function openEditor({
 					<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6.4 21 6M9 6V3h6v3M5.5 6.4 7 21l10-.2 1.5-14.7M10 10l.4 7M14 10l-.4 7"/></svg>
 				</button>
 			</div>`
-		if (p.r) {
+		if (zone) {
 			panel.querySelector('[data-field=count]').max = zoneMaxCount
 			panel.querySelector('[data-field=shotDelay]').title = walkers[p.preset]
 				? 'Seconds before the first attack. The chase begins at once.'
@@ -1472,27 +1494,28 @@ export function openEditor({
 		find('[data-act=undo]').disabled = !history.length
 		find('[data-act=redo]').disabled = !future.length
 		if (!keepFields) renderInspector()
-		rehearse()
 		draw()
 	}
 	function commit(next, focus, keepFields) {
+		rehearse(next)
 		future.length = 0
 		history.push({ draft, floor, selected })
 		draft = next
 		selected = focus
-		saveDraft()
 		refresh(keepFields)
+		saveDraft()
 	}
 	function stepHistory(from, to) {
 		if (!from.length) return
+		rehearse(from.at(-1).draft)
 		to.push({ draft, floor, selected })
 		const previous = from.pop()
 		const changed = previous.floor !== floor
 		draft = previous.draft
 		floor = previous.floor
 		selected = previous.selected
-		saveDraft()
 		refresh()
+		saveDraft()
 		if (changed) fit()
 		board.focus()
 	}
@@ -1545,10 +1568,10 @@ export function openEditor({
 		if (replaced?.piece && bears(replaced)) return carrying
 		if (total(pieces(next)) > 40) return limit
 		const others = pieces(draft).filter(
-			(other) => other !== replaced && !other.r && !(island && other === draft.spawn),
+			(other) => other !== replaced && !isSpawnZone(other) && !(island && other === draft.spawn),
 		)
 		if (tool?.first && tool.kind === 'portal') others.push(tool.first)
-		if (p && !p.r) {
+		if (p && !isSpawnZone(p)) {
 			const error = placement(
 				p,
 				architecture ? others : [...obstacles, ...others],
@@ -1925,6 +1948,7 @@ export function openEditor({
 	root.showModal()
 	board.focus()
 	window.addEventListener('keydown', onKey, true)
+	rehearse(draft)
 	refresh()
 	fit()
 	const observer = new ResizeObserver(viewport)
