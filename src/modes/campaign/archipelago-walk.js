@@ -28,7 +28,6 @@ import { levelEncounter } from './level.js'
 import { guestOptions, worldOptions, worldViews } from './world-views.js'
 import { discoveries, worldJourney, worldMemory } from './progress.js'
 import { lasagnaAsleep } from './creatures/lasagna.js'
-import { scarfSnake } from './creatures/scarf-snake.js'
 import { littleBell } from './creatures/little-bell.js'
 import { stoneFollower } from './creatures/stone-follower.js'
 import { roscaFigure } from './creatures/rosca.js'
@@ -777,29 +776,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const lodgeDoor = authored.doors.findIndex((d) => d.id === LODGE_GATE)
 	const lodgePlate = authored.plates.findIndex((d) => d.to?.includes(LODGE_GATE))
 	const cagePlate = authored.plates.findIndex((d) => d.to?.includes(sluiceCage.id))
-	// The secrets a save remembers, for the scarf to scent. The porch lies behind the bell's door.
-	const cage = authored.doors.find((d) => d.id === sluiceCage.id)
-	const raised = ({ x, y = 0, z }, up) => ({ x, y: y + up, z })
-	const scarf = scarfSnake(
-		play.hand,
-		run.signal,
-		[
-			bellTarget >= 0 && {
-				at: raised(authored.targets[bellTarget], 1),
-				found: () => bellOpened,
-			},
-			crackedKiln && {
-				at: raised(crackedKiln.door, 1.2),
-				found: () => kilnOpen,
-			},
-			cage && { at: raised(cage, 0.6), found: () => reunited },
-			...portalSpots.map((spot) => ({
-				at: raised(spot, 1),
-				found: () => earned[spot.flag],
-				after: spot.flag === 'porchPortal' ? () => bellOpened : null,
-			})),
-		].filter(Boolean),
-	)
 	// The walk forgets its facts every frame. Keep the last few knocks on stone and catches, long enough
 	// to draw them fading. The creatures' own solids are left out: a chalk ring there would read as a hit.
 	const struck = []
@@ -964,8 +940,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const BECKON_HOLD = 24
 	const BECKON_MET = 11 // metres: any nearer and a Puffer is about to hold his breath at you instead
 	const BECKON_SIGHT = Math.cos((32 * Math.PI) / 180)
-	// While a beaten jar points out the next one, nothing else may come up in front of you.
-	const showingTheWay = () => !!beckon && beckon.age < BECKON_HOLD
 	let yaw = spawn.yaw
 	let pitch = spawn.pitch
 	let walked = 0
@@ -2723,13 +2697,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			play.stepLiveHand(slice, camera, dt, rightHeld)
 			graffiti.dress(play.hand)
 			play.hand.rig.translateY(-keeper.tug.lowers(dt))
-			scarf(
-				walking ? dt : 0,
-				sim,
-				camera,
-				app.camera.view.aspect,
-				!!challenging || rightHeld || ferry.sailing || swoop.active || showingTheWay(),
-			)
 		}
 		if (active) water(camera)
 		if (active && !flying && !closeEditor) toll(camera, dt, !!sim.deviceState().targets[bellTarget])
