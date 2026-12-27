@@ -27,7 +27,7 @@ export const places = {
 	// Two stones off West Glass's north edge, the bold way straight to the forecourt.
 	glassSteps: [
 		{ x: -6.7, z: 49, top: 0.55 },
-		{ x: -4.3, z: 46.8, top: 1.1 },
+		{ x: -3.9, z: 46.4, top: 1.1 },
 	],
 	// From the Aqueduct's tower stair the Heron stands straight ahead over the gap, and the west arch
 	// hides these stones. Leap at him from the stair (y above `high`) and the wind sets you down before
@@ -41,7 +41,7 @@ export const places = {
 	// Level 6 is the stair behind you, back to the Aqueduct. Fall from West Glass and you stand before it.
 	westGlassFall: {
 		// Out as far as the second of the Glass Steps.
-		from: { x0: -9.2, x1: -2.2, z0: 46, z1: 59.2, low: -0.4, high: 1.3 },
+		from: { x0: -9.2, x1: -2.2, z0: 45.4, z1: 59.2, low: -0.4, high: 1.3 },
 		to: { x: -4.75, y: 0, z: 55.6, yaw: -2.85, pitch: 0 },
 	},
 	// Any other fall from that stair ends on it again, on the landing below, facing the way up.
@@ -241,9 +241,9 @@ function buildMirrors(collision, glassSteps) {
 		const w = solid(local, glassSteps)
 		for (const { x, z, top } of places.glassSteps) {
 			// Only the glaze reaches the tread. Keep the whole post solid beneath it.
-			const post = w.block('slate', x, z, 0.9, 0.9, top - 9, top, 0.06)
+			const post = w.block('slate', x, z, 1.78, 1.78, top - 9, top, 0.06)
 			post.top = top - 0.12
-			w.block('celadon', x, z, 1.02, 1.02, post.top, top, 0.04)
+			w.block('celadon', x, z, 1.9, 1.9, post.top, top, 0.04)
 		}
 	})
 }
