@@ -27,16 +27,18 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // three houses you are near, and only while you can't see it. Leave him and he is gone once you
 // are out of sight. He has no collider, waits if you stand in his way, and never holds your ball.
 //
-// When he isn't about, all three doors are shut, and he is behind whichever you walk up to. He lifts the
-// flap, half asleep, looks at you and at your ball, and lets it drop; from the side he looks out of the
-// chimney. Come back and he is crosser, and after that he lets you be for a while. While he is out with his
+// When he isn't about, all three doors are shut, and he is behind whichever you walk up to, with a stick as
+// much too long for the house as it is for the door. He lifts the flap and looks up, and the end of it
+// lurches out of the chimney; then he looks at your ball, at you, and lets the flap drop. From the side he
+// looks out of the chimney beside it. The stick stays up and stirs while you are near. Come back and he is
+// crosser, and after that he lets you be for a while. While he is out with his
 // stick the flap only swings on the dark. Walk into a door and it rattles, and at the house where you last
 // helped him to bed two cross eyes glare out.
 //
-// Hit his house with the ball and he looks out crossly, whichever it is. A second hit shakes the door
-// harder, and the end of his stick shows at the chimney. At the third the stick flies out of the chimney and
-// he comes out at the door after it, and carries on as on any other visit. If you are standing on his
-// doorstep he stops in the doorway and looks up at you until you make room. After that he is too sleepy to be called for a while.
+// Throw the ball at his house, whichever it is, and the stick flies out of the chimney and he comes out at
+// the door after it, and carries on as on any other visit. If you are standing on his doorstep he stops in
+// the doorway and looks up at you until you make room. A ball that only trickles against the wall gets a
+// cross look. Once you have helped him he is asleep, with no stick, and can't be called for a while.
 //
 // Hook: `const owl = stickOwl(scene, signal, saved, { now, clear, keep })`; `owl.ball(sim, dt)` after each step
 // of the sim; `owl(dt, sim, taken)` each frame, `dt` 0 while paused; `owl.wait(dt)` during a Challenge; `owl.tell(fact)` for what your ball strikes; `owl.memory()` for the save;
@@ -52,6 +54,8 @@ const PATIENCE = 15 // for this many seconds, he tries whichever house is nearer
 const KEEP = 20 // seconds of play between notes of his wait in the save, in case the tab is killed
 const MET = 14 // metres within which seeing him counts
 const LANE = 2.75 // from the threshold to where he starts his run
+const SHORT = 1.65 // or from here, if you stand in the way
+const ROOM = 1.5 // metres he leaves between you and his run
 const POSTS = 0.36 // from the threshold to his middle when the stick strikes
 const SAT = 1.35 // where he comes to rest
 const INSIDE = -0.55
@@ -60,14 +64,16 @@ const GROWS = 4.5
 const PEEP = [0.45, 2.3] // seconds after a knock that the eyes come to the flap, and go
 const CALL = 6 // metres from a house within which he looks out at you
 const REST = 40 // seconds he lets you be after the second look, or takes to forget the first
-// When the eyes come, look at your ball, look back at you, and go.
+// When the eyes come, look up at the stick, look at your ball, look back at you, and go.
+const BUSY = { come: 0.05, up: 0.55, ball: 1.6, back: 2.3, go: 3.1 }
 const SLEEPY = { come: 0.15, ball: 1.35, back: 2.25, go: 2.9 }
-const CROSS = { come: 0.05, ball: 0.65, back: 1.25, go: 1.8 }
-const HITS = 3 // from your ball bring him out,
-const PERSIST = 25 // with no more than this many seconds between them
-const FUMES = 0.95 // seconds from the last of them until the stick flies
+const CROSS = { come: 0.05, up: 0.4, ball: 1.05, back: 1.65, go: 2.2 }
+const THROWN = 6 // m/s into the wall, from which your ball is a knock and brings him out
+const FUMES = 0.75 // seconds from then until the stick flies
+const POKES = 1.24 // how high the middle of the stick stands with its end out of the chimney
+const SHOWS = 12 // metres from the house within which it does
 const STEP = 0.12 // from the threshold to where he stops if you are on his doorstep
-const SLEEPS = 300 // seconds after such a visit, or after you helped him, that he won't be called
+const SLEEPS = 300 // seconds after you helped him that he won't be called
 const ANSWER = 2.8 // and until the door is still again
 
 // What he does, in order, and for how long. Everything he does at a moment follows from the act and `u`.
@@ -88,8 +94,10 @@ const round = [
 const coming = [
 	['toss', 1.15],
 	['peer', 0.7],
-] // then `round`, from where he comes out at the door
-const COMES = round.findIndex(([what]) => what === 'exit')
+	['exit', 0.65],
+] // then `round`, from where he picks up his stick
+const PICKS = round.findIndex(([what]) => what === 'pick')
+const SHOW = round.findIndex(([what]) => what === 'show')
 const ending = [
 	['gasp', 1.25],
 	['regard', 1.2],
@@ -132,12 +140,11 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 			leant: false,
 			jolt: Infinity, // since you walked into it while he was looking out
 			peek: Infinity, // since he began to look out
-			how: null, // SLEEPY, CROSS, or null for nobody in
+			how: null, // BUSY, SLEEPY, CROSS, or null for nobody in
 			top: false, // out of the chimney
-			hits: 0, // from your ball, of late
-			since: Infinity, // the last of them
-			thrown: null, // the throw that made it
-			mood: null, // how he looks out after a knock: the number of hits, 'glare', 'sleepy', or null for not at all
+			since: Infinity, // since your ball called him out
+			thrown: null, // the last throw that struck it
+			mood: null, // how he looks out after a knock: 'cross', 'glare', 'sleepy', or null for not at all
 			calls: 0,
 			rest: 0,
 			called: false,
@@ -199,6 +206,11 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 	let called = false // out because you knocked
 	let sleeps = 0
 	let nag = 0
+	let poking = null // the house whose chimney the stick stands in
+	let raised = 0
+	let aside = 0
+	let lane = LANE
+	let stirring = 0
 
 	const eye = new THREE.Vector3()
 	const probe = new THREE.Vector3()
@@ -258,7 +270,9 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 	function arrive(h, knocked = false) {
 		house = h
 		called = knocked
-		for (const each of houses) each.hits = 0
+		for (const each of houses) each.since = Infinity
+		poking = h
+		raised = 0
 		duck(h)
 		h.shut = knocked ? 1 : 0
 		h.knock = Infinity
@@ -271,6 +285,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		// The ball that fetched him doesn't break it too.
 		const b = knocked && yourBall(balls)
 		touched = b ? throwOf(b) : null
+		lane = LANE
 		along = knocked ? INSIDE : LANE
 		yaw = knocked ? 0 : PI
 		wholeStick(h)
@@ -292,7 +307,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 	function leave() {
 		if (!house) return
 		if (met && !helped) due = between(SOON)
-		if (helped || called) sleeps = SLEEPS
+		if (helped) sleeps = SLEEPS
 		if (acts === ending) say('shut')
 		else house.shut = 1
 		figure.root.removeFromParent()
@@ -362,7 +377,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 				touched = throwOf(b)
 				soften(b, sim)
 				say('ask', { rate: 1.6 })
-				if (acts === round) start(round, 9)
+				if (acts === round) start(round, SHOW)
 				return
 			}
 		}
@@ -392,8 +407,8 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		sayAt(h, 'knock', { rate: 0.85 })
 	}
 	// Your ball, anywhere on a house. A throw counts once, however often it bounces there.
-	function hit(h) {
-		if (h === house || h.hits >= HITS) return
+	function hit(h, speed) {
+		if (h === house || h.since < Infinity) return
 		const b = yourBall(balls)
 		if (still(h.thrown, b)) return
 		h.thrown = b ? throwOf(b) : null
@@ -404,38 +419,39 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		}
 		const { out, off } = before(h, player)
 		h.top = abs(off) > 1.6 * (out - DOOR)
-		if (house) h.mood = null
-		else if (sleeps > 0) h.mood = 'sleepy'
-		else {
-			h.mood = ++h.hits
+		h.mood = house ? null : sleeps > 0 ? 'sleepy' : 'cross'
+		const comes = h.mood === 'cross' && speed > THROWN
+		if (comes) {
 			h.since = 0
+			pokeAt(h)
 		}
 		const looking = h.peek < Infinity || (h.knock > PEEP[0] && h.knock < PEEP[1])
 		if (h.peek < Infinity) duck(h)
 		h.knock = looking && h.mood ? PEEP[0] : 0
 		if (h.knock) lookOut(h)
 		h.jolt = 0
-		sayAt(h, 'knock', { rate: 1 - 0.12 * max(0, h.hits - 1), carry: 6 + 3 * h.hits })
+		sayAt(h, 'knock', comes ? { rate: 0.8, carry: 14 } : {})
 	}
 	function lookOut(h) {
 		crown.draw(0, 0)
 		if (h.top) h.root.add(crown.root)
 		;(h.top ? crown : h.door).seat(eyes.root)
 		eyes.root.scale.y = 1
-		sayAt(h, 'peep', h.mood === 'sleepy' ? { carry: 4 } : { carry: 6 + 2 * h.hits })
+		sayAt(h, 'peep', h.mood === 'sleepy' ? { carry: 4 } : { carry: h.since < Infinity ? 12 : 6 })
 	}
 	// After a knock: how far the flap is up, with him behind it or up the chimney.
 	function answer(h, was, k, p) {
 		const [from] = PEEP
-		const to = h.hits >= HITS ? Infinity : PEEP[1] + (h.mood === 2 ? 1 : 0)
+		const comes = h.since < Infinity
+		const to = comes ? Infinity : PEEP[1]
 		if (was < from && k >= from) lookOut(h)
 		const up = easeOver(k, from - 0.01, 0.16) * (1 - easeOver(k, to, 0.12))
 		const { out, off } = before(h, p)
 		if (h.mood === 'glare') eyes.glare()
 		else {
 			const x = h.top ? 0 : clamp(off / max(out - DOOR, 0.4), -1, 1)
-			const lid = h.mood === 'sleepy' ? 0.55 + 0.4 * easeOver(k, 1.1, 0.9) : h.mood === 1 ? 0.35 : 0
-			const shake = h.mood >= 2 ? 0.25 * sin(k * 45) : 0
+			const lid = h.mood === 'sleepy' ? 0.55 + 0.4 * easeOver(k, 1.1, 0.9) : comes ? 0 : 0.35
+			const shake = comes ? 0.25 * sin(k * 45) : 0
 			eyes.look(x + shake, h.top ? -0.3 : 0.35, { cross: h.mood !== 'sleepy', lid })
 		}
 		eyes.root.visible = up > 0
@@ -445,30 +461,55 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		crown.draw(up, atan2(off - chimney.x, out - chimney.z))
 		return 0
 	}
-	// The end of his stick at the chimney, from the second hit until you give up or he comes.
-	function poke(h) {
-		const up = easeOver(h.since, 0.3, 0.25) * (1 - easeOver(h.since, PERSIST - 1, 0.8))
-		if (h.hits < 2 || h.top) return
-		if (stick.root.parent !== h.root) wholeStick(h)
-		const stir = exp(-h.since * 1.2) + (h.hits >= HITS ? 0.6 : 0.12)
-		stick.root.position.set(chimney.x, 0.3 + (h.hits >= HITS ? 0.62 : 0.45 * up), chimney.z)
-		stick.root.rotation.set(0, 0, PI / 2 + 0.07 * stir * sin(h.since * 31))
+	function pokeAt(h) {
+		if (poking !== h) raised = 0
+		poking = h
 	}
-	// Whether his patience is at an end.
-	function persist(h, p, dt, taken) {
-		if (!h.hits) return
-		h.since += dt
-		if (taken || h.since > PERSIST || (house && h !== house)) {
-			h.hits = 0
-			if (!house) {
-				stick.root.removeFromParent()
-				duck(h)
-			}
+	// The end of his stick at the chimney, from when he first looks up at it until you go or he comes.
+	function poke(dt, p, taken) {
+		if (house || !poking) return
+		const h = poking
+		const comes = h.since < Infinity
+		const near = hypot(h.x - p.x, h.z - p.z, h.y - p.y) < SHOWS
+		const due = raised > 0 || !(h.peek < (h.how?.up ?? 0))
+		const up = !taken && !(sleeps > 0) && (comes || (near && due))
+		if (up && !raised) {
+			wholeStick(h)
+			sayAt(h, 'bonk', { carry: 3 })
+		}
+		raised = clamp(raised + (up ? dt / 0.28 : -dt / 0.5))
+		if (!raised) {
+			stick.root.removeFromParent()
 			return
 		}
-		poke(h)
-		if (h.hits < HITS || h.since < FUMES) return
-		arrive(h, true)
+		// Now and then he heaves at it again.
+		stirring += dt
+		const k = stirring % 3.4
+		const heave = comes ? 1 : bump(k / 0.4)
+		const stir = comes ? 1 : exp(-k * 2.2)
+		const { out, off } = before(h, p)
+		const way = atan2(off - chimney.x, out - chimney.z)
+		// It leans aside to make room for his head.
+		aside += ((h.top && !comes ? 1 : 0) - aside) * (1 - exp(-10 * dt))
+		stick.root.position.set(
+			chimney.x + 0.17 * aside * cos(way),
+			0.35 + (POKES - 0.35) * ease(raised) + 0.12 * heave,
+			chimney.z - 0.17 * aside * sin(way),
+		)
+		stick.root.rotation.set(
+			0,
+			way * aside,
+			PI / 2 - 0.12 * aside + 0.09 * stir * sin(stirring * 29),
+		)
+	}
+	// Your throw has struck his house, and out he comes.
+	function answerThrow(h, dt, taken) {
+		if (h.since === Infinity) return
+		h.since += dt
+		if (taken || (house && h !== house)) {
+			h.since = Infinity
+			if (!house) duck(h)
+		} else if (h.since >= FUMES) arrive(h, true)
 	}
 	function duck(h) {
 		h.peek = Infinity
@@ -502,10 +543,12 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 			if (!h.top) h.peek = 0
 			return
 		}
-		if (h.calls > 1 || h.hits) return
-		h.how = h.calls++ ? CROSS : SLEEPY
+		if (h.calls > 1 || h.since < Infinity) return
+		const asleep = sleeps > 0
+		h.how = h.calls++ ? CROSS : asleep ? SLEEPY : BUSY
 		h.rest = REST
 		h.peek = 0
+		if (!asleep) pokeAt(h)
 	}
 	// How far the flap is up as he looks out at you, or as it swings with nobody there.
 	function peek(h, p, dt) {
@@ -538,10 +581,16 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		const x = h.top ? 0 : clamp(off / max(out - DOOR, 0.4), -1, 1)
 		const y = h.top ? -0.3 : 0.45
 		const blink = k > how.back + 0.2 && k < how.back + 0.32
-		const nods = cross
-			? 0.2
-			: 0.95 - 0.55 * easeOver(k, how.come + 0.2, 0.5) + 0.35 * easeOver(k, how.go - 0.3, 0.3)
-		eyes.look(x + ball * (-0.9 - x), y + ball * (-0.95 - y), { cross, lid: blink ? 1 : nods })
+		const stuck = h === poking && how.up && !(sleeps > 0)
+		const lifts = stuck ? easeOver(k, how.up, 0.15) * (1 - easeOver(k, how.ball, 0.15)) : 0
+		const nods =
+			how !== SLEEPY
+				? 0.2 * (1 - lifts)
+				: 0.95 - 0.55 * easeOver(k, how.come + 0.2, 0.5) + 0.35 * easeOver(k, how.go - 0.3, 0.3)
+		eyes.look(x + ball * (-0.9 - x) + lifts * (0.5 - x), y + ball * (-0.95 - y) + lifts * (1 - y), {
+			cross,
+			lid: blink ? 1 : nods,
+		})
 		eyes.root.scale.y = 1
 		eyes.root.visible = up > 0
 		if (!h.top) return up
@@ -552,7 +601,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		if (fact.kind !== 'wall' || !player) return
 		for (const h of houses) {
 			const { out, off } = before(h, fact)
-			if (max(abs(out), abs(off)) < 0.85 && fact.y > h.y && fact.y < h.y + 1.5) hit(h)
+			if (max(abs(out), abs(off)) < 0.85 && fact.y > h.y && fact.y < h.y + 1.5) hit(h, fact.speed)
 		}
 	}
 	// How far out from the middle of a house, and how far off to the side.
@@ -561,8 +610,9 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		off: (x - h.x) * cos(h.face) - (z - h.z) * sin(h.face),
 	})
 	function drawDoors(dt, p, taken) {
+		poke(dt, p, taken)
 		for (const h of houses) {
-			persist(h, p, dt, taken)
+			answerThrow(h, dt, taken)
 			call(h, p, dt, taken)
 			if (h !== house) {
 				const { out, off } = before(h, p)
@@ -578,13 +628,17 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 			}
 			const was = h.knock
 			const open = h === house && name() !== 'toss'
-			if (h.shut === (open ? 0 : 1) && min(was, h.jolt, h.peek) > ANSWER + 1 && h.hits < HITS)
+			if (
+				h.shut === (open ? 0 : 1) &&
+				min(was, h.jolt, h.peek) > ANSWER + 1 &&
+				h.since === Infinity
+			)
 				continue
 			h.shut = clamp(h.shut + (open ? -dt / 0.14 : dt / 0.22))
 			h.knock += dt
 			const k = h.knock
 			const j = (h.jolt += dt)
-			const hard = max(1, h.hits)
+			const hard = h.since < Infinity ? 3 : 1
 			const jump = j < ANSWER ? (0.16 + 0.08 * hard) * abs(sin(j * 19)) * exp((-j * 4) / hard) : 0
 			// The flap claps slower than the door, on nothing but the dark.
 			let lift = k < ANSWER ? 0.75 * abs(sin(k * 9.5)) * exp(-k * 2.6) : 0
@@ -601,13 +655,14 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		if (act >= acts.length) {
 			if (acts === ending) return leave()
 			if (acts === coming) {
-				start(round, COMES)
-				round.from = along
+				start(round, PICKS)
 				return
 			}
 			act = 0
 		}
 		const what = name()
+		if (what === 'back') lane = abs(you.side) < 1.2 ? clamp(you.along - ROOM, SHORT, LANE) : LANE
+		if (what === 'exit' && acts === coming) round.from = along
 		if (what === 'peer') {
 			say('bonk', { rate: 1.3 })
 			say('ask', { rate: 1.3, carry: 12 })
@@ -627,7 +682,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 			(what === 'measure' || what === 'peer') &&
 			abs(you.side) < 0.9 &&
 			you.along > -0.6 &&
-			you.along < (what === 'peer' ? SAT + 0.9 : LANE + 0.7)
+			you.along < (what === 'peer' ? SAT + 0.9 : lane + 0.7)
 		if (!blocked || u < 0.3) u += dt
 		// You are on his doorstep, or have your back to him.
 		nag = blocked && called && (what === 'peer' || !inSight(house, p, 0.7)) ? nag + dt : 0
@@ -671,7 +726,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		const wasAlong = along
 		hop = side = 0
 		if (what === 'measure') {
-			along = LANE
+			along = lane
 			want.bow = 0.12 + 0.1 * ease(k)
 			want.sway = 0.09 * sin(u * 17) * ease(k * 2)
 			want.heavy = 0.55
@@ -681,7 +736,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 				Object.assign(want, { bow: 0, sway: 0, heavy: 0, cross: 0, open: 1.15, y: 0.9 })
 			}
 		} else if (what === 'charge') {
-			along = LANE + (POSTS - LANE) * k ** 1.6
+			along = lane + (POSTS - lane) * k ** 1.6
 			Object.assign(want, { lean: 0.9, run: 1, heavy: 0.6, cross: 0.45, spread: 0.35 })
 			pace = 26
 		} else if (what === 'tumble') {
@@ -746,7 +801,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 			Object.assign(want, { spread: 1, heavy: 0, open: 1.15, y: 0.5 })
 			laid = 1
 		} else if (what === 'back') {
-			along = SAT + (LANE - SAT) * ease(k)
+			along = SAT + (lane - SAT) * ease(k)
 			want.run = 0.7
 			pace = -17
 			want.heavy = 0.35
@@ -857,7 +912,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 	function tossStick(k) {
 		const { root } = stick
 		const q = clamp((k - 0.16) / 0.84)
-		root.position.set(chimney.x, 0.92 + 1.1 * clamp(k / 0.16), chimney.z)
+		root.position.set(chimney.x, POKES + 0.12 + 1.1 * clamp(k / 0.16), chimney.z)
 		root.position.lerp(probe.set(0, 0.04, DOOR + SAT - 0.42), q)
 		root.position.y += 4 * 0.9 * q * (1 - q)
 		floorTurn.setFromEuler(euler.set(0, PI, 0))
@@ -961,7 +1016,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 			if (
 				due > 0 ||
 				taken ||
-				houses.some((h) => h.peek < Infinity || h.hits) ||
+				houses.some((h) => h.peek < Infinity || h.since < Infinity) ||
 				(clock = (clock ?? 0) + dt) < 0.5
 			)
 				return
@@ -1010,7 +1065,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		blocked,
 		called,
 		sleeps,
-		hits: houses.map((h) => h.hits),
+		poking: raised > 0 ? poking.name : null,
 		eyes: eyes.root.visible,
 		you: { ...you },
 		sticks: memory().sticks,
