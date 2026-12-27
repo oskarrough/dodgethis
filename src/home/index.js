@@ -551,7 +551,7 @@ export function homeMenu(
 				playUse(app.audio, 'splash.deny')
 				el.querySelector('.front-modes').animate(
 					[0, -1, 1, -0.5, 0].map((x) => ({ translate: `${x * 1.5}vmin 0` })),
-					tune.deny.shake * 1000,
+					{ duration: tune.deny.shake * 1000, composite: 'add' },
 				)
 			}
 			let device = ''
