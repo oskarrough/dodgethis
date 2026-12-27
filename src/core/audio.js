@@ -63,12 +63,14 @@ try {
 }
 const curve = (level) => level * level // loudness is felt roughly squared
 let levels = null // { sound, music } GainNodes, made with the context
+const audible = () => tune.output.sound && (volumes.sound > 0 || volumes.music > 0)
 export function getVolume(kind) {
 	return volumes[kind]
 }
 export function setVolume(kind, level) {
 	volumes[kind] = Math.min(1, Math.max(0, level))
 	if (levels && ctx) levels[kind].gain.setTargetAtTime(curve(volumes[kind]), ctx.currentTime, 0.01)
+	else startAudio()
 	try {
 		globalThis.localStorage?.setItem(VOLUME_KEYS[kind], String(volumes[kind]))
 	} catch {
@@ -205,48 +207,112 @@ export function onBus(name, play) {
 	}
 }
 
+let liveOpening = null // Promise while attaching the default audio device off the main thread
+
+function attachLive(context) {
+	ctx = context
+	;[master, buses, levels] = wire(context)
+	master.gain.value = tune.output.sound ? 1 : 0
+	context.addEventListener?.('statechange', syncMusic)
+	return context
+}
+
 function ac() {
 	if (!ctx) {
-		ctx = new (window.AudioContext || window['webkitAudioContext'])()
-		;[master, buses, levels] = wire(ctx)
-		master.gain.value = tune.output.sound ? 1 : 0
-		ctx.addEventListener?.('statechange', syncMusic)
+		const AudioCtx = window.AudioContext || window['webkitAudioContext']
+		attachLive(new AudioCtx())
 	}
 	return ctx
+}
+
+function openLive() {
+	if (ctx || liveOpening) return
+	const AudioCtx = window.AudioContext || window['webkitAudioContext']
+	if (typeof AudioCtx.prototype?.setSinkId !== 'function') {
+		ac()
+		return
+	}
+	let created
+	try {
+		// Opening directly on the default device blocks the main thread on Linux/PipeWire
+		// while Chromium queries the output sink synchronously (~85-95 ms). Start on the
+		// silent sink, suspend it, and attach the default device asynchronously before
+		// wiring live audio; if attachment fails, close it and fall back to a normal context.
+		created = new AudioCtx({ sinkId: { type: 'none' } })
+	} catch {
+		ac()
+		return
+	}
+	const finish = (context) => {
+		if (liveOpening === opening) liveOpening = null
+		if (!context) return null
+		attachLive(context)
+		if (gestureReceived && context.state === 'suspended') context.resume().catch(() => {})
+		syncMusic()
+		preload()
+		return context
+	}
+	const opening = created
+		.suspend()
+		.catch(() => {})
+		.then(() => created.setSinkId(''))
+		.then(
+			() => finish(created),
+			() => {
+				created.close?.().catch(() => {})
+				try {
+					return finish(new AudioCtx())
+				} catch {
+					return finish(null)
+				}
+			},
+		)
+	liveOpening = opening
 }
 
 export function setSound(enabled) {
 	tune.output.sound = enabled
 	if (!enabled) soundGeneration++ // cancel pending decodes even if unmuted before they finish
 	if (master) master.gain.setValueAtTime(enabled ? 1 : 0, ctx.currentTime)
-	syncMusic()
+	if (enabled) startAudio()
+	else syncMusic()
 }
 
 const resume = () => {
-	if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}) // browser gesture policy
+	if (ctx && !liveOpening && ctx.state === 'suspended') ctx.resume().catch(() => {}) // browser gesture policy
+}
+function startAudio() {
+	if (!gestureReceived || !audible()) return
+	if (!ctx && !liveOpening) openLive()
+	if (!ctx) return
+	resume()
+	syncMusic()
+	preload() // warm the decode cache so the first real cue has no lag
 }
 function wake(event) {
 	// Following a link leaves the game. Don't start the score and fetch its samples on the way out.
 	if (event.target?.closest?.('a[href]:not([href^="#"])')) return
 	gestureReceived = true
-	ac()
-	resume()
-	syncMusic()
-	preload() // warm the decode cache so the first real cue has no lag
+	startAudio()
 }
-globalThis.window?.addEventListener('pointerdown', wake)
-globalThis.window?.addEventListener('keydown', wake)
+globalThis.window?.addEventListener('pointerdown', wake, { capture: true })
+globalThis.window?.addEventListener('pointerup', wake, { capture: true })
+globalThis.window?.addEventListener('keydown', wake, { capture: true })
 
 // Decode per URL into a cached AudioBuffer; each play() uses a fresh one-shot BufferSourceNode, so no pooling.
 
 const buffers = new Map() // url -> Promise<AudioBuffer>
 
-function load(url) {
+function load(url, decoder = null) {
 	let p = buffers.get(url)
 	if (!p) {
 		p = fetch(url)
 			.then((r) => r.arrayBuffer())
-			.then((b) => ac().decodeAudioData(b))
+			.then(async (b) => {
+				if (decoder) return decoder.decodeAudioData(b)
+				if (!ctx && liveOpening) await liveOpening
+				return ac().decodeAudioData(b)
+			})
 			.catch((err) => {
 				buffers.delete(url) // let a later play() retry instead of caching the failure
 				throw err
@@ -257,7 +323,7 @@ function load(url) {
 }
 
 let preloaded = false
-function preload() {
+function preload(decoder = null) {
 	if (preloaded) return
 	preloaded = true
 	const urls = [
@@ -282,10 +348,29 @@ function preload() {
 	function step() {
 		const end = Math.min(index + 4, urls.length)
 		for (; index < end; index++)
-			load(urls[index]).catch((error) => console.warn('audio: preload failed:', error))
+			load(urls[index], ctx ?? decoder).catch((error) =>
+				console.warn('audio: preload failed:', error),
+			)
 		if (index < urls.length) setTimeout(step, 40)
 	}
 	setTimeout(step, 0)
+}
+
+function deferLive(fn) {
+	if (ctx || !liveOpening) return false
+	const on = bus
+	const generation = soundGeneration
+	liveOpening.then(() => {
+		if (!tune.output.sound || generation !== soundGeneration || !ctx) return
+		const was = bus
+		bus = on
+		try {
+			fn()
+		} finally {
+			bus = was
+		}
+	})
+	return true
 }
 
 // gain is relative (× tune.output.volume); rate sets base playback speed/pitch; rateJitter detunes by ±frac so repeats don't sound mechanical.
@@ -294,18 +379,31 @@ export async function playSample(
 	url,
 	{ gain = 1, rate = 1, rateJitter = 0, point = null, spatial, delay = 0, onMissing } = {},
 ) {
-	if (!tune.output.sound) return
+	if (!tune.output.sound || (!ctx && (!gestureReceived || !volumes.sound))) return
 	const generation = soundGeneration
-	const c = ac()
-	const out = buses[bus]
+	const on = bus
+	let c = ctx
+	let out = c ? buses[on] : null
+	const opening = c ? null : liveOpening
+	const isOffline = typeof OfflineAudioContext === 'function' && c instanceof OfflineAudioContext
 	let buf
 	try {
-		buf = await load(url)
+		buf = await load(url, c)
+		if (opening) {
+			await opening
+			c = ctx
+			out = c ? buses[on] : null
+		}
 	} catch {
 		onMissing?.()
 		return // decode/network failure — stay silent rather than throw into the game loop
 	}
-	if (!tune.output.sound || generation !== soundGeneration) return
+	if ((!isOffline && !tune.output.sound) || generation !== soundGeneration) return
+	if (!c) {
+		if (opening) return
+		c = ac()
+		out = buses[on]
+	}
 	const src = c.createBufferSource()
 	src.buffer = buf
 	const jitter = rateJitter ? (Math.random() * 2 - 1) * rateJitter : 0
@@ -340,6 +438,7 @@ export function worldLoop(url, signal) {
 				!gestureReceived ||
 				!tune.output.sound ||
 				!volumes.sound ||
+				!ctx ||
 				ctx.state !== 'running'
 			)
 				return
@@ -383,17 +482,19 @@ export function worldLoop(url, signal) {
 
 const pick = (arr) => arr[(Math.random() * arr.length) | 0]
 
-export function blip({
-	freq = 440,
-	type = 'sine',
-	dur = 0.12,
-	gain = 0.2,
-	slideTo = null,
-	delay = 0,
-	point = null,
-	spatial,
-}) {
-	if (!tune.output.sound) return
+export function blip(options) {
+	const {
+		freq = 440,
+		type = 'sine',
+		dur = 0.12,
+		gain = 0.2,
+		slideTo = null,
+		delay = 0,
+		point = null,
+		spatial,
+	} = options
+	if (!tune.output.sound || (!ctx && (!gestureReceived || !volumes.sound))) return
+	if (deferLive(() => blip(options))) return
 	const c = ac()
 	const t0 = c.currentTime + delay
 	const osc = c.createOscillator()
@@ -420,17 +521,10 @@ export function blip({
 
 let noiseBuffer = null
 // Bandpass-filtered white noise swept from `from` to `to` Hz over `dur`; the one shared buffer serves every scuff, dash and whoosh.
-export function noise({
-	point = null,
-	spatial,
-	from,
-	to,
-	dur,
-	gain: level,
-	q = 0.7,
-	attack = 0.008,
-}) {
-	if (!tune.output.sound) return
+export function noise(options) {
+	const { point = null, spatial, from, to, dur, gain: level, q = 0.7, attack = 0.008 } = options
+	if (!tune.output.sound || (!ctx && (!gestureReceived || !volumes.sound))) return
+	if (deferLive(() => noise(options))) return
 	const c = ac()
 	if (!noiseBuffer) {
 		noiseBuffer = c.createBuffer(1, Math.ceil(c.sampleRate * 0.25), c.sampleRate)
@@ -561,25 +655,25 @@ registerVoices(sfx)
 // Render sounds into an OfflineAudioContext instead of the speakers, for their numbers (studio/sound/numbers.js).
 // `play` runs while the offline context stands in for the live one; `warm` lists sample URLs to decode first.
 export async function render(play, { seconds = 2, rate = 44100, warm = [] } = {}) {
-	preload()
+	const offline = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate)
+	preload(offline)
 	await Promise.all(
-		[...warm.map(load), ...buffers.values()].map((p) =>
+		[...warm.map((url) => load(url, offline)), ...buffers.values()].map((p) =>
 			p.catch((error) => console.warn('audio: render sample failed:', error)),
 		),
 	)
-	const live = [ctx, master, buses, tune.output.sound]
-	const offline = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate)
+	const live = [ctx, master, buses, levels, tune.output.sound]
 	ctx = offline
-	;[master, buses] = wire(offline)
+	;[master, buses, levels] = wire(offline)
 	tune.output.sound = true
 	capped = false
 	try {
 		play()
-		await new Promise((resolve) => setTimeout(resolve)) // samples start once their cached decode resolves
 	} finally {
-		;[ctx, master, buses, tune.output.sound] = live
+		;[ctx, master, buses, levels, tune.output.sound] = live
 		capped = true
 	}
+	await new Promise((resolve) => setTimeout(resolve)) // samples start once their cached decode resolves
 	return offline.startRendering()
 }
 
