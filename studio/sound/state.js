@@ -25,7 +25,6 @@ const [libraryNumbers, files, shortlists, approvals] = await Promise.all([
 	read('/sounds/shortlists.json', {}),
 	read('./approved.json', []),
 ])
-export { libraryNumbers }
 export const library = files ?? Object.keys(libraryNumbers).sort()
 export const numbersOf = (path) => libraryNumbers[path]?.numbers ?? null
 export const folderOf = (path) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
@@ -65,7 +64,7 @@ export const gainFor = (id, path) => shortlist(id).find((c) => c.file === path)?
 // Nopes: library files Oskar swiped away for a use, kept in this browser so the deck never offers them again.
 const NOPES = 'dodgethis-sound-nopes'
 const nopes = JSON.parse(localStorage.getItem(NOPES) ?? '{}')
-export const isNoped = (id, path) => !!nopes[id]?.includes(path)
+const isNoped = (id, path) => !!nopes[id]?.includes(path)
 export function nope(id, path, undo = false) {
 	const list = new Set(nopes[id])
 	if (undo) list.delete(path)
@@ -84,7 +83,7 @@ export function place(n) {
 	}
 }
 // The library files nearest a sound's numbers in sound space, nearest first.
-export function nearest(n, count = 24) {
+function nearest(n, count = 24) {
 	const at = place(n)
 	if (!at) return []
 	return library
@@ -277,7 +276,7 @@ export function playBuiltin(id) {
 // Try a library file in a use: it becomes the use's swap (the game in another tab hears it too) and plays.
 // It plays on the preview voice, so the next candidate cuts this one off and a skipped one never plays late;
 // the next few in the pile load meanwhile, so → is instant even in a pile scattered across folders.
-export async function audition(id, path) {
+async function audition(id, path) {
 	preview(path, gainFor(id, path))
 	const files = pileFiles(id)
 	for (const next of files.slice(deck.at + 1, deck.at + 4)) libraryBuffer(next).catch(() => {})
@@ -288,7 +287,7 @@ export async function audition(id, path) {
 // The preview voice: one library file at a time, raw, cut off by the next, for scrubbing the map or a list.
 const decoded = new Map()
 const previewContext = new AudioContext()
-export function libraryBuffer(path) {
+function libraryBuffer(path) {
 	if (!decoded.has(path))
 		decoded.set(
 			path,

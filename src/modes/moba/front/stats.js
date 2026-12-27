@@ -1,5 +1,4 @@
 import { STEP } from '../../../core/app.js'
-import { DEFAULT_HERO, heroDefinition } from '../heroes.js'
 import { stepHorizontalVelocity } from '../../../core/move.js'
 
 function escapeTime(distance, profile) {
@@ -20,22 +19,6 @@ function escapeTime(distance, profile) {
 
 const growth = (front, level) =>
 	1 + front.level.growth * (Math.max(1, Math.min(front.level.cap, level)) - 1)
-
-// Any hero's numbers, read from its definition.
-export function heroStats(kit, front, level = 1, heroId = DEFAULT_HERO) {
-	const mul = growth(front, level)
-	const definition = heroDefinition(heroId)
-	return {
-		level,
-		hp: definition.base.hp * mul,
-		speed: definition.base.speed,
-		attack: (definition.basic?.damage ?? 0) * mul,
-		attackRange: definition.basic?.range ?? 0,
-		attackRate: definition.basic?.rate ?? 0,
-		abilities: definition.abilities,
-		pocketLife: kit.catching.pocketLife,
-	}
-}
 
 // Ibis's flight and dodging numbers, behind his extra numbers-panel cards.
 export function ibisStats(kit, front, level = 1) {

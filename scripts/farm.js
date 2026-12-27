@@ -74,7 +74,7 @@ export function gameModules(root = ROOT) {
 }
 
 // Ordered team-kit pairs in rotation order; mirrors say nothing about a matchup, so a probe can drop them.
-export function farmPairs(heroes, crossOnly = false) {
+function farmPairs(heroes, crossOnly = false) {
 	return heroes
 		.flatMap((first) => heroes.map((second) => [first, second]))
 		.filter(([first, second]) => !crossOnly || first !== second)
@@ -83,7 +83,7 @@ export function farmPairs(heroes, crossOnly = false) {
 // A team is one hero for all three seats, or a lineup like `kappa,ibis,random`. Practice fields
 // `mixed`: Kappa, Ibis and a seeded random listed hero, drawn for A then B as practiceRoster does.
 export const MIXED = 'kappa,ibis,random'
-export function farmLineups(teams, seed) {
+function farmLineups(teams, seed) {
 	const random = botRandom(seed, 'practice-roster')
 	return teams.map((team) => {
 		const heroes = team.split(',')
@@ -169,7 +169,7 @@ function tuneSlot(path, root = tune) {
 	throw new Error(`--set ${path}: no numeric tune value at that path`)
 }
 
-export function parseSets(sets) {
+function parseSets(sets) {
 	const axes = sets.map((set) => {
 		const [path, list = ''] = set.split('=')
 		const values = list.split(',').map((value) => (value.trim() === '' ? NaN : Number(value)))
@@ -184,10 +184,10 @@ export function parseSets(sets) {
 	)
 }
 
-export const variantLabel = (variant) =>
+const variantLabel = (variant) =>
 	variant.map(([path, value]) => `${path}=${value}`).join(' ') || 'default'
 
-export function applyVariant(variant, mods = { tune, baseline: defaultBaseline }) {
+function applyVariant(variant, mods = { tune, baseline: defaultBaseline }) {
 	for (const [node, key, value] of mods.baseline.values()) node[key] = value
 	for (const [path, value] of variant) {
 		const [node, key] = tuneSlot(path, mods.tune)

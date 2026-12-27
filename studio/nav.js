@@ -4,7 +4,7 @@
 // Units and the Studio-opened editor mount it `fixed` between the back tile and the corner tiles;
 // the tool and review pages get it from /studio/reviews/viewer.js beside their back tile.
 
-export const SECTIONS = [
+const SECTIONS = [
 	['units', 'Units', '/studio'],
 	['levels', 'Levels', '/studio/levels/'],
 	['sound', 'Sound', '/studio/sound/'],
@@ -14,7 +14,7 @@ export const SECTIONS = [
 ]
 
 // Which section an address belongs to, for pages that don't say.
-export function sectionOf(loc = location) {
+function sectionOf(loc = location) {
 	const path = loc.pathname
 	const tool = path.match(/^\/studio\/(\w+)/)?.[1]
 	if (tool) return tool
@@ -56,7 +56,7 @@ export function studioNav(current = sectionOf(), { fixed = false } = {}) {
 	return nav
 }
 
-export function addStyle() {
+function addStyle() {
 	if (document.getElementById('studio-nav-style')) return
 	const style = document.createElement('style')
 	style.id = 'studio-nav-style'

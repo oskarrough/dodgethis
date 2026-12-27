@@ -1,9 +1,9 @@
 // Turns Tuner tweaks into a GitHub new-issue URL a player can send to a maintainer.
-export const ISSUE_NEW = 'https://github.com/oskarrough/dodgethis/issues/new'
-export const ISSUE_TEMPLATE = 'tuning-idea.md'
-export const ISSUE_LABEL = 'tuning'
+const ISSUE_NEW = 'https://github.com/oskarrough/dodgethis/issues/new'
+const ISSUE_TEMPLATE = 'tuning-idea.md'
+const ISSUE_LABEL = 'tuning'
 // GitHub 414s request URLs around 8 KB; stay under that with room for the path.
-export const ISSUE_URL_MAX = 7800
+const ISSUE_URL_MAX = 7800
 
 const SKIP_FOLDER = new Set([
 	'abilities',
@@ -16,13 +16,13 @@ const SKIP_FOLDER = new Set([
 	'sounds',
 ])
 
-export function prettyId(id) {
+function prettyId(id) {
 	return String(id)
 		.replace(/([a-z])([A-Z])/g, '$1 $2')
 		.replace(/^./, (c) => c.toUpperCase())
 }
 
-export function formatTune(v) {
+function formatTune(v) {
 	if (typeof v === 'boolean') return v ? 'on' : 'off'
 	if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(+v.toFixed(4))
 	return String(v)
@@ -34,7 +34,7 @@ export function folderOf(key) {
 	return folders.at(-1) ?? parts.at(-2) ?? parts[0]
 }
 
-export function issueTitle(changes, hero) {
+function issueTitle(changes, hero) {
 	const groups = []
 	const seen = new Map()
 	for (const ch of changes) {
@@ -61,7 +61,7 @@ function changeLine(ch) {
 	return `- **${where}:** ${formatTune(ch.from)} → ${formatTune(ch.to)}`
 }
 
-export function issueBody({ changes, json, includeJson, limit = Infinity }) {
+function issueBody({ changes, json, includeJson, limit = Infinity }) {
 	const listed = limit === 0 ? [] : changes.slice(0, limit)
 	const more = changes.length - listed.length
 	const lines = listed.map(changeLine)

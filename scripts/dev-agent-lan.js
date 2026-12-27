@@ -22,18 +22,6 @@ export function lanPort(root) {
 	return ''
 }
 
-// The LAN server's base URL if one is up for this checkout and answers, else ''.
-export async function lanBase(root) {
-	const port = lanPort(root)
-	if (!port) return ''
-	const base = `http://${lanHost()}:${port}`
-	try {
-		return (await fetch(base + '/', { signal: AbortSignal.timeout(2000) })).ok ? base : ''
-	} catch {
-		return ''
-	}
-}
-
 async function check(url) {
 	let reason
 	try {

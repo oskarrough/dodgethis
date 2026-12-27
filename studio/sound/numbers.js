@@ -91,11 +91,6 @@ export function measure(buffer) {
 	}
 }
 
-export const describe = (n) =>
-	n
-		? `${n.length} ms · attack ${n.attack} ms · tail ${n.tail} ms · peak ${n.peak} dB · rms ${n.rms} dB · ${(n.centroid / 1000).toFixed(1)} kHz`
-		: 'silent'
-
 // Calm sources play outside fights: no tail limit, no timbre family.
 const calm = ['Menus', 'Lobby', 'Splash and descent', 'Music', 'Progress']
 const median = (list) => list.toSorted((a, b) => a - b)[Math.floor(list.length / 2)]

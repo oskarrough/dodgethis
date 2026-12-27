@@ -17,7 +17,7 @@ import { HEROES } from './heroes.js'
 
 export const treeOf = (heroId) => HEROES[heroId]?.talents ?? null
 export const rowLevel = (row) => tune.talents.first + row
-export const numbersOf = (heroId, talentId) => tune.heroes[heroId]?.talents?.[talentId] ?? {}
+const numbersOf = (heroId, talentId) => tune.heroes[heroId]?.talents?.[talentId] ?? {}
 
 // The lowest row without a pick, if the hero's level has reached it; otherwise -1.
 export function openRow(hero) {
@@ -94,7 +94,7 @@ function talentedAbility(heroId, ability, talents, state) {
 
 // A hero's definition with its picks applied: a copy of the shared one, built once per hero and
 // pick list. `state(talent)` is the talent's scratch object on that hero.
-export function talentedDefinition(base, picks, state) {
+function talentedDefinition(base, picks, state) {
 	const talents = pickedTalents(base.id, picks)
 	if (!talents.length) return base
 	const out = copy(base)
@@ -140,10 +140,3 @@ export function pickTalent(hero, column) {
 
 // What a bot takes in an open row: its hero's preference, else the first.
 export const botColumn = (hero, row) => treeOf(hero.heroId)?.bot?.[row] ?? 0
-
-// Aura hooks of the picked talents, for statuses.js reactAuras.
-export function talentListeners(unit, name) {
-	return (unit.definition?.talentAuras ?? [])
-		.filter((talent) => talent.on[name])
-		.map((talent) => ({ talent, hook: talent.on[name] }))
-}
