@@ -36,8 +36,8 @@ export const IPPO = {
 	print: { half: 0.42, thick: 0.1, lasts: 4.2, warn: 1, count: 22 },
 	hears: 22, // a knock this near reaches him
 	prick: 0.45, // an ear comes round before his feet do
-	body: 0.5, // a ball this near his middle has hit him
-	middle: 0.55, // above his feet
+	body: 0.45, // a ball this near his middle has hit him
+	middle: 0.49, // above his feet
 	stir: 2.2, // one eye open at you, on stone
 	woken: { on: 0.75, down: 0.7, back: 0.8, beat: 0.45 }, // feet carry on, he peers down, looks at you, hangs
 	gone: 1.7, // in the cloud before the wind has him
@@ -78,6 +78,7 @@ const JOINTS = 26
 function ippoFigure() {
 	const root = new THREE.Group()
 	root.name = 'ippo'
+	root.scale.setScalar(0.85)
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
 	const glaze = {}
@@ -161,6 +162,7 @@ function ippoFigure() {
 
 	const head = new THREE.Group()
 	head.position.set(0, 0.92, 0.07)
+	head.scale.setScalar(1.16)
 	head.rotation.order = 'YXZ'
 	trunk.add(head)
 	// From the nape to the nose. The mask hooks down behind each ear and narrows
@@ -188,21 +190,21 @@ function ippoFigure() {
 	}
 	const eyes = sides.map((side) => {
 		const eye = new THREE.Group()
-		eye.position.set(side * 0.149, 0.052, 0.135)
-		eye.rotation.set(-0.2, side * 0.99, 0, 'YXZ')
+		eye.position.set(side * 0.137, 0.053, 0.15)
+		eye.rotation.set(-0.2, side * 0.71, 0, 'YXZ')
 		head.add(eye)
-		// Shut, the lid shows as a pale seam. Open, a black bead with the sky in it.
+		// A pale crease in the mask. Only a fright shows the whole white of the eye.
 		const lid = stroke(
 			eye,
-			'sand',
-			0.007,
-			[-0.047, 0.01, 0.004],
-			[0, -0.027, 0.027],
-			[0.047, 0.01, 0.004],
+			'cream',
+			0.014,
+			[-0.064, 0.018, 0.01],
+			[0, -0.045, 0.032],
+			[0.064, 0.018, 0.01],
 		)
-		const bead = part(egg(0.039, 0.04, 0.023), 'ink', eye, 0, 0, 0.01, true)
-		const rim = part(new THREE.TorusGeometry(0.04, 0.005, 5, 16), 'sand', eye, 0, 0, 0.01, true)
-		part(egg(0.014, 0.014, 0.009), 'cream', bead, -0.012, 0.012, 0.023, true)
+		const white = part(egg(0.064, 0.069, 0.026), 'cream', eye, 0, 0, 0.009, true)
+		const pupil = part(egg(0.031, 0.038, 0.013), 'hole', white, -side * 0.012, 0, 0.024, true)
+		part(egg(0.01, 0.011, 0.005), 'cream', pupil, -0.008, 0.012, 0.012, true)
 		const ear = new THREE.Group()
 		ear.position.set(side * 0.114, 0.132, -0.06)
 		ear.rotation.order = 'YXZ'
@@ -216,11 +218,11 @@ function ippoFigure() {
 				'cream',
 				0.0026,
 				[side * 0.05, -0.021 - i * 0.012, 0.293],
-				[side * 0.19, 0.036 - i * 0.035, 0.31],
-				[side * (0.36 - i * 0.034), 0.012 - i * 0.066, 0.18 + i * 0.05],
+				[side * 0.19, 0.01 - i * 0.032, 0.31],
+				[side * (0.36 - i * 0.034), -0.017 - i * 0.061, 0.18 + i * 0.05],
 			)
 		}
-		return { side, lid, bead, rim, ear }
+		return { side, lid, white, ear }
 	})
 
 	// Short forelegs, with the hands a dormouse climbs by.
@@ -246,28 +248,28 @@ function ippoFigure() {
 		return { side, shoulder }
 	})
 
-	// The long hind feet stay under him whatever the rest does.
+	// His haunches fold when he sits, but the soles stay on the kerb.
 	const legs = sides.map((side) => {
 		const hip = new THREE.Group()
-		hip.position.set(side * 0.19, 0.27, 0)
+		hip.position.set(side * 0.164, 0.27, 0)
 		root.add(hip)
-		part(egg(0.119, 0.212, 0.159), 'driftwood', hip, 0, 0, 0)
+		const thigh = part(egg(0.112, 0.215, 0.14), 'driftwood', hip, 0, 0, 0)
 		const foot = new THREE.Group()
-		foot.position.set(0, -0.22, 0.06)
+		foot.position.set(0, -0.232, 0.025)
 		hip.add(foot)
-		part(egg(0.062, 0.035, 0.15), 'terracotta', foot, 0, 0, 0.07)
+		part(egg(0.053, 0.038, 0.082), 'terracotta', foot, 0, 0, 0.026)
 		for (let i = -1; i <= 1; i++) {
 			const toe = part(
-				new THREE.CapsuleGeometry(0.013, 0.07, 2, 5).rotateX(PI / 2),
+				new THREE.CapsuleGeometry(0.014, 0.031, 2, 5).rotateX(PI / 2),
 				'terracotta',
 				foot,
-				i * 0.034,
-				-0.006,
-				0.23,
+				i * 0.027,
+				-0.018,
+				0.105,
 			)
 			toe.rotation.y = i * 0.22
 		}
-		return { side, hip, foot }
+		return { side, hip, thigh, foot }
 	})
 
 	// The tail is a string of joints, thin and furred along its length, with the flat black and
@@ -322,13 +324,14 @@ function ippoFigure() {
 			for (const o of owned) o.dispose()
 		},
 		// `step` is where he is in his stride, in turns, and `gait` how much of one he is making.
-		// `open` is his eyes, `nod` and `turn` his head, `let` how far he has let his tail go,
+		// `squint` picks one eye, `open` is how wide, `nod` and `turn` his head, `let` how far he has let his tail go,
 		// `curl` how far he has sunk on his haunches, `ear` the side whose ear is pricked and `pricked`
 		// how far, `flat` both ears laid back, `breath` the slow clock of his sleep.
 		draw({
 			step,
 			gait,
 			open,
+			squint,
 			nod,
 			turn,
 			tilt,
@@ -345,13 +348,14 @@ function ippoFigure() {
 			trunk.rotation.x = 0.1 + 0.55 * curl + 0.03 * swell
 			trunk.rotation.z = 0.05 * gait * sin(step * PI * 2)
 			body.scale.set(1 + 0.02 * swell, 1 - 0.01 * swell, 1.08 + 0.03 * swell)
-			head.rotation.set(nod + 0.35 * curl, turn, tilt)
-			for (const { side, lid, bead, rim, ear: flap } of eyes) {
-				const wide = clamp(open)
-				bead.scale.set(1, max(0.02, wide), 1)
-				bead.visible = rim.visible = wide > 0.08
-				rim.scale.y = max(0.1, wide)
-				lid.visible = !bead.visible
+			trunk.rotation.y = turn * 0.18 * (1 - loose)
+			head.rotation.set(nod + 0.35 * curl, turn - trunk.rotation.y, tilt)
+			for (const { side, lid, white, ear: flap } of eyes) {
+				const wide = squint && squint !== side ? 0 : clamp(open)
+				white.visible = wide > 0.08
+				white.scale.y = max(0.08, wide)
+				white.rotation.z = squint ? side * 0.33 : 0
+				lid.visible = !white.visible
 				const up = side === ear ? pricked : 0
 				flap.rotation.set(
 					-0.15 - 0.9 * flat + 0.25 * up,
@@ -366,13 +370,14 @@ function ippoFigure() {
 					0,
 					lerp(-side * 0.34, side * (0.9 + 0.5 * reach), loose),
 				)
-			for (const { side, hip, foot } of legs) {
+			for (const { side, hip, thigh, foot } of legs) {
 				const swing = sin(step * PI * 2 + (side > 0 ? 0 : PI))
 				const lift = max(0, cos(step * PI * 2 + (side > 0 ? 0 : PI)))
 				hip.position.z = 0.1 * gait * swing
 				hip.position.y = 0.27 + 0.07 * gait * lift
 				foot.rotation.x = -0.5 * gait * lift
-				hip.scale.y = 1 - 0.25 * curl
+				thigh.scale.y = 1 - 0.25 * curl
+				thigh.position.y = -0.054 * curl
 			}
 			sweepTail(loose, breath)
 		},
@@ -776,9 +781,10 @@ export function ippoStroll(scene, signal) {
 		} else if (mode === 'stirred') {
 			// One eye, and a long look down the nose.
 			const u = bump(age / IPPO.stir)
-			want.open = u > 0.2 ? 0.55 : 0
-			want.turn = clamp(toYou, -1.3, 1.3) * ease(u * 3)
-			want.nod = 0.1
+			want.open = u > 0.2 ? 0.39 : 0
+			want.turn = clamp(toYou, -2.05, 2.05) * ease(u * 3)
+			want.nod = -0.035
+			want.tilt = -0.04 * Math.sign(toYou)
 			want.flat = 0.5 * u
 			want.curl = onPerch(at.x, at.z) ? 0.8 : 0.25
 		} else if (mode === 'woken') {
@@ -791,8 +797,8 @@ export function ippoStroll(scene, signal) {
 			want.gait = down < 0 ? 1 : back < 0 ? 0.35 : 0
 			if (down < 0) step += dt * 3.4
 			else if (back < 0) step += dt * 1.2
-			want.nod = down < 0 ? 0 : back < 0 ? 0.95 : beat < 0 ? 0.15 : -0.1
-			want.turn = back < 0 ? 0 : clamp(toYou, -2.2, 2.2)
+			want.nod = down < 0 ? 0 : back < 0 ? 0.95 : beat < 0 ? 0.12 : -0.035
+			want.turn = back < 0 ? 0 : clamp(toYou, -2.72, 2.72)
 			want.tilt = 0
 			want.flat = back < 0 ? 0 : 1
 			want.let = back < 0 ? 0 : 1
@@ -816,6 +822,7 @@ export function ippoStroll(scene, signal) {
 		figure.root.visible = shown
 		figure.root.position.set(at.x, at.y - fell + rise, at.z)
 		figure.root.rotation.set(lean, yaw, 0, 'YXZ')
+		pose.squint = mode === 'stirred' ? (toYou < 0 ? -1 : 1) : 0
 		figure.draw(pose)
 
 		for (const p of prints) {
