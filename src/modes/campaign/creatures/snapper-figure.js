@@ -228,8 +228,19 @@ function leaf() {
 	return blade
 }
 
-// Two pliable stems and six curling roots, all swept into one indexed skin.
-function roots(runner, add) {
+// Two folded legs, with the shins and six curling toes swept into one skin.
+function roots(runner, painted, orange) {
+	const apron = new THREE.SphereGeometry(1, 20, 14)
+	const colors = [],
+		tint = new THREE.Color(),
+		high = new THREE.Color('#ffcf83')
+	const vertices = apron.attributes.position
+	for (let i = 0; i < vertices.count; i++) {
+		tint.set('#ec893c').lerp(high, ease(vertices.getY(i), -0.86, 0.9))
+		colors.push(tint.r, tint.g, tint.b)
+	}
+	apron.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+	const belly = painted(runner, apron, orange)
 	const steps = 8,
 		facets = 7,
 		count = 8 * (steps + 1) * facets
@@ -250,10 +261,22 @@ function roots(runner, add) {
 	skin.setIndex(faces)
 	skin.setAttribute('position', positions)
 	skin.setAttribute('normal', normals)
-	add(runner, skin, makeStyleMaterial('leaf')).frustumCulled = false
+	const dye = new Float32Array(count * 3)
+	const toe = new THREE.Color('#6e2632')
+	for (let i = 0; i < count; i++) {
+		const ring = Math.floor(i / facets) % (4 * (steps + 1))
+		const t = ring <= steps ? (0.72 * ring) / steps : 0.72 + (0.28 * (ring % (steps + 1))) / steps
+		tint
+			.set('#f58624')
+			.lerp(toe, t)
+			.toArray(dye, 3 * i)
+	}
+	skin.setAttribute('color', new THREE.BufferAttribute(dye, 3))
+	const legs = painted(runner, skin, orange)
+	legs.frustumCulled = legs.children[0].frustumCulled = false
 	const vec = () => new THREE.Vector3()
 	const path = Array.from({ length: steps + 1 }, vec)
-	const curve = new THREE.CubicBezierCurve3()
+	const widths = [0.125, 0.14, 0.126, 0.115, 0.094, 0.078, 0.084, 0.07, 0.074]
 	const tangent = vec(),
 		across = vec(),
 		front = vec(),
@@ -268,7 +291,7 @@ function roots(runner, add) {
 			tangent.subVectors(path[Math.min(steps, i + 1)], path[Math.max(0, i - 1)]).normalize()
 			front.crossVectors(tangent, axis).normalize()
 			across.crossVectors(front, tangent)
-			const r = stem ? 0.105 - 0.033 * t + 0.017 * sin(PI * t * 3) : 0.064 * (1 - t * t) + 0.002
+			const r = stem ? widths[i] : 0.074 * (1 - t * t) + 0.002
 			for (let j = 0; j < facets; j++) {
 				const a = (2 * PI * j) / facets
 				n.copy(across).multiplyScalar(cos(a)).addScaledVector(front, sin(a))
@@ -278,36 +301,41 @@ function roots(runner, add) {
 			}
 		}
 	}
-	return (fruit, chin, stride, run, coil, chomp, slide, trip) => {
+	return (fruit, stride, run, coil, chomp, slide, trip, gape) => {
+		const hip = fruit.position
+		// Keep the belly inside the round target, even on the way up. It flattens as he lands.
+		const bottom = Math.max(0.06, hip.y - 0.64)
+		const depth = (hip.y - 0.24 - 0.25 * gape - bottom) / 2
+		belly.visible = depth > 0.04
+		belly.position.set(0, bottom + depth, -0.02)
+		belly.scale.set(0.44, Math.max(0.04, depth), 0.39)
 		for (const [i, s] of sides.entries()) {
-			const swing = s * sin(stride) * run,
-				plant = s * cos(stride)
-			const tuck = (1 - plant) * 0.5 * run
-			const x = s * (0.298 + 0.133 * coil + 0.205 * slide + 0.135 * tuck)
-			const z =
-				-(1.15 / PI + 0.27 * Math.abs(swing)) * swing +
-				0.17 * s * coil +
-				0.39 * s * chomp +
-				0.5 * slide -
-				0.32 * trip
-			const y =
-				0.068 + 0.37 * tuck + 0.1 * Math.abs(swing) + 0.15 * chomp + 0.34 * trip * (i ? 0.46 : 1)
+			const swing = s * sin(stride) * run
+			const tuck = Math.abs(swing) * (0.5 - 0.45 * s * cos(stride))
+			const x = s * (0.46 + 0.07 * coil + 0.12 * slide - 0.07 * tuck)
+			const z = 0.13 + 0.06 * s - 0.46 * swing + 0.28 * s * chomp + 0.4 * slide - 0.25 * trip
+			const y = 0.08 + 0.33 * tuck + 0.15 * chomp + 0.28 * trip
 			ankle.set(x, y, z)
-			curve.v0
-				.set(0.261 * s, -0.244, -0.145)
-				.applyMatrix4(chin.matrix)
-				.applyMatrix4(fruit.matrix)
-			curve.v1.copy(curve.v0).addScaledVector(axis.set(s, -0.39, 0.9), 0.29 + 0.09 * coil)
-			curve.v2.set(x + s * 0.11, y + 0.17, z - 0.25 - 0.16 * tuck)
-			curve.v3.copy(ankle)
-			for (let j = 0; j <= steps; j++) curve.getPoint(j / steps, path[j])
+			// The knee comes forward beside the belly, the heel folds back behind it.
+			const height = Math.max(0.25, hip.y - y)
+			path[0].set(hip.x + s * 0.34, hip.y - 0.22, hip.z - 0.2)
+			path[3].set(s * (0.63 + 0.07 * coil), y + height * 0.43, 0.17 + z * 0.36)
+			path[6].set(s * 0.46, y + height * 0.16, z - 0.32)
+			path[8].copy(ankle)
+			for (const j of [0, 3]) {
+				path[j + 1].lerpVectors(path[j], path[j + 3], 0.45)
+				path[j + 2].lerpVectors(path[j], path[j + 3], 0.81)
+			}
+			path[7].lerpVectors(path[6], ankle, 0.52)
+			path[3].lerp(path[2], 0.12).lerp(path[4], 0.08)
+			path[6].lerp(path[5], 0.15).lerp(path[7], 0.1)
 			sweep(i * 4, 0, true)
 			// The trailing foot folds almost shut. Throw it out in front, then
 			// unroll the three ends in succession and spread them over the stone.
 			for (let j = -1; j <= 1; j++) {
 				const fold = ease(tuck, 0.08 + 0.08 * j, 0.74 + 0.09 * j)
 				const a = j * (0.81 - 0.48 * fold) + 0.13 * s + 0.18 * s * slide
-				const length = (j === 0 ? 0.406 : 0.339) / steps
+				const length = (j === 0 ? 0.32 : 0.27) / steps
 				const pitch = -0.39 - 0.35 * swing + 0.63 * slide + 0.34 * s * chomp
 				path[0].copy(ankle)
 				for (let k = 1; k <= steps; k++) {
@@ -317,7 +345,7 @@ function roots(runner, add) {
 						p = path[k - 1]
 					path[k].set(
 						p.x + sin(a) * d,
-						Math.max(0.05 - 0.022 * u, p.y + length * sin(curl)),
+						Math.max(0.08 - 0.055 * u * u, p.y + length * sin(curl)),
 						p.z + cos(a) * d,
 					)
 				}
@@ -416,7 +444,7 @@ export function snapperFigure(index = 0) {
 		makeStyleMaterial('terracotta'),
 	)
 	tongue.position.set(-0.094, -0.166, 0.164)
-	const step = roots(runner, add)
+	const step = roots(runner, painted, orange)
 	function pivot(jaw, a) {
 		jaw.rotation.x = a
 		jaw.position.set(0, -hinge * sin(a), hinge * (cos(a) - 1))
@@ -542,7 +570,7 @@ export function snapperFigure(index = 0) {
 			pivot(crown, -0.319 * gape)
 			pivot(chin, 0.361 * gape)
 			open(crown, chin)
-			step(fruit, chin, stride, run, coil, chomp, slide, trip)
+			step(fruit, stride, run, coil, chomp, slide, trip, gape)
 			shadow.scale
 				.set(0.61, 1, 0.55)
 				.multiplyScalar(SIZE * (1 - 0.22 * hop) * (1 - ease(age, 0.04, 0.49)))
