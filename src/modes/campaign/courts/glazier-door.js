@@ -56,12 +56,17 @@ export function buildGlazierPorch(local, collision) {
 			w.block('porcelain', x, z, wide, deep, y - 0.3, y + 2.5, 0.05)
 			w.block('celadon', x, z, wide + 0.12, deep + 0.12, y + 2.5, y + 2.66, 0.05)
 		}
-		const long = -58.5 - x0
-		for (const z of [z0 + 0.2, z1 - 0.2]) wall(x0 + long / 2, z, long, 0.4)
+		// Let the porcelain project past the kerbs and deck on all three outer faces.
+		// Keep the inside edge and the solid walls where they were.
+		const lip = w === local ? 0.03 : 0
+		const west = x0 - lip
+		const long = -58.5 - west
+		for (const z of [z0 + 0.2 - lip / 2, z1 - 0.2 + lip / 2])
+			wall(west + long / 2, z, long, 0.4 + lip)
 		for (const s of [-1, 1]) {
 			const from = 2.05
 			const to = (z1 - z0) / 2 - 0.4
-			wall(x0 + 0.2, middle + (s * (from + to)) / 2, 0.4, to - from)
+			wall(x0 + 0.2 - lip / 2, middle + (s * (from + to)) / 2, 0.4 + lip, to - from)
 		}
 		w.block('umber', gate.x - 0.36, gate.z, 0.72, 4.1, y, y + 4.35)
 		w.vault('celadon', gate.x + 0.42, gate.z, 4.1, 0.92, y, y + 4.5, 1.44, y + 2.5, { side: true })
