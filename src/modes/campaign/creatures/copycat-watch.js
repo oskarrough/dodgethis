@@ -3,7 +3,7 @@ import './copycat-watch.css'
 // The Copycat bridge race's pocket stopwatch (ink & cream, Redaction numerals) and optional
 // keyboard-only A/D rhythm sprint. Never interrupts the walk or leaks outside the bridge race.
 
-const { abs, cos, max, min, sin, PI } = Math
+const { cos, min, sin, PI } = Math
 const fmt = (s) => `${s.toFixed(3)}s`
 
 // SVG pocket chronograph: 1 revolution = 1.000 s on the main oxide sweep hand, 0–10 s sub-dial.
@@ -95,15 +95,30 @@ export function raceWatch(signal) {
 	const capA = root.querySelector('[data-k="KeyA"]')
 	const capD = root.querySelector('[data-k="KeyD"]')
 
+	document.body.append(strideRow)
+	signal.addEventListener('abort', () => strideRow.remove(), { once: true })
+
 	let lastPhase = ''
 	let lastText = ''
 	let lastBest = ''
 
 	function hide() {
+		strideRow.hidden = true
 		root.hidden = true
 	}
 
 	function update({ visible, phase, elapsed, time, won, best, newBest, fading, keyboard, sprint }) {
+		// Show the beat until the runner has picked it up.
+		strideRow.hidden = !visible || !keyboard || !sprint?.active || sprint.cadence >= 0.6
+		if (!strideRow.hidden) {
+			const nextA = sprint.lastKey
+				? sprint.lastKey === 'KeyD'
+				: Math.floor(sprint.clock * 3) % 2 === 0
+			capA.classList.toggle('cue', nextA)
+			capD.classList.toggle('cue', !nextA)
+			capA.classList.toggle('hit', sprint.flash && !nextA)
+			capD.classList.toggle('hit', sprint.flash && nextA)
+		}
 		const show = visible && phase !== 'idle'
 		root.hidden = !show
 		if (!show) return
@@ -141,116 +156,58 @@ export function raceWatch(signal) {
 				star.hidden = !newBest
 			}
 		}
-
-		// Quiet A/D cue only for keyboard players during an active race.
-		const showCaps = !!keyboard && (phase === 'armed' || phase === 'running') && sprint?.active
-		strideRow.hidden = !showCaps
-		if (showCaps) {
-			const cadence = sprint.cadence ?? 0
-			const hitKey = sprint.flash > 0 ? sprint.lastKey : null
-			// Gently alternate a subtle highlight while idle; once pumping, cue the opposite key.
-			const cueKey =
-				cadence > 0.08 && sprint.lastKey
-					? sprint.lastKey === 'KeyA'
-						? 'KeyD'
-						: 'KeyA'
-					: Math.floor((sprint.clock ?? 0) * 2.6) % 2 === 0
-						? 'KeyA'
-						: 'KeyD'
-			capA.classList.toggle('hit', hitKey === 'KeyA')
-			capD.classList.toggle('hit', hitKey === 'KeyD')
-			capA.classList.toggle('cue', hitKey !== 'KeyA' && cueKey === 'KeyA')
-			capD.classList.toggle('cue', hitKey !== 'KeyD' && cueKey === 'KeyD')
-		}
 	}
 
 	return { update, hide }
 }
 
-// Optional arcade sprint: alternating fresh A/D keystrokes while running forward on the bridge race.
-// Rewards rhythm (0.12–0.38 s between alternating taps), ignores key-repeat and frantic mash,
-// preserves steering on held A/D, and zeroes immediately off the bridge.
+// Two fresh, opposite taps commit a stride. A held key still steers.
 export function raceSprint() {
-	let clock = 0
 	let active = false
-	let cadence = 0 // 0..1
+	let clock = 0
+	let cadence = 0
 	let lastKey = null
 	let lastAt = -Infinity
-	let dampen = 0 // brief lateral softening right on an alternating stroke
-	let flash = 0
 	let pendingCue = false
 
 	function reset() {
-		cadence = 0
+		active = false
+		clock = cadence = 0
 		lastKey = null
 		lastAt = -Infinity
-		dampen = 0
-		flash = 0
 		pendingCue = false
-		active = false
 	}
 
 	function stroke(code) {
 		if (!active || (code !== 'KeyA' && code !== 'KeyD')) return
 		const gap = clock - lastAt
-		if (lastKey && code !== lastKey) {
-			if (gap >= 0.12 && gap <= 0.38) {
-				// Sweet-spot alternating rhythm.
-				cadence = min(1, cadence + 0.36)
-				dampen = 0.14
-				pendingCue = true
-			} else if ((gap >= 0.085 && gap < 0.12) || (gap > 0.38 && gap <= 0.56)) {
-				// Slightly quick or slow, still alternating.
-				cadence = min(1, cadence + 0.16)
-				dampen = 0.12
-				pendingCue = true
-			}
-			// Below 0.085 s (frantic/macro mash) or > 0.56 s (idle): no cadence reward.
-		}
+		if (lastKey && code !== lastKey && gap <= 0.65) {
+			cadence = min(1, cadence + (gap >= 0.085 && gap <= 0.4 ? 0.36 : 0.16))
+			pendingCue = true
+		} else cadence = 0
 		lastKey = code
 		lastAt = clock
-		flash = 0.14
 	}
 
-	// Called once per sim frame in stepWalk before sim.step. Returns move untouched outside the race.
-	function stride(move, onRaceBridge, dir, yaw, dt) {
-		if (!onRaceBridge || !(dt > 0)) {
-			if (active || cadence > 0) reset()
+	function stride(move, dir, yaw, dt) {
+		if (!dir || dir * sin(yaw) < 0.65 || move.z > 0 || !(dt > 0)) {
+			if (active) reset()
 			return move
 		}
 		active = true
 		clock += dt
-		dampen = max(0, dampen - dt)
-		flash = max(0, flash - dt)
-
-		// Player world-space wish direction from local move (x right, z back; forward is move.z < 0).
-		const s = sin(yaw),
-			c = cos(yaw)
-		const mx = move.x * c + move.z * s
-		// Bridge +u is west (-x), so dir > 0 heads west (mx < 0) and dir < 0 heads east (mx > 0).
-		const alongRace = -mx * dir
-		const pushingForward = move.z < -0.2 && alongRace > 0.35
-
-		if (!pushingForward) {
-			cadence = max(0, cadence - dt * 3.5)
+		const idle = clock - lastAt
+		if (idle > 0.65) lastKey = null
+		if (idle > 0.42) cadence = 0
+		if (move.x && idle > 0.18) {
+			cadence = 0
 			return move
 		}
+		if (!cadence) return idle <= 0.18 ? { x: 0, z: move.z } : move
 
-		// Gentle decay between strokes; rhythm sustains peak, stopping strokes winds smoothly down.
-		const idle = clock - lastAt
-		const decay = idle > 0.42 ? 1.5 : 0.75
-		cadence = max(0, cadence - dt * decay)
-
-		if (cadence <= 0.001 && dampen <= 0) return move
-
-		const boost = 1 + 0.34 * cadence // up to 1.34× walk speed (~6.10 m/s), still below Copycat's 7.5 m/s
-		// Keep held steering intact; only soften the tiny sideways kick on the beat of an alternating tap
-		// while restoring the full forward stride component that diagonal normalization would otherwise dip.
-		if (dampen > 0 && abs(move.x) > 0) {
-			const forward = max(abs(move.z), min(1, Math.hypot(move.x, move.z)))
-			return { x: move.x * 0.25, z: -forward * boost }
-		}
-		return { x: move.x, z: move.z * boost }
+		// Project the bridge axis into camera space, even with Copycat off to one side.
+		const speed = -dir * (1 + 0.34 * cadence)
+		return { x: speed * cos(yaw), z: speed * sin(yaw) }
 	}
 
 	function takeCue() {
@@ -265,7 +222,7 @@ export function raceSprint() {
 		reset,
 		takeCue,
 		get state() {
-			return { active, cadence, lastKey, flash, clock }
+			return { active, cadence, lastKey, flash: clock - lastAt < 0.14, clock }
 		},
 	}
 }

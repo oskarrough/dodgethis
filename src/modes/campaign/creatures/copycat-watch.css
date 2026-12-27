@@ -129,12 +129,16 @@
 	display: none;
 }
 
-/* Quiet keyboard-only A/D rhythm cue tucked beneath the dial while racing. */
 .copycat-stride {
+	position: fixed;
+	top: 70%;
+	left: 50%;
+	translate: -50% -50%;
+	z-index: 6;
+	pointer-events: none;
 	display: flex;
 	align-items: center;
-	gap: 6px;
-	opacity: 0.88;
+	gap: 12px;
 }
 .copycat-stride[hidden] {
 	display: none;
@@ -142,21 +146,20 @@
 .copycat-cap {
 	display: inline-grid;
 	place-items: center;
-	width: 22px;
-	height: 22px;
+	width: 40px;
+	height: 40px;
 	border: 1.5px solid var(--ui-text, #26445f);
 	border-radius: 4px;
 	background: var(--ui-paper, #fbf0d9);
 	box-shadow: 0 2px 0 color-mix(in srgb, var(--ui-text, #26445f) 45%, transparent);
-	font: 400 12px / 1 var(--key-font, Redaction-70-Bold, serif);
+	font: 400 22px / 1 var(--key-font, Redaction-70-Bold, serif);
 	color: var(--ui-text, #26445f);
-	transition:
-		transform 0.07s ease,
-		background-color 0.08s ease;
+	transition: transform 0.07s ease;
 }
 .copycat-cap.cue {
-	background: var(--ui-wash, #f6cf9c);
-	transform: translateY(-1px);
+	transform: translateY(-6px);
+	background: var(--ui-text, #26445f);
+	color: var(--ui-paper, #fbf0d9);
 }
 .copycat-cap.hit {
 	background: var(--ui-wash, #f6cf9c);

@@ -126,12 +126,12 @@
 	{
 		"at": "2026-12-25T23:27:23.805Z",
 		"title": "Copycat stopwatch",
-		"ask": "Does tapping A and D in turn feel like sprinting, and does the watch tempt you back across?",
+		"ask": "After you beat Copycat, can you race back with just A and D?",
 		"status": "To review",
 		"media": [],
 		"links": [
 			{
-				"label": "Race",
+				"label": "Race Copycat and turn back for a rematch",
 				"href": "/play?at=race"
 			}
 		],

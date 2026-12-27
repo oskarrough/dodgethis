@@ -17,7 +17,7 @@ import { still, throwOf } from './your-throw.js'
 // fresh non-repeat KeyA/KeyD strokes; `copycat.hide()` hides the stopwatch when leaving the walk;
 // `copycat.reset()` resets on restart.
 
-const { abs, hypot, max, min } = Math
+const { hypot, max, min } = Math
 const BODY = { r: 0.34, y: 0.42 }
 const earshot = 22
 
@@ -164,15 +164,9 @@ export function copycatOn(
 		figure.draw(mind.pose)
 	}
 
-	function onBridgeDeck(p) {
-		const pu = bridge.x - p.x
-		return (
-			abs(p.z - bridge.z) < 1.8 && abs(p.y - bridge.y) < 2 && pu > -0.6 && pu < bridge.length + 0.6
-		)
-	}
-
 	function copycat(dt, sim, camera, challenged, ui = {}) {
 		const visible = ui.visible !== false && !challenged
+		if (!visible || !ui.keyboard) sprint.reset()
 		if (!(dt > 0)) {
 			watch.update({
 				visible,
@@ -227,10 +221,9 @@ export function copycatOn(
 	}
 
 	copycat.stroke = (code) => {
-		if (mind.racing) sprint.stroke(code)
+		sprint.stroke(code)
 	}
-	copycat.stride = (move, p, yaw, dt) =>
-		sprint.stride(move, mind.racing && onBridgeDeck(p), mind.dir, yaw, dt)
+	copycat.stride = (move, p, yaw, dt) => sprint.stride(move, won && mind.runDirection(p), yaw, dt)
 	copycat.hide = () => {
 		sprint.reset()
 		watch.hide()

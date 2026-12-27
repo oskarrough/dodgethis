@@ -77,6 +77,7 @@ export const ledge = {
 }
 
 const finishLine = L - C.line
+const canStart = ['lying', 'adore', 'mark', 'puff', 'won', 'lost', 'home']
 const inRace = ['race', 'skid', 'scramble', 'mimic', 'act', 'tiptoe', 'teeter', 'tempt']
 const DONE_HOLD = 5.5
 const LOST_GRACE = 2.5
@@ -335,8 +336,18 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 				const across = blocked && ahead > 0 && abs(round - z) > 0.2
 				if (blocked && abs(lineU - u) > 0.3) trot(across ? u : lineU, round, 2.6)
 				else if (trot(lineU, lane(), 2.6)) {
-					want = heading()
-					target = P.markPose(age, look)
+					// Before your first win it practises being you, running furiously on the spot.
+					if (!friend() && d < 9) {
+						want = bearing
+						stride += (dt * speed) / 0.48
+						target =
+							speed > 0.7
+								? P.runPose(stride, speed, look)
+								: P.mimicPose(age, look, p.pitch ?? 0, false)
+					} else {
+						want = heading()
+						target = P.markPose(age, look)
+					}
 				}
 				if (awayFor > 1.5 || (age > 25 && d > 6)) enter('home')
 				break
@@ -685,10 +696,7 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 					win()
 				}
 			}
-		} else if (
-			setsOff &&
-			['lying', 'adore', 'mark', 'puff', 'won', 'lost', 'home'].includes(mode)
-		) {
+		} else if (setsOff && canStart.includes(mode)) {
 			const ready = mode === 'mark' && nearEnd === dir
 			v = heard = fooled = 0
 			if (abs(off) < 0.4) side = -nearEnd
@@ -731,13 +739,15 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 		}
 
 		// Your jump, a beat late.
-		if (jumped && hopDue === null && !hop && (mode === 'race' || mode === 'mimic')) hopDue = C.late
+		const copies =
+			mode === 'race' || mode === 'mimic' || mode === 'scramble' || (mode === 'mark' && d < 9)
+		if (jumped && hopDue === null && !hop && copies) hopDue = C.late
 		if (hopDue !== null) {
 			hopDue -= dt
-			if (mode !== 'race' && mode !== 'mimic' && mode !== 'skid') hopDue = null
+			if (!copies && mode !== 'skid') hopDue = null
 			else if (hopDue <= 0) {
 				hopDue = null
-				hop = { age: 0, down: false, standing: mode === 'mimic', pace: v * 0.92 }
+				hop = { age: 0, down: false, standing: mode === 'mimic' || mode === 'mark', pace: v * 0.92 }
 				cue('hop')
 			}
 		}
@@ -912,6 +922,16 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 		},
 		get speed() {
 			return v
+		},
+		// Include the last strides after Copycat crosses first, until your watch stops.
+		runDirection(p) {
+			const pu = bridge.x - p.x
+			const near = min(pu, L - pu)
+			if (abs(p.z - bridge.z) >= 1.6 || abs(p.y - bridge.y) >= 2 || near < -0.6) return 0
+			if (this.racing || timer.phase === 'running') return dir
+			// The first pair of taps can start a rematch under either banner.
+			if (near >= C.line + 1.4 || !canStart.includes(mode)) return 0
+			return pu < L / 2 ? 1 : -1
 		},
 		get racing() {
 			return inRace.includes(mode) && playerOnBridge
