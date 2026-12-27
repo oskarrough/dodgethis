@@ -726,8 +726,8 @@ export function createLobbyFloor(scene, renderer) {
 			depthWrite: false,
 			// The forward pass tests against a copied depth buffer; pull the glaze onto the ground.
 			polygonOffset: true,
-			polygonOffsetFactor: -2,
-			polygonOffsetUnits: -8,
+			polygonOffsetFactor: -1,
+			polygonOffsetUnits: -1,
 		}),
 		'lobby-floor',
 		-2, // under stamps and every other forward effect

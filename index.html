@@ -1292,6 +1292,16 @@
 				gap: 12px;
 				pointer-events: none;
 			}
+			/* No room for this row beside the right-hand one. */
+			@media (max-width: 500px) {
+				.corner-nav {
+					flex-direction: column;
+					align-items: flex-start;
+				}
+				.splash {
+					top: 128px;
+				}
+			}
 			.corner-nav :is(.back-button, .online-entry) {
 				position: relative;
 				height: var(--corner-size);

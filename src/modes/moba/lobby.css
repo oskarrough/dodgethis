@@ -21,6 +21,11 @@
 	text-align: center;
 }
 
+/* Health bars would draw over the picker. */
+body:has(.portal-picker:not([hidden])) .moba-unit-health {
+	visibility: hidden;
+}
+
 @media (max-width: 600px) {
 	/* Scale the parts, not the bar: its transform carries its screen position. */
 	body:has(.front-lobby) .moba-unit-health > * {

@@ -108,11 +108,21 @@ export function createPortalLobby({
 	mapCaption.querySelector('b').textContent = mapLayout(setup.map).name
 	const captionAt = new THREE.Vector3(p.tearRadius * 0.8, 0, p.z)
 	const projected = new THREE.Vector3()
+	const captionTop = new THREE.Vector3(p.x, p.tearRadius * 2, p.z)
 	function placeCaption(camera) {
 		projected.copy(captionAt).project(camera)
 		mapCaption.hidden = projected.z < -1 || projected.z > 1
-		mapCaption.style.left = `${((projected.x + 1) * innerWidth) / 2}px`
-		mapCaption.style.top = `${((1 - projected.y) * innerHeight) / 2}px`
+		let x = ((projected.x + 1) * innerWidth) / 2
+		let y = ((1 - projected.y) * innerHeight) / 2
+		// No room beside the tear before the right-hand cards, as on an upright phone: it goes on top.
+		if (x + mapCaption.offsetWidth > fit.right - 8) {
+			x = (innerWidth - mapCaption.offsetWidth) / 2
+			y = ((1 - projected.copy(captionTop).project(camera).y) * innerHeight) / 2 - 8
+			// Clear of the top row of cards: the name hangs above y.
+			y = Math.max(y, fit.top + mapCaption.offsetHeight)
+		}
+		mapCaption.style.left = `${x}px`
+		mapCaption.style.top = `${y}px`
 	}
 	// The difficulty gallery (lobby-props.js): three plates on the floor, each with its word; stand on one to pick it.
 	// The pick stands up, the others lie flat; it sets how hard the enemy bots play, or how hard the Wardens and their packs come.
@@ -144,7 +154,8 @@ export function createPortalLobby({
 				item.width = word.offsetWidth
 			}
 			const room = 0.8 * Math.abs(edge.x - projected.x) * innerWidth
-			const fit = item.width ? Math.min(1, room / item.width) : 1
+			// Never shrunk past reading.
+			const fit = item.width ? Math.max(0.65, Math.min(1, room / item.width)) : 1
 			word.style.transform = `translate(-50%, -50%) perspective(200px) rotateX(${lean * lie}deg) scale(${fit})`
 		}
 	}
@@ -225,21 +236,25 @@ export function createPortalLobby({
 	// The whole saucer in frame between the team columns; nothing follows.
 	const extent = saucerExtent()
 	const fitter = new THREE.PerspectiveCamera()
-	const fit = { key: '', x: 0, z: 0, distance: 30 }
+	const fit = { key: '', right: innerWidth, top: 0, x: 0, z: 0, distance: 30 }
 	const point = new THREE.Vector3()
 	function frame() {
 		const c = tune.lobby.camera
 		const sides = [...el.querySelectorAll('.portal-team')].map((s) => s.getBoundingClientRect())
-		const left = Math.max(0, ...sides.filter((r) => r.left < innerWidth / 2).map((r) => r.right))
-		const right = Math.min(
-			innerWidth,
-			...sides.filter((r) => r.left >= innerWidth / 2).map((r) => r.left),
-		)
-		const top = c.top
-		const bottom = innerHeight - c.margin * 4
+		let left = 0
+		let right = innerWidth
+		let top = c.top
+		let bottom = innerHeight - c.margin * 4
+		for (const r of sides) {
+			if (r.width > r.height) {
+				if (r.top < innerHeight / 2) top = Math.max(top, r.bottom)
+				else bottom = Math.min(bottom, r.top)
+			} else if (r.left < innerWidth / 2) left = Math.max(left, r.right)
+			else right = Math.min(right, r.left)
+		}
 		const key = [innerWidth, innerHeight, left, right, top, bottom].join()
 		if (key === fit.key) return fit
-		fit.key = key
+		Object.assign(fit, { key, right, top })
 		const pitch = Math.atan2(c.height, c.back)
 		const ray = new THREE.Vector3(0, -Math.sin(pitch), -Math.cos(pitch))
 		fitter.fov = c.fov
@@ -523,12 +538,20 @@ export function createPortalLobby({
 			// Beside the seat, facing the middle, centred on it as far as the screen allows.
 			const at = seatViews[readySeats.seats.indexOf(seat)].button.getBoundingClientRect()
 			const gap = 14
-			const x = seat.team === 'A' ? at.right + gap : at.left - picker.offsetWidth - gap
-			const mid = at.top + at.height / 2
-			const y = Math.max(
-				8,
-				Math.min(innerHeight - picker.offsetHeight - 8, mid - picker.offsetHeight / 2),
-			)
+			const { offsetWidth: w, offsetHeight: h } = picker
+			const within = (v, room) => Math.max(8, Math.min(room - 8, v))
+			// From a row of cards it opens toward the floor.
+			const strip = strips[seat.team].getBoundingClientRect()
+			const row = strip.width > strip.height
+			const a = seat.team === 'A'
+			const x = row
+				? within(at.left + at.width / 2 - w / 2, innerWidth - w)
+				: a
+					? at.right + gap
+					: at.left - w - gap
+			const y = row
+				? within(a ? at.bottom + gap : at.top - h - gap, innerHeight - h)
+				: within(at.top + at.height / 2 - h / 2, innerHeight - h)
 			picker.style.left = `${x}px`
 			picker.style.top = `${y}px`
 		}
