@@ -274,6 +274,57 @@ export function clayWorld() {
 	}
 }
 
+// Raise a vault's small openings with the island, as its sill and spring are raised.
+function liftLights(options, dy) {
+	if (!dy || !options?.lights?.length) return options
+	const lights = options.lights.map(([cx, sill, r, shoulder, h]) => [
+		cx,
+		sill + dy,
+		r,
+		shoulder + dy,
+		h,
+	])
+	return { ...options, lights }
+}
+
+// Mirror every solid form from an island's local clayWorld into the shared world collider.
+export function mirrorWorld(local, collision, offset = { x: 0, y: 0, z: 0 }) {
+	let scenery = false
+	const { x: ox, y: oy, z: oz } = offset
+	return {
+		block(clay, x, z, w, d, low, top, bevel) {
+			if (!scenery) collision.block(clay, x + ox, z + oz, w, d, low + oy, top + oy, bevel)
+			return local.block(clay, x, z, w, d, low, top, bevel)
+		},
+		dome(clay, x, z, y, radius) {
+			local.dome(clay, x, z, y, radius)
+		},
+		vault(clay, x, z, w, d, low, top, radius, spring, options) {
+			local.vault(clay, x, z, w, d, low, top, radius, spring, options)
+			if (scenery) return
+			collision.vault(
+				clay,
+				x + ox,
+				z + oz,
+				w,
+				d,
+				low + oy,
+				top + oy,
+				radius,
+				spring + oy,
+				liftLights(options, oy),
+			)
+		},
+		backdrop(on = true) {
+			scenery = on
+			local.backdrop(on)
+		},
+		get geometry() {
+			return local.geometry
+		},
+	}
+}
+
 // Shape only the visible stone. The buried part of a flush kerb would share the
 // deck's vertical face, so sink just its bevel. Butt the side runs against the ends.
 export function seatKerbs(y, kerbs) {
@@ -593,14 +644,14 @@ export function buildApproachCourt(
 }
 
 // Split a horizontal kerb span around optional doorway gaps [centre, halfWidth].
-function kerbSpan(emit, start, end, gaps = []) {
+export function kerbSpan(emit, start, end, gaps = [], minLength = 0.15) {
 	let lo = start
 	for (const [c, half] of [...gaps].sort((a, b) => a[0] - b[0])) {
 		const a = Math.max(lo, c - half)
-		if (a - lo > 0.15) emit((lo + a) / 2, a - lo)
+		if (a - lo > minLength) emit((lo + a) / 2, a - lo)
 		lo = Math.max(lo, c + half)
 	}
-	if (end - lo > 0.15) emit((lo + end) / 2, end - lo)
+	if (end - lo > minLength) emit((lo + end) / 2, end - lo)
 }
 
 // The gate, the west arcade and the kiln are placed pieces; the yard and its kerbs are not.
@@ -698,16 +749,7 @@ export function aqueduct(
 	if (footedTower) backdrop(false)
 	else {
 		const { x, z: tz, w, d, low, top, radius, spring, options } = waterTower
-		vault(white, x, z + tz, w, d, y + low, y + top, radius, y + spring, {
-			...options,
-			lights: options.lights.map(([cx, sill, r, shoulder, h]) => [
-				cx,
-				y + sill,
-				r,
-				y + shoulder,
-				h,
-			]),
-		})
+		vault(white, x, z + tz, w, d, y + low, y + top, radius, y + spring, liftLights(options, y))
 	}
 	block(white, -0.45, z - 9.4, 3.25, 2.18, y + 12.7, y + 13.95)
 	block(white, -1.75, z - 7.8, 3.2, 1.15, y + 4.4, y + 4.82, 0.08)

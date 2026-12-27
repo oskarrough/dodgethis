@@ -1,26 +1,11 @@
 import * as THREE from 'three'
-import { clayWorld, seatKerbs } from './architecture.js'
+import { clayWorld, kerbSpan, mirrorWorld, seatKerbs } from './architecture.js'
 import { clayPalette } from './light.js'
 
 const sun = new THREE.Vector3(...clayPalette.light.dir).divideScalar(clayPalette.light.dir[1])
 
-function mirrorWorld(local, collision) {
-	return {
-		block(clay, x, z, w, d, low, top, bevel) {
-			local.block(clay, x, z, w, d, low, top, bevel)
-			collision.block(clay, x, z, w, d, low, top, bevel)
-		},
-		dome(clay, x, z, y, radius) {
-			local.dome(clay, x, z, y, radius)
-		},
-		vault(clay, x, z, w, d, low, top, radius, spring, options) {
-			local.vault(clay, x, z, w, d, low, top, radius, spring, options)
-			collision.vault(clay, x, z, w, d, low, top, radius, spring, options)
-		},
-	}
-}
-
-function localPrint(forms, n = 512) {
+// Compute a local sun-plate frame covering an island's forms with margin for cast shadows.
+export function localPrint(forms, n = 320) {
 	let minX = Infinity,
 		maxX = -Infinity,
 		minZ = Infinity,
@@ -43,61 +28,51 @@ function localPrint(forms, n = 512) {
 // Keep slab tops off exact y = 0 so every step enters stoneware rather than base.
 const safeY = (y) => (Math.abs(y) < 1e-4 ? 0.002 : y)
 
-// Emit a kerb strip along X or Z, split cleanly around any [centre, halfWidth] openings.
-function kerbEdge(
-	w,
-	clay,
-	{ alongZ, fixed, start, end, y, height = 0.36, thick = 0.28, gaps = [] },
-) {
-	let lo = start
-	for (const [c, half] of [...gaps].sort((a, b) => a[0] - b[0])) {
-		const a = Math.max(lo, c - half)
-		if (a - lo > 0.16) {
-			const mid = (lo + a) / 2
-			const span = a - lo
-			w.block(
-				clay,
-				alongZ ? fixed : mid,
-				alongZ ? mid : fixed,
-				alongZ ? thick : span,
-				alongZ ? span : thick,
-				y - 0.35,
-				safeY(y + height),
-				0.05,
-			)
-		}
-		lo = Math.max(lo, c + half)
-	}
-	if (end - lo > 0.16) {
-		const mid = (lo + end) / 2
-		const span = end - lo
+function kerbEdge(w, clay, y, axis, fixed, start, end, gaps) {
+	const alongZ = axis === 'z'
+	function strip(mid, span) {
 		w.block(
 			clay,
 			alongZ ? fixed : mid,
 			alongZ ? mid : fixed,
-			alongZ ? thick : span,
-			alongZ ? span : thick,
+			alongZ ? 0.28 : span,
+			alongZ ? span : 0.28,
 			y - 0.35,
-			safeY(y + height),
+			safeY(y + 0.36),
 			0.05,
 		)
 	}
+	kerbSpan(strip, start, end, gaps, 0.16)
+}
+
+// The bridges between islands have wider arches and lower kerbs on the stairs.
+const islandBridge = { width: 3.2, kerb: 'biscuit', stairKerb: 0.3, archSpan: 5.5, archDrop: 0.65 }
+const route = { width: 3.4, kerb: 'celadon', stairKerb: 0.32, archSpan: 5.2, archDrop: 0.68 }
+
+export function addBridge(local, collision, spec) {
+	buildSpan(local, collision, islandBridge, spec)
+}
+
+export function addSpan(local, collision, spec) {
+	buildSpan(local, collision, route, spec)
 }
 
 // Stone bridge or stepped flight with side kerbs and oxide viaduct arches underneath.
-export function addSpan(
+function buildSpan(
 	local,
 	collision,
+	style,
 	{
 		from,
 		to,
-		width = 3.4,
+		width = style.width,
 		clay = 'sand',
-		kerb = 'celadon',
+		kerb = style.kerb,
 		kerbTrimStart = 0,
 		kerbTrimEnd = 0,
 		stepHeight = 0.225,
 		arches = true,
+		retreat,
 	},
 ) {
 	const [x0, y0, z0] = from
@@ -143,24 +118,27 @@ export function addSpan(
 		}
 	} else {
 		const tread = len / steps
+		// Heltborg's last tread meets the landing flush. Only the flight beyond it leads away.
+		const flight = retreat ? mirrorWorld(local, retreat) : w
 		for (let i = 0; i < steps; i++) {
+			const stone = i === steps - 1 ? w : flight
 			const t = (i + 0.5) / steps
 			const cx = x0 + (x1 - x0) * t
 			const cz = z0 + (z1 - z0) * t
 			const top = safeY(y0 + dy * ((i + 1) / steps))
 			const slab = tread + 0.04
-			w.block(clay, cx, cz, alongZ ? width : slab, alongZ ? slab : width, top - 0.9, top, 0.035)
+			stone.block(clay, cx, cz, alongZ ? width : slab, alongZ ? slab : width, top - 0.9, top, 0.035)
 			if (i === 0 && kerbTrimStart >= tread) continue
 			if (i === steps - 1 && kerbTrimEnd >= tread) continue
 			for (const s of [-1, 1]) {
-				w.block(
+				stone.block(
 					kerb,
 					alongZ ? cx + s * kerbOff : cx,
 					alongZ ? cz : cz + s * kerbOff,
 					alongZ ? kerbW : slab,
 					alongZ ? slab : kerbW,
 					top - 0.65,
-					safeY(top + 0.32),
+					safeY(top + style.stairKerb),
 					0.04,
 				)
 			}
@@ -168,8 +146,9 @@ export function addSpan(
 	}
 
 	if (!arches) return
-	const spanCount = Math.max(1, Math.round(len / 5.2))
+	const spanCount = Math.max(1, Math.round(len / style.archSpan))
 	const spanLen = len / spanCount
+	local.backdrop()
 	for (let i = 0; i < spanCount; i++) {
 		const t = (i + 0.5) / spanCount
 		const cx = x0 + (x1 - x0) * t
@@ -177,7 +156,7 @@ export function addSpan(
 		const archTop =
 			Math.min(y0, y1) +
 			Math.abs(dy) * (dy >= 0 ? i / spanCount : (spanCount - 1 - i) / spanCount) -
-			0.68
+			style.archDrop
 		const r = Math.min(spanLen * 0.34, 1.9)
 		local.vault(
 			'oxide',
@@ -212,38 +191,10 @@ export function addTerrace(
 	const x1 = cx + width / 2
 	const z0 = cz - depth / 2
 	const z1 = cz + depth / 2
-	kerbEdge(mw, kerb, {
-		alongZ: false,
-		fixed: z0 + 0.14,
-		start: x0,
-		end: x1,
-		y: top,
-		gaps: gaps.north,
-	})
-	kerbEdge(mw, kerb, {
-		alongZ: false,
-		fixed: z1 - 0.14,
-		start: x0,
-		end: x1,
-		y: top,
-		gaps: gaps.south,
-	})
-	kerbEdge(mw, kerb, {
-		alongZ: true,
-		fixed: x0 + 0.14,
-		start: z0,
-		end: z1,
-		y: top,
-		gaps: gaps.west,
-	})
-	kerbEdge(mw, kerb, {
-		alongZ: true,
-		fixed: x1 - 0.14,
-		start: z0,
-		end: z1,
-		y: top,
-		gaps: gaps.east,
-	})
+	kerbEdge(mw, kerb, top, 'x', z0 + 0.14, x0, x1, gaps.north)
+	kerbEdge(mw, kerb, top, 'x', z1 - 0.14, x0, x1, gaps.south)
+	kerbEdge(mw, kerb, top, 'z', x0 + 0.14, z0, z1, gaps.west)
+	kerbEdge(mw, kerb, top, 'z', x1 - 0.14, z0, z1, gaps.east)
 	seatKerbs(top, local.geometry.forms.slice(firstKerb))
 }
 
@@ -260,11 +211,12 @@ function addGreatGateCollision(collision) {
 	collision.block('porcelain', -1, -36, 6, 8, -18, 76.5)
 }
 
-export function makeSegment(name, build) {
+export function makeSegment(name, build, joins) {
 	const local = clayWorld()
 	build(local)
 	return {
 		name,
+		...(joins && { joins }),
 		level: 0,
 		offset: { x: 0, y: 0, z: 0 },
 		forms: local.geometry.forms,
@@ -425,14 +377,7 @@ export function buildArchRoute(collision) {
 
 		// 2G. Ceremonial entrance stair rising into the Great Gate opening (y: 2.7 -> 3.6).
 		// Short return kerbs bridge the width change from 3.6 m span to 5.4 m stair.
-		kerbEdge(w, 'celadon', {
-			alongZ: false,
-			fixed: -34.2,
-			start: -31.96,
-			end: -26.04,
-			y: 2.7,
-			gaps: [[-29.0, 1.85]],
-		})
+		kerbEdge(w, 'celadon', 2.7, 'x', -34.2, -31.96, -26.04, [[-29.0, 1.85]])
 		addSpan(local, collision, {
 			from: [-29.0, 2.7, -34.2],
 			to: [-29.0, 3.6, -38.2],

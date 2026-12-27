@@ -17,7 +17,14 @@ import {
 	towerTree,
 } from './aqueduct-tower.js'
 import { addWheelCollision } from './potter-room.js'
-import { aqueduct, buildHeltborg, clayWorld, pottersYard, seatKerbs } from './architecture.js'
+import {
+	aqueduct,
+	buildHeltborg,
+	clayWorld,
+	mirrorWorld,
+	pottersYard,
+	seatKerbs,
+} from './architecture.js'
 import { pigment } from './architecture-view.js'
 import { courtyardTree, courtyardWall } from './courtyard.js'
 import { buildLoggiaStair, lowerCourts } from './lower-courts.js'
@@ -33,8 +40,8 @@ import { bathsBell } from './still-water.js'
 import { buildChaseTerrace } from './chase-doors.js'
 import { buildGlazierPorch, glazierGap } from './glazier-door.js'
 import { buildCrackedKiln, crackedKilnSpots, shaftMouth } from './cracked-kiln.js'
-import { clayColors, clayPalette } from './light.js'
-import { buildArchRoute } from './arch-route.js'
+import { clayColors } from './light.js'
+import { addBridge, buildArchRoute, localPrint, makeSegment } from './arch-route.js'
 import { buildOrchardLoft, loftDevices } from './orchard-loft.js'
 import { buildBellGable } from './bell-gable.js'
 import { buildWorkshop } from './workshop.js'
@@ -50,80 +57,6 @@ import {
 	regionNames,
 	sunLouvres,
 } from './regions.js'
-
-const sun = new THREE.Vector3(...clayPalette.light.dir).divideScalar(clayPalette.light.dir[1])
-
-// Raise a vault's small openings with the island, as its sill and spring are raised.
-function liftLights(options, dy) {
-	if (!dy || !options?.lights?.length) return options
-	const lights = options.lights.map(([cx, sill, r, shoulder, h]) => [
-		cx,
-		sill + dy,
-		r,
-		shoulder + dy,
-		h,
-	])
-	return { ...options, lights }
-}
-
-// Mirror every solid form from an island's local clayWorld into the shared world collider.
-function mirrorWorld(local, collision, offset) {
-	let scenery = false
-	const { x: ox, y: oy, z: oz } = offset
-	return {
-		block(clay, x, z, w, d, low, top, bevel) {
-			if (!scenery) collision.block(clay, x + ox, z + oz, w, d, low + oy, top + oy, bevel)
-			return local.block(clay, x, z, w, d, low, top, bevel)
-		},
-		dome(clay, x, z, y, radius) {
-			local.dome(clay, x, z, y, radius)
-		},
-		vault(clay, x, z, w, d, low, top, radius, spring, options) {
-			local.vault(clay, x, z, w, d, low, top, radius, spring, options)
-			if (scenery) return
-			collision.vault(
-				clay,
-				x + ox,
-				z + oz,
-				w,
-				d,
-				low + oy,
-				top + oy,
-				radius,
-				spring + oy,
-				liftLights(options, oy),
-			)
-		},
-		backdrop(on = true) {
-			scenery = on
-			local.backdrop(on)
-		},
-		get geometry() {
-			return local.geometry
-		},
-	}
-}
-
-// Compute a local sun-plate frame covering an island's forms with margin for cast shadows.
-function localPrint(forms, n = 320) {
-	let minX = Infinity,
-		maxX = -Infinity,
-		minZ = Infinity,
-		maxZ = -Infinity
-	for (const f of forms) {
-		const r = f.radius ?? (f.feet ? f.feet[0][0] : Math.max(f.w, f.d) / 2)
-		const hx = f.radius ? r : f.feet ? (f.side ? f.d / 2 : r) : f.w / 2
-		const hz = f.radius ? r : f.feet ? (f.side ? r : f.d / 2) : f.d / 2
-		minX = Math.min(minX, f.x - hx)
-		maxX = Math.max(maxX, f.x + hx)
-		minZ = Math.min(minZ, f.z - hz)
-		maxZ = Math.max(maxZ, f.z + hz)
-	}
-	const cx = (minX + maxX) / 2
-	const cz = (minZ + maxZ) / 2
-	const width = Math.max(maxX - minX, maxZ - minZ) + 14
-	return { n, width, x: cx - width / 2, z: cz - width / 2, sun }
-}
 
 // Split a 1D interval [start, end] around sorted gaps [lo, hi].
 function splitSpan(start, end, gaps) {
@@ -359,27 +292,15 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 	if (collision && level === 7) buildOrchardStair(w)
 	if (collision && level === 4) buildLoggiaStair(w)
 
-	// Decorative upper storeys stay non-colliding; split low backing blocks that would plug a door.
-	w.backdrop()
+	// Upper storeys are scenery. Mirror only the stones with footing, doorway cuts and all.
+	local.backdrop()
+	const storey = (x, z) =>
+		footedStone[level]?.some(([fx, fz]) => fx === x && fz === z) ? w : local
 	for (const draw of elevations) {
 		draw({
 			block(clay, x, z, bw, bd, low, top, bevel) {
-				const footed = collision && footedStone[level]?.some(([fx, fz]) => fx === x && fz === z)
-				// Collision follows the stone as drawn, doorway cuts included.
-				const put = (px, pz, pw, pd, pl, pt) => {
-					local.block(clay, px, pz, pw, pd, pl, pt, bevel)
-					if (footed)
-						collision.block(
-							clay,
-							px + offset.x,
-							pz + offset.z,
-							pw,
-							pd,
-							pl + offset.y,
-							pt + offset.y,
-							bevel,
-						)
-				}
+				const { block } = storey(x, z)
+				const put = (px, pz, pw, pd, pl, pt) => block(clay, px, pz, pw, pd, pl, pt, bevel)
 				if (low < 2.6) {
 					const along = bd > bw
 					const x0 = x - bw / 2,
@@ -399,22 +320,7 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 				put(x, z, bw, bd, low, top)
 			},
 			vault(clay, x, z, ...rest) {
-				local.vault(clay, x, z, ...rest)
-				if (collision && footedStone[level]?.some(([fx, fz]) => fx === x && fz === z)) {
-					const [width, depth, low, top, radius, spring, options] = rest
-					collision.vault(
-						clay,
-						x + offset.x,
-						z + offset.z,
-						width,
-						depth,
-						low + offset.y,
-						top + offset.y,
-						radius,
-						spring + offset.y,
-						liftLights(options, offset.y),
-					)
-				}
+				storey(x, z).vault(clay, x, z, ...rest)
 			},
 			dome: (clay, x, z, ...rest) => local.dome(clay, x, z, ...rest),
 			tree: (x, z, ty, size) => courtyardTree(parts, x, z, ty, size),
@@ -452,114 +358,13 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 	}
 }
 
-// Axis-aligned stone bridge or stair flight with low side kerbs and deep viaduct arches below.
-function addBridge(
-	local,
-	collision,
-	{ from, to, width = 3.2, clay = 'sand', kerb = 'biscuit', retreat },
-) {
-	const [x0, y0, z0] = from
-	const [x1, y1, z1] = to
-	const alongZ = Math.abs(z1 - z0) >= Math.abs(x1 - x0)
-	const len = alongZ ? Math.abs(z1 - z0) : Math.abs(x1 - x0)
-	const dy = y1 - y0
-	const steps = Math.abs(dy) < 1e-4 ? 0 : Math.max(1, Math.ceil(Math.abs(dy) / 0.225))
-	const w = mirrorWorld(local, collision, { x: 0, y: 0, z: 0 })
-	const kerbW = 0.26
-	const kerbOff = width / 2 + kerbW / 2
-
-	if (steps === 0) {
-		const cx = (x0 + x1) / 2
-		const cz = (z0 + z1) / 2
-		w.block(
-			clay,
-			cx,
-			cz,
-			alongZ ? width : len + 0.16,
-			alongZ ? len + 0.16 : width,
-			y0 - 0.85,
-			y0,
-			0.06,
-		)
-		for (const s of [-1, 1]) {
-			w.block(
-				kerb,
-				alongZ ? cx + s * kerbOff : cx,
-				alongZ ? cz : cz + s * kerbOff,
-				alongZ ? kerbW : len,
-				alongZ ? len : kerbW,
-				y0 - 0.6,
-				y0 + 0.34,
-				0.05,
-			)
-		}
-	} else {
-		const tread = len / steps
-		// The last tread meets the landing flush. Only the flight beyond it leads away.
-		const flight = retreat ? mirrorWorld(local, retreat, { x: 0, y: 0, z: 0 }) : w
-		for (let i = 0; i < steps; i++) {
-			const stone = i === steps - 1 ? w : flight
-			const t = (i + 0.5) / steps
-			const cx = x0 + (x1 - x0) * t
-			const cz = z0 + (z1 - z0) * t
-			let top = y0 + dy * ((i + 1) / steps)
-			if (Math.abs(top) < 1e-4) top = 0.002
-			const slab = tread + 0.04
-			stone.block(clay, cx, cz, alongZ ? width : slab, alongZ ? slab : width, top - 0.9, top, 0.035)
-			for (const s of [-1, 1]) {
-				stone.block(
-					kerb,
-					alongZ ? cx + s * kerbOff : cx,
-					alongZ ? cz : cz + s * kerbOff,
-					alongZ ? kerbW : slab,
-					alongZ ? slab : kerbW,
-					top - 0.65,
-					top + 0.3,
-					0.04,
-				)
-			}
-		}
-	}
-
-	// Viaduct piers and arches underneath so bridges read as stone masonry above the clouds.
-	const spanCount = Math.max(1, Math.round(len / 5.5))
-	const spanLen = len / spanCount
-	local.backdrop()
-	for (let i = 0; i < spanCount; i++) {
-		const t = (i + 0.5) / spanCount
-		const cx = x0 + (x1 - x0) * t
-		const cz = z0 + (z1 - z0) * t
-		const archTop =
-			Math.min(y0, y1) +
-			Math.abs(dy) * (dy >= 0 ? i / spanCount : (spanCount - 1 - i) / spanCount) -
-			0.65
-		const r = Math.min(spanLen * 0.34, 1.9)
-		local.vault(
-			'oxide',
-			cx,
-			cz,
-			spanLen,
-			width * 0.86,
-			archTop - 16,
-			archTop,
-			r,
-			archTop - r - 0.8,
-			{
-				side: alongZ,
-				rise: r * 1.05,
-				bevel: 0.1,
-			},
-		)
-	}
-}
-
 // Square stone landing for L-turns and the Heltborg causeway forecourt.
 function addLanding(
 	local,
 	collision,
 	{ cx, cz, y, w: width, d: depth, clay = 'slate', kerb = 'celadon', open = [] },
 ) {
-	const mw = mirrorWorld(local, collision, { x: 0, y: 0, z: 0 })
+	const mw = mirrorWorld(local, collision)
 	mw.block(clay, cx, cz, width, depth, y - 10, y, 0.12)
 	const kerbs = []
 	const sides = {
@@ -646,9 +451,9 @@ export function buildArchipelago() {
 		ground.base.push(...tower.base)
 		ground.stonework.push(...tower.stonework)
 	}
-	const approaches = mirrorWorld(connected, collision, { x: 0, y: 0, z: 0 })
+	const approaches = mirrorWorld(connected, collision)
 	const exits = clayWorld()
-	const retreat = mirrorWorld(exits, approaches, { x: 0, y: 0, z: 0 })
+	const retreat = mirrorWorld(exits, approaches)
 	const isExit = (x, y, z) => Number.isFinite(exits.geometry.floor(x, y, z))
 	// The first stones that end the fight, where the forecourt runs into each bridge. The steps beyond
 	// the kerb touch no paving, so nothing warns of them.
@@ -958,7 +763,7 @@ export function buildArchipelago() {
 					from: [-11.25, 0.9, 76.5],
 					to: [-19.25, 0.9, 76.5],
 				})
-				buildWestRails(mirrorWorld(local, collision, { x: 0, y: 0, z: 0 }))
+				buildWestRails(mirrorWorld(local, collision))
 				addBridge(local, collision, {
 					from: [11.25, 0.9, 76.5],
 					to: [20, 3.6, 76.5],
@@ -973,8 +778,8 @@ export function buildArchipelago() {
 					from: [-34.75, 0.9, 76.5],
 					to: [-50.8, 0.9, 76.5],
 				})
-				buildRaceRails(mirrorWorld(local, collision, { x: 0, y: 0, z: 0 }))
-				buildCopycatLedge(mirrorWorld(local, collision, { x: 0, y: 0, z: 0 }))
+				buildRaceRails(mirrorWorld(local, collision))
+				buildCopycatLedge(mirrorWorld(local, collision))
 				addLanding(local, collision, {
 					cx: -53,
 					cz: 76.5,
@@ -986,7 +791,7 @@ export function buildArchipelago() {
 					open: ['east', 'north', 'west', 'south'],
 				})
 				buildBellGable(local, collision)
-				buildGableRails(mirrorWorld(local, collision, { x: 0, y: 0, z: 0 }))
+				buildGableRails(mirrorWorld(local, collision))
 				addBridge(local, collision, {
 					from: [-53, 0.9, 74.3],
 					to: [-53, -1.8, 63],
@@ -1017,7 +822,7 @@ export function buildArchipelago() {
 		{
 			name: 'doorkeeper',
 			build(local) {
-				buildDoorkeeperLodge(mirrorWorld(local, collision, { x: 0, y: 0, z: 0 }))
+				buildDoorkeeperLodge(mirrorWorld(local, collision))
 			},
 		},
 		{
@@ -1047,7 +852,7 @@ export function buildArchipelago() {
 					kerb: 'biscuit',
 					open: ['north'],
 				})
-				const cage = mirrorWorld(local, collision, { x: 0, y: 0, z: 0 })
+				const cage = mirrorWorld(local, collision)
 				buildSluiceCage((clay, x, z, w, d, low, top, bevel) =>
 					cage.block(clay, x + sluice.x, z + sluice.z, w, d, low + sluice.y, top + sluice.y, bevel),
 				)
@@ -1070,7 +875,7 @@ export function buildArchipelago() {
 					from: [49, 3.6, 67.8],
 					to: [49, 5.4, 59.5],
 				})
-				pennantPosts(mirrorWorld(local, collision, { x: 0, y: 0, z: 0 }), pennantSpots[0])
+				pennantPosts(mirrorWorld(local, collision), pennantSpots[0])
 				addBridge(local, collision, {
 					from: [42.5, 5.4, 45.5],
 					to: [32.5, 1.8, 45.5],
@@ -1083,19 +888,7 @@ export function buildArchipelago() {
 			},
 		},
 	]
-	for (const group of bridgeGroups) {
-		const local = clayWorld()
-		group.build(local)
-		islands.push({
-			name: group.name,
-			joins: group.joins,
-			level: 0,
-			offset: { x: 0, y: 0, z: 0 },
-			forms: local.geometry.forms,
-			parts: [],
-			print: localPrint(local.geometry.forms, 512),
-		})
-	}
+	for (const { name, build, joins } of bridgeGroups) islands.push(makeSegment(name, build, joins))
 	islands.push(...buildArchRoute(collision), ...buildLasagnaTower(collision))
 	const workshop = buildWorkshop(collision)
 	islands.push(workshop, buildWheelTerrace(collision))
