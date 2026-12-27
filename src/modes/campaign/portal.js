@@ -1,47 +1,24 @@
 import * as THREE from 'three'
-import { fontFamily, watchFont } from '../../core/fonts.js'
 import { createPortal } from '../../core/portal.js'
 import { FORWARD_LAYER } from '../../core/stylepass.js'
 import { portalExit } from './level.js'
+import { portalLabel } from './portal-label.js'
 import T from './tune.js'
 
 const radius = 1.3
 const openTime = 0.85
 
 function inscription(nextLevel, seconds) {
-	const canvas = document.createElement('canvas')
-	canvas.width = 1024
-	canvas.height = 176
-	const ctx = canvas.getContext('2d')
-	const map = new THREE.CanvasTexture(canvas)
-	map.colorSpace = THREE.SRGBColorSpace
 	const destination = nextLevel === null ? 'Home' : `Level ${nextLevel}`
-	const text = `${seconds.toFixed(1)} s  →  ${destination}`
-	function print() {
-		ctx.clearRect(0, 0, canvas.width, canvas.height)
-		ctx.font = `112px ${fontFamily('action')}`
-		ctx.textAlign = 'center'
-		ctx.textBaseline = 'middle'
-		ctx.lineJoin = 'round'
-		ctx.lineWidth = 12
-		ctx.strokeStyle = '#16233a'
-		ctx.fillStyle = '#fbf0d9'
-		ctx.strokeText(text, 512, 88, 990)
-		ctx.fillText(text, 512, 88, 990)
-		map.needsUpdate = true
-	}
-	print()
-	const stop = watchFont('action', print)
-	// Give the lens the depth of the lettering, not the sky behind it or the whole canvas.
-	const label = new THREE.Sprite(new THREE.SpriteMaterial({ map, alphaTest: 1 / 255 }))
-	label.layers.set(FORWARD_LAYER)
+	const label = portalLabel(`${seconds.toFixed(1)} s  →  ${destination}`, {
+		width: 1024,
+		height: 176,
+		fontSize: 112,
+		outline: 12,
+		maxWidth: 990,
+	})
 	label.scale.set(2.56, 0.44, 1)
 	label.position.y = radius + 0.3
-	label.renderOrder = 52
-	label.material.addEventListener('dispose', () => {
-		stop()
-		map.dispose()
-	})
 	return label
 }
 

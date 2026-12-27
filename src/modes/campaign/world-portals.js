@@ -1,46 +1,24 @@
 import * as THREE from 'three'
-import { fontFamily, watchFont } from '../../core/fonts.js'
 import { createPortal } from '../../core/portal.js'
 import { FORWARD_LAYER } from '../../core/stylepass.js'
 import { bayCrossing } from './courts/bay-crossing.js'
 import { lamp } from './courts/night.js'
+import { portalLabel } from './portal-label.js'
 import T from './tune.js'
 
 const PORTAL_RADIUS = T.portalRadius
 const PORTAL_COOLDOWN = 0.45
 
-function portalLabel(text) {
-	const canvas = document.createElement('canvas')
-	canvas.width = 768
-	canvas.height = 144
-	const ctx = canvas.getContext('2d')
-	const map = new THREE.CanvasTexture(canvas)
-	map.colorSpace = THREE.SRGBColorSpace
-	function paintLabel() {
-		ctx.clearRect(0, 0, canvas.width, canvas.height)
-		ctx.font = `92px ${fontFamily('action')}`
-		ctx.textAlign = 'center'
-		ctx.textBaseline = 'middle'
-		ctx.lineJoin = 'round'
-		ctx.lineWidth = 10
-		ctx.strokeStyle = '#16233a'
-		ctx.fillStyle = '#fbf0d9'
-		ctx.strokeText(text, 384, 72, 740)
-		ctx.fillText(text, 384, 72, 740)
-		map.needsUpdate = true
-	}
-	paintLabel()
-	const stop = watchFont('action', paintLabel)
-	// Give the lens the depth of the lettering, not the sky behind it or the whole canvas.
-	const label = new THREE.Sprite(new THREE.SpriteMaterial({ map, alphaTest: 1 / 255 }))
-	label.layers.set(FORWARD_LAYER)
+function destinationLabel(text) {
+	const label = portalLabel(text, {
+		width: 768,
+		height: 144,
+		fontSize: 92,
+		outline: 10,
+		maxWidth: 740,
+	})
 	label.scale.set(2.2, 0.41, 1)
 	label.position.y = PORTAL_RADIUS + 0.34
-	label.renderOrder = 52
-	label.material.addEventListener('dispose', () => {
-		stop()
-		map.dispose()
-	})
 	return label
 }
 
@@ -82,7 +60,7 @@ export function createWorldPortals(app, scene, view, pairs, palette, earned, sig
 		portal.place(centre, normal)
 		// Walking into the front (-normal) emerges along the partner's outward normal (+exitOut).
 		portal.exit(exitCentre, exitOut.clone().negate())
-		const label = near.label && portalLabel(near.label)
+		const label = near.label && destinationLabel(near.label)
 		if (label) portal.object.add(label)
 		scene.add(portal.object)
 		portal.asleep = !!awake
