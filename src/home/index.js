@@ -8,6 +8,7 @@ import { playUse } from '../modes/moba/front/sounds.js'
 import { applyTiles } from './tiles.js'
 import { tileControls } from './controls.js'
 import { gameMenu } from './saved-games.js'
+import '../modes/moba/front/backdrop.css'
 import './home.css'
 
 function homeHtml() {

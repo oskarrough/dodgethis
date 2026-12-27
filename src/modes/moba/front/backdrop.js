@@ -1,5 +1,6 @@
 import { el as make } from '../../../core/dom.js'
 import { tune } from './tune.js'
+import './backdrop.css'
 
 // The same slice projection anchors the DOM sign and the backdrop's zoom.
 function projectFrame(width, height) {
