@@ -678,6 +678,9 @@
 	right: max(5vw, env(safe-area-inset-right));
 	bottom: max(20px, 4vh, env(safe-area-inset-bottom));
 }
+.front-home .front-chrome .front-other {
+	padding-left: 1em;
+}
 .front-tools {
 	position: absolute;
 	right: max(5vw, env(safe-area-inset-right));
