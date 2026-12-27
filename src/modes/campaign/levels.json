@@ -148,12 +148,16 @@
 	{
 		"title": "7",
 		"seed": 172,
-		"spawn": { "x": -10, "z": 23 },
-		"snappers": [
-			{ "preset": "snapper", "x": -4.25, "z": 23.5 },
-			{ "preset": "snapper", "x": -7.75, "z": 14.5 }
+		"spawn": { "x": -10, "z": 18, "pitch": 0.1 },
+		"jars": [
+			{
+				"preset": "big",
+				"x": -10,
+				"z": 14.1,
+				"fireAt": 0.45,
+				"opening": { "flight": 0.86, "loft": 0.22, "gentle": true }
+			}
 		],
-		"jars": [{ "preset": "big", "x": -10, "z": 15.5, "fireAt": 0.1 }],
 		"boxes": [
 			{ "id": "north", "x": -6.5, "z": 12.75, "halfX": 8, "halfZ": 0.25, "height": 2.4 },
 			{ "id": "south", "x": -6.5, "z": 25.25, "halfX": 8, "halfZ": 0.25, "height": 2.4 },
@@ -165,16 +169,34 @@
 		],
 		"zones": [
 			{
-				"x": -2.25,
-				"z": 19.25,
-				"r": 1.75,
+				"x": -7.65,
+				"z": 14.35,
+				"r": 1.5,
+				"preset": "snapper",
+				"firstAt": 0.95,
+				"put": true,
+				"shotDelay": 0.7,
+				"interval": 1,
+				"count": 2,
+				"waitForDefeat": true
+			},
+			{
+				"x": -5.65,
+				"z": 14.6,
+				"put": true,
+				"r": 1.6,
 				"preset": "big",
-				"firstAt": 1,
+				"firstAt": 1.05,
+				"shotDelay": 1.1,
 				"interval": 1,
 				"count": 1,
-				"waitForDefeat": false
+				"waitForDefeat": false,
+				"afterJars": true
 			}
-		]
+		],
+		"aloft": 0.58,
+		"shadows": true,
+		"crossfire": { "stops": true }
 	},
 	{
 		"title": "8",

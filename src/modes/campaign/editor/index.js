@@ -154,6 +154,9 @@ const json = (draft) =>
 			'title',
 			'seed',
 			'aloft',
+			'shadows',
+			'crossfire',
+			'stops',
 			'oneBall',
 			'nido',
 			'king',
@@ -175,6 +178,8 @@ const json = (draft) =>
 			'count',
 			'interval',
 			'waitForDefeat',
+			'afterJars',
+			'put',
 			'firstAt',
 			'shotDelay',
 			'preset',
@@ -189,6 +194,7 @@ const json = (draft) =>
 			'loft',
 			'range',
 			'flight',
+			'gentle',
 			'above',
 			'seen',
 			'halfX',
@@ -377,6 +383,8 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 		title,
 		seed,
 		aloft,
+		shadows,
+		crossfire,
 		oneBall,
 		nido,
 		king,
@@ -426,6 +434,9 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 		title,
 		seed,
 		...(aloft > 0 && Number.isFinite(aloft) && { aloft }),
+		...(shadows === true && { shadows }),
+		...(crossfire === true && { crossfire }),
+		...(crossfire?.stops === true && { crossfire: { stops: true } }),
 		...(oneBall === true && { oneBall }),
 		...(nido === true && { nido }),
 		...(king && { king: point(king) }),
@@ -582,6 +593,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 					count,
 					waitForDefeat,
 					...after,
+					...(p.put === true && { put: true }),
 					...opening,
 				}
 			},
@@ -1340,6 +1352,8 @@ export function openEditor({
 			herons: architecture?.herons ? createHerons() : [],
 		}
 		for (const zone of next.zones) {
+			if (zone.afterJars && !next.jars.length)
+				return 'Leave a jar on the paving. This ring waits for the last one to break.'
 			if (walkers[zone.preset] && (zone.y ?? 0) !== 0)
 				return 'Snappers and herons need level ground on the lowest floor.'
 			if (architecture && !architecture.floors.some((y) => atHeight(zone, y)))

@@ -37,7 +37,7 @@ export default {
 	// `stride` m/s, turning at `turn` rad/s. It passes no nearer than `berth` m to your skin.
 	// A wall no higher than `vault` m is gone over, with `clearance` m to spare.
 	post: {
-		levels: [2, 4, 5, 6, 8, 9, 10, 11],
+		levels: [2, 4, 5, 6, 7, 8, 9, 10, 11],
 		pace: 7,
 		stalk: 2.7, // a Heron does not hurry
 		answer: 1.1, // game seconds the first ball is aloft when a fight opens beside a creature with no post
@@ -188,7 +188,11 @@ export default {
 					},
 					// Round the corner already, before the stair up to the bridge. From the court you see only
 					// the wall beside it.
-					{ from: { x: -2.7, z: 17.4 }, at: { x: -0.1, z: 14.1 }, look: { x: 4, y: 1.8, z: 14.9 } },
+					{
+						from: { x: -3.2, z: 17.85 },
+						at: { x: -0.65, z: 19.65 },
+						look: { x: 4, y: 1.8, z: 14.9 },
+					},
 				],
 				8: [
 					{

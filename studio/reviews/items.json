@@ -32,6 +32,24 @@
 		"page": "#2026-12-27-sopor"
 	},
 	{
+		"at": "2026-12-27T20:01:09.967Z",
+		"title": "Level 7",
+		"ask": "After the first throw, what did you want to try next?",
+		"status": "To review",
+		"media": [],
+		"links": [
+			{
+				"label": "World",
+				"href": "/play?at=-27.4,-1.8,55.25,-1.9,-.08"
+			},
+			{
+				"label": "Level 7",
+				"href": "/play?level=7"
+			}
+		],
+		"page": "#2026-12-27-level-7"
+	},
+	{
 		"at": "2026-12-26T23:59:34.620Z",
 		"title": "Momo",
 		"ask": "Does the nap feel like something you chose?",
