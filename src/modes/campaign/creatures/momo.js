@@ -7,6 +7,7 @@ import { createOutfit } from '../outfit.js'
 import { playSound } from '../sound-uses.js'
 import T from '../tune.js'
 import { pose as jarPose } from './jar-pipe-acting.js'
+import { momoPose, gapeAt, YAWN } from './momo-acting.js'
 import { momoFigure } from './momo-figure.js'
 import { bump, clamp, ease, easeOver } from './motion.js'
 import './momo.css'
@@ -29,7 +30,6 @@ const NOTICES = 6.5 // metres
 const CATCHING = 5 // near enough to catch it from him
 const LEFT = 8 // far enough off to count as gone
 const STILL = 0.3 // m/s: any faster and you are only passing
-const YAWN = { shut: 2.35, over: 4.1 }
 const PAUSE = 1.3 // seconds between two yawns while you look on
 const FORGETS = 12 // seconds unwatched until he starts his count again
 const CARRIES = 10 // seconds for which you can give it to somebody else
@@ -38,13 +38,6 @@ const FALL = 1.1 // your lids go down for good
 const WAKE = { gently: { shut: 0.55, open: 0.9 }, quickly: { shut: 0.14, open: 0.35 } }
 const JOG = 60 // pixels of mouse that wake you
 const { hypot, sin, cos, PI } = Math
-
-// How far his jaw is down, and his head up, so many seconds into a yawn.
-const gapeAt = (t) =>
-	ease((t - 0.45) / 1.1) * (1 - ease((t - YAWN.shut) / 0.42)) +
-	0.1 * bump((t - 2.95) / 0.28) +
-	0.07 * bump((t - 3.3) / 0.26)
-const liftAt = (t) => easeOver(t, 0, 0.85) * (1 - easeOver(t, 3.05, 1))
 
 // A jar has no mouth to yawn with, so she tries not to. Up she draws, eyes screwed shut and handles stretched,
 // holds it, and lets it out all at once.
@@ -394,46 +387,13 @@ export function momoAt(scene, signal, { jars, clear }) {
 		const dz = AT.z - 0.9 - player.z
 		// From where he lies, facing north, your side is the other way about.
 		const toward = clamp(Math.atan2(-dx, dz), -0.55, 0.55)
-		const age = yawn ?? -1
-		const gape = yawn === null ? 0 : gapeAt(yawn)
-		let lift = yawn === null ? 0 : liftAt(yawn)
-		let open = noticed > 0.35 && yawn === null ? 0.6 : 0 // one eye, to see who it is
-		let both = 0
-		let laid = gape
-		// Once you are asleep he can have a proper look at you.
 		const asleep = nap?.kind === 'asleep' ? nap.age : -1
-		if (asleep > 0) {
-			const looks = ease((asleep - 2.6) / 0.9) * (1 - ease((asleep - 7.4) / 1.1))
-			lift = 0.85 * looks
-			both = 0.95 * looks
-			open = 0
-			laid = -0.25 * looks
-		} else if (yawn !== null) both = 0.5 * bump(age / 0.8) + 0.45 * bump((age - 2.8) / 0.9)
-		if (struck < 2.2) open = 1 - ease((struck - 1.6) / 0.5)
-		const near = 1 - Math.exp(-dt * 7)
-		// A yawn goes politely to one side, where you see all of it.
-		const over =
-			yawn === null ? 0 : 0.62 * aside * easeOver(yawn, 0.2, 0.9) * (1 - easeOver(yawn, 2.9, 0.9))
-		turn += (toward * Math.max(lift, 0.25 * open) + over - turn) * near
-		;[Math.max(open, both), both].forEach((want, i) => {
-			his[i] += (1 - want - his[i]) * (1 - Math.exp(-dt * 11))
+		const pose = momoPose(t, { yawn, aside, toward, noticed, asleep, struck })
+		turn += (pose.turn - turn) * (1 - Math.exp(-dt * 7))
+		pose.lids.forEach((want, i) => {
+			his[i] += (want - his[i]) * (1 - Math.exp(-dt * 11))
 		})
-		const flick =
-			bump((noticed - 0.15) / 0.3) +
-			bump(((t + 1.7) % 7.3) / 0.22) +
-			bump((struck - 0.05) / 0.3) +
-			bump((asleep - 4.4) / 0.28)
-		figure.pose({
-			lift: lift + 0.12 * bump(struck / 0.5),
-			gape,
-			turn,
-			lids: his,
-			ears: laid,
-			flick,
-			breath: sin(t * 1.5) + 1.6 * gape,
-			curl: ease((gape - 0.55) / 0.4),
-			shake: gape > 0.93 ? 0.012 * sin(t * 46) : 0,
-		})
+		figure.pose({ ...pose, turn, lids: his })
 	}
 
 	signal.addEventListener(

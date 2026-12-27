@@ -36,6 +36,8 @@ import {
 	studioVisits,
 } from '../modes/campaign/creatures/vain-heron.js'
 import { createBarquero } from '../modes/campaign/creatures/barquero.js'
+import { momoFigure } from '../modes/campaign/creatures/momo-figure.js'
+import { momoPose, YAWN } from '../modes/campaign/creatures/momo-acting.js'
 import { guacharoFigure } from '../modes/campaign/creatures/guacharo-figure.js'
 import { skimmerFigure } from '../modes/campaign/creatures/skimmer-figure.js'
 import { copycatFigure, standing } from '../modes/campaign/creatures/copycat-figure.js'
@@ -1197,6 +1199,24 @@ function copycat() {
 	}
 }
 
+function momo() {
+	return {
+		id: 'momo',
+		name: 'Momo',
+		group: 'world',
+		actions: [clip('yawn', 'Yawn', YAWN.over), clip('sleep', 'Sleep', (2 * Math.PI) / 1.5)],
+		build(holder) {
+			const figure = momoFigure(holder, { x: 0, y: 0, z: -0.8, face: 0 })
+			return {
+				draw(t, action) {
+					figure.pose(momoPose(t, { yawn: action === 'yawn' ? t : null, aside: -1 }))
+				},
+				dispose: figure.dispose,
+			}
+		},
+	}
+}
+
 // The night flyer, on the spot.
 const wingbeat = (t, rate) => 0.5 - 0.5 * Math.cos(t * rate)
 function guacharo() {
@@ -1315,6 +1335,7 @@ export const subjects = [
 	ferryman(),
 	copycat(),
 	copycatBridge(),
+	momo(),
 	guacharo(),
 	skimmer(),
 	traveller(),

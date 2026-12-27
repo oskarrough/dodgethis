@@ -15,6 +15,14 @@ function brow(x, y) {
 }
 
 const faces = {
+	momo: `
+		<path fill="#101a39" d="M-6-9Q-19-20-23-16Q-22-3-10 1M-1-8Q4-20 12-19L8-6Z"/>
+		<path fill="#fff8e6" d="M-13 0Q-9 20 14 17L4 2Z"/>
+		<path fill="#812643" d="M-7 0L17 2 14 15Q0 14-7 0Z"/>
+		<path fill="#ff8090" d="M0 9Q8 10 10 7Q16 6 14 14Q6 16 0 9Z"/>
+		<path fill="#213e69" d="M-13 2Q-16-13-5-14Q1-15 7-9L16-9Q23-9 21 3L-6 2-11 6Z"/>
+		<path stroke="#fff0c9" fill="none" d="M-5-5Q-2-2 2-5M-9-8h.5M-10-3h.5M-4-10h.5"/>
+		<path stroke-width="3" d="M16-4l1 2"/>`,
 	'hero-ibis': `
 		<path fill="#d9513e" d="M-9 10L-22-9-21-16-16-12ZM-9 8L-15-15-12-21-9-15ZM-7 9L-6-15-2-20 0-13Z"/>
 		<path fill="#5f9a98" d="M-14 19Q-13 2-4 0L6 4 9 19Z"/>
