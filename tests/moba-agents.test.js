@@ -1,35 +1,20 @@
 import { expect, test } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import * as THREE from 'three'
-import RAPIER from '@dimforge/rapier3d-compat'
 import { STEP } from '../src/core/app.js'
 import { validIntent } from '../src/core/intents.js'
 import { tune } from '../src/modes/moba/tune.js'
-import { buildColliders } from '../src/modes/moba/obstacles.js'
 import {
 	agentRoster,
 	agentAction,
 	observation,
 	createAgentDecisions,
 } from '../src/modes/moba/agents.js'
-import { createAgentMatch, readReplay, replayHash } from '../src/modes/moba/agent-match.js'
-
-await RAPIER.init({})
+import { readReplay, replayHash } from '../src/modes/moba/agent-match.js'
+import { bootAgentMatch } from './moba-harness.js'
 
 function match(roster = agentRoster(), replay = null, seed = replay?.seed ?? 2) {
-	const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
-	world.timestep = STEP
-	const unbuild = buildColliders(world, RAPIER)
-	const run = createAgentMatch({ scene: new THREE.Scene(), world, RAPIER, roster, seed, replay })
-	return {
-		...run,
-		close() {
-			run.dispose()
-			unbuild()
-			world.free()
-		},
-	}
+	return bootAgentMatch({ roster, seed, replay })
 }
 function act(run, id, input) {
 	return agentAction(run.sim, id, run.perception.read(), input).frame
@@ -79,7 +64,7 @@ test('verbs produce ordinary intents; malformed, hidden and shielded orders are 
 		expect(a1.cast).toBeNull()
 		expect(a1.cd[0]).toBe(Math.round(tune.cast.cancelLockout / STEP))
 	} finally {
-		run.close()
+		run.dispose()
 	}
 })
 
@@ -110,7 +95,7 @@ test('explicit movement never resolves a click as attack; attack-move engages an
 		run.step([['A1', act(run, 'A1', { action: 'cast', slot: 'Q', x: 20, y: 0 })]])
 		expect(run.facts.some((f) => f.type === 'denied' && f.reason === 'cooldown')).toBe(true)
 	} finally {
-		run.close()
+		run.dispose()
 	}
 })
 
@@ -150,8 +135,8 @@ test('observations are lagged, bounded, ordered and independent between sims', (
 		expect(observation(one.sim, 'A1', perceived)).toBe(text)
 		expect(one.perception.read().heroes.find((h) => h.id === 'B1').hp).not.toBe(123)
 	} finally {
-		one.close()
-		two.close()
+		one.dispose()
+		two.dispose()
 	}
 }, 20000)
 
@@ -217,7 +202,7 @@ test('waits coalesce minor events; only death, aimed tells, large hits and new B
 			'B1:ball dir=-1,0 in=1s',
 		)
 	} finally {
-		run.close()
+		run.dispose()
 	}
 })
 
@@ -243,7 +228,7 @@ test('Ball pickup and throw travel through intents, with delayed objective and l
 		for (let i = 0; i < Math.ceil(tune.ball.tell / STEP); i++) run.step()
 		expect(run.sim.ball.state.state).toBe('flying')
 	} finally {
-		run.close()
+		run.dispose()
 		tune.ball.first = first
 	}
 }, 20000)
@@ -283,10 +268,10 @@ test('replay preserves every combat snapshot and fact, including bot tells', () 
 			reordered.inputs.reverse()
 			expect(() => readReplay(reordered)).toThrow('tick')
 		} finally {
-			playback.close()
+			playback.dispose()
 		}
 	} finally {
-		live.close()
+		live.dispose()
 	}
 }, 120000)
 
@@ -385,8 +370,8 @@ test.if(process.env.SLOW === '1')(
 				expect(replayHash(playback.sim.snapshot())).toBe(tape.result.hash)
 				for (const type of ['death', 'spawn', 'matchOver']) expect(events.has(type)).toBe(true)
 			} finally {
-				live.close()
-				playback.close()
+				live.dispose()
+				playback.dispose()
 			}
 			const partialFile = directory + '/partial.json'
 			const eof = Bun.spawn(['bun', 'scripts/play.js', '--replay', partialFile], {

@@ -3,6 +3,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { STEP } from '../src/core/app.js'
 import { createIntents, neutralFrame } from '../src/core/intents.js'
 import { createSim } from '../src/modes/moba/sim.js'
+import { createAgentMatch } from '../src/modes/moba/agent-match.js'
 import { buildColliders } from '../src/modes/moba/obstacles.js'
 import { maps, DEFAULT_MAP, matchRecipe } from '../src/modes/moba/maps/all-maps.js'
 
@@ -61,6 +62,21 @@ export function bootMoba({
 		},
 		dispose() {
 			sim.dispose()
+			unbuild()
+			world.free()
+		},
+	}
+}
+
+export function bootAgentMatch({ roster, seed, replay }) {
+	const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
+	world.timestep = STEP
+	const unbuild = buildColliders(world, RAPIER)
+	const run = createAgentMatch({ scene: new THREE.Scene(), world, RAPIER, roster, seed, replay })
+	return {
+		...run,
+		dispose() {
+			run.dispose()
 			unbuild()
 			world.free()
 		},
