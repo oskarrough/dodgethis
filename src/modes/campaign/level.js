@@ -29,7 +29,7 @@ function levelBuildings(level, draft) {
 
 // Cut the fixed courts with a draft's buildings. Placed architecture is solid, so it
 // belongs to the clay world that walks the player, not to the editable boxes.
-function buildArchitecture(level, draft, range) {
+export function buildArchitecture(level, draft, range) {
 	const buildings = levelBuildings(level, draft)
 	const architecture =
 		level === heltborgLevel ? buildHeltborg(buildings) : buildApproachCourt(level, buildings)

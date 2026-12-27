@@ -8,7 +8,9 @@ import { findArrival, fitsArchitecture, footprint as presetRadius, walkers } fro
 import { plateHalf, triggers } from '../devices.js'
 import T from '../tune.js'
 import levels from '../levels.json'
-import { campaignLevel, levelIds, levelName } from '../progress.js'
+import playground from '../playground.json'
+import { trials } from '../playground-trials.js'
+import { campaignLevel, heltborgLevel, levelIds, levelName, standaloneLevels } from '../progress.js'
 import { clayColors } from '../courts/light.js'
 import { clayWorld, loadBearing } from '../courts/architecture.js'
 import './editor.css'
@@ -142,26 +144,49 @@ const placementName = (kind) =>
 // A zone's limits, shared by the importer, the inspector and the radius handle.
 const zoneMin = { r: 1.5, count: 1, firstAt: 0, shotDelay: 0, interval: 0.1 }
 const zoneMaxCount = 12
+// What a ring written without them gets in the editor; a lone arrival never reads its interval.
+const zoneDefaults = { shotDelay: T.zoneShotDelay, interval: 2 }
 const total = (list) => list.reduce((n, p) => n + (p.count ?? (p.preset ? 1 : 0)), 0)
 const limit = 'Use up to 40 enemies, including those from zones.'
+// Keepaway is played by the Gabáns who start it: the last one down leaves nobody to take the ball.
+const castError = (d) =>
+	d.keepaway &&
+	(!d.jars.length ||
+		d.jars.some((p) => p.preset !== 'gaban') ||
+		d.snappers?.length ||
+		d.zones?.length)
+		? 'Keepaway takes at least one Gabán, and no other enemies or rings.'
+		: ''
 const snap = (n) => Math.round(n * 4) / 4
 const clamp = (n, low, high) => Math.max(low, Math.min(n, high))
 const seconds = (t) => `${t.toFixed(2)} s`
 // Door names can come from the clipboard and appear in both labels and attributes.
 const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 // Copy in the level file’s field order, including pieces placed in the editor.
-const json = (draft) =>
+export const json = (draft) =>
 	JSON.stringify(
 		draft,
 		[
 			'title',
 			'seed',
 			'aloft',
+			'keepaway',
+			'armed',
+			'haste',
 			'shadows',
 			'crossfire',
 			'stops',
 			'oneBall',
 			'nido',
+			'wheel',
+			'rate',
+			'ring',
+			'thick',
+			'sill',
+			'lintel',
+			'windows',
+			'at',
+			'wide',
 			'king',
 			'footing',
 			'kind',
@@ -185,6 +210,18 @@ const json = (draft) =>
 			'put',
 			'firstAt',
 			'shotDelay',
+			'pace',
+			'hunter',
+			'pinned',
+			'followThrough',
+			'clear',
+			'leap',
+			'rally',
+			'delay',
+			'drop',
+			'lift',
+			'time',
+			'travel',
 			'preset',
 			'piece',
 			'id',
@@ -192,7 +229,9 @@ const json = (draft) =>
 			'y',
 			'z',
 			'pitch',
+			'yaw',
 			'fireAt',
+			'every',
 			'bides',
 			'opening',
 			'soft',
@@ -207,6 +246,7 @@ const json = (draft) =>
 			'halfZ',
 			'round',
 			'height',
+			'stage',
 			'hide',
 			'finish',
 			'turn',
@@ -383,9 +423,40 @@ export function fitsChallenge(devices, obstacles, bounds) {
 	)
 }
 
+// Hand-written settings of a few levels, each a handful of numbers.
+function positive(of, ...keys) {
+	if (!keys.every((key) => Number.isFinite(of?.[key]) && of[key] > 0))
+		throw Error(`Give ${keys.join(', ')} as numbers above zero.`)
+	return Object.fromEntries(keys.map((key) => [key, of[key]]))
+}
+function readWheel({ x, z, rate, windows, ...size }) {
+	if (![x, z, rate].every(Number.isFinite) || !Array.isArray(windows))
+		throw Error('Give the wheel a position, a rate and its windows.')
+	return {
+		x,
+		z,
+		rate,
+		...positive(size, 'r', 'ring', 'thick', 'height', 'sill', 'lintel'),
+		windows: windows.map((w) => {
+			if (!Number.isFinite(w?.at)) throw Error('Give each window an angle.')
+			return { at: w.at, ...positive(w, 'wide') }
+		}),
+	}
+}
+
+// What a level was written with, so that its own snug corners are not held against it.
+const writtenLevel = (level, slot, architecture) =>
+	level === heltborgLevel
+		? architecture
+		: (standaloneLevels.get(level) ??
+			levels[level - 1] ??
+			trials.get(String(slot).split('.trial-')[1]) ??
+			playground)
 // A level may be written with a creature snug against a pier. While he stands where it put him, he may
 // touch the very stones he touched there; any stone moved or added since still has to clear him.
-const sameSpot = (a, b) => ['preset', 'x', 'y', 'z'].every((k) => (a[k] ?? 0) === (b[k] ?? 0))
+const sameSpot = (a, b) =>
+	['x', 'y', 'z'].every((key) => (a[key] ?? 0) === (b[key] ?? 0)) &&
+	['preset', 'piece', 'device', 'r', 'halfX', 'halfZ', 'height'].every((key) => a[key] === b[key])
 const sameStone = (a, b) =>
 	['x', 'z', 'halfX', 'halfZ', 'bottom', 'height'].every((k) => a[k] === b[k])
 function besideOwnStone(p, architecture, { jars, architecture: original }) {
@@ -397,11 +468,25 @@ function besideOwnStone(p, architecture, { jars, architecture: original }) {
 	return { ...architecture, stonework }
 }
 // Only the encounter's own fields cross the clipboard, never a sim, a view or editor state.
-function readDraft(text, obstacles, architecture, bounds, cut, island = false, written = null) {
+export function readDraft(
+	text,
+	obstacles,
+	architecture,
+	bounds,
+	cut,
+	island = false,
+	written = null,
+) {
+	const home = written ? pieces({ boxes: [], ...written }) : []
+	const smallestRing = Math.min(zoneMin.r, ...(written?.zones ?? []).map((z) => z.r))
 	const {
 		title,
 		seed,
 		aloft,
+		keepaway,
+		armed,
+		haste,
+		wheel,
 		shadows,
 		crossfire,
 		oneBall,
@@ -453,6 +538,10 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false, w
 		title,
 		seed,
 		...(aloft > 0 && Number.isFinite(aloft) && { aloft }),
+		...(keepaway === true && { keepaway }),
+		...(armed === true && { armed }),
+		...(haste !== undefined && positive({ haste }, 'haste')),
+		...(wheel && !architecture && { wheel: readWheel(wheel) }),
 		...(shadows === true && { shadows }),
 		...(crossfire === true && { crossfire }),
 		...(crossfire?.stops === true && { crossfire: { stops: true } }),
@@ -462,7 +551,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false, w
 		...(footing && { footing: structuredClone(footing) }),
 		...(Number.isFinite(borrowed?.z) && { borrowed: { z: borrowed.z } }),
 		spawn: point(spawn),
-		jars: jars.map(({ preset, fireAt, loft, put, bides, ...p }) => {
+		jars: jars.map(({ preset, fireAt, every, loft, put, bides, ...p }) => {
 			if (!presets.includes(preset) || !Number.isFinite(fireAt) || fireAt < 0)
 				throw Error(
 					'Use big for Tinaja, tall for Botijo, small for Puffer and gaban for Gabán. First shot must be 0 s or later.',
@@ -472,6 +561,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false, w
 			const at = raised ? { ...point({ x: p.x, z: p.z }), y: p.y } : point(p)
 			const jar = { preset, ...at, fireAt, ...(loft && { loft }), ...(put === true && { put }) }
 			if (preset === 'gaban' && bides === true) jar.bides = true
+			if (every !== undefined) Object.assign(jar, positive({ every }, 'every'))
 			// With a `loft` an opening is only how the first ball flies, among buildings as on open ground.
 			const floats = !architecture || p.opening?.loft !== undefined
 			if (!floats && p.opening !== undefined) {
@@ -493,11 +583,9 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false, w
 			}
 			if (floats && p.opening !== undefined) {
 				const { flight, loft: float, gentle, soft, lesson } = p.opening
-				if (![flight, float].every((v) => Number.isFinite(v) && v > 0))
-					throw Error('Give a floating first throw a positive flight time and loft.')
 				jar.opening = {
-					flight,
-					loft: float,
+					...(flight !== undefined && positive({ flight }, 'flight')),
+					...positive({ loft: float }, 'loft'),
 					...(gentle === true && { gentle }),
 					...(lesson === true && { lesson }),
 					...(soft === true && { soft }),
@@ -527,7 +615,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false, w
 		throw Error(carrying)
 	if (snappers.length) draft.snappers = snappers.map((p) => ({ preset: 'snapper', ...point(p) }))
 	if (devices.length) {
-		draft.devices = devices.map(({ device, id, to = [], halfX, halfZ, height, ...p }) => {
+		draft.devices = devices.map(({ device, id, to = [], halfX, halfZ, height, travel, ...p }) => {
 			if (device === 'portal' && island) {
 				const turn = p.turn ?? 0
 				if (typeof id !== 'string' || !id || ![0, 1, 2, 3].includes(turn))
@@ -544,7 +632,11 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false, w
 				if (![halfX, halfZ, height].every((v) => Number.isFinite(v) && v > 0))
 					throw Error('Give each door positive dimensions.')
 				if (typeof id !== 'string' || !id) throw Error('Name each door with an id.')
-				return { device, id, ...point(p), halfX, halfZ, height }
+				const own = travel !== undefined && positive({ travel }, 'travel')
+				// A shutter on open ground may start a little under the paving.
+				const sunk = !architecture && Number.isFinite(p.y)
+				const at = sunk ? { ...point({ x: p.x, z: p.z }), y: p.y } : point(p)
+				return { device, id, ...at, halfX, halfZ, height, ...own }
 			}
 			if (!triggers.includes(device)) throw Error('Choose a plate, target, lever, socket or door.')
 			if (!Array.isArray(to) || !to.every((door) => typeof door === 'string'))
@@ -570,16 +662,22 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false, w
 			throw Error('Invalid starting angle.')
 		draft.spawn.pitch = spawn.pitch
 	}
+	if (!island && Number.isFinite(spawn.yaw)) draft.spawn.yaw = spawn.yaw
 	if (zones.length)
 		draft.zones = zones.map(
 			({
 				r,
 				preset,
 				firstAt,
-				shotDelay = T.zoneShotDelay,
-				interval,
+				shotDelay = zoneDefaults.shotDelay,
+				interval = zoneDefaults.interval,
 				count,
 				waitForDefeat,
+				pace,
+				hunter,
+				clear,
+				leap,
+				rally,
 				...p
 			}) => {
 				const m = zoneMin
@@ -588,13 +686,13 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false, w
 				if (
 					!zonePresets.includes(preset) ||
 					![r, firstAt, interval].every(Number.isFinite) ||
-					r < m.r ||
+					r < smallestRing ||
 					firstAt < m.firstAt ||
 					interval < m.interval ||
 					!Number.isInteger(count) ||
 					count < m.count ||
 					count > zoneMaxCount ||
-					typeof waitForDefeat !== 'boolean'
+					![true, false, undefined].includes(waitForDefeat)
 				)
 					throw Error(
 						`Each zone needs an enemy, radius ≥ ${m.r} m, start ≥ ${m.firstAt} s, interval ≥ ${m.interval} s, count ${m.count}–${zoneMaxCount} and a wait setting.`,
@@ -612,7 +710,19 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false, w
 					shotDelay,
 					interval,
 					count,
-					waitForDefeat,
+					...(waitForDefeat !== undefined && { waitForDefeat }),
+					...(pace !== undefined && positive({ pace }, 'pace')),
+					...(hunter && {
+						hunter: positive(
+							hunter,
+							...['pace', 'pinned', 'followThrough'].filter((key) => key in hunter),
+						),
+					}),
+					...(clear !== undefined && positive({ clear }, 'clear')),
+					...(leap && { leap: positive(leap, 'lift', 'time') }),
+					...(rally && {
+						rally: { ...positive(rally, 'delay'), drop: positive(rally.drop, 'lift', 'time') },
+					}),
 					...after,
 					...(p.put === true && { put: true }),
 					...opening,
@@ -620,12 +730,25 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false, w
 			},
 		)
 	if (total(pieces(draft)) > 40) throw Error(limit)
-	const solids = architecture ? [] : [...obstacles]
+	if (castError(draft)) throw Error(castError(draft))
+	// On open ground, what still stands where it was written is taken as it is.
+	const parts = pieces(draft).filter((part) => !part.r)
+	// Each written piece vouches for one only, so a second on the same spot must find room.
+	const unclaimed = [...home]
+	const asWritten = new Set(
+		parts.filter((part) => {
+			const i = unclaimed.findIndex((p) => p && sameSpot(p, part))
+			return i >= 0 && unclaimed.splice(i, 1)
+		}),
+	)
+	const solids = architecture ? [] : [...obstacles, ...asWritten]
 	const draftArchitecture = architecture && cut(draft)
-	for (const part of pieces(draft)) {
+	for (const part of parts) {
 		// The island marker records a visit, not a reserved start. It may be in an open door.
-		if (part.r || (island && part === draft.spawn)) continue
-		const world = written ? besideOwnStone(part, draftArchitecture, written) : draftArchitecture
+		if ((!architecture && asWritten.has(part)) || (island && part === draft.spawn)) continue
+		const world = written?.architecture
+			? besideOwnStone(part, draftArchitecture, written)
+			: draftArchitecture
 		const error = placement(part, solids, world, bounds)
 		if (error) throw Error(error)
 		solids.push(part)
@@ -729,17 +852,21 @@ function savedDraft(slot, read) {
 		try {
 			const saved = sessionStorage.getItem(storageOf(key))
 			if (saved) return read(saved)
-		} catch {
+		} catch (error) {
 			// Storage may be disabled, or a previous draft no longer fits the level.
+			console.warn(`Studio left out the saved draft '${key}': ${error.message}`)
 		}
 	}
 	return null
 }
 // A court that plays its own edit (the Playground, an island) reopens this tab's last one.
 export function keptDraft(slot, { obstacles, bounds, island = false }) {
+	const written = island ? undefined : writtenLevel(0, slot)
 	return (
 		drafts.get(slot) ??
-		savedDraft(slot, (saved) => readDraft(saved, obstacles, null, bounds, undefined, island))
+		savedDraft(slot, (saved) =>
+			readDraft(saved, obstacles, null, bounds, undefined, island, written),
+		)
 	)
 }
 function warnOnExit(event) {
@@ -766,8 +893,8 @@ export function openEditor({
 	// placement checks follow the draft's own world.
 	const authored = architecture
 	const cut = (d) => (authored && worldFor ? worldFor(d).architecture : authored)
-	const source = architecture && levels[level - 1]
-	const written = source && { jars: source.jars, architecture: cut(source) }
+	const source = island ? undefined : writtenLevel(level, draftSlot, architecture)
+	const written = source && { ...source, architecture: architecture && cut(source) }
 	// A raised island is edited as a flat plan centred on itself: its fixed stone is `obstacles`,
 	// its deck is `bounds`, and only the pieces that work there are offered. Its draft is its own.
 	const storageKey = storageOf(draftSlot)
@@ -862,7 +989,7 @@ export function openEditor({
 	let draft = encounter.zones
 		? {
 				...encounter,
-				zones: encounter.zones.map((zone) => ({ shotDelay: T.zoneShotDelay, ...zone })),
+				zones: encounter.zones.map((zone) => ({ ...zoneDefaults, ...zone })),
 			}
 		: encounter
 	// An older draft keeps the buildings it was opened among.
@@ -1372,6 +1499,7 @@ export function openEditor({
 	// Validate the resulting layout, not just the piece under the cursor. Moving
 	// a wall or a starting piece can take away the last clear spot in a ring.
 	function zoneError(next) {
+		if (castError(next)) return castError(next)
 		if (!next.zones?.length) return ''
 		const { architecture, obstacles, onFloor } = worldFor(next)
 		const ground = { architecture, obstacles: [...obstacles, ...next.boxes], bounds, onFloor }
