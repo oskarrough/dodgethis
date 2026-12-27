@@ -14,7 +14,7 @@ const radius = 1.115
 const shore = 1.04
 const stretch = 1.775
 const grip = { x: 0.68, y: 0.764 }
-const release = 0.85
+const release = 1.05
 const { sin, cos, PI, hypot } = Math
 
 export function sopor(walk, signal) {
@@ -359,15 +359,23 @@ export function sopor(walk, signal) {
 			wet,
 		)
 		const mantle = carving(body, [...upper.parts, ...crest.parts, ...repair], wet)
-		const tentacle = carving(body, arm, wet)
+		const tentacle = carving(wet ? pool : body, arm, wet)
 		tentacle.position.set(0.416, 0.161, 0.143)
-		return (time, wave, grasp, pull) => {
+		return (time, pull, grasp = 0, wave = 0) => {
 			body.scale.y = 1 + 0.025 * sin(time * 2.35)
-			const idle = wet ? 0.13 + 0.265 * wave * sin(time * 7) : -0.61
-			tentacle.rotation.z = idle * (1 - grasp) * (1 - pull) + 0.98 * pull
+			if (wet) {
+				// The arm alone comes up out of the picture. Offer the open curl,
+				// dip to scoop, then draw the ball in before throwing it back.
+				const lift = 0.105 * wave + 0.1 * grasp
+				tentacle.position.set(0.32, 0.035, 0.286)
+				tentacle.rotation.set(PI / 2 - lift, 0, 0.36 * wave + 0.25 * grasp)
+				tentacle.scale.set(0.78 + 0.3 * wave + 0.18 * grasp, 1.52 - 0.19 * grasp, -0.058 - lift)
+				return
+			}
+			tentacle.rotation.z = -0.61 * (1 - pull) + 0.98 * pull
 			const draw = easeOver(pull, 0.57, 0.43)
 			tentacle.rotation.x = 0.79 * pull + 0.28 * draw
-			tentacle.scale.set(1 - 0.175 * draw, wet ? 0.777 : 1 - 0.175 * draw, 1)
+			tentacle.scale.set(1 - 0.175 * draw, 1 - 0.175 * draw, 1)
 			// His suckers reach the repair first, then haul the plates over his eye.
 
 			mantle.rotation.z = -0.34 * draw
@@ -380,14 +388,14 @@ export function sopor(walk, signal) {
 		pool.traverse((part) => part.geometry?.dispose())
 		paint.dispose()
 	})
-	let caught, age, time, rally, tug
+	let caught, age, time, rally, tug, wave
 	function reset() {
 		caught = null
 		age = rally = tug = 10
-		time = 0
+		time = wave = 0
 		ripple.visible = false
-		above(0, 0, 0, 0)
-		below(0, 1, 0, 0)
+		above(0, 0)
+		below(0, 0)
 	}
 	reset()
 	function step(sim, dt) {
@@ -400,42 +408,46 @@ export function sopor(walk, signal) {
 		tug += dt
 		const ball = yourBall(sim.balls)
 		if (caught && !still(caught, ball)) caught = null
-		// Meet the ball one substep before the paving does. Test the foot of the
-		// arc, not its shadow a palm's breadth short of the tip of the arm.
-		if (
-			ball &&
-			!ball.bounced &&
-			!ball.lies &&
-			ball.vy < 0 &&
-			ball.y > T.ballRadius &&
-			ball.y < T.ballRadius + 0.23
-		) {
-			const left = (ball.y - T.ballRadius - 0.002) / -ball.vy
+		if (ball && !ball.bounced && !ball.lies) {
+			// A throw against the sleeping shell glances down into the waiting arm.
+			const shell =
+				hypot((ball.x - bank) / 0.74, (ball.y - 0.46) / 0.59, (ball.z - mid + 0.08) / 0.91) < 1
+			// Meet a low throw one substep before the paving does.
+			const left = ball.vy < 0 ? (ball.y - T.ballRadius) / -ball.vy : -1
 			const x = ball.x + left * ball.vx
 			const z = ball.z + left * ball.vz
-			if (left <= 1 / 100 && hypot(x - bank - shore, z - mid) < radius) {
-				caught = { ...throwOf(ball), x, z }
-				if (rally < 10 && hypot(x - bank - stretch * grip.y, z - mid + grip.x) < 0.39) tug = 0
-				age = 0
+			const waterHit = left >= 0 && left <= 1 / 100 && hypot(x - bank - shore, z - mid) < radius
+			if (shell || waterHit) {
+				caught = { ...throwOf(ball), x: ball.x, z: ball.z, y: ball.y, start: shell ? -0.22 : 0 }
+				if (waterHit && rally < 10 && hypot(x - bank - stretch * grip.y, z - mid + grip.x) < 0.39)
+					tug = 0
+				age = caught.start
 				Object.assign(ball, { vx: 0, vy: 0, vz: 0, bounced: true, turnedAt: sim.t })
 			}
 		}
-		const grasp = easeOver(age, 0, 0.2) * (1 - easeOver(age, release, 0.35))
+		const grasp = easeOver(age, 0, 0.35) * (1 - easeOver(age, release - 0.2, 0.2))
 		const pull = easeOver(tug, 0.16, 0.46) * (1 - easeOver(tug, 1.65, 0.52))
-		const wave =
-			age > 1.3 && hypot(p.x - bank, p.z - mid) < 7 ? 1 - 0.93 * bump(((time % 4) - 2.2) / 1.8) : 0
-		above(time, wave, grasp, pull)
-		below(time, wave, grasp, 0)
-		ripple.visible = age < release
+		const offer =
+			hypot(p.x - bank, p.z - mid) < 7
+				? easeOver(age, 1.4, 0.4) * (bump((time % 3) / 0.85) + bump(((time % 3) - 0.85) / 0.85))
+				: 0
+		wave += (offer - wave) * Math.min(1, dt * 13)
+		above(time, pull)
+		below(time, 0, grasp, wave)
+		ripple.visible = age >= 0 && age < release
 		if (ripple.visible) {
-			ripple.scale.setScalar(0.32 + 0.7 * age)
+			ripple.scale.setScalar(0.26 + 0.77 * age)
 			ripple.position.z = shore
 		}
 		if (!caught) return
-		const take = easeOver(age, 0, 0.23)
+		const take = easeOver(age, caught.start, 0.21 - caught.start)
 		ball.x = caught.x + (bank + stretch * grip.y - caught.x) * take
-		ball.z = caught.z + (mid - grip.x - caught.z) * take
-		ball.y = 0.21 + 0.08 * bump(age / 0.26) + 0.16 * easeOver(age, 0.68, 0.17)
+		ball.z = caught.z + (mid - grip.x - caught.z) * take + 0.16 * grasp
+		ball.y =
+			caught.y +
+			(0.2 - caught.y) * easeOver(age, caught.start, 0.09 - caught.start) +
+			0.07 * grasp +
+			0.25 * easeOver(age, release - 0.2, 0.2)
 		ball.vy = 0
 		if (age < release) return
 		const target = sim.hand()
