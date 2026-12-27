@@ -29,6 +29,41 @@
 	font: 400 clamp(17px, 1.3vw, 22px) / 1.1 var(--action-font);
 	text-align: left;
 }
+/* A creature with more than one scene names them in a small row above its movements, the chosen
+   one underlined. */
+.studio-scenes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 12px;
+	margin: -4px 0 10px;
+}
+.studio-scenes[hidden] {
+	display: none;
+}
+.studio-scenes button {
+	appearance: none;
+	padding: 4px 0;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	background: none;
+	color: inherit;
+	cursor: var(--cursor-point, pointer);
+	font: 400 16px / 1.25 var(--body-font);
+	opacity: 0.75;
+}
+.studio-scenes button[aria-pressed='true'] {
+	border-bottom-color: currentColor;
+	opacity: 1;
+}
+.studio-scenes button:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+@media (hover: hover) {
+	.studio-scenes button:hover {
+		opacity: 1;
+	}
+}
 /* The chosen movement gets the brushed wash the paper menus use; focus gets the ink ring. */
 .studio-actions button[aria-pressed='true'] {
 	color: var(--ui-text);

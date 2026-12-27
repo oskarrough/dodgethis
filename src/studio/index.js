@@ -84,6 +84,7 @@ function startStudio(app, run, back, params) {
 						<button type="button" class="studio-step" data-step="1" aria-label="Next creature"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button>
 					</div>
 				</div>
+				<div class="studio-scenes" role="group" aria-label="Scene"></div>
 				<div class="studio-actions" role="group" aria-label="Movement"></div>
 				<input class="studio-link" type="text" readonly hidden aria-label="Link to this moment">
 			</div>
@@ -116,6 +117,7 @@ function startStudio(app, run, back, params) {
 	const phone = matchMedia('(max-width: 600px)')
 	const captionEl = el.querySelector('.studio-now')
 	const nameEl = el.querySelector('.studio-pick')
+	const scenesEl = el.querySelector('.studio-scenes')
 	const actionsEl = el.querySelector('.studio-actions')
 	const listEl = el.querySelector('.studio-list')
 	const scrubber = createScrubber(el, signal, { loop: true, autoplay: true })
@@ -362,6 +364,9 @@ function startStudio(app, run, back, params) {
 		sitter.draw(now, action.id)
 	}
 
+	// A creature has one place in the roster, however many scenes it sits for.
+	const ownerOf = (s) => subjects.find((o) => o.id === s.of) ?? s
+
 	let reserved = false
 	// Hold the room the longest name and the fullest set of movements need, so nothing below jumps.
 	function reserve() {
@@ -370,7 +375,7 @@ function startStudio(app, run, back, params) {
 		let nameH = 0,
 			actionsH = 0
 		for (const s of subjects) {
-			nameEl.textContent = s.name
+			nameEl.textContent = ownerOf(s).name
 			actionsEl.innerHTML = actionButtons(s, null)
 			nameH = Math.max(nameH, nameEl.offsetHeight)
 			actionsH = Math.max(actionsH, actionsEl.offsetHeight)
@@ -391,14 +396,23 @@ function startStudio(app, run, back, params) {
 	}
 
 	function paint() {
-		nameEl.textContent = subject.name
+		const owner = ownerOf(subject)
+		nameEl.textContent = owner.name
+		const scenes = subjects.filter((s) => ownerOf(s) === owner)
+		scenesEl.hidden = scenes.length < 2
+		scenesEl.innerHTML = scenes
+			.map(
+				(s) =>
+					`<button type="button" data-scene="${s.id}" aria-pressed="${s === subject}">${escapeHtml(s.scene ?? 'Alone')}</button>`,
+			)
+			.join('')
 		actionsEl.innerHTML = actionButtons(subject, action)
 		if (!reserved) {
 			reserved = true
 			reserve()
 		}
 		for (const button of listEl.querySelectorAll('button')) {
-			const on = button.dataset.subject === subject.id
+			const on = button.dataset.subject === owner.id
 			if (on) button.setAttribute('aria-current', 'true')
 			else button.removeAttribute('aria-current')
 		}
@@ -406,12 +420,24 @@ function startStudio(app, run, back, params) {
 	}
 
 	function step(dir) {
-		const i = subjects.indexOf(subject)
-		show(subjects[(i + dir + subjects.length) % subjects.length].id)
+		const creatures = subjects.filter((s) => !s.of)
+		const i = creatures.indexOf(ownerOf(subject))
+		show(creatures[(i + dir + creatures.length) % creatures.length].id)
 	}
 
 	for (const button of el.querySelectorAll('[data-step]'))
 		button.onclick = () => subject && step(Number(button.dataset.step))
+	scenesEl.addEventListener(
+		'click',
+		(e) => {
+			const id = e.target.closest('button')?.dataset.scene
+			if (!id) return
+			show(id)
+			// The buttons are painted afresh, so hand the keyboard back to the one chosen.
+			scenesEl.querySelector('[aria-pressed="true"]').focus()
+		},
+		{ signal },
+	)
 	actionsEl.addEventListener(
 		'click',
 		(e) => {
@@ -489,7 +515,7 @@ function startStudio(app, run, back, params) {
 			retry.focus()
 		})
 	}
-	// The campaign's creatures carry the editor's little faces beside their names.
+	// The World's creatures carry the editor's little faces beside their names.
 	function face(id) {
 		const art = creatureStamp(id)
 		return art
@@ -501,7 +527,7 @@ function startStudio(app, run, back, params) {
 		;({ subjects, groups } = roster)
 		listEl.innerHTML = groups
 			.map(([group, title]) => {
-				const items = subjects.filter((s) => s.group === group)
+				const items = subjects.filter((s) => s.group === group && !s.of)
 				return `<h2>${title}</h2><ul>${items
 					.map(
 						(s) =>

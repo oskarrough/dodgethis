@@ -184,6 +184,8 @@
 		width: auto;
 		right: 12px;
 		gap: 10px;
+		/* The open roster stops above the scrubber, so that its last names can be reached. */
+		max-height: calc(100dvh - 268px);
 	}
 	.studio-now {
 		position: static;

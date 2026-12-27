@@ -53,6 +53,7 @@ import { createReplaySalvia } from '../modes/campaign/replay/salvia.js'
 // an absolute time, so the scrubber can seek anywhere and the figure answers exactly.
 // `build(holder)` → { draw(t, action), dispose() }; every action is a short clip from 0 to `end`.
 // `facing` is the yaw a sitter looks along, when it is not +z.
+// `of` makes a sitter another `scene` of that creature, which has the one place in the roster.
 // `follow` is the room to frame about a sitter that runs, whose own `follow(t, action)` says where
 // it is and the way back to your eye.
 
@@ -211,7 +212,7 @@ function jar(id) {
 				]
 	return {
 		id,
-		group: 'campaign',
+		group: 'world',
 		// The dial must not push the camera back from his other movements.
 		frameActions: id === 'botijo' ? movements : [...movements, ...worldly],
 		actions: [...movements, ...worldly],
@@ -339,7 +340,7 @@ function gaban() {
 	}
 	return {
 		id: 'gaban',
-		group: 'campaign',
+		group: 'world',
 		actions: Object.entries(clips).map(([id, { name, end }]) => clip(id, name, end)),
 		build(holder) {
 			const figure = gabanFigure()
@@ -371,7 +372,7 @@ function puffer() {
 	const spitAt = lead + T.windup
 	return {
 		id: 'puffer',
-		group: 'campaign',
+		group: 'world',
 		actions: [
 			clip('spit', 'Spit', spitAt + 1.2, [{ t: spitAt, kind: 'spit' }]),
 			clip('pop', 'Pop', lead + 1, [{ t: lead, kind: 'pop' }]),
@@ -400,8 +401,10 @@ function pufferShades() {
 	const spitAt = lead + T.windup
 	return {
 		id: 'puffer-shades',
+		of: 'puffer',
+		scene: 'Shades',
 		name: 'Puffer shades',
-		group: 'campaign',
+		group: 'world',
 		actions: [clip('spit', 'Spit', spitAt + 1.2, [{ t: spitAt, kind: 'spit' }])],
 		build(holder) {
 			const figures = SHADES.map((shade, i) => {
@@ -458,8 +461,10 @@ function playBreath({ from, end, aside = [0, 0], go = 1 }) {
 function restingPuffer() {
 	return {
 		id: 'puffer-breath',
+		of: 'puffer',
+		scene: 'Breath',
 		name: 'Puffer holding his breath',
-		group: 'campaign',
+		group: 'world',
 		actions: breathClips.map(({ id, name, end }) => clip(id, name, end)),
 		build(holder) {
 			const figure = pufferFigure(0, null)
@@ -492,8 +497,8 @@ const hatClips = {
 function ferryman() {
 	return {
 		id: 'ferryman',
-		name: 'Ferryman',
-		group: 'campaign',
+		name: 'Barquero',
+		group: 'world',
 		facing: Math.PI,
 		actions: [
 			clip('caught', 'Loses his hat', 3.6, [{ t: lead, kind: 'knock' }]),
@@ -544,7 +549,7 @@ function snapper() {
 	const biteAt = lead
 	return {
 		id: 'snapper',
-		group: 'campaign',
+		group: 'world',
 		actions: [
 			clip('hop', 'Hop', 2.4),
 			clip('bite', 'Bite', biteAt + 1.6, [{ t: biteAt + 0.43 + 0.14, kind: 'knock' }]),
@@ -572,8 +577,10 @@ function snapper() {
 function snapperFetching() {
 	return {
 		id: 'snapper-fetch',
+		of: 'snapper',
+		scene: 'Fetch',
 		name: 'Snapper playing fetch',
-		group: 'campaign',
+		group: 'world',
 		actions: fetchScenes.map(({ id, name, end }) => clip(id, name, end)),
 		follow: new THREE.Vector3(2.4, 2.2, 2.4),
 		build(holder) {
@@ -640,8 +647,10 @@ function snapperFetching() {
 function joinedJars() {
 	return {
 		id: 'jar-pipe',
+		of: 'tinaja',
+		scene: 'Two jars',
 		name: 'Jars joined underneath',
-		group: 'campaign',
+		group: 'world',
 		actions: pipeScenes.map(({ id, name, end }) => clip(id, name, end)),
 		follow: new THREE.Vector3(0, 2.4, 7.6),
 		build(holder) {
@@ -786,7 +795,7 @@ function heron() {
 	]
 	return {
 		id: 'heron',
-		group: 'campaign',
+		group: 'world',
 		// The basin is wider than any of his movements, and must not push the camera back from them.
 		frameActions: movements,
 		actions: [
@@ -839,7 +848,7 @@ function traveller() {
 	]
 	return {
 		id: 'salvia',
-		group: 'campaign',
+		group: 'world',
 		facing: Math.PI,
 		// The longer reach of a cast shouldn't pull the camera back from the traveller.
 		frameActions: movements,
@@ -997,8 +1006,10 @@ function warden(id, name) {
 function copycatBridge() {
 	return {
 		id: 'copycat-bridge',
+		of: 'copycat',
+		scene: 'Bridge',
 		name: 'Copycat on its bridge',
-		group: 'campaign',
+		group: 'world',
 		actions: copycatScenes.map(({ id, name, end }) => clip(id, name, end)),
 		follow: new THREE.Vector3(1.5, 1.5, 1.5),
 		build(holder) {
@@ -1094,7 +1105,7 @@ function rosca() {
 	return {
 		id: 'rosca',
 		name: 'Rosca',
-		group: 'campaign',
+		group: 'world',
 		actions: windings.map(({ id, name, end }) => clip(id, name, end)),
 		build(holder) {
 			const leaving = new AbortController()
@@ -1169,7 +1180,7 @@ function copycat() {
 	return {
 		id: 'copycat',
 		name: 'Copycat',
-		group: 'campaign',
+		group: 'world',
 		actions: [
 			clip('stand', 'Stand', 1),
 			clip('kerb', 'Walk the kerb', 6),
@@ -1203,7 +1214,7 @@ function guacharo() {
 	return {
 		id: 'guacharo',
 		name: 'Guácharo',
-		group: 'campaign',
+		group: 'world',
 		actions: [
 			clip('drawn', 'As drawn', 1),
 			clip('fly', 'Fly', 4),
@@ -1251,7 +1262,7 @@ function skimmer() {
 	return {
 		id: 'skimmer',
 		name: 'Skimmer',
-		group: 'campaign',
+		group: 'world',
 		actions: [
 			clip('sit', 'On its haunches', 4),
 			clip('coil', 'About to go', 2),
@@ -1284,13 +1295,14 @@ const names = {
 const heroes = listedHeroes({ debug: true })
 
 export const groups = [
-	['campaign', 'Campaign'],
+	['world', 'World'],
 	['heroes', 'Heroes'],
 	['altamesa', 'Altamesa'],
 ]
 
 export const subjects = [
 	jar('tinaja'),
+	joinedJars(),
 	jar('botijo'),
 	gaban(),
 	puffer(),
@@ -1299,13 +1311,12 @@ export const subjects = [
 	rosca(),
 	snapper(),
 	snapperFetching(),
-	joinedJars(),
 	heron(),
 	ferryman(),
 	copycat(),
+	copycatBridge(),
 	guacharo(),
 	skimmer(),
-	copycatBridge(),
 	traveller(),
 	...heroes.filter((h) => h.id !== 'salvia').map(hero),
 	warden('manos', 'Manos'),
