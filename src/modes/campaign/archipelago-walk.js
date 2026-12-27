@@ -549,6 +549,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	})
 	architecture.stonework.push(keeper.solid)
 	const seesaw = pufferSeesaw(walk, run.signal, () => !cleared.has('island-level-9'))
+	architecture.stonework.push(seesaw.solid)
 	const skim = skimmer(walk, run.signal)
 	const pennants = roadPennants(walk, run.signal)
 	const ippo = ippoStroll(walk, run.signal)
@@ -1030,7 +1031,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			spot = sim.landing(spawn) ?? sim.landing(home) ?? sim.landing({ ...home, y: Infinity })
 		}
 		placePlayer({ ...spot, yaw: at.yaw, pitch: at.pitch })
-		if (!ippo.bears(spot)) Object.assign(lastSafe, spot, { yaw, pitch })
+		if (!ippo.bears(spot) && !seesaw.bears(spot)) Object.assign(lastSafe, spot, { yaw, pitch })
 	}
 
 	function saveProgress() {
@@ -2289,6 +2290,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			const foot = p.y
 			const stood = { x: p.x, z: p.z }
 			mirrorEcho.beforeSim(sim)
+			if (!riding() && !falling && !ferry.sailing) seesaw.step(p, sub)
 			sim.step(sub, first ? input : { ...input, jump: false, dash: false })
 			if (!riding() && !falling && !ferry.sailing)
 				berths.step(p, stood, sub, wish, led ? challenging.start : null)
@@ -2316,7 +2318,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		tellFacts()
 		if (p.grounded) {
 			walked += Math.hypot(p.x - beforeX, p.z - beforeZ)
-			if (!falling && !ferry.sailing && p.y > fallY + 2 && !ippo.bears(p)) {
+			if (!falling && !ferry.sailing && p.y > fallY + 2 && !ippo.bears(p) && !seesaw.bears(p)) {
 				swoop.stand(p)
 				lastSafe.x = p.x
 				lastSafe.y = p.y
