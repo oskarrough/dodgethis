@@ -26,7 +26,7 @@ import { snapperFigure } from './creatures/snapper-figure.js'
 import { snapperPose } from './creatures/snapper.js'
 import { levelEncounter } from './level.js'
 import { guestOptions, worldOptions, worldViews } from './world-views.js'
-import { discoveries, worldJourney, worldMemory } from './progress.js'
+import { discoveries, levelName, worldJourney, worldMemory } from './progress.js'
 import { lasagnaAsleep } from './creatures/lasagna.js'
 import { littleBell } from './creatures/little-bell.js'
 import { stoneFollower } from './creatures/stone-follower.js'
@@ -2446,7 +2446,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				nearby &&
 				!behind &&
 				!challenging &&
-				(cleared.has(nearby.island.name) ? 'Challenge again' : 'Challenge')
+				`Challenge ${levelName(nearby.island.level)}${cleared.has(nearby.island.name) ? ' again' : ''}`
 			// A picture of a mouse beside a creature reads as "click", and a click throws the ball
 			// at it. The right button still beckons; only Enter is shown.
 			hud.invite(offer, offer ? 'enter' : keys, hinting !== null && !touch.shown())

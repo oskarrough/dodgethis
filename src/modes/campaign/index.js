@@ -1367,11 +1367,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					!range &&
 					sim.over === 'won' &&
 					(phase === 'beat' || phase === 'replay')
-				const victory = sim.king
-					? 'The king'
-					: island?.heltborg
-						? 'Heltborg cleared'
-						: standaloneName || `Level ${level}`
+				const victory = sim.king ? 'The king' : standaloneName || `Level ${level}`
 				const aim =
 					phase === 'play' && !inspecting && sim.leverInReach(bob()) !== undefined
 						? 'catch'

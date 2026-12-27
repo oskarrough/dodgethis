@@ -19,8 +19,7 @@ export const levelIds = [
 
 export function levelName(level) {
 	if (!level) return 'Playground'
-	const title =
-		level === heltborgLevel ? 'Heltborg' : (standaloneLevels.get(level) ?? levels[level - 1]).title
+	const title = (standaloneLevels.get(level) ?? levels[level - 1])?.title
 	if (typeof level === 'string') return title
 	return title && title !== String(level) ? `Level ${level} · ${title}` : `Level ${level}`
 }
