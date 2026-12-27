@@ -163,97 +163,7 @@ const clamp = (n, low, high) => Math.max(low, Math.min(n, high))
 const seconds = (t) => `${t.toFixed(2)} s`
 // Door names can come from the clipboard and appear in both labels and attributes.
 const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
-// Copy in the level file’s field order, including pieces placed in the editor.
-export const json = (draft) =>
-	JSON.stringify(
-		draft,
-		[
-			'title',
-			'seed',
-			'aloft',
-			'keepaway',
-			'armed',
-			'haste',
-			'shadows',
-			'crossfire',
-			'stops',
-			'oneBall',
-			'nido',
-			'wheel',
-			'rate',
-			'ring',
-			'thick',
-			'sill',
-			'lintel',
-			'windows',
-			'at',
-			'wide',
-			'king',
-			'footing',
-			'kind',
-			'borrowed',
-			'spawn',
-			'snappers',
-			'jars',
-			'boxes',
-			'buildings',
-			'zones',
-			'devices',
-			'device',
-			'to',
-			'r',
-			'centre',
-			'stays',
-			'count',
-			'interval',
-			'waitForDefeat',
-			'afterJars',
-			'put',
-			'firstAt',
-			'shotDelay',
-			'pace',
-			'hunter',
-			'pinned',
-			'followThrough',
-			'clear',
-			'leap',
-			'rally',
-			'delay',
-			'drop',
-			'lift',
-			'time',
-			'travel',
-			'preset',
-			'piece',
-			'id',
-			'x',
-			'y',
-			'z',
-			'pitch',
-			'yaw',
-			'fireAt',
-			'every',
-			'bides',
-			'opening',
-			'soft',
-			'lesson',
-			'loft',
-			'range',
-			'flight',
-			'gentle',
-			'above',
-			'seen',
-			'halfX',
-			'halfZ',
-			'round',
-			'height',
-			'stage',
-			'hide',
-			'finish',
-			'turn',
-		],
-		2,
-	)
+export const json = (draft) => JSON.stringify(draft, null, 2)
 // Jars come straight after the spawn: the plan indexes preview jars by position.
 const pieces = (draft) => [
 	draft.spawn,
@@ -578,7 +488,12 @@ export function readDraft(
 			// One who is put stays where he stands, and may stand on a wall.
 			const raised = put === true && !architecture && Number.isFinite(p.y)
 			const at = raised ? { ...point({ x: p.x, z: p.z }), y: p.y } : point(p)
-			const jar = { preset, ...at, fireAt, ...(loft && { loft }), ...(put === true && { put }) }
+			const jar = { preset, ...at, fireAt, ...(put === true && { put }) }
+			if (loft !== undefined) {
+				if (!Array.isArray(loft) || !loft.length || !loft.every((n) => Number.isFinite(n) && n > 0))
+					throw Error('Give the jar a list of lofts greater than zero.')
+				jar.loft = loft
+			}
 			if (preset === 'gaban' && bides === true) jar.bides = true
 			if (every !== undefined) Object.assign(jar, positive({ every }, 'every'))
 			// With a `loft` an opening is only how the first ball flies, among buildings as on open ground.
@@ -1539,7 +1454,7 @@ export function openEditor({
 				return 'Snappers and herons need level ground on the lowest floor.'
 			if (architecture && !architecture.floors.some((y) => atHeight(zone, y)))
 				return 'Find clear, level stone on this floor.'
-			if (!findArrival(zone, ground, cast))
+			if (!findArrival(zone, ground, zone.afterJars ? { ...cast, jars: [] } : cast))
 				return `Leave room for ${kinds[zone.preset].name} to stand inside the ring.`
 		}
 		return ''
