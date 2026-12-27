@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { makeStyleMaterial } from '../../../../core/stylepass.js'
 import { tune } from '../../tune.js'
+import { createEncounterStage } from '../encounter-stage.js'
 import { dressFigure } from '../../mechanics/packs/packs-view.js'
 
 // A bardino: a lean clay herding dog, sand-coloured, low and long, with pointed notched ears, a
@@ -48,38 +48,22 @@ function bardino({ block, box, part, eyes, group }) {
 }
 
 // Tara as a clay pot in an ink ring that turns blue while it rolls, the road as a line of ink
-// dots, and Barquero's landing as a blue ring at the road's end. Plain shapes; the look is
-// Oskar's to give.
+// dots, and Barquero's landing as a blue ring at the road's end.
 export function view(scene) {
 	const g = () => tune.encounters.barquero
 	const v = () => g().view
-	const owned = []
-	const root = new THREE.Group()
-	scene.add(root)
-	const material = (role) => {
-		const m = makeStyleMaterial(role, { flat: true, side: THREE.DoubleSide })
-		owned.push(m)
-		return m
-	}
-	const ink = material('ink')
-	const cool = material('teamA')
-	const clay = material('teamB')
-	const mesh = (geometry, mat) => {
-		owned.push(geometry)
-		const m = new THREE.Mesh(geometry, mat)
-		root.add(m)
-		return m
-	}
-	const y = () => tune.map.printLayers.seams + v().lift
+	const stage = createEncounterStage(scene, 'barquero')
+	const { root } = stage
+	const ink = stage.material('ink')
+	const cool = stage.material('teamA')
+	const clay = stage.material('teamB')
 	const flat = (m) => {
-		m.rotation.x = -Math.PI / 2
-		m.position.y = y()
+		stage.flat(m).position.y = stage.floorY()
 		return m
 	}
-	const ringGeometry = (r) => new THREE.RingGeometry(r - v().rim, r, v().segments)
-	const ring = flat(mesh(ringGeometry(g().ring), ink))
-	const rolling = flat(mesh(ringGeometry(g().ring), cool))
-	const pot = mesh(
+	const ring = flat(stage.mesh(stage.band(g().ring), ink))
+	const rolling = flat(stage.mesh(stage.band(g().ring), cool))
+	const pot = stage.mesh(
 		new THREE.CylinderGeometry(v().idol * 0.7, v().idol, v().idolHeight, v().segments),
 		clay,
 	)
@@ -89,8 +73,7 @@ export function view(scene) {
 	let lastTick = -1
 	function build(fight) {
 		const points = fight.road()
-		const dot = new THREE.CircleGeometry(v().road, 12)
-		owned.push(dot)
+		const dot = stage.own(new THREE.CircleGeometry(v().road, 12))
 		for (let i = 1; i < points.length; i++) {
 			const a = points[i - 1],
 				b = points[i]
@@ -103,7 +86,7 @@ export function view(scene) {
 			}
 		}
 		const end = points.at(-1)
-		const landing = flat(mesh(ringGeometry(v().landing), cool))
+		const landing = flat(stage.mesh(stage.band(v().landing), cool))
 		landing.position.x = end.x
 		landing.position.z = end.z
 		return true
@@ -119,7 +102,7 @@ export function view(scene) {
 					dressed.add(unit.body)
 					dressBardino(unit.body)
 				}
-			const fight = sim.dungeon?.encounters?.find((e) => e.id === 'barquero')
+			const fight = stage.fight(sim)
 			if (sim.tick < lastTick) delivered = false
 			lastTick = sim.tick
 			root.visible = !!fight && !fight.killed && !delivered
@@ -128,12 +111,11 @@ export function view(scene) {
 			const on = sim.tick < fight.state.rollsUntil
 			ring.visible = !on
 			rolling.visible = on
-			for (const m of [ring, rolling]) m.position.set(fight.idol.x, y(), fight.idol.z)
+			for (const m of [ring, rolling]) m.position.set(fight.idol.x, stage.floorY(), fight.idol.z)
 			pot.position.set(fight.idol.x, v().idolHeight / 2, fight.idol.z)
 		},
 		dispose() {
-			scene.remove(root)
-			for (const o of owned) o.dispose()
+			stage.dispose()
 		},
 	}
 }

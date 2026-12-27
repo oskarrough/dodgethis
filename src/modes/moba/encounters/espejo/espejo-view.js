@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { makeStyleMaterial } from '../../../../core/stylepass.js'
 import { tune } from '../../tune.js'
+import { createEncounterStage } from '../encounter-stage.js'
 import { createMirror } from '../../mirror.js'
 
 // Espejo's hall is a polished floor that mirrors the fight (mirror.js). On it, the mirror's face as a
@@ -9,14 +9,8 @@ import { createMirror } from '../../mirror.js'
 export function view(scene, { renderer, renderStyled } = {}) {
 	const g = () => tune.encounters.espejo
 	const v = () => g().view
-	const owned = []
-	const root = new THREE.Group()
-	scene.add(root)
-	const material = (role) => {
-		const m = makeStyleMaterial(role, { flat: true, side: THREE.DoubleSide })
-		owned.push(m)
-		return m
-	}
+	const stage = createEncounterStage(scene, 'espejo')
+	const { root } = stage
 	const cone = (g().cone * Math.PI) / 180
 	// RingGeometry's angles run from +x toward −z once laid flat; the arc is centred on +z.
 	const arcGeometry = new THREE.RingGeometry(
@@ -27,22 +21,15 @@ export function view(scene, { renderer, renderStyled } = {}) {
 		-Math.PI / 2 - cone / 2,
 		cone,
 	)
-	const ringGeometry = new THREE.RingGeometry(v().reach - v().rim, v().reach, v().segments)
-	owned.push(arcGeometry, ringGeometry)
 	const pivot = new THREE.Group()
 	root.add(pivot)
-	const arc = new THREE.Mesh(arcGeometry, material('teamA'))
-	arc.rotation.x = -Math.PI / 2
-	pivot.add(arc)
-	const ring = new THREE.Mesh(ringGeometry, material('ink'))
-	ring.rotation.x = -Math.PI / 2
-	root.add(ring)
-	const y = () => tune.map.printLayers.seams + v().lift
+	stage.flat(stage.mesh(arcGeometry, stage.material('teamA'), pivot))
+	const ring = stage.flat(stage.mesh(stage.band(v().reach), stage.material('ink')))
 	let floor = null
 	let last = performance.now()
 	return {
 		update(sim, _blend, _local, _aim, camera) {
-			const fight = sim.dungeon?.encounters?.find((e) => e.id === 'espejo')
+			const fight = stage.fight(sim)
 			const now = performance.now()
 			const dt = Math.min(0.1, (now - last) / 1000)
 			last = now
@@ -63,14 +50,13 @@ export function view(scene, { renderer, renderStyled } = {}) {
 			const polishing = sim.tick < fight.state.polishUntil
 			pivot.visible = !polishing
 			ring.visible = polishing
-			pivot.position.set(p.x, y(), p.z)
+			pivot.position.set(p.x, stage.floorY(), p.z)
 			pivot.rotation.y = fight.state.facing
-			ring.position.set(p.x, y(), p.z)
+			ring.position.set(p.x, stage.floorY(), p.z)
 		},
 		dispose() {
 			floor?.dispose()
-			scene.remove(root)
-			for (const o of owned) o.dispose()
+			stage.dispose()
 		},
 	}
 }

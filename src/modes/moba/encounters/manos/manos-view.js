@@ -1,34 +1,21 @@
 import * as THREE from 'three'
-import { makeStyleMaterial } from '../../../../core/stylepass.js'
 import { tune } from '../../tune.js'
+import { createEncounterStage } from '../encounter-stage.js'
 
 // The hands as rings on the sand that fill grey while held and burn blue while lit, the door's
 // posts until it opens, the Tiestos' pots, and each shard: a red ring where it will land and the
-// shard itself on its arc. Plain shapes; the look is Oskar's to give.
+// shard itself on its arc.
 export function view(scene) {
 	const g = () => tune.encounters.manos
 	const v = () => g().view
-	const owned = []
-	const root = new THREE.Group()
-	scene.add(root)
-	const material = (role) => {
-		const m = makeStyleMaterial(role, { flat: true, side: THREE.DoubleSide })
-		owned.push(m)
-		return m
-	}
-	const ink = material('ink')
-	const light = material('teamA')
-	const clay = material('teamB')
-	const stone = material('scenery')
-	const mesh = (geometry, mat, parent = root) => {
-		owned.push(geometry)
-		const m = new THREE.Mesh(geometry, mat)
-		parent.add(m)
-		return m
-	}
+	const stage = createEncounterStage(scene, 'manos')
+	const { root } = stage
+	const ink = stage.material('ink')
+	const light = stage.material('teamA')
+	const clay = stage.material('teamB')
+	const stone = stage.material('scenery')
 	const flat = (m, x, z) => {
-		m.rotation.x = -Math.PI / 2
-		m.position.set(x, tune.map.printLayers.seams + v().lift, z)
+		stage.flat(m).position.set(x, stage.floorY(), z)
 		return m
 	}
 	let built = null
@@ -37,16 +24,16 @@ export function view(scene) {
 	function build(fight, spot) {
 		const r = g().radius
 		const hands = fight.hands.map((hand) => {
-			flat(mesh(new THREE.RingGeometry(r - v().rim, r, v().segments), ink), hand.x, hand.z)
+			flat(stage.mesh(stage.band(r), ink), hand.x, hand.z)
 			const fill = flat(
-				mesh(new THREE.CircleGeometry(r - v().rim, v().segments), stone),
+				stage.mesh(new THREE.CircleGeometry(r - v().rim, v().segments), stone),
 				hand.x,
 				hand.z,
 			)
 			return { hand, fill }
 		})
 		const door = g().door.posts.map((z) => {
-			const post = mesh(
+			const post = stage.mesh(
 				new THREE.CylinderGeometry(g().door.radius, g().door.radius, g().door.height, v().segments),
 				stone,
 			)
@@ -54,13 +41,13 @@ export function view(scene) {
 			return post
 		})
 		for (const pot of fight.tiestos)
-			mesh(
-				new THREE.CylinderGeometry(v().potTop, v().pot, v().potHeight, v().segments),
-				clay,
-			).position.set(pot.x, v().potHeight / 2, pot.z)
+			stage
+				.mesh(new THREE.CylinderGeometry(v().potTop, v().pot, v().potHeight, v().segments), clay)
+				.position.set(pot.x, v().potHeight / 2, pot.z)
 		const shardGeometry = new THREE.SphereGeometry(v().shard, v().shardSegments, v().shardSegments)
-		const warnGeometry = new THREE.RingGeometry(g().splash - v().rim, g().splash, v().segments)
-		owned.push(shardGeometry, warnGeometry)
+		const warnGeometry = stage.band(g().splash)
+		stage.own(shardGeometry)
+		stage.own(warnGeometry)
 		return { hands, door, shards: new Map(), shardGeometry, warnGeometry }
 	}
 	return {
@@ -71,7 +58,7 @@ export function view(scene) {
 			if (fact.type === 'encounter' && fact.id === 'manos') released = fact.result === 'killed'
 		},
 		update(sim, blend) {
-			const fight = sim.dungeon?.encounters?.find((e) => e.id === 'manos')
+			const fight = stage.fight(sim)
 			if (!fight) return
 			if (sim.tick < lastTick) released = false
 			lastTick = sim.tick
@@ -112,8 +99,7 @@ export function view(scene) {
 				}
 		},
 		dispose() {
-			scene.remove(root)
-			for (const o of owned) o.dispose()
+			stage.dispose()
 		},
 	}
 }
