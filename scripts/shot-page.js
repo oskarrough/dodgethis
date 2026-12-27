@@ -144,11 +144,22 @@ export async function measure(seconds) {
 	const report = perf.report()
 	perf.enabled = false
 	const round = (v) => (v == null ? null : Math.round(v * 10) / 10)
-	const ms = Object.fromEntries(
-		Object.entries(report.ms).map(([k, v]) => [
-			k,
-			v && { mean: round(v.mean), p95: round(v.p95), max: round(v.max) },
-		]),
-	)
-	return { fps: round(report.fps), samples: report.samples, ms }
+	const pick = (v) => v && { p95: round(v.p95), max: round(v.max) }
+	const { renderer } = dt.game
+	const gl = renderer.getContext()
+	const debug = gl.getExtension('WEBGL_debug_renderer_info')
+	return {
+		renderer: gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),
+		viewport: { width: innerWidth, height: innerHeight, dpr: renderer.getPixelRatio() },
+		place: {
+			frames: report.samples,
+			perfSamples: report.samples,
+			effectiveHz: report.samples / seconds,
+			frame: pick(report.ms.frame),
+			cpu: pick(report.ms.cpu),
+			render: pick(report.ms.render),
+			calls: renderer.info.render.calls,
+			triangles: renderer.info.render.triangles,
+		},
+	}
 }

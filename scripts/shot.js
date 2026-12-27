@@ -19,6 +19,7 @@ import {
 	UNCAPPED_ARGS,
 	waitForMatch,
 } from './capture.js'
+import { buildPerfRun, formatRunTable } from './play-perf.js'
 import { call, measure, runModule, seatLineup, setTunes } from './shot-page.js'
 
 const root = join(import.meta.dir, '..')
@@ -72,7 +73,8 @@ Pictures beside the frame
   --vs name          <spot>-vs-<name>.png: the saved frame beside this one, colour above, grayscale below
 
 Measuring
-  --fps              5 s of frame timing on the GPU with vsync off, before the shots: fps, frame and cpu ms
+  --fps              5 s of frame and CPU timing before the shots, with samples, renderer and rAF pacing.
+                     Fails on software rendering or too few samples. Headless here stays at 60 Hz.
 
 Output goes to --out dir, else $BB_THREAD_STORAGE/shots/<map>. It exits non-zero on a page error, an empty
 frame (triangles=0) or a failed step, and prints the first line of the trouble as "✗ …".`
@@ -258,10 +260,18 @@ try {
 	}
 
 	if (values.fps) {
-		const { fps, samples, ms } = evaluate(call(measure, 5))
-		say(
-			`fps=${fps} frames=${samples} frame ms mean ${ms.frame?.mean} p95 ${ms.frame?.p95} max ${ms.frame?.max}, cpu ms p95 ${ms.cpu?.p95}, render ms p95 ${ms.render?.p95}`,
-		)
+		const { renderer, viewport, place } = evaluate(call(measure, 5))
+		const timing = buildPerfRun({
+			root,
+			kind: 'fps',
+			report: { renderer, viewport },
+			options: {},
+			sampling: { sampleSeconds: 5 },
+			places: [{ name: map, ...place }],
+		})
+		say(formatRunTable(timing))
+		say(`samples=${place.perfSamples} renderer=${renderer}`)
+		if (!timing.valid) trouble = `useless timing: ${timing.invalidReasons.join('; ')}`
 	}
 
 	// Camera poses from the court's half extents: high over the middle, low across the near rim, down the lane.
