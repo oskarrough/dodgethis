@@ -6,6 +6,7 @@ import { buildLevel, levelEncounter } from './level.js'
 import { createLevelPortal } from './portal.js'
 import { createTimeline } from './replay/timeline.js'
 import { createCamera } from './camera.js'
+import { captureEscape } from './escape.js'
 import { createHud } from './hud.js'
 import { createSounds } from './sounds.js'
 import T from './tune.js'
@@ -234,7 +235,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const bob = () => Math.sin(walked * 2.2) * 0.035 + stairOffset
 			const locked = () => document.pointerLockElement === canvas
 			let mouseCaptured = locked()
-			let unlockedAt = -Infinity
 			let cheer = null // after a win: 'due' until the glove is free, then the seconds until its gesture sounds
 			let wonAt = null // where you stood when the slow motion after a win was over
 			let usedMouse = !!island && mouseCaptured
@@ -733,30 +733,11 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				yaw += angle
 				turn += Math.abs(angle)
 			}
-			// A native unlock can precede its Escape keydown. Keyup ends that gesture;
-			// expire the guard too, since some browsers swallow both keyboard events.
-			window.addEventListener(
-				'keydown',
-				(e) => {
-					if (
-						e.code !== 'Escape' ||
-						closeEditor ||
-						e.defaultPrevented ||
-						e.isComposing ||
-						e.ctrlKey ||
-						e.metaKey ||
-						e.altKey
-					)
-						return
-					if (e.target.closest?.('dialog[open], .player-feedback, .tuner')) return
-					e.preventDefault()
-					e.stopPropagation()
-					if (e.repeat || e.timeStamp - unlockedAt < 120) return
-					if (active) pause()
-					else if (!rig.cancelDrag()) hud.escape(paused)
-				},
-				{ capture: true, signal: run.signal },
-			)
+			function onEscape() {
+				if (active) pause()
+				else if (!rig.cancelDrag()) hud.escape(paused)
+			}
+			const nativeUnlock = captureEscape(run.signal, () => !!closeEditor, onEscape)
 			const onKey = (e) => {
 				if (closeEditor || e.ctrlKey || e.metaKey || e.altKey) return
 				// Leave native controls their defaults without passing movement keys to the game.
@@ -807,7 +788,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				(e) => {
 					arrows.delete(e.code)
 					if (e.code === setOff) setOff = null
-					if (e.code === 'Escape') unlockedAt = -Infinity
 				},
 				{ capture: true, signal: run.signal },
 			)
@@ -821,7 +801,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 							usedMouse = true
 						}
 					} else if (mouseCaptured) {
-						unlockedAt = e.timeStamp
+						nativeUnlock(e)
 						pause()
 					}
 				},

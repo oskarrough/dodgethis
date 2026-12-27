@@ -87,6 +87,7 @@ import { washingLine } from './courts/washing-line.js'
 import { altamesaMural } from './courts/altamesa-mural.js'
 import { worldGraffiti } from './graffiti.js'
 import { copyText } from '../../core/player-feedback.js'
+import { captureEscape } from './escape.js'
 import { createHud } from './hud.js'
 import { createDevices, deviceGroups, triggers } from './devices.js'
 import { createTouchControls } from './touch-controls.js'
@@ -709,7 +710,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const locked = () => document.pointerLockElement === canvas
 	let mouseCaptured = locked()
 	let throwOnCapture = !mouseCaptured && !firstWalk
-	let unlockedAt = -Infinity
 	let returnedAt = -Infinity
 
 	function placePlayer({ x, y, z, yaw: ny = yaw, pitch: np = pitch }) {
@@ -1878,17 +1878,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			arrows.delete(e.code)
 			turnAge = 0
 		}
-		if (e.code === 'Escape') unlockedAt = -Infinity
-	}
-	const onPointerLock = () => {
-		const now = locked()
-		if (now && (!active || flying)) return releaseMouse()
-		if (mouseCaptured && !now && active) {
-			unlockedAt = performance.now()
-			pause()
-		}
-		mouseCaptured = now
-		if (now) throwOnCapture = false
 	}
 	const onBlur = () => {
 		arrows.clear()
@@ -2693,7 +2682,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		palette.lens = hud.lens
 		app.setPalette(palette)
 		mouseCaptured = locked()
-		unlockedAt = -Infinity
 		camera = rig.evaluate(currentSlice(), { sim, realDt: 0 })
 		scope.camera.frame(() => camera)
 		scope.system('present', presentWalk)
@@ -2746,28 +2734,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			},
 			{ capture: true, signal: scope.signal },
 		)
-		window.addEventListener(
-			'keydown',
-			(e) => {
-				if (
-					e.code !== 'Escape' ||
-					closeEditor ||
-					e.defaultPrevented ||
-					e.isComposing ||
-					e.ctrlKey ||
-					e.metaKey ||
-					e.altKey
-				)
-					return
-				if (e.target.closest?.('dialog[open], .player-feedback, .tuner')) return
-				e.preventDefault()
-				e.stopPropagation()
-				if (e.repeat || e.timeStamp - unlockedAt < 120) return
-				if (active) pause()
-				else hud.escape(true)
-			},
-			{ capture: true, signal: scope.signal },
-		)
+		function onEscape() {
+			if (active) pause()
+			else hud.escape(true)
+		}
+		const nativeUnlock = captureEscape(scope.signal, () => !!closeEditor, onEscape)
 		canvas.addEventListener('mousedown', onDown, { signal: scope.signal })
 		canvas.addEventListener('wheel', onWheel, { passive: false, signal: scope.signal })
 		canvas.addEventListener('pointercancel', cancelBeckon, {
@@ -2792,9 +2763,20 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			signal: scope.signal,
 		})
 		window.addEventListener('blur', onBlur, { signal: scope.signal })
-		document.addEventListener('pointerlockchange', onPointerLock, {
-			signal: scope.signal,
-		})
+		document.addEventListener(
+			'pointerlockchange',
+			(e) => {
+				const now = locked()
+				if (now && (!active || flying)) return releaseMouse()
+				if (mouseCaptured && !now && active) {
+					nativeUnlock(e)
+					pause()
+				}
+				mouseCaptured = now
+				if (now) throwOnCapture = false
+			},
+			{ signal: scope.signal },
+		)
 
 		scope.debug.expose({
 			screen: 'jars',
