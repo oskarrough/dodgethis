@@ -12,11 +12,9 @@ import { heronSpot, vainHeron } from './vain-heron.js'
 // with its own cup (tinaja-solo-catch.js). It is glad when you come back
 // (tinaja-welcome.js). Challenge it again and it hops back to its ring.
 //
-// Hook: `const homecoming = homecomings(scene, starts, cleared, signal, yard)` once the walk's `starts`
-// exist, then `homecoming(dt, sim, view, challenged, inviting)` each frame after they are posed.
-// `dt` is 0 while paused, `view` is the eye's THREE camera, `challenged` the start now being accepted
-// and `inviting` the one still leaning towards the next win, which stays put until that is seen or
-// you have left it far behind.
+// `dt` is 0 while paused, `view` is the eye's THREE camera, `challenged` the start now being accepted and
+// `inviting` the one still leaning towards the next win, which stays put until that is seen or you have left it
+// far behind.
 //
 // A later arrival is one more entry here: the win that brings it (its level, whose figure it is),
 // where it settles (world x and z, and the way it faces alone), and what it does there. One with

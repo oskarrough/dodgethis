@@ -49,7 +49,6 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // (vain-heron-spot.js).
 //
 // All of it is a function of the time and of who is looking on, so Studio can scrub it.
-// Hook: one entry in `ARRIVALS` (homecoming.js). `lent.pool` is the basin's `stillWater`.
 
 const { sin, cos, atan2, hypot, min, max, floor, sqrt, exp, PI } = Math
 const { smoothstep: ease, clamp, lerp } = THREE.MathUtils

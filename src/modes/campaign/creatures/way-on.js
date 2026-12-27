@@ -11,8 +11,7 @@ import { clamp, ease, wrap } from './motion.js'
 // Gabán points and the Snapper hops (resting-gaban.js, fetching-snapper.js). This does it for the jars and
 // the Puffers: cracked or dizzy, they turn to the way out, lean and hop towards it, and look back at you.
 //
-// Hook: `const showing = showTheWay(starts, busy)`, then `showing(dt, sim, challenged)` each frame after
-// everything else has posed them, and `showing.aside(start, spot, onward, player)` on the win. `busy(start)`
+// `showing` runs each frame after everything else has posed them, and `showing.aside` on the win. `busy(start)`
 // says that your ball has its attention. Leave it behind and it is back at its place.
 
 export function onwardFrom(level, won) {

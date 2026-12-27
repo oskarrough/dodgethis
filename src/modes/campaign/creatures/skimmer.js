@@ -15,8 +15,7 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // to the same stone. Call the ball home from under it and it tumbles. Then it drums a foot for another go.
 // It never touches the ball, and has no body for anyone to bump into.
 //
-// Hook: `const skim = skimmer(scene, signal)`, `skim(dt, sim, taken)` each frame, `taken` while a creature
-// answers a challenge or the ferry sails.
+// `taken` is true while a creature answers a challenge or the ferry sails.
 
 const home = { x: 74.93, y: 2.14, z: 53.4 }
 const grip = [home.x, home.y, home.z - 0.62]

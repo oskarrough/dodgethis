@@ -17,8 +17,6 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // lies. When it is a little before or after due south, that way lies the pin.
 //
 // Tinaja keeps the ring at Level 2, so there is only ever one of him.
-//
-// Hook: one entry in `ARRIVALS` (homecoming.js). `yard` lends him `slowSun` and his `sundialStone`.
 
 const { gnomon, altamesa } = places
 // Close behind the parapet, or you would not see his spout over it from the floor of the hollow.

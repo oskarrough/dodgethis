@@ -10,9 +10,8 @@ import { yourBall } from './your-throw.js'
 // The hump is drawn (`laugh` in lasagna-figure.js); her stones never move. While it has you, your place
 // is written straight into the player, along the middle of her back, so there is no edge to fall from.
 //
-// Hook: `const tickle = lasagnaTickle()`, then `tickle.step(dt, player, balls, awake)` each frame.
-// `awake` is false while she is out of her bed. `tickle.turn` is how far her back bent under you this
-// frame, in radians, for the view to follow.
+// `awake` is false while she is out of her bed. `tickle.turn` is how far her back bent under you this frame, in
+// radians, for the view to follow.
 
 export const TICKLE = {
 	at: 53, // metres along her: the stair nearest to this has the spot

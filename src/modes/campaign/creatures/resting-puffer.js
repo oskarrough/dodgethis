@@ -11,11 +11,9 @@ import { still, throwOf } from './your-throw.js'
 // `answers(start, ball)` hears of a ball that hits him, and says whether he takes it for a Challenge.
 // Until he is beaten he keeps low, in the way of a level throw, and a near miss counts as well.
 //
-// Hook: `const puffers = restingPuffers(starts, architecture, lineClear, cleared, answers)` once the walk's `starts` exist,
-// then `puffers(dt, sim, camera, challenged)` each frame after they are posed, with `dt` 0 while paused and
-// `challenged` the start now being accepted, or hopping for you to come, and `accepted` which of the
-// two it is; `puffers.reset()` on a restart. He belongs to this only while
-// you are within EARSHOT of him. Beyond it he is exactly as the walk built him, and anyone may borrow him.
+// `challenged` is the start now being accepted, or hopping for you to come, and `accepted` which of the two it is.
+// He belongs to this only while you are within EARSHOT of him. Beyond it he is exactly as the walk built him, and
+// anyone may borrow him.
 
 const { abs, atan2, cos, hypot, max, min, sin, PI } = Math
 

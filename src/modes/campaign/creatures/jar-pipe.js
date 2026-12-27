@@ -16,9 +16,8 @@ import { still, throwOf, yourBall } from './your-throw.js'
 //
 // `sends(start)` hears of every other throw: she has somewhere to send you, and gives the ball straight back.
 //
-// Hook: `const pipe = jarPipe(starts, answers, say, sends)`, then `pipe(dt, sim, challenged, borrowed)` each frame once the walk has
-// posed its creatures. A `dt` of 0 holds everything, `challenged` is the start now being accepted, and while
-// `borrowed` the figures belong to somebody else (rail-welcome.js). `pipe.reset()` on a restart.
+// `pipe` runs each frame once the walk has posed its creatures. A `dt` of 0 holds everything, `challenged` is the
+// start now being accepted, and while `borrowed` the figures belong to somebody else (rail-welcome.js).
 
 const JOINED = [7, 8]
 const RINGS = [...JOINED, 9, 10]

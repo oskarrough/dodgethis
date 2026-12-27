@@ -7,8 +7,7 @@ import { bump, clamp, easeOver as ease } from './motion.js'
 // is so pleased with himself that the next one catches him out again. Under sail he won't stop for a hat, so
 // it lands over his eyes and he poles on blind until he can toss it back.
 //
-// Hook: `const hat = barqueroHat()`, `hat.step(dt, sailing, eyed)` each frame, then `hat.pose`, which
-// barquero.js wears. `hat.touch` is tried on each simulation step and answers your ball.
+// `hat.touch` is tried on each simulation step and answers your ball.
 
 const { cos, sin, hypot, max, PI } = Math
 

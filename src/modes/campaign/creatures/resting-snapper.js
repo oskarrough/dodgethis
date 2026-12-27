@@ -8,8 +8,7 @@ import { still, throwOf, yourBall } from './your-throw.js'
 //
 // `answers(start, ball)` hears of a ball that hits him, and says whether he takes it for a Challenge.
 //
-// Hook: `const snappers = restingSnappers(starts, cleared, answers, cue)`, then `snappers(dt, sim)` each frame
-// once the walk has posed its creatures. A `dt` of 0 holds him. `snappers.reset()` on a restart.
+// `snappers` runs once the walk has posed its creatures. A `dt` of 0 holds him.
 
 const LONG = 0.95 // seconds, no longer than the beckon he answers
 const { cos, exp, sin } = Math

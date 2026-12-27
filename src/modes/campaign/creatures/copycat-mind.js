@@ -640,7 +640,7 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 			}
 		}
 
-		// Real line-crossing stopwatch and honest photo-finish resolution (interpolated, pause-safe).
+		// The stopwatch and the photo finish: both line crossings are interpolated, and a pause is safe.
 		let prevYou = along(prevPu)
 		let curYou = along(pu)
 		const fracCross = (line, a, b) => clamp((line - a) / max(1e-6, b - a), 0, 1)
@@ -651,7 +651,6 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 				enter('mark')
 				clearTimer()
 			} else {
-				// Arm/start stopwatch at exact start line crossing.
 				if (timer.phase === 'armed') {
 					if (prevYou < C.line && curYou >= C.line) {
 						timer.phase = 'running'

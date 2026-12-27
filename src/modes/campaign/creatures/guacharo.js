@@ -16,10 +16,9 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // It comes to the first night a player brings, soon and where they are looking. Every night after that it
 // most likely does not come, and nothing tells you either way.
 //
-// Hook: `const flyer = nightFlyer(scene, signal, { met, meet, clear, spare })`, `spare(ball)` true for a
-// throw meant for somebody else, then `flyer(dt, sim, taken, perch)` each
-// frame after the walk has stepped, `taken` while a creature answers a challenge or the ferry sails. The
-// ball stays yours in the simulation all the while, so a call brings it home out of its cheeks.
+// `spare(ball)` is true for a throw meant for somebody else. `flyer` runs after the walk has stepped, with `taken`
+// true while a creature answers a Challenge or the ferry sails. The ball stays yours in the simulation all the
+// while, so a call brings it home out of its cheeks.
 
 const DARK = 0.8 // of night.value, before it stirs
 const DAWN = 0.45 // and below this it goes home

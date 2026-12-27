@@ -10,8 +10,6 @@ import { yourBall } from './your-throw.js'
 // it, and lobs it back to your hand. Catch it and she is so pleased that the next lob goes higher, and by
 // the third she pretends to spit before she does. Between times she is glad to see you, and sorry to see
 // you go (tinaja-welcome.js).
-//
-// Hook: `habit` of her entry in `ARRIVALS` (homecoming.js).
 
 const GULP_RADIUS = 1.05 // metres round its axis that count as fed to it: generous on purpose
 const CHEW = 0.9 // seconds before the ball comes back

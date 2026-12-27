@@ -14,12 +14,9 @@ import { yourBall } from './your-throw.js'
 // your hand empty and he hops and claps for you. Go off, over the race's bridge or back into the room, and the ball
 // comes home to you.
 //
-// Hook: `const landing = landingSnapper(host, spots, ground)`, then `landing.step(dt, player, challenged,
-// elsewhere)` each frame before the creatures are posed; it says whether he is down there waiting to fight you.
-// `landing.carry(sim)` once they are posed. `yaw += landing.follow(dt, player, eased)` turns your view after him.
-// `hit()` takes a throw or a Challenge and is false once he is at his own flagstone, where the walk's rules hold;
-// `call(player)` answers an empty-handed click. `ground` has `floor`, `lineClear`, `wanted()`, `cue(kind, at)` and
-// `callHome()`.
+// `step` runs before the creatures are posed and says whether he is down there waiting to fight you; `carry(sim)`
+// runs once they are posed. `hit()` takes a throw or a Challenge and is false once he is at his own flagstone,
+// where the walk's rules hold.
 
 const { hypot, atan2, sin, abs, exp, max, min, PI } = Math
 

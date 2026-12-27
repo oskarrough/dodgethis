@@ -12,9 +12,8 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // The asking itself is theirs (resting-gaban.js, resting-puffer.js). This moves `start.at`, where the walk poses him
 // and his fight sets off from, and sets `start.calls` for him to call out loud.
 //
-// Hook: `const after = comesAfter(starts, wants, ground)`, then `after(dt, sim, busy, challenged)` each frame before the creatures
-// are posed. `wants(start)` says whether his fight is the next, `busy` that a Challenge is on its way and `challenged` whose it is. `after.home()`
-// puts them back, before a fight and on a restart.
+// `after` runs each frame before the creatures are posed, with `busy` true while a Challenge is on its way and
+// `challenged` whose it is. `after.home()` puts them back before a fight and on a restart.
 
 const { hypot, atan2, min, max, abs } = Math
 

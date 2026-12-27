@@ -4,8 +4,6 @@ import { bump, clamp, easeOver as ease } from './motion.js'
 // dock with his pole and listened. If you are still standing there he looks over each shoulder, turns his hat upside down, hops in and punts it about on the top of his post. The last
 // shove is too good, and round he goes. When the hat has done turning he is face to face with you. He hops
 // out, the hat goes back on his head and nothing whatever has happened.
-//
-// barquero-plea.js plays `coracling(t)` as one of his acts; barquero.js wears its `craft`.
 
 const { PI, sin, cos } = Math
 

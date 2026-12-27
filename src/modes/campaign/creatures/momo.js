@@ -19,10 +19,8 @@ import './momo.css'
 // press, or a push of the mouse, wakes you, and does nothing else. The lens only ever changes places behind shut lids.
 // He won't send you off again until you have walked away and come back.
 //
-// Hook: `const momo = momoAt(scene, signal, { jars, clear })`; push `momo.solids` into the walk's collider;
-// `momo(dt, sim, { busy, can })` each frame, with `dt` 0 while paused; `momo.away()` when the walk is
-// left, for flight, an editor or a fight. While `momo.asleep` the walk takes no input: `momo.rouse()` hears that
-// there was some, and says whether this was what woke you: true once a nap, and what comes after is new. `momo.lens(camera)` gives the lens to draw with, and `momo.tell(fact)` hears what balls hit.
+// While `momo.asleep` the walk takes no input: `momo.rouse()` hears that there was some, and is true once a nap,
+// when that is what woke you. `momo.away()` is for leaving the walk, for flight, an editor or a fight.
 
 const AT = { x: 28.2, y: 1.8, z: 49, face: Math.PI }
 const HEAD = { x: AT.x, y: AT.y + 0.5, z: AT.z - 1.3 }

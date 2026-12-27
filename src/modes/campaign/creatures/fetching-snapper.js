@@ -13,9 +13,8 @@ import T from '../tune.js'
 // He never gets his five front teeth back, and until Level 5 is won too he sits by the stairs that lead up to
 // it, looking from you to them. Challenge him and he puts his teeth in.
 //
-// Hook: `const fetching = fetchingSnapper(starts, cleared, cue)`, then `fetching(dt, sim, call, challenged)`
-// each frame once the walk has posed its creatures, with `call` the seconds until a call is answered, or
-// null. A `dt` of 0 holds him.
+// `fetching` runs each frame once the walk has posed its creatures, with `call` the seconds until a call is
+// answered, or null. A `dt` of 0 holds him.
 
 const LEVEL = 4
 const ONWARD = 5
@@ -55,7 +54,6 @@ export function fetchingSnapper(starts, cleared, cue) {
 	let gums = false
 	let moved = false // by the stairs, not in his ring
 
-	// To the foot of the stairs, or back to his ring.
 	function live(place) {
 		Object.assign(home, place)
 		Object.assign(at, { x: place.x, z: place.z })

@@ -11,11 +11,7 @@ import { still, throwOf } from './your-throw.js'
 // copycat-watch.js runs the analogue stopwatch and race-only A/D rhythm sprint, and this puts
 // everything in the World and lets your ball touch it.
 //
-// Hook: `const copycat = copycatOn(scene, signal, repertoire, { won, friend, best, onAcross, onBest, held })`,
-// then `copycat(dt, sim, camera, challenged, ui)` each frame, with `camera` null and `dt` 0 while paused.
-// `copycat.stride(move, p, yaw, dt)` applies the optional bridge-only sprint; `copycat.stroke(code)` takes
-// fresh non-repeat KeyA/KeyD strokes; `copycat.hide()` hides the stopwatch when leaving the walk;
-// `copycat.reset()` resets on restart.
+// `copycat.stroke(code)` takes only fresh, non-repeat KeyA and KeyD strokes.
 
 const { hypot, max, min } = Math
 const BODY = { r: 0.34, y: 0.42 }

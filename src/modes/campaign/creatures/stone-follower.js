@@ -11,10 +11,6 @@ import { plateHalf } from '../devices.js'
 // Seen or come to rest on its room's plate, it is slow to leave: you have `linger` seconds with your
 // back turned to walk through the door it holds.
 // When you are far away it shuffles home to its corner, so a door it holds does not stay open.
-//
-// Hook: `const statue = stoneFollower(scene, island offset, room, stonework)`; push `statue.solid`
-// into the walk's collider; give `statue.weight` to the sim; then `statue.step(dt, player, camera,
-// aspect, doors)` each frame (dt 0 while paused) and `statue.reset()` on a restart.
 
 const S = {
 	r: 0.32,

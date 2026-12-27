@@ -5,8 +5,7 @@ import { bump, clamp, easeOver as ease } from './motion.js'
 // over into three hops, and lands to find you looking. After that she was only ever getting comfortable.
 // Walk off in the middle of a game of catch and she cranes after you, and sinks when you look back.
 //
-// Hook: `warmWelcome` in `gulp` (tinaja-gulp.js), stepped after the solo catch. Each pose is a function of
-// its age alone, which is what Studio scrubs.
+// Stepped after the solo catch. Each pose is a function of its age alone, which is what Studio scrubs.
 const FAR = 30 // metres from her that count as gone: Altamesa and everything past it
 const GONE = 20 // seconds out there before she misses you
 const EXPECT = 19 // metres: she hears you on the stair, and the cup goes back in its place

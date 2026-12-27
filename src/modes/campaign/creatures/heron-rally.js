@@ -7,8 +7,7 @@ import { aimed, blend } from './vain-heron-poses.js'
 // flock flies in behind him, each to the spot where the fight will have it. Then all of them throw up their
 // wings and call at once, and the fight begins. It plays in the World, before the fight's clock starts.
 //
-// Hook: `const rally = heronRally(walk, offset, signal)`, then `rally.draw(t)` with `t` seconds since he came to
-// his post, less than 0 while he is still on his way, and `rally.hide()`. `hailing(pose, t)` is the call itself.
+// `rally.draw(t)` takes `t` seconds since he came to his post, less than 0 while he is still on his way.
 
 const { smoothstep: ease } = THREE.MathUtils
 export const RALLY = { flight: 0.6, call: 0.14, time: 0.95 }

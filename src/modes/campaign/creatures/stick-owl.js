@@ -40,9 +40,8 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // the doorway and looks up at you until you make room. A ball that only trickles against the wall gets a
 // cross look. Once you have helped him he is asleep, with no stick, and can't be called for a while.
 //
-// Hook: `const owl = stickOwl(scene, signal, saved, { now, clear, keep })`; `owl.ball(sim, dt)` after each step
-// of the sim; `owl(dt, sim, taken)` each frame, `dt` 0 while paused; `owl.wait(dt)` during a Challenge; `owl.tell(fact)` for what your ball strikes; `owl.memory()` for the save;
-// `owl.awaits(ball)` for others who catch.
+// `owl.ball` runs after each step of the sim, `owl.wait` during a Challenge, and `owl.awaits(ball)` is for others
+// who catch.
 
 const FIRST = [5, 11] // minutes played in a game, walks and Challenges alike, before he is first about
 const LATER = [14, 28] // and between visits, once you have helped him

@@ -18,9 +18,7 @@ import { ease, wrap } from './motion.js'
 // Tag the big one and the small one tries to ring along. It takes three swings to learn the part:
 // late, closer, together. After that it keeps time for the rest of the walk.
 //
-// Hook: `const bell = littleBell(scene, archipelago, signal)`, then `bell(dt, player, camera)`
-// each frame, with `camera` null and `dt` 0 while the walk is paused. The captive is a second one,
-// `littleBell(scene, archipelago, signal, { cage, leader: bell, freed })`; `release()` opens it.
+// The captive is a second `littleBell`, given a `cage` and a `leader`; `release()` opens it.
 
 const LEVEL = 6
 const VOICE = '/sfx/kept/warden.carillon.arrival--bell-heavy-004.ogg' // Carillon's own bronze

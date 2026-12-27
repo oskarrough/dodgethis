@@ -23,9 +23,7 @@ import { bump, clamp, ease, wrap } from './motion.js'
 // stripes wrung. It thinks about that, whirls back the way it came and is dizzy. A ball on the belly turns
 // it a third as far. It keeps the thread you had already given it, and a ball alone never pops the lid.
 //
-// Hook: `const rosca = roscaFigure(scene, archipelago, signal)`; push `rosca.solid` into the walk's
-// collider; then `rosca(dt, player, camera, busy)` each frame, with `camera` null and `dt` 0 while paused
-// and `busy` when the mochuelo should go home, as for a Challenge. `rosca.tell(fact)` hears what balls hit.
+// `busy` is true when the mochuelo should go home, as for a Challenge.
 
 const LEVEL = 9
 const AT = { x: 57.5, z: 53 } // world: the middle of the bay past the pier, clear of the jar's floor

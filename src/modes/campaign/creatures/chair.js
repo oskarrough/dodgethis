@@ -12,11 +12,6 @@ import { wrap } from './motion.js'
 // stands there on the plate shaking. It comes out again only while it hears feet: every metre you
 // walk brings it a little nearer home, and when you stop it stops too, caught with two legs in the
 // air. It cannot hear you jump. Go right away and it creeps home by itself in the end.
-//
-// Hook: `const chair = chairFigure(scene, chairSpots, signal)`, with `spots.rest` the bearing it
-// watches when content (west, at the falls, if left out); push `chair.solid` into the walk's
-// collider; give `chair.weight` to the sim; then `chair(dt, player, balls, camera)` each frame, with
-// `balls` the frame's loose balls, `camera` null and `dt` 0 while paused; `chair.reset()` on a restart.
 
 const C = {
 	r: 0.24, // half its footprint, for the collider

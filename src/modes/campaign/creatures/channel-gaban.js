@@ -13,12 +13,9 @@ import { seen as sees, viewFollow } from './view-follow.js'
 // Lose him all the same, or walk off, and he comes round in front of you with it. Click with your hand empty and he
 // calls and waves it. Leave the Aqueduct and the ball comes home to you, and he goes back to his place.
 //
-// Hook: `const channel = channelGaban(host, guest, ground)`, `channel.seat(on, top)` when the wins change (`top`
-// starts him upstairs), then `channel.step(dt, player)` each frame before the creatures are posed; it says whether
-// he is upstairs waiting for you to come and fight. `yaw += channel.follow(dt, player, eased)` turns your view, and
-// `channel.call(player)` answers an empty-handed click, if he has your ball. `channel.hit()` takes a throw or a Challenge, and is false once
-// he is up there, where the walk's own rules hold. `ground` has `floor`, `lineClear(a, b)`, `say(fact, player)` for
-// his voice and `callHome()` for the ball.
+// `channel.step` runs before the creatures are posed and says whether he is upstairs waiting for you to come and
+// fight. `channel.hit()` takes a throw or a Challenge, and is false once he is up there, where the walk's own
+// rules hold.
 
 const { hypot, atan2, min, exp, sign, abs } = Math
 
@@ -303,7 +300,6 @@ export function channelGaban(host, guest, ground) {
 			if (sinceCall > CALL) call(player)
 			return true
 		},
-		// How far to turn your view this frame.
 		follow(dt, player, eased) {
 			if (!on) return 0
 			return view.turn(dt, player, off(player), eased && bears() && !up && mode !== 'fetch', speed)
@@ -321,7 +317,6 @@ export function channelGaban(host, guest, ground) {
 			}
 			guest.figure.root.position.copy(guest.at)
 		},
-		// On a restart.
 		reset() {
 			had = asked = host.keeps = false
 			if (on) rest(false)

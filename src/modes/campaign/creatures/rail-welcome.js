@@ -8,10 +8,9 @@ import { bump, clamp, easeOver as ease } from './motion.js'
 // the crown of Level 3's gatehouse to see you in. One is up too early, and ducks. One leans out after you
 // too far, and has to catch itself. One is late, and comes up in a hurry.
 //
-// Hook: `const rail = railWelcome(starts, cleared)`, then `rail(age, player)` each frame once the walk has
-// posed its creatures, with `age` the seconds into the crossing home or null when there is none. Everything
-// is a function of that age, so a pause holds it, and when the voyage ends for any reason they are back in
-// their rings. Only the figures are borrowed: where you challenge them does not move.
+// `age` is the seconds into the crossing home, or null when there is none. Everything is a function of that age,
+// so a pause holds it, and when the voyage ends for any reason they are back in their rings. Only the figures are
+// borrowed: where you challenge them does not move.
 
 // Wins whose rings can't be made out from the water, so that nobody sees the empty place.
 const LEVELS = [5, 6, 7, 8, 9, 10]

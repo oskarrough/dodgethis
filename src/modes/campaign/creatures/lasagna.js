@@ -29,10 +29,8 @@ import { yourBall } from './your-throw.js'
 // She only ever draws. What you stand on is stone laid along the same line: it never moves, but it
 // is gone while she is, and no piece of it comes back in the place where you are standing.
 //
-// Hook: `const lasagna = lasagnaAsleep(scene, sun, signal, solids)`, `solids` being her own stones, with the World's own scenery as `scene`
-// so that her tower is never left bare during a Challenge, then `lasagna(dt, player, camera, balls, swoop)`
-// each frame, with `camera` null and `dt` 0 while the walk is paused. `lasagna.asleep()` draws her in
-// bed for a Challenge, which is fought by day.
+// `solids` are her own stones and `scene` the World's own scenery, so that her tower is never left bare during a
+// Challenge. `lasagna.asleep()` draws her in bed for a Challenge, which is fought by day.
 
 const D = {
 	breath: 6.5, // seconds to a breath

@@ -14,9 +14,9 @@ import { still, throwOf } from './your-throw.js'
 // flat, lets it go over, and comes up very pleased with himself. If the ball had been in the ink
 // (courts/ink-soles.js) it has left one drop on his bill. He finds it, goes cross-eyed, and flicks it off.
 //
-// Hook: `heron.step(dt, sim, inkBall, yielding, lineClear)` each frame once the walk has posed him, with `dt`
-// 0 while paused and `yielding` true while he bows or answers a Challenge, which come first. While he is
-// `busy` the walk turns him to face you. He only ever reads the ball: it flies on as if he were not there.
+// `heron.step` runs once the walk has posed him, with `dt` 0 while paused and `yielding` true while he bows or
+// answers a Challenge, which come first. While he is `busy` the walk turns him to face you. He only ever reads the
+// ball: it flies on as if he were not there.
 
 const { sin, cos, hypot, atan2, max } = Math
 const { smoothstep: ease, lerp } = THREE.MathUtils

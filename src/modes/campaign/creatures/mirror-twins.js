@@ -22,9 +22,8 @@ import { ease, wrap } from './motion.js'
 // with nothing coming. Send one at the reflection itself and it forgets whose turn it is and ducks at
 // once, which the one on your side finds suspicious.
 //
-// Hook: `const twins = mirrorTwins(scene, signal)`, then `twins(dt, player, camera, balls)` each frame,
-// after the balls have moved, with `camera` null and `dt` 0 while the walk is paused. They stand on the posts' tops and take no part
-// in collision or targeting.
+// They are stepped after the balls have moved. They stand on the posts' tops and take no part in collision or
+// targeting.
 
 const POST_TOP = 0.62 // mirror-pair.js buildEmptyPedestal's stem
 const POSTS = {
@@ -348,7 +347,6 @@ export function mirrorTwins(scene, signal) {
 		return p
 	}
 
-	// Copy the near one's pose from LAG seconds ago, then reflect it.
 	function copied() {
 		const when = t - LAG
 		while (history.length > 2 && history[1].t <= when) history.shift()

@@ -13,10 +13,6 @@ import { yourBall } from './your-throw.js'
 // did in the fight, but here his bite only knocks you back a step. Stand before the kiln's bricked-up
 // doorway (courts/cracked-kiln.js), step aside, and he goes through it instead. Then he has a mouthful of
 // brick and a hole to look at, and slinks home. A miss, a bump or any other wall sends him back to bed.
-//
-// Hook: one entry in `ARRIVALS` (homecoming.js). `yard` is what the walk lends him: the cracked kiln, the
-// live `stonework` and `floor`, his `solid` (`sleeperSolid`, already in that stonework),
-// `navigation`, `cue(kind, at)` for his sounds, `opened()` and `open()`.
 
 const D = {
 	hit: 0.9, // metres from his middle: a ball this close has struck him

@@ -36,11 +36,8 @@ import { stairPennants } from './stair-pennants.js'
 // The last one caught sends a spark past your head to the door (lamp-spark.js), since they leave behind your back.
 // A golden lamp burns at the head of them from then on, and none of the three sleeps again.
 //
-// Hook: `const keeper = doorkeeper(scene, lodgeSpots, signal, { solved, onSolved, woken, onWoken })`; push
-// `keeper.solid` into the walk's collider; give `keeper.weights(player)` to the sim; `keeper.ball(sim)`
-// after each step of it; `keeper.tell(fact)`; `keeper.shake(devices, door)` on the frame's devices
-// before they are drawn; then `keeper(dt, sim, camera)` each frame, with `camera` null and `dt` 0
-// while paused; `keeper.reset()` on a restart.
+// `keeper.ball(sim)` runs after each step of the sim, and `keeper.shake(devices, door)` on the frame's devices
+// before they are drawn.
 
 const TALL = 0.82
 const HALF = 0.22 // half his footprint, for the collider

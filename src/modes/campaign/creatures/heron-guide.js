@@ -15,10 +15,9 @@ import { heronPaths, LOW, NECK, TWIST } from './heron-paths.js'
 // turn. The third time he stays where you see him until you turn or walk.
 // With your nose to a wall he comes up behind you and calls, and your view turns to him if you and your mouse are still. Walk away from him and he lets you go.
 //
-// Hook: `const guide = heronGuide(walk, bird, ground, signal)`, then `yaw += guide(dt, sim, on, eased, inkBall,
-// camera)` each frame. `on` is whether he leads at all, `eased` whether your view may be turned towards him.
-// `ground` has `floor`, `lineClear(a, b)` and `clear(p, r)`, whether stone leaves room for him to stand at `p`,
-// and `watching()`, whether you are taken up with somebody else, whom he then leaves you to.
+// `on` is whether he leads at all, `eased` whether your view may be turned towards him. `ground.clear(p, r)` says
+// whether stone leaves room for him to stand at `p`, and `ground.watching()` whether you are taken up with
+// somebody else, whom he then leaves you to.
 
 const { sin, cos, hypot, atan2, exp, min, max, abs } = Math
 

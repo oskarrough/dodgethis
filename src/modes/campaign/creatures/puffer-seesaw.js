@@ -16,8 +16,7 @@ import { yourBall } from './your-throw.js'
 // beyond the target and shows you how it goes. Hop up on the seat and he climbs, comes down on the target
 // and sends you over the wall into High Bastion's gallery. Step off before he lands and nothing happens.
 //
-// Hook: `stonework.push(seesaw.solid)`, `seesaw.step(player, dt)` before each small step of the walk,
-// `seesaw.ball(sim)` after it, and `seesaw.draw(dt, player)` each frame.
+// `seesaw.step` runs before each small step of the walk, and `seesaw.ball` after it.
 const pivot = { x: 73, y: 2.56, z: 43.57 }
 const arm = 0.66
 const tilt = 0.36

@@ -7,10 +7,10 @@ import { bump, clamp, ease, easeOver, wrap } from './motion.js'
 // Nothing here is a body: he has no collider, so he can neither stop you nor push you. It is you who
 // push him, since anyone so full of air bobs away from whatever comes close.
 //
-// Hook: `const breath = pufferBreath(seed)`, then `breath.step(dt, you, yard)` and `breath.pose`. `you` is
-// { x, z, yaw, watching }: metres from his place, the way the walk has him facing, and `watching` a function from `keen` (he is already busy with
-// you) to whether you look at him. `yard.clear(x, y, z, r)` says whether a ball of radius `r` fits there,
-// and `yard.floor(x, z)` whether there is deck to land on, both from his place and his floor.
+// In `breath.step(dt, you, yard)`, `you` is { x, z, yaw, watching }: metres from his place, the way the walk has
+// him facing, and `watching` a function from `keen` (he is already busy with you) to whether you look at him.
+// `yard.clear(x, y, z, r)` says whether a ball of radius `r` fits there, and `yard.floor(x, z)` whether there is
+// deck to land on, both from his place and his floor.
 
 const { PI, abs, atan2, ceil, cos, exp, hypot, max, min, sin } = Math
 const mix = (a, b, k) => a + (b - a) * k

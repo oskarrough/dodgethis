@@ -5,8 +5,7 @@ import { bump, clamp, ease, easeOver } from './motion.js'
 // level for a waterline, turns his hat over and poles it across with an empty fist. It comes to rest at the
 // very tip. Then he stands the pole up again, which throws the hat home, and only after that does he find you.
 //
-// Hook: `crossing(t)` is an act of barquero-plea.js. Besides the usual pose it holds `hat` and `pole`, both
-// measured from his feet, which barquero.js wears in place of his own.
+// Its `hat` and `pole` are both measured from his feet.
 
 export const LENGTH = 6
 

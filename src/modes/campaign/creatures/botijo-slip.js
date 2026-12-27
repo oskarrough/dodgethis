@@ -5,8 +5,8 @@ import { bump, clamp, easeOver as ease, wrap } from './motion.js'
 // time harder than ever. Then his spout swings round to you, all by itself, and nods. He is appalled. He
 // whips it back to the hour, a little past it in his haste, and looks up at the sun as if that had slipped.
 //
-// Hook: `botijoSlip` in `sundialBotijo` (sundial-botijo.js). It bends only how he is drawn. The hour he
-// keeps, and the way a ball leaves him, never hear of it. Each pose is a function of its age alone.
+// It bends only how he is drawn. The hour he keeps, and the way a ball leaves him, never hear of it. Each pose is
+// a function of its age alone.
 const FAR = 32 // metres that count as gone: beyond the Sluice, so to wait at its gate is not to leave
 const GONE = 20 // seconds
 const GREET = 15 // the whole hollow, and the rim where the stair from the Sluice comes up

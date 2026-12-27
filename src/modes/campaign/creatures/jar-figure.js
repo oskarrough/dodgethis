@@ -193,7 +193,7 @@ function chipPrint(id) {
 	return print
 }
 
-// Everything Tinaja can do with herself. At rest she is the same quiet pot she always was.
+// Everything Tinaja can do with herself.
 function countenance({ pot, look, handles, foot }) {
 	function act(pose) {
 		const { lean, toward, spin, squash = 0, jump = 0, hands } = pose

@@ -9,8 +9,7 @@ import { bump, easeOver as ease } from './motion.js'
 // forgets you are there: he ferries his empty hat across his pole (barquero-crossing.js), goes back to work for
 // a bit, then gets in and punts it himself (barquero-coracle.js). Once each, until you leave and come back.
 //
-// Hook: `const plea = barqueroPlea()`, `plea.step(dt, near, watched)` each frame, then `plea.pose`, which barquero.js
-// wears. `plea.cues()` hands over what he has just done, once each, for the ferry to sound and rattle.
+// `plea.cues()` hands over what he has just done, once each, for the ferry to sound and rattle.
 
 const { PI, sin } = Math
 

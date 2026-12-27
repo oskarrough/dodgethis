@@ -8,10 +8,8 @@ const { smoothstep } = MathUtils
 // squeeze by. Come to be inside one, because it hopped or walked onto you or a fight left you there,
 // and you are eased out while your feet stay your own.
 //
-// Hook: `const berths = createBerths(starts, ground)` once the walk's figures exist, then
-// `berths.settle()` once a frame and `berths.step(player, before, dt, wish, spared)` after each step of
-// the simulation, where `before` is where the player stood, `wish` the way they want to walk and
-// `spared` the creature already answering a Challenge, which makes its own room. Balls never notice any of this.
+// `before` is where the player stood before the simulation step, `wish` the way they want to walk and `spared` the
+// creature already answering a Challenge, which makes its own room. Balls never notice any of this.
 
 const EASE = 2.4 // m/s at which you are let out
 const GAP = 0.01 // clear of `crowded`, so that a fight can open where you stop

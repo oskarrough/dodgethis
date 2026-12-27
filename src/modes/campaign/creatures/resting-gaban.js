@@ -14,9 +14,8 @@ import { still, throwOf, yourBall } from './your-throw.js'
 //
 // The ball is yours in the simulation throughout, so a call brings it home out of his hands.
 //
-// Hook: `const gabans = restingGabans(starts, answers, say, eager, clear)`, then `gabans(dt, sim, challenged)` each frame once the
-// walk has posed its creatures. A `dt` of 0 holds everything, and `challenged` is the start now being
-// accepted. `gabans.reset()` on a restart.
+// `gabans` runs once the walk has posed its creatures. A `dt` of 0 holds everything, and `challenged` is the start
+// now being accepted.
 //
 // Just beaten for the first time he may sit out of your way instead and point where you go next:
 // `gabans.sitAside(start, spot, onward)`, both in the World. Challenge him or throw him a ball and he gets
