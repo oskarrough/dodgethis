@@ -3044,55 +3044,21 @@ export function createSimulation(
 		return cut
 	}
 
-	// A shooter's stored state, in both directions. Its preset rebuilds the rest; the
-	// hop and a ball's sight are copied so a rewind never shares them with play.
-	const shooterKeys = [
-		'preset',
-		'x',
-		'y',
-		'z',
-		'base',
-		'hover',
-		'home',
-		'stride',
-		'shots',
-		'opening',
-		'loft',
-		'alive',
-		'cracked',
-		'next',
-		'windup',
-		'released',
-		'called',
-		'yaw',
-		'zoneIndex',
-		'aside',
-		'beside',
-		'yields',
-		'unseen',
-		'cramped',
-		'second',
-	]
-	function storedShooter(j) {
-		const s = {}
-		for (const key of shooterKeys) s[key] = j[key]
-		s.hop = j.hop ? { ...j.hop } : null
-		if (j.coat) s.coat = { ...j.coat }
-		return s
-	}
+	// stoneHit needs release.aim to point to the very stone the player aimed at.
 	const copyBall = (b) => ({
 		...b,
 		rung: b.rung && new Set(b.rung),
 		sight: b.sight ? { eye: { ...b.sight.eye }, f: { ...b.sight.f }, at: b.sight.at } : undefined,
 	})
 
-	// Full reversible simulation state: foundation for branching / playable rewinding from any moment.
 	sim.snapshot = () => ({
 		t: sim.t,
 		over: sim.over,
 		endedAt: sim.endedAt,
 		firstHit: sim.firstHit,
 		nextId,
+		everHeld,
+		reachedAt,
 		rng: random.state(),
 		closing: closing ? { ballId: closing.ball.id, until: closing.until } : null,
 		track: { ...track },
@@ -3105,7 +3071,7 @@ export function createSimulation(
 			remaining: zone.remaining,
 			rng: zone.random.state(),
 		})),
-		jars: jars.map(storedShooter),
+		jars: structuredClone(jars),
 		balls: balls.map(copyBall),
 		devices: devices.snapshot(),
 	})
@@ -3117,6 +3083,8 @@ export function createSimulation(
 		sim.endedAt = snap.endedAt
 		sim.firstHit = snap.firstHit
 		nextId = snap.nextId
+		everHeld = snap.everHeld
+		reachedAt = snap.reachedAt
 		random.restore(snap.rng)
 		Object.assign(track, snap.track)
 		Object.assign(player, snap.player)
@@ -3128,15 +3096,7 @@ export function createSimulation(
 			zones[i].remaining = snap.zones[i].remaining
 			zones[i].random.restore(snap.zones[i].rng)
 		}
-		jars.length = 0
-		for (let i = 0; i < snap.jars.length; i++) {
-			const s = snap.jars[i]
-			const jar = makeShooter(
-				{ preset: s.preset, x: s.x, y: s.base, z: s.z, fireAt: 0, opening: s.opening },
-				i,
-			)
-			jars.push(Object.assign(jar, storedShooter(s)))
-		}
+		jars.splice(0, jars.length, ...structuredClone(snap.jars))
 		balls.length = 0
 		for (const b of snap.balls) balls.push(copyBall(b))
 		closing = snap.closing
