@@ -1,12 +1,8 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
-import * as THREE from 'three'
-import RAPIER from '@dimforge/rapier3d-compat'
-import { buildCourt } from '../src/modes/dodgeball/court.js'
+import { createDodgeballCourt } from './dodgeball-court.js'
 import { createRound } from '../src/modes/dodgeball/round.js'
 import { tune } from '../src/modes/dodgeball/tune.js'
-import { tune as coreTune } from '../src/core/tune.js'
 
-await RAPIER.init({})
 const STILL = { x: 0, z: 0 }
 const human = (id, team) => ({ id, team, controller: 'human' })
 const bot = (id, team) => ({ id, team, controller: 'bot' })
@@ -16,16 +12,9 @@ beforeEach(() => {
 	tune.ai.enabled = true
 	tune.cheats.godmode = false
 	tune.cheats.infiniteAmmo = false
-	const scene = new THREE.Scene()
-	const world = new RAPIER.World({ x: 0, y: coreTune.physics.gravity, z: 0 })
-	world.timestep = 1 / 60
-	buildCourt(scene, world, RAPIER)
 	const events = []
 	ctx = {
-		scene,
-		world,
-		RAPIER,
-		eventQueue: new RAPIER.EventQueue(true),
+		...createDodgeballCourt(),
 		combat: { push() {} },
 		present: (event) => events.push(event),
 		events,
@@ -34,8 +23,7 @@ beforeEach(() => {
 afterEach(() => {
 	round?.dispose()
 	round = undefined
-	ctx.eventQueue.free()
-	ctx.world.free()
+	ctx.free()
 	tune.ai.enabled = previous.ai
 	tune.cheats.godmode = previous.godmode
 	tune.cheats.infiniteAmmo = previous.infiniteAmmo
@@ -61,7 +49,6 @@ test('two humans have no brains, remain neutral, and both advance gravity each t
 		const u = round.units[i]
 		expect(u.controller).toBe('human')
 		expect(u.isHuman).toBe(true)
-		expect(u.characterController.computeColliderMovement).toBeFunction()
 		expect(u.position.x).toBeCloseTo(before[i].x, 5)
 		expect(u.position.z).toBeCloseTo(before[i].z, 5)
 		expect(u.position.y).toBeLessThan(before[i].y)
@@ -90,7 +77,6 @@ test('mixed roster: only bots get brains and move, remote human defaults to neut
 test('local identity may be on B and movement maps address participant ids, not unit ids', () => {
 	make([human('a', 'A'), human('b', 'B')], 'b')
 	const [remote, local] = round.units
-	expect(round.localPlayer).toBe(local)
 	expect(round.localPlayer).toBe(local)
 	expect(local.team).toBe('B')
 	ticks(

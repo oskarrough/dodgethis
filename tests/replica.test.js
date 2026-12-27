@@ -1,21 +1,19 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import * as THREE from 'three'
+import { createDodgeballCourt } from './dodgeball-court.js'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { createRound } from '../src/modes/dodgeball/round.js'
 import { createReplicaRound, snapshotRound } from '../src/modes/dodgeball/replica.js'
-import { buildCourt } from '../src/modes/dodgeball/court.js'
 import { createFeedback } from '../src/modes/dodgeball/feedback.js'
 import { tune } from '../src/modes/dodgeball/tune.js'
-import { tune as coreTune } from '../src/core/tune.js'
 import { TRAIL } from '../src/modes/dodgeball/weapons.js'
 
-await RAPIER.init({})
 const roster = [
 	{ id: 'alice', team: 'A', controller: 'human' },
 	{ id: 'bob', team: 'B', controller: 'human' },
 	{ id: 'bot', team: 'B', controller: 'bot' },
 ]
-let host, replica, hostWorld, guestWorld, queue, scene, previous
+let host, replica, court, guestWorld, scene, previous
 beforeEach(() => {
 	previous = {
 		ai: tune.ai.enabled,
@@ -27,12 +25,9 @@ beforeEach(() => {
 	tune.fx.trails = true
 	tune.cheats.infiniteAmmo = false
 	tune.cheats.godmode = false
-	const hostScene = new THREE.Scene()
-	hostWorld = new RAPIER.World({ x: 0, y: coreTune.physics.gravity, z: 0 })
-	buildCourt(hostScene, hostWorld, RAPIER)
-	queue = new RAPIER.EventQueue(true)
+	court = createDodgeballCourt()
 	host = createRound(
-		{ scene: hostScene, world: hostWorld, RAPIER, eventQueue: queue, combat: { push() {} } },
+		{ ...court, combat: { push() {} } },
 		{ roster, localParticipantId: 'alice', seed: 42 },
 	)
 	host.lateUpdate()
@@ -50,16 +45,18 @@ beforeEach(() => {
 afterEach(() => {
 	replica.dispose()
 	host.dispose()
-	queue.free()
-	hostWorld.free()
-	expect(guestWorld.bodies.len()).toBe(0)
-	expect(guestWorld.colliders.len()).toBe(0)
-	guestWorld.free()
-	expect(scene.children).toHaveLength(0)
+	court.free()
 	tune.ai.enabled = previous.ai
 	tune.fx.trails = previous.trails
 	tune.cheats.infiniteAmmo = previous.infiniteAmmo
 	tune.cheats.godmode = previous.godmode
+	try {
+		expect(guestWorld.bodies.len()).toBe(0)
+		expect(guestWorld.colliders.len()).toBe(0)
+		expect(scene.children).toHaveLength(0)
+	} finally {
+		guestWorld.free()
+	}
 })
 const copyPacket = () => structuredClone(snapshotRound(host))
 function deliver(time = 0) {

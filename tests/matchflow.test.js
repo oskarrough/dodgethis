@@ -1,11 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
-import * as THREE from 'three'
-import RAPIER from '@dimforge/rapier3d-compat'
+import { createDodgeballCourt } from './dodgeball-court.js'
 import { createMatchFlow } from '../src/modes/dodgeball/matchflow.js'
-import { buildCourt } from '../src/modes/dodgeball/court.js'
 import { tune } from '../src/core/tune.js'
-
-await RAPIER.init({})
 
 let flow, ctx, overlay, fade, savedSound, savedPause
 beforeEach(() => {
@@ -13,15 +9,8 @@ beforeEach(() => {
 	savedPause = tune.physics.paused
 	tune.output.sound = false
 	tune.physics.paused = false
-	const scene = new THREE.Scene()
-	const world = new RAPIER.World({ x: 0, y: tune.physics.gravity, z: 0 })
-	world.timestep = 1 / 60
-	buildCourt(scene, world, RAPIER)
 	ctx = {
-		scene,
-		world,
-		RAPIER,
-		eventQueue: new RAPIER.EventQueue(true),
+		...createDodgeballCourt(),
 		combat: { push() {} },
 		present() {},
 	}
@@ -57,8 +46,7 @@ beforeEach(() => {
 })
 afterEach(() => {
 	flow?.dispose()
-	ctx?.eventQueue.free()
-	ctx?.world.free()
+	ctx?.free()
 	tune.output.sound = savedSound
 	tune.physics.paused = savedPause
 })

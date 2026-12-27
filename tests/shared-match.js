@@ -1,6 +1,4 @@
-import * as THREE from 'three'
-import RAPIER from '@dimforge/rapier3d-compat'
-import { buildCourt } from '../src/modes/dodgeball/court.js'
+import { createDodgeballCourt } from './dodgeball-court.js'
 import { createMatchFlow } from '../src/modes/dodgeball/matchflow.js'
 import { createActions } from '../src/modes/dodgeball/actions.js'
 import { validFact } from '../src/modes/dodgeball/replica.js'
@@ -29,11 +27,7 @@ export function createSharedMatch({
 	const disposers = [() => (tune.output.sound = sound)]
 
 	function peer(id, host) {
-		const scene = new THREE.Scene()
-		const world = new RAPIER.World({ x: 0, y: tune.physics.gravity, z: 0 })
-		world.timestep = DT
-		buildCourt(scene, world, RAPIER)
-		const eventQueue = new RAPIER.EventQueue(true)
+		const court = createDodgeballCourt()
 		const intents = createIntents()
 		const actions = createActions()
 		const facts = []
@@ -66,7 +60,7 @@ export function createSharedMatch({
 			link?.record(fact)
 		}
 		const flow = createMatchFlow({
-			ctx: { scene, world, RAPIER, eventQueue, combat: { push() {} }, present: record },
+			ctx: { ...court, combat: { push() {} }, present: record },
 			overlay,
 			fadeEl: { classList: { add() {}, remove() {} } },
 			splashEl: { hidden: false },
@@ -93,10 +87,9 @@ export function createSharedMatch({
 		disposers.push(() => {
 			link.dispose()
 			flow.dispose()
-			eventQueue.free()
-			world.free()
+			court.free()
 		})
-		return { id, flow, link, intents, actions, facts, cards, overlay, net, world }
+		return { id, flow, link, intents, actions, facts, cards, overlay, net, world: court.world }
 	}
 
 	const host = peer('host', true)

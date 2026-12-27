@@ -1,19 +1,18 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import * as THREE from 'three'
-import RAPIER from '@dimforge/rapier3d-compat'
-import { buildCourt } from '../src/modes/dodgeball/court.js'
+import { createDodgeballCourt } from './dodgeball-court.js'
 import { createRound } from '../src/modes/dodgeball/round.js'
 import { tune } from '../src/modes/dodgeball/tune.js'
-import { tune as coreTune } from '../src/core/tune.js'
 
-// Headless integration smoke test: boot the real game loop (Rapier world, court, a full Round with AI brains) at 60Hz with a still human; the AI must shoot and wipe team A (or someone falls in) and the round must end cleanly via onOver and dispose. Uses the -compat Rapier build — the bundler build's wasm doesn't load under bun.
-await RAPIER.init({})
+// The real round on the real court, AI and all, at 60 Hz.
+const courts = []
+afterEach(() => {
+	for (const court of courts.splice(0)) court.free()
+})
 
 function makeCtx() {
-	const scene = new THREE.Scene()
-	const world = new RAPIER.World({ x: 0, y: coreTune.physics.gravity, z: 0 })
-	world.timestep = 1 / 60
-	buildCourt(scene, world, RAPIER)
+	const court = createDodgeballCourt()
+	courts.push(court)
 	const events = []
 	const actions = []
 	return {
@@ -21,10 +20,7 @@ function makeCtx() {
 		actions,
 		present: (event) =>
 			(event.type === 'impact' || event.type === 'fall' ? events : actions).push(event),
-		scene,
-		world,
-		RAPIER,
-		eventQueue: new RAPIER.EventQueue(true),
+		...court,
 		combat: { push() {} },
 		sfx: { loose() {}, grab() {}, hit() {}, perfect() {}, roll() {}, win() {}, taunt() {} },
 		addShake() {},
@@ -58,7 +54,7 @@ describe('headless round', () => {
 			},
 		})
 		const t = runUntilOver(round)
-		expect(t).toBeGreaterThanOrEqual(0) // round actually decided
+		expect(t).toBeGreaterThanOrEqual(0)
 		// Let the deciding-death grace period elapse so onOver fires exactly once.
 		for (let i = 0; i < 5 * 60; i++) round.step(1 / 60, STILL)
 		expect(overCalls).toBe(1)
@@ -153,8 +149,6 @@ describe('contact facts', () => {
 	})
 	afterEach(() => {
 		round.dispose()
-		ctx.eventQueue.free()
-		ctx.world.free()
 		tune.ai.enabled = aiEnabled
 		tune.cheats.godmode = godmode
 	})
@@ -373,8 +367,6 @@ describe('hit points', () => {
 			plain.dispose()
 		} finally {
 			round.dispose()
-			ctx.eventQueue.free()
-			ctx.world.free()
 			tune.ai.enabled = previousAI
 		}
 	})
@@ -398,8 +390,6 @@ test('twenty additions per side never overlap live colliders, even without a phy
 		}
 	} finally {
 		round.dispose()
-		ctx.eventQueue.free()
-		ctx.world.free()
 	}
 })
 
@@ -420,8 +410,6 @@ test('seeded 20v20 decisions repeat across fresh worlds', () => {
 			}))
 		} finally {
 			round.dispose()
-			ctx.eventQueue.free()
-			ctx.world.free()
 		}
 	}
 	expect(run()).toEqual(run())

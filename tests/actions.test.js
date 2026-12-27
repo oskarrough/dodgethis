@@ -1,36 +1,26 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
-import * as THREE from 'three'
-import RAPIER from '@dimforge/rapier3d-compat'
-import { buildCourt } from '../src/modes/dodgeball/court.js'
+import { createDodgeballCourt } from './dodgeball-court.js'
 import { createRound } from '../src/modes/dodgeball/round.js'
 import { createActions } from '../src/modes/dodgeball/actions.js'
 import { neutralFrame } from '../src/core/intents.js'
 import { tune } from '../src/modes/dodgeball/tune.js'
-import { tune as coreTune } from '../src/core/tune.js'
 
 // Dodgeball's actions on a real round: the solo human's frames take the same path as every online seat.
-await RAPIER.init({})
 const DT = 1 / 60
-let world, queue, facts, ai
+let court, facts, ai
 beforeEach(() => {
 	ai = tune.ai.enabled
 	tune.ai.enabled = false
-	world = new RAPIER.World({ x: 0, y: coreTune.physics.gravity, z: 0 })
-	world.timestep = DT
-	queue = new RAPIER.EventQueue(true)
+	court = createDodgeballCourt()
 	facts = []
 })
 afterEach(() => {
 	tune.ai.enabled = ai
-	queue.free()
-	world.free()
+	court.free()
 })
 function round(options = {}) {
-	const scene = new THREE.Scene()
-	buildCourt(scene, world, RAPIER)
-	const ctx = { scene, world, RAPIER, eventQueue: queue, combat: { push() {} } }
 	return createRound(
-		{ ...ctx, present: (f) => facts.push(f) },
+		{ ...court, combat: { push() {} }, present: (f) => facts.push(f) },
 		{ enemies: 1, arrowCount: 3, seed: 7, ...options },
 	)
 }
