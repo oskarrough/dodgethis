@@ -1732,7 +1732,9 @@ export function createSimulation(
 			// `above` lasts the whole fight: nobody lower than this is worth his ball.
 			const above = jar.opening?.above ?? -Infinity
 			// So does `seen`: he only draws breath for someone looking his way.
-			const unseen = jar.opening?.seen && gazeAt(mouth, eye) < GAZE
+			// At close range the swollen Puffer's lip is well above the fish you can see.
+			const unseen =
+				jar.opening?.seen && gazeAt(jar.id === 'puffer' ? chestOf(jar) : mouth, eye) < GAZE
 			// Finale sentries take turns even when two sight lines open together.
 			if (
 				unseen ||
@@ -1840,6 +1842,14 @@ export function createSimulation(
 			jars.push(actor)
 		}
 		if (range) return
+		arrive(actor, zoneIndex, leap, drop)
+		// A short delay spends part of the windup offstage. Zero fires on this frame.
+		if (!walkers[preset] && actor.next <= sim.t)
+			startWindup(actor, jars.filter((j) => j.alive).length)
+	}
+
+	function arrive(actor, zoneIndex, leap, drop) {
+		const { x, y = 0, z } = actor
 		actor.zoneIndex = zoneIndex
 		fact('arrive', { zoneIndex, jar: actor.index, x, y, z })
 		// `leap` sends her up once, high enough to be seen over a wall. She throws only after she lands.
@@ -1852,9 +1862,46 @@ export function createSimulation(
 			actor.hop = { at: sim.t - drop.time / 2, from: x, to: x, ...drop }
 			stepHop(actor)
 		}
-		// A short delay spends part of the windup offstage. Zero fires on this frame.
-		if (!walkers[preset] && actor.next <= sim.t)
-			startWindup(actor, jars.filter((j) => j.alive).length)
+	}
+
+	// Heltborg's roof. Give the same sentry a new post, not a fresh pot or a fresh life.
+	function rallySentry(zone) {
+		zone.next = Infinity
+		const jar = jars.find((j) => j.alive)
+		if (!jar) return
+		const post = { ...zone, preset: jar.preset }
+		// Try each quarter of the ring. Favour the one in view, with room for a throw.
+		const angle = zone.random() * Math.PI * 2
+		let point,
+			best = -Infinity
+		for (let i = 0; i < 4; i++) {
+			const spot = findArrival(post, ground, sim, angle + (i * Math.PI) / 2)
+			if (!spot) continue
+			const distance = Math.hypot(spot.x - player.x, spot.z - player.z)
+			const score =
+				gazeAt(chestOf({ ...spot, y: zone.y }), eyeOf()) + Math.min(1, distance / T.melee)
+			if (score > best) {
+				best = score
+				point = spot
+			}
+		}
+		if (!point) {
+			zone.next = sim.t + zone.rally.delay
+			return
+		}
+		const { x, z } = point
+		Object.assign(jar, {
+			x,
+			z,
+			y: zone.y,
+			base: zone.y,
+			home: x,
+			yaw: Math.atan2(player.x - x, player.z - z),
+			opening: { seen: true, above: zone.y - T.height },
+			windup: 0,
+			next: sim.t + T.zoneShotDelay,
+		})
+		arrive(jar, zone.index, null, zone.rally.drop)
 	}
 
 	// Pending enemies have no body, target or replay index. Give each zone its own
@@ -1862,6 +1909,10 @@ export function createSimulation(
 	function spawnArrivals() {
 		for (const zone of zones) {
 			if (sim.t + 1e-9 < zone.next) continue
+			if (zone.rally && !zone.remaining) {
+				rallySentry(zone)
+				continue
+			}
 			if (ballHome && everHeld && player.held === null) continue
 			// `clear`: nobody arrives within so many metres of you unless you are looking that way.
 			if (
@@ -2461,6 +2512,7 @@ export function createSimulation(
 	function defeat(enemy) {
 		const zone = zones[enemy.zoneIndex]
 		if (zone?.waitForDefeat && zone.remaining) zone.next = sim.t + zone.interval
+		else if (zone?.rally && jars.some((j) => j.alive)) zone.next = sim.t + zone.rally.delay
 		if (!zone && jars.every((j) => !j.alive || j.zoneIndex !== undefined))
 			for (const z of zones)
 				if (z.afterJars && z.next === Infinity && z.remaining) z.next = sim.t + z.firstAt

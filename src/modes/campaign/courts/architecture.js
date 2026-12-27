@@ -541,6 +541,8 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 				interval: 0.5,
 				count: 2,
 				waitForDefeat: true,
+				// After the Puffers, the sentries you passed come up one by one.
+				rally: { delay: 0.18, drop: { lift: 1.45, time: 0.8 } },
 			},
 		],
 		// Cross the causeway, then the bridge over the gate to the west stair.

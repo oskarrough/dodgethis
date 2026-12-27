@@ -643,7 +643,8 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		const gulps = gulpsAt(t)
 		const vexed = vexedAt(t)
 		const jars = a.jars.map((ja, idx) => {
-			const jb = b.jars[idx] ?? ja
+			// A sentry changes floors on arrival. Don't draw him flying through the stone.
+			const jb = b.jars[idx]?.[7] === ja[7] ? b.jars[idx] : ja
 			const info = jarInfo.get(idx)
 			const brokeAt = info?.brokeAt ?? Infinity
 			const crackedAt = info?.crackedAt ?? Infinity

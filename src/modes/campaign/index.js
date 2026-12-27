@@ -934,7 +934,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					let source = fact.x === undefined ? undefined : { x: fact.x, z: fact.z }
 					if (fact.kind === 'windup' || fact.kind === 'spit') {
 						const jar = sim.jars[fact.jar]
-						source = { x: recorded ? recorded.jars[fact.jar][3] : jar.x, z: jar.z }
+						const then = recorded?.jars[fact.jar]
+						source = { x: then?.[3] ?? jar.x, z: then?.[13] ?? jar.z }
 					}
 					if (source && fact.jar !== undefined) source.creature = sim.jars[fact.jar]?.id
 					if (source && fact.creature) source.creature = fact.creature
