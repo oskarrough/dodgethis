@@ -97,12 +97,16 @@ export function nidoDoor(scene, signal, memory, hooks) {
 		star[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r)
 	}
 	const brass = keep(new THREE.ShapeGeometry(star))
-	function seal(door, color, size = 1) {
+	function panel(door, size = 1) {
 		const root = new THREE.Group()
 		scene.add(root)
 		root.position.set(door.x, door.y + 1.62, door.z)
 		root.scale.setScalar(size)
 		if (door === back) root.rotation.y = Math.PI
+		return root
+	}
+	function seal(door, color, size) {
+		const root = panel(door, size)
 		mesh(root, disc, ink, 0, 0, 0.01)
 		mesh(root, ring, color, 0, 0, 0.055)
 		mesh(root, curve, color, 0, 0, 0.09)
@@ -121,8 +125,22 @@ export function nidoDoor(scene, signal, memory, hooks) {
 		}
 	}
 	const doze = face(sleeper)
-	const stairStar = seal(stair, amber)
-	seal(back, gold)
+	// The two ends of the shortcut carry the same flight of steps.
+	const tread = keep(new THREE.BoxGeometry(1, 1, 0.04))
+	function steps(door, color) {
+		const root = panel(door)
+		for (let i = 0; i < 4; i++) {
+			const x = i * 0.52 - 0.78
+			const y = -0.65 + i * 0.4
+			mesh(root, tread, ink, x, y - 0.17, 0.04).scale.set(0.52, 0.4, 1)
+			mesh(root, tread, color, x, y, 0.09).scale.set(0.59, 0.12, 1)
+		}
+		const top = mesh(root, brass, gold, 0.78, 0.9, 0.12)
+		top.scale.setScalar(0.69)
+		return top
+	}
+	const stairStar = steps(stair, amber)
+	steps(back, gold)
 	// The same sign hangs below the balcony, high enough to clear the Yard wall.
 	const beacon = seal({ x: back.x, y: back.y - 4.9, z: 87.6 }, turquoise, 1.6)
 	beacon.parent.rotation.y = -0.47
@@ -134,8 +152,11 @@ export function nidoDoor(scene, signal, memory, hooks) {
 		mesh(beacon.parent, bead, turquoise, x, y - 0.35, 0).scale.setScalar(0.54)
 	}
 	const size = 0.51
-	const side = seal({ x: 11.285, y: 1.62, z: moon.z }, turquoise, size)
-	const sign = side.parent
+	const sign = panel({ x: 11.285, y: 1.62, z: moon.z }, size)
+	mesh(sign, tread, ink, 0, -0.25, 0.045).scale.set(1.48, 0.24, 1)
+	mesh(sign, tread, turquoise, 0, -0.12, 0.09).scale.set(1.68, 0.17, 1)
+	mesh(sign, bead, turquoise, 0, -0.5, 0.09).scale.y = 1.45
+	const side = mesh(sign, brass, gold, 0, 0.31, 0.12)
 	sign.rotation.y = -Math.PI / 2
 	scene.attach(side)
 	const nest = side.position.clone()
@@ -236,7 +257,7 @@ export function nidoDoor(scene, signal, memory, hooks) {
 		{ once: true },
 	)
 	const sleeping = new THREE.Color('#89c4c6')
-	const dark = new THREE.Color('#654358')
+	const dark = new THREE.Color('#a4776b')
 	return {
 		id: 'nido',
 		perch: () => (flight && !won ? perch : null),
