@@ -527,6 +527,7 @@ export function ippoStroll(scene, signal) {
 			halfZ: P.half,
 			bottom: 0,
 			height: 0,
+			topOnly: true,
 		}
 		return { mesh, solid, born: -Infinity, side: i % 2 ? 1 : -1 }
 	})

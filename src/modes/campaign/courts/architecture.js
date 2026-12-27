@@ -218,7 +218,8 @@ export function clayWorld() {
 		const y = Math.max(p.y, foot)
 		const minTop = y + (standing ? step : 0)
 		function resolve(o) {
-			if (o.height <= minTop || o.bottom >= p.y + T.height) return
+			// A `topOnly` solid bears you from above and has no sides to push with.
+			if (o.topOnly || o.height <= minTop || o.bottom >= p.y + T.height) return
 			if (wasY + T.height <= o.bottom && inside(o, p.x, p.z)) {
 				p.y = o.bottom - T.height
 				p.vy = 0
