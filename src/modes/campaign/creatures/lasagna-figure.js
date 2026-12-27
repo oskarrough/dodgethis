@@ -1,17 +1,26 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass.js'
-import { SQUARE, along, head, headAt, length, lipAt, scutes, tower } from '../courts/espira-coil.js'
+import {
+	SQUARE,
+	along,
+	head,
+	headAt,
+	length,
+	lipAt,
+	scutes,
+	tower,
+} from '../courts/lasagna-coil.js'
 import { balcony } from '../courts/nido-door.js'
 import { lamp } from '../courts/night.js'
-import { TICKLE, ticklish } from './espira-tickle.js'
-import { SKY_GLSL, STEP, TRAIL, bearing, sky, skyAt } from '../courts/espira-sky.js'
+import { TICKLE, ticklish } from './lasagna-tickle.js'
+import { SKY_GLSL, STEP, TRAIL, bearing, sky, skyAt } from '../courts/lasagna-sky.js'
 
-// Espira herself: violet, banded with red, edged with red, with yellow-green spots and three pairs of
+// Lasagna herself: violet, banded with red, edged with red, with yellow-green spots and three pairs of
 // fins folded flat along her. Her back is drawn on the same scutes the tower's stair is cut from, so
 // only her flanks and belly swell when she breathes; the treads and the red edge hold still.
 //
-// `espiraFigure()` returns `{ root, draw(pose), dispose }`. A pose is { t, breath, lids: [left, right],
+// `lasagnaFigure()` returns `{ root, draw(pose), dispose }`. A pose is { t, breath, lids: [left, right],
 // gaze, smile, warmth, tongue, flick, crown, crept, home, left }: `crept` metres from her
 // bed (0 is asleep in it), the place she turned for `home`, and the metres she has `left` to go.
 
@@ -587,9 +596,9 @@ function courtShadow(geometry, sun) {
 	return { mesh, map }
 }
 
-export function espiraFigure(sun) {
+export function lasagnaFigure(sun) {
 	const root = new THREE.Group()
-	root.name = 'espira'
+	root.name = 'lasagna'
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
 	const lantern = { value: new THREE.Vector2() }
@@ -646,7 +655,7 @@ export function espiraFigure(sun) {
 	owned.push(shadow.mesh.geometry, shadow.mesh.material, shadow.map)
 	root.add(shadow.mesh)
 
-	// Her ticklish spot, a soft gold cushion on one stair (espira-tickle.js).
+	// Her ticklish spot, a soft gold cushion on one stair (lasagna-tickle.js).
 	const spot = new THREE.Mesh(
 		own(new THREE.SphereGeometry(1, 28, 10, 0, PI * 2, 0, PI / 2)),
 		own(makeStyleMaterial('ammo')),

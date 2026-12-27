@@ -1,20 +1,20 @@
 import T from '../tune.js'
-import { along, length, scutes, tower } from './espira-coil.js'
+import { along, length, scutes, tower } from './lasagna-coil.js'
 
-// Espira is a stair of many small stones with her own next coil hanging low over it. To the walk the
+// Lasagna is a stair of many small stones with her own next coil hanging low over it. To the walk the
 // side of any stone is a wall to somebody in the air. So a hop beside the next tread, or up into her
 // belly, used to throw you metres sideways and off her back. Here her belly stops your head and her
 // treads let your feet by, as they do on foot. Only somebody in the air against one of her own stones
 // is treated so. Everything else goes to the World's walk untouched, and no other place uses this.
 //
-// Hook: give the World's simulation `walk: walkOnEspira(architecture, solids)`, with her own stones.
+// Hook: give the World's simulation `walk: walkOnLasagna(architecture, solids)`, with her own stones.
 
 const TREAD = 0.255 // metres you step up on foot, the walk's own step
 const DEEP = 0.5 // metres your head may reach into her belly; any more is her side, a wall as before
 const SLIT = { from: 2.95, to: tower.roof } // metres up: lower you can hop out of it, and higher there is none
 const ROUND = 6.2 // metres from the tower's middle to the middle of her back
 
-export function walkOnEspira({ walk, floor }, solids) {
+export function walkOnLasagna({ walk, floor }, solids) {
 	const hers = new Set(solids)
 	const tops = new Set(scutes.map(({ top }) => top))
 	const over = (o, p) => Math.abs(p.x - o.x) <= o.halfX && Math.abs(p.z - o.z) <= o.halfZ
@@ -48,9 +48,9 @@ export function walkOnEspira({ walk, floor }, solids) {
 }
 
 // Fall right off her and the wind sets you back on her, facing up the stair. Null anywhere else.
-// Hook: `upEspira(solids, ground)` gives the `{ yaw }` to land with.
+// Hook: `upLasagna(solids, ground)` gives the `{ yaw }` to land with.
 const AHEAD = 3 // metres further up her that you face
-export function upEspira(solids, { x, y, z }) {
+export function upLasagna(solids, { x, y, z }) {
 	const under = (o) =>
 		Math.abs(o.height - y) < 0.05 && Math.abs(x - o.x) <= o.halfX && Math.abs(z - o.z) <= o.halfZ
 	if (!solids.some(under)) return null

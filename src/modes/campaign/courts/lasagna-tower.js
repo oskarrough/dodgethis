@@ -12,14 +12,14 @@ import {
 	lipAt,
 	scutes,
 	tower,
-} from './espira-coil.js'
+} from './lasagna-coil.js'
 import { clayColors } from './light.js'
 
-// A round tower south-east of the Aqueduct, with Espira asleep round it. A short bridge leaves the
+// A round tower south-east of the Aqueduct, with Lasagna asleep round it. A short bridge leaves the
 // Aqueduct's east edge and turns south to her court. Her back is the only stair: what you walk on is
-// cut here, scute by scute, from the same line she is drawn on (espira-coil.js), and never moves.
+// cut here, scute by scute, from the same line she is drawn on (lasagna-coil.js), and never moves.
 
-export const espiraGap = [11, 1.7] // island-level-2 local z
+export const lasagnaGap = [11, 1.7] // island-level-2 local z
 
 const { x: cx, z: cz, court, half, drum, roof } = tower
 const { cos, sin, PI } = Math
@@ -54,7 +54,7 @@ function wedge(solid, corners, bottom, top, strip) {
 }
 
 // Her back and her raised outer edge, as solid as stone and as still.
-export function espiraSolids() {
+export function lasagnaSolids() {
 	const boxes = []
 	const solid = (x, z, w, d, bottom, height) =>
 		boxes.push({ x, z, halfX: w / 2, halfZ: d / 2, bottom, height })
@@ -211,9 +211,9 @@ function roundTower(parts, collision) {
 	}
 }
 
-export function buildEspiraTower(collision) {
+export function buildLasagnaTower(collision) {
 	const parts = []
-	const tail = makeSegment('espira', (local) => {
+	const tail = makeSegment('lasagna', (local) => {
 		addTerrace(local, collision, {
 			cx,
 			cz,
@@ -238,10 +238,10 @@ export function buildEspiraTower(collision) {
 		collision.block('celadon', x, z, 0.24, 0.24, foot, top)
 	})
 	tail.parts = parts
-	tail.solids = espiraSolids()
+	tail.solids = lasagnaSolids()
 	collision.geometry.stonework.push(...tail.solids)
 
-	const bridge = makeSegment('espira-bridge', (local) => {
+	const bridge = makeSegment('lasagna-bridge', (local) => {
 		buildNido(local, collision)
 		addSpan(local, collision, {
 			from: [bridgeX, court, 86.6],

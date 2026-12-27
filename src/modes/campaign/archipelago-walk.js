@@ -9,7 +9,7 @@ import { createCamera } from './camera.js'
 import { buildArchipelago, earns, nearestIsland, placeName } from './courts/archipelago.js'
 import { buildApproachCourt } from './courts/architecture.js'
 import { createArchipelagoView } from './courts/archipelago-view.js'
-import { upEspira, walkOnEspira } from './courts/espira-walk.js'
+import { upLasagna, walkOnLasagna } from './courts/lasagna-walk.js'
 import { overTheRim } from './courts/rim-walk.js'
 import { bayCrossing } from './courts/bay-crossing.js'
 import { createAqueductCurrent } from './courts/aqueduct-current.js'
@@ -26,7 +26,7 @@ import { snapperFigure } from './creatures/snapper-figure.js'
 import { snapperPose } from './creatures/snapper.js'
 import { levelEncounter } from './level.js'
 import { discoveries, worldJourney, worldMemory } from './progress.js'
-import { espiraAsleep } from './creatures/espira.js'
+import { lasagnaAsleep } from './creatures/lasagna.js'
 import { scarfSnake } from './creatures/scarf-snake.js'
 import { littleBell } from './creatures/little-bell.js'
 import { stoneFollower } from './creatures/stone-follower.js'
@@ -482,7 +482,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let hud, rig
 	const sounds = createSounds()
 	const altamesa = archipelago.islands.find((island) => island.name === 'altamesa')
-	const espiraStones = archipelago.islands.find((island) => island.name === 'espira').solids
+	const lasagnaStones = archipelago.islands.find((island) => island.name === 'lasagna').solids
 	const slowSun = createSlowSun(altamesa.print.pin, places.hollow)
 	const nightfall = createNight(slowSun)
 	const dial = createGnomonDial(places.gnomon, slowSun)
@@ -500,11 +500,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const aqueductOffset = archipelago.islands.find((island) => island.level === 2).offset
 	const toll = bellCall(aqueductOffset)
 	const bell = littleBell(walk, archipelago, run.signal)
-	const espira = espiraAsleep(
+	const lasagna = lasagnaAsleep(
 		view.root,
 		new THREE.Vector3(...clayPalette.light.dir),
 		run.signal,
-		espiraStones,
+		lasagnaStones,
 		[...architecture.stonework, ...architecture.base],
 	)
 	// The smaller bell caged on the Sluice's lookout, and whether an ordinary walk has freed it.
@@ -586,9 +586,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		extras: [mural.plaster],
 		devices: () => sim.deviceSolids,
 		// The creatures that are stone to the ball are not stone to the can, and neither is the snake.
-		spared: (point, stone) => espiraCoil.has(stone) || onCreature(point),
+		spared: (point, stone) => lasagnaCoil.has(stone) || onCreature(point),
 	})
-	const espiraCoil = new Set(espiraStones)
+	const lasagnaCoil = new Set(lasagnaStones)
 	const sleeper = sleeperSolid()
 	architecture.stonework.push(sleeper)
 	const sundial = sundialStone()
@@ -849,7 +849,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		const next = createSimulation(
 			{
 				...architecture,
-				walk: overTheRim(walkOnEspira(architecture, espiraStones), architecture.stonework),
+				walk: overTheRim(walkOnLasagna(architecture, lasagnaStones), architecture.stonework),
 				fallY,
 				currents,
 				ballPassage: portals.ballPassage,
@@ -2346,7 +2346,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 					backOnWestBridge(lastSafe, p, cleared.has('island-level-3')) ??
 					backOnRaceBridge(lastSafe, p) ??
 					backOnPorch(lastSafe, p) ??
-					upEspira(espiraStones, ground))
+					upLasagna(lasagnaStones, ground))
 			if (back) Object.assign(ground, back)
 			const look = { yaw, pitch }
 			cancelBeckon()
@@ -2729,7 +2729,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		bell(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
 		// Your view follows the bend of her back while her laugh carries you.
 		yaw +=
-			espira(
+			lasagna(
 				active && !flying && !closeEditor ? dt : 0,
 				sim.player,
 				active ? camera : null,
@@ -3141,7 +3141,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				pause,
 				keeper,
 				slowSun,
-				espira: espira.state,
+				lasagna: lasagna.state,
 				skimmer: skim.state,
 				fall: () => swoop.flight,
 				flyer,
@@ -3764,7 +3764,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// (says 'enter' on its threshold, or where another door of its own puts you) and `round`.
 	const nido = nidoDoor(walk, run.signal, memory, {
 		enter: () => flyer.visited(),
-		home: (won) => won && espira.visit(),
+		home: (won) => won && lasagna.visit(),
 	})
 	const chases = chaseDoors(walk, run.signal, memory, cleared)
 	const rooms = [
@@ -4281,7 +4281,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		}))
 		pauseWalk()
 		nightfall.challenge()
-		espira.asleep()
+		lasagna.asleep()
 		const towerStone = view.focus(island)
 		const eye = new THREE.Vector3()
 		graffiti.hide(true)

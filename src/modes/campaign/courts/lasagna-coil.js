@@ -1,6 +1,6 @@
-// Where Espira lies: the line her back follows from the tip of her tail by the bridge, round her
+// Where Lasagna lies: the line her back follows from the tip of her tail by the bridge, round her
 // tower, over the roof and out past its rim to her head, which hangs there facing the Aqueduct. The
-// tower's builder cuts the treads from it and creatures/espira-figure.js draws her on it, so what you
+// tower's builder cuts the treads from it and creatures/lasagna-figure.js draws her on it, so what you
 // see is what you stand on.
 //
 // Angles run in turns from east through south, seen from above, which is also the way up.

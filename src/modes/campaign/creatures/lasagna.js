@@ -1,37 +1,37 @@
 import * as THREE from 'three'
 import { blip, noise, playSample } from '../../../core/audio.js'
-import { along, head, length, tower } from '../courts/espira-coil.js'
-import { CATCH, espiraCatch, surveyStone } from '../courts/espira-catch.js'
-import { STRAY, sky, skyAt, underfoot } from '../courts/espira-sky.js'
-import { crownPost } from '../courts/espira-tower.js'
+import { along, head, length, tower } from '../courts/lasagna-coil.js'
+import { CATCH, lasagnaCatch, surveyStone } from '../courts/lasagna-catch.js'
+import { STRAY, sky, skyAt, underfoot } from '../courts/lasagna-sky.js'
+import { crownPost } from '../courts/lasagna-tower.js'
 import { byBalcony } from '../courts/nido-door.js'
 import { night } from '../courts/night.js'
-import { espiraFigure } from './espira-figure.js'
-import { espiraTickle } from './espira-tickle.js'
+import { lasagnaFigure } from './lasagna-figure.js'
+import { lasagnaTickle } from './lasagna-tickle.js'
 import { yourBall } from './your-throw.js'
 
-// Espira is older than the tower she sleeps round, and her back is its stair (courts/espira-tower.js).
+// Lasagna is older than the tower she sleeps round, and her back is its stair (courts/lasagna-tower.js).
 // She breathes once every six or seven seconds. Step onto her or touch her with the ball and one eye
 // opens a crack, finds you, and shuts again; at the tail, where you can't see her face, the tip lifts
 // instead. By her head on the roof her crown hangs on a post. Knock it off with the ball and it lands
 // on her nape, where the roof can see it: her head swings round towards you, both eyes open, the smile
 // widens and her breath glows. Knock it again and it flies home.
 //
-// One stair halfway up is ticklish, and her laugh carries you on up her back (espira-tickle.js).
+// One stair halfway up is ticklish, and her laugh carries you on up her back (lasagna-tickle.js).
 //
 // At nightfall she creeps up her own coils and off the roof to swim round the World (the way is
-// courts/espira-sky.js), lap upon lap until the night wanes, then comes home over the Yard and winds
+// courts/lasagna-sky.js), lap upon lap until the night wanes, then comes home over the Yard and winds
 // herself on again. She never leaves while you are on her, on the roof, or in the air beside her.
 //
 // Fall off the World while she is out and she leaves her round to catch you on her neck and carry you
-// home (courts/espira-catch.js). Where stone hangs over the edge, or if she is late, the wind has you.
+// home (courts/lasagna-catch.js). Where stone hangs over the edge, or if she is late, the wind has you.
 //
 // She only ever draws. What you stand on is stone laid along the same line: it never moves, but it
 // is gone while she is, and no piece of it comes back in the place where you are standing.
 //
-// Hook: `const espira = espiraAsleep(scene, sun, signal, solids)`, `solids` being her own stones, with the World's own scenery as `scene`
-// so that her tower is never left bare during a Challenge, then `espira(dt, player, camera, balls, swoop)`
-// each frame, with `camera` null and `dt` 0 while the walk is paused. `espira.asleep()` draws her in
+// Hook: `const lasagna = lasagnaAsleep(scene, sun, signal, solids)`, `solids` being her own stones, with the World's own scenery as `scene`
+// so that her tower is never left bare during a Challenge, then `lasagna(dt, player, camera, balls, swoop)`
+// each frame, with `camera` null and `dt` 0 while the walk is paused. `lasagna.asleep()` draws her in
 // bed for a Challenge, which is fought by day.
 
 const D = {
@@ -63,8 +63,8 @@ const D = {
 const CHIME = '/sfx/kept/warden.espejo.arrival--glass-light-003.ogg'
 const { clamp, damp, smoothstep } = THREE.MathUtils
 
-export function espiraAsleep(scene, sun, signal, solids = [], stonework = []) {
-	const figure = espiraFigure(sun)
+export function lasagnaAsleep(scene, sun, signal, solids = [], stonework = []) {
+	const figure = lasagnaFigure(sun)
 	scene.add(figure.root)
 	signal.addEventListener('abort', () => figure.dispose(), { once: true })
 
@@ -128,7 +128,7 @@ export function espiraAsleep(scene, sun, signal, solids = [], stonework = []) {
 		const until = performance.now() + 1.5
 		while (performance.now() < until) {
 			const { value, done } = survey.next()
-			if (done) return (hunt = espiraCatch(value))
+			if (done) return (hunt = lasagnaCatch(value))
 		}
 	}
 	const seat = along(length - CATCH.neck).deep + 1.25 // your eyes over the line under her
@@ -222,7 +222,7 @@ export function espiraAsleep(scene, sun, signal, solids = [], stonework = []) {
 		close = false
 	let exhaled = 0
 	let eyeSide = 0
-	const tickle = espiraTickle()
+	const tickle = lasagnaTickle()
 	let turn = 0,
 		pitch = 0, // how many times she has gone up in this laugh
 		toward = 0 // how far her head has turned, and how far she means to

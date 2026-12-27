@@ -14,7 +14,7 @@ const WORLD_SPOTS = [
 	{ name: 'Altamesa', link: '/?mode=jars&world&at=73,1.8,69,0.45,0.08' },
 	{ name: 'Heltborg', link: '/?mode=jars&world&at=0,0,38,0,0.15' },
 	{ name: "Potter's workshop", link: '/?mode=jars&world&at=-26.3,2.7,-21.2,0,0' },
-	{ name: "Snake's tower", link: '/?mode=jars&world&at=19.5,0.9,98.5,-2.5,0.25' },
+	{ name: "Lasagna's tower", link: '/?mode=jars&world&at=19.5,0.9,98.5,-2.5,0.25' },
 ]
 const WORLD_CHALLENGE = {
 	name: 'Challenge: L2 Gabán',

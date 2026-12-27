@@ -6,7 +6,7 @@ import { addTerrace } from './arch-route.js'
 import { night } from './night.js'
 
 // The two lower arches share the turn in the bridge. The upper one looks north,
-// across the last bend in Espira's round. Her first climb goes east of the balcony.
+// across the last bend in Lasagna's round. Her first climb goes east of the balcony.
 const moon = { x: 13.35, y: 0.9, z: 81.25 }
 const stair = { ...moon, x: 17.5 }
 const back = { x: 10.6, y: 20.7, z: 86.9 }

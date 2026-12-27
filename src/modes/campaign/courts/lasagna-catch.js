@@ -1,7 +1,7 @@
-import { length } from './espira-coil.js'
-import { STEP, sky, skyAt } from './espira-sky.js'
+import { length } from './lasagna-coil.js'
+import { STEP, sky, skyAt } from './lasagna-sky.js'
 
-// Fall off the World at night and Espira leaves her round, dives through a gap between the islands,
+// Fall off the World at night and Lasagna leaves her round, dives through a gap between the islands,
 // comes up beneath you and carries you home on her neck, then swims back to where she belongs.
 // This is only her way there and back. As on her round, every part of her passes where her head has
 // been, so all there is to steer is the head; the trail it leaves is the rest of her.
@@ -70,7 +70,7 @@ export function* surveyStone(stonework) {
 	return { free, top, gaps }
 }
 
-export function espiraCatch(stone) {
+export function lasagnaCatch(stone) {
 	let trail, nose, yaw, climb, pace, stage, age, line, lapAt, joined, waited
 
 	// Follow a broken line, always looking a little way ahead on it. True once at its end.

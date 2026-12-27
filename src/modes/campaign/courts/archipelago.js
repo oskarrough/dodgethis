@@ -41,7 +41,7 @@ import { buildWorkshop } from './workshop.js'
 import { buildWheelTerrace } from './wheel-door.js'
 import { buildGableRails, holdOnFirstRoad } from './route-rails.js'
 import { buildCopycatLedge, buildRaceRails, buildWestRails } from './west-bridge.js'
-import { buildEspiraTower, espiraGap } from './espira-tower.js'
+import { buildLasagnaTower, lasagnaGap } from './lasagna-tower.js'
 import {
 	buildRegions,
 	pennantPosts,
@@ -582,7 +582,7 @@ const BETWEEN = {
 	basin: 'Aqueduct quay',
 	water: 'Water',
 	drain: 'Drowned Stair',
-	espira: 'The snake’s tower',
+	lasagna: 'Lasagna’s tower',
 	workshop: 'The potter’s workshop',
 	wheel: 'The potter’s wheel',
 	'aqueduct-spans': 'Aqueduct bridges',
@@ -757,7 +757,7 @@ export function buildArchipelago() {
 		aqueduct(mirrorWorld(local, collision, offset), 0, 0, levels[1].buildings, {
 			southGaps: [[-5, 1.9]],
 			westGaps: [[3, 1.9], ferryGap],
-			eastGaps: [[3, 1.9], espiraGap],
+			eastGaps: [[3, 1.9], lasagnaGap],
 			northGaps: [channelOutletGap, towerGap, kerbGap, ...regionGaps.aqueductNorth],
 			skipChannel: true,
 			footedTower: true,
@@ -1096,7 +1096,7 @@ export function buildArchipelago() {
 			print: localPrint(local.geometry.forms, 512),
 		})
 	}
-	islands.push(...buildArchRoute(collision), ...buildEspiraTower(collision))
+	islands.push(...buildArchRoute(collision), ...buildLasagnaTower(collision))
 	const workshop = buildWorkshop(collision)
 	islands.push(workshop, buildWheelTerrace(collision))
 	const regions = buildRegions(collision, retreat)

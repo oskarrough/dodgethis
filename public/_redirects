@@ -38,3 +38,5 @@
 /pages/ui/* /studio/interface/:splat 301
 /pages /reviews/ 301
 /pages/* /reviews/:splat 301
+
+/morning/espira.webp /morning/lasagna.webp 301

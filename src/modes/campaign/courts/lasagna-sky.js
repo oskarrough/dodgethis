@@ -1,6 +1,6 @@
-import { along, length, tower } from './espira-coil.js'
+import { along, length, tower } from './lasagna-coil.js'
 
-// The way Espira goes at night, as one line for all of her to follow, nose first: up her own coils
+// The way Lasagna goes at night, as one line for all of her to follow, nose first: up her own coils
 // and off the roof, over the Aqueduct, low across Altamesa's hollow, round the World and home over
 // Potter's Yard, where she winds herself on again from the bottom. Every part of her passes where her
 // head has been, as with any snake, so the whole journey is one number: how far she has crept.
@@ -119,7 +119,7 @@ const places = [
 		return b.map((v, c) => v + (v - a[c]) * (i + 1))
 	}),
 ]
-// While she is off her round to catch someone (courts/espira-catch.js), her own trail is kept after
+// While she is off her round to catch someone (courts/lasagna-catch.js), her own trail is kept after
 // the list, from two places behind her tail to two before her nose, and `crept` is STRAY.
 export const STRAY = 5000
 export const TRAIL = lying.length + 4

@@ -1,16 +1,16 @@
 import * as THREE from 'three'
-import { along, length, scutes } from '../courts/espira-coil.js'
+import { along, length, scutes } from '../courts/lasagna-coil.js'
 import { yourBall } from './your-throw.js'
 
-// Halfway up her back Espira is ticklish. One soft gold spot lies in the middle of a stair and quivers
+// Halfway up her back Lasagna is ticklish. One soft gold spot lies in the middle of a stair and quivers
 // as you come near. Walk over it and she chuckles once, and nothing else. Hop on it or off it, or hit it with
 // the ball, and she laughs out loud: a hump runs up her back, and if you are by the spot you
 // go bouncing after it, land on a stair further up and see it run on ahead of you to her head.
 //
-// The hump is drawn (`laugh` in espira-figure.js); her stones never move. While it has you, your place
+// The hump is drawn (`laugh` in lasagna-figure.js); her stones never move. While it has you, your place
 // is written straight into the player, along the middle of her back, so there is no edge to fall from.
 //
-// Hook: `const tickle = espiraTickle()`, then `tickle.step(dt, player, balls, awake)` each frame.
+// Hook: `const tickle = lasagnaTickle()`, then `tickle.step(dt, player, balls, awake)` each frame.
 // `awake` is false while she is out of her bed. `tickle.turn` is how far her back bent under you this
 // frame, in radians, for the view to follow.
 
@@ -64,7 +64,7 @@ const heading = (s) => {
 	return Math.atan2(a.x - b.x, a.z - b.z)
 }
 
-export function espiraTickle() {
+export function lasagnaTickle() {
 	let ride = null // { t, s, from } while she carries you
 	let aloft = 0,
 		rest = 0,
