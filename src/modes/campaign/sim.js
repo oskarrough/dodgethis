@@ -1214,13 +1214,11 @@ export function createSimulation(
 		const f = forwardOf(player.yaw, player.pitch)
 		const far = along(eye, f, 80)
 		const { hit } = throwHit(eye, far, 0)
-		// Aim the ball's tangent at the sight point. Correct the lower release fully,
-		// but leave a tenth of the drop for the player to judge at range.
+		// Aim the ball's tangent at the sight point. Leave a tenth of the drop at range.
 		const target = hit ? along(hit.point, hit.normal, T.ballRadius) : along(eye, f, 14)
-		const origin = { x: player.x, y: player.y + T.eye - 0.25, z: player.z }
-		const hand = along(origin, f, Math.min(0.6, distanceTo(eye, target) * 0.45))
-		// Even the short reach from chest to fingertips may pass through a portal.
-		const { hit: blocked, passage } = throwHit(origin, hand, T.ballRadius)
+		const hand = along(eye, f, Math.min(0.6, distanceTo(eye, target) * 0.45))
+		// Even the short reach along the sight line may pass through a portal.
+		const { hit: blocked, passage } = throwHit(eye, hand, T.ballRadius)
 		// Only open sky within a degree of vertical gets a soft toss. One second
 		// to the apex; keep the exact heading and let gravity bring it back.
 		const toss = !hit && !blocked && player.pitch > Math.PI / 2 - Math.PI / 180
