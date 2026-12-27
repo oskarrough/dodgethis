@@ -29,31 +29,49 @@ const HOP_HOME = 1.1 // seconds back to its ring, for one without a post
 const BEAT = { every: 3.6, long: 2.3 } // seconds from one look at the way to the next, and how long
 const { PI, abs, atan2, cos, exp, hypot, sin } = Math
 
+// A guide leaves its ring only while it shows the way. Its footing stays behind.
+export function stepAsideToGuide(start, spot, onward, player) {
+	const { at, rest, figure } = start
+	const home = at.clone()
+	Object.assign(at, { x: spot.x, z: spot.z })
+	start.aside = true
+	start.bowAge = 1 // in no state to bow
+	figure.root.position.copy(at)
+	return {
+		start,
+		home,
+		onward,
+		yaw: atan2(player.x - at.x, player.z - at.z),
+		leftBehind(p) {
+			const dx = at.x - p.x
+			const dz = at.z - p.z
+			return dx * sin(p.yaw) + dz * cos(p.yaw) > 0 && hypot(dx, dz) > LEFT_BEHIND
+		},
+		returnHome() {
+			start.aside = false
+			start.rest = rest
+			at.copy(home)
+			figure.root.position.copy(home)
+		},
+	}
+}
+
 export function showTheWay(starts, busy = () => false) {
 	let now = null
 
 	function rise() {
 		if (!now) return
-		const { start, home, rest } = now
-		const { root, fracture } = start.figure
+		const { root, fracture } = now.start.figure
+		now.returnHome()
+		root.rotation.set(0, now.start.rest, 0)
 		now = null
-		start.aside = false
-		start.rest = rest
-		start.at.copy(home)
-		root.position.copy(home)
-		root.rotation.set(0, rest, 0)
 		if (fracture) fracture.visible = false
 	}
 
 	function aside(start, spot, onward, player) {
 		rise()
-		const { at, figure } = start
-		now = { start, home: at.clone(), rest: start.rest, onward, age: 0, back: 0, yaw: 0 }
-		Object.assign(at, { x: spot.x, z: spot.z })
-		now.yaw = atan2(player.x - spot.x, player.z - spot.z)
-		start.aside = true
-		start.bowAge = 1 // no bow: it is in no state to
-		figure.root.position.copy(at)
+		const { figure } = start
+		now = { ...stepAsideToGuide(start, spot, onward, player), age: 0, back: 0 }
 		if (figure.fracture) {
 			figure.wound()
 			figure.fracture.visible = true
@@ -84,9 +102,7 @@ export function showTheWay(starts, busy = () => false) {
 		root.position.x = at.x
 		root.position.z = at.z
 		if (busy(start)) return
-		const dx = at.x - p.x
-		const dz = at.z - p.z
-		if (dx * sin(p.yaw) + dz * cos(p.yaw) > 0 && hypot(dx, dz) > LEFT_BEHIND) return rise()
+		if (now.leftBehind(p)) return rise()
 		now.age += dt
 		const beat = now.age % BEAT.every
 		const shows = beat < BEAT.long

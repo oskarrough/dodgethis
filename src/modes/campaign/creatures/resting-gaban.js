@@ -2,6 +2,7 @@ import T from '../tune.js'
 import { G, createCoat, politely } from './gaban.js'
 import { ASKS } from './gaban-figure.js'
 import { TURN, turnAt, turnTakes } from './gaban-juggle.js'
+import { stepAsideToGuide } from './way-on.js'
 import { touch } from './jar-pipe.js'
 import { still, throwOf, yourBall } from './your-throw.js'
 
@@ -37,7 +38,6 @@ const SPOTS = { from: 15, near: 6, lost: 22, view: 0.8, pause: 0.9, hop: 0.3 }
 // but for a quieter call now and then.
 const CALLS = { every: 20, quiet: 0.4 } // seconds, and how loud
 const EARSHOT = 30 // metres: further off he only stands there
-const LEFT_BEHIND = 14 // metres from where he sits, before he goes back to his place
 const RISING = 0.35 // seconds to get up again
 const SEATED = 5 // seconds since he sat down, as far as the drawing cares
 
@@ -103,24 +103,15 @@ function restingGaban(start, answers, say, eager, clear, juggles) {
 
 	function rise() {
 		if (!aside) return
-		const { home, rest } = aside
+		aside.returnHome()
+		figure.root.rotation.y = start.rest
 		aside = null
-		start.aside = false
-		at.copy(home)
-		start.rest = rest
-		figure.root.position.copy(home)
-		figure.root.rotation.y = rest
 	}
 	function sitAside(spot, onward, player) {
 		rise()
-		const facing = Math.atan2(player.x - spot.x, player.z - spot.z)
-		aside = { home: at.clone(), rest: start.rest, onward, up: 0 }
-		Object.assign(at, { x: spot.x, z: spot.z })
-		start.rest = facing
-		start.aside = true
-		start.bowAge = 1 // no bow: he is in no state to
-		figure.root.position.copy(at)
-		figure.root.rotation.y = facing
+		aside = { ...stepAsideToGuide(start, spot, onward, player), up: 0 }
+		start.rest = aside.yaw
+		figure.root.rotation.y = aside.yaw
 	}
 
 	const cue = (act, sim, loud = 1) =>
@@ -269,11 +260,8 @@ function restingGaban(start, answers, say, eager, clear, juggles) {
 			start.performs = performing()
 			spot(sim, challenged)
 			if (aside) {
-				const dx = at.x - player.x
-				const dz = at.z - player.z
-				const behind = dx * Math.sin(player.yaw) + dz * Math.cos(player.yaw) > 0
 				const busy = challenged || held || coat.mode !== 'guard'
-				if (!busy && behind && Math.hypot(dx, dz) > LEFT_BEHIND) rise()
+				if (!busy && aside.leftBehind(player)) rise()
 				else {
 					// He gets up for a Challenge or a game of catch, and sits down again after the game.
 					aside.up = Math.max(0, Math.min(RISING, aside.up + (busy ? dt : -dt)))
