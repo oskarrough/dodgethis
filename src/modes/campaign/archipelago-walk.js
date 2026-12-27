@@ -4079,6 +4079,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// Keep the plan whole or play the ordinary fight, never a switch without its door.
 	function challengeDevices({ island, stone, encounter }) {
 		if (stone || encounter.keepaway || encounter.zones?.length || encounter.snappers?.length) return
+		if (encounter.jars.some((jar) => jar.bides)) return
 		const plan = currentIsland()
 		if (plan?.key !== island.name || !plan.placed.length) return
 		const devices = plan.placed.map((d) => ({

@@ -31,23 +31,10 @@
 				"z": 4,
 				"fireAt": 2.6,
 				"opening": { "flight": 1.4, "loft": 0.15, "lesson": true }
-			}
+			},
+			{ "preset": "gaban", "x": -5.5, "z": -1.2, "fireAt": 1.8, "bides": true }
 		],
 		"boxes": [],
-		"zones": [
-			{
-				"x": -5.5,
-				"z": -1.2,
-				"r": 1.5,
-				"preset": "gaban",
-				"firstAt": 2.2,
-				"shotDelay": 2.6,
-				"interval": 1,
-				"count": 1,
-				"waitForDefeat": false,
-				"afterJars": true
-			}
-		],
 		"buildings": [{ "piece": "gate", "x": -5.5, "z": 3 }]
 	},
 	{

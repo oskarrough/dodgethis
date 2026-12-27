@@ -119,6 +119,17 @@ export function createGabanRules({ player, emit, toss, returning, tries = G.trie
 	const wait = (jar, until) => (jar.next = Math.max(jar.next, until))
 
 	return {
+		// `bides`, on a jar: he stands by from the start, catches and lobs back like any other, but throws
+		// nothing of his own until everyone before him has sat down. His `fireAt` counts from then, or from the
+		// start if nobody is before him.
+		relieve(jars, t) {
+			if (jars.some((j) => j.alive && !j.aside && !j.coat?.bides)) return
+			const jar = jars.find((j) => j.alive && j.coat?.bides)
+			if (!jar) return
+			jar.next = t + jar.coat.bides - T.windup
+			jar.coat.bides = 0
+			if (t) jar.coat.upAt = t
+		},
 		// Beaten, where he `yields` his place: he shuffles aside on his bottom, and points at `next`, the
 		// place where the others come down, until they are beaten too.
 		yield(jar, t, next) {
@@ -193,6 +204,10 @@ export function createGabanRules({ player, emit, toss, returning, tries = G.trie
 				case 'no':
 					wait(jar, t + G.calm)
 					if (age < G.no) break
+					if (coat.bides) {
+						go(jar, 'guard', t)
+						break
+					}
 					jar.next = t + G.slow
 					go(jar, 'heave', t)
 					coat.slow = true

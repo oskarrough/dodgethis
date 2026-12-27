@@ -7,6 +7,7 @@ import { createHerons, rift } from '../creatures/heron.js'
 import { findArrival, fitsArchitecture, footprint as presetRadius, walkers } from '../sim.js'
 import { plateHalf, triggers } from '../devices.js'
 import T from '../tune.js'
+import levels from '../levels.json'
 import { campaignLevel, levelIds, levelName } from '../progress.js'
 import { clayColors } from '../courts/light.js'
 import { clayWorld, loadBearing } from '../courts/architecture.js'
@@ -97,6 +98,8 @@ const islandTools = [...triggers, 'door', 'portal', 'chair']
 // The lists that hold enemies, in the order the editor looks for a first piece.
 const enemyLists = ['jars', 'snappers', 'zones']
 const enemies = (d) => enemyLists.flatMap((key) => d[key] ?? [])
+// A Gabán who bides counts his first shot from his turn, not from the start.
+const waitsTurn = (p, d) => p.bides && d.jars.some((o) => !o.bides)
 const firstPiece = (d) => enemies(d)[0]
 const kindOf = (p) => p.device ?? p.piece ?? (p.r ? 'zone' : (p.preset ?? 'wall'))
 const outlet = (p) => p?.device === 'door' || p?.device === 'portal'
@@ -190,7 +193,10 @@ const json = (draft) =>
 			'z',
 			'pitch',
 			'fireAt',
+			'bides',
 			'opening',
+			'soft',
+			'lesson',
 			'loft',
 			'range',
 			'flight',
@@ -377,8 +383,21 @@ export function fitsChallenge(devices, obstacles, bounds) {
 	)
 }
 
+// A level may be written with a creature snug against a pier. While he stands where it put him, he may
+// touch the very stones he touched there; any stone moved or added since still has to clear him.
+const sameSpot = (a, b) => ['preset', 'x', 'y', 'z'].every((k) => (a[k] ?? 0) === (b[k] ?? 0))
+const sameStone = (a, b) =>
+	['x', 'z', 'halfX', 'halfZ', 'bottom', 'height'].every((k) => a[k] === b[k])
+function besideOwnStone(p, architecture, { jars, architecture: original }) {
+	if (!jars.some((j) => sameSpot(j, p))) return architecture
+	const touched = original.stonework.filter(
+		(o) => !fitsArchitecture({ ...original, stonework: [o] }, p),
+	)
+	const stonework = architecture.stonework.filter((o) => !touched.some((t) => sameStone(t, o)))
+	return { ...architecture, stonework }
+}
 // Only the encounter's own fields cross the clipboard, never a sim, a view or editor state.
-function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
+function readDraft(text, obstacles, architecture, bounds, cut, island = false, written = null) {
 	const {
 		title,
 		seed,
@@ -443,7 +462,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 		...(footing && { footing: structuredClone(footing) }),
 		...(Number.isFinite(borrowed?.z) && { borrowed: { z: borrowed.z } }),
 		spawn: point(spawn),
-		jars: jars.map(({ preset, fireAt, loft, put, ...p }) => {
+		jars: jars.map(({ preset, fireAt, loft, put, bides, ...p }) => {
 			if (!presets.includes(preset) || !Number.isFinite(fireAt) || fireAt < 0)
 				throw Error(
 					'Use big for Tinaja, tall for Botijo, small for Puffer and gaban for Gabán. First shot must be 0 s or later.',
@@ -452,7 +471,10 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 			const raised = put === true && !architecture && Number.isFinite(p.y)
 			const at = raised ? { ...point({ x: p.x, z: p.z }), y: p.y } : point(p)
 			const jar = { preset, ...at, fireAt, ...(loft && { loft }), ...(put === true && { put }) }
-			if (architecture && p.opening !== undefined) {
+			if (preset === 'gaban' && bides === true) jar.bides = true
+			// With a `loft` an opening is only how the first ball flies, among buildings as on open ground.
+			const floats = !architecture || p.opening?.loft !== undefined
+			if (!floats && p.opening !== undefined) {
 				const { range, z, flight, above, seen } = p.opening
 				const gated = range !== undefined
 				const crossing = z !== undefined || flight !== undefined
@@ -469,8 +491,7 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 					...(seen === true && { seen }),
 				}
 			}
-			// On open ground an opening is only how the first ball flies.
-			if (!architecture && p.opening !== undefined) {
+			if (floats && p.opening !== undefined) {
 				const { flight, loft: float, gentle, soft, lesson } = p.opening
 				if (![flight, float].every((v) => Number.isFinite(v) && v > 0))
 					throw Error('Give a floating first throw a positive flight time and loft.')
@@ -604,7 +625,8 @@ function readDraft(text, obstacles, architecture, bounds, cut, island = false) {
 	for (const part of pieces(draft)) {
 		// The island marker records a visit, not a reserved start. It may be in an open door.
 		if (part.r || (island && part === draft.spawn)) continue
-		const error = placement(part, solids, draftArchitecture, bounds)
+		const world = written ? besideOwnStone(part, draftArchitecture, written) : draftArchitecture
+		const error = placement(part, solids, world, bounds)
 		if (error) throw Error(error)
 		solids.push(part)
 	}
@@ -744,12 +766,14 @@ export function openEditor({
 	// placement checks follow the draft's own world.
 	const authored = architecture
 	const cut = (d) => (authored && worldFor ? worldFor(d).architecture : authored)
+	const source = architecture && levels[level - 1]
+	const written = source && { jars: source.jars, architecture: cut(source) }
 	// A raised island is edited as a flat plan centred on itself: its fixed stone is `obstacles`,
 	// its deck is `bounds`, and only the pieces that work there are offered. Its draft is its own.
 	const storageKey = storageOf(draftSlot)
 	if (!island && (mountNav || !level) && !drafts.has(draftSlot)) {
 		const saved = savedDraft(draftSlot, (text) =>
-			readDraft(text, obstacles, architecture, bounds, cut, island),
+			readDraft(text, obstacles, architecture, bounds, cut, island, written),
 		)
 		if (saved) drafts.set(draftSlot, saved)
 	}
@@ -932,7 +956,7 @@ export function openEditor({
 		const ticks = find('.je-track div')
 		ticks.innerHTML =
 			draft.jars
-				.filter(visible)
+				.filter((p) => visible(p) && !waitsTurn(p, draft))
 				.map((p) => tick(p.fireAt, 'shot'))
 				.join('') + (hit ? tick(hit.t, 'hit') : '')
 		schedule.replaceChildren()
@@ -1092,7 +1116,7 @@ export function openEditor({
 			: `
 			<circle r="${size + 0.1}" fill="${focus ? 'var(--ui-cream)' : 'transparent'}" stroke="${focus ? 'currentColor' : 'none'}" stroke-width="${2 / unit}" stroke-dasharray=".21 .1"/>
 			<g transform="scale(${size})" stroke="currentColor" stroke-width=".095" fill="currentColor">${stamp(kind)}</g>
-			${p.fireAt !== undefined ? `<text y="${-size - 6 / unit}" text-anchor="middle" font-size="${clamp(unit * 0.6, 14, 20) / unit}">${seconds(p.fireAt)}</text>` : ''}`
+			${p.fireAt !== undefined ? `<text y="${-size - 6 / unit}" text-anchor="middle" font-size="${clamp(unit * 0.6, 14, 20) / unit}">${waitsTurn(p, draft) ? '+' : ''}${seconds(p.fireAt)}</text>` : ''}`
 		return `<g data-piece="${index}" transform="translate(${at.x} ${at.z})">${mark}</g>`
 	}
 	function draw() {
@@ -1266,7 +1290,13 @@ export function openEditor({
 									finish
 								: p.preset === 'snapper'
 									? ''
-									: field('First shot', 'fireAt', 0, 0.01, 's')
+									: field(
+											waitsTurn(p, draft) ? 'First shot, on his turn' : 'First shot',
+											'fireAt',
+											0,
+											0.01,
+											's',
+										)
 		const doorNote =
 			p.device === 'door'
 				? wires
@@ -1631,7 +1661,7 @@ export function openEditor({
 	}
 	function importJson() {
 		try {
-			const next = readDraft(text.value, obstacles, architecture, bounds, cut, island)
+			const next = readDraft(text.value, obstacles, architecture, bounds, cut, island, written)
 			if (island) {
 				next.spawn = draft.spawn
 				next.title = draft.title

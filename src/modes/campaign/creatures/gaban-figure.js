@@ -213,6 +213,7 @@ const shrugging = [
 const SHUT = { open: 0.35, lid: 0.8, pupil: 0 }
 
 const PROUD = 1.7
+const FIDGET = 3.4 // seconds between two lapses of one who waits his turn
 const calm = {
 	lean: 0,
 	squash: 0,
@@ -232,12 +233,35 @@ const withPair = (arms, p, pair, k) =>
 
 // How he stands `age` seconds into a mode. `ball` says where a ball is that he has in his hands.
 const acts = {
-	guard(age, { t, was }) {
+	guard(age, { t, was, bides, upAt = -9 }) {
 		const breath = sin(t * 1.7)
 		const pose = { ...calm, squash: 0.008 * breath, open: 1.05, lid: 0.3 }
 		// The lowest pair cannot help itself.
-		const wish = 0.35 + 0.35 * ease(sin(t * 0.9) * 2)
-		let arms = withPair(folded, 2, asking[2], wish)
+		let wish = 0.35 + 0.35 * ease(sin(t * 0.9) * 2)
+		let arms = folded
+		if (bides) {
+			// Not his turn yet. Two pairs of hands creep out for the ball, one after the other, until he
+			// catches them at it, snatches them back and stands very still.
+			const u = (t % FIDGET) / FIDGET
+			const creep = (from) => easeOver(u, from, 0.5) * (1 - easeOver(u, 0.8, 0.05))
+			const caught = bump((u - 0.78) / 0.16)
+			wish = creep(0.1)
+			arms = withPair(folded, 1, asking[1], 0.75 * creep(0.25))
+			Object.assign(pose, {
+				lean: 0.1 * creep(0.2),
+				lift: 0.03 * wish * abs(sin(t * 9)),
+				squash: pose.squash + 0.06 * caught,
+				open: 1.3 + 0.7 * caught,
+				lid: 0,
+				pupil: 0.5,
+				y: -0.7 * caught,
+			})
+		}
+		// At last! One hop, and to work.
+		const up = bump((t - upAt) / 0.5)
+		pose.lift += 0.22 * up
+		pose.open += 0.8 * up
+		arms = withPair(arms, 2, asking[2], wish)
 		if ((was === 'inspect' || was === 'pass') && age < 0.6)
 			arms = withPair(arms, 0, twice(lobbing), 1 - easeOver(age, 0.25, 0.35))
 		return { ...pose, arms }
@@ -895,10 +919,12 @@ export function gabanFigure() {
 			wave,
 			teaches,
 			turn,
+			bides,
+			upAt,
 		} = coat ?? {}
 		const now = beaten >= 0 ? t - beaten : t
 		const age = max(0, now - since)
-		const told = { t: now, was, slow, lesson, wave, teaches, ...turn }
+		const told = { t: now, was, slow, lesson, wave, teaches, bides, upAt, ...turn }
 		const takes = slow ? 0.8 : TAKES[mode]
 		let pose = blend(acts[was](9, told), acts[mode](age, told), ease(age / takes))
 		if (beaten < 0 && kept > ASKS.after && (mode === 'guard' || mode === 'beg'))

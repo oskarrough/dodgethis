@@ -300,7 +300,7 @@ export function createSimulation(
 			: null
 	let reachedAt = -Infinity
 	function makeShooter(
-		{ preset, x, y = 0, z, fireAt, every, opening, loft, waits, holds, put, yields },
+		{ preset, x, y = 0, z, fireAt, every, opening, loft, waits, holds, put, yields, bides },
 		index,
 	) {
 		const j = T.shooters.find((spec) => spec.preset === preset)
@@ -316,6 +316,7 @@ export function createSimulation(
 			)
 				? 0.08
 				: 0
+		const turn = bides && j.id === 'gaban' && Math.max(fireAt, T.windup)
 		return {
 			...j,
 			index,
@@ -337,10 +338,16 @@ export function createSimulation(
 			stride: (encounter.borrowed ? borrowedStep : j.step)?.stride,
 			alive: true,
 			cracked: false,
-			next: range ? Infinity : fireAt - T.windup,
+			next: range || turn ? Infinity : fireAt - T.windup,
 			windup: 0,
 			yaw: Math.atan2(player.x - x, player.z - z),
-			...(j.id === 'gaban' && { coat: { ...createCoat(), ...(firstFight && { teaches: true }) } }),
+			...(j.id === 'gaban' && {
+				coat: {
+					...createCoat(),
+					...(firstFight && { teaches: true }),
+					...(turn && { bides: turn }),
+				},
+			}),
 			...(firstFight && { firstFight: true, spits: [] }),
 			// She leaps aside from `waits.from` to her own post and only watches: beat the others and you have won.
 			...(waits && {
@@ -1805,6 +1812,7 @@ export function createSimulation(
 
 	// Some jars drew breath before the opening frame. At zero the ball is already
 	// at the mouth, in the first frame of play, the editor and the replay alike.
+	if (!range) gaban.relieve(jars, sim.t) // with nobody before him he has nobody to wait for
 	for (const jar of jars) {
 		if (jar.next < 0) startWindup(jar, jars.length)
 		else if (jar.step?.rest != null && !jar.aside) planHop(jar, jar.step.rest)
@@ -2520,6 +2528,7 @@ export function createSimulation(
 	}
 
 	function defeat(enemy) {
+		gaban.relieve(jars, sim.t)
 		const zone = zones[enemy.zoneIndex]
 		if (zone?.waitForDefeat && zone.remaining) zone.next = sim.t + zone.interval
 		else if (zone?.rally && jars.some((j) => j.alive)) zone.next = sim.t + zone.rally.delay
