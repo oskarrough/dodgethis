@@ -60,6 +60,12 @@ export function jarFace(
 	}))
 	const brows = (browed ? [-1, 1] : []).map((side) => ({ side, stroke: paint(ink, 0.06) }))
 
+	const pupilShown = (side, open, wink, pupil) => {
+		const tall = lerp(open, 0.14, max(0, -side * wink))
+		const wide = clamp(tall - 1, 0, 2.4)
+		return size * 0.06 * pupil * min(1, wide * 1.4) > 0.004
+	}
+
 	let last = null
 	return function look({
 		bow = 0,
@@ -74,22 +80,26 @@ export function jarFace(
 		x = 0,
 		y = 0,
 	}) {
+		const shownL = pupilShown(-1, open, wink, pupil)
+		const shownR = pupilShown(1, open, wink, pupil)
 		if (
 			last &&
-			last[0] === bow &&
-			last[1] === brow &&
-			last[2] === bend &&
-			last[3] === cock &&
-			last[4] === open &&
-			last[5] === lid &&
-			last[6] === cheek &&
-			last[7] === wink &&
-			last[8] === pupil &&
-			last[9] === x &&
-			last[10] === y
+			last[11] === shownL &&
+			last[12] === shownR &&
+			abs(last[0] - bow) < 1e-4 &&
+			abs(last[1] - brow) < 1e-4 &&
+			abs(last[2] - bend) < 1e-4 &&
+			abs(last[3] - cock) < 1e-4 &&
+			abs(last[4] - open) < 1e-4 &&
+			abs(last[5] - lid) < 1e-4 &&
+			abs(last[6] - cheek) < 1e-4 &&
+			abs(last[7] - wink) < 1e-4 &&
+			abs(last[8] - pupil) < 1e-4 &&
+			abs(last[9] - x) < 1e-4 &&
+			abs(last[10] - y) < 1e-4
 		)
 			return
-		last = [bow, brow, bend, cock, open, lid, cheek, wink, pupil, x, y]
+		last = [bow, brow, bend, cock, open, lid, cheek, wink, pupil, x, y, shownL, shownR]
 		for (const { side, white, pupil: dot } of eyes) {
 			const tall = lerp(open, 0.14, max(0, -side * wink))
 			const wide = clamp(tall - 1, 0, 2.4)

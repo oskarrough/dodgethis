@@ -285,7 +285,10 @@ function buildPot(owned) {
 	const stroke = new THREE.PlaneGeometry(1, 1, 12, 1)
 	const mouth = add(stroke, material('ink', true), body)
 	mouth.frustumCulled = false
+	let lastSmile = NaN
 	function smile(k) {
+		if (Math.abs(k - lastSmile) < 1e-4) return
+		lastSmile = k
 		const { position, normal } = stroke.attributes
 		for (let i = 0; i <= 12; i++) {
 			const u = (2 * i) / 12 - 1

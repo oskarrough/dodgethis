@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { makeStyleMaterial } from '../../../core/stylepass.js'
+import { instanceStyle, makeStyleMaterial } from '../../../core/stylepass.js'
 
 // A string of little flags across the head of the stairs down to the Snapper. The rail hides the steps from
 // the bridge and from the lodge's porch, so something has to flutter where the road turns. Drawing only: it
@@ -7,6 +7,8 @@ import { makeStyleMaterial } from '../../../core/stylepass.js'
 const FLAGS = 9
 const SAG = 0.3
 const LONG = 0.42
+const DYES = ['gabanBand', 'cream', 'ammo'].map((role) => instanceStyle(role, { flat: false }))
+const scratch = new THREE.Object3D()
 
 export function stairPennants(scene, { from, to, y, z, count = FLAGS }, owned) {
 	const own = (o) => (owned.push(o), o)
@@ -27,24 +29,39 @@ export function stairPennants(scene, { from, to, y, z, count = FLAGS }, owned) {
 	shape.lineTo(wide * 0.42, 0)
 	shape.lineTo(0, -LONG)
 	const cloth = own(new THREE.ExtrudeGeometry(shape, { depth: 0.015, bevelEnabled: false }))
-	const dyes = ['gabanBand', 'cream', 'ammo'].map((role) => own(makeStyleMaterial(role)))
-	const flags = Array.from({ length: count }, (_, i) => {
-		const flag = new THREE.Mesh(cloth, dyes[i % dyes.length])
+	const mesh = own(new THREE.InstancedMesh(cloth, own(makeStyleMaterial('gabanBand')), count))
+	mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+	const anchors = Array.from({ length: count }, (_, i) => {
 		const u = (i + 0.5) / count
-		flag.position.set(from + (to - from) * u, height(u), z)
-		root.add(flag)
-		return flag
+		mesh.setColorAt(i, DYES[i % DYES.length])
+		return { x: from + (to - from) * u, y: height(u) }
 	})
+	if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+	mesh.boundingSphere = new THREE.Sphere(
+		new THREE.Vector3((from + to) / 2, y - (SAG + LONG) / 2, z),
+		Math.hypot((to - from) / 2, (SAG + LONG) / 2) + 0.5,
+	)
+	root.add(mesh)
 	scene.add(root)
+	function flutter(t) {
+		for (let i = 0; i < count; i++) {
+			const a = anchors[i]
+			scratch.position.set(a.x, a.y, z)
+			scratch.rotation.set(
+				0.45 + 0.3 * Math.sin(t * 3.1 - i * 0.7) + 0.12 * Math.sin(t * 7.3 + i),
+				// Turned by halves, or they are edge on from the porch.
+				(i % 2 ? 0.7 : -0.7) + 0.2 * Math.sin(t * 2.3 - i * 0.5),
+				0,
+			)
+			scratch.updateMatrix()
+			mesh.setMatrixAt(i, scratch.matrix)
+		}
+		mesh.instanceMatrix.needsUpdate = true
+	}
+	flutter(0)
 	return {
 		root,
 		// They stream down the stairs, the way the road goes.
-		flutter(t) {
-			flags.forEach((flag, i) => {
-				flag.rotation.x = 0.45 + 0.3 * Math.sin(t * 3.1 - i * 0.7) + 0.12 * Math.sin(t * 7.3 + i)
-				// Turned by halves, or they are edge on from the porch.
-				flag.rotation.y = (i % 2 ? 0.7 : -0.7) + 0.2 * Math.sin(t * 2.3 - i * 0.5)
-			})
-		},
+		flutter,
 	}
 }
