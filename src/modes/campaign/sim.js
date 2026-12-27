@@ -1034,7 +1034,7 @@ export function createSimulation(
 
 	// First solid under the crosshair, or along a swept flight step. The contact
 	// point belongs to the surface; the orb's centre stops one radius before it.
-	function stoneHit(a, b, radius, thrown = false) {
+	function stoneHit(a, b, radius, thrown = false, release) {
 		const d = delta(a, b)
 		let hit = null
 		if (encounter.fallY == null && d.y < 0 && b.y <= radius) {
@@ -1049,9 +1049,13 @@ export function createSimulation(
 				Math.abs(b.z - o.z) > (o.r ?? o.halfZ) + radius + Math.abs(d.z)
 			)
 				return
-			const t = crossing(a, b, o, radius)
+			// Only a brush past raised masonry. Keep the whole ball against the floor,
+			// the stone under the sight and every device and creature.
+			const r =
+				release && o.masonry && o !== release.aim && o.height > release.floor ? T.throwCore : radius
+			const t = crossing(a, b, o, r)
 			if (t === null || (hit && t >= hit.time)) return
-			const touch = wallHit(a, d, o, t, thrown ? radius : 0)
+			const touch = wallHit(a, d, o, t, thrown ? r : 0)
 			if (touch && (!hit || touch.time < hit.time)) hit = { ...touch, stone: o }
 		}
 		if (stoneGrid) {
@@ -1150,8 +1154,8 @@ export function createSimulation(
 		return hit
 	}
 
-	function firstHit(a, b, radius) {
-		let hit = foeHit(a, b, radius, stoneHit(a, b, radius, true))
+	function firstHit(a, b, radius, release) {
+		let hit = foeHit(a, b, radius, stoneHit(a, b, radius, true, release))
 		if (king?.mode === 'down') {
 			const touch = roundHit(a, b, radius, [{ x: king.x, y: K.lies, z: king.z }, 0.95])
 			if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, foe: king }
@@ -1186,8 +1190,8 @@ export function createSimulation(
 
 	// Split at the first open mouth before the first solid. Only the unused part of the
 	// step travels on the other deck; there is never a sweep between the two islands.
-	function throwHit(a, b, radius) {
-		const near = firstHit(a, b, radius)
+	function throwHit(a, b, radius, release) {
+		const near = firstHit(a, b, radius, release)
 		const passage = encounter.ballPassage?.(a, b, near?.time ?? Infinity)
 		if (!passage) return { hit: near }
 		const { exit, end, axis, time } = passage
@@ -1201,6 +1205,7 @@ export function createSimulation(
 	}
 
 	function carryBall(ball, { end, axis }) {
+		ball.release = null
 		const { vx, vz } = ball
 		ball.vx = vx * axis.x - vz * axis.z
 		ball.vz = vz * axis.x + vx * axis.z
@@ -1218,7 +1223,8 @@ export function createSimulation(
 		const target = hit ? along(hit.point, hit.normal, T.ballRadius) : along(eye, f, 14)
 		const hand = along(eye, f, Math.min(0.6, distanceTo(eye, target) * 0.45))
 		// Even the short reach along the sight line may pass through a portal.
-		const { hit: blocked, passage } = throwHit(eye, hand, T.ballRadius)
+		ball.release = { floor: player.y, aim: hit?.stone, at: sim.t }
+		const { hit: blocked, passage } = throwHit(eye, hand, T.ballRadius, ball.release)
 		// Only open sky within a degree of vertical gets a soft toss. One second
 		// to the apex; keep the exact heading and let gravity bring it back.
 		const toss = !hit && !blocked && player.pitch > Math.PI / 2 - Math.PI / 180
@@ -2109,7 +2115,7 @@ export function createSimulation(
 				b = rewind(incoming, dt - t)
 			if (
 				Math.min(a.y, b.y) <= T.ballRadius ||
-				stoneHit(rewind(shot, dt), a, T.ballRadius, true) ||
+				stoneHit(rewind(shot, dt), a, T.ballRadius, true, leaving(shot)) ||
 				stoneHit(rewind(incoming, dt), b, T.ballRadius)
 			)
 				continue
@@ -2392,8 +2398,14 @@ export function createSimulation(
 		ball.bounced = true
 	}
 
+	function leaving(ball) {
+		return !ball.bounced && !ball.toss && sim.t - ball.release?.at < T.throwReach
+			? ball.release
+			: null
+	}
+
 	function shotContact(ball, dt) {
-		const { hit, passage } = throwHit(rewind(ball, dt), ball, T.ballRadius)
+		const { hit, passage } = throwHit(rewind(ball, dt), ball, T.ballRadius, leaving(ball))
 		if (passage) carryBall(ball, passage)
 		if (!hit && !ball.bounced) ball.vy -= ball.gravity * dt * 0.5
 		return hit

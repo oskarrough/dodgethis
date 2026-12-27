@@ -1,5 +1,23 @@
 [
 	{
+		"at": "2026-12-27T20:07:31.173Z",
+		"title": "Throw clearance",
+		"ask": "Do close throws now go where you expect?",
+		"status": "To review",
+		"media": [],
+		"links": [
+			{
+				"label": "Rail",
+				"href": "/play?at=2.45,0,20,-1.571,-0.48"
+			},
+			{
+				"label": "Corner",
+				"href": "/play?at=2.39,0,10.5,0.005,0"
+			}
+		],
+		"page": "#2026-12-27-throw-clearance"
+	},
+	{
 		"at": "2026-12-27T19:55:21.517Z",
 		"title": "Sopor",
 		"ask": "What does Sopor want you to do?",

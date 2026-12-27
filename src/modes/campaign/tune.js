@@ -282,6 +282,8 @@ export default {
 	snapperTeeth: { levels: [4], daze: 2.6, far: 3.4, time: 0.75, underfoot: 0.85, reach: 2.2 },
 	catchAngle: (11 * Math.PI) / 180, // aim at the centre, or just graze the edge up close
 	throwSpeed: 26,
+	throwCore: 0.055, // metres of solid radius at a near edge
+	throwReach: 0.1, // seconds after release before the whole ball catches an edge
 	throwGravity: 5,
 	// Shared lathe sections [radius, height] for drawing and orb contact.
 	profiles: {

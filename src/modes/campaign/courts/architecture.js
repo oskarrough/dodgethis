@@ -15,7 +15,7 @@ export function clayWorld() {
 	let scenery = false
 	function solid(x, z, width, depth, bottom, height) {
 		if (scenery) return
-		const box = { x, z, halfX: width / 2, halfZ: depth / 2, bottom, height }
+		const box = { x, z, halfX: width / 2, halfZ: depth / 2, bottom, height, masonry: true }
 		if (height === 0) base.push(box)
 		else stonework.push(box)
 	}

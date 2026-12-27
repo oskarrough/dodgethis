@@ -892,6 +892,9 @@ export function createLevelView(
 	root.add(traveller.root)
 	const rollAxis = new THREE.Vector3(0, 0, 1)
 	const viewForward = new THREE.Vector3()
+	const fromGlove = new THREE.Vector3()
+	const tail = new THREE.Vector3()
+	const rise = (age) => 1 - THREE.MathUtils.smoothstep(age, 0, T.throwReach)
 
 	function drawShards(shardBursts) {
 		terraShards.count = 0
@@ -1319,7 +1322,7 @@ export function createLevelView(
 				vy,
 				vz,
 				bounced,
-				,
+				gravity,
 				releasedAt = -Infinity,
 				wakeFrom = releasedAt,
 			] = entry
@@ -1340,6 +1343,12 @@ export function createLevelView(
 					: 0
 			b.mesh.scale.set(1 + 0.2 * squash, 1 - 0.3 * squash, 1 + 0.2 * squash)
 			b.mesh.position.set(x, y - T.ballRadius * 0.3 * squash, z)
+			// Let the drawing leave the glove while the physical ball follows the sight.
+			const rising = mine && cameraState.lockedPov && !bounced && gravity === T.throwGravity
+			if (rising) {
+				fromGlove.set(-0.07, -0.25, 0).applyQuaternion(facing)
+				b.mesh.position.addScaledVector(fromGlove, rise(slice.t - releasedAt))
+			}
 			if (teeth) tumble(b.mesh, id, { vx, vy, vz }, slice.t, T.ballRadius)
 			crumble(id, b, slice, vy, bounced)
 			const away = b.mesh.position.distanceTo(viewEye) * FAR
@@ -1357,14 +1366,9 @@ export function createLevelView(
 				const age = Number.isFinite(wakeFrom) ? Math.max(0, slice.t - wakeFrom) : Infinity
 				const back = Math.min(2.4 / speed, 0.12, age)
 				b.trail.material = trailMaterials[mine]
-				link(
-					b.trail,
-					{ x: x - vx * back, z: z - vz * back },
-					{ x, z },
-					y - vy * back,
-					T.ballRadius * 0.225,
-					y,
-				)
+				tail.set(x - vx * back, y - vy * back, z - vz * back)
+				if (rising) tail.addScaledVector(fromGlove, rise(slice.t - releasedAt - back))
+				link(b.trail, tail, b.mesh.position, tail.y, T.ballRadius * 0.225, b.mesh.position.y)
 			}
 			const floor = (world ?? architecture)?.floor(x, y, z) ?? 0
 			const supported = Number.isFinite(floor) && (!world || floor <= y)
