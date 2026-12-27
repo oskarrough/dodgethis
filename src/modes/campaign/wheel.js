@@ -30,8 +30,10 @@ export function wheelWalls({ height, sill, lintel, windows }) {
 
 export function createWheel(wheel) {
 	const { x, z, r, ring, thick } = wheel
+	let widestGap = 0
 	const posts = wheelWalls(wheel).flatMap(({ from, to, bottom, height }) => {
 		const count = Math.ceil(((to - from) * rad * ring) / spacing)
+		if (count > 0) widestGap = Math.max(widestGap, ((to - from) * rad) / count)
 		return Array.from({ length: count + 1 }, (_, i) => ({
 			bearing: (from + ((to - from) * i) / count) * rad,
 			solid: { x: 0, z: 0, r: thick / 2, bottom, height, turns: true },
@@ -72,6 +74,14 @@ export function createWheel(wheel) {
 	set(0)
 	return {
 		solids: posts.map((post) => post.solid),
+		// Seen head-on, the widest gap leaves these two posts on either side of an
+		// arrival. Between their inner and outer edges no turn of the wheel will help.
+		arrivalBand(radius) {
+			if (!widestGap) return null
+			const centre = ring * Math.cos(widestGap / 2)
+			const reach = Math.sqrt((radius + thick / 2) ** 2 - (ring * Math.sin(widestGap / 2)) ** 2)
+			return { x, z, inner: centre - reach, outer: centre + reach }
+		},
 		set,
 		ahead,
 		// Balls in the air keep their own line. One that has come to rest rides along.

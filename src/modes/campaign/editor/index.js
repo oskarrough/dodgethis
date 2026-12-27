@@ -4,7 +4,13 @@ import { keyCapHtml } from '../../../core/keycap.js'
 import { pieceNames, placePieces } from '../courts/pieces.js'
 import { hasCourtyard, wallFinish } from '../courts/courtyard.js'
 import { createHerons, rift } from '../creatures/heron.js'
-import { findArrival, fitsArchitecture, footprint as presetRadius, walkers } from '../sim.js'
+import {
+	encounterSolids,
+	findArrival,
+	fitsArchitecture,
+	footprint as presetRadius,
+	walkers,
+} from '../sim.js'
 import { plateHalf, triggers } from '../devices.js'
 import T from '../tune.js'
 import levels from '../levels.json'
@@ -1439,8 +1445,16 @@ export function openEditor({
 	function zoneError(next) {
 		if (castError(next)) return castError(next)
 		if (!next.zones?.length) return ''
-		const { architecture, obstacles, onFloor } = worldFor(next)
-		const ground = { architecture, obstacles: [...obstacles, ...next.boxes], bounds, onFloor }
+		const { architecture, obstacles: stonework, onFloor } = worldFor(next)
+		const { obstacles, devices, wheel } = encounterSolids(next, stonework)
+		// An arrival can wait for a door to sink or for the wheel to turn.
+		devices.openWiredDoors()
+		const ground = { architecture, obstacles, bounds, onFloor }
+		if (next.wheel?.rate) {
+			const rim = new Set(wheel.solids)
+			ground.turningWheel = wheel
+			ground.obstacles = obstacles.filter((o) => !rim.has(o))
+		}
 		const cast = {
 			player: next.spawn,
 			jars: next.jars,

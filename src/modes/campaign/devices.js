@@ -164,6 +164,13 @@ export function createDevices(list = []) {
 				place(door)
 			})
 		},
+		openWiredDoors() {
+			for (const door of doors) {
+				if (!inputs.some((t) => t.to.includes(door.id))) continue
+				door.lift = 1
+				place(door)
+			}
+		},
 		state,
 		// The view also needs to know when each bell was struck, by this sim's clock.
 		frame: () => ({

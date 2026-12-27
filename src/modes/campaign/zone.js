@@ -1,6 +1,6 @@
 // A zone offers room for a whole creature. Try the usual seeded spiral first;
 // the editor and stationary practice targets prefer the centre.
-export function zoneSpot(zone, r, angle, walls, { architecture, bounds, onFloor }) {
+export function zoneSpot(zone, r, angle, walls, { architecture, bounds, onFloor, turningWheel }) {
 	const reach = zone.r - r
 	if (reach < 0) return null
 	const y = zone.y ?? 0
@@ -8,7 +8,12 @@ export function zoneSpot(zone, r, angle, walls, { architecture, bounds, onFloor 
 		Math.abs(o.x - zone.x) <= zone.r + (o.r ?? o.halfX) &&
 		Math.abs(o.z - zone.z) <= zone.r + (o.r ?? o.halfZ)
 	const blockers = walls.filter(nearby)
+	const band = turningWheel?.arrivalBand(r)
 	function fits(x, z) {
+		if (band) {
+			const d = Math.hypot(x - band.x, z - band.z)
+			if (d >= band.inner && d <= band.outer) return false
+		}
 		for (const o of blockers) {
 			const dx = Math.max(0, Math.abs(x - o.x) - (o.halfX ?? 0))
 			const dz = Math.max(0, Math.abs(z - o.z) - (o.halfZ ?? 0))
@@ -34,6 +39,11 @@ export function zoneSpot(zone, r, angle, walls, { architecture, bounds, onFloor 
 		zs = new Set([zone.z])
 	const circles = [{ x: zone.x, z: zone.z, r: reach }]
 	// The movement sweep counts contact as a hit. Stand just clear of a wall.
+	if (band) {
+		const { x, z, inner, outer } = band
+		if (inner > 1e-7) circles.push({ x, z, r: inner - 1e-7 })
+		circles.push({ x, z, r: outer + 1e-7 })
+	}
 	const gap = r + 1e-7
 	function edges(o, margin) {
 		for (const sign of [-1, 1]) {

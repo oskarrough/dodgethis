@@ -146,7 +146,7 @@ export function findArrival(zone, world, cast, angle) {
 	const top = y + (walker?.height ?? clearance(spec))
 	const walls = architecture
 		? obstacles.filter((o) => o.height > y + 1e-5 && o.bottom < top - 1e-5)
-		: [...obstacles]
+		: obstacles.filter((o) => (o.height ?? Infinity) > 0)
 	// Reserve the player's landing even at the crest of a jump over a small jar.
 	const py = player.y ?? 0
 	const ground = architecture?.floor(player.x, py + 1e-5, player.z) ?? 0
@@ -235,6 +235,15 @@ const GLANCE = {
 }
 const WHEEL_CALL = { lift: 4.2, time: 0.9, lasts: 3 }
 
+export function encounterSolids(encounter, stonework) {
+	const devices = createDevices(encounter.devices)
+	// Every retry begins at the last instant of the greeting, even mid-travel.
+	if (encounter.openingDevices) devices.restore(encounter.openingDevices)
+	const wheel = encounter.wheel ? createWheel(encounter.wheel) : null
+	const obstacles = [...stonework, ...encounter.boxes, ...devices.solids, ...(wheel?.solids ?? [])]
+	return { devices, wheel, obstacles }
+}
+
 export function createSimulation(
 	encounter,
 	stonework,
@@ -243,20 +252,14 @@ export function createSimulation(
 	{ previewWaves = false } = {},
 ) {
 	const { sweepObstacles } = navigation
-	const devices = createDevices(encounter.devices)
-	// Every retry begins at the last instant of the greeting, even mid-travel.
-	if (encounter.openingDevices) devices.restore(encounter.openingDevices)
-	const wheel = encounter.wheel ? createWheel(encounter.wheel) : null
-	const obstacles = [...stonework, ...encounter.boxes, ...devices.solids, ...(wheel?.solids ?? [])]
+	const { devices, wheel, obstacles } = encounterSolids(encounter, stonework)
 	const architecture = encounter.walk ? encounter : null
 	const frozen = architecture?.frozenCount ?? 0
 	const stoneGrid =
 		frozen && stonework.length >= frozen && stonework[0] === architecture.stonework[0]
 			? architecture.nearStatic
 			: null
-	const dynamicObstacles = stoneGrid
-		? [...stonework.slice(frozen), ...encounter.boxes, ...devices.solids, ...(wheel?.solids ?? [])]
-		: null
+	const dynamicObstacles = stoneGrid ? obstacles.slice(frozen) : null
 	const stoneScratch = []
 	// The archipelago includes even the zero-height slabs in its stonework. Below
 	// them a throw can still meet another deck, and the walk handles the fall.
