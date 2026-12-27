@@ -1,12 +1,28 @@
 import * as THREE from 'three'
-import { makeStyleMaterial } from '../stylepass.js'
+import { makeStyleMaterial, styleId } from '../stylepass.js'
+
+// Lay the hide out flat across the palm so the seam follows the cut edge,
+// not the triangles of the pad. Each stitch bites a little way into the welt.
+const saddleStitch = {
+	glsl: /* glsl */ `
+float printId(vec2 p) {
+	float a = atan(p.y, p.x);
+	float r = length(p) + .014*sin(5.*a) + .008*sin(11.*a);
+	float loop = 18.*a/6.283185 + .07*sin(7.*a);
+	float thread = abs(fract(loop + (r-.7)*1.6) - .5);
+	if (fwidth(r) < .055 && thread < .3 && abs(r-.71) < .046-.08*thread)
+		return ${styleId('driftwood')}.0;
+	if (r > .8) return ${styleId('sand')}.0;
+	return uStyleId;
+}`,
+}
 
 // The traveller wears the same glove in both cameras. The rig reflects this
 // drawing for the left hand; the fingers read the same eleven pose channels.
 export function createGlove(own, patch) {
 	const palm = new THREE.Group()
 	const leather = own(makeStyleMaterial('cream'))
-	const lining = patch ?? own(makeStyleMaterial('yours'))
+	const lining = patch ?? own(makeStyleMaterial('yours', { print: saddleStitch }))
 	function part(parent, geometry, material, x = 0, y = 0, z = 0) {
 		const mesh = new THREE.Mesh(own(geometry), material)
 		mesh.position.set(x, y, z)
@@ -25,7 +41,10 @@ export function createGlove(own, patch) {
 		-0.003,
 		0.083,
 	)
-	part(palm, oval(0.084, 0.023, 0.075), lining, 0, 0.021, -0.003)
+	const pad = oval(1, 1, 1)
+	const { position, uv } = pad.attributes
+	for (let i = 0; i < uv.count; i++) uv.setXY(i, position.getX(i), position.getZ(i))
+	part(palm, pad.scale(0.084, 0.023, 0.075), lining, 0, 0.021, -0.003)
 	// Taper only at the seam where the padded fingertip rounds off.
 	const widths = [1.27, 1.21, 1.16, 1.1, 1.05, 0.99]
 	const ring = Array.from(

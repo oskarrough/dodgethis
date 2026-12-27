@@ -31,11 +31,32 @@ function redye(uniforms, name) {
 export const wear = (name) => redye(worn, name)
 export const dress = (material, name) => redye(material.uniforms, name)
 
+// The two back panels meet at the point. Pull the last stitches tight
+// across the seam, and turn the lower edge back on itself.
+const hood = {
+	glsl: /* glsl */ `
+float printId(vec2 uv) {
+	float h = uv.y;
+	float seam = uv.x;
+	float bite = fract(h*11. + seam*8. + .05*sin(h*36.));
+	if (fwidth(h) < .036 && abs(seam) < .012 && abs(bite-.5) < .11 && h > .09 && h < .82)
+		return ${styleId('yours')}.0;
+	if (h < .026 || abs(seam) < .004 && h < .86) return ${styleId('ink')}.0;
+	if (h < .082 || seam > .004 && seam < .014 && h < .86) return ${styleId('leaf')}.0;
+	return uStyleId;
+}`,
+}
+
 const glsl = /* glsl */ `
 uniform float uWeave, uBelly;
 uniform vec4 uRoles;
 uniform vec4 uCut; // figures around the cloth, figures along it, half-width of the belly, twist
 float printId(vec2 uv) {
+	// The turned hem has a dark underside and a narrow line of binding.
+	if (uCut.z > 0. && uv.y < .13) {
+		if (uv.y < .055 || uv.y > .108) return uRoles.w;
+		return uRoles.x;
+	}
 	// Zero runs down the middle of the back, a half down the middle of the front.
 	float front = abs(uv.x - 0.5);
 	if (front < uCut.z) {
@@ -113,6 +134,7 @@ function boots(own) {
 
 export function createOutfit(own) {
 	return {
+		hood: own(makeStyleMaterial('leafDeep', { print: hood })),
 		tunic: own(cloth({ across: 5, along: 2.2, belly: 0.13 })),
 		sleeve: own(cloth({ across: 3, along: 2 })),
 		hem: 0.1,

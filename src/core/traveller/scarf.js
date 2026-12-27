@@ -51,7 +51,20 @@ export function dye(light, ribbon, banded = false) {
 				float saddle = abs(fract(cloth.y * 7.) - .5) + abs(cloth.x - .5) * .34;
 				float soft = fwidth(saddle);
 				color = mix(color, ink, 1. - smoothstep(.27, .27 + soft, saddle));
-				color = mix(color, d < -.26 ? cream * .72 : cream, 1. - smoothstep(.19, .19 + soft, saddle));`
+				color = mix(color, d < -.26 ? cream * .72 : cream, 1. - smoothstep(.19, .19 + soft, saddle));
+				#ifdef SCARF_TAIL
+				// Sun catches the raised selvedge. The weft wears pale there first.
+				float rim = min(cloth.x, 1.-cloth.x);
+				float pick = cloth.y*157. + .4*rim;
+				float weave = 1.-smoothstep(.2,.52,fwidth(pick));
+				float nap = weave*sin(pick*6.283);
+				float lip = 1.-smoothstep(.075,.12,rim + .012*nap);
+				color = mix(color, shade, .52*lip);
+				color = mix(color, cream, lip*(.14+.06*nap) + .013*nap);
+				// A pressed fold runs out from the knot through the diamonds.
+				float fold = cloth.x-.49+.045*sin(cloth.y*18.);
+				color *= .84 + .16*smoothstep(-.01,.04,fold) + .12*abs(fold);
+				#endif`
 						: ''
 				}
 				float edge = ${ribbon ? 'min(min(cloth.x, 1.-cloth.x), (1.-cloth.y)*12.)' : 'abs(face.z)'};
@@ -140,6 +153,7 @@ export function snakeHead(own, wool) {
 export function createScarf(root, coat, own, light, { part = 0, trim = 1, banded = false } = {}) {
 	const wool = own(dye(light, false))
 	const silk = own(dye(light, true, banded))
+	silk.defines.SCARF_TAIL = 1
 	const cloth = (parent, geometry, material) => sew(parent, own(geometry), material)
 	const wrap = cloth(coat, new THREE.TorusGeometry(0.302, 0.077, 7, 18).rotateX(Math.PI / 2), wool)
 	wrap.position.y = 0.205

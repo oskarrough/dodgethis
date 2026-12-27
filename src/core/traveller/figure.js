@@ -28,16 +28,25 @@ function skirt() {
 }
 function hood() {
 	const cone = new THREE.ConeGeometry(0.52, 0.86, 8).toNonIndexed()
-	const points = cone.attributes.position
-	for (let i = 0; i < points.count; i++)
-		if (points.getY(i) > 0) points.setXYZ(i, 0, points.getY(i), -0.3)
+	// Measure each side from the back seam. The two edges meet at the tip.
+	const { position, uv } = cone.attributes
+	for (let i = 0; i < position.count; i += 3) {
+		const side = uv.getX(i) >= 0.5 ? 1 : 0
+		for (let j = i; j < i + 3; j++) {
+			if (position.getY(j) > 0) {
+				position.setXYZ(j, 0, position.getY(j), -0.3)
+				uv.setX(j, 0)
+			} else if (cone.attributes.normal.getY(j) < 0) uv.setXY(j, 0, 0)
+			else uv.setX(j, uv.getX(j) - side)
+		}
+	}
 	cone.computeVertexNormals()
 	return cone.scale(0.86, 0.81, 0.86)
 }
 
 // The traveller stands at the origin facing -Z. Each caller owns the materials
 // and supplies a pose, in the figure's units, rather than a game clock or unit.
-// An `outfit` changes only what she wears: materials for the tunic and sleeves, how
+// An `outfit` changes only what she wears: materials for hood, tunic and sleeves, how
 // far the hem is taken up, how the scarf hangs, and a pair of boots.
 export function createTraveller(own, { size = 1, patch, outfit } = {}) {
 	const root = new THREE.Group()
@@ -67,7 +76,7 @@ export function createTraveller(own, { size = 1, patch, outfit } = {}) {
 	body.scale.y = 1 - hem / 0.645
 	if (!outfit) part(coat, new THREE.CylinderGeometry(0.333, 0.312, 0.057, 10), leather, 0, -0.302)
 	head.position.set(0, 0.24, 0)
-	part(head, hood(), sage, 0, 0.347, 0.017)
+	part(head, hood(), outfit?.hood ?? sage, 0, 0.347, 0.017)
 	// The slit is set into the shade of the hood. Two warm strokes keep her
 	// deadpan at a distance, even when the brim dips to cushion a landing.
 	part(head, oval(0.249, 0.145, 0.104), shadow, 0, 0.119, -0.351)
