@@ -1,31 +1,14 @@
 /* The lobby's hero strip: small painted cards (front/skin.css) stacked down the left edge. */
 .lobby-hero-strip {
-	--tile: clamp(62.4px, min(7.8vw, 12vh), 110.4px);
 	position: fixed;
 	top: 50%;
-	left: max(14px, 1.6vw);
 	z-index: 4;
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	gap: calc(var(--tile) * 0.14);
 	translate: 0 -50%;
 	font: 400 calc(var(--tile) * 0.2) / 1 var(--action-font);
 	color: var(--ui-text);
-}
-/* One key badge for the whole strip, stuck on its top-left corner. */
-.moba-front .lobby-hero-strip-key {
-	font-family: var(--key-font);
-	position: absolute;
-	top: -0.9em;
-	left: -0.6em;
-	z-index: 2;
-	margin: 0;
-	font-size: clamp(12px, 0.9vw, 15px);
-	rotate: -8deg;
-}
-.moba-front .lobby-hero-strip-key:empty {
-	display: none;
 }
 .moba-front .lobby-hero-strip button {
 	--sheet-paper: 10px;
@@ -46,14 +29,10 @@
 	background: transparent;
 	color: var(--ui-text);
 	position: relative;
-	left: var(--seat, 0px);
 	rotate: var(--tilt);
 	transition:
 		transform var(--skin-snap) cubic-bezier(0.3, 1.8, 0.5, 1),
 		translate 0.18s cubic-bezier(0.3, 1.8, 0.5, 1);
-}
-.moba-front .lobby-hero-strip button:nth-of-type(2n) {
-	--tilt: 1.2deg;
 }
 .moba-front .lobby-hero-strip button > .skin-bleed {
 	--o: calc(var(--tile) * 0.22);
@@ -117,13 +96,4 @@
 	--skin-drop: calc(var(--skin-shadow) + var(--skin-lift));
 	translate: calc(var(--tile) * 0.2) 0;
 	z-index: 1;
-}
-/* A new pick lands with a little overshoot. */
-.moba-front .lobby-hero-strip button.pop {
-	animation: lobby-hero-strip-pop 0.22s cubic-bezier(0.3, 1.8, 0.5, 1);
-}
-@keyframes lobby-hero-strip-pop {
-	from {
-		transform: scale(0.8);
-	}
 }

@@ -1,8 +1,5 @@
 /* The world shows through: your team down the left edge, the enemies down the right, the picker
    along the top, one status line. Cards and icons are the hero strip's (lobby-heroes.css). */
-.portal-lobby .front-canvas {
-	pointer-events: auto;
-}
 .moba-front .lobby-hero-strip.portal-team {
 	--tile: clamp(52px, min(7vw, 11.5vh), 96px);
 	left: max(28px, 3.2vw);
