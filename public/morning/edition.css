@@ -160,7 +160,6 @@ article > a:hover,
 .front:hover span {
 	background: var(--ink);
 }
-.guest,
 .earlier {
 	font-style: italic;
 	font-size: 0.92em;
@@ -376,9 +375,6 @@ footer a {
 	nav {
 		font-size: clamp(0.8rem, 3.8vw, 1rem);
 		padding-block: 1em;
-	}
-	.guest {
-		font-size: 0.85em;
 	}
 	.spread,
 	.diptych,
