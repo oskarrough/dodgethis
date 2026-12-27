@@ -25,6 +25,7 @@ import { pufferFigure, pufferShade } from './creatures/puffer-figure.js'
 import { snapperFigure } from './creatures/snapper-figure.js'
 import { snapperPose } from './creatures/snapper.js'
 import { levelEncounter } from './level.js'
+import { guestOptions, worldOptions, worldViews } from './world-views.js'
 import { discoveries, worldJourney, worldMemory } from './progress.js'
 import { lasagnaAsleep } from './creatures/lasagna.js'
 import { scarfSnake } from './creatures/scarf-snake.js'
@@ -415,11 +416,15 @@ function drawWhole(app) {
 export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const params = new URLSearchParams(location.search)
 	const fromStudio = params.get('from') === 'studio'
-	const trial = worldTrials.get(params.get('trial'))
-	const preview =
-		trial ||
-		fromStudio ||
-		['editor', 'start', 'at', 'voyage', 'guest'].some((key) => params.has(key))
+	const trial = worldTrials.get(params.get('deck'))
+	const viewAt = worldViews.get(params.get('at'))
+	if (viewAt) {
+		for (const [key, value] of Object.entries(viewAt))
+			if (key === 'at' || !params.has(key)) params.set(key, value)
+	}
+	// Only a plain walk launched from Home may touch a save, even on Reload or Forward.
+	const guest = fromStudio || params.has('editor') || guestOptions.some((key) => params.has(key))
+	const gameId = guest ? null : history.state?.gameId
 	// ?voyage puts you aboard at Water with the ferry ready to sail home, and ?voyage=2.55 holds the crossing
 	// at that second. &look=0,1.1 is the yaw and pitch you face with.
 	// &friends=5,6,10 are the levels you have won, in order, in any preview, and &inked dips the ball in your hand.
@@ -427,15 +432,16 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// Nothing of it is saved.
 	const aboard = params.has('voyage')
 	const held = Number(params.get('voyage')) || 0
-	const memory = preview
+	const memory = !gameId
 		? null
-		: worldMemory((failure) => {
+		: worldMemory(gameId, (failure) => {
 				showStartNote(
 					failure === 'changed'
 						? 'Another tab changed this game. This walk won’t be saved.'
 						: 'This browser can’t save this walk.',
 				)
 			})
+	const preview = !memory
 	setPlace('world')
 	const found = discoveries()
 	const cleared = memory?.cleared ?? new Set()
@@ -644,7 +650,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	// plan (centred on it, no heights); the world gets them at that deck's height.
 	const editableIslands = archipelago.editable.map((island) => ({
 		...island,
-		slot: island === deck ? `world:trial-${params.get('trial')}` : `world:${island.key}`,
+		slot: island === deck ? `world:trial-${params.get('deck')}` : `world:${island.key}`,
 		deck: {
 			halfX: island.halfX,
 			halfZ: island.halfZ,
@@ -1112,14 +1118,14 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				pitch: Math.atan2(look.y, Math.hypot(look.x, look.z)),
 			}
 		}
-		const url = new URL(location.pathname, location.origin)
-		for (const key of ['mode', 'world', 'trial', 'lens', 'biome', 'sky'])
-			if (params.has(key)) url.searchParams.set(key, params.get(key))
+		const url = new URL('/play', location.origin)
 		url.searchParams.set(
 			'at',
 			[at.x, at.y, at.z, at.yaw, at.pitch].map((n) => Number(n.toFixed(2))).join(','),
 		)
-		return { name: nearestPlace(at), url: url.href.replace(/=(?=&|$)/g, '') }
+		for (const key of [...worldOptions, 'lens', 'biome', 'sky'])
+			if (params.has(key)) url.searchParams.set(key, params.get(key))
+		return { name: nearestPlace(at), url: url.href.replace(/=(?=&|$)/g, '').replaceAll('%2C', ',') }
 	}
 
 	const copyLocation = () => copyText(whereAmI().url)

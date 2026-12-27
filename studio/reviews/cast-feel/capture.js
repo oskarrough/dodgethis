@@ -1,5 +1,5 @@
 // One staged 4v4: a real-input Undine beside seven ordinary bots, at the match camera.
-// bun reviews/cast-feel/capture.js; serialized by the same lock as shot and cast.
+// bun studio/reviews/cast-feel/capture.js; serialized by the same lock as shot and cast.
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import {
@@ -8,7 +8,7 @@ import {
 	devServer,
 	holdCaptureLock,
 	run,
-} from '../../scripts/capture.js'
+} from '../../../scripts/capture.js'
 holdCaptureLock()
 const out = import.meta.dir
 const frames = join(out, 'frames')
@@ -24,7 +24,7 @@ try {
 		`${devServer()}?mode=moba&play&map=overthrow&hero=undine&seed=2&fog=0&light=morning`,
 		{ width: 1280, height: 720 },
 	)
-	evaluate(readFileSync(resolve(out, '../../scripts/cast-page.js'), 'utf8'))
+	evaluate(readFileSync(resolve(out, '../../../scripts/cast-page.js'), 'utf8'))
 	call(`__cast.setup()`)
 	const roster = call(`(() => {
   const s=dt.game.moba.sim, me=s.find(s.training.local);

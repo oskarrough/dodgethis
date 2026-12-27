@@ -1,4 +1,4 @@
-// Campaign and Playground (`?mode=jars`): numbers in metres, seconds of world time and m/s unless noted.
+// Campaign and Playground (`/play`): numbers in metres, seconds of world time and m/s unless noted.
 const tinajaScale = 0.765
 const botijoScale = 0.846
 const gabanScale = 0.704

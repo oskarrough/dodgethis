@@ -1,4 +1,4 @@
-/* Shared look for every HTML artifact: <link rel="stylesheet" href="/reviews/page.css"> + <body class="page">.
+/* Shared look for every HTML artifact: <link rel="stylesheet" href="/studio/reviews/page.css"> + <body class="page">.
    Write plain semantic HTML. Less style, fewer problems: add nothing here unless every page needs it. */
 
 /* Redaction, the game's face. Prose gets cut 20 with its bold and italic; headings get the title cut. */

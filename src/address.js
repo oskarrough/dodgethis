@@ -1,3 +1,5 @@
+import { guestOptions } from './modes/campaign/world-views.js'
+
 // The address bar follows the screen: one present-phase system writes the URL that reopens it.
 // Home is `/`, a lobby `/?mode=moba&map&hero&bots`, a match adds `play`, a room is `/CODE`, dodgeball `?mode=dodgeball`.
 // Opening Other games or leaving either menu pushes an entry. Advancing a level replaces it.
@@ -15,8 +17,16 @@ export function roomCode(pathname) {
 	return match ? match[1].toUpperCase() : null
 }
 
+// The same paths open index.html in Vite, the Worker and the browser.
+export function gameMode(pathname) {
+	if (/^\/play\/?$/.test(pathname)) return 'campaign'
+	if (/^\/studio\/?$/.test(pathname)) return 'studio'
+	if (pathname === '/' || isOtherGames(pathname)) return 'home'
+	return null
+}
+
 // Dev and look switches outlive every screen; match switches only outlive lobby and match.
-const KEEP = ['debug', 'skin', 'fonts']
+const KEEP = ['debug', 'knobs', 'skin', 'fonts']
 const KEEP_IN_MATCH = ['seed', 'edgePan', 'bots-only', 'lobby']
 // A dodgeball debug scenario (dodgeball/scenario.js) reads these on reload.
 const KEEP_IN_DODGEBALL = [
@@ -31,7 +41,7 @@ const KEEP_IN_DODGEBALL = [
 	'infiniteAmmo',
 ]
 
-export function addressFor({ mode, screen, others, setup, room, level, editing }, from) {
+export function addressFor({ mode, screen, others, setup, room, world, level, editing }, from) {
 	const url = new URL('/', from)
 	const keep = (keys) => {
 		for (const key of keys)
@@ -39,22 +49,21 @@ export function addressFor({ mode, screen, others, setup, room, level, editing }
 	}
 	if (room) url.pathname = `/${room}`
 	else if (mode === 'home' && others) url.pathname = OTHER_GAMES
-	else if (mode === 'campaign' || mode === 'studio') {
-		url.searchParams.set('mode', 'jars')
-		if (mode === 'studio') keep(['studio', 'action', 't', 'view'])
+	else if (mode === 'studio') {
+		url.pathname = '/studio'
+		keep(['unit', 'action', 't', 'view'])
+	} else if (mode === 'campaign') {
+		url.pathname = '/play'
+		if (world) keep(guestOptions)
 		else {
-			if (level === undefined) keep(['level', 'tower'])
-			else if (level) url.searchParams.set('level', String(level))
-			else if (!from.searchParams.has('world')) keep(['trial'])
-			if (editing) url.searchParams.set('editor', '')
-			// Playtesting and returning with E still belong to Studio.
-			if (editing || from.searchParams.get('from') === 'studio') keep(['from'])
-			keep(['lens', 'biome', 'sky', 'range', 'world'])
-			if (from.searchParams.has('world')) {
-				keep(['start', 'at', 'guest'])
-				if (['4', '6'].includes(from.searchParams.get('trial'))) keep(['trial'])
-			}
+			if (level) url.searchParams.set('level', String(level))
+			else if (level === 0 && !from.searchParams.has('trial'))
+				url.searchParams.set('playground', '')
+			keep(['trial', 'range', 'pause'])
 		}
+		if (editing) url.searchParams.set('editor', '')
+		if (from.searchParams.get('from') === 'studio') keep(['from'])
+		keep(['lens', 'biome', 'sky'])
 	} else if (mode === 'dodgeball') {
 		url.searchParams.set('mode', 'dodgeball')
 		keep(KEEP_IN_DODGEBALL)
@@ -69,7 +78,10 @@ export function addressFor({ mode, screen, others, setup, room, level, editing }
 	}
 	keep(KEEP)
 	// Flags read bare: `?debug`, not `?debug=`.
-	return url.href.replace(/=(?=&|$)/g, '') + (mode === 'home' && !room ? from.hash : '')
+	return (
+		url.href.replace(/=(?=&|$)/g, '').replaceAll('%2C', ',') +
+		(mode === 'home' && !room ? from.hash : '')
+	)
 }
 
 export function followScreen(app, route) {
@@ -104,7 +116,8 @@ export function followScreen(app, route) {
 		// Waking an island changes the encounter, not the address of the walk.
 		// The temporary World editor must not reopen on a normal reload.
 		const editing = game.jars?.editing && !game.jars.debugWalk
-		const level = game.jars?.world ? 0 : game.jars?.level
+		const world = game.jars?.world
+		const level = world ? undefined : game.jars?.level
 		const setup = game.moba?.setup ?? game.portalParty?.setup
 		if (
 			mode === seenMode &&
@@ -120,7 +133,7 @@ export function followScreen(app, route) {
 		)
 			return
 		const from = new URL(location.href)
-		const href = addressFor({ mode, screen, others, setup, room, level, editing }, from)
+		const href = addressFor({ mode, screen, others, setup, room, world, level, editing }, from)
 		if (href !== location.href) {
 			const { fromSplash, fromHome } = history.state ?? {}
 			const wasMenu = seenMode === 'home'

@@ -1,17 +1,19 @@
+import { gameMode, roomCode } from '../src/address.js'
+
 export default {
 	async fetch(request, env) {
 		const url = new URL(request.url)
 		if (url.pathname === '/api/lobbies') {
 			return env.LOBBIES.get(env.LOBBIES.idFromName('public')).fetch(request)
 		}
-		if (/^\/other-games\/?$/.test(url.pathname)) {
+		if (gameMode(url.pathname)) {
 			url.pathname = '/'
 			return env.ASSETS.fetch(new Request(url, request))
 		}
 		// A room link (/ABCDE) is the game page; the page reads the code from its path.
-		const room = /^\/([A-HJ-NP-Z2-9]{5})\/?$/i.exec(url.pathname)
+		const room = roomCode(url.pathname)
 		if (room)
-			return roomPage(await env.ASSETS.fetch(new Request(new URL('/', url), request)), url, room[1])
+			return roomPage(await env.ASSETS.fetch(new Request(new URL('/', url), request)), url, room)
 		return env.ASSETS.fetch(request)
 	},
 }

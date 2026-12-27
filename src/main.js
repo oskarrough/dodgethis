@@ -1,4 +1,4 @@
-import { followScreen, isOtherGames, roomCode } from './address.js'
+import { followScreen, gameMode, isOtherGames, roomCode } from './address.js'
 import { createBrowserApp, reportBootError } from './core/browser.js'
 import { bootFinished } from './core/play-metrics.js'
 import { initTelemetry } from './core/telemetry.js'
@@ -103,7 +103,7 @@ try {
 		disposeHomeStub = null
 		let home
 		app.use((scope) => {
-			home = homeMenu(scope, mapHandle, openDestination, openMode)
+			home = homeMenu(scope, mapHandle, openWorld, openMode)
 		})
 		if (wasStub && handoff) app.modes.start('home', handoff)
 		return home
@@ -181,20 +181,16 @@ try {
 		{ signal: app.signal },
 	)
 
-	// Shared links predate the split between Studio and the first-person campaign.
-	function destination(url) {
-		return url.searchParams.has('studio') ? 'studio' : 'campaign'
-	}
-	async function openDestination(url, menuSignal, beforeStart) {
+	async function openWorld(menuSignal, beforeStart) {
 		const token = ++navToken
-		const mode = destination(url)
-		await ensureMode(mode)
-		const current = () => token === navToken && !menuSignal?.aborted && app.modes.active !== mode
-		if (beforeStart && !(await beforeStart(current))) return
-		if (!current()) return
-		// Each screen reads its options from the link at startup.
-		if (menuSignal) history.pushState({ fromSplash: true }, '', url)
-		app.modes.start(mode)
+		await ensureCampaign()
+		const current = () => token === navToken && !menuSignal.aborted
+		const gameId = await beforeStart?.(current)
+		if ((beforeStart && !gameId) || !current()) return
+		// Reload and Forward know which save Home chose. A shared URL never does.
+		const url = '/play' + location.search
+		history.pushState({ fromSplash: true, gameId }, '', url)
+		app.modes.start('campaign')
 	}
 
 	async function openMode(mode, { options = {}, beforeStart } = {}, menuSignal) {
@@ -211,6 +207,14 @@ try {
 		const query = url.searchParams
 		// Joining a room or loading a replay only happens at boot.
 		if (!booting && (roomCode(url.pathname) || query.has('replay'))) return location.reload()
+		const mode = gameMode(url.pathname)
+		if (mode === 'campaign' || mode === 'studio') {
+			if (booting) ensureHomeStub()
+			await ensureMode(mode)
+			if (token !== navToken || app.modes.active === mode) return
+			app.modes.start(mode)
+			return
+		}
 		if (query.get('mode') === 'moba' && query.has('replay')) {
 			if (booting) ensureHomeStub()
 			const [, { mobaReplay, loadReplay }] = await Promise.all([
@@ -221,15 +225,6 @@ try {
 			if (token !== navToken) return
 			app.use(mobaReplay)
 			app.modes.start('moba-replay', { options: { replay } })
-			return
-		}
-		const oldTower = url.pathname === '/' && !query.has('mode') && query.get('level') === '12'
-		if (query.get('mode') === 'jars' || oldTower) {
-			if (booting) ensureHomeStub()
-			const mode = destination(url)
-			await ensureMode(mode)
-			if (token !== navToken || app.modes.active === mode) return
-			app.modes.start(mode)
 			return
 		}
 		const room = booting && roomCode(url.pathname)

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { gameMode, roomCode } from './src/address.js'
 import wasm from 'vite-plugin-wasm'
 import { execFile, execFileSync } from 'node:child_process'
 import {
@@ -32,24 +33,29 @@ import { syncCandidates } from './scripts/sound-candidates.js'
 // The payoff stands: the ~1.5 MB wasm is emitted as its own cacheable, streamable
 // asset instead of base64-inlined into the JS — the initial JS bundle drops from
 // ~906 kB gzip (the -compat build) to ~180 kB gzip.
-// Review and Studio pages (/reviews/…, /studio/…) are folders with an index.html; without the
-// trailing slash Vite's SPA fallback serves the game instead.
-const folderSlash = {
-	name: 'folder-slash',
-	configureServer(server) {
-		server.middlewares.use((req, res, next) => {
-			const path = req.url.split('?')[0]
-			if (
-				path !== '/' &&
-				!path.endsWith('/') &&
-				existsSync(join(server.config.root, path, 'index.html'))
-			) {
-				res.writeHead(301, { Location: path + '/' + req.url.slice(path.length) })
-				return res.end()
-			}
-			next()
-		})
-	},
+// Match the Worker's game paths without turning missing pages into Home.
+function servePages(server) {
+	server.middlewares.use((req, res, next) => {
+		const path = req.url.split('?')[0]
+		const query = req.url.slice(path.length)
+		if (path === '/drune') return next() // drune.html takes precedence over a five-letter room.
+		if (gameMode(path) || roomCode(path)) req.url = '/index.html' + query
+		else if (path === '/newspaper') req.url = '/newspaper.html' + query
+		else if (
+			path.startsWith('/studio/') &&
+			!path.endsWith('/') &&
+			existsSync(join(server.config.root, path, 'index.html'))
+		) {
+			res.writeHead(301, { Location: path + '/' + query })
+			return res.end()
+		}
+		next()
+	})
+}
+const pagesRouter = {
+	name: 'pages-router',
+	configureServer: servePages,
+	configurePreviewServer: servePages,
 }
 
 // The sound board's Keep button (studio/sound/): a picked file lands in public/sfx/kept/ as Ogg and its swap
@@ -344,7 +350,7 @@ const soundCandidates = {
 }
 
 // Sibling files Vite leaves behind (items.json, <a href> images, classic viewer.js)
-// and /reviews/page.css so that path still works next to the hashed stylesheet.
+// and /studio/reviews/page.css so that path still works next to the hashed stylesheet.
 // Cloudflare refuses a deploy holding any asset over 25 MiB, so a larger clip is left
 // out of the build (and named here) instead of failing it; shrink it to have it live.
 const MAX_ASSET = 24 * 1024 * 1024
@@ -352,22 +358,21 @@ const pages = {
 	name: 'pages',
 	apply: 'build',
 	closeBundle() {
-		for (const folder of ['reviews', 'studio'])
-			cpSync(folder, join('dist', folder), {
-				recursive: true,
-				filter: (src) => {
-					const stat = statSync(src)
-					if (stat.isDirectory()) return true
-					if (src.endsWith('.html')) return false
-					if (stat.size > MAX_ASSET) {
-						console.warn(
-							`pages: skipped ${src}, ${(stat.size / 1048576).toFixed(1)} MiB is over the 24 MiB deploy limit`,
-						)
-						return false
-					}
-					return true
-				},
-			})
+		cpSync('studio', 'dist/studio', {
+			recursive: true,
+			filter: (src) => {
+				const stat = statSync(src)
+				if (stat.isDirectory()) return true
+				if (src.endsWith('.html')) return false
+				if (stat.size > MAX_ASSET) {
+					console.warn(
+						`pages: skipped ${src}, ${(stat.size / 1048576).toFixed(1)} MiB is over the 24 MiB deploy limit`,
+					)
+					return false
+				}
+				return true
+			},
+		})
 	},
 }
 
@@ -445,7 +450,8 @@ const privateMaps = {
 }
 
 export default defineConfig({
-	plugins: [idleQuit, wasm(), folderSlash, soundKeep, soundCandidates, pages, drune, privateMaps],
+	appType: 'mpa',
+	plugins: [idleQuit, wasm(), pagesRouter, soundKeep, soundCandidates, pages, drune, privateMaps],
 	// The build's id, its time: online rooms only seat guests from the same build (online/net.js `BUILD`).
 	define: {
 		__BUILD__: String(Date.now()),
@@ -470,14 +476,12 @@ export default defineConfig({
 		sourcemap: upload ? 'hidden' : false,
 		rollupOptions: {
 			treeshake: false,
-			// Every reviews/**/*.html and studio/**/*.html, so a new page ships without editing this list.
+			// All Studio pages, including Reviews.
 			input: [
 				'index.html',
-				...['reviews', 'studio'].flatMap((folder) =>
-					readdirSync(folder, { recursive: true })
-						.filter((name) => String(name).endsWith('.html'))
-						.map((name) => join(folder, name)),
-				),
+				...readdirSync('studio', { recursive: true })
+					.filter((name) => String(name).endsWith('.html'))
+					.map((name) => join('studio', name)),
 			],
 		},
 	},

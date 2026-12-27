@@ -61,6 +61,9 @@ export function savedGames() {
 		try {
 			// Even replacing an untouched game with another untouched game is a change.
 			const revision = crypto.getRandomValues(new Uint32Array(4)).join('-')
+			// The first revision names the game for life, including a save made before IDs.
+			// A second Sun has its own identity even if its turn and progress match.
+			if (!game.deleted) game.gameId ??= revision
 			const value = JSON.stringify({ ...game, revision })
 			if (changed(index)) return 'changed'
 			localStorage.setItem(keys[index], value)
@@ -95,8 +98,8 @@ export function savedGames() {
 				return 'blocked'
 			}
 		},
-		remember(changes) {
-			return write(current, { turn: 0, ...games[current], ...changes })
+		remember(changes, index = current) {
+			return write(index, { turn: 0, ...games[index], ...changes })
 		},
 	}
 }

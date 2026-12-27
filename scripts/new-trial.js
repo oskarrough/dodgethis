@@ -1,4 +1,4 @@
-// bun run new:trial <name> — a new ?mode=jars&trial=<name> level that loads and can be won.
+// bun run new:trial <name> — a new /play?trial=<name> level that loads and can be won.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -47,10 +47,10 @@ writeFileSync(
 
 writeFileSync(
 	featureMap,
-	`${readFileSync(featureMap, 'utf8').trimEnd()}\n- ${title} trial, \`?mode=jars&trial=${name}\`. \`src/modes/campaign/playground-${name}.json\`\n`,
+	`${readFileSync(featureMap, 'utf8').trimEnd()}\n- ${title} trial, \`/play?trial=${name}\`. \`src/modes/campaign/playground-${name}.json\`\n`,
 )
 
 console.log(`Wrote ${file}
 Registered it and added a feature-map line.
-  bun run play "?mode=jars&trial=${name}"
+  bun run play "/play?trial=${name}"
 How to shape it: docs/verify.md, "A new level".`)

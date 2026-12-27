@@ -2,21 +2,20 @@
 // folded into one tile naming the current section (and a paper menu of all six) where they don't.
 // Plain module with no imports, so the static tool pages load it as-is and the game bundles it.
 // Units and the Studio-opened editor mount it `fixed` between the back tile and the corner tiles;
-// the tool and review pages get it from /reviews/viewer.js beside their back tile.
+// the tool and review pages get it from /studio/reviews/viewer.js beside their back tile.
 
 export const SECTIONS = [
-	['units', 'Units', '/?mode=jars&studio'],
+	['units', 'Units', '/studio'],
 	['levels', 'Levels', '/studio/levels/'],
 	['sound', 'Sound', '/studio/sound/'],
 	['type', 'Type', '/studio/type/'],
 	['interface', 'Interface', '/studio/interface/'],
-	['reviews', 'Reviews', '/reviews/'],
+	['reviews', 'Reviews', '/studio/reviews/'],
 ]
 
 // Which section an address belongs to, for pages that don't say.
 export function sectionOf(loc = location) {
 	const path = loc.pathname
-	if (path.startsWith('/reviews')) return 'reviews'
 	const tool = path.match(/^\/studio\/(\w+)/)?.[1]
 	if (tool) return tool
 	const params = new URLSearchParams(loc.search)

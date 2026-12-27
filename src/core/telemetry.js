@@ -224,9 +224,7 @@ export function initTelemetry() {
 function atWork() {
 	if (location.pathname.startsWith('/studio')) return true
 	const query = new URLSearchParams(location.search)
-	return ['studio', 'editor', 'from', 'trial', 'start', 'at', 'voyage', 'guest'].some((key) =>
-		query.has(key),
-	)
+	return ['editor', 'from', 'trial', 'deck', 'start', 'at', 'voyage'].some((key) => query.has(key))
 }
 const openedAtWork = telemetryOn && atWork()
 const quiet = () => !agent && (openedAtWork || atWork())

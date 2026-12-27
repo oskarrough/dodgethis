@@ -82,7 +82,7 @@ async function transitionMenu(others, signal, switchPage) {
 export function homeMenu(
 	app,
 	map,
-	openDestination,
+	openWorld,
 	openMode = (mode, args) => app.modes.start(mode, args),
 ) {
 	let activeBackdrop = null
@@ -462,18 +462,14 @@ export function homeMenu(
 				const beforeStart = data.save && games.pick(data)
 				if (data.save && !beforeStart) return
 				const { mode, map: mapId } = data
-				const destination = beforeStart ? 'world' : data.destination
-				count('home.pick', { mode: destination?.split('&')[0] ?? mode })
+				const world = beforeStart || data.destination === 'world'
+				count('home.pick', { mode: world ? 'world' : mode })
 				leaving = true
 				el.ariaBusy = 'true'
 				try {
-					if (destination !== undefined) {
-						const url = new URL(location.href)
-						url.searchParams.set('mode', 'jars')
-						for (const [key, value] of new URLSearchParams(destination))
-							url.searchParams.set(key, value)
+					if (world) {
 						playUse(app.audio, 'splash.enter')
-						await openDestination(url, run.signal, beforeStart)
+						await openWorld(run.signal, beforeStart)
 					} else if (mode === 'moba') {
 						backdrop ??= catalog.createBackdrop()
 						activeBackdrop = backdrop

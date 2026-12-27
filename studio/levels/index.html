@@ -15,18 +15,14 @@
 			<h1>Levels</h1>
 			<nav class="level-list" aria-label="Campaign"></nav>
 			<nav class="playground" aria-label="Playground">
-				<a class="room" href="/?mode=jars&amp;from=studio">Playground</a>
-				<a class="room" href="/?mode=jars&amp;editor&amp;from=studio">Edit</a>
-				<a class="room" href="/?mode=jars&amp;world&amp;trial=4&amp;from=studio">Trial 4</a>
+				<a class="room" href="/play?playground&amp;from=studio">Playground</a>
+				<a class="room" href="/play?playground&amp;editor&amp;from=studio">Edit</a>
+				<a class="room" href="/play?deck=4&amp;from=studio">Trial 4</a>
 			</nav>
 			<nav class="playground" aria-label="World">
-				<a class="room" href="/?mode=jars&amp;world&amp;from=studio">World</a>
-				<a class="room" href="/?mode=jars&amp;world&amp;editor&amp;from=studio"
-					>Edit the start island</a
-				>
-				<form action="/" method="get">
-					<input type="hidden" name="mode" value="jars" />
-					<input type="hidden" name="world" value="" />
+				<a class="room" href="/play?from=studio">World</a>
+				<a class="room" href="/play?editor&amp;from=studio">Edit the start island</a>
+				<form action="/play" method="get">
 					<input type="hidden" name="from" value="studio" />
 					<label
 						>Stand at start
@@ -36,6 +32,6 @@
 				</form>
 			</nav>
 		</main>
-		<script src="/reviews/viewer.js"></script>
+		<script src="/studio/reviews/viewer.js"></script>
 	</body>
 </html>

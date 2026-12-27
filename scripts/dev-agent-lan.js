@@ -34,17 +34,13 @@ export async function lanBase(root) {
 	}
 }
 
-// Vite answers a missing path with the game's index.html and a 200, so a miss is a non-200,
-// a copy of the front page, or HTML where a picture or clip was expected.
-async function check(url, fallback) {
+async function check(url) {
 	let reason
 	try {
 		const res = await fetch(url, { signal: AbortSignal.timeout(8000) })
 		const type = res.headers.get('content-type') ?? ''
 		const text = /html/.test(type) ? await res.text() : ''
 		if (!res.ok) reason = String(res.status)
-		else if (fallback && text === fallback)
-			reason = 'missing (the dev server sent the game instead)'
 		else if (
 			text &&
 			/\.(png|jpe?g|webp|avif|gif|webm|mp4|svg|css|js)$/i.test(new URL(url).pathname)
@@ -62,16 +58,15 @@ if (import.meta.main) {
 	const [port, path = '/'] = Bun.argv.slice(2)
 	const base = `http://${lanHost()}:${port}`
 	const page = new URL(path.startsWith('/') ? path : '/' + path, base)
-	const front = page.pathname === '/' ? '' : ((await check(base + '/'))?.text ?? '')
-	const hit = await check(page.href, front)
+	const hit = await check(page.href)
 	let bad = hit ? 0 : 1
 	const refs = new Set()
 	if (hit?.text) {
 		for (const match of hit.text.matchAll(/\b(?:src|href)="([^"#]+)"/g)) {
-			const ref = new URL(match[1], page)
+			const ref = new URL(match[1].replaceAll('&amp;', '&'), hit.res.url)
 			if (ref.origin === page.origin) refs.add(ref.href)
 		}
-		for (const ref of refs) if (!(await check(ref, front))) bad++
+		for (const ref of refs) if (!(await check(ref))) bad++
 	}
 	console.log(
 		bad

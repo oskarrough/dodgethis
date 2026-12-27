@@ -1491,9 +1491,8 @@
 		<script>
 			{
 				const query = new URLSearchParams(location.search)
-				if (query.get('mode') === 'jars' && query.has('studio'))
-					document.body.dataset.booting = 'studio'
-				else if (location.pathname === '/' && !query.has('mode') && !query.has('level'))
+				if (/^\/studio\/?$/.test(location.pathname)) document.body.dataset.booting = 'studio'
+				else if (location.pathname === '/' && !query.has('mode'))
 					document.body.dataset.booting = 'home'
 			}
 		</script>

@@ -13,7 +13,6 @@ import { createCloseCall } from './close-call.js'
 import { workshopOpen } from '../../core/workshop.js'
 import {
 	campaignLevel,
-	rememberLevel,
 	heltborgLevel,
 	challengeRound,
 	standaloneLevels,
@@ -24,7 +23,7 @@ import { trials } from './playground-trials.js'
 import { createTouchControls } from './touch-controls.js'
 import { startArchipelago } from './archipelago-walk.js'
 
-// ?mode=jars opens the Playground; &level=1 starts the first puzzle.
+// /play?playground opens the Playground; /play?level=1 starts the first puzzle.
 // Time moves when you do. Win or lose, the round replays at true speed
 // from behind her; a loss late in Heltborg opens on its last exchange.
 // One button: catch what is near, throw what is held. R starts over during play.
@@ -104,7 +103,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const mesa = prepareMesa()
 			const world =
 				options.world ??
-				(options.level === undefined && !params.has('playground') && params.has('world'))
+				(options.level === undefined &&
+					!['level', 'trial', 'playground'].some((key) => params.has(key)))
 			if (!world) return campaign.playRound(run, mesa, params, options)
 			return startArchipelago(app, run, mesa, mountEditorNav, (scope, island) =>
 				campaign.playRound(scope, mesa, params, { level: island.level }, island),
@@ -115,12 +115,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 		playRound(run, mesa, params, options, island) {
 			const { navigation } = mesa
 			const { sweepObstacles } = navigation
-			// The bare ?level=12 bookmark predates ?mode=jars. Its tower draft stays in slot 12.
-			const oldTower = !params.has('mode') && params.get('level') === '12'
-			const requested =
-				options.level ?? (oldTower || params.has('tower') ? heltborgLevel : params.get('level'))
 			// Level 0 is the Playground: the mesa with plates, targets and doors.
-			let level = campaignLevel(requested)
+			let level = campaignLevel(options.level ?? params.get('level'))
 			const standalone = !island && standaloneLevels.has(level)
 			const standaloneName = standalone && levelName(level)
 			const range = !island && params.has('range')
@@ -281,7 +277,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				closePortal(layout)
 				sim = preparedSim ?? createSimulation(forSim(layout), obstacles, onFloor, navigation)
 				if (layout !== encounter) {
-					if (!island && level && !range && !fromStudio) rememberLevel(level)
 					encounter = layout
 					if (!preparedSim) view.setLayout(layout)
 				}
@@ -542,7 +537,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				mountLevel(prepared)
 				checkpoint = null
 				encounter = activeLevel.encounter
-				if (level && !range && !fromStudio) rememberLevel(level)
 				sim = activeLevel.sim
 				applyArrival(sim, encounter, architecture, obstacles, onFloor, arrival)
 				phase = 'play'
@@ -572,16 +566,15 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				closePortal(encounter)
 				run.intents.cancel('local')
 				hud.hide(true)
-				const levelSlot = oldTower ? 12 : standalone ? `level-${level}` : level
+				const levelSlot = standalone ? `level-${level}` : level
 				closeEditor = openEditor({
 					bounds: navigation.bounds,
 					onBack: fromStudio ? toLevels : onHome,
 					mountNav: fromStudio ? mountEditorNav : null,
 					onSwitch(level) {
 						const url = new URL(location.href)
-						url.searchParams.set('mode', 'jars')
 						url.searchParams.set('level', level)
-						url.searchParams.delete('tower')
+						url.searchParams.delete('playground')
 						url.searchParams.delete('trial')
 						history.replaceState(history.state, '', url)
 						app.modes.start('campaign', { options: { level, editor: true } })

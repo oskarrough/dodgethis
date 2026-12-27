@@ -17,7 +17,7 @@ import { basename, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { lanPort } from './dev-agent-lan.js'
 
-const pages = join(import.meta.dir, '..', 'reviews')
+const pages = join(import.meta.dir, '..', 'studio', 'reviews')
 const itemsPath = join(pages, 'items.json')
 const isVideo = (file) => /\.(webm|mp4)$/i.test(file)
 
@@ -34,19 +34,7 @@ function reviewLink(value) {
 		console.error('review: use --link "Label=/path" or --link /path')
 		process.exit(1)
 	}
-	// Save the full destination, so the very same view works on Vite and after a short link moves.
-	let destination = href
-	if (href.startsWith('/play/')) {
-		const line = readFileSync(join(pages, '../public/_redirects'), 'utf8')
-			.split('\n')
-			.find((rule) => rule.startsWith(`${href} `))
-		if (!line) {
-			console.error(`review: no such short link: ${href}`)
-			process.exit(1)
-		}
-		destination = line.split(' ')[1]
-	}
-	return { label: label?.trim() || 'Play', href: destination }
+	return { label: label?.trim() || 'Play', href }
 }
 
 function pageLink(link) {
@@ -72,7 +60,7 @@ export function writePage(item) {
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${Bun.escapeHTML(item.title)} · Ekko</title>
-<link rel="stylesheet" href="/reviews/page.css" />
+<link rel="stylesheet" href="/studio/reviews/page.css" />
 </head>
 <body class="page">
 <main>
@@ -158,7 +146,7 @@ if (import.meta.main) {
 	}
 	// --update and --close take the anchor or folder name, or any unique part of it.
 	const slug = (page) => page.replace(/^#/, '').replace(/\/$/, '')
-	const want = slug((values.close ?? values.update)?.replace(/^(reviews|pages)\//, '') ?? '')
+	const want = slug((values.close ?? values.update)?.replace(/^\/?studio\/reviews\//, '') ?? '')
 	const exact = items.filter((entry) => slug(entry.page) === want)
 	const matches = want && !exact.length ? items.filter((entry) => entry.page.includes(want)) : exact
 	if (want && matches.length !== 1) {
@@ -168,7 +156,7 @@ if (import.meta.main) {
 						.slice(0, 3)
 						.map((entry) => entry.page)
 						.join(' ')}`
-				: `review: no page matching "${want}" in reviews/items.json`,
+				: `review: no page matching "${want}" in studio/reviews/items.json`,
 		)
 		process.exit(1)
 	}
@@ -269,10 +257,10 @@ if (import.meta.main) {
 	const port = lanPort(root)
 	if (port) {
 		const check = Bun.spawnSync(
-			['bun', join(import.meta.dir, 'dev-agent-lan.js'), port, `/reviews/${item.page}`],
+			['bun', join(import.meta.dir, 'dev-agent-lan.js'), port, `/studio/reviews/${item.page}`],
 			{ stdout: 'inherit', stderr: 'inherit' },
 		)
 		process.exit(check.exitCode)
 	}
-	console.log(`https://ekko.0sk.ar/reviews/${item.page} (live once pushed to main)`)
+	console.log(`https://ekko.0sk.ar/studio/reviews/${item.page} (live once pushed to main)`)
 }

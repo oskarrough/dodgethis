@@ -6,11 +6,11 @@
 // header. On a long page, once they scroll away, a folded section tile waits in the top corner.
 {
 	const review =
-		location.pathname.startsWith('/reviews/') &&
-		!/^\/reviews\/(index\.html)?$/.test(location.pathname)
+		location.pathname.startsWith('/studio/reviews/') &&
+		!/^\/studio\/reviews\/(index\.html)?$/.test(location.pathname)
 	const back = document.createElement('a')
 	back.className = 'page-back'
-	back.href = review ? '/reviews/' : '/?mode=jars&studio'
+	back.href = review ? '/studio/reviews/' : '/studio'
 	back.title = back.ariaLabel = review ? 'Back to Reviews' : 'Back to Studio'
 	back.innerHTML =
 		'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5m6-7-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'

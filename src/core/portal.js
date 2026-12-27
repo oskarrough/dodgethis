@@ -7,7 +7,7 @@ import { glows } from './stylepass.js'
 // (Lengyel's oblique clip) so nothing in front of the exit shows through. The hole samples it in
 // screen space. The rim is glitter in alternating pink and cyan bands with thin white seams.
 // Closed, it draws and renders nothing, or a few faint sparks while `asleep`.
-// See reviews/2026-10-20-portal-test/ for a consumer.
+// See studio/reviews/2026-10-20-portal-test/ for a consumer.
 
 const DEFAULTS = {
 	scene: null, // the far scene; may be the near scene itself

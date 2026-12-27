@@ -8,7 +8,7 @@
 		"links": [
 			{
 				"label": "Play",
-				"href": "/?mode=jars&world&guest&friends=1,2,3,4,5,6,7,8,9,10,11&at=28.2,1.8,45,3.14,-0.2"
+				"href": "/play?at=momo"
 			}
 		],
 		"page": "#2026-12-26-momo"
@@ -22,7 +22,7 @@
 		"links": [
 			{
 				"label": "Play",
-				"href": "/?mode=jars&world&guest&at=-28.2,3.6,-44.7,-1.27,0"
+				"href": "/play?at=ippo"
 			}
 		],
 		"page": "#2026-12-26-ippo"
@@ -36,7 +36,7 @@
 		"links": [
 			{
 				"label": "Play",
-				"href": "/?mode=jars&world&guest&at=72.9,1.8,55.4,-0.85,0.1"
+				"href": "/play?at=skimmer"
 			}
 		],
 		"page": "#2026-12-26-skimmer"
@@ -50,19 +50,19 @@
 		"links": [
 			{
 				"label": "Water",
-				"href": "/?mode=jars&world&guest&at=-79.45,-1.8,61.1,-1.06,0.22"
+				"href": "/play?at=water"
 			},
 			{
 				"label": "Mirrors",
-				"href": "/?mode=jars&world&guest&at=-5.8,0,56.6,-1.07,0.185"
+				"href": "/play?at=mirrors"
 			},
 			{
 				"label": "Altamesa",
-				"href": "/?mode=jars&world&guest&at=73.6,4.5,69.65,-0.98,-0.2"
+				"href": "/play?at=altamesa"
 			},
 			{
 				"label": "Heltborg",
-				"href": "/?mode=jars&world&guest&at=1.8,0,20.55,0.19,0.354"
+				"href": "/play?at=heltborg"
 			}
 		],
 		"page": "#2026-12-26-four-districts"
@@ -76,7 +76,7 @@
 		"links": [
 			{
 				"label": "Play",
-				"href": "/?mode=jars&world&guest&at=76.9,1.8,63.3,0,0.2"
+				"href": "/play?at=mural"
 			}
 		],
 		"page": "#2026-12-26-living-mural"
@@ -104,7 +104,7 @@
 		"links": [
 			{
 				"label": "Play",
-				"href": "/?mode=jars&trial=chase-4"
+				"href": "/play?trial=chase-4"
 			}
 		],
 		"page": "#2026-12-26-level-15"
@@ -118,7 +118,7 @@
 		"links": [
 			{
 				"label": "Play",
-				"href": "/?mode=jars&trial=chase-3"
+				"href": "/play?trial=chase-3"
 			}
 		],
 		"page": "#2026-12-26-level-14"
@@ -132,7 +132,7 @@
 		"links": [
 			{
 				"label": "Race",
-				"href": "/?mode=jars&world&guest&at=-28,0.9,76.5,1.57,0&friends=1,2,3"
+				"href": "/play?at=race"
 			}
 		],
 		"page": "#2026-12-25-copycat-stopwatch"
@@ -146,7 +146,7 @@
 		"links": [
 			{
 				"label": "Level 10",
-				"href": "/?mode=jars&level=10&from=studio"
+				"href": "/play?level=10"
 			}
 		],
 		"page": "#2026-12-25-model-buildings"
@@ -160,7 +160,7 @@
 		"links": [
 			{
 				"label": "Level 2",
-				"href": "/?mode=jars&level=2&from=studio"
+				"href": "/play?level=2"
 			}
 		],
 		"page": "#2026-12-25-touch-controls"

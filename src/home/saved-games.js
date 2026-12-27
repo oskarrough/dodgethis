@@ -56,7 +56,7 @@ function confirmation(index) {
 function trouble(reason) {
 	const changed = reason === 'changed'
 	return `<p role="alert">${changed ? 'Your games changed in another tab.' : 'This browser couldn’t save your game.'} Nothing changed.</p>
-		${changed ? '<button data-save="reload">Show games</button>' : '<button data-destination="world&amp;guest">Play without saving</button><button data-save="reload">Try again</button>'}`
+		${changed ? '<button data-save="reload">Show games</button>' : '<button data-destination="world">Play without saving</button><button data-save="reload">Try again</button>'}`
 }
 
 export function gameMenu(root, refresh) {
@@ -127,7 +127,7 @@ export function gameMenu(root, refresh) {
 					() => current() && root.firstElementChild === pending,
 				)
 				if (error && error !== 'cancelled') show('error', trouble(error))
-				return !error
+				return error ? null : shelf.games[target].gameId
 			}
 		},
 	}

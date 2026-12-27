@@ -12,7 +12,7 @@ import './actions.css'
 import './studio.css'
 
 // Studio: one creature at a time on a plinth, in the campaign's own light, with the
-// Time machine's scrubber driving its real pose code. `?mode=jars&studio=heron&action=strike`.
+// Time machine's scrubber driving its real pose code. `/studio?unit=heron&action=strike`.
 
 const FOV = 32
 const clamp = THREE.MathUtils.clamp
@@ -327,7 +327,6 @@ function startStudio(app, run, back, params) {
 	}
 
 	function show(id, actionId, moment = null) {
-		if (id === 'hero-salvia') id = 'salvia'
 		const next = subjects.find((s) => s.id === id) ?? subjects[0]
 		const fresh = next !== subject
 		if (fresh) {
@@ -343,7 +342,7 @@ function startStudio(app, run, back, params) {
 		scrubber.open(clipSource(action), at ?? 0, action.end, true, at == null)
 		now = at ?? 0
 		const url = new URL(location.href)
-		url.searchParams.set('studio', subject.id)
+		url.searchParams.set('unit', subject.id)
 		url.searchParams.set('action', action.id)
 		if (!moment) {
 			url.searchParams.delete('t')
@@ -536,7 +535,7 @@ function startStudio(app, run, back, params) {
 					.join('')}</ul>`
 			})
 			.join('')
-		show(params.get('studio'), params.get('action'), shared(params))
+		show(params.get('unit'), params.get('action'), shared(params))
 		// Reveal the fitted creature and its controls together, never the empty plinth.
 		requestAnimationFrame(() => el.removeAttribute('aria-busy'))
 	}
@@ -559,7 +558,7 @@ function startStudio(app, run, back, params) {
 	signal.addEventListener('abort', () => clearTimeout(shareTimer), { once: true })
 	function shareUrl() {
 		const url = new URL(location.href)
-		url.searchParams.set('studio', subject.id)
+		url.searchParams.set('unit', subject.id)
 		url.searchParams.set('action', action.id)
 		// Keep the exact side of contact, even when the blow falls between milliseconds.
 		url.searchParams.set('t', String(now))
@@ -567,7 +566,7 @@ function startStudio(app, run, back, params) {
 			'view',
 			[view.yaw % (Math.PI * 2), view.pitch, view.zoom].map((n) => n.toFixed(3)).join(','),
 		)
-		return url.href
+		return url.href.replaceAll('%2C', ',')
 	}
 	shareBtn.onclick = () => {
 		if (!subject) return

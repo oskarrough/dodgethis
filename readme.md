@@ -1,6 +1,6 @@
 # Ekko
 
-Home is the campaign: pick a numbered level and time moves only when you do. Catch a ball in midair and send it back at the jar that threw it. **Other games** holds Dodgeball and the MOBA maps (the versus maps and the dungeon), and **Studio** is the workshop for units, levels, sound, type and the interface guide. Switching modes starts a fresh run; leave an online match before switching.
+Choose a saved game on Home (`/`) or visit the World as a guest at `/play`. Open a Challenge directly with `/play?level=6`. Time moves only when you do. Catch a ball in midair and send it back at the jar that threw it. **Other games** holds Dodgeball and the MOBA maps (the versus maps and the dungeon), and **Studio** is the workshop for units, levels, sound, type and the interface guide. Switching modes starts a fresh run; leave an online match before switching.
 
 ## Host or join
 

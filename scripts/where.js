@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { worldViews } from '../src/modes/campaign/world-views.js'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const args = process.argv.slice(2)
@@ -11,13 +12,14 @@ const word = args
 	.trim()
 if (!word || word === '--help') {
 	console.log(
-		'Usage: bun run where <word or phrase | World location link> [--all]\nFeature-map entries and source locations; --all shows every match.\nA pasted World link (?mode=...&world&at=x,y,z,yaw,pitch) names the island, level-local and editor-plan coordinates and build source.',
+		'Usage: bun run where <word or phrase | World location link> [--all]\nFeature-map entries and source locations; --all shows every match.\nA pasted World link (/play?at=x,y,z,yaw,pitch) names the island, level-local and editor-plan coordinates and build source.',
 	)
 	process.exit(word ? 0 : 1)
 }
-const link = word.match(/(?:^|[?&])at=([^&\s]+)/)
-if (link && /(?:^|[?&])world(?:[=&]|$)/.test(word)) {
-	const at = decodeURIComponent(link[1]).split(',').map(Number)
+const link = word.match(/(?:^|[?&])at=([^&#\s]+)/)
+if (link) {
+	const name = decodeURIComponent(link[1])
+	const at = (worldViews.get(name)?.at ?? name).split(',').map(Number)
 	if (at.length < 3 || at.slice(0, 3).some((n) => !Number.isFinite(n))) {
 		console.error('Link needs at=x,y,z,yaw,pitch with numeric x, y and z.')
 		process.exit(1)

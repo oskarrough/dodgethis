@@ -3,29 +3,30 @@ import { existsSync } from 'node:fs'
 import { lstat, mkdir, symlink, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
+import { guestOptions } from '../src/modes/campaign/world-views.js'
 import { savedGames } from '../src/modes/campaign/saved-games.js'
 import { GPU_ARGS, runLocked, UNCAPPED_ARGS } from './capture.js'
 import { lanHost } from './dev-agent-lan.js'
 
 const WORLD_SPOTS = [
-	{ name: 'Start yard', link: '/?mode=jars&world&at=0,-3.6,110,0,0.08' },
-	{ name: 'Aqueduct', link: '/?mode=jars&world&at=0,0.9,84,0,0.08' },
-	{ name: 'The Baths', link: '/?mode=jars&world&at=-48,1.8,32.4,-0.78,-0.04' },
-	{ name: 'Altamesa', link: '/?mode=jars&world&at=73,1.8,69,0.45,0.08' },
-	{ name: 'Heltborg', link: '/?mode=jars&world&at=0,0,38,0,0.15' },
-	{ name: "Potter's workshop", link: '/?mode=jars&world&at=-26.3,2.7,-21.2,0,0' },
-	{ name: "Lasagna's tower", link: '/?mode=jars&world&at=19.5,0.9,98.5,-2.5,0.25' },
+	{ name: 'Start yard', link: '/play?at=0,-3.6,110,0,0.08' },
+	{ name: 'Aqueduct', link: '/play?at=0,0.9,84,0,0.08' },
+	{ name: 'The Baths', link: '/play?at=-48,1.8,32.4,-0.78,-0.04' },
+	{ name: 'Altamesa', link: '/play?at=73,1.8,69,0.45,0.08' },
+	{ name: 'Heltborg', link: '/play?at=0,0,38,0,0.15' },
+	{ name: "Potter's workshop", link: '/play?at=-26.3,2.7,-21.2,0,0' },
+	{ name: "Lasagna's tower", link: '/play?at=19.5,0.9,98.5,-2.5,0.25' },
 ]
 const WORLD_CHALLENGE = {
 	name: 'Challenge: L2 Gabán',
-	link: '/?mode=jars&world&at=-0.5,0.9,85.5,0,0.05',
+	link: '/play?at=-0.5,0.9,85.5,0,0.05',
 }
 
 const DEFAULT_TIME = 30
 const MAX_TIME = 110
 const CLEANUP_MS = 3000
 const HELP = `bun run play [options] <link> [step…]
-  link   "?mode=jars&level=1", a path, or a full URL (a localhost one is served from this checkout,
+  link   "/play?level=1", a path, or a full URL (a localhost one is served from this checkout,
          but not with --wsl: use the relative form there)
   steps  wait:2            seconds
          until:<js>        wait until true, e.g. until:dt.screen()==='match'
@@ -38,7 +39,7 @@ const HELP = `bun run play [options] <link> [step…]
          eval:<js>         print the result
   --save '<json>'  put a saved game into the fresh browser before the game loads, e.g.
                    --save '{"cleared":[1,2],"at":{"x":0,"y":0.9,"z":75,"yaw":0,"pitch":0}}'
-                   (numbers in cleared are island levels); ignored by a preview link
+                   (numbers in cleared are island levels); /play enters through Home’s first slot
   --wsl            draw on home-wsl: 60 fps, needs no slot
   --fps            turn off vsync to measure real frame cost, draw calls and triangles
   --world-fps      tour fixed World spots (day, night and L2 Challenge) with vsync off and print a table
@@ -175,7 +176,7 @@ const given = /^https?:/.test(targetLink)
 
 // The game ignores a save on a preview link (archipelago-walk.js), so a run that asked for one
 // would quietly test the wrong thing.
-const PREVIEW = ['guest', 'at', 'start', 'trial', 'editor', 'voyage']
+const PREVIEW = ['trial', 'level', 'playground', 'editor', ...guestOptions]
 
 // Use the game's own shelf so the key and record it writes can't drift from saved-games.js.
 function savedGame(text) {

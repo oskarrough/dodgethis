@@ -401,8 +401,15 @@ async function play() {
 				`localStorage.setItem(${JSON.stringify(job.save.key)}, ${JSON.stringify(job.save.value)})`,
 			)
 		}
-		await agent(['open', job.url])
+		const entry = new URL(job.url)
+		const resume = job.save && /^\/play\/?$/.test(entry.pathname)
+		if (resume) entry.pathname = '/'
+		await agent(['open', entry.href])
 		await waitForBoot()
+		if (resume) {
+			await evaluate(`document.querySelector('[data-save=pick][data-index="0"]').click()`)
+			await until(`!!document.querySelector('.jars-place')`, 0.1)
+		}
 		await sleep(job.settle)
 		report.renderer = await evaluate(`(() => {
 			const gl = window.game?.renderer?.getContext() ?? document.createElement('canvas').getContext('webgl2')

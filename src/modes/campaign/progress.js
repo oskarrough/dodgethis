@@ -5,7 +5,7 @@ import { savedGames } from './saved-games.js'
 
 export const heltborgLevel = levels.length + 1
 
-// These fights end with a rematch, not a portal. Old trial links draw on the same
+// These fights end with a rematch, not a portal. Playground trials draw on the same
 // encounters, but keep their own drafts.
 export const standaloneLevels = new Map([
 	[12, trials.get('chase')],
@@ -30,33 +30,16 @@ export function campaignLevel(value) {
 	return levelIds.includes(level) ? level : 0
 }
 
-const bookmark = 'dodgethis.tempo.level'
-export let currentLevel = 1
-try {
-	// The old tower bookmark was 12. Standalone fights never move the bookmark.
-	const saved = Number(localStorage.getItem(bookmark))
-	if (saved === 12) currentLevel = heltborgLevel
-	else if (Number.isInteger(saved) && saved > 0 && saved <= heltborgLevel) currentLevel = saved
-} catch {
-	// Private windows can still keep the bookmark until the tab closes.
-}
-
-export function rememberLevel(level) {
-	if (standaloneLevels.has(level)) return
-	currentLevel = level
-	try {
-		localStorage.setItem(bookmark, String(level))
-	} catch {
-		// Keep the bookmark in memory when storage is disabled.
-	}
-}
-
 // Open once per walk, never in a preview. Both the tally and the rescued bell
 // belong to this particular game, not to the browser or a previous walk.
-export function worldMemory(onFailure) {
+export function worldMemory(gameId, onFailure) {
 	let shelf = savedGames()
-	if (!shelf) onFailure('blocked')
-	const world = shelf?.games[shelf.current]
+	const slot = shelf?.games.findIndex((game) => game?.gameId === gameId) ?? -1
+	if (slot === -1) {
+		onFailure(shelf ? 'changed' : 'blocked')
+		return null
+	}
+	const world = shelf.games[slot]
 	const { x, y, z, yaw, pitch } = world?.at ?? {}
 	const valid = [x, y, z, yaw, pitch].every(Number.isFinite) && Math.abs(pitch) <= Math.PI / 2
 	const cleared = new Set(Array.isArray(world?.cleared) ? world.cleared : [])
@@ -71,7 +54,7 @@ export function worldMemory(onFailure) {
 		},
 		remember(changes) {
 			if (!shelf) return false
-			const failure = shelf.remember(changes)
+			const failure = shelf.remember(changes, slot)
 			if (!failure) return true
 			shelf = null
 			onFailure(failure)

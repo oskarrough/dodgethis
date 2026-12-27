@@ -24,7 +24,7 @@ const campaign = document.querySelector('.level-list')
 for (const level of levelIds) {
 	const row = document.createElement('section')
 	const name = levelName(level)
-	const url = `/?mode=jars&level=${level}&from=studio`
+	const url = `/play?level=${level}&from=studio`
 	const picture =
 		level === heltborgLevel ? heltborg : cast(standaloneLevels.get(level) ?? levels[level - 1])
 	row.innerHTML = `
@@ -39,7 +39,7 @@ for (const [id, draft] of trials) {
 	if (graduated.has(draft)) continue
 	const link = document.createElement('a')
 	link.className = 'room'
-	link.href = `/?mode=jars&trial=${id}&from=studio`
+	link.href = `/play?trial=${id}&from=studio`
 	link.textContent = draft.title
 	if (id === '3') playground.lastElementChild.before(link)
 	else playground.append(link)
