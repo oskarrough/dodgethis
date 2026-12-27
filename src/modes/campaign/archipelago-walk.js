@@ -441,6 +441,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 				)
 			})
 	const preview = !memory
+	const firstWalk =
+		memory && !memory.at && !memory.cleared.size && !matchMedia('(pointer: coarse)').matches
 	setPlace('world')
 	const found = discoveries()
 	const cleared = memory?.cleared ?? new Set()
@@ -916,7 +918,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	let eager = null
 	const TAKEN = 0.9 // seconds from the ball to the fight: she starts, faces you and nods
 	const MOUTHFUL = 0.4 // seconds for your ball to hop off her belly into her mouth
-	// A new game starts with the dot just above her rim, so a throw that skims it counts: she hops up,
+	// A throw that skims her rim counts: she hops up,
 	// knocks the ball straight up over her mouth and swallows it, slowly enough to watch.
 	const SKIM = { over: 0.35, wide: 0.55, up: 0.9, fall: 0.75, taken: 1.5, hop: 0.3 }
 	const EAGER_HOP = 0.42
@@ -960,7 +962,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const bob = () => Math.sin(walked * 2.2) * 0.035 + stairOffset
 	const locked = () => document.pointerLockElement === canvas
 	let mouseCaptured = locked()
-	let fresh = !mouseCaptured // until the first pause or the first capture of the mouse, a click also throws
+	let throwOnCapture = !mouseCaptured && !firstWalk
 	let unlockedAt = -Infinity
 	let returnedAt = -Infinity
 
@@ -1111,7 +1113,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		hud.setTally(challenges.filter((id) => cleared.has(id)).length, challenges.length)
 		water()
 		ferry.quiet()
-		active = fresh = false
+		active = throwOnCapture = false
 		rig.freeze()
 		arrows.clear()
 		turnAge = 0
@@ -2029,9 +2031,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (e.button !== 0) return
 		if (!locked() && canvas.requestPointerLock) {
 			canvas.requestPointerLock()?.catch?.(() => {})
-			// Nobody expects the first click of a new game to be spent on the mouse. After a pause it
-			// only takes the mouse back.
-			if (!fresh) return
+			// On the first walk, as after a pause, this click only takes the mouse.
+			if (!throwOnCapture) return
 		}
 		throwBall(true)
 	}
@@ -2141,7 +2142,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			pause()
 		}
 		mouseCaptured = now
-		if (now) fresh = false
+		if (now) throwOnCapture = false
 	}
 	const onBlur = () => {
 		arrows.clear()
@@ -3952,7 +3953,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	const marks = params.has('night') ? Number(params.get('night')) || 6 : 0
 	if (preview) for (let i = 0; i < marks; i++) slowSun.push()
 	const [ahead, above] = (params.get('look') ?? '-1.57,0.15').split(',').map(Number)
-	settle(aboard ? { ...waterBerth, yaw: ahead, pitch: above } : (memory?.at ?? spawn))
+	const arrival = firstWalk ? { ...spawn, yaw: 0.26, pitch: -0.09 } : (memory?.at ?? spawn)
+	settle(aboard ? { ...waterBerth, yaw: ahead, pitch: above } : arrival)
 	const room = memory && channel.before(sim.player)
 	if (room) settle(room)
 	// An older save may have been made right where the Heron stands now.
