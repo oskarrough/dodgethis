@@ -40,7 +40,8 @@ export function otherGamesHtml() {
 						)
 						.join('')}</div></div>
 				<p class="front-brief" aria-live="polite" hidden></p>
-				<div class="front-bonuses">${dodgeball}</div>`
+				<div class="front-bonuses">${dodgeball}</div>
+				<a class="front-tools" href="/studio">Developer tools</a>`
 }
 
 export function suggestedHero(mapId) {

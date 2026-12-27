@@ -672,16 +672,29 @@
 .front-home .front-chrome button:active {
 	transform: scale(0.96);
 }
-/* Other games and Studio sit quietly in the corner, under the things a player came for. */
+/* Quiet links beneath the games. */
 .front-home .front-aside {
 	position: absolute;
 	right: max(5vw, env(safe-area-inset-right));
 	bottom: max(20px, 4vh, env(safe-area-inset-bottom));
-	display: flex;
-	gap: min(3vw, 1.6em);
 }
-.front-aside button {
-	font: 400 clamp(16px, 1.25vw, 22px) / 1 var(--body-font);
+.front-tools {
+	position: absolute;
+	right: max(5vw, env(safe-area-inset-right));
+	bottom: max(22px, 5vh, env(safe-area-inset-bottom));
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	pointer-events: auto;
+	text-decoration: none;
+}
+.front-tools.selected {
+	color: #ffbf46;
+	text-decoration: underline;
+}
+.front-aside button,
+.front-tools {
+	font: 400 clamp(14px, 1.1vw, 20px) / 1 var(--body-font);
 	color: #d3d5ce;
 }
 @media (max-aspect-ratio: 5/4) {
@@ -1074,7 +1087,11 @@
 	transform: translateY(-4px) rotate(-1deg) scale(1.03);
 }
 @media (max-width: 500px) {
+	.front-tools {
+		bottom: env(safe-area-inset-bottom);
+	}
 	.front-bonuses {
+		bottom: calc(48px + env(safe-area-inset-bottom));
 		font-size: clamp(14px, 4vw, 16px);
 	}
 }
@@ -1132,21 +1149,4 @@
 		bottom: 12px;
 		font-size: 14px;
 	}
-}
-
-/* Studio's sections as a paper list above the quiet link. */
-.front-studio-wrap {
-	position: relative;
-}
-.front-choose {
-	position: absolute;
-	right: 0;
-	bottom: calc(100% + 4px);
-	pointer-events: auto;
-	white-space: nowrap;
-}
-.front-choose .studio-nav-menu {
-	position: static;
-	max-height: calc(100dvh - 100px);
-	overflow-y: auto;
 }

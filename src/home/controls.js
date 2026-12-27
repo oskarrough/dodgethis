@@ -96,7 +96,8 @@ export function tileControls(
 				if (button.dataset.save === 'delete' && event.detail > 1) return
 				device(event.pointerType === 'touch' ? 'touch' : 'mouse')
 				controls.point(index)
-				activate(index)
+				// Let links follow their href, including modified clicks.
+				if (!button.href) activate(index)
 			}
 		})
 	}

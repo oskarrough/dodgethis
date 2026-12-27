@@ -8,19 +8,12 @@ import { playUse } from '../modes/moba/front/sounds.js'
 import { applyTiles } from './tiles.js'
 import { tileControls } from './controls.js'
 import { gameMenu } from './saved-games.js'
-import { SECTIONS, addStyle } from '../../studio/nav.js'
 import './home.css'
 
 function homeHtml() {
 	return `<div class="front-start front-modes" aria-live="polite"></div>
 	<div class="front-aside">
 		<button class="front-other" data-switch>Other games</button>
-		<div class="front-studio-wrap">
-			<button class="front-studio" aria-haspopup="true" aria-expanded="false">Studio</button>
-			<nav class="studio-nav front-choose" aria-label="Studio" hidden>
-				<div class="studio-nav-menu">${SECTIONS.map(([, name, href]) => `<a class="studio-nav-item" href="${href.replace(/&/g, '&amp;')}">${name}</a>`).join('')}</div>
-			</nav>
-		</div>
 	</div>`
 }
 
@@ -265,57 +258,7 @@ export function homeMenu(
 						buttons.splice(0, buttons.length, ...chrome.querySelectorAll('button:not([inert] *)'))
 						controls.reset()
 					})
-			const buttons = [...chrome.querySelectorAll('button')]
-			// Studio opens a paper list of its six sections. Each is a plain link, so the tools load
-			// as their own pages and Units opens as a fresh boot, with no game fetched to show it.
-			const studioButton = chrome.querySelector('.front-studio')
-			const chooser = chrome.querySelector('.front-choose')
-			if (chooser) addStyle()
-			const choices = chooser ? [...chooser.querySelectorAll('a')] : []
-			let choosing = -1
-			const setChoice = (i) => {
-				choosing = (i + choices.length) % choices.length
-				choices[choosing].focus({ preventScroll: true })
-			}
-			const closeChooser = (refocus) => {
-				if (!chooser || chooser.hidden) return
-				chooser.hidden = true
-				studioButton.ariaExpanded = 'false'
-				choosing = -1
-				if (refocus) studioButton.focus({ preventScroll: true })
-			}
-			const openChooser = () => {
-				chooser.hidden = false
-				studioButton.ariaExpanded = 'true'
-				setChoice(0)
-			}
-			const chooserOpen = () => !!chooser && !chooser.hidden
-			if (chooser) {
-				window.addEventListener(
-					'pointerdown',
-					(event) => {
-						if (chooserOpen() && !event.target.closest?.('.front-studio-wrap')) closeChooser(false)
-					},
-					{ capture: true, signal: run.signal },
-				)
-				// Open, the list owns the keys: they never reach the level buttons.
-				window.addEventListener(
-					'keydown',
-					(event) => {
-						if (!chooserOpen() || event.ctrlKey || event.altKey || event.metaKey) return
-						const down = ['ArrowDown', 'ArrowRight'].includes(event.code)
-						const up = ['ArrowUp', 'ArrowLeft'].includes(event.code)
-						if (event.code === 'Escape') closeChooser(true)
-						else if (event.code === 'Tab') setChoice(choosing + (event.shiftKey ? -1 : 1))
-						else if (down || up) setChoice(choosing + (down ? 1 : -1))
-						else if (event.code === 'Enter' || event.code === 'Space') choices[choosing].click()
-						else return
-						event.preventDefault()
-						event.stopImmediatePropagation()
-					},
-					{ capture: true, signal: run.signal },
-				)
-			}
+			const buttons = [...chrome.querySelectorAll('button, a[href]')]
 			const notice = el.querySelector('.front-notice')
 			const brief = el.querySelector('.front-brief')
 			// Only map cards carry a brief.
@@ -453,11 +396,7 @@ export function homeMenu(
 			async function activate(index) {
 				if (leaving) return
 				if (buttons[index].hasAttribute('data-switch')) return switchPage()
-				if (buttons[index] === studioButton) {
-					if (chooserOpen()) closeChooser(true)
-					else openChooser()
-					return
-				}
+				if (buttons[index].href) return buttons[index].click()
 				const data = buttons[index].dataset
 				const beforeStart = data.save && games.pick(data)
 				if (data.save && !beforeStart) return
@@ -565,9 +504,8 @@ export function homeMenu(
 			// the pointer, keys or pad land on it and again when the pointer leaves and returns,
 			// never on entry or while it stays there.
 			const noteOf = (button) => {
-				const { scale, studio, other } = tune.note
+				const { scale, other } = tune.note
 				if (button.matches('.front-other')) return other
-				if (button.matches('.front-studio')) return studio
 				return scale[1]
 			}
 			let held = null
@@ -644,7 +582,6 @@ export function homeMenu(
 				},
 				{ signal: run.signal },
 			)
-			let padBack = false
 			run.system('input', () => {
 				const input = app.input.consumeMenuInput()
 				const pad = app.input.pad()
@@ -652,12 +589,7 @@ export function homeMenu(
 					app.input.resetActions()
 					return intro.skip()
 				}
-				if (!chooserOpen()) return controls.pad(input, pad)
-				const held = !!pad?.buttons[1]
-				if (held && !padBack) closeChooser(true)
-				else if (input.move) setChoice(choosing + input.move)
-				else if (input.confirm) choices[choosing].click()
-				padBack = held
+				controls.pad(input, pad)
 			})
 			run.debug.expose({
 				screen: 'splash',
