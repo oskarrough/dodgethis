@@ -1,6 +1,6 @@
 [
 	{
-		"title": "1",
+		"title": "Potter's Yard",
 		"seed": 7,
 		"aloft": 0.9,
 		"spawn": { "x": -6, "z": 8 },
@@ -21,7 +21,7 @@
 		]
 	},
 	{
-		"title": "2",
+		"title": "Aqueduct",
 		"seed": 23,
 		"spawn": { "x": -5.5, "z": 11 },
 		"jars": [
@@ -38,7 +38,7 @@
 		"buildings": [{ "piece": "gate", "x": -5.5, "z": 3 }]
 	},
 	{
-		"title": "3",
+		"title": "Kiln",
 		"seed": 146,
 		"spawn": { "x": -6, "z": 3.75 },
 		"jars": [
@@ -60,7 +60,7 @@
 		]
 	},
 	{
-		"title": "4",
+		"title": "Loggia",
 		"seed": 51,
 		"spawn": { "x": -10.5, "z": 4.6 },
 		"snappers": [
@@ -90,7 +90,7 @@
 		]
 	},
 	{
-		"title": "5",
+		"title": "Baths",
 		"seed": 4263,
 		"spawn": { "x": -10, "z": -15.25 },
 		"jars": [
@@ -110,7 +110,7 @@
 		]
 	},
 	{
-		"title": "6",
+		"title": "Sluice",
 		"seed": 96,
 		"keepaway": true,
 		"aloft": 0.48,
@@ -133,7 +133,7 @@
 		]
 	},
 	{
-		"title": "7",
+		"title": "Orchard",
 		"seed": 172,
 		"spawn": { "x": -10, "z": 18, "pitch": 0.1 },
 		"jars": [
@@ -186,7 +186,7 @@
 		"crossfire": { "stops": true }
 	},
 	{
-		"title": "8",
+		"title": "Belfry",
 		"seed": 394,
 		"aloft": 0.5,
 		"spawn": { "x": -6, "z": -13.5 },
@@ -219,7 +219,7 @@
 		]
 	},
 	{
-		"title": "9",
+		"title": "High Bastion",
 		"seed": 158,
 		"crossfire": { "stops": true },
 		"spawn": { "x": 26.25, "z": -7 },
@@ -295,7 +295,7 @@
 		]
 	},
 	{
-		"title": "10",
+		"title": "Tinaja",
 		"seed": 23,
 		"spawn": { "x": -6, "z": 1.5 },
 		"jars": [{ "preset": "big", "x": -7.5, "z": -7.25, "fireAt": 0.05 }],

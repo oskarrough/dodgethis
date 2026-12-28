@@ -1,0 +1,45 @@
+import levels from './levels.json'
+import afterYou from './playground-after-you.json'
+import borrowed from './playground-borrowed.json'
+import crossfire from './playground-chase-2.json'
+import spearfisher from './playground-chase-3.json'
+import shutters from './playground-chase-4.json'
+import chase from './playground-chase.json'
+import floors from './playground-floors.json'
+import gaban from './playground-gaban.json'
+import king from './playground-king.json'
+import nido from './playground-nido.json'
+import wheel from './playground-wheel.json'
+
+// Numbers belong to the fights, not the order in which you find them. Heltborg's
+// encounter is cut from its architecture. Five victories have flags of their own
+// in the World save; the others go in `cleared` under the name of their island.
+export const heltborgLevel = 11
+export const catalogue = new Map([
+	...levels.map((encounter, i) => [i + 1, { encounter }]),
+	[heltborgLevel, { island: 'heltborg' }],
+	[12, { encounter: chase, legacy: 'chase' }],
+	[13, { encounter: crossfire, legacy: 'chase-2' }],
+	[14, { encounter: spearfisher, legacy: 'chase-3' }],
+	[15, { encounter: shutters, legacy: 'chase-4' }],
+	[16, { encounter: borrowed, legacy: 'borrowed', flag: 'borrowed' }],
+	[17, { encounter: floors, legacy: 'floors', flag: 'glazier' }],
+	[18, { encounter: wheel, legacy: 'wheel', flag: 'wheel' }],
+	[19, { encounter: nido, legacy: 'nido', flag: 'nido' }],
+	[20, { encounter: king, legacy: 'king', flag: 'king' }],
+	[21, { encounter: afterYou, legacy: 'after-you' }],
+	[22, { encounter: gaban, legacy: 'gaban' }],
+])
+for (const [level, entry] of catalogue) {
+	entry.island ??= entry.flag ?? `island-level-${level}`
+	entry.title = entry.encounter?.title ?? 'Heltborg'
+}
+
+export function levelName(level) {
+	return level ? `Level ${level} · ${catalogue.get(level).title}` : 'Playground'
+}
+
+export function campaignLevel(value) {
+	const level = Number(value)
+	return catalogue.has(level) && String(level) === String(value) ? level : 0
+}
