@@ -14,32 +14,6 @@
 		"page": "#2026-12-28-copycat-rematch"
 	},
 	{
-		"at": "2026-12-26T22:11:39.129Z",
-		"title": "Four districts",
-		"ask": "Does each district have a character of its own while still feeling part of the same city?",
-		"status": "To review",
-		"media": [],
-		"links": [
-			{
-				"label": "Water",
-				"href": "/play?at=water"
-			},
-			{
-				"label": "Mirrors",
-				"href": "/play?at=mirrors"
-			},
-			{
-				"label": "Altamesa",
-				"href": "/play?at=altamesa"
-			},
-			{
-				"label": "Heltborg",
-				"href": "/play?at=heltborg"
-			}
-		],
-		"page": "#2026-12-26-four-districts"
-	},
-	{
 		"at": "2026-12-26T21:01:00.308Z",
 		"title": "Living mural",
 		"ask": "Can you take a can across the bridge, paint a trail and wash it off again? Can you still read the map after painting over it?",
@@ -52,20 +26,6 @@
 			}
 		],
 		"page": "#2026-12-26-living-mural"
-	},
-	{
-		"at": "2026-12-25T23:11:52.946Z",
-		"title": "Model buildings",
-		"ask": "Can you tell the four buildings apart during a fight?",
-		"status": "To review",
-		"media": [],
-		"links": [
-			{
-				"label": "Level 10",
-				"href": "/play?level=10"
-			}
-		],
-		"page": "#2026-12-25-model-buildings"
 	},
 	{
 		"at": "2026-12-25T23:11:52.726Z",
