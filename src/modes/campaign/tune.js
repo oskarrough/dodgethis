@@ -261,7 +261,6 @@ export default {
 	fall: 9, // per second, back toward idle
 	burst: 0.18, // real seconds a catch or throw spends at whole time
 	grabBurst: 0.06, // a swipe at empty air
-	trialBurst: 0.06, // a catch on /play?level=5&trial=a, until its verdict in Studio → Reviews
 	// Player
 	speed: 4.55,
 	accel: 14, // per second: how quickly she reaches the speed you ask for, and stops

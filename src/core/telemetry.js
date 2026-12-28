@@ -204,12 +204,12 @@ export function initTelemetry() {
 		})
 }
 
-// Studio, editors, trials and preview links (a deck, a start or a World location) are us at work, not players.
+// Studio, editors and preview links (a deck, a start or a World location) are us at work, not players.
 // Keep those out of player totals even after the address changes. Agents can measure previews.
 function atWork() {
 	if (location.pathname.startsWith('/studio')) return true
 	const query = new URLSearchParams(location.search)
-	return ['editor', 'from', 'playground', 'deck', 'start', 'at', 'voyage', 'trial'].some((key) =>
+	return ['editor', 'from', 'playground', 'deck', 'start', 'at', 'voyage'].some((key) =>
 		query.has(key),
 	)
 }

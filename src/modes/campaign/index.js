@@ -114,8 +114,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			// Level 0 is the Playground: the mesa with plates, targets and doors.
 			let level = campaignLevel(options.level ?? params.get('level'))
 			const range = !island && params.has('range')
-			const catchBurst =
-				!island && level === 5 && params.get('trial') === 'a' ? T.trialBurst : T.burst
 			const fromStudio = params.get('from') === 'studio'
 			// The Playground is for building, so its E and F are the player's.
 			const workshop = workshopOpen() || (!level && !island)
@@ -628,8 +626,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				callAt = null
 				const did = sim.click(bob(), clock)
 				if (!did) return
-				const spent = { grab: T.grabBurst, catch: catchBurst }[did] ?? T.burst
-				burst = Math.max(burst, spent)
+				burst = Math.max(burst, did === 'grab' ? T.grabBurst : T.burst)
 				tellFactsUpTo(sim.t)
 				recordLive(0)
 			}
@@ -910,8 +907,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						}
 						continue
 					}
-					if (phase === 'play' && fact.kind === 'catch' && fact.closing)
-						burst = Math.max(burst, catchBurst)
+					if (phase === 'play' && fact.kind === 'catch' && fact.closing) burst = T.burst
 					if (phase === 'play') {
 						view.tellHand(fact)
 						if (fact.kind === 'shatter' && fact.precision) rimHold = T.rimHold
