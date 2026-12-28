@@ -1,11 +1,17 @@
 {
 	"title": "After you",
-	"seed": 2632,
-	"aloft": 0.8,
-	"spawn": { "x": -7.9, "z": 7.5, "yaw": -0.39, "pitch": -0.02 },
+	"seed": 2633,
+	"aloft": 1.05,
+	"spawn": { "x": -7.9, "z": 7.45, "yaw": -0.245, "pitch": 0.014 },
 	"jars": [
-		{ "preset": "tall", "x": -4.45, "z": 1, "fireAt": 0.48 },
-		{ "preset": "big", "x": -5.45, "z": -4.7, "fireAt": 2.1, "put": true, "loft": [0.26, 0.48] }
+		{
+			"preset": "tall",
+			"x": -4,
+			"z": 2.65,
+			"fireAt": 0.9,
+			"opening": { "gentle": true, "flight": 1.12, "loft": 0.14 }
+		},
+		{ "preset": "big", "x": -6.9, "z": -4.7, "put": true, "fireAt": 2.52, "loft": [1.05] }
 	],
 	"boxes": [
 		{ "x": -10.5, "z": -3.25, "halfX": 2.5, "halfZ": 2.75, "height": 3.2 },
@@ -13,10 +19,20 @@
 		{ "x": -5.75, "z": -5.9, "halfX": 2.25, "halfZ": 0.1, "height": 2.6 },
 		{ "x": -12.75, "z": 4.5, "halfX": 0.25, "halfZ": 5, "height": 2.5 },
 		{ "x": 1.75, "z": 4.5, "halfX": 0.25, "halfZ": 5, "height": 2.5 },
-		{ "x": -5.5, "z": 9.75, "halfX": 7.5, "halfZ": 0.25, "height": 2.5 }
+		{ "x": -5.5, "z": 9.75, "halfX": 7.5, "halfZ": 0.25, "height": 2.5 },
+		{ "x": -4.95, "z": 0.36, "halfX": 1.45, "halfZ": 0.2, "height": 1.41, "finish": "oxide" },
+		{
+			"x": -5.75,
+			"z": 0.78,
+			"halfX": 2.25,
+			"halfZ": 0.82,
+			"height": 0.38,
+			"stage": true,
+			"finish": "oxide"
+		}
 	],
 	"devices": [
-		{ "device": "plate", "x": -7.05, "z": 1.55, "to": ["shutter"] },
+		{ "device": "plate", "x": -5.35, "z": 2.65, "to": ["shutter"] },
 		{
 			"device": "door",
 			"id": "shutter",
@@ -24,7 +40,8 @@
 			"z": -0.75,
 			"halfX": 2.25,
 			"halfZ": 0.25,
-			"height": 2.65
+			"height": 3.16,
+			"travel": 1.35
 		}
 	]
 }

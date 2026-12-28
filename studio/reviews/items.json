@@ -1,5 +1,19 @@
 [
 	{
+		"at": "2026-12-28T10:58:15.987Z",
+		"title": "After you, take two",
+		"ask": "Did you mean to open the shutter the first time it happened?",
+		"status": "To review",
+		"media": [],
+		"links": [
+			{
+				"label": "Play",
+				"href": "/play?trial=after-you"
+			}
+		],
+		"page": "#2026-12-28-after-you-take-two"
+	},
+	{
 		"at": "2026-12-28T10:49:05.641Z",
 		"title": "Spray cans",
 		"ask": "When you shake the can and paint a line, does it sound like spray paint?",
@@ -12,20 +26,6 @@
 			}
 		],
 		"page": "#2026-12-28-spray-cans"
-	},
-	{
-		"at": "2026-12-28T00:08:10.140Z",
-		"title": "After you",
-		"ask": "What would you try on your second visit?",
-		"status": "To review",
-		"media": [],
-		"links": [
-			{
-				"label": "Play",
-				"href": "/play?trial=after-you"
-			}
-		],
-		"page": "#2026-12-28-after-you"
 	},
 	{
 		"at": "2026-12-27T20:07:31.173Z",
