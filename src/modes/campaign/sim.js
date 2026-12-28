@@ -2754,6 +2754,7 @@ export function createSimulation(
 	// and the round ends as any won round does.
 	sim.forceWin = () => {
 		if (sim.over) return false
+		sim.forced = true
 		for (const jar of jars) jar.alive = false
 		for (const [, actors] of foes) for (const foe of actors) foe.downAt ??= sim.t
 		for (const zone of zones) zone.remaining = 0

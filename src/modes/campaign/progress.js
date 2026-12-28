@@ -29,6 +29,26 @@ export function campaignLevel(value) {
 	return levelIds.includes(level) ? level : 0
 }
 
+// World times go back with the tally in its one save. Only own-link fights use
+// browser records, one key apiece so another tab can improve a different time.
+const localBests = {}
+export function recordClear(fight, tenths, bests = localBests) {
+	const local = bests === localBests
+	const key = `dodgethis.tempo.best.${fight}`
+	const valid = (t) => (Number.isSafeInteger(t) && t > 0 ? t : Infinity)
+	let best = valid(bests[fight])
+	if (local) {
+		try {
+			best = Math.min(best, valid(Number(localStorage.getItem(key))))
+			if (tenths < best) localStorage.setItem(key, String(tenths))
+		} catch {
+			// With storage blocked, this page still remembers a rematch.
+		}
+	}
+	bests[fight] = Math.min(best, tenths)
+	return best === Infinity ? null : best
+}
+
 // Open once per walk, never in a preview. Both the tally and the rescued bell
 // belong to this particular game, not to the browser or a previous walk.
 export function worldMemory(gameId, onFailure) {
@@ -65,6 +85,7 @@ export function worldMemory(gameId, onFailure) {
 		lanterns: world?.lanterns,
 		at: valid ? { x, y, z, yaw: yaw % (Math.PI * 2), pitch } : null,
 		cleared,
+		combatBests: world.combatBests?.constructor === Object ? world.combatBests : {},
 		bell: world?.bell === true,
 		// How often you have called the ball home, until the hand has no more need to show you.
 		called: Number.isInteger(world?.called) ? world.called : 0,

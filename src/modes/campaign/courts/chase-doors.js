@@ -120,11 +120,11 @@ export function chaseDoors(scene, signal, memory, cleared) {
 					ownSky: true,
 					touch,
 					encounter: standaloneLevels.get(level),
-					tally(outcome) {
+					tally(outcome, record) {
 						passed = outcome === 'won'
 						if (!passed) return
 						cleared.add(id)
-						memory?.remember({ cleared: [...cleared], at: back() })
+						memory?.remember({ cleared: [...cleared], at: back(), ...record })
 					},
 					leave() {
 						leave(back(), passed)

@@ -16,6 +16,7 @@ import {
 	campaignLevel,
 	heltborgLevel,
 	challengeRound,
+	recordClear,
 	standaloneLevels,
 	levelName,
 } from './progress.js'
@@ -197,6 +198,13 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const trialSlot = `playground.trial-${id}`
 			const trial = !level && id && (kept(trialSlot) ?? trials.get(id))
 			const slot = trial ? trialSlot : 'playground'
+			// Only the authored fight counts. A trial can reopen an edit even on its plain link.
+			const stock = level
+				? params.get('level') === String(level)
+				: trial && trial === trials.get(id)
+			let ranked = island
+				? !!island.combatBests
+				: stock && params.size === 1 && !options.draft && !openingEditor
 			loadLevel(
 				island?.encounter ??
 					options.draft ??
@@ -242,6 +250,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const locked = () => document.pointerLockElement === canvas
 			let mouseCaptured = locked()
 			let cheer = null // after a win: 'due' until the glove is free, then the seconds until its gesture sounds
+			let resultTitle, completion
 			let wonAt = null // where you stood when the slow motion after a win was over
 			let usedMouse = !!island && mouseCaptured
 			let interrupted = false // paused since this try began
@@ -391,6 +400,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			function toggleFly() {
 				if (!active || closeEditor || portal || phase !== 'play') return
 				if (!flying) {
+					ranked = false
 					flying = true
 					lockedAtTakeoff = locked()
 					hud.setFly(true)
@@ -565,6 +575,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			}
 			function openLevelEditor(onHome = null) {
 				if (island || range || closeEditor) return
+				ranked = false
 				endFlight()
 				pause()
 				hud.scrubber.close()
@@ -1178,6 +1189,33 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				return drawFrame(slice)
 			}
 
+			// Score once, before the replay. The king is beaten when his crown goes,
+			// however long you ride him afterwards. Compare only the tenths on screen.
+			function scoreWin() {
+				const beaten = Number.isFinite(sim.king?.hitAt) ? sim.king.hitAt : sim.endedAt
+				const seconds = (beaten ?? sim.t).toFixed(1)
+				const tenths = Number(seconds) * 10
+				const time = `${seconds}\u2009s`
+				let best, record
+				if (ranked && !sim.forced && Number.isSafeInteger(tenths) && tenths > 0) {
+					let fight = level ? `level-${level}` : `trial-${id}-${encounter.seed}`
+					// The king borrows a level. The first lessons have different rules from their rematches.
+					if (island && sim.king) fight = `king-${level}`
+					else if (encounter.firstFight) fight += '-first'
+					best = recordClear(fight, tenths, island?.combatBests)
+					if (island && (!best || tenths < best)) record = { combatBests: island.combatBests }
+				}
+				const victory = sim.king ? 'The king' : standaloneName || `Level ${level}`
+				const result = !best
+					? time
+					: tenths < best
+						? `New best · ${time}`
+						: `${time} · Best ${(best / 10).toFixed(1)}\u2009s`
+				resultTitle = best ? result : `Cleared · ${time}`
+				completion = `${victory} · ${result}`
+				return record
+			}
+
 			function advance(dt) {
 				clock += dt
 				if (callAt !== null && clock >= callAt) {
@@ -1196,7 +1234,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						if (result === 'won' || result === 'lost') {
 							if (measure && result === 'lost' && !knock) count('world.fall')
 							measure?.(result)
-							island?.tally(result)
+							const record = result === 'won' ? scoreWin() : null
+							island?.tally(result, record)
 						}
 						if (flying) endFlight()
 						phase = 'beat'
@@ -1341,10 +1380,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					(phase === 'done' && frame.t >= replayEnd) ||
 					(phase === 'replay' && sim.over === 'lost')
 				) {
-					// The king is beaten when his crown goes, however long you ride him afterwards.
-					const beaten = sim.over === 'won' && sim.king ? sim.king.hitAt : sim.endedAt
-					const time = `${(beaten ?? sim.t).toFixed(1)}\u2009s`
-					title = sim.over === 'won' ? `Cleared · ${time}` : time
+					title = sim.over === 'won' ? resultTitle : `${(sim.endedAt ?? sim.t).toFixed(1)}\u2009s`
 					// Another go at a failed attempt is a Retry; a cleared level is played again.
 					action = sim.over === 'won' ? 'Play again' : 'Retry'
 				}
@@ -1354,7 +1390,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					!range &&
 					sim.over === 'won' &&
 					(phase === 'beat' || phase === 'replay')
-				const victory = sim.king ? 'The king' : standaloneName || `Level ${level}`
 				const aim =
 					phase === 'play' && !inspecting && sim.leverInReach(bob()) !== undefined
 						? 'catch'
@@ -1365,7 +1400,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 								: 'idle'
 				touch.frame(aim)
 				hud.update({
-					completed: winning ? `${victory} · ${(sim.endedAt ?? sim.t).toFixed(1)} s` : null,
+					completed: winning ? completion : null,
 					cameraDragging: rig.dragging,
 					title,
 					action,
@@ -1421,7 +1456,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					},
 					click: clickAction,
 					beckon: beckonPress,
-					restart: beginRound,
+					restart: () => beginRound(),
 					// `dt.game.jars.win()` under &debug: ends this fight as won, so what follows a win
 					// (tally, save, replay, return) can be checked without beating it.
 					...(new URLSearchParams(location.search).has('debug') && {

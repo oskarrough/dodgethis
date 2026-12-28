@@ -239,6 +239,15 @@
 	-webkit-text-stroke: var(--court-stroke);
 	paint-order: stroke fill;
 }
+/* A long level name and both times must still fit on a phone. */
+div.jars-inscription:not([hidden]) {
+	white-space: normal;
+	text-align: center;
+	text-wrap: balance;
+}
+.jars-inscription[data-action='Play again'] h1 {
+	max-width: calc(100vw - 24px);
+}
 .jars-inscription h1,
 .jars-inscription button {
 	margin: 0;

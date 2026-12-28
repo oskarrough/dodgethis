@@ -165,7 +165,7 @@ function drawWhole(app) {
 	}
 }
 
-export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
+export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 	const params = new URLSearchParams(location.search)
 	const fromStudio = params.get('from') === 'studio'
 	const trial = worldTrials.get(params.get('deck'))
@@ -199,6 +199,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 	setPlace('world')
 	const found = discoveries()
 	const cleared = memory?.cleared ?? new Set()
+	// Guests keep their times for this walk. Studio controls can change the fight.
+	const ordinary = params.size === 0 || (params.size === 1 && params.has('at'))
+	let combatBests = ordinary ? (memory?.combatBests ?? {}) : null
 	let kingBeaten = memory?.king ?? (preview && params.has('king'))
 	const reins = createReins()
 	const riding = () => carried(sim.king)
@@ -515,7 +518,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			bounds: island.deck,
 			island: true,
 		})
-		if (draft) island.placed = draft.devices ?? []
+		if (draft) {
+			island.placed = draft.devices ?? []
+			island.edited = true
+		}
 	}
 
 	// The world's own devices come first, so a draft rebuilt over them keeps them as they were.
@@ -3796,6 +3802,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (flying) toggleFly()
 		stopWalk() // bookmarks the last ordinary step before we give up the save
 		memory?.stopSaving()
+		combatBests = null
 		debugWalk = !debugWalk
 		stopWalk = run.use(controlWalk)
 	}
@@ -3898,6 +3905,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 		if (cameOut?.room === room && cameOut.facing) return false
 		return cameOut?.room !== room || -Math.sin(yaw) * x - Math.cos(yaw) * z > 0.5
 	}
+	function playRound(scope, fight) {
+		// Only Challenges with a time on the replay can set a record.
+		if (fight.level && !currentIsland()?.edited) fight.combatBests = combatBests
+		return startRound(scope, fight)
+	}
+
 	// Nido borrows the walk's night but brings its own sky and floor. As in a
 	// Challenge, the clock outside (including the sundial) waits until we leave.
 	function startRoom(room) {
@@ -3948,15 +3961,16 @@ export function startArchipelago(app, run, mesa, mountEditorNav, playRound) {
 			...(island.level === 1 && T.firstFight.yard),
 			losses: start.losses ?? 0,
 		}
-		const tally = (outcome) => {
+		const tally = (outcome, record) => {
 			if (terms && outcome === 'lost') terms.losses = start.losses = terms.losses + 1
 			// Written down before the replay, so closing the page during it can't lose the win.
 			if (outcome === 'won')
-				memory?.remember(
-					start.king
+				memory?.remember({
+					...(start.king
 						? { king: true }
-						: { cleared: [...new Set([...cleared, island.name])], lanterns: ferry.lanterns },
-				)
+						: { cleared: [...new Set([...cleared, island.name])], lanterns: ferry.lanterns }),
+					...record,
+				})
 		}
 		const opening = given ?? { ...localFeet(island), yaw, pitch }
 		const layout = start.king ? null : challengeDevices(start)
