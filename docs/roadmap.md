@@ -27,7 +27,7 @@ Within each region you keep a free order, with more than one way to contribute a
 
 Oskar asked for a place in the World where Levels 12 to 15 are much more competitive than the rest. The two chases south of the Sluice have made a start, and Levels 14 and 15 carry it on. The next ones should send somebody running at you while somebody else throws, so that every step you take changes what both of them do. See [The pursuit](../game-design.md#the-pursuit).
 
-Ice and slowing sand are an experiment, laid so far only in the glazier's yard. Most fights are halfway puzzles with delicate timings, so try a floor in one fight and see whether it gives the player a new decision before laying it anywhere else.
+Ice and slowing sand are an experiment, laid so far only in the glazier's yard, where a Snapper hunts you over them while Botijo throws. Most fights are halfway puzzles with delicate timings, so try a floor in one fight and see whether it gives the player a new decision before laying it anywhere else.
 
 ## Open questions
 

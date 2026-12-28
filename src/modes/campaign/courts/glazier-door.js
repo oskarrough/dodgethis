@@ -9,7 +9,7 @@ const { encounter, island: id } = catalogue.get(level)
 
 // The way into the glazier's yard: a walled porch behind the Baths' west wall. He poured some
 // glaze on its paving, so you have slid once before you reach his arch. The tile in the arch
-// shows what lies behind it, glaze on the left and sand on the right, as the two lanes do. The
+// shows what lies behind it, glaze on the left and sand on the right. The
 // lamp on top can be seen over the wall from the Baths, and burns once you have beaten him.
 const y = 1.8
 const middle = 36.45

@@ -273,10 +273,12 @@ export default {
 	height: 1.15,
 	// Floors that change the price of a step (floors.js). Glaze: m/s² your feet push and the glide
 	// sheds, and the share of speed a ball keeps at each touch. Sand: shares of the usual walk,
-	// dash and jump.
+	// dash and jump. `skid`: m/s a Snapper leaves his charge with on glaze, and `heels` the m/s² that stop
+	// him once he is off it.
 	floors: {
-		glaze: { push: 6, friction: 3, roll: 0.996 },
+		glaze: { push: 6, friction: 3, roll: 0.996, skid: 7 },
 		sand: { speed: 0.42, dash: 0.45, jump: 0.72 },
+		heels: 30,
 	},
 	// The hand
 	grace: 0.1, // real seconds from an early press until the fingers close

@@ -1,3 +1,4 @@
+import T from '../tune.js'
 import { clamp } from './motion.js'
 
 export const snapperRadius = 0.69,
@@ -14,7 +15,8 @@ export function snapperPose(s, t) {
 	if (s.dizzyAt != null) return dizzyPose(s, t)
 	const age = s.attackAt === null ? -1 : (s.downAt ?? t) - s.attackAt
 	const windup = s.windup ?? usual
-	const skid = Math.max(0, age - windup - rush)
+	// Out on the glaze his heels stay dug in for as long as he slides.
+	const skid = Math.min(Math.max(0, age - windup - rush), s.sliding ? 0.3 : Infinity)
 	const launch = clamp((age - windup) / 0.14)
 	const coil = clamp(age / windup) * (1 - launch)
 	const chomp = launch * (1 - clamp(skid / 0.06))
@@ -96,9 +98,41 @@ export function createSnappers(
 	// `calm` says he may not bite just now, and `goal` where he should be going meanwhile.
 	// `gapes`, in a first meeting: he holds his mouth wide open so long before he bites.
 	// `shadow`: his shadow runs ahead of every charge, as far as the stone he would meet.
-	{ emit, touches, miss, supported, navigation, struck, calm, goal, gapes, shadow },
+	// `floors` does to him what it does to you: sand clogs his run, and on glaze he can't stop.
+	{ emit, touches, miss, supported, navigation, struck, calm, goal, gapes, shadow, floors },
 ) {
 	const snappers = []
+	const footing = (p) => floors?.at({ x: p.x, y: 0, z: p.z }) ?? null
+	const pace = (p) => (footing(p) === 'sand' ? T.floors.sand.speed : 1)
+
+	// Metres he covers this step, once he is off. Jaws shut on glaze, he slides until something stops him.
+	function charge(s, age, dt) {
+		const floor = footing(s)
+		const { glaze, sand, heels } = T.floors
+		if (age - dt >= rush && floor === 'glaze') s.sliding ??= glaze.skid
+		if (s.sliding === undefined)
+			return (travel(age) - travel(age - dt)) * (floor === 'sand' ? sand.dash : 1)
+		const far = s.sliding * dt
+		s.sliding = Math.max(0, s.sliding - (floor === 'glaze' ? glaze.friction : heels) * dt)
+		return far
+	}
+
+	// How far his shadow runs: to the stone, or to where the sand or the end of his slide stops him.
+	function reach(s) {
+		const stone = 18 * (sweepObstacles(s, ahead(s, s.yaw, 18), toothRadius, obstacles) ?? 1)
+		if (!floors) return stone
+		const ghost = { x: s.x, z: s.z }
+		const dt = 1 / 60
+		let far = 0
+		for (let age = dt; far < stone && (age < rush + slide || ghost.sliding); age += dt) {
+			far += charge(ghost, age, dt)
+			Object.assign(ghost, ahead(s, s.yaw, far))
+		}
+		// His jaws reach on ahead of him, and his body may catch on a corner they would pass.
+		const corner = 18 * (sweepObstacles(s, ahead(s, s.yaw, 18), snapperRadius, obstacles) ?? 1)
+		return Math.min(stone, Math.min(far, corner) + 0.75)
+	}
+
 	function add({ x, z }) {
 		const s = {
 			x,
@@ -122,7 +156,7 @@ export function createSnappers(
 		const target = goal?.(s) ?? player
 		const to = route(s, target)
 		if (!to) return
-		const step = Math.min(4.9 * dt, gap(s, to))
+		const step = Math.min(4.9 * pace(s) * dt, gap(s, to))
 		const heading = Math.atan2(to.x - s.x, to.z - s.z)
 		// Skirt a live pot or a partner on the turn; never shove the player into cover.
 		for (const angle of [heading, heading + Math.PI / 2, heading - Math.PI / 2]) {
@@ -179,8 +213,7 @@ export function createSnappers(
 					continue
 				}
 				s.attackAt = t
-				if (shadow)
-					s.lane = 18 * (sweepObstacles(s, ahead(s, s.yaw, 18), toothRadius, obstacles) ?? 1)
+				if (shadow) s.lane = reach(s)
 				emit('ratchet', { x: s.x, z: s.z })
 				continue
 			}
@@ -192,7 +225,9 @@ export function createSnappers(
 				continue
 			}
 			if (age <= 0) continue
-			const distance = travel(age) - travel(age - dt)
+			const planted = s.sliding === undefined
+			const distance = charge(s, age, dt)
+			if (planted && s.sliding) emit('footing', { floor: 'glaze', x: s.x, z: s.z, foe: true })
 			const next = ahead(s, s.yaw, distance)
 			const from = teeth(s, snapperPose(s, t - dt))
 			const pose = snapperPose(s, t)
@@ -211,6 +246,7 @@ export function createSnappers(
 			Object.assign(s, ahead(s, s.yaw, distance * Math.min(1, wall)))
 			if (wall <= 1) {
 				s.attackAt = null
+				s.sliding = undefined
 				s.stride = pose.stride
 				if (age - dt < rush) emit('clack', { x: s.x, z: s.z })
 				struck(s, teeth(s, pose), rim)
@@ -220,8 +256,9 @@ export function createSnappers(
 				emit('clack', { x: s.x, z: s.z })
 				miss?.()
 			}
-			if (age >= rush + slide) {
+			if (age >= rush + slide && !s.sliding) {
 				s.attackAt = null
+				s.sliding = undefined
 				s.stride = pose.stride
 			}
 		}

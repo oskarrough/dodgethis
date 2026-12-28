@@ -1,24 +1,10 @@
-// The glazier's yard, in the Baths' own clay. The wall on the glaze side is dipped in celadon and
-// the one on the sand side left bare, so the lanes differ above the floor too. Botijo stands on a
-// pedestal in the mouth of the kiln arch: run to the arch and you run to him. The stage before him
-// is knee-high and can't be climbed, so whoever reaches the end looks over it at him, not at a wall.
+// The glazier's yard, in the Baths' own clay. The west wall is dipped in celadon and the east one
+// left bare, so you know which way you face when you have slid about. Botijo stands on a pedestal in
+// the middle of the pour, with glaze all round it, before the kiln arch.
 export const yardPaving = '#a9685c'
 
 export function glazierYard(boxes, { wall, on }) {
-	const [
-		behind,
-		left,
-		right,
-		jambLeft,
-		jambRight,
-		west,
-		east,
-		north,
-		divider,
-		block,
-		pedestal,
-		stage,
-	] = boxes
+	const [behind, left, right, jambLeft, jambRight, west, east, north, block, pedestal] = boxes
 	wall(behind, 'oxide')
 	wall(left, 'oxide', { cap: 'celadon', piers: 3.5 })
 	wall(right, 'oxide', { cap: 'sand', piers: 3.5 })
@@ -27,9 +13,7 @@ export function glazierYard(boxes, { wall, on }) {
 	wall(west, 'celadon', { cap: 'porcelain', piers: 4.4 })
 	wall(east, 'biscuit', { cap: 'sand', piers: 4.4 })
 	wall(north, 'umber')
-	wall(divider, 'porcelain')
 	wall(block, 'oxide', { cap: 'porcelain' })
-	wall(stage, 'sand', { cap: 'celadon' })
 	wall(pedestal, 'porcelain', { cap: 'celadon' })
 
 	on([north], ({ block: stone, vault, dome }) => {

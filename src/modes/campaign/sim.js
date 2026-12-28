@@ -485,6 +485,7 @@ export function createSimulation(
 							catchOnMiss()
 					},
 					shadow: !!encounter.shadows,
+					floors,
 					emit: fact,
 					touches: playerContact,
 					supported: onFloor,
@@ -2791,6 +2792,7 @@ export function createSimulation(
 			spiedAt: null,
 		})
 		fact('pop', { ...mouth, staggered: true, creature: 'snapper' })
+		if (floors?.at({ x: s.x, y: 0, z: s.z }) === 'glaze') bowl(s, mouth)
 		const { time, far: distance } = snapperTeeth
 		const from = { x: mouth.x, y: mouth.y + 0.35, z: mouth.z }
 		let best = null
@@ -2823,6 +2825,22 @@ export function createSimulation(
 			})
 		}
 	}
+
+	// Off the glaze he comes at full tilt. If that was a pot's pedestal, she comes down off it.
+	function bowl(s, mouth) {
+		const reach = snapperRadius + 0.1
+		const plinth = encounter.boxes.find(
+			(o) =>
+				Math.abs(s.x + Math.sin(s.yaw) * 0.1 - o.x) < o.halfX + reach &&
+				Math.abs(s.z + Math.cos(s.yaw) * 0.1 - o.z) < o.halfZ + reach,
+		)
+		if (!plinth) return
+		const push = { x: Math.sin(s.yaw), y: 0, z: Math.cos(s.yaw) }
+		for (const jar of jars)
+			if (jar.alive && !jar.coat && jar.y >= plinth.height && inBox(jar, plinth))
+				strikeJar(jar, { ...mouth, y: jar.y + 0.2 }, { push, square: 1 }, true)
+	}
+	const inBox = (p, o) => Math.abs(p.x - o.x) < o.halfX && Math.abs(p.z - o.z) < o.halfZ
 
 	// A tooth doesn't roll. It hops once or twice and lies there until you pick it up.
 	function settleTooth(ball, { normal }) {

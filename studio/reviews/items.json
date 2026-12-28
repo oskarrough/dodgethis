@@ -1,5 +1,19 @@
 [
 	{
+		"at": "2026-12-28T23:40:24.059Z",
+		"title": "The glazier's yard",
+		"ask": "Did you ever aim for the sand at full tilt, then wish you were back on the ice?",
+		"status": "To review",
+		"media": [],
+		"links": [
+			{
+				"label": "Play",
+				"href": "/play?level=17"
+			}
+		],
+		"page": "#2026-12-28-the-glazier-s-yard"
+	},
+	{
 		"at": "2026-12-28T23:38:58.958Z",
 		"title": "Level 5, two ways",
 		"ask": "Play three goes of each, and stop to aim after every catch. After the catch, did you pick the next target, or did the room pick for you?",

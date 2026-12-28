@@ -1,9 +1,16 @@
 {
 	"title": "The glazier's yard",
-	"seed": 1312,
+	"seed": 1712,
+	"crossfire": {
+		"stops": true
+	},
+	"shadows": true,
 	"armed": true,
 	"oneBall": true,
-	"spawn": { "x": 37, "z": 11.5 },
+	"spawn": {
+		"x": 37,
+		"z": 11.5
+	},
 	"footing": [
 		{
 			"kind": "glaze",
@@ -13,21 +20,36 @@
 			"halfZ": 2,
 			"round": 0.9
 		},
-		{ "kind": "sand", "x": 37, "z": 1, "halfX": 3, "halfZ": 1.5, "round": 0.5 },
+		{
+			"kind": "sand",
+			"x": 37,
+			"z": 1,
+			"halfX": 3,
+			"halfZ": 1.5,
+			"round": 0.5
+		},
 		{
 			"kind": "glaze",
-			"x": 34,
-			"z": -9.5,
-			"halfX": 2.7,
-			"halfZ": 5.5,
+			"x": 37,
+			"z": -12,
+			"halfX": 3.3,
+			"halfZ": 8,
 			"round": 1.6
 		},
 		{
 			"kind": "sand",
-			"x": 40,
-			"z": -9.5,
-			"halfX": 2.7,
-			"halfZ": 5.5,
+			"x": 32.3,
+			"z": -9,
+			"halfX": 1.35,
+			"halfZ": 3,
+			"round": 0.5
+		},
+		{
+			"kind": "sand",
+			"x": 41.7,
+			"z": -14.5,
+			"halfX": 1.35,
+			"halfZ": 3,
 			"round": 0.5
 		}
 	],
@@ -36,24 +58,97 @@
 			"preset": "tall",
 			"x": 37,
 			"y": 1.8,
-			"z": -20.1,
-			"fireAt": 1.2,
+			"z": -14,
+			"fireAt": 1.8,
 			"loft": [0.9, 0.6],
 			"put": true
 		}
 	],
 	"boxes": [
-		{ "x": 37, "z": 13.25, "halfX": 3.5, "halfZ": 0.25, "height": 2.2 },
-		{ "x": 33.75, "z": 6, "halfX": 0.25, "halfZ": 7, "height": 2.2 },
-		{ "x": 40.25, "z": 6, "halfX": 0.25, "halfZ": 7, "height": 2.2 },
-		{ "x": 32.25, "z": -1.25, "halfX": 1.75, "halfZ": 0.25, "height": 2.2 },
-		{ "x": 41.75, "z": -1.25, "halfX": 1.75, "halfZ": 0.25, "height": 2.2 },
-		{ "x": 30.75, "z": -11.375, "halfX": 0.25, "halfZ": 10.375, "height": 2.2 },
-		{ "x": 43.25, "z": -11.375, "halfX": 0.25, "halfZ": 10.375, "height": 2.2 },
-		{ "x": 37, "z": -21.5, "halfX": 6, "halfZ": 0.25, "height": 2.2 },
-		{ "x": 37, "z": -9.5, "halfX": 0.25, "halfZ": 5, "height": 0.8 },
-		{ "x": 34.95, "z": -9.5, "halfX": 1.55, "halfZ": 0.3, "height": 1.6 },
-		{ "x": 37, "z": -20.1, "halfX": 0.8, "halfZ": 0.8, "height": 1.8 },
-		{ "x": 37, "z": -18.725, "halfX": 6, "halfZ": 2.525, "height": 0.5, "stage": true }
+		{
+			"x": 37,
+			"z": 13.25,
+			"halfX": 3.5,
+			"halfZ": 0.25,
+			"height": 2.2
+		},
+		{
+			"x": 33.75,
+			"z": 6,
+			"halfX": 0.25,
+			"halfZ": 7,
+			"height": 2.2
+		},
+		{
+			"x": 40.25,
+			"z": 6,
+			"halfX": 0.25,
+			"halfZ": 7,
+			"height": 2.2
+		},
+		{
+			"x": 32.25,
+			"z": -1.25,
+			"halfX": 1.75,
+			"halfZ": 0.25,
+			"height": 2.2
+		},
+		{
+			"x": 41.75,
+			"z": -1.25,
+			"halfX": 1.75,
+			"halfZ": 0.25,
+			"height": 2.2
+		},
+		{
+			"x": 30.75,
+			"z": -11.375,
+			"halfX": 0.25,
+			"halfZ": 10.375,
+			"height": 2.2
+		},
+		{
+			"x": 43.25,
+			"z": -11.375,
+			"halfX": 0.25,
+			"halfZ": 10.375,
+			"height": 2.2
+		},
+		{
+			"x": 37,
+			"z": -21.5,
+			"halfX": 6,
+			"halfZ": 0.25,
+			"height": 2.2
+		},
+		{
+			"x": 37,
+			"z": -2.8,
+			"halfX": 1,
+			"halfZ": 0.3,
+			"height": 2.6
+		},
+		{
+			"x": 37,
+			"z": -14,
+			"halfX": 0.8,
+			"halfZ": 0.8,
+			"height": 1.8
+		}
+	],
+	"zones": [
+		{
+			"x": 37,
+			"z": -18.5,
+			"r": 0.8,
+			"put": true,
+			"preset": "snapper",
+			"firstAt": 2.6,
+			"interval": 1.5,
+			"count": 2,
+			"waitForDefeat": true,
+			"shotDelay": 0.9,
+			"clear": 4.5
+		}
 	]
 }
