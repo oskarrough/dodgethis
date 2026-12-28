@@ -1,5 +1,19 @@
 [
 	{
+		"at": "2026-12-28T00:08:10.140Z",
+		"title": "After you",
+		"ask": "What would you try on your second visit?",
+		"status": "To review",
+		"media": [],
+		"links": [
+			{
+				"label": "Play",
+				"href": "/play?trial=after-you"
+			}
+		],
+		"page": "#2026-12-28-after-you"
+	},
+	{
 		"at": "2026-12-27T20:07:31.173Z",
 		"title": "Throw clearance",
 		"ask": "Do close throws now go where you expect?",
