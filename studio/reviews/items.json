@@ -1,19 +1,5 @@
 [
 	{
-		"at": "2026-12-28T11:35:40.050Z",
-		"title": "Flight momentum",
-		"ask": "Does the speed you gain in a dive carry you through a climbing turn?",
-		"status": "To review",
-		"media": [],
-		"links": [
-			{
-				"label": "Play",
-				"href": "/play?at=80.4,7.2,65,-1.57,0"
-			}
-		],
-		"page": "#2026-12-28-flight-momentum"
-	},
-	{
 		"at": "2026-12-28T11:35:10.463Z",
 		"title": "Keep him up, with spin",
 		"ask": "When you catch him on one side, does he spin the way you meant?",
