@@ -1,1 +1,20 @@
-[]
+[
+	{
+		"at": "2026-12-28T23:38:58.958Z",
+		"title": "Level 5, two ways",
+		"ask": "Play three goes of each, and stop to aim after every catch. After the catch, did you pick the next target, or did the room pick for you?",
+		"status": "To review",
+		"media": [],
+		"links": [
+			{
+				"label": "A",
+				"href": "/play?level=5&trial=a"
+			},
+			{
+				"label": "B",
+				"href": "/play?level=5&trial=b"
+			}
+		],
+		"page": "#2026-12-28-level-5-two-ways"
+	}
+]
