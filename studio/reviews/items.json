@@ -1,5 +1,19 @@
 [
 	{
+		"at": "2026-12-28T11:26:33.161Z",
+		"title": "Level 21, After you",
+		"ask": "Where did you find your first clear shot at Tinaja?",
+		"status": "To review",
+		"media": [],
+		"links": [
+			{
+				"label": "Play",
+				"href": "/play?level=21"
+			}
+		],
+		"page": "#2026-12-28-level-21-after-you"
+	},
+	{
 		"at": "2026-12-28T11:35:10.463Z",
 		"title": "Keep him up, with spin",
 		"ask": "When you catch him on one side, does he spin the way you meant?",
@@ -16,20 +30,6 @@
 			}
 		],
 		"page": "#2026-12-28-keep-him-up-with-spin"
-	},
-	{
-		"at": "2026-12-28T10:58:15.987Z",
-		"title": "After you, take two",
-		"ask": "Did you mean to open the shutter the first time it happened?",
-		"status": "To review",
-		"media": [],
-		"links": [
-			{
-				"label": "Play",
-				"href": "/play?level=21"
-			}
-		],
-		"page": "#2026-12-28-after-you-take-two"
 	},
 	{
 		"at": "2026-12-27T20:07:31.173Z",
