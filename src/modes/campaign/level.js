@@ -59,6 +59,7 @@ const courtSun = new Map([
 	[12, [-1.1, 1, 0.72]],
 	[13, [-0.86, 1, 0.41]],
 	[20, [-1.22, 1, 0.54]],
+	[23, [-0.96, 1, 0.28]],
 ])
 
 // Build a playable level (terrain, view, opening sim at t = 0) once so it can be previewed through

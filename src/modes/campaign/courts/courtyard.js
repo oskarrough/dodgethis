@@ -7,7 +7,7 @@ import { lowerCourts } from './lower-courts.js'
 import { upperCourts } from './upper-courts.js'
 import { glazierYard, yardPaving } from './glazier-yard.js'
 import { bellRoom, roomPaving } from './bell-room.js'
-import { potteryWorks, aqueductTerrace } from './pursuit.js'
+import { potteryWorks, aqueductTerrace, tollhouse } from './pursuit.js'
 import { coronation, runner } from './coronation.js'
 import { theatre } from './theatre.js'
 import { catalogue } from '../catalogue.js'
@@ -64,6 +64,7 @@ for (const [level, build] of [
 	[17, glazierYard],
 	[20, coronation],
 	[21, theatre],
+	[23, tollhouse],
 ])
 	courts.set(level, registerCourt(catalogue.get(level).encounter.boxes, build))
 

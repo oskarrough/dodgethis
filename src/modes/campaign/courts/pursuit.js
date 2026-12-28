@@ -87,3 +87,29 @@ export function aqueductTerrace([north, south, west, east], { wall, on }) {
 		block('celadon', 4.4, -10.8, 3.85, 2.3, 9.08, 9.61)
 	})
 }
+
+// Peaje. The toll collector lives above the gate. The beams beneath his
+// windows keep the same green glaze as the shutter in the opening below.
+export function tollhouse([left, right, back, sill, west, east, rear, wing, south], { wall, on }) {
+	for (const pier of [left, right]) wall(pier, 'oxide', { cap: 'sand', piers: 3 })
+	wall(back, 'umber', { cap: 'biscuit' })
+	wall(sill, 'oxide', { cap: 'celadon' })
+	wall(wing, 'oxide', { cap: 'porcelain' })
+	for (const side of [west, east, rear, south]) wall(side, 'biscuit', { cap: 'sand', piers: 3.1 })
+	on([left, right], ({ block, vault, dome }) => {
+		block('umber', -6, -7, 6.4, 1.74, 3.1, 3.54, 0.08)
+		block('celadon', -6, -6.68, 7.3, 1.38, 3.38, 3.65, 0.07)
+		for (const x of [-8, -6, -4])
+			vault('sand', x, -6.83, 2, 1.24, 3.6, 5.54, 0.66, 4.48, { bevel: 0.06 })
+		block('oxide', -6, -7.08, 7.06, 2.06, 5.47, 5.76)
+		for (const { x, z } of [left, right]) {
+			block('biscuit', x, z, 2.45, 2.45, 5.18, 5.73)
+			dome('oxide', x, z, 5.7, 1.25)
+			block('sand', x, z, 0.36, 0.36, 6.86, 7.54, 0.17)
+		}
+	})
+	on([west], ({ block, tree }) => {
+		block('oxide', -13.6, -1.5, 3.1, 5.2, -0.1, 3.18)
+		tree(-13, -1.6, 3.18, 0.85)
+	})
+}

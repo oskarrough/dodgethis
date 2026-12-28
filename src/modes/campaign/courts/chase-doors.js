@@ -6,10 +6,12 @@ import { snapperFigure } from '../creatures/snapper-figure.js'
 import { snapperPose } from '../creatures/snapper.js'
 import { jarFigure } from '../creatures/jar-figure.js'
 import { easeOver } from '../creatures/motion.js'
+import { createDeviceView } from '../devices-view.js'
+import { plateHalf } from '../devices.js'
 import { addSpan, addTerrace } from './arch-route.js'
 import { levelRound } from './level-door.js'
 
-// Straight on from the Sluice landing, four arches with a keeper in each.
+// Straight on from the Sluice landing, five arches with a keeper in each.
 const y = 3.6
 const z = 86
 const doors = [
@@ -17,6 +19,7 @@ const doors = [
 	{ x: 44, level: 13 },
 	{ x: 39, level: 14 },
 	{ x: 54, level: 15 },
+	{ x: 59, level: 23 },
 ]
 const strike = { every: 3.6, reach: 1.1 } // the Spearfisher at his practice: seconds, metres
 const shutter = { slats: 8, tall: 0.6, head: 4.15, near: 9 } // metres
@@ -24,20 +27,36 @@ const shutter = { slats: 8, tall: 0.6, head: 4.15, near: 9 } // metres
 export function buildChaseTerrace(local, collision) {
 	addSpan(local, collision, { from: [49, y, 72.2], to: [49, y, 79], width: 3.88, kerb: 'oxide' })
 	addTerrace(local, collision, {
-		cx: 46.5,
+		cx: 49,
 		cz: 83.5,
 		y,
-		w: 20,
+		w: 25,
 		d: 9,
 		clay: 'sand',
 		kerb: 'oxide',
-		gaps: { north: [[49, 1.94]] },
+		gaps: {
+			north: [
+				[49, 1.94],
+				[59.25, 2.25],
+			],
+			east: [[82.125, 3.125]],
+		},
 	})
 	// The beasts stand in the recess. The solid face is at the bars, just beyond the threshold,
 	// so a shut door stops you before you can stand in its keeper.
-	local.block('umber', 46.5, z + 1.3, 20, 1.4, y - 0.3, y + 5)
-	collision.block('umber', 46.5, z + 0.62, 20, 2.76, y - 0.3, y + 5)
+	local.block('umber', 49, z + 1.3, 25, 1.4, y - 0.3, y + 5)
+	collision.block('umber', 49, z + 0.62, 25, 2.76, y - 0.3, y + 5)
+	// Three blind arches on the return, high above the walking line.
+	local.block('celadon', 60.7, 82.55, 0.46, 4.95, y + 2.45, y + 2.65, 0.06)
+	for (const bay of [80.95, 82.55, 84.15])
+		local.vault('biscuit', 60.7, bay, 1.6, 0.38, y + 2.6, y + 5.6, 0.55, y + 4.55, { side: true })
 	for (const w of [local, collision]) {
+		// Altamesa's gallery is just a leap away. Return the tollhouse round the
+		// exposed corner, above a jump from its rim, leaving the old kerb clear.
+		w.block('oxide', 59.25, 79.5, 4.5, 1, y, y + 6.3)
+		w.block('oxide', 61.08, 82.625, 0.76, 5.25, y, y + 6.3)
+		w.block('sand', 59.25, 79.5, 4.5, 1.1, y + 6.3, y + 6.55, 0.06)
+		w.block('sand', 61.08, 82.65, 0.86, 5.2, y + 6.3, y + 6.55, 0.06)
 		for (const { x } of doors) {
 			w.vault('oxide', x, z, 5, 1.5, y, y + 5.6, 1.8, y + 3)
 			w.vault('porcelain', x, z - 0.8, 4.25, 0.35, y, y + 5.1, 1.64, y + 3)
@@ -111,9 +130,39 @@ function shutterKeeper(scene, x, signal) {
 		},
 	}
 }
-const keepers = { 12: snapperKeeper, 13: heronKeeper, 14: spearKeeper, 15: shutterKeeper }
 
-// The bars on the second arch go up when you beat the Snapper. The other three stand open from the
+// Two steps across the threshold and a look up the road before he goes back.
+function tollKeeper(scene, x, signal) {
+	const figure = snapperFigure()
+	const owned = []
+	const plate = createDeviceView(scene, (o) => (owned.push(o), o))
+	const mark = 0.62
+	plate.set([{ device: 'plate', x: x + mark, y, z: z - 0.12 }])
+	signal.addEventListener('abort', () => owned.forEach((o) => o.dispose()), { once: true })
+	return {
+		figure,
+		draw(time) {
+			const u = time % 4
+			const across = easeOver(u, 0, 1.2) - easeOver(u, 2, 1.2)
+			const stride = (u < 2 ? across : 2 - across) * 2 * Math.PI
+			const offset = 1.36 * across - 0.68
+			const down = Math.abs(offset - mark) <= plateHalf
+			plate.draw({ plates: [down] })
+			figure.root.position.set(x + offset, y + (down ? 0.02 : 0), z - 0.12)
+			figure.root.rotation.y = Math.PI + (u < 2 ? -1 : 1) * Math.sin(Math.PI * across)
+			figure.draw(snapperPose({ stride, attackAt: null, downAt: null }, time), time)
+		},
+	}
+}
+const keepers = {
+	12: snapperKeeper,
+	13: heronKeeper,
+	14: spearKeeper,
+	15: shutterKeeper,
+	23: tollKeeper,
+}
+
+// The bars on the second arch go up when you beat the Snapper. The other four stand open from the
 // start, and every keeper stays for a rematch.
 export function chaseDoors(scene, signal, memory, cleared) {
 	const gold = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.05, 0.32) })
@@ -138,7 +187,7 @@ export function chaseDoors(scene, signal, memory, cleared) {
 	)
 	return doors.map(({ level, x }) => {
 		const id = `island-level-${level}`
-		const outside = { x, y, z: z - 3.5, yaw: 0, pitch: 0 }
+		const outside = { x, y, z: z - 3.5, yaw: level === 23 ? Math.PI / 2 : 0, pitch: 0 }
 		const next = { ...outside, x: barred.x, z: z - 5, yaw: Math.PI, pitch: 0.1 }
 		const lamp = new THREE.Mesh(globe, iron)
 		lamp.layers.set(FORWARD_LAYER)
