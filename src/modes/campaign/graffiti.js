@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { noise, onBus } from '../../core/audio.js'
+import { onBus, playSample, worldLoop } from '../../core/audio.js'
 import { PALETTE } from '../../core/style.js'
 import { night } from './courts/night.js'
 import { FORWARD_LAYER, makeStyleMaterial, sceneDepth } from '../../core/stylepass.js'
@@ -348,34 +348,52 @@ export function worldGraffiti(
 	let spraying = null // { latched } while paint is coming out
 	let last = null // where the paint last landed
 	let water = null // seconds the right button has been down
-	let hiss = 0
 	let t = 0
 	let hands = null
 	let swapped = -Infinity
 	let shook = -Infinity // when the can last rattled
 	const wrist = { yaw: 0, pitch: 0, way: 0, turns: [] }
 
-	const sound = (play) => onBus('world', play)
-	const rattle = () =>
-		sound(() => {
-			for (const [i, from] of [2600, 3100, 2400].entries())
-				setTimeout(() => noise({ from, to: from * 0.8, dur: 0.04, gain: 0.08, q: 6 }), i * 70)
-		})
-	const clink = () => sound(() => noise({ from: 1900, to: 900, dur: 0.07, gain: 0.1, q: 5 }))
+	const sound = (url, gain, rate = 1) =>
+		onBus('world', () => playSample(url, { gain, rate, rateJitter: 0.05 }))
+	const rattle = () => sound('/sfx/kept/graffiti.shake--bead-001.ogg', 0.55, 0.92)
+	const clink = () => sound('/sfx/kept/graffiti.clink--bead-001.ogg', 0.36, 0.86)
 
+	// A valve opens and shuts much faster than the wash of a distant waterfall.
+	const valve = { attack: 0.005, release: 0.004 }
+	const hiss = worldLoop('/sfx/kept/graffiti.spray--aerosol-001.ogg', signal, valve)
+	const jet = worldLoop('/sfx/kept/aqueduct.channel--trickle-001.ogg', signal, valve)
+	let open = null
+	function nozzle() {
+		let flow = spraying ? hiss : null
+		if (water !== null) flow = water >= WASH.tap ? jet : null
+		if (open !== flow) {
+			open?.()
+			if (flow) sound('/sfx/kept/tap--click-in.ogg', 0.52, 1.2)
+			else sound('/sfx/kept/tap--click-out.ogg', 0.85, 1.35)
+			open = flow
+		}
+		// Keep asking while held: the first stroke can begin before its sample has decoded.
+		if (flow) flow(flow === hiss ? 0.2 : 0.68)
+	}
 	function stop() {
 		spraying = last = null
+		nozzle()
+	}
+	function still() {
+		water = null
+		stop()
 	}
 	function hold(next) {
 		if (next === hand) return
-		stop()
-		water = null
+		still()
 		hand = next
 		wrist.turns.length = 0
 		if (next === null) clink()
 		else {
 			shook = t
 			rattle()
+			hiss.warm()
 		}
 	}
 
@@ -455,14 +473,14 @@ export function worldGraffiti(
 		if (!count) return
 		const newest = line[count - 1]
 		strike((i) => line[i] === newest)
-		sound(() => noise({ from: 700, to: 1500, dur: 0.09, gain: 0.05, q: 1.5 }))
+		sound('/sfx/kept/tap--click-soft.ogg', 0.8)
 	}
 
 	const up = new THREE.Vector3(0, 1, 0)
 	const side = new THREE.Vector3()
 	const rise = new THREE.Vector3()
 	const toward = new THREE.Vector3()
-	function wash(sight, dt) {
+	function wash(sight) {
 		const hit = cast(sight, WASH.far)
 		// From just below and to the left of the eye, where the glove holds the can.
 		const fx = sight.x - 0.13 * Math.cos(sight.yaw) - 0.3 * Math.sin(sight.yaw)
@@ -506,10 +524,6 @@ export function worldGraffiti(
 					) < WASH.wide
 				)
 			})
-		}
-		if ((hiss -= dt) <= 0) {
-			hiss = 0.09
-			sound(() => noise({ from: 1500, to: 900, dur: 0.14, gain: 0.04, q: 0.5 }))
 		}
 	}
 
@@ -568,6 +582,7 @@ export function worldGraffiti(
 			else {
 				stop()
 				spraying = { latched: !button, fresh: true, owed: between(DRIP.every), pool: null }
+				nozzle()
 				lines++
 			}
 			return true
@@ -580,18 +595,17 @@ export function worldGraffiti(
 			if (hand === null) return false
 			stop()
 			water = 0
+			jet.warm()
 			return true
 		},
 		// Let go soon and it was only an undo.
 		rinsed() {
 			if (water !== null && water < WASH.tap) undo()
 			water = null
+			nozzle()
 		},
 		// A press that was called off: neither paint nor water, and no undo.
-		still() {
-			stop()
-			water = null
-		},
+		still,
 		// A live fight is fought on clean stone. The paint is there again afterwards.
 		hide(on) {
 			root.visible = !on
@@ -599,11 +613,7 @@ export function worldGraffiti(
 		update(dt, sight, busy) {
 			stream.visible = splash.visible = false
 			for (const drop of drops) drop.visible = false
-			if (!dt) {
-				stop()
-				water = null
-				return
-			}
+			if (!dt) return still()
 			t += dt
 			if (busy && hand !== null) hold(null)
 			paint.material.uniforms.now.value = t
@@ -633,14 +643,9 @@ export function worldGraffiti(
 			}
 			if (water !== null) {
 				water += dt
-				if (water >= WASH.tap) wash(sight, dt)
-			} else if (spraying) {
-				spray(sight, dt)
-				if ((hiss -= dt) <= 0) {
-					hiss = 0.07
-					sound(() => noise({ from: 5200, to: 4300, dur: 0.11, gain: 0.035, q: 0.6 }))
-				}
-			}
+				if (water >= WASH.tap) wash(sight)
+			} else if (spraying) spray(sight, dt)
+			nozzle()
 		},
 		// After the glove is drawn: the can stands in it where the ball would lie.
 		dress(glove) {

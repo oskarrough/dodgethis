@@ -426,29 +426,15 @@ export async function playSample(
 }
 
 // A continuous world sound follows the camera without retriggering or ducking the score.
-// Fetch only on first hearing. A late decode cannot start a voice after pause or exit.
-export function worldLoop(url, signal) {
+// A tool can warm its loop on pickup. Decoding it never starts a voice after pause or exit.
+export function worldLoop(url, signal, { attack = 0.06, release = 0.015 } = {}) {
 	let requested = false
 	let buffer, level, panner, filter
-	return (gain = 0, pan = 0, cutoff = 16000) => {
+	function play(gain = 0, pan = 0, cutoff = 16000) {
 		if (signal.aborted) return
 		if (!level) {
-			if (
-				!gain ||
-				!gestureReceived ||
-				!tune.output.sound ||
-				!volumes.sound ||
-				!ctx ||
-				ctx.state !== 'running'
-			)
-				return
-			if (!requested) {
-				requested = true
-				load(url)
-					.then((decoded) => (buffer = decoded))
-					.catch((error) => console.warn('audio: loop failed:', url, error))
-			}
-			if (!buffer) return
+			if (!gain || !ctx || ctx.state !== 'running' || !tune.output.sound || !volumes.sound) return
+			if (!buffer) return play.warm()
 			const source = ctx.createBufferSource()
 			source.buffer = buffer
 			source.loop = true
@@ -474,10 +460,19 @@ export function worldLoop(url, signal) {
 		const now = ctx.currentTime
 		// A camera that isn't placed yet would hand over NaN, which the browser refuses with an error.
 		if (![gain, pan, cutoff, now].every(Number.isFinite)) return
-		level.gain.setTargetAtTime(gain * tune.output.volume, now, gain ? 0.06 : 0.015)
+		level.gain.setTargetAtTime(gain * tune.output.volume, now, gain ? attack : release)
 		panner.pan.setTargetAtTime(pan, now, 0.035)
 		filter.frequency.setTargetAtTime(cutoff, now, 0.06)
 	}
+	play.warm = () => {
+		if (requested || signal.aborted || !gestureReceived || !tune.output.sound || !volumes.sound)
+			return
+		requested = true
+		load(url)
+			.then((decoded) => (buffer = decoded))
+			.catch((error) => console.warn('audio: loop failed:', url, error))
+	}
+	return play
 }
 
 const pick = (arr) => arr[(Math.random() * arr.length) | 0]

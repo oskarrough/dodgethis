@@ -14,6 +14,20 @@
 		"page": "#2026-12-28-level-9"
 	},
 	{
+		"at": "2026-12-28T10:49:05.641Z",
+		"title": "Spray cans",
+		"ask": "When you shake the can and paint a line, does it sound like spray paint?",
+		"status": "To review",
+		"media": [],
+		"links": [
+			{
+				"label": "Play",
+				"href": "/play?at=76.9,1.8,63.3,0,-0.15"
+			}
+		],
+		"page": "#2026-12-28-spray-cans"
+	},
+	{
 		"at": "2026-12-28T00:08:10.140Z",
 		"title": "After you",
 		"ask": "What would you try on your second visit?",
