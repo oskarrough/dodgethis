@@ -236,7 +236,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 	const view = createArchipelagoView(app.scene, archipelago, app.renderer)
 	const walk = new THREE.Group()
 	app.scene.add(walk)
-	const swoop = cloudSwoop(walk, architecture, fallY, run.signal, memory?.swoops)
+	const swoop = cloudSwoop(walk, architecture, fallY, run.signal)
 	const play = createLevelView(walk, null, false, {
 		world: architecture,
 		inkBall: view.inkBall,
@@ -664,6 +664,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 
 	let debugWalk = false
 	let dashStart = null
+	let calledWind = false
 	let active = true
 	let flying = false // Debug: the lens leaves the player's eyes; the player waits where it began.
 	let lockedAtTakeoff = false
@@ -784,7 +785,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 			lanterns: ferry.lanterns,
 			doorkeeper: keeper.solved(),
 			little: keeper.woken(),
-			swoops: swoop.knows,
 			...earned,
 		})
 	}
@@ -1971,10 +1971,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 			// A gamepad has no jump out here, so its dash calls the wind.
 			const called = input.jump || (input.dash && app.input.activeDevice() === 'gamepad')
 			const look = swoop.step(dt, { ...input, jump: called })
-			if (look.down) {
-				settle(swoop.ground)
-				if (swoop.knows !== memory?.swoops) saveProgress()
-			} else ({ yaw, pitch } = look)
+			if (look.down) settle(swoop.ground)
+			else ({ yaw, pitch } = look)
 			Object.assign(input, {
 				move: { x: 0, z: 0 },
 				jump: false,
@@ -1984,6 +1982,9 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 			})
 		}
 		const p = sim.player
+		// Keep a fresh jump on the way down until we know whether there's a ledge below.
+		// The pad's dash still propels you here, so it mustn't also call the wind.
+		calledWind = !p.grounded && p.vy <= 0 && !riding() && (calledWind || input.jump)
 		if (!sailing && !riding() && !falling && !challenging)
 			input.move = copycat.stride(input.move, p, yaw, Math.min(dt, 1 / 30))
 		const { x: side, z: ahead } = input.move
@@ -2058,11 +2059,10 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 		if (ground) {
 			count('world.fall')
 			const over = { ...p }
-			const lost = !leaptAtHeron(safe.at, p) && backOnWestGlass(safe.at)
 			const back = leaptAtHeron(safe.at, p)
 				? places.heronLeap.to
 				: (upTowerStair(safe.at) ??
-					lost ??
+					backOnWestGlass(safe.at) ??
 					backOnWestBridge(safe.at, p, cleared.has('island-level-3')) ??
 					backOnRaceBridge(safe.at, p) ??
 					backOnPorch(safe.at, p) ??
@@ -2071,7 +2071,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 			const look = { yaw, pitch }
 			cancelBeckon()
 			settle(ground)
-			swoop.begin(over, { ...safe.at }, !!lost && back === lost)
+			swoop.begin(over, { ...safe.at }, calledWind)
 			;({ yaw, pitch } = look)
 		}
 		if (sailing && !ferry.sailing) saveProgress()

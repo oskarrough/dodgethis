@@ -103,8 +103,6 @@ export function worldMemory(gameId, onFailure) {
 		guacharo: world?.guacharo === true,
 		// The stick owl's sticks by his doors, and how long until he is next about (stick-owl.js).
 		stickOwl: world?.stickOwl,
-		// You have called the wind home from a fall, so the next fall is yours to fly.
-		swoops: world?.swoops === true,
 		nido: world?.nido === true,
 		// The glazier's yard behind the Baths is won.
 		glazier: world?.glazier === true,
