@@ -16,7 +16,7 @@ import './momo.css'
 // Look at him and he opens an eye, lifts his head and yawns. Stand and watch him do it and you catch it: your
 // eyelids sink. For a while afterwards a jar you look at catches it from you. Stand through three of his yawns
 // and you are asleep on the paving, seen from outside, for ten seconds, while he has a look at you. Any
-// press, or a push of the mouse, wakes you, and does nothing else. The lens only ever changes places behind shut lids.
+// press wakes you and does nothing else. The lens only ever changes places behind shut lids.
 // He won't send you off again until you have walked away and come back.
 //
 // While `momo.asleep` the walk takes no input: `momo.rouse()` hears that there was some, and is true once a nap,
@@ -34,7 +34,6 @@ const CARRIES = 10 // seconds for which you can give it to somebody else
 const SNOOZE = 10
 const FALL = 1.1 // your lids go down for good
 const WAKE = { gently: { shut: 0.55, open: 0.9 }, quickly: { shut: 0.14, open: 0.35 } }
-const JOG = 60 // pixels of mouse that wake you
 const { hypot, sin, cos, PI } = Math
 
 // A jar has no mouth to yawn with, so she tries not to. Up she draws, eyes screwed shut and handles stretched,
@@ -164,7 +163,6 @@ export function momoAt(scene, signal, { jars, clear }) {
 	let turn = 0
 	let aside = 1 // which cheek he yawns over
 	let given = null // { jar, age }: who has caught it from you, and how far on she is
-	let jogged = 0
 	const his = [1, 1]
 	const lensEye = new THREE.Vector3()
 	const lensTo = new THREE.Vector3()
@@ -182,7 +180,6 @@ export function momoAt(scene, signal, { jars, clear }) {
 		given = null
 		nap = null
 		outside = false
-		jogged = 0
 		lids(0)
 		if (sleeper) sleeper.root.visible = false
 	}
@@ -351,7 +348,6 @@ export function momoAt(scene, signal, { jars, clear }) {
 			)
 			if (age < FALL) return
 			nap = { kind: 'asleep', age: 0 }
-			jogged = 0
 			outside = true
 			yawn = null
 			placeLens(sim)
@@ -425,10 +421,8 @@ export function momoAt(scene, signal, { jars, clear }) {
 	}
 	momo.solids = solids
 	Object.defineProperty(momo, 'asleep', { get: () => outside })
-	momo.rouse = (pixels = Infinity) => {
+	momo.rouse = () => {
 		if (!outside || nap.heard) return false
-		jogged += pixels
-		if (jogged <= JOG) return false
 		if (nap.kind === 'asleep') wake(WAKE.quickly)
 		return (nap.heard = true)
 	}

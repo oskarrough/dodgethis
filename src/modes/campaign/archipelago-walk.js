@@ -1802,8 +1802,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 	// before it counts again. Anything pressed after it counts at once.
 	let pushSpent = false
 	let wakingKey = null
-	function rouse(pixels) {
-		if (!momo.rouse(pixels)) return false
+	function rouse() {
+		if (!momo.rouse()) return false
 		pushSpent = true
 		touch.drop()
 		return true
@@ -1826,9 +1826,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 		pitch = THREE.MathUtils.clamp(pitch - down, -1.35, Math.PI / 2 - 0.001)
 	}
 	const onMove = (e) => {
-		if (!active || !locked()) return
-		if (momo.asleep) rouse(Math.abs(e.movementX) + Math.abs(e.movementY))
-		else look(e.movementX * T.look, e.movementY * T.look)
+		if (!active || !locked() || momo.asleep) return
+		look(e.movementX * T.look, e.movementY * T.look)
 	}
 	const onKey = (e) => {
 		const altGrTilde = e.key === '~' && e.getModifierState('AltGraph')
@@ -2695,7 +2694,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 		touch.own(scope.signal, {
 			live: () => active && !flying && !closeEditor,
 			look(across, down) {
-				if (momo.asleep) rouse(Math.hypot(across, down) / T.touch.look)
+				if (momo.asleep) rouse()
 				else look(across, down)
 			},
 			act: throwBall,
