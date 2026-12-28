@@ -10,6 +10,8 @@
 import T from '../tune.js'
 import { addSpan, addTerrace, makeSegment } from './arch-route.js'
 import { cutAltamesa, lowSun } from './altamesa.js'
+import { theatreGap } from './after-you-door.js'
+import { gabanGap } from './gaban-door.js'
 import { buildGnomonHint } from './gnomon-hint.js'
 import { buildMirrorPair } from './mirror-pair.js'
 import { cornerKerb } from './stick-burrows.js'
@@ -227,7 +229,7 @@ function buildMirrors(collision, glassSteps) {
 			d: 4.4,
 			clay: 'sand',
 			kerb: 'biscuit',
-			gaps: { west: [[56, 1.7]], south: [[23, 1.7]] },
+			gaps: { west: [[56, 1.7]], south: [[23, 1.7]], east: [gabanGap] },
 		})
 		addSpan(local, collision, { from: [23, 3.6, 59.2], to: [23, 3.6, 65.05], width: 3 })
 		const posts = solid(local, collision)
@@ -412,7 +414,7 @@ function buildAltamesa(collision) {
 			d: 4.4,
 			clay: 'sand',
 			kerb: 'oxide',
-			gaps: { south: [[73.6, 1.3]], west: [[45.75, 1.3]] },
+			gaps: { south: [[73.6, 1.3]], west: [[45.75, 1.3]], east: [theatreGap] },
 		})
 		addSpan(local, collision, {
 			from: [71.4, floor, 45.75],

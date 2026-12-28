@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import levels from '../levels.json'
-import { heltborgLevel } from '../progress.js'
+import { heltborgLevel, levelName } from '../catalogue.js'
 import { bellStairDevices, buildBellStair, kerbGap } from './aqueduct-bell.js'
 import { buildStatueRoom, statuePortal, statueRoomDevices } from './statue-room.js'
 import { buildDrainPool, drainDevices } from './aqueduct-drain.js'
@@ -37,6 +37,8 @@ import {
 	upperCourts,
 } from './upper-courts.js'
 import { bathsBell } from './still-water.js'
+import { buildAfterYouTheatre } from './after-you-door.js'
+import { buildGabanDen } from './gaban-door.js'
 import { buildChaseTerrace } from './chase-doors.js'
 import { buildGlazierPorch, glazierGap } from './glazier-door.js'
 import { buildCrackedKiln, crackedKilnSpots, shaftMouth } from './cracked-kiln.js'
@@ -381,6 +383,8 @@ const BETWEEN = {
 	doorkeeper: 'The doorkeeper’s lodge',
 	glazier: 'The glazier’s porch',
 	chases: 'The chases',
+	theatre: 'The little theatre',
+	'gaban-den': 'Gabán’s porch',
 	'orchard-loft': 'The Orchard’s loft',
 	'bridges-east': 'East bridges',
 }
@@ -388,8 +392,7 @@ const BETWEEN = {
 export function placeName(island) {
 	if (!island) return 'the World'
 	if (island.heltborg) return 'Heltborg'
-	if (island.level === 1) return "Level 1, Potter's Yard"
-	return island.level ? `Level ${island.level}` : (BETWEEN[island.name] ?? 'Bridges')
+	return island.level ? levelName(island.level) : (BETWEEN[island.name] ?? 'Bridges')
 }
 
 // The island whose stone is nearest, by distance to its footprint (a form's offset is its corner
@@ -821,6 +824,18 @@ export function buildArchipelago() {
 			name: 'chases',
 			build(local) {
 				buildChaseTerrace(local, collision)
+			},
+		},
+		{
+			name: 'theatre',
+			build(local) {
+				buildAfterYouTheatre(local, collision)
+			},
+		},
+		{
+			name: 'gaban-den',
+			build(local) {
+				buildGabanDen(local, collision)
 			},
 		},
 		{
