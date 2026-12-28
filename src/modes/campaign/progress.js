@@ -10,8 +10,10 @@ export function recordClear(level, tenths, encounter, island) {
 	const { legacy, timeBySeed } = catalogue.get(level)
 	let fight = `level-${level}`
 	if (island?.courtLevel) fight = `king-${island.courtLevel}`
-	else if (encounter.firstFight || island?.lesson) fight += '-first'
-	else if (timeBySeed) fight += `-${encounter.seed}`
+	else {
+		if (encounter.firstFight || island?.lesson) fight += '-first'
+		if (timeBySeed) fight += `-${encounter.seed}`
+	}
 	const bests = island?.combatBests ?? localBests
 	const local = bests === localBests
 	const key = `dodgethis.tempo.best.${fight}`

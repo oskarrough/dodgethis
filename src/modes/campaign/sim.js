@@ -2487,6 +2487,7 @@ export function createSimulation(
 				// In a first meeting a ball in the face stops the bite he had begun.
 				if (ballHome && foe.attackAt !== undefined) {
 					foe.attackAt = null
+					foe.sliding = undefined
 					foe.readyAt = sim.t + 1.2
 				}
 				return
@@ -2744,6 +2745,8 @@ export function createSimulation(
 				fact('bump', at)
 			}
 			slide(player, { x: s.x, z: s.z, r: snapperRadius })
+			// He may shove you along the glaze, but never into the stone.
+			if (s.sliding) for (const o of obstacles) if (o.stage || player.y < o.height) slide(player, o)
 		}
 	}
 

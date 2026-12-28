@@ -109,7 +109,13 @@ export function createSnappers(
 	function charge(s, age, dt) {
 		const floor = footing(s)
 		const { glaze, sand, heels } = T.floors
-		if (age - dt >= rush && floor === 'glaze') s.sliding ??= glaze.skid
+		if (age - dt >= rush && floor === 'glaze' && s.sliding === undefined) {
+			// He slides on with the speed he came with: glaze never quickens one the sand has slowed.
+			const slowed = footing(ahead(s, s.yaw, -0.05)) === 'sand' ? sand.dash : 1
+			const since = age - dt - rush // under 1/60 s on the first step after it, however a frame was cut
+			const speed = since < 1 / 60 ? 3.65 / rush : (2.3 * (1 - clamp(since / slide))) / slide
+			s.sliding = Math.min(glaze.skid, speed * slowed)
+		}
 		if (s.sliding === undefined)
 			return (travel(age) - travel(age - dt)) * (floor === 'sand' ? sand.dash : 1)
 		const far = s.sliding * dt
@@ -121,7 +127,7 @@ export function createSnappers(
 	function reach(s) {
 		const stone = 18 * (sweepObstacles(s, ahead(s, s.yaw, 18), toothRadius, obstacles) ?? 1)
 		if (!floors) return stone
-		const ghost = { x: s.x, z: s.z }
+		const ghost = { x: s.x, z: s.z, yaw: s.yaw }
 		const dt = 1 / 60
 		let far = 0
 		for (let age = dt; far < stone && (age < rush + slide || ghost.sliding); age += dt) {

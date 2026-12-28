@@ -3,7 +3,8 @@ import T from './tune.js'
 // Two floors that change the price of a step. Glaze is slippery: you glide on after you let go, and
 // time runs until you stop. Sand gives way: a step covers less ground, so everything in the air
 // comes further. Both do the same to a Snapper (creatures/snapper.js). A level lists them as rounded
-// rectangles; the rest of the paving is plain stone. In the World, where one floor can pass over another, each also gives its height.
+// rectangles; the rest of the paving is plain stone. In the World, where one floor can pass over
+// another, each also gives its height.
 
 // Metres inside the edge: positive on the floor, negative outside it.
 export function inset({ x, z, halfX, halfZ, round = 0 }, at) {
