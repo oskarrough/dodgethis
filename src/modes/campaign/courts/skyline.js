@@ -7,9 +7,9 @@ import { dark, lamp } from './night.js'
 
 // How high the cloud sea lies for an eye this high. Fall off the World and it opens and sinks before
 // you, down to its bed, where you can fly along it.
-export const SEA_BED = -58
+export const SEA_BED = -86
 export const seaBelow = (y) =>
-	THREE.MathUtils.lerp(SEA_BED, -14, THREE.MathUtils.smoothstep(y, -27, -9))
+	THREE.MathUtils.lerp(SEA_BED, -14, THREE.MathUtils.smoothstep(y, -42, -9))
 
 export const nightHorizon = '#c08fb4' // where the cloud sea meets the sky, before the night's grade
 

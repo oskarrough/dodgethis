@@ -538,6 +538,7 @@ export function createCamera(canvas, signal, pickScene, floorY = 0) {
 		const recFwd = new THREE.Vector3(recF.x, recF.y, recF.z)
 		let recFov = 74
 		let recRoll = 0
+		let lensUp = up
 		if (slice.knock) {
 			const knock = slice.knock
 			const time = Math.max(0, knock.age - T.impact)
@@ -611,7 +612,8 @@ export function createCamera(canvas, signal, pickScene, floorY = 0) {
 			const f = forwardOf(yaw, pitch)
 			recEye.copy(at)
 			recFwd.set(f.x, f.y, f.z)
-			recRoll = roll
+			// Bank the horizon with the wings. recRoll alone would only turn the glove.
+			lensUp = up.clone().applyAxisAngle(recFwd, -roll)
 			recFov = wide
 		}
 		if (slice.impulse) {
@@ -620,7 +622,7 @@ export function createCamera(canvas, signal, pickScene, floorY = 0) {
 			recEye.y += slice.impulse.shakeY
 			recEye.z += slice.impulse.shakeZ
 		}
-		const recLookMatrix = lookMatrix.lookAt(recEye, target.copy(recEye).add(recFwd), up)
+		const recLookMatrix = lookMatrix.lookAt(recEye, target.copy(recEye).add(recFwd), lensUp)
 		const recordedQuat = new THREE.Quaternion().setFromRotationMatrix(recLookMatrix)
 		canvas.style.cursor = enabled ? (drag?.moved ? 'grabbing' : 'grab') : ''
 
@@ -678,6 +680,7 @@ export function createCamera(canvas, signal, pickScene, floorY = 0) {
 			eye,
 			target,
 			fov,
+			up: lockedPov ? lensUp : up,
 			roll: lockedPov ? recRoll : 0,
 			quaternion: quat,
 			recordedEye: recEye,

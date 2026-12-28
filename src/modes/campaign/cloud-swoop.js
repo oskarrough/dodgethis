@@ -17,25 +17,22 @@ import T from './tune.js'
 export const SWOOP = {
 	drop: 2.8, // from the edge until the wind catches you
 	back: 2.5, // how far from the edge it sets you down, where there is room
-	idle: 6, // this long without steering and it takes you home; a key held still counts half
+	idle: 12, // seconds hands off; holding a course on the keys or stick is flying
 	fallSpeed: 15,
-	catchTime: 0.9, // the bend from falling to flying
-	caught: 19, // how fast you come out of it
-	slowest: 7,
+	caught: 15, // start of the pull out of the fall
+	slowest: 8,
 	cruise: 14,
-	fastest: 42,
-	weight: 18, // what a dive gives you and a climb costs, in metres a second each second
-	drag: 0.1, // how soon you lose what you have above a cruise
-	recover: 0.7, // and win back what you lack
-	stall: 11, // slower than this your nose sinks
-	bank: 2.1, // how fast the sideways keys turn you, in radians a second
-	tuck: 1.7, // how fast the forward and back keys tip you
+	fastest: 46,
+	weight: 14, // m/s² traded between speed and height
+	drag: 0.065, // how soon you lose the speed you have above a cruise
+	recover: 0.7, // and win back what you lack on the level
+	stall: 16, // below this speed the wings begin to lose their lift
+	bank: 2.1, // radians per second on the sideways keys at a cruise
+	sweep: 1.15, // and at full tilt, when the turn takes more room
+	tuck: 1.05, // radians up or down at full stick
 	ceiling: -23.5, // below the lowest stone (-21.1), so there is nothing to hit
 	skim: 5, // this near the clouds they start to carry you
-	lift: 11, // speed won each second right down on them
-	turnBack: 1.6, // how hard the catch swings you round to see the islands from beneath
-	level: 0.2, // and how far up it tips your gaze
-	range: 66, // past this the wind leans you back round
+	lift: 15, // speed won each second right down on them
 	homeSpeed: 24,
 	throwSpeed: 58,
 	slowThrow: 18, // up to this speed it only carries you home
@@ -64,8 +61,7 @@ const RAGGED = /* glsl */ `${NOISE}
 // Shreds of cloud that stay put while you rush past them. The painted cloud sea is too far off to
 // show that you are moving.
 function cloudShreds(scene, signal) {
-	const COUNT = 90
-	const BOX = 44
+	const COUNT = 260
 	const geometry = new THREE.InstancedBufferGeometry()
 	geometry.setAttribute(
 		'position',
@@ -89,10 +85,13 @@ function cloudShreds(scene, signal) {
 			varying float vFade;
 			varying float vAbove;
 			void main() {
-				vec3 centre = uEye + (fract(seed.xyz - uEye / ${BOX}.0) - 0.5) * ${BOX}.0;
-				float size = mix(0.7, 2.6, seed.w * seed.w);
+				// Near scraps whip past the wings. The long banks behind them give a turn its scale.
+				float bank = step(90., float(gl_InstanceID));
+				float box = mix(44., 146., bank);
+				vec3 centre = uEye + (fract(seed.xyz - uEye / box) - 0.5) * box;
+				float size = mix(0.7, 2.6, seed.w * seed.w) * mix(1., 3.2, bank);
 				vec4 eye = viewMatrix * vec4(centre, 1.0);
-				float away = length(eye.xyz);
+				float away = length(eye.xyz) / mix(1., 3.2, bank);
 				vFade = smoothstep(1.5, 5.0, away) * (1.0 - smoothstep(13.0, 21.0, away))
 					* (1.0 - smoothstep(-13.0, -5.0, centre.y));
 				vAt = position.xy;
@@ -250,23 +249,18 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 
 	const eye = new THREE.Vector3()
 	const velocity = new THREE.Vector3()
-	const want = new THREE.Vector3()
-	const step = new THREE.Vector3()
 	let phase = null // 'drop' | 'fly' | 'carried' | 'home'
 	let age = 0
 	let speed = 0
 	let roll = 0
 	let tip = 0
 	let fov = 74
-	let steered = false
 	let quiet = 0 // since you last steered
-	let turn = 0 // how hard the keys bank you now
-	let nod = 0 // and tip you
+	let bearing = 0 // where the wings are going, not where you look
+	let slope = 0
 	let skimming = 0
-	let rising = 0
 	let spray = 0
 	let hint = 0
-	let heldAtCatch = null
 	let edge = null // where you went over
 	let column = null // the open air you drop down and are carried up
 	let roof = Infinity // the first stone above it
@@ -432,40 +426,38 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 		const apex = Math.min(lerp(over, Math.max(SWOOP.lookout, over + 20), flung), roof - 3)
 		const high = apex > over + 8
 		const top = high ? over + 1.5 : over
-		const low = clamp(eye.y, SWOOP.ceiling - 6, Math.max(SWOOP.ceiling, eye.y))
+		const low = Math.max(eye.y, SWOOP.ceiling - 8)
 		const away = Math.hypot(eye.x - column.x, eye.z - column.z)
 		const pace = high ? lerp(SWOOP.homeSpeed, SWOOP.throwSpeed, flung) : SWOOP.homeSpeed
 		const legs = []
 		const at = eye.clone()
-		// As fast as you truly move: under the islands the thick air has already stopped your climb, and
-		// a bend begun any quicker would carry you up into the stone.
-		const going = velocity.clone().setY(rising)
+		// Even from far out at sea the crossing takes at most three seconds. Keep the bend's
+		// first control point below the stone, even if you called the wind in a steep climb.
+		const crossing = clamp((away + 6) / Math.max(pace, speed), 0.8, 3)
+		const going = velocity.clone()
+		if (eye.y < SWOOP.ceiling) going.y = Math.min(going.y, (3 * (SWOOP.ceiling - eye.y)) / crossing)
 		const leg = (to, leaving, time) => {
 			legs.push({ from: at.clone(), out: going.clone(), to, leaving, time })
 			at.copy(to)
 			going.copy(leaving)
 		}
 		// Always bend first, even from inside the column: only straight up is there no stone.
-		leg(
-			new THREE.Vector3(column.x, low, column.z),
-			new THREE.Vector3(0, pace, 0),
-			clamp((away + 6) / Math.max(pace, speed), 0.8, 2.4),
-		)
+		leg(new THREE.Vector3(column.x, low, column.z), new THREE.Vector3(0, pace, 0), crossing)
 		const onward = (vy) =>
 			new THREE.Vector3((landing.x - column.x) * 0.4, vy, (landing.z - column.z) * 0.4)
 		if (high) {
 			leg(
 				new THREE.Vector3(column.x, apex, column.z),
 				new THREE.Vector3(),
-				((apex - at.y) / pace) * 1.8,
+				Math.min(2.5, ((apex - at.y) / pace) * 1.8),
 			)
 			const sink = apex - top
-			leg(new THREE.Vector3(column.x, top, column.z), onward(-5), 1 + sink / 19)
+			leg(new THREE.Vector3(column.x, top, column.z), onward(-5), Math.min(2.5, 1 + sink / 19))
 		} else
 			leg(
 				new THREE.Vector3(column.x, top, column.z),
 				onward(4),
-				Math.max(0.5, ((top - at.y) / pace) * 1.15),
+				clamp(((top - at.y) / pace) * 1.15, 0.5, 3),
 			)
 		const down = new THREE.Vector3(landing.x, landing.y + T.eye, landing.z)
 		const last = clamp(at.distanceTo(down) / 9, 0.75, 2.2)
@@ -657,7 +649,7 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 			return { phase, age, eye, velocity, over: roof < Infinity ? null : { ...column, y } }
 		},
 		// Someone is on the way, and is at `at` now; null once they are not. Until then the wind does
-		// not take you home by itself, and turns you to see them come.
+		// not take you home by itself.
 		await(at) {
 			awaited = at
 		},
@@ -696,9 +688,8 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 				if ((o.bottom ?? 0) >= p.y + 4 && within(o, column.x, column.z, 0.7))
 					roof = Math.min(roof, o.bottom)
 			phase = 'drop'
-			age = roll = tip = quiet = turn = nod = skimming = spray = speed = 0
+			age = roll = tip = quiet = skimming = spray = speed = 0
 			hint = SWOOP.hint - 2.5
-			steered = false
 			looked = awaited = rider = null
 			fov = 74
 			eye.set(p.x, p.y + T.eye, p.z)
@@ -707,7 +698,6 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 			const v = Math.hypot(p.vx, p.vz)
 			const facing = v > 0.3 ? (-p.vx * Math.sin(p.yaw) - p.vz * Math.cos(p.yaw)) / v : 1
 			edge.tip = facing > 0 ? -1.05 * facing : -0.6 * facing
-			rising = velocity.y
 			if (called) goHome(p.yaw, p.pitch)
 			else play('you.fall', { gain: 1 })
 		},
@@ -731,7 +721,7 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 			}
 
 			if (phase === 'drop') {
-				rising = velocity.y = Math.max(-SWOOP.fallSpeed, velocity.y - 0.8 * T.gravity * dt)
+				velocity.y = Math.max(-SWOOP.fallSpeed, velocity.y - 0.8 * T.gravity * dt)
 				velocity.x = damp(velocity.x, 0, 2.2, dt)
 				velocity.z = damp(velocity.z, 0, 2.2, dt)
 				eye.addScaledVector(velocity, dt)
@@ -739,91 +729,68 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 				eye.x = damp(eye.x, column.x, 7 * drift, dt)
 				eye.z = damp(eye.z, column.z, 7 * drift, dt)
 				tip = edge.tip * smoothstep(age, 0, 0.6)
-				roll = 0.14 * Math.sin(age * 1.7) * smoothstep(age, 0, 0.8)
 				fov = 74 + 12 * smoothstep(age, 0, 1.2)
 				// The clouds must have closed over the last stone before you can go sideways.
 				if (age >= SWOOP.drop && eye.y < SWOOP.ceiling) {
 					phase = 'fly'
 					age = 0
 					speed = SWOOP.caught
-					heldAtCatch = { ...move }
-					looked = { yaw, pitch, turned: 0, move: { ...move } }
+					bearing = yaw
+					slope = -Math.PI / 2
+					looked = { yaw, pitch }
 					play('you.caught', { gain: 1 })
 				}
 			} else if (phase === 'fly') {
 				const turned = Math.abs(wrap(yaw - looked.yaw)) + Math.abs(pitch - looked.pitch)
-				looked.turned += turned
-				// A key held since the edge is not steering, until it is let go; a new one is.
-				// Each way lets go by itself, or trading forward for sideways would pull your nose up.
-				for (const way of ['x', 'z']) {
-					const was = heldAtCatch[way]
-					heldAtCatch[way] = Math.sign(was) * clamp(move[way] * Math.sign(was), 0, Math.abs(was))
-				}
-				const aside = move.x - heldAtCatch.x
-				const ahead = move.z - heldAtCatch.z
-				const holding = Math.hypot(aside, ahead) > 0.3
-				if (looked.turned > 0.2 || holding) steered = true
-				// A child who only leans on a key must get home as well.
-				const changed = Math.hypot(move.x - looked.move.x, move.z - looked.move.z) > 0.1
-				if (changed) looked.move = { ...move }
-				quiet = turned > 0.004 || (changed && holding) ? 0 : quiet + dt * (holding ? 0.5 : 1)
-				turn = damp(turn, aside, 10, dt)
-				nod = damp(nod, ahead, 10, dt)
-				yaw -= turn * SWOOP.bank * dt
-				pitch = clamp(pitch + nod * SWOOP.tuck * dt, -1.35, 1.3)
-				// Out of speed your nose sinks; down on the clouds it comes level.
-				const height = eye.y - SEA_BED
-				const spent = 1 - smoothstep(speed, SWOOP.slowest, SWOOP.stall)
-				if (pitch > -0.35) pitch -= Math.min(1.5 * spent * dt, pitch + 0.35)
-				if (pitch < 0) pitch *= Math.exp(-5 * (1 - smoothstep(height, 1.5, 4.5)) * dt)
-				if (!steered) {
-					// Most edges face the open sky. The wind swings you round to where there is something to see.
-					const seen =
-						awaited && Math.hypot(awaited.x - eye.x, awaited.z - eye.z) > 9 ? awaited : null
-					const to = seen ?? middle
-					const inward = Math.atan2(eye.x - to.x, eye.z - to.z)
-					const swing = smoothstep(age, 0, 0.6) * dt
-					if (seen || !awaited) yaw += clamp(wrap(inward - yaw), -1, 1) * SWOOP.turnBack * swing
-					pitch += (SWOOP.level - pitch) * 2.2 * swing
-				}
-				const out = Math.hypot(eye.x - column.x, eye.z - column.z)
-				const homeward = Math.atan2(eye.x - column.x, eye.z - column.z)
-				const lean = smoothstep(out, SWOOP.range * 0.7, SWOOP.range * 1.2)
-				yaw += wrap(homeward - yaw) * Math.min(1, 1.8 * lean * dt)
-				const turning = wrap(yaw - looked.yaw) / Math.max(dt, 1e-4)
+				quiet = turned > 0.001 || Math.hypot(move.x, move.z) > 0.05 ? 0 : quiet + dt
+				const quick = smoothstep(speed, SWOOP.cruise, SWOOP.fastest)
+				const rate = lerp(SWOOP.bank, SWOOP.sweep, quick)
+				yaw -= move.x * rate * dt
 				looked.yaw = yaw
 				looked.pitch = pitch
 
-				tip = damp(tip, 0, 3.2, dt)
-				// What you truly sink or climb is what you win or pay: the thick air at either end is no trick.
-				if (age > SWOOP.catchTime) speed -= (rising / Math.max(speed, 1)) * SWOOP.weight * dt
-				skimming = damp(skimming, 1 - smoothstep(height, 2, SWOOP.skim), 6, dt)
-				speed += SWOOP.lift * skimming * dt
-				speed = damp(speed, SWOOP.cruise, speed > SWOOP.cruise ? SWOOP.drag : SWOOP.recover, dt)
-				speed = clamp(speed, SWOOP.slowest, SWOOP.fastest)
-				heading(yaw, pitch, want).multiplyScalar(speed)
-				// The bend out of the fall is slow, the flying after it quick.
-				const grip = lerp(1.6, 10, smoothstep(age, 0, SWOOP.catchTime))
-				velocity.lerp(want, 1 - Math.exp(-grip * dt))
-				step.copy(velocity).multiplyScalar(dt)
-				// Up under the islands, and down on the clouds, the air grows thick.
-				if (step.y > 0) step.y *= smoothstep(SWOOP.ceiling - eye.y, 0, 6)
-				else step.y *= smoothstep(height, 1.2, 6)
-				rising = step.y / Math.max(dt, 1e-4)
-				eye.add(step)
-				plough(dt, yaw)
+				// Look ahead into the turn. The wings follow on a widening arc, without losing
+				// speed to the turn or taking the view with them when you let go.
+				const lead = wrap(yaw - bearing)
+				const bend = clamp(damp(0, lead, lerp(6, 3.4, quick), dt), -rate * dt, rate * dt)
+				bearing += bend
+				const bank = bend / Math.max(rate * dt, 1e-4)
+				roll = damp(roll, bank * lerp(0.16, 0.4, quick), 6, dt)
+				tip = damp(tip, move.z * 0.32, 5, dt)
+
+				// The stick can tuck or pull up without staring straight at the clouds or the sun.
+				// Run out of lift and you sink, but you still look where you please.
+				const trim = pitch * (1 - Math.abs(move.z)) + move.z * SWOOP.tuck
+				const lift = smoothstep(speed, SWOOP.slowest, SWOOP.stall)
+				slope = damp(slope, clamp(trim, -1.3, lerp(-0.6, 1.25, lift)), 4.2, dt)
+				const height = eye.y - SEA_BED
+				// Curve onto the cloud tops or under the stone. The part of a dive you cannot
+				// make carries you forward instead, and earns you no extra speed.
+				const room = slope < 0 ? height - 1.2 : SWOOP.ceiling - eye.y
+				const angle = slope * smoothstep(room, 0, 9)
+				heading(bearing, angle, velocity).multiplyScalar(speed)
+				const before = eye.y
+				eye.addScaledVector(velocity, dt)
+				eye.y = clamp(eye.y, SEA_BED + 1.2, SWOOP.ceiling)
+
+				// Each metre of height buys the same energy on the dive as it costs on the climb.
+				const climb = eye.y - before
+				speed = Math.sqrt(Math.max(SWOOP.slowest ** 2, speed ** 2 - 2 * SWOOP.weight * climb))
+				if (speed > SWOOP.cruise || climb <= 0)
+					speed = damp(speed, SWOOP.cruise, speed > SWOOP.cruise ? SWOOP.drag : SWOOP.recover, dt)
+				skimming = damp(skimming, 1 - smoothstep(height, 2, SWOOP.skim), 8, dt)
+				speed = Math.min(SWOOP.fastest, speed + SWOOP.lift * skimming * dt)
+				plough(dt, bearing)
 				hint += dt
 				if (hint > SWOOP.hint) {
 					hint = 0
 					beckonUp(yaw)
 				}
-				roll = damp(roll, clamp(turning * 0.42, -1, 1), 7, dt)
-				fov = damp(fov, 74 + 26 * smoothstep(speed, SWOOP.cruise, SWOOP.fastest), 4, dt)
+				fov = damp(fov, 74 + 13 * quick, 3, dt)
 				if (quiet >= SWOOP.idle && !awaited) goHome(yaw, pitch)
 			} else if (phase === 'carried') {
 				const there = rider(dt, eye, velocity)
 				speed = velocity.length()
-				rising = velocity.y
 				// You sit facing the way you are borne and turn with it, but may look where you please.
 				const way = Math.atan2(-velocity.x, -velocity.z)
 				if (looked.way !== null) {
@@ -860,7 +827,7 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 			const rush = phase === 'drop' ? smoothstep(age, 0.1, 2) : 1
 			const settling = phase === 'home' ? 1 - smoothstep(age / path.total, 0.6, 1) : 1
 			const pace = phase === 'fly' ? smoothstep(speed, 6, SWOOP.fastest) + 0.2 * skimming : 0.5
-			wind(0.55 * rush * settling * (0.55 + 0.7 * pace), 0, 1100 + 7000 * pace)
+			wind(rush * settling * (0.12 + 0.63 * pace), -0.22 * roll, 700 + 8400 * pace)
 			shreds(eye, 1)
 			torn.step(dt, seaBelow(eye.y))
 			if (down) play('you.land', { gain: 1 })

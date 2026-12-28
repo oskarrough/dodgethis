@@ -60,7 +60,7 @@ export function createRenderer() {
 		}
 	}
 
-	// --- Framing: a mode may supply `frame(dt) → { eye, target, fov? }`. Both cameras follow it; only the view shakes and kicks. ---
+	// --- Framing: a mode may supply `frame(dt) → { eye, target, fov?, up? }`. Both cameras follow it; only the view shakes and kicks. ---
 	const DEFAULT_FOV = camera.fov
 	const lookAt = new THREE.Vector3()
 	const framers = []
@@ -76,7 +76,7 @@ export function createRenderer() {
 	}
 	const DEFAULT_EYE = camBase.clone()
 	const DEFAULT_TARGET = new THREE.Vector3()
-	function applyFrame({ eye, target, fov = DEFAULT_FOV }) {
+	function applyFrame({ eye, target, fov = DEFAULT_FOV, up = THREE.Object3D.DEFAULT_UP }) {
 		if (
 			invalid({
 				'frame.eye.x': eye.x,
@@ -86,11 +86,16 @@ export function createRenderer() {
 				'frame.target.y': target.y,
 				'frame.target.z': target.z,
 				'frame.fov': fov,
+				'frame.up.x': up.x,
+				'frame.up.y': up.y,
+				'frame.up.z': up.z,
 			})
 		)
 			return
 		camBase.copy(eye)
 		lookAt.copy(target)
+		camera.up.copy(up)
+		aimCamera.up.copy(up)
 		aimCamera.position.copy(eye)
 		aimCamera.lookAt(lookAt)
 		if (aimCamera.fov !== fov) {

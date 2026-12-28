@@ -394,8 +394,10 @@ export function addFarCities(root) {
 	}
 	return {
 		follow(eye) {
+			// On a long flight you can outrun the scenery. Limit the parallax, not the flight.
+			const drift = Math.min(DRIFT, 22 / Math.hypot(eye.x, eye.z))
 			for (const mesh of [walls, windows])
-				mesh.position.set(eye.x * (1 - DRIFT), seaBelow(eye.y), eye.z * (1 - DRIFT))
+				mesh.position.set(eye.x * (1 - drift), seaBelow(eye.y), eye.z * (1 - drift))
 			climb.value = Math.max(0, eye.y - 4)
 			windows.visible = dark.value > 0
 		},
