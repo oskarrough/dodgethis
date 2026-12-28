@@ -1,19 +1,5 @@
 [
 	{
-		"at": "2026-12-26T23:30:17.663Z",
-		"title": "Skimmer",
-		"ask": "Does the skimmer notice your throw soon enough to follow it with your eye?",
-		"status": "To review",
-		"media": [],
-		"links": [
-			{
-				"label": "Play",
-				"href": "/play?at=skimmer"
-			}
-		],
-		"page": "#2026-12-26-skimmer"
-	},
-	{
 		"at": "2026-12-26T22:11:39.129Z",
 		"title": "Four districts",
 		"ask": "Does each district have a character of its own while still feeling part of the same city?",
