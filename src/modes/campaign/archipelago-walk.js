@@ -1663,11 +1663,12 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 		if (momo.asleep) return
 		rightHeld = false
 		calling = null
-		// The cans leave their shelf and go back to it with the same click that throws, and so does paint
+		// A can leaves its shelf and goes back to it with the same click that throws, and so does paint
 		// leave a can.
-		if (mural.aimed(sight()) !== null) {
-			if (graffiti.carried) graffiti.putBack()
-			else graffiti.take(mural.aimed(sight()))
+		const shelved = mural.aimed(sight())
+		if (shelved !== null) {
+			if (shelved === graffiti.hand) graffiti.putBack()
+			else graffiti.take(shelved)
 			return
 		}
 		if (graffiti.press(button === true)) return
@@ -2499,7 +2500,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 		washing.update(active ? dt : 0, sim.player, !walking || !!challenging || swoop.active)
 		const noPaint = !walking || !!challenging || swoop.active || ferry.sailing || riding()
 		graffiti.update(active ? dt : 0, sight(), noPaint)
-		mural.update(active ? dt : 0, sight(), sim.player, graffiti.carried, noPaint)
+		mural.update(active ? dt : 0, sight(), sim.player, graffiti.hand, noPaint)
 		for (const seat of [chair, loft])
 			seat(
 				active && !flying && !closeEditor ? dt : 0,

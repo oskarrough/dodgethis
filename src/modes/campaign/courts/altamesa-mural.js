@@ -8,8 +8,8 @@ import { night } from './night.js'
 
 // Somebody has drawn the whole World on the north wall of Altamesa's hollow, east of the passage,
 // and you are in the picture: a small cream dot that walks when you walk. Three cans of paint
-// stand on a shelf beneath it. Look at one and click, and all three go with you (graffiti.js);
-// click the shelf again and they are back on it. The drawing is a glaze of ink over the plaster,
+// stand on a shelf beneath it. Look at one and click, and it comes into your hand (graffiti.js),
+// leaving its place empty; click that place and it is back, or click another can to trade. The drawing is a glaze of ink over the plaster,
 // and so is your paint, so no amount of it hides the map.
 
 export const MURAL = {
@@ -332,15 +332,15 @@ export function altamesaMural(scene, signal, islands) {
 			height: MURAL.y + MURAL.tall + 0.15,
 		},
 		aimed,
-		// Whether a click would take the cans from the shelf or set them back on it.
+		// Whether a click would take a can from the shelf or set one back on it.
 		get offers() {
 			return offered
 		},
-		update(dt, sight, player, carried, busy) {
+		update(dt, sight, player, hand, busy) {
 			if (!dt) return
 			t += dt
 			offered = !busy && aimed(sight) !== null
-			for (const group of shelved) group.visible = !carried
+			for (const [i, group] of shelved.entries()) group.visible = i !== hand
 			if (Math.hypot(player.x - MURAL.x, player.z - MURAL.z) > 40) return
 			const [u, v] = place(player.x, player.y, player.z)
 			you.position.x = MURAL.x + (u - 0.5) * MURAL.wide
