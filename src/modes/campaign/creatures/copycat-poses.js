@@ -350,6 +350,28 @@ export function lostPose(age, look) {
 	}
 }
 
+// The same sulk, caught at your footwork: its feet out in front, going over your last few steps at
+// your own uneven beat, and tucked in again before it peeks. `steps` are in seconds from `start`.
+export const practiceEnds = 3
+export const practiceKick = 0.24
+export function practicePose(age, look, steps, start) {
+	const pose = lostPose(age, look)
+	const out = ease((age - lostSits) / 0.18) * (1 - ease((age - practiceEnds) / 0.14))
+	// Its left is on +x, the second foot.
+	const kick = [0, 0]
+	for (const { left, at } of steps)
+		kick[left ? 1 : 0] += out * bump((age - start - at) / practiceKick)
+	return {
+		...pose,
+		open: mix(pose.open, 0.8, out),
+		feet: pose.feet.map(([z, y, toes], i) => [
+			z + 0.2 * out + 0.04 * kick[i],
+			y + 0.15 * kick[i],
+			toes - 0.5 * kick[i],
+		]),
+	}
+}
+
 // Hands on its knees, so far as it has either.
 export const puffTime = 1.9
 export const puffPose = (age, look) => {

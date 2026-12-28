@@ -187,6 +187,7 @@ export function raceSprint() {
 	let lastKey = null
 	let lastAt = -Infinity
 	let pendingCue = false
+	let steps = [] // the last few footfalls of an unbroken run, heel and beat
 
 	function reset() {
 		active = false
@@ -194,6 +195,7 @@ export function raceSprint() {
 		lastKey = null
 		lastAt = -Infinity
 		pendingCue = false
+		steps = []
 	}
 
 	function stroke(code) {
@@ -202,7 +204,11 @@ export function raceSprint() {
 		if (lastKey && code !== lastKey && gap <= recover) {
 			cadence = gap <= beat ? min(1, cadence + 0.5) : 0.5
 			pendingCue = true
-		} else cadence = 0
+		} else {
+			cadence = 0
+			steps = []
+		}
+		steps = [...steps.slice(-5), { left: code === 'KeyA', at: clock }]
 		lastKey = code
 		lastAt = clock
 	}
@@ -239,6 +245,10 @@ export function raceSprint() {
 		stride,
 		reset,
 		takeCue,
+		// How you were running, or nothing if it wasn't by alternate feet.
+		get steps() {
+			return cadence && steps.length > 2 ? steps : null
+		},
 		get state() {
 			return { active, cadence, lastKey, flash: clock - lastAt < 0.14 }
 		},

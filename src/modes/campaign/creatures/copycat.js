@@ -182,6 +182,7 @@ export function copycatOn(
 		const youWon = mind.mode === 'lost' && before !== 'lost'
 		banners(dt, youWon && mind.dir)
 		if (youWon) {
+			mind.study(sprint.steps, sim.player)
 			playSample('/sfx/kept/ball-hit--impact-bell-heavy-004.ogg', { gain: 0.4, rate: 1.25 })
 			if (!won || !friend) onAcross?.()
 			won = true

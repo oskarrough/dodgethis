@@ -551,9 +551,16 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 					turn = 16
 					target = P.wonPose(since, look)
 				} else {
-					want = since < 1.15 ? bearing : bearing + PI * 0.8
+					// Thinking itself unwatched, it sits side-on and goes over your steps.
+					const { steps } = finish
+					want = since < 1.15 ? bearing : bearing + PI * (steps ? 0.3 : 0.8)
 					turn = 9
 					target = P.lostPose(since, look)
+					if (steps) {
+						const latest = P.practiceEnds - P.practiceKick - steps.at(-1).at
+						if (finish.sat && (eyed(p) || since > latest)) finish.start ??= since + 0.12
+						target = P.practicePose(since, look, steps, finish.start ?? Infinity)
+					}
 					if (since > P.lostSits && !finish.sat) {
 						finish.sat = true
 						cue('thump')
@@ -885,9 +892,20 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 		return false
 	}
 
+	// How you ran as you beat it: as many of your last steps as it has time to go over. It glances at
+	// you this once, and if your eyes are on it, it will only sulk.
+	function study(steps, p) {
+		if (!steps || mode !== 'lost' || eyed(p)) return
+		const first = steps.find(({ at }) => steps.at(-1).at - at < 1)
+		finish.steps = steps
+			.filter(({ at }) => at >= first.at)
+			.map(({ left, at }) => ({ left, at: at - first.at }))
+	}
+
 	reset()
 	return {
 		step,
+		study,
 		bop,
 		reset,
 		cues,
