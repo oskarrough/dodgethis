@@ -34,7 +34,7 @@ onVolumeChange((kind) => {
 export function createMusicToggle(parent) {
 	const button = el(
 		'button',
-		'mute music-toggle',
+		'paper-tile mute music-toggle',
 		parent,
 		`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NOTE}</svg>`,
 	)

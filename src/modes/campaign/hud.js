@@ -98,7 +98,7 @@ export function createHud(
 			<path d="M-58 -19Q-49 -52 -12 -60Q-41 -45 -58 -19M-28 -29 -2 -47 -10 -37Z"/>
 			<path fill="#fff7e6" d="M17 61Q47 47 62 19Q58 54 17 61"/>
 		</svg>
-		<button type="button" class="jars-pause" data-quiet hidden aria-label="Pause (Esc)" title="Pause (Esc)">
+		<button type="button" class="paper-tile jars-pause" data-quiet hidden aria-label="Pause (Esc)" title="Pause (Esc)">
 			<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
 				<rect x="6" y="5" width="3.8" height="14" rx="1"/>
 				<rect x="14.2" y="5" width="3.8" height="14" rx="1"/>
@@ -111,7 +111,7 @@ export function createHud(
 		<p class="jars-tally"></p>
 		<div class="jars-tools" hidden>
 		<details class="jars-hint" name="jars-tools">
-			<summary aria-label="Controls" title="Controls"><svg viewBox="0 0 30 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2">
+			<summary class="paper-tile" aria-label="Controls" title="Controls"><svg viewBox="0 0 30 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2">
 				<rect x="1" y="2" width="28" height="18" rx="3"/><path stroke-dasharray="1 3.5" d="M6 7h19M6 11h19"/><path d="M10 15h10"/>
 			</svg></summary>
 			<dl>${keys.map(([key, action]) => `<dt>${keyCapHtml(key)}</dt><dd>${action}</dd>`).join('')}</dl>
@@ -154,7 +154,7 @@ export function createHud(
 	function tool(name, label, icon, onclick) {
 		const button = document.createElement('button')
 		button.type = 'button'
-		button.className = name
+		button.className = `paper-tile ${name}`
 		button.title = label
 		button.setAttribute('aria-label', label)
 		button.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icon}</svg>`

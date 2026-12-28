@@ -764,13 +764,74 @@
 				overflow: hidden;
 			}
 
-			/* Music in menus, master mute in play, fullscreen beside it (edge panning needs the real screen edge),
-			   then controls, which closes the gap when fullscreen is unavailable. These and the lobby's
-			   corner row are paper cutouts in the illustrated-book style Oskar approved in the campaign:
-			   an irregular cream scrap with one thin hand-inked edge, a patch of halftone where a drop
-			   shadow would be, and the icon drawn straight onto it. Each tile is three layers: the dots
-			   are its own background, the paper is ::before cut by clip-path, and the ink is ::after traced
-			   along the same points, so the line always sits on the cut. The whole square stays clickable. */
+			/* The dots sit behind the paper (::before) and the ink follows the cut (::after).
+			   Only the paper is clipped, so the whole tile stays clickable. */
+			.paper-tile {
+				--paper-tint: var(--ui-paper);
+				isolation: isolate;
+				border: 0;
+				border-radius: 0;
+				background-color: transparent;
+				background-image: var(--tile-dots);
+				background-repeat: no-repeat;
+				background-size: 100% 100%;
+				color: var(--ui-text);
+				cursor: var(--cursor-point, pointer);
+				transition:
+					transform 0.14s cubic-bezier(0.2, 1.9, 0.45, 1),
+					rotate 0.14s;
+			}
+			.paper-tile::before,
+			.paper-tile::after {
+				content: '';
+				position: absolute;
+				inset: 0 5px 5px 0;
+				pointer-events: none;
+				background-repeat: no-repeat;
+				background-size: 100% 100%;
+			}
+			.paper-tile::after {
+				background-image: var(--tile-edge);
+			}
+			.paper-tile::before {
+				clip-path: var(--tile-cut);
+				z-index: -1;
+				background-color: var(--paper-tint);
+				transition: background-color 0.12s;
+			}
+			.paper-tile:not(.online-entry) svg {
+				display: block;
+				width: 50%;
+				height: 50%;
+				translate: -2.5px -2.5px;
+				stroke-width: 2;
+				overflow: visible;
+			}
+			.paper-tile:is(:hover, :focus-visible) {
+				--paper-tint: var(--ui-wash);
+				outline: none;
+				transform: translate(-1px, -3px);
+				rotate: -4deg;
+			}
+			.paper-tile:focus-visible::after {
+				background-image:
+					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 116 116' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.8' stroke-linecap='round'><path vector-effect='non-scaling-stroke' d='M56 -4C90 -3 104 18 104 50 103 87 82 104 47 104 11 103 -5 82 -4 47 -3 15 17 -3 63 0'/></svg>"),
+					var(--tile-edge);
+				inset: -7px -2px -2px -7px;
+				background-size:
+					100% 100%,
+					calc(100% - 14px) calc(100% - 14px);
+				background-position:
+					0 0,
+					7px 7px;
+			}
+			.paper-tile:active {
+				transform: translate(2px, 2px) scale(0.96);
+				rotate: 0deg;
+				transition-duration: 0.06s;
+			}
+
+			/* Music in menus, master mute in play. Controls closes the gap when fullscreen is unavailable. */
 			:is(.mute, .fullscreen, .controls-toggle, .feedback-toggle) {
 				--corner-size: clamp(44px, 3.6vw, 58px);
 				position: fixed;
@@ -783,85 +844,6 @@
 				height: var(--corner-size);
 				margin: 0;
 				padding: 0;
-			}
-			:is(
-				.mute,
-				.fullscreen,
-				.controls-toggle,
-				.feedback-toggle,
-				.corner-nav :is(.back-button, .online-entry),
-				.jars-pause,
-				.jars-tools :is(summary, .jars-edit, .jars-range)
-			) {
-				--paper-tint: var(--ui-paper);
-				isolation: isolate;
-				border: 0;
-				border-radius: 0;
-				background-color: transparent;
-				background-repeat: no-repeat;
-				background-size: 100% 100%;
-				color: var(--ui-text);
-				cursor: var(--cursor-point, pointer);
-				transition:
-					transform 0.14s cubic-bezier(0.2, 1.9, 0.45, 1),
-					rotate 0.14s;
-			}
-			:is(
-				.mute,
-				.fullscreen,
-				.controls-toggle,
-				.feedback-toggle,
-				.corner-nav :is(.back-button, .online-entry),
-				.jars-pause,
-				.jars-tools :is(summary, .jars-edit, .jars-range)
-			)::before,
-			:is(
-				.mute,
-				.fullscreen,
-				.controls-toggle,
-				.feedback-toggle,
-				.corner-nav :is(.back-button, .online-entry),
-				.jars-pause,
-				.jars-tools :is(summary, .jars-edit, .jars-range)
-			)::after {
-				content: '';
-				position: absolute;
-				inset: 0 5px 5px 0;
-				pointer-events: none;
-				background-repeat: no-repeat;
-				background-size: 100% 100%;
-			}
-			:is(
-				.mute,
-				.fullscreen,
-				.controls-toggle,
-				.feedback-toggle,
-				.corner-nav :is(.back-button, .online-entry),
-				.jars-pause,
-				.jars-tools :is(summary, .jars-edit, .jars-range)
-			)::before {
-				z-index: -1;
-				background-color: var(--paper-tint);
-				transition: background-color 0.12s;
-			}
-			:is(
-					.mute,
-					.fullscreen,
-					.controls-toggle,
-					.feedback-toggle,
-					.corner-nav .back-button,
-					.jars-pause,
-					.jars-tools summary,
-					.jars-edit,
-					.jars-range
-				)
-				svg {
-				display: block;
-				width: 50%;
-				height: 50%;
-				translate: -2.5px -2.5px;
-				stroke-width: 2;
-				overflow: visible;
 			}
 			.fullscreen {
 				right: calc(24px + var(--corner-size));
@@ -884,91 +866,45 @@
 				right: calc(24px + var(--corner-size));
 			}
 			/* Don't flash the game's corner buttons before the first screen takes over. */
-			body[data-booting] > :is(.mute, .fullscreen, .controls-toggle, .feedback-toggle),
+			body[data-booting] > .paper-tile,
 			:is(.fullscreen, .controls-toggle)[hidden] {
 				display: none;
 			}
 			.mute {
 				rotate: -2deg;
-				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='18.0,22 100.0,16 97.0,100 12.0,97'/></svg>");
 			}
-			.mute::before {
-				clip-path: polygon(5% 9%, 48% 4%, 95% 7%, 92% 47%, 97% 93%, 52% 97%, 6% 94%, 2% 52%);
-			}
-			.mute::after {
-				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='5,9 48,4 95,7 92,47 97,93 52,97 6,94 2,52'/><path vector-effect='non-scaling-stroke' d='M95 7 99 3'/></svg>");
-			}
-			.mute:focus-visible::after {
-				background-image:
-					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 116 116' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.8' stroke-linecap='round'><path vector-effect='non-scaling-stroke' d='M56 -4C90 -3 104 18 104 50 103 87 82 104 47 104 11 103 -5 82 -4 47 -3 15 17 -3 63 0'/></svg>"),
-					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='5,9 48,4 95,7 92,47 97,93 52,97 6,94 2,52'/><path vector-effect='non-scaling-stroke' d='M95 7 99 3'/></svg>");
+			.mute,
+			.jars-pause {
+				--tile-dots: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='18.0,22 100.0,16 97.0,100 12.0,97'/></svg>");
+				--tile-cut: polygon(5% 9%, 48% 4%, 95% 7%, 92% 47%, 97% 93%, 52% 97%, 6% 94%, 2% 52%);
+				--tile-edge: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='5,9 48,4 95,7 92,47 97,93 52,97 6,94 2,52'/><path vector-effect='non-scaling-stroke' d='M95 7 99 3'/></svg>");
 			}
 			.fullscreen {
 				rotate: 1.5deg;
-				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='22.0,14 100.0,20 100.0,100 16.0,100'/></svg>");
+				--tile-dots: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='22.0,14 100.0,20 100.0,100 16.0,100'/></svg>");
+				--tile-cut: polygon(8% 4%, 93% 8%, 97% 54%, 92% 96%, 50% 91%, 4% 97%, 7% 47%);
+				--tile-edge: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='8,4 93,8 97,54 92,96 50,91 4,97 7,47'/><path vector-effect='non-scaling-stroke' d='M4 97 1 99.5'/></svg>");
 			}
-			.fullscreen::before {
-				clip-path: polygon(8% 4%, 93% 8%, 97% 54%, 92% 96%, 50% 91%, 4% 97%, 7% 47%);
-			}
-			.fullscreen::after {
-				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='8,4 93,8 97,54 92,96 50,91 4,97 7,47'/><path vector-effect='non-scaling-stroke' d='M4 97 1 99.5'/></svg>");
-			}
-			.fullscreen:focus-visible::after {
-				background-image:
-					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 116 116' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.8' stroke-linecap='round'><path vector-effect='non-scaling-stroke' d='M56 -4C90 -3 104 18 104 50 103 87 82 104 47 104 11 103 -5 82 -4 47 -3 15 17 -3 63 0'/></svg>"),
-					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='8,4 93,8 97,54 92,96 50,91 4,97 7,47'/><path vector-effect='non-scaling-stroke' d='M4 97 1 99.5'/></svg>");
-			}
-			.controls-toggle {
+			.controls-toggle,
+			.jars-hint summary {
 				rotate: -1deg;
-				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='14.0,20 100.0,12 98.0,100 20.0,100'/></svg>");
-			}
-			.controls-toggle::before {
-				clip-path: polygon(3% 7%, 52% 2%, 96% 5%, 98% 92%, 10% 98%, 5% 51%);
-			}
-			.controls-toggle::after {
-				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='3,7 52,2 96,5 98,92 10,98 5,51'/><path vector-effect='non-scaling-stroke' d='M96 5 99.5 2'/></svg>");
-			}
-			.controls-toggle:focus-visible::after {
-				background-image:
-					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 116 116' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.8' stroke-linecap='round'><path vector-effect='non-scaling-stroke' d='M56 -4C90 -3 104 18 104 50 103 87 82 104 47 104 11 103 -5 82 -4 47 -3 15 17 -3 63 0'/></svg>"),
-					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='3,7 52,2 96,5 98,92 10,98 5,51'/><path vector-effect='non-scaling-stroke' d='M96 5 99.5 2'/></svg>");
+				--tile-dots: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='14.0,20 100.0,12 98.0,100 20.0,100'/></svg>");
+				--tile-cut: polygon(3% 7%, 52% 2%, 96% 5%, 98% 92%, 10% 98%, 5% 51%);
+				--tile-edge: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='3,7 52,2 96,5 98,92 10,98 5,51'/><path vector-effect='non-scaling-stroke' d='M96 5 99.5 2'/></svg>");
 			}
 			.feedback-toggle {
 				rotate: 2.5deg;
-				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='20.0,18 100.0,10 100.0,96 10.0,100'/></svg>");
+				--tile-dots: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='20.0,18 100.0,10 100.0,96 10.0,100'/></svg>");
+				--tile-cut: polygon(6% 8%, 45% 4%, 97% 2%, 93% 58%, 96% 95%, 5% 93%, 9% 51%, 2% 30%);
+				--tile-edge: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='6,8 45,4 97,2 93,58 96,95 5,93 9,51 2,30'/><path vector-effect='non-scaling-stroke' d='M5 93 1.5 97'/></svg>");
 			}
-			.feedback-toggle::before {
-				clip-path: polygon(6% 8%, 45% 4%, 97% 2%, 93% 58%, 96% 95%, 5% 93%, 9% 51%, 2% 30%);
-			}
-			.feedback-toggle::after {
-				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='6,8 45,4 97,2 93,58 96,95 5,93 9,51 2,30'/><path vector-effect='non-scaling-stroke' d='M5 93 1.5 97'/></svg>");
-			}
-			.feedback-toggle:focus-visible::after {
-				background-image:
-					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 116 116' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.8' stroke-linecap='round'><path vector-effect='non-scaling-stroke' d='M56 -4C90 -3 104 18 104 50 103 87 82 104 47 104 11 103 -5 82 -4 47 -3 15 17 -3 63 0'/></svg>"),
-					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='6,8 45,4 97,2 93,58 96,95 5,93 9,51 2,30'/><path vector-effect='non-scaling-stroke' d='M5 93 1.5 97'/></svg>");
-			}
-			.corner-nav .back-button {
+			.back-button {
 				rotate: 1deg;
-				background-image: var(--tile-dots);
 			}
-			.corner-nav .back-button::before {
-				clip-path: var(--tile-cut);
-			}
-			.corner-nav .back-button::after {
-				background-image: var(--tile-edge);
-			}
-			.corner-nav .back-button:focus-visible::after {
-				background-image:
-					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 116 116' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.8' stroke-linecap='round'><path vector-effect='non-scaling-stroke' d='M56 -4C90 -3 104 18 104 50 103 87 82 104 47 104 11 103 -5 82 -4 47 -3 15 17 -3 63 0'/></svg>"),
-					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='4,5 55,8 97,3 94,50 98,95 45,92 3,97 7,44'/><path vector-effect='non-scaling-stroke' d='M3 97 0.5 99.5'/></svg>");
-			}
-			.corner-nav .online-entry {
+			.online-entry {
 				rotate: -1deg;
-				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 380 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='30.4,22 380.0,14 376.2,100 19.0,100'/></svg>");
-			}
-			.corner-nav .online-entry::before {
-				clip-path: polygon(
+				--tile-dots: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 380 100' preserveAspectRatio='none'><defs><pattern id='h' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(28)'><circle cx='3.5' cy='3.5' r='1.75' fill='%2326445f'/></pattern></defs><polygon fill='url(%23h)' points='30.4,22 380.0,14 376.2,100 19.0,100'/></svg>");
+				--tile-cut: polygon(
 					1.5% 10%,
 					34% 3%,
 					70% 8%,
@@ -980,14 +916,7 @@
 					2% 97%,
 					0.5% 50%
 				);
-			}
-			.corner-nav .online-entry::after {
-				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='1.5,10 34,3 70,8 98.5,2 97,56 99,94 60,97 24,92 2,97 0.5,50'/><path vector-effect='non-scaling-stroke' d='M98.5 2 100 0'/></svg>");
-			}
-			.corner-nav .online-entry:focus-visible::after {
-				background-image:
-					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 116 116' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.8' stroke-linecap='round'><path vector-effect='non-scaling-stroke' d='M56 -4C90 -3 104 18 104 50 103 87 82 104 47 104 11 103 -5 82 -4 47 -3 15 17 -3 63 0'/></svg>"),
-					url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='1.5,10 34,3 70,8 98.5,2 97,56 99,94 60,97 24,92 2,97 0.5,50'/><path vector-effect='non-scaling-stroke' d='M98.5 2 100 0'/></svg>");
+				--tile-edge: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%2326445f' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'><polygon vector-effect='non-scaling-stroke' points='1.5,10 34,3 70,8 98.5,2 97,56 99,94 60,97 24,92 2,97 0.5,50'/><path vector-effect='non-scaling-stroke' d='M98.5 2 100 0'/></svg>");
 			}
 			/* The music note takes the speaker's place while a menu is up. On a court with no
 			   online button the back arrow hides as play starts, taking the note with it. */
@@ -1020,7 +949,7 @@
 			.controls-toggle::before {
 				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path fill='%23e8c98f' d='M27 31 74 27 71 72 30 70Z'/></svg>");
 			}
-			.mute[aria-pressed='true'] {
+			.mute:where([aria-pressed='true']) {
 				--paper-tint: #ddd5e3;
 			}
 			.mute[aria-pressed='true'] svg path + path {
@@ -1030,50 +959,6 @@
 				background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%2326445f' stroke-width='9' stroke-linecap='round'><path d='M12 18 86 84M84 14 20 88'/></svg>");
 				background-size: 26% 26%;
 				background-position: 72% 50%;
-			}
-			:is(
-				.mute,
-				.fullscreen,
-				.controls-toggle,
-				.feedback-toggle,
-				.corner-nav :is(.back-button, .online-entry),
-				.jars-pause,
-				.jars-tools :is(summary, .jars-edit, .jars-range)
-			):is(:hover, :focus-visible) {
-				--paper-tint: var(--ui-wash);
-				outline: none;
-				transform: translate(-1px, -3px);
-				rotate: -4deg;
-			}
-			:is(
-					.mute,
-					.fullscreen,
-					.controls-toggle,
-					.feedback-toggle,
-					.corner-nav :is(.back-button, .online-entry),
-					.jars-pause,
-					.jars-tools :is(summary, .jars-edit, .jars-range)
-				):focus-visible::after {
-				inset: -7px -2px -2px -7px;
-				background-size:
-					100% 100%,
-					calc(100% - 14px) calc(100% - 14px);
-				background-position:
-					0 0,
-					7px 7px;
-			}
-			:is(
-				.mute,
-				.fullscreen,
-				.controls-toggle,
-				.feedback-toggle,
-				.corner-nav :is(.back-button, .online-entry),
-				.jars-pause,
-				.jars-tools :is(summary, .jars-edit, .jars-range)
-			):active {
-				transform: translate(2px, 2px) scale(0.96);
-				rotate: 0deg;
-				transition-duration: 0.06s;
 			}
 			/* The feedback box hangs under the corner tiles (core/player-feedback.js). */
 			.player-feedback {
@@ -1512,7 +1397,13 @@
 		<div class="hit-confirmation" role="status" hidden></div>
 		<div class="hitmarker" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 		<div class="weapons" hidden></div>
-		<button class="mute" type="button" title="Mute" aria-label="Mute sound" aria-pressed="false">
+		<button
+			class="paper-tile mute"
+			type="button"
+			title="Mute"
+			aria-label="Mute sound"
+			aria-pressed="false"
+		>
 			<svg
 				viewBox="0 0 24 24"
 				fill="none"
@@ -1525,7 +1416,13 @@
 				<path d="M16 9a4.2 4.2 0 0 1 0 6M19.5 5.5a9 9 0 0 1 0 13" />
 			</svg>
 		</button>
-		<button class="fullscreen" type="button" title="Fullscreen" aria-label="Fullscreen" hidden>
+		<button
+			class="paper-tile fullscreen"
+			type="button"
+			title="Fullscreen"
+			aria-label="Fullscreen"
+			hidden
+		>
 			<svg
 				viewBox="0 0 24 24"
 				fill="none"
@@ -1537,7 +1434,13 @@
 				<path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6" />
 			</svg>
 		</button>
-		<button class="controls-toggle" type="button" title="Controls" aria-label="Controls" hidden>
+		<button
+			class="paper-tile controls-toggle"
+			type="button"
+			title="Controls"
+			aria-label="Controls"
+			hidden
+		>
 			<svg
 				viewBox="0 0 24 24"
 				fill="none"
@@ -1549,7 +1452,12 @@
 				<path d="" />
 			</svg>
 		</button>
-		<button class="feedback-toggle" type="button" title="Feedback" aria-label="Send feedback">
+		<button
+			class="paper-tile feedback-toggle"
+			type="button"
+			title="Feedback"
+			aria-label="Send feedback"
+		>
 			<svg
 				viewBox="0 0 24 24"
 				fill="none"

@@ -10,10 +10,10 @@ const GLOBE =
 // Online opens its panel on any `.online-entry` click; the caller wires back.
 export function createCornerNav(parent, { label = 'Back' } = {}) {
 	const nav = el('nav', 'corner-nav', parent)
-	const back = el('button', 'back-button', nav, ARROW)
+	const back = el('button', 'paper-tile back-button', nav, ARROW)
 	back.type = 'button'
 	back.setAttribute('aria-label', label)
-	const online = el('button', 'online-entry', nav, GLOBE)
+	const online = el('button', 'paper-tile online-entry', nav, GLOBE)
 	online.type = 'button'
 	// The live match mounts only its menu shortcut directly on the body.
 	if (parent !== document.body) createMusicToggle(nav)

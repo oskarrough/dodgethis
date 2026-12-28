@@ -21,7 +21,7 @@ export function createCeramicLens(signal, tools) {
 		'jars-lens',
 		tools,
 		`
-		<summary aria-label="Lens" title="Lens"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+		<summary class="paper-tile" aria-label="Lens" title="Lens"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
 			<circle cx="16" cy="16" r="13"/>
 			<path d="M28 10.8H13 M26.5 23.8L19 10.8 M14.5 29L22 16 M4 21.2H19 M5.5 8.2L13 21.2 M17.5 3L10 16"/>
 		</svg></summary>`,
