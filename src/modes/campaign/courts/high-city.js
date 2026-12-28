@@ -231,6 +231,22 @@ export function addHighCity(root, level, spawn, sun) {
 			hillside(28, -61, 18, 1)
 			lantern(73, 12, 39, 7)
 			break
+		case 12:
+			hillside(-21, -64, 15, -1)
+			lantern(-4, -93, 34, 4)
+			arcade(27, -78, 20, 5, 0.31)
+			lantern(-62, 16, 29, 6)
+			hillside(9, 64, 19, 1)
+			break
+		case 13:
+			arcade(-39, -57, 26, 7, 0.44)
+			arcade(54, -90, 30, 8, 0.26)
+			lantern(29, -85, 38, 5)
+			lantern(2, -74, 34, 4.5)
+			arcade(72, 15, 24, 8, 1.36)
+			arcade(-37, 61, 29, 7, 0.71)
+			lantern(17, 83, 34, 7)
+			break
 	}
 
 	const geometry = mergeGeometries(parts)
@@ -239,7 +255,7 @@ export function addHighCity(root, level, spawn, sun) {
 		vertexColors: true,
 		uniforms: {
 			sun: { value: new THREE.Vector3(...sun).normalize() },
-			mist: { value: new THREE.Color('#e6b5bf') },
+			mist: { value: new THREE.Color(level === 13 ? '#dfccdd' : '#e6b5bf') },
 		},
 		vertexShader: /* glsl */ `
 			uniform vec3 sun;

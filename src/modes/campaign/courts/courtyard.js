@@ -7,15 +7,26 @@ import { lowerCourts } from './lower-courts.js'
 import { upperCourts } from './upper-courts.js'
 import { glazierYard, yardPaving } from './glazier-yard.js'
 import { bellRoom, roomPaving } from './bell-room.js'
+import { potteryWorks, aqueductTerrace } from './pursuit.js'
 import { theatre } from './theatre.js'
 import afterYou from '../playground-after-you.json'
 import borrowed from '../playground-borrowed.json'
+import chase from '../playground-chase.json'
+import crossfire from '../playground-chase-2.json'
 import floors from '../playground-floors.json'
 import levels from '../levels.json'
 
-const paving = { 5: '#eddcc8', glazier: yardPaving, borrowed: roomPaving, 'after-you': '#d49e79' }
+const paving = {
+	5: '#eddcc8',
+	12: '#db9f70',
+	13: '#bdcfca',
+	glazier: yardPaving,
+	borrowed: roomPaving,
+	'after-you': '#d49e79',
+}
 
-export const hasCourtyard = (level) => (level >= 3 && level <= 8) || level === 'after-you'
+export const hasCourtyard = (level) =>
+	(level >= 3 && level <= 8) || level === 'after-you' || level === 12 || level === 13
 
 // A wall is its id, or failing that its footprint and height, never its place in
 // the editor list. A finish never changes the anchor, so a wall keeps its finish and
@@ -50,6 +61,8 @@ const courts = new Map(
 			: []
 	}),
 )
+courts.set(12, registerCourt(chase.boxes, potteryWorks))
+courts.set(13, registerCourt(crossfire.boxes, aqueductTerrace))
 // A trial has no number, so these go by name.
 courts.set('glazier', registerCourt(floors.boxes, glazierYard))
 courts.set('borrowed', registerCourt(borrowed.boxes, bellRoom))

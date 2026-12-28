@@ -52,6 +52,12 @@ export function portalExit(destination, radius) {
 	return { exit, normal: new THREE.Vector3(0, 0, 1) }
 }
 
+const trialCourts = new Map([
+	['after-you', 'after-you'],
+	['chase', 12],
+	['chase-2', 13],
+])
+
 // Build a playable level (terrain, view, opening sim at t = 0) once so it can be previewed through
 // a portal and carried forward on entry without a second build or a pre-arrival combat clock.
 export function buildLevel(
@@ -63,7 +69,12 @@ export function buildLevel(
 	// World keeps its own paving and skyline, unless a room brings its own (`ownSky`). The flat encounters still walk
 	// the numbered mesa, right down to its pillars and Snapper navigation.
 	const showMesa = (!island || island.ownSky) && !architecture
-	const palette = showMesa ? mesa.palette() : clayPalette
+	const court = trialCourts.get(trial) ?? level
+	const mesaPalette = showMesa ? mesa.palette() : clayPalette
+	const chaseSun = court === 12 ? [-1.1, 1, 0.72] : court === 13 ? [-0.86, 1, 0.41] : null
+	const palette = chaseSun
+		? { ...mesaPalette, light: { ...mesaPalette.light, dir: chaseSun } }
+		: mesaPalette
 	const ownsTerrain = showMesa && !sharedTerrain
 	const terrain = showMesa ? (sharedTerrain ?? mesa.buildTerrain(scene)) : null
 	const { onFloor, obstacles } = architecture
@@ -78,11 +89,11 @@ export function buildLevel(
 
 	// Neighbouring courts can share the mesa across a portal, but not the skyline.
 	const clearCity =
-		showMesa && level >= 3 && level <= 10
-			? addHighCity(group, level, levels[level - 1].spawn, palette.light.dir)
+		showMesa && ((court >= 3 && court <= 10) || chaseSun)
+			? addHighCity(group, court, levelEncounter(court).spawn, palette.light.dir)
 			: null
 	const view = createLevelView(group, architecture, range, {
-		level: trial === 'after-you' ? trial : level,
+		level: court,
 		light: palette.light.dir,
 		island,
 		court: island && !showMesa && !architecture ? closedCourt(level, obstacles) : null,
