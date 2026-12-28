@@ -14,24 +14,6 @@
 		"page": "#2026-12-28-after-you-take-two"
 	},
 	{
-		"at": "2026-12-28T10:56:42.321Z",
-		"title": "Keep him up",
-		"ask": "After he hopped one more than you managed, did you want another go?",
-		"status": "To review",
-		"media": [],
-		"links": [
-			{
-				"label": "Before Tinaja",
-				"href": "/play?at=73.3,1.8,49.5,0,0.08"
-			},
-			{
-				"label": "After Tinaja",
-				"href": "/play?at=73.3,1.8,49.5,0,0.08&friends=1,2,3,4,5,6,7,8,9"
-			}
-		],
-		"page": "#2026-12-28-keep-him-up"
-	},
-	{
 		"at": "2026-12-27T20:07:31.173Z",
 		"title": "Throw clearance",
 		"ask": "Do close throws now go where you expect?",
