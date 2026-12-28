@@ -1,5 +1,6 @@
-/* The front sheet, its canvas and its painted sky: the splash and every screen that shares them. */
-.moba-front {
+/* The front sheet, its canvas and its painted sky: the splash and every screen that shares them.
+   Zero specificity, so a screen's own class wins in whatever order the build loads the sheets. */
+:where(.moba-front) {
 	position: fixed;
 	inset: 0;
 	z-index: 40;
