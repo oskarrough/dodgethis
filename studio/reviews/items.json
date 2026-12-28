@@ -14,20 +14,6 @@
 		"page": "#2026-12-28-copycat-rematch"
 	},
 	{
-		"at": "2026-12-26T21:01:00.308Z",
-		"title": "Living mural",
-		"ask": "Can you take a can across the bridge, paint a trail and wash it off again? Can you still read the map after painting over it?",
-		"status": "To review",
-		"media": [],
-		"links": [
-			{
-				"label": "Play",
-				"href": "/play?at=mural"
-			}
-		],
-		"page": "#2026-12-26-living-mural"
-	},
-	{
 		"at": "2026-12-25T23:11:52.726Z",
 		"title": "Touch controls",
 		"ask": "With your phone sideways, can you sidestep and aim at the same time?",
