@@ -13,9 +13,13 @@ export function inset({ x, z, halfX, halfZ, round = 0 }, at) {
 }
 
 export function createFloors(list) {
+	// Footing that is not a list of patches counts as plain stone, so a preview cannot fail on it.
+	const patches = Array.isArray(list)
+		? list.filter((floor) => floor && typeof floor === 'object')
+		: []
 	const level = ({ y }, point) => y === undefined || Math.abs(point.y - y) < 0.25
 	const at = (point) =>
-		list.find((floor) => level(floor, point) && inset(floor, point) > 0)?.kind ?? null
+		patches.find((floor) => level(floor, point) && inset(floor, point) > 0)?.kind ?? null
 	const gliding = (p) => p.footing === 'glaze' && Math.hypot(p.vx, p.vz) > 1e-6
 
 	// The floor you last stood on keeps its hold until you land: a leap off the glaze carries you
