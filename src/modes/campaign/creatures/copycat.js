@@ -53,6 +53,7 @@ export function copycatOn(
 	let touched = null // the last throw to have hit it, which won't do so twice
 	let caught = null // your ball, between its paddles
 	let bestTime = Number.isFinite(best) && best > 0 ? best : null
+	let raced = !!won
 	let newBest = false
 	let lastTimerPhase = 'idle'
 	let strideParity = 0
@@ -189,6 +190,7 @@ export function copycatOn(
 
 		const t = mind.timer
 		if (t.phase === 'done' && lastTimerPhase !== 'done') {
+			raced = true
 			newBest = false
 			if (t.won && Number.isFinite(t.time) && (bestTime === null || t.time < bestTime)) {
 				bestTime = t.time
@@ -219,7 +221,7 @@ export function copycatOn(
 	copycat.stroke = (code) => {
 		sprint.stroke(code)
 	}
-	copycat.stride = (move, p, yaw, dt) => sprint.stride(move, won && mind.runDirection(p), yaw, dt)
+	copycat.stride = (move, p, yaw, dt) => sprint.stride(move, raced && mind.runDirection(p), yaw, dt)
 	copycat.hide = () => {
 		sprint.reset()
 		watch.hide()

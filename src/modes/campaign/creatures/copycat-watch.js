@@ -1,3 +1,4 @@
+import { keyCapHtml } from '../../../core/keycap.js'
 import './copycat-watch.css'
 
 // The Copycat bridge race's pocket stopwatch (ink & cream, Redaction numerals) and optional
@@ -71,13 +72,12 @@ export function raceWatch(signal) {
 		<div class="copycat-watch-row">
 			${dialSvg()}
 			<div class="copycat-readout" hidden>
-				<div class="copycat-time">0.000s</div>
+				<div class="copycat-result"><span class="copycat-outcome"></span><span class="copycat-time">0.000s</span></div>
 				<div class="copycat-best" hidden>${STAR_SVG}<span>Best</span><span class="copycat-best-val"></span></div>
 			</div>
 		</div>
 		<div class="copycat-stride" hidden>
-			<span class="copycat-cap" data-k="KeyA">A</span>
-			<span class="copycat-cap" data-k="KeyD">D</span>
+			Alternate ${keyCapHtml('A')} ${keyCapHtml('D')} to sprint
 		</div>
 	`
 	document.body.append(root)
@@ -92,8 +92,9 @@ export function raceWatch(signal) {
 	const bestVal = root.querySelector('.copycat-best-val')
 	const star = root.querySelector('.copycat-star')
 	const strideRow = root.querySelector('.copycat-stride')
-	const capA = root.querySelector('[data-k="KeyA"]')
-	const capD = root.querySelector('[data-k="KeyD"]')
+	const [capA, capD] = strideRow.querySelectorAll('.key-cap')
+	const outcome = root.querySelector('.copycat-outcome')
+	let learned = false
 
 	document.body.append(strideRow)
 	signal.addEventListener('abort', () => strideRow.remove(), { once: true })
@@ -107,13 +108,26 @@ export function raceWatch(signal) {
 		root.hidden = true
 	}
 
-	function update({ visible, phase, elapsed, time, won, best, newBest, fading, keyboard, sprint }) {
+	function update({
+		visible,
+		phase,
+		elapsed,
+		time,
+		won,
+		best,
+		newBest,
+		fading,
+		keyboard,
+		sprint,
+		atFinish,
+	}) {
 		// Show the beat until the runner has picked it up.
-		strideRow.hidden = !visible || !keyboard || !sprint?.active || sprint.cadence >= 0.6
+		if (sprint.cadence >= 0.9) learned = true
+		strideRow.hidden = !visible || !keyboard || learned || !((atFinish && !fading) || sprint.active)
 		if (!strideRow.hidden) {
 			const nextA = sprint.lastKey
 				? sprint.lastKey === 'KeyD'
-				: Math.floor(sprint.clock * 3) % 2 === 0
+				: Math.floor(performance.now() * 0.003) % 2 === 0
 			capA.classList.toggle('cue', nextA)
 			capD.classList.toggle('cue', !nextA)
 			capA.classList.toggle('hit', sprint.flash && !nextA)
@@ -126,6 +140,7 @@ export function raceWatch(signal) {
 		if (phase !== lastPhase) {
 			root.dataset.phase = phase
 			lastPhase = phase
+			if (phase === 'done') outcome.textContent = won ? 'You won' : 'Copycat won'
 		}
 		root.dataset.won = won ? 'true' : 'false'
 
@@ -222,7 +237,7 @@ export function raceSprint() {
 		reset,
 		takeCue,
 		get state() {
-			return { active, cadence, lastKey, flash: clock - lastAt < 0.14, clock }
+			return { active, cadence, lastKey, flash: clock - lastAt < 0.14 }
 		},
 	}
 }

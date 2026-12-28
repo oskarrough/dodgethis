@@ -926,9 +926,9 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 		runDirection(p) {
 			const pu = bridge.x - p.x
 			const near = min(pu, L - pu)
-			if (abs(p.z - bridge.z) >= 1.6 || abs(p.y - bridge.y) >= 2 || near < -0.6) return 0
+			if (abs(p.z - bridge.z) >= 1.6 || abs(p.y - bridge.y) >= 2 || near < -4.4) return 0
 			if (this.racing || timer.phase === 'running') return dir
-			// The first pair of taps can start a rematch under either banner.
+			// Let runners turn on the landing and take their first steps back to the banner.
 			if (near >= C.line + 1.4 || !canStart.includes(mode)) return 0
 			return pu < L / 2 ? 1 : -1
 		},
@@ -941,6 +941,7 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 				elapsed: timer.elapsed,
 				time: timer.time,
 				won: timer.won,
+				atFinish: timer.phase === 'done' && playerOnBridge,
 				fading: timer.phase === 'done' && timer.hold > DONE_HOLD - 0.5,
 			}
 		},

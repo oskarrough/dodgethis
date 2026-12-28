@@ -1,5 +1,19 @@
 [
 	{
+		"at": "2026-12-28T12:47:34.039Z",
+		"title": "Copycat rematch",
+		"ask": "After the first crossing, is it clear how to sprint back without holding W?",
+		"status": "To review",
+		"media": [],
+		"links": [
+			{
+				"label": "Play",
+				"href": "/play?at=race"
+			}
+		],
+		"page": "#2026-12-28-copycat-rematch"
+	},
+	{
 		"at": "2026-12-26T22:11:39.129Z",
 		"title": "Four districts",
 		"ask": "Does each district have a character of its own while still feeling part of the same city?",
@@ -52,20 +66,6 @@
 			}
 		],
 		"page": "#2026-12-26-cursor"
-	},
-	{
-		"at": "2026-12-25T23:27:23.805Z",
-		"title": "Copycat stopwatch",
-		"ask": "After you beat Copycat, can you race back with just A and D?",
-		"status": "To review",
-		"media": [],
-		"links": [
-			{
-				"label": "Race Copycat and turn back for a rematch",
-				"href": "/play?at=race"
-			}
-		],
-		"page": "#2026-12-25-copycat-stopwatch"
 	},
 	{
 		"at": "2026-12-25T23:11:52.946Z",
