@@ -45,6 +45,7 @@ function dizzyPose(s, t) {
 		deathAge,
 		dizzy,
 		rouse,
+		spied: s.spiedAt == null ? -1 : (s.downAt ?? t) - s.spiedAt,
 		lost: s.lost,
 	}
 }

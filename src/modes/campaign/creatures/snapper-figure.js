@@ -474,6 +474,7 @@ export function snapperFigure(index = 0) {
 				deathAge,
 				dizzy = -1,
 				rouse = 0,
+				spied = -1,
 				lane,
 				lost = 0,
 				agape = 0,
@@ -481,18 +482,23 @@ export function snapperFigure(index = 0) {
 			let { whip } = pose
 			// Dropped back from the wall, he sits and sways until he comes to.
 			const sat = ease(dizzy, 0.36, 0.72) * (1 - rouse)
+			// Then he sees his tooth in your glove. He stops dead, sits up with his leaves on end and his
+			// mouth shut over the gap, and looks at it. Only then does his jaw drop.
+			const seen = spied < 0 ? 0 : sat * ease(spied, -0.01, 0.06) * (1 - ease(spied, 1, 1.3))
+			const sunk = seen * ease(spied, 0.42, 0.54)
 			if (dizzy >= 0) {
-				const sway = sat * sin(5.2 * dizzy)
+				const sway = sat * sin(5.2 * dizzy) * (1 - seen)
 				whip = {
 					x: 0.5 * sway,
 					z: 1,
-					bend: 0.5 * sat,
+					bend: 0.5 * sat * (1 - seen) - 0.16 * (seen - sunk) + 0.3 * sunk,
 					late: 0.12 * sway,
 					askew: 0.3 * sway,
 					wince: 1 - ease(dizzy, 0.3, 0.42),
 					daze: sat,
-					gape: 0.5 * sat + chomp * 0.1,
-					turn: 0.12 * sway,
+					gape: 0.5 * sat * (1 - seen) + chomp * 0.1 + 0.9 * sunk,
+					turn: 0.12 * sway - 0.28 * seen,
+					dip: 0.1 * seen,
 				}
 			}
 			const age = deathAge ?? 0
@@ -574,12 +580,12 @@ export function snapperFigure(index = 0) {
 			shadow.scale
 				.set(0.61, 1, 0.55)
 				.multiplyScalar(SIZE * (1 - 0.22 * hop) * (1 - ease(age, 0.04, 0.49)))
-			const blink = ease(sin(t * 2.7 + phase), 0.993, 1) * run
+			const blink = ease(sin(t * 2.7 + phase), 0.993, 1) * run * (1 - seen)
 			const shock = stop * ease(skid, 0.057, 0.118)
 			face.uniforms.acting.value.set(
 				Math.max(blink, clack, 0.92 * trip, whip?.wince ?? 0),
 				Math.max(shock, whip?.daze ?? 0),
-				shock * ease(skid, 0.18, 0.26),
+				shock * ease(skid, 0.18, 0.26) - 1.4 * seen,
 				Math.max(coil, scowl),
 			)
 			tongue.rotation.set(-0.31 * gape - 0.31 * lick, -0.18 + 0.25 * lick, 0)
@@ -596,6 +602,9 @@ export function snapperFigure(index = 0) {
 					leaves[i].rotation.x -= 1.5 * whip.z * whip.late
 					leaves[i].rotation.z += 1.5 * whip.x * whip.late + s * 1.1 * whip.late + 0.9 * whip.askew
 				}
+				// On end while he stares, then flat out to either side.
+				leaves[i].rotation.x -= 0.15 * seen
+				leaves[i].rotation.z += s * (0.55 * (seen - sunk) - 0.75 * sunk)
 			}
 		},
 		dispose() {

@@ -961,6 +961,9 @@ export function createSimulation(
 			ball.toss = false
 			ball.from = undefined
 		}
+		// Still dizzy, he sees whose hand his tooth is in. Only the drawing makes anything of it.
+		if (ball.tooth)
+			for (const s of snappers) if (s.tooth === ball.id && s.dizzyAt != null) s.spiedAt ??= sim.t
 		ball.owner = 'held'
 		ball.lies = false
 		ball.gravity = T.ballGravity
@@ -2784,6 +2787,8 @@ export function createSimulation(
 			dizzyAt: sim.t,
 			wakesAt: sim.t + snapperTeeth.daze,
 			lost: (s.lost ?? 0) + 1,
+			tooth: nextId, // the one about to spring out of him
+			spiedAt: null,
 		})
 		fact('pop', { ...mouth, staggered: true, creature: 'snapper' })
 		const { time, far: distance } = snapperTeeth
