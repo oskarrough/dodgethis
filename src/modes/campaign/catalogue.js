@@ -27,7 +27,7 @@ export const catalogue = new Map([
 	[18, { encounter: wheel, legacy: 'wheel', flag: 'wheel' }],
 	[19, { encounter: nido, legacy: 'nido', flag: 'nido' }],
 	[20, { encounter: king, legacy: 'king', flag: 'king' }],
-	[21, { encounter: afterYou, legacy: 'after-you' }],
+	[21, { encounter: afterYou, legacy: 'after-you', timeBySeed: true }],
 	[22, { encounter: gaban, legacy: 'gaban' }],
 ])
 for (const [level, entry] of catalogue) {

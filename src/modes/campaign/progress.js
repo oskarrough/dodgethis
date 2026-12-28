@@ -7,9 +7,11 @@ import { savedGames } from './saved-games.js'
 const localBests = {}
 export function recordClear(level, tenths, encounter, island) {
 	// The king borrows a different deck each time. The first lessons have different rules.
-	const fight = island?.courtLevel
-		? `king-${island.courtLevel}`
-		: `level-${level}${encounter.firstFight || island?.lesson ? '-first' : ''}`
+	const { legacy, timeBySeed } = catalogue.get(level)
+	let fight = `level-${level}`
+	if (island?.courtLevel) fight = `king-${island.courtLevel}`
+	else if (encounter.firstFight || island?.lesson) fight += '-first'
+	else if (timeBySeed) fight += `-${encounter.seed}`
 	const bests = island?.combatBests ?? localBests
 	const local = bests === localBests
 	const key = `dodgethis.tempo.best.${fight}`
@@ -18,13 +20,9 @@ export function recordClear(level, tenths, encounter, island) {
 	if (local) {
 		try {
 			// Read both older scoreboards. A changed puzzle never inherits the previous seed's time.
-			const { legacy } = catalogue.get(level)
 			const keys = [key]
-			if (legacy)
-				keys.push(
-					`dodgethis.tempo.best.level-${legacy}`,
-					`dodgethis.tempo.best.trial-${legacy}-${encounter.seed}`,
-				)
+			if (legacy) keys.push(`dodgethis.tempo.best.trial-${legacy}-${encounter.seed}`)
+			if (legacy && !timeBySeed) keys.push(`dodgethis.tempo.best.level-${legacy}`)
 			for (const old of keys) best = Math.min(best, valid(Number(localStorage.getItem(old))))
 			if (tenths < best) localStorage.setItem(key, String(tenths))
 		} catch {
