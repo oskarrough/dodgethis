@@ -54,20 +54,6 @@
 		"page": "#2026-12-26-living-mural"
 	},
 	{
-		"at": "2026-12-26T20:50:28.408Z",
-		"title": "Cursor",
-		"ask": "Does the sight feel right as a pointer on Home and in menus, and is the ring over buttons enough?",
-		"status": "To review",
-		"media": [],
-		"links": [
-			{
-				"label": "Play",
-				"href": "/"
-			}
-		],
-		"page": "#2026-12-26-cursor"
-	},
-	{
 		"at": "2026-12-25T23:11:52.946Z",
 		"title": "Model buildings",
 		"ask": "Can you tell the four buildings apart during a fight?",
