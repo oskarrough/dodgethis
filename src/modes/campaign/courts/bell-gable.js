@@ -2,11 +2,14 @@ import * as THREE from 'three'
 import { glows, makeStyleMaterial, FORWARD_LAYER } from '../../../core/stylepass.js'
 import { glowMaterial } from '../../../core/marks.js'
 import { hex } from '../../../core/style.js'
-import trial from '../playground-borrowed.json'
+import { catalogue } from '../catalogue.js'
 import { wayOut as out } from '../borrowed.js'
 import { flaredBell } from '../devices-view.js'
 import { bump } from '../creatures/motion.js'
 import { addTerrace } from './arch-route.js'
+
+const level = 16
+const { encounter, island: id } = catalogue.get(level)
 
 // Where the west bridge meets the stair down to the Snapper, a gable with three bells stands over a lit
 // doorway, and somebody round is hopping about inside. Step in and it is the borrowed shot. The bells
@@ -17,7 +20,7 @@ const door = { x: -54.3, z: 80.72, r: 1.1, spring: y + 1.85 }
 const outside = { x: -52.2, y, z: door.z, yaw: -Math.PI / 2, pitch: 0 }
 // After a win you stand back on the bridge, looking up at all three gold bells.
 const admiring = { x: -49.08, y, z: 77.47, yaw: 2.13, pitch: 0.25 }
-const gateway = 10.45 // where you stand leaning on the trial's first gate
+const gateway = 10.45 // where you stand leaning on the level's first gate
 const bells = [
 	{ z: door.z + 1.35, y: y + 4.35 },
 	{ z: door.z, y: y + 5.05 },
@@ -82,7 +85,7 @@ function jar() {
 }
 
 export function bellGable(scene, signal, memory, chime) {
-	let won = memory?.borrowed ?? false
+	let won = memory[id] ?? false
 	let time = 0
 	let calling = Infinity // seconds since the first bell of this call
 	let called = 0
@@ -154,8 +157,9 @@ export function bellGable(scene, signal, memory, chime) {
 	}
 
 	return {
-		id: 'borrowed',
-		way: { x: door.x, z: door.z, yaw: Math.PI / 2 }, // facing in
+		id,
+		level,
+		way: { x: door.x, y, z: door.z, yaw: Math.PI / 2 }, // facing in
 		// The bells hang deep in the wall, so from below a good throw often lands on the stone beside one.
 		// Anything that strikes their storey rings the nearest.
 		tell(fact) {
@@ -210,8 +214,8 @@ export function bellGable(scene, signal, memory, chime) {
 				if (p.x < door.x + 0.75 && p.x > door.x - 1) return 'enter'
 		},
 		round(touch, leave) {
-			// The trial's back wall opens in its far corner: walk out there and you are on the bridge again.
-			const boxes = trial.boxes.flatMap((b) => {
+			// The level's back wall opens in its far corner: walk out there and you are on the bridge again.
+			const boxes = encounter.boxes.flatMap((b) => {
 				if (b.z !== out.z) return [b]
 				const [x0, x1] = [b.x - b.halfX, b.x + b.halfX]
 				return [
@@ -227,21 +231,22 @@ export function bellGable(scene, signal, memory, chime) {
 			})
 			let passed = false
 			return {
-				level: 0,
+				level,
 				ownSky: true,
+				lesson: !won,
 				touch,
 				wayOut: out,
 				encounter: {
-					...trial,
-					borrowed: { ...trial.borrowed, z: gateway, first: !won },
+					...encounter,
+					borrowed: { ...encounter.borrowed, z: gateway, first: !won },
 					boxes,
 					leftIsland: (p) => p.z > out.z - 0.2,
 				},
-				tally(outcome) {
+				tally(outcome, record) {
 					passed = outcome === 'won'
 					if (!passed) return
-					won = true
-					memory?.remember({ borrowed: true, at: admiring })
+					won = memory[id] = true
+					memory.remember?.({ ...record, [id]: true, at: admiring })
 				},
 				leave() {
 					leave(passed ? admiring : outside, passed)

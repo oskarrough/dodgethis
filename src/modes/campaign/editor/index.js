@@ -13,10 +13,9 @@ import {
 } from '../sim.js'
 import { plateHalf, triggers } from '../devices.js'
 import T from '../tune.js'
-import levels from '../levels.json'
+import lock from '../playground-lock.json'
 import playground from '../playground.json'
-import { trials } from '../playground-trials.js'
-import { campaignLevel, heltborgLevel, levelIds, levelName, standaloneLevels } from '../progress.js'
+import { campaignLevel, catalogue, heltborgLevel, levelName } from '../catalogue.js'
 import { clayColors } from '../courts/light.js'
 import { clayWorld, loadBearing } from '../courts/architecture.js'
 import './editor.css'
@@ -383,10 +382,7 @@ function readWheel({ x, z, rate, windows, ...size }) {
 const writtenLevel = (level, slot, architecture) =>
 	level === heltborgLevel
 		? architecture
-		: (standaloneLevels.get(level) ??
-			levels[level - 1] ??
-			trials.get(String(slot).split('.trial-')[1]) ??
-			playground)
+		: (catalogue.get(level)?.encounter ?? (slot === 'playground.trial-3' ? lock : playground))
 // A level may be written with a creature snug against a pier. While he stands where it put him, he may
 // touch the very stones he touched there; any stone moved or added since still has to clear him.
 const sameSpot = (a, b) =>
@@ -787,8 +783,12 @@ const drafts = new Map()
 // The Playground is level 0. Its draft lives under `playground`; the slot the old Freeplay
 // used (`0`) is read once when `playground` holds nothing, and never written or removed.
 const storageOf = (slot) => `dodgethis.editor.${slot}`
-function savedDraft(slot, read) {
+function savedDraft(slot, read, level) {
 	const keys = slot === 'playground' ? ['playground', '0'] : [slot]
+	// Earlier plans may be filed by name, or in the Playground before the fight had a number.
+	const legacy = catalogue.get(level)?.legacy
+	if (legacy && slot === `level-${level}`)
+		keys.push(`level-${legacy}`, `playground.trial-${legacy}`)
 	for (const key of keys) {
 		try {
 			const saved = sessionStorage.getItem(storageOf(key))
@@ -840,8 +840,10 @@ export function openEditor({
 	// its deck is `bounds`, and only the pieces that work there are offered. Its draft is its own.
 	const storageKey = storageOf(draftSlot)
 	if (!island && (mountNav || !level) && !drafts.has(draftSlot)) {
-		const saved = savedDraft(draftSlot, (text) =>
-			readDraft(text, obstacles, architecture, bounds, cut, island, written),
+		const saved = savedDraft(
+			draftSlot,
+			(text) => readDraft(text, obstacles, architecture, bounds, cut, island, written),
+			level,
 		)
 		if (saved) drafts.set(draftSlot, saved)
 	}
@@ -904,10 +906,36 @@ export function openEditor({
 		removeNav = mountNav(row)
 	} else header.prepend(nav.el)
 	const picker = find('.je-level')
-	for (const n of levelIds) picker.add(new Option(levelName(n), n))
+	for (const n of catalogue.keys()) picker.add(new Option(levelName(n), n))
 	picker.add(new Option(levelName(0), 0))
-	picker.value = level
-	picker.onchange = () => onSwitch(campaignLevel(picker.value))
+	// Keep a second draft of the same fight, or one whose plan has since left the game,
+	// within reach in this tab. The slot is private to Studio and never travels in a link.
+	const earlier = new Map()
+	if (mountNav && !island) {
+		try {
+			for (const key of Object.keys(sessionStorage)) {
+				const id = key.match(/^dodgethis\.editor\.playground\.trial-([a-z0-9-]+)$/)?.[1]
+				if (!id || id === '3') continue
+				const n = [...catalogue].find(([, entry]) => entry.legacy === id)?.[0]
+				if (
+					n &&
+					!sessionStorage.getItem(storageOf(`level-${id}`)) &&
+					!sessionStorage.getItem(storageOf(`level-${n}`))
+				)
+					continue
+				const slot = `playground.trial-${id}`
+				earlier.set(slot, n ?? 0)
+				picker.add(new Option(`Earlier draft · ${n ? levelName(n) : id}`, slot))
+			}
+		} catch {
+			// With storage blocked, only this page's drafts are available.
+		}
+	}
+	picker.value = earlier.has(draftSlot) ? draftSlot : level
+	picker.onchange = () =>
+		earlier.has(picker.value)
+			? onSwitch(earlier.get(picker.value), picker.value)
+			: onSwitch(campaignLevel(picker.value))
 	if (island) {
 		picker.hidden = true
 		find('footer').hidden = true

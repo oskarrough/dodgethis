@@ -24,10 +24,16 @@ const among =
 	(...words) =>
 	(value) =>
 		words.includes(value)
-const island = among(
-	...Array.from({ length: 10 }, (_, i) => `island-level-${i + 1}`),
-	'heltborg',
-	'king',
+// The campaign supplies only its authored places, never a value read from the URL.
+const levels = new Set()
+const fights = new Set()
+export function registerLevels(catalogue) {
+	for (const [level, { island }] of catalogue) {
+		levels.add(`level-${level}`)
+		fights.add(island)
+	}
+}
+const district = among(
 	'basin',
 	'water',
 	'drain',
@@ -36,10 +42,7 @@ const island = among(
 	'aqueduct-spans',
 	'bridges-west',
 	'doorkeeper',
-	'glazier',
 	'chases',
-	'island-level-12',
-	'island-level-13',
 	'bridges-east',
 	'arch-route-approach',
 	'arch-route-passage',
@@ -50,9 +53,6 @@ const island = among(
 	'mirrors',
 	'altamesa',
 	'water-stair',
-	'nido',
-	'wheel',
-	'borrowed',
 )
 const screen = among(
 	'boot',
@@ -65,14 +65,9 @@ const screen = among(
 	'moba-replay',
 	'studio',
 	'playground',
-	...Array.from({ length: 13 }, (_, i) => `level-${i + 1}`),
-	'level-borrowed',
-	'level-floors',
-	'level-wheel',
-	'level-nido',
-	'level-king',
 )
-const knownPlace = (name) => screen(name) || island(name)
+const island = (name) => fights.has(name) || district(name)
+const knownPlace = (name) => levels.has(name) || screen(name) || island(name)
 
 export function setPlace(name, night = false) {
 	if (!telemetryOn) return
@@ -80,20 +75,10 @@ export function setPlace(name, night = false) {
 	light = night ? 'night' : 'day'
 }
 
+const discovery = among('bell', 'kiln', 'doorkeeper', 'guacharo')
 const kept = {
 	place: knownPlace,
-	find: among(
-		'bell',
-		'kiln',
-		'doorkeeper',
-		'guacharo',
-		'nido',
-		'wheel',
-		'borrowed',
-		'glazier',
-		'island-level-12',
-		'island-level-13',
-	),
+	find: (name) => fights.has(name) || discovery(name),
 	light: among('day', 'night'),
 	device: among('mobile', 'desktop'),
 	step: among('entered', 'started', 'won', 'continued'),
@@ -219,12 +204,14 @@ export function initTelemetry() {
 		})
 }
 
-// Studio, editors and preview links (a trial, a start or a World location) are us at work, not players.
+// Studio, editors and preview links (a deck, a start or a World location) are us at work, not players.
 // Keep those out of player totals even after the address changes. Agents can measure previews.
 function atWork() {
 	if (location.pathname.startsWith('/studio')) return true
 	const query = new URLSearchParams(location.search)
-	return ['editor', 'from', 'trial', 'deck', 'start', 'at', 'voyage'].some((key) => query.has(key))
+	return ['editor', 'from', 'playground', 'deck', 'start', 'at', 'voyage'].some((key) =>
+		query.has(key),
+	)
 }
 const openedAtWork = telemetryOn && atWork()
 const quiet = () => !agent && (openedAtWork || atWork())

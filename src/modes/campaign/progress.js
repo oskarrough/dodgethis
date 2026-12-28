@@ -1,45 +1,31 @@
 import { count, distribution, place, telemetryOn } from '../../core/telemetry.js'
-import levels from './levels.json'
-import { trials } from './playground-trials.js'
+import { catalogue } from './catalogue.js'
 import { savedGames } from './saved-games.js'
-
-export const heltborgLevel = levels.length + 1
-
-// These fights end with a rematch, not a portal. Playground trials draw on the same
-// encounters, but keep their own drafts.
-export const standaloneLevels = new Map([
-	[12, trials.get('chase')],
-	[13, trials.get('chase-2')],
-	...['borrowed', 'floors', 'wheel', 'nido', 'king'].map((id) => [id, trials.get(id)]),
-])
-export const levelIds = [
-	...Array.from({ length: heltborgLevel }, (_, i) => i + 1),
-	...standaloneLevels.keys(),
-]
-
-export function levelName(level) {
-	if (!level) return 'Playground'
-	const title = (standaloneLevels.get(level) ?? levels[level - 1])?.title
-	if (typeof level === 'string') return title
-	return title && title !== String(level) ? `Level ${level} · ${title}` : `Level ${level}`
-}
-
-export function campaignLevel(value) {
-	const level = Number(value) || value
-	return levelIds.includes(level) ? level : 0
-}
 
 // World times go back with the tally in its one save. Only own-link fights use
 // browser records, one key apiece so another tab can improve a different time.
 const localBests = {}
-export function recordClear(fight, tenths, bests = localBests) {
+export function recordClear(level, tenths, encounter, island) {
+	// The king borrows a different deck each time. The first lessons have different rules.
+	const fight = island?.courtLevel
+		? `king-${island.courtLevel}`
+		: `level-${level}${encounter.firstFight || island?.lesson ? '-first' : ''}`
+	const bests = island?.combatBests ?? localBests
 	const local = bests === localBests
 	const key = `dodgethis.tempo.best.${fight}`
 	const valid = (t) => (Number.isSafeInteger(t) && t > 0 ? t : Infinity)
 	let best = valid(bests[fight])
 	if (local) {
 		try {
-			best = Math.min(best, valid(Number(localStorage.getItem(key))))
+			// Read both older scoreboards. A changed puzzle never inherits the previous seed's time.
+			const { legacy } = catalogue.get(level)
+			const keys = [key]
+			if (legacy)
+				keys.push(
+					`dodgethis.tempo.best.level-${legacy}`,
+					`dodgethis.tempo.best.trial-${legacy}-${encounter.seed}`,
+				)
+			for (const old of keys) best = Math.min(best, valid(Number(localStorage.getItem(old))))
 			if (tenths < best) localStorage.setItem(key, String(tenths))
 		} catch {
 			// With storage blocked, this page still remembers a rematch.
@@ -64,6 +50,8 @@ export function worldMemory(gameId, onFailure) {
 	const cleared = new Set(Array.isArray(world?.cleared) ? world.cleared : [])
 	// A walk begun before a portal had to be earned keeps it open.
 	const played = valid || cleared.size > 0
+	const flags = {}
+	for (const { flag } of catalogue.values()) if (flag) flags[flag] = world[flag] === true
 	const earned = (flag) => (typeof flag === 'boolean' ? flag : played)
 	return {
 		// The walk can become a preview. Even the rooms already holding this memory
@@ -103,15 +91,7 @@ export function worldMemory(gameId, onFailure) {
 		guacharo: world?.guacharo === true,
 		// The stick owl's sticks by his doors, and how long until he is next about (stick-owl.js).
 		stickOwl: world?.stickOwl,
-		nido: world?.nido === true,
-		// The glazier's yard behind the Baths is won.
-		glazier: world?.glazier === true,
-		// The pot by the workshop has been fired: you have won at the Wheel.
-		wheel: world?.wheel === true,
-		// The three bells of the borrowed shot, rung.
-		borrowed: world?.borrowed === true,
-		// The king has lost his crown to you, and carries you about.
-		king: world?.king === true,
+		...flags,
 		// The rosette on the Copycat's bridge, catch friendship, and best winning race time (seconds).
 		copycat: world?.copycat === true,
 		copycatCatch: world?.copycatCatch === true,
@@ -181,13 +161,6 @@ export function discoveries() {
 	}
 }
 
-// A direct link and its World Challenge share an island, but not a place.
-function levelIsland(level) {
-	if (level === heltborgLevel) return 'heltborg'
-	if (level === 'floors') return 'glazier'
-	return typeof level === 'number' ? `island-level-${level}` : level
-}
-
 // A World Challenge counts one entry and every restart, even after a loss. A level
 // counts each attempt separately. Pausing keeps the attempt; a portal starts another.
 export function challengeRound(signal, clock, inWorld) {
@@ -197,21 +170,19 @@ export function challengeRound(signal, clock, inWorld) {
 	let attempt = null
 	function start(level) {
 		if (attempt) return
-		const tags = { island: worldIsland ?? levelIsland(level), place }
-		attempt = { level, tags, start: clock() }
-		// Some World rooms have no time on the replay.
-		if (level) count('challenge.attempt', { ...tags, outcome: 'started' })
+		const tags = { island: catalogue.get(level).island, place }
+		attempt = { tags, start: clock() }
+		count('challenge.attempt', { ...tags, outcome: 'started' })
 	}
 	function end(outcome, seconds) {
 		if (worldIsland && (attempt || outcome === 'retried'))
 			count('challenge.round', { island: worldIsland, outcome })
 		if (!attempt) return
-		const { level, tags, start } = attempt
+		const { tags, start } = attempt
 		attempt = null
 		// The active clock starts at the restored checkpoint; the result card keeps the whole climb.
 		if (worldIsland)
 			distribution('challenge.duration', clock() - start, 'second', { ...tags, outcome })
-		if (!level) return
 		count('challenge.attempt', { ...tags, outcome })
 		if (outcome === 'won') distribution('challenge.clear_time', seconds, 'second', tags)
 	}

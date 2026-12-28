@@ -1,12 +1,15 @@
 import * as THREE from 'three'
 import { glows, makeStyleMaterial } from '../../../core/stylepass.js'
-import trial from '../playground-wheel.json'
+import { catalogue } from '../catalogue.js'
 import { easeOver } from '../creatures/motion.js'
 import { createWheel } from '../wheel.js'
 import { addWheel } from '../wheel-view.js'
 import { addTerrace, makeSegment } from './arch-route.js'
 import { potClay } from './wheel-clay.js'
 import { crown, lodger, paintedClay, tall, throwPot } from './wheel-pot.js'
+
+const level = 18
+const { encounter, island: id } = catalogue.get(level)
 
 // The Wheel's home: a terrace west of the last turn before the potter's workshop. A pot as tall as
 // a doorway goes round on it. Come near and it slows, and stops with its doorway to the path.
@@ -64,7 +67,7 @@ export function buildWheelTerrace(collision) {
 }
 
 export function wheelDoor(scene, signal, memory, pots) {
-	let won = memory?.wheel ?? false
+	let won = memory[id] ?? false
 	let angle = 0
 	const owned = []
 	const keep = (o) => (owned.push(o), o)
@@ -101,8 +104,9 @@ export function wheelDoor(scene, signal, memory, pots) {
 		{ once: true },
 	)
 	return {
-		id: 'wheel',
-		way: { x: pot.x, z: pot.z, yaw: Math.PI / 2 }, // facing in
+		id,
+		level,
+		way: { x: pot.x, y, z: pot.z, yaw: Math.PI / 2 }, // facing in
 		tell(fact) {
 			if (fact.kind === 'pot' && fact.pot === jar.body.id) jar.struck()
 		},
@@ -128,15 +132,15 @@ export function wheelDoor(scene, signal, memory, pots) {
 		round(touch, leave) {
 			let passed = false
 			return {
-				level: 0,
+				level,
 				ownSky: true,
 				touch,
-				encounter: trial,
-				tally(outcome) {
+				encounter,
+				tally(outcome, record) {
 					passed = outcome === 'won'
 					if (!passed) return
-					won = true
-					memory?.remember({ wheel: true, at: admiring })
+					won = memory[id] = true
+					memory.remember?.({ ...record, [id]: true, at: admiring })
 				},
 				leave() {
 					leave(passed ? admiring : outside, passed)

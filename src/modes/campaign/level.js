@@ -1,6 +1,5 @@
 import * as THREE from 'three'
-import { heltborgLevel, standaloneLevels } from './progress.js'
-import levels from './levels.json'
+import { catalogue, heltborgLevel } from './catalogue.js'
 import { createSimulation } from './sim.js'
 import playground from './playground.json'
 import { createLevelView } from './view.js'
@@ -14,9 +13,9 @@ import { addHighCity } from './courts/high-city.js'
 export function levelEncounter(level, architecture) {
 	if (level === heltborgLevel && architecture) {
 		const { seed, spawn, jars, boxes, zones, buildings } = architecture
-		return { title: String(level), seed, spawn, jars, boxes, zones, buildings }
+		return { title: catalogue.get(level).title, seed, spawn, jars, boxes, zones, buildings }
 	}
-	const authored = standaloneLevels.get(level) ?? levels[level - 1]
+	const authored = catalogue.get(level)?.encounter
 	if (authored && architecture?.buildings) return { ...authored, buildings: architecture.buildings }
 	return authored ?? structuredClone(playground)
 }
@@ -24,7 +23,9 @@ export function levelEncounter(level, architecture) {
 // A draft without a buildings list keeps the authored ones; an empty list has removed them.
 function levelBuildings(level, draft) {
 	if (draft?.buildings) return draft.buildings
-	return level === heltborgLevel ? heltborgBuildings : (levels[level - 1]?.buildings ?? [])
+	return level === heltborgLevel
+		? heltborgBuildings
+		: (catalogue.get(level)?.encounter?.buildings ?? [])
 }
 
 // Cut the fixed courts with a draft's buildings. Placed architecture is solid, so it
@@ -52,19 +53,12 @@ export function portalExit(destination, radius) {
 	return { exit, normal: new THREE.Vector3(0, 0, 1) }
 }
 
-const trialCourts = new Map([
-	['after-you', 'after-you'],
-	['chase', 12],
-	['chase-2', 13],
-	['king', 'king'],
-])
-
 const courtSun = new Map([
 	[9, clayPalette.light.dir],
 	[10, clayPalette.light.dir],
 	[12, [-1.1, 1, 0.72]],
 	[13, [-0.86, 1, 0.41]],
-	['king', [-1.22, 1, 0.54]],
+	[20, [-1.22, 1, 0.54]],
 ])
 
 // Build a playable level (terrain, view, opening sim at t = 0) once so it can be previewed through
@@ -72,13 +66,14 @@ const courtSun = new Map([
 export function buildLevel(
 	scene,
 	mesa,
-	{ level, range = false, draft = null, sharedTerrain = null, visible = true, island, trial },
+	{ level, range = false, draft = null, sharedTerrain = null, visible = true, island },
 ) {
 	const architecture = island ? island.architecture : buildArchitecture(level, draft, range)
 	// World keeps its own paving and skyline, unless a room brings its own (`ownSky`). The flat encounters still walk
 	// the numbered mesa, right down to its pillars and Snapper navigation.
 	const showMesa = (!island || island.ownSky) && !architecture
-	const court = trialCourts.get(trial) ?? level
+	// The king may borrow another island's walls without taking its number.
+	const court = island?.courtLevel ?? level
 	const mesaPalette = showMesa ? mesa.palette() : clayPalette
 	const sun = courtSun.get(court)
 	const palette = sun ? { ...mesaPalette, light: { ...mesaPalette.light, dir: sun } } : mesaPalette
@@ -103,7 +98,7 @@ export function buildLevel(
 		level: court,
 		light: palette.light.dir,
 		island,
-		court: island && !showMesa && !architecture ? closedCourt(level, obstacles) : null,
+		court: island && !showMesa && !architecture ? closedCourt(court, obstacles) : null,
 	})
 	const sim = createSimulation(
 		simulationLayout(encounter, architecture, range),

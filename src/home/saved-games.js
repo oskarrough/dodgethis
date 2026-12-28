@@ -1,3 +1,4 @@
+import { winCount } from '../modes/campaign/catalogue.js'
 import { savedGames } from '../modes/campaign/saved-games.js'
 
 // A child can find their own game by shape as well as by colour, before they can read.
@@ -21,7 +22,7 @@ function sign(index) {
 }
 
 function wins(game) {
-	const n = Array.isArray(game.cleared) ? new Set(game.cleared).size : 0
+	const n = winCount(new Set(Array.isArray(game.cleared) ? game.cleared : []), game)
 	return n === 1 ? '1 win' : `${n} wins`
 }
 

@@ -696,7 +696,7 @@ export function createLevelView(
 		scarfWalls = architecture ? [...architecture.stonework, ...boxes] : boxes
 		lips = boxes.filter((o) => o.height > 1.2 && o.height < 1.7)
 		seatBench(zones)
-		const dressed = footing ? 'glazier' : loan ? 'borrowed' : hasCourtyard(level) && level
+		const dressed = footing ? 17 : loan ? 16 : hasCourtyard(level) && level
 		if (!court && boxes.length && dressed) {
 			addCourtyard(layout, keep, dressed, boxes, light)
 		} else if (!court && boxes.length) {

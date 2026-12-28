@@ -1,4 +1,4 @@
-import { count, setPlace } from '../../core/telemetry.js'
+import { count, registerLevels, setPlace } from '../../core/telemetry.js'
 import * as THREE from 'three'
 import { K, createReins, swept } from './creatures/king.js'
 import { createSimulation, forwardOf, previewEncounter } from './sim.js'
@@ -12,16 +12,10 @@ import { createSounds } from './sounds.js'
 import T from './tune.js'
 import { createCloseCall } from './close-call.js'
 import { workshopOpen } from '../../core/workshop.js'
-import {
-	campaignLevel,
-	heltborgLevel,
-	challengeRound,
-	recordClear,
-	standaloneLevels,
-	levelName,
-} from './progress.js'
+import { campaignLevel, catalogue, heltborgLevel, levelName } from './catalogue.js'
+import { challengeRound, recordClear } from './progress.js'
+import lock from './playground-lock.json'
 import { keptDraft, openEditor } from './editor/index.js'
-import { trials } from './playground-trials.js'
 import { createTouchControls } from './touch-controls.js'
 import { startArchipelago } from './archipelago-walk.js'
 
@@ -98,6 +92,7 @@ function stillBackdrop(scope, canvas) {
 }
 
 export function campaignMode(app, prepareMesa, mountEditorNav) {
+	registerLevels(catalogue)
 	const campaign = {
 		scheme: 'direct',
 		start(run, { options }) {
@@ -105,8 +100,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const mesa = prepareMesa()
 			const world =
 				options.world ??
-				(options.level === undefined &&
-					!['level', 'trial', 'playground'].some((key) => params.has(key)))
+				(options.level === undefined && !params.has('level') && !params.has('playground'))
 			if (!world) return campaign.playRound(run, mesa, params, options)
 			return startArchipelago(app, run, mesa, mountEditorNav, (scope, island) =>
 				campaign.playRound(scope, mesa, params, { level: island.level }, island),
@@ -119,12 +113,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const { sweepObstacles } = navigation
 			// Level 0 is the Playground: the mesa with plates, targets and doors.
 			let level = campaignLevel(options.level ?? params.get('level'))
-			const standalone = !island && standaloneLevels.has(level)
-			const standaloneName = standalone && levelName(level)
 			const range = !island && params.has('range')
 			const fromStudio = params.get('from') === 'studio'
-			// The Playground is for building, so its E and F are the player's; a level's or trial's are ours.
-			const workshop = workshopOpen() || (!level && !island && !params.has('trial'))
+			// The Playground is for building, so its E and F are the player's.
+			const workshop = workshopOpen() || (!level && !island)
 			const toLevels = () => location.assign('/studio/levels/')
 			const returnToLevels = !island && fromStudio && !!level
 			const back = island
@@ -183,7 +175,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					range,
 					draft,
 					island,
-					trial: !island && trial && id,
 				})
 				activeLevel?.dispose()
 				mountLevel(next)
@@ -191,25 +182,20 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const openingEditor = !island && !range && (options.editor || params.has('editor'))
 			const resumeDrawing =
 				fromStudio && openingEditor ? run.use((scope) => stillBackdrop(scope, canvas)) : null
-			// A saved trial still belongs to its own slot after it leaves Studio.
-			const id = params.get('trial')
-			const kept = (slot) =>
-				keptDraft(slot, { obstacles: mesa.ground().obstacles, bounds: navigation.bounds })
-			const trialSlot = `playground.trial-${id}`
-			const trial = !level && id && (kept(trialSlot) ?? trials.get(id))
-			const slot = trial ? trialSlot : 'playground'
-			// Only the authored fight counts. A trial can reopen an edit even on its plain link.
-			const stock = level
-				? params.get('level') === String(level)
-				: trial && trial === trials.get(id)
-			// Only Challenges with a time on the replay can set a record.
+			// Play always starts the authored level. Only the Playground plays its saved edit.
+			const isLock = params.get('playground') === 'lock'
+			const slot = options.slot ?? (isLock ? 'playground.trial-3' : 'playground')
+			const stock = !!level && params.get('level') === String(level)
 			let ranked = island
-				? !!level && !!island.combatBests
+				? !!island.combatBests
 				: stock && params.size === 1 && !options.draft && !openingEditor
 			loadLevel(
 				island?.encounter ??
 					options.draft ??
-					(level ? trials.get(`${level}-${id}`) : trial || kept(slot)),
+					(level
+						? null
+						: (keptDraft(slot, { obstacles: mesa.ground().obstacles, bounds: navigation.bounds }) ??
+							(isLock ? lock : null))),
 			)
 			// The World's fingers come along to the fight. A level opened by its own link brings its own.
 			const touch = island?.touch ?? createTouchControls(canvas, run)
@@ -229,7 +215,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let lockedAtTakeoff = false
 			let paused = false
 			let clock = 0
-			const authored = island ? island.combatBests && params.size === 0 : level && ranked
+			const authored = ranked && (!island || params.size === 0)
 			let measure = !workshop && authored ? challengeRound(run.signal, () => clock, !!island) : null
 			let playedScale = 0
 			let terrainTime = 0
@@ -239,7 +225,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			// Only ordinary campaign links open on the Play card.
 			let active =
 				!openingEditor &&
-				(!level || standalone || returnToLevels || (!!options.level && !options.draft))
+				(!level || level > heltborgLevel || returnToLevels || (!!options.level && !options.draft))
 			const arrows = new Set()
 			let turnAge = 0
 			let stillFor = 0 // real seconds stood still with an empty hand
@@ -589,21 +575,20 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				closePortal(encounter)
 				run.intents.cancel('local')
 				hud.hide(true)
-				const levelSlot = standalone ? `level-${level}` : level
+				const levelSlot = level > heltborgLevel ? `level-${level}` : level
 				closeEditor = openEditor({
 					bounds: navigation.bounds,
 					onBack: fromStudio ? toLevels : onHome,
 					mountNav: fromStudio ? mountEditorNav : null,
-					onSwitch(level) {
+					onSwitch(level, slot) {
 						const url = new URL(location.href)
 						url.searchParams.set('level', level)
 						url.searchParams.delete('playground')
-						url.searchParams.delete('trial')
 						history.replaceState(history.state, '', url)
-						app.modes.start('campaign', { options: { level, editor: true } })
+						app.modes.start('campaign', { options: { level, editor: true, slot } })
 					},
 					level,
-					slot: levelSlot || slot,
+					slot: options.slot ?? (levelSlot || slot),
 					encounter,
 					architecture,
 					obstacles,
@@ -630,7 +615,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				})
 			}
 			run.intents.suspend(() => !!closeEditor || !active)
-			// The standalone Playground editor link returns to Home.
+			// The Playground editor link returns to Home.
 			if (openingEditor) openLevelEditor(level ? null : back)
 			function clickAction() {
 				if (closeEditor || portal || flying) return
@@ -1205,14 +1190,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				const time = `${seconds}\u2009s`
 				let best, record
 				if (ranked && !sim.forced && Number.isSafeInteger(tenths) && tenths > 0) {
-					let fight = level ? `level-${level}` : `trial-${id}-${encounter.seed}`
-					// The king borrows a level. The first lessons have different rules from their rematches.
-					if (island && sim.king) fight = `king-${level}`
-					else if (encounter.firstFight) fight += '-first'
-					best = recordClear(fight, tenths, island?.combatBests)
+					best = recordClear(level, tenths, encounter, island)
 					if (island && (!best || tenths < best)) record = { combatBests: island.combatBests }
 				}
-				const victory = sim.king ? 'The king' : standaloneName || `Level ${level}`
+				const victory = level ? levelName(level) : encounter.title
 				const result = !best
 					? time
 					: tenths < best
@@ -1302,7 +1283,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					tellFactsUpTo(replayTime, { silent: skipping })
 					if (replayTime >= replayEnd) {
 						if (island && sim.over === 'won') return island.leave({ won: wonAt ?? sim.player })
-						if (level && !standalone && !range && sim.over === 'won') openPortal()
+						if (level && level <= heltborgLevel && !range && sim.over === 'won') openPortal()
 						else {
 							phase = 'done'
 							pause()
@@ -1383,7 +1364,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				}
 				let title, action
 				if (!active && phase !== 'done') {
-					title = standaloneName || encounter.title
+					title = level ? levelName(level) : encounter.title
 					action = paused ? 'Resume' : 'Play'
 				} else if (
 					(phase === 'done' && frame.t >= replayEnd) ||

@@ -2,8 +2,8 @@
 import { json, readDraft } from '../src/modes/campaign/editor/index.js'
 import { buildArchitecture, levelEncounter, simulationLayout } from '../src/modes/campaign/level.js'
 import { previewEncounter } from '../src/modes/campaign/sim.js'
-import { trials } from '../src/modes/campaign/playground-trials.js'
-import { levelIds } from '../src/modes/campaign/progress.js'
+import lock from '../src/modes/campaign/playground-lock.json'
+import { catalogue } from '../src/modes/campaign/catalogue.js'
 
 // The mesa's own stone is left out: this is about settings, not about finding room.
 const bounds = { halfX: 1000, halfZ: 1000 }
@@ -44,13 +44,11 @@ function fail(what) {
 	process.exitCode = 1
 }
 
-for (const level of levelIds) {
+for (const level of catalogue.keys()) {
 	const architecture = buildArchitecture(level)
 	const encounter = levelEncounter(level, architecture)
 	check(`level ${level}`, encounter, architecture)
 	preview(`level ${level}`, encounter, architecture)
 }
-for (const [id, trial] of trials) {
-	check(`trial ${id}`, trial)
-	preview(`trial ${id}`, trial)
-}
+check('Lock', lock)
+preview('Lock', lock)

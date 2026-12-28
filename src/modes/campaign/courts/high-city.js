@@ -183,7 +183,7 @@ export function addHighCity(root, level, spawn, sun) {
 	}
 
 	switch (level) {
-		case 'king':
+		case 20:
 			royalStandards(place)
 			lantern(-50, -88, 34, 6)
 			lantern(82, -84, 36, 6)

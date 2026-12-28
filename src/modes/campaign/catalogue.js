@@ -43,3 +43,11 @@ export function campaignLevel(value) {
 	const level = Number(value)
 	return catalogue.has(level) && String(level) === String(value) ? level : 0
 }
+
+// Count each fight once, without changing either record or what opens on the walk.
+export function winCount(cleared, flags) {
+	let won = 0
+	for (const { island, flag } of catalogue.values())
+		if (cleared.has(island) || (flag && flags[flag] === true)) won++
+	return won
+}

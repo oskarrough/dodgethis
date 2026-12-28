@@ -1,8 +1,11 @@
 import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
 import { createFloorsView } from '../floors-view.js'
-import trial from '../playground-floors.json'
+import { catalogue } from '../catalogue.js'
 import { addTerrace } from './arch-route.js'
+
+const level = 17
+const { encounter, island: id } = catalogue.get(level)
 
 // The way into the glazier's yard: a walled porch behind the Baths' west wall. He poured some
 // glaze on its paving, so you have slid once before you reach his arch. The tile in the arch
@@ -31,7 +34,7 @@ const eased = {
 	patience: 1, // stand still empty-handed this many real seconds and his ball comes to you
 	aloft: 1.8,
 	farBall: true, // and you can make it out from the far end (view.js)
-	jars: trial.jars.map((jar) => ({
+	jars: encounter.jars.map((jar) => ({
 		...jar,
 		opening: { throws: 2, flight: 2.6, loft: 0.12, patient: true, leaps: { lift: 1.4, time: 0.9 } },
 	})),
@@ -122,7 +125,7 @@ function paintTile(parent, keep, mark) {
 }
 
 export function glazierDoor(scene, signal, memory, light) {
-	let won = memory?.glazier ?? false
+	let won = memory[id] ?? false
 	const owned = []
 	const keep = (o) => (owned.push(o), o)
 	const pale = new THREE.Color('#d8fff0')
@@ -148,8 +151,9 @@ export function glazierDoor(scene, signal, memory, light) {
 	show()
 
 	return {
-		id: 'glazier',
-		way: { x: gate.x, z: gate.z, yaw: Math.PI / 2 }, // facing in
+		id,
+		level,
+		way: { x: gate.x, y, z: gate.z, yaw: Math.PI / 2 }, // facing in
 		tell() {},
 		draw() {},
 		cross(p) {
@@ -162,19 +166,20 @@ export function glazierDoor(scene, signal, memory, light) {
 			if (under) return 'enter'
 		},
 		round(touch, leave) {
-			const { spawn, boxes } = trial
+			const { spawn, boxes } = encounter
 			const back = { x: spawn.x, z: 13.25 }
 			const [behind] = boxes.filter((b) => b.x === back.x && b.z === back.z)
 			const half = 1.25
 			const jamb = (behind.halfX - half) / 2
 			let passed = false
 			return {
-				level: 0,
+				level,
 				ownSky: true,
+				lesson: !won,
 				touch,
 				returnDoor: back,
 				encounter: {
-					...trial,
+					...encounter,
 					...(!won && eased),
 					// The wall behind you opens here: walk back through it to leave.
 					boxes: [
@@ -195,11 +200,11 @@ export function glazierDoor(scene, signal, memory, light) {
 					paintTile(sign, keepHere, keepHere(new THREE.MeshBasicMaterial({ color: mark.color })))
 					parent.add(sign)
 				},
-				tally(outcome) {
+				tally(outcome, record) {
 					passed = outcome === 'won'
 					if (!passed) return
-					won = true
-					memory?.remember({ glazier: true, at: outside })
+					won = memory[id] = true
+					memory.remember?.({ ...record, [id]: true, at: outside })
 				},
 				leave() {
 					show()

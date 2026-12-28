@@ -10,32 +10,19 @@ import { bellRoom, roomPaving } from './bell-room.js'
 import { potteryWorks, aqueductTerrace } from './pursuit.js'
 import { coronation, runner } from './coronation.js'
 import { theatre } from './theatre.js'
-import afterYou from '../playground-after-you.json'
-import borrowed from '../playground-borrowed.json'
-import chase from '../playground-chase.json'
-import crossfire from '../playground-chase-2.json'
-import floors from '../playground-floors.json'
-import king from '../playground-king.json'
-import levels from '../levels.json'
+import { catalogue } from '../catalogue.js'
 
 const paving = {
 	5: '#eddcc8',
 	9: '#e7d5bc',
 	10: '#e7d5bc',
-	king: '#e3bda1',
 	12: '#db9f70',
 	13: '#bdcfca',
-	glazier: yardPaving,
-	borrowed: roomPaving,
-	'after-you': '#d49e79',
+	16: roomPaving,
+	17: yardPaving,
+	20: '#e3bda1',
+	21: '#d49e79',
 }
-
-export const hasCourtyard = (level) =>
-	(level >= 3 && level <= 10) ||
-	level === 'after-you' ||
-	level === 12 ||
-	level === 13 ||
-	level === 'king'
 
 // A wall is its id, or failing that its footprint and height, never its place in
 // the editor list. A finish never changes the anchor, so a wall keeps its finish and
@@ -61,22 +48,26 @@ function registerCourt(boxes, build) {
 	})
 	return { walls, order, elevations }
 }
-const courts = new Map(
-	levels.flatMap(({ boxes }, i) => {
-		const level = i + 1
-		const build = level <= 5 ? lowerCourts : upperCourts
-		return hasCourtyard(level)
-			? [[level, registerCourt(boxes, (walls, kit) => build(level, walls, kit))]]
-			: []
-	}),
-)
-courts.set(12, registerCourt(chase.boxes, potteryWorks))
-courts.set(13, registerCourt(crossfire.boxes, aqueductTerrace))
-courts.set('king', registerCourt(king.boxes, coronation))
-// A trial has no number, so these go by name.
-courts.set('glazier', registerCourt(floors.boxes, glazierYard))
-courts.set('borrowed', registerCourt(borrowed.boxes, bellRoom))
-courts.set('after-you', registerCourt(afterYou.boxes, theatre))
+const courts = new Map()
+for (let level = 3; level <= 10; level++) {
+	const build = level <= 5 ? lowerCourts : upperCourts
+	const { boxes } = catalogue.get(level).encounter
+	courts.set(
+		level,
+		registerCourt(boxes, (walls, kit) => build(level, walls, kit)),
+	)
+}
+for (const [level, build] of [
+	[12, potteryWorks],
+	[13, aqueductTerrace],
+	[16, bellRoom],
+	[17, glazierYard],
+	[20, coronation],
+	[21, theatre],
+])
+	courts.set(level, registerCourt(catalogue.get(level).encounter.boxes, build))
+
+export const hasCourtyard = (level) => courts.has(level)
 
 const registered = (level, box) => {
 	const walls = courts.get(level)?.walls
@@ -224,7 +215,7 @@ export function addCourtyard(layout, keep, level, boxes, light) {
 		bounds.expandByPoint(new THREE.Vector2(x + halfX, z + halfZ))
 	}
 	// The king can be chased well past his three stools. His carpet starts behind you.
-	if (level === 'king') {
+	if (level === 20) {
 		bounds.expandByPoint(new THREE.Vector2(-17, -10))
 		bounds.expandByPoint(new THREE.Vector2(5, 10))
 	}
@@ -247,7 +238,7 @@ export function addCourtyard(layout, keep, level, boxes, light) {
 				z: centre.y - width / 2,
 				sun,
 			},
-			level === 'king' ? runner : undefined,
+			level === 20 ? runner : undefined,
 		),
 	)
 	const wash = new THREE.Mesh(geometry, coat)

@@ -1,9 +1,12 @@
 import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
-import trial from '../playground-nido.json'
+import { catalogue } from '../catalogue.js'
 import { bump, easeOver } from '../creatures/motion.js'
 import { addTerrace } from './arch-route.js'
 import { night } from './night.js'
+
+const level = 19
+const { encounter, island: id } = catalogue.get(level)
 
 // The two lower arches share the turn in the bridge. The upper one looks north,
 // across the last bend in Lasagna's round. Her first climb goes east of the balcony.
@@ -14,7 +17,7 @@ export const balcony = { ...back, z: 84.9, yaw: 0.83, pitch: -0.07 }
 const outside = (door) => ({ ...door, z: 84.5, yaw: Math.PI / 2, pitch: 0 })
 export const byBalcony = (p) =>
 	p.y >= back.y - 0.05 && Math.hypot(p.x - balcony.x, p.z - balcony.z) < 5
-const returnDoor = { x: trial.spawn.x, z: trial.spawn.z + 2.25 }
+const returnDoor = { x: encounter.spawn.x, z: encounter.spawn.z + 2.25 }
 
 export function buildNido(local, collision) {
 	addTerrace(local, collision, {
@@ -68,7 +71,7 @@ function crescent() {
 }
 
 export function nidoDoor(scene, signal, memory, hooks) {
-	let won = memory?.nido ?? false
+	let won = memory[id] ?? false
 	let age = Infinity
 	let trailTime = 0
 	let touching = false
@@ -259,9 +262,11 @@ export function nidoDoor(scene, signal, memory, hooks) {
 	const sleeping = new THREE.Color('#89c4c6')
 	const dark = new THREE.Color('#a4776b')
 	return {
-		id: 'nido',
+		id,
+		level,
 		perch: () => (flight && !won ? perch : null),
-		way: { x: moon.x, z: moon.z, yaw: 0 }, // facing in
+		open: () => night.value > 0.8,
+		way: { x: moon.x, y: moon.y, z: moon.z, yaw: 0 }, // facing in
 		...hooks,
 		tell(f) {
 			if (f.kind !== 'wall') return
@@ -320,21 +325,21 @@ export function nidoDoor(scene, signal, memory, hooks) {
 				Math.abs(p.z - door.z) < 0.92
 			if (near(back)) return outside(stair)
 			if (near(stair) && won) return balcony
-			if (near(moon) && night.value > 0.8) return 'enter'
+			if (near(moon) && this.open()) return 'enter'
 		},
 		round(touch, leave) {
 			home()
 			let passed = false
 			return {
-				level: 0,
+				level,
 				ownSky: true,
 				touch,
 				returnDoor,
 				encounter: {
-					...trial,
+					...encounter,
 					nido: 'world',
 					boxes: [
-						...trial.boxes,
+						...encounter.boxes,
 						...[-1, 1].map((side) => ({
 							x: returnDoor.x + side * 1.8,
 							z: returnDoor.z,
@@ -346,11 +351,11 @@ export function nidoDoor(scene, signal, memory, hooks) {
 					leftIsland: (p) =>
 						Math.abs(p.x - returnDoor.x) < 1.5 && Math.abs(p.z - returnDoor.z) < 0.45,
 				},
-				tally(outcome) {
+				tally(outcome, record) {
 					passed = outcome === 'won'
 					if (!passed) return
-					won = true
-					memory?.remember({ nido: true, at: balcony })
+					won = memory[id] = true
+					memory.remember?.({ ...record, [id]: true, at: balcony })
 				},
 				leave() {
 					leave(passed ? balcony : outside(moon), passed)

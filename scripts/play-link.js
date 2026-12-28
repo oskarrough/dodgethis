@@ -4,6 +4,7 @@ import { lstat, mkdir, symlink, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { guestOptions } from '../src/modes/campaign/world-views.js'
+import { catalogue } from '../src/modes/campaign/catalogue.js'
 import { savedGames } from '../src/modes/campaign/saved-games.js'
 import { GPU_ARGS, runLocked, UNCAPPED_ARGS } from './capture.js'
 import { lanHost } from './dev-agent-lan.js'
@@ -256,7 +257,7 @@ const size = values.size
 
 // The game ignores a save on a preview link (archipelago-walk.js), so a run that asked for one
 // would quietly test the wrong thing.
-const PREVIEW = ['trial', 'level', 'playground', 'editor', ...guestOptions]
+const PREVIEW = ['level', 'playground', 'editor', ...guestOptions]
 
 // Use the game's own shelf so the key and record it writes can't drift from saved-games.js.
 function savedGame(text) {
@@ -270,9 +271,14 @@ function savedGame(text) {
 		return { error: '--save must be a JSON object' }
 	const changes = { ...game, turn: game.turn ?? 1 }
 	if (Array.isArray(game.cleared))
-		changes.cleared = game.cleared.map((level) =>
-			typeof level === 'number' ? `island-level-${level}` : level,
-		)
+		changes.cleared = game.cleared.flatMap((level) => {
+			if (typeof level !== 'number') return [level]
+			const entry = catalogue.get(level)
+			if (!entry) return []
+			if (!entry.flag) return [entry.island]
+			changes[entry.flag] = true
+			return []
+		})
 	const previous = globalThis.localStorage
 	const store = new Map()
 	globalThis.localStorage = {
