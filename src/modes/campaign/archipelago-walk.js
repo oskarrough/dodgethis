@@ -3907,8 +3907,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 		return cameOut?.room !== room || -Math.sin(yaw) * x - Math.cos(yaw) * z > 0.5
 	}
 	function playRound(scope, fight) {
-		// Only Challenges with a time on the replay can set a record.
-		if (fight.level && !currentIsland()?.edited) fight.combatBests = combatBests
+		if (!currentIsland()?.edited) fight.combatBests = combatBests
 		return startRound(scope, fight)
 	}
 

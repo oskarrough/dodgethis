@@ -183,31 +183,49 @@ export function discoveries() {
 	}
 }
 
-// The round's clock advances during play, not while paused. A checkpoint restores
-// that clock too, so charge a retry only for the seconds played since its start.
-export function challengeRound(signal, clock) {
+// A direct link and its World Challenge share an island, but not a place.
+function levelIsland(level) {
+	if (level === heltborgLevel) return 'heltborg'
+	if (level === 'floors') return 'glazier'
+	return typeof level === 'number' ? `island-level-${level}` : level
+}
+
+// A World Challenge counts one entry and every restart, even after a loss. A level
+// counts each attempt separately. Pausing keeps the attempt; a portal starts another.
+export function challengeRound(signal, clock, inWorld) {
 	if (!telemetryOn) return
-	const island = place
-	let start = 0
-	let ended = false
-	count('challenge.round', { island, outcome: 'started' })
-	function tally(outcome, checkpoint = 0) {
-		if (!ended) distribution('challenge.duration', clock() - start, 'second', { island, outcome })
-		if (outcome === 'retried') {
-			start = checkpoint
-			ended = false
-		} else if (ended) return
-		else ended = true
-		count('challenge.round', { island, outcome })
+	const worldIsland = inWorld ? place : null
+	if (worldIsland) count('challenge.round', { island: worldIsland, outcome: 'started' })
+	let attempt = null
+	function start(level) {
+		if (attempt) return
+		const tags = { island: worldIsland ?? levelIsland(level), place }
+		attempt = { level, tags, start: clock() }
+		// Some World rooms have no time on the replay.
+		if (level) count('challenge.attempt', { ...tags, outcome: 'started' })
 	}
-	const leave = () => tally('abandoned')
+	function end(outcome, seconds) {
+		if (worldIsland && (attempt || outcome === 'retried'))
+			count('challenge.round', { island: worldIsland, outcome })
+		if (!attempt) return
+		const { level, tags, start } = attempt
+		attempt = null
+		// The active clock starts at the restored checkpoint; the result card keeps the whole climb.
+		if (worldIsland)
+			distribution('challenge.duration', clock() - start, 'second', { ...tags, outcome })
+		if (!level) return
+		count('challenge.attempt', { ...tags, outcome })
+		if (outcome === 'won') distribution('challenge.clear_time', seconds, 'second', tags)
+	}
+	const leave = () => end('abandoned')
 	signal.addEventListener('abort', leave)
 	window.addEventListener(
 		'pagehide',
 		(event) => {
 			if (!event.persisted) leave()
 		},
-		{ signal },
+		// Tally before the SDK flushes, even if it loaded before the fight.
+		{ signal, capture: true },
 	)
-	return tally
+	return { start, end }
 }

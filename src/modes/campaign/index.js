@@ -202,8 +202,9 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const stock = level
 				? params.get('level') === String(level)
 				: trial && trial === trials.get(id)
+			// Only Challenges with a time on the replay can set a record.
 			let ranked = island
-				? !!island.combatBests
+				? !!level && !!island.combatBests
 				: stock && params.size === 1 && !options.draft && !openingEditor
 			loadLevel(
 				island?.encounter ??
@@ -228,7 +229,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let lockedAtTakeoff = false
 			let paused = false
 			let clock = 0
-			const measure = island && challengeRound(run.signal, () => clock)
+			const authored = island ? island.combatBests && params.size === 0 : level && ranked
+			let measure = !workshop && authored ? challengeRound(run.signal, () => clock, !!island) : null
 			let playedScale = 0
 			let terrainTime = 0
 			let holdingJump = false
@@ -300,7 +302,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				startPlay()
 			}
 			function retryRound() {
-				measure?.('retried', sim.over === 'lost' ? checkpoint?.clock : 0)
+				measure?.end('retried')
 				island?.tally('retried')
 				if (!checkpoint || sim.over !== 'lost') return beginRound()
 				sim.restore(checkpoint.sim)
@@ -337,6 +339,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				hud.scrubber.close()
 				rig.resetToPov()
 				clock = checkpoint?.clock ?? 0
+				if (active) measure?.start(level)
 				playedScale = 0
 				if (checkpoint) return showRecorded(sim.t, 0)
 				timeline = createTimeline({
@@ -389,6 +392,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				}
 				run.intents.cancel('local')
 				active = true
+				if (phase === 'play') measure?.start(level)
 				if (flying) {
 					releaseMouse()
 					rig.startFly()
@@ -575,6 +579,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			}
 			function openLevelEditor(onHome = null) {
 				if (island || range || closeEditor) return
+				measure?.end('abandoned')
+				measure = null
 				ranked = false
 				endFlight()
 				pause()
@@ -1194,6 +1200,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			function scoreWin() {
 				const beaten = Number.isFinite(sim.king?.hitAt) ? sim.king.hitAt : sim.endedAt
 				const seconds = (beaten ?? sim.t).toFixed(1)
+				measure?.end('won', Number(seconds))
 				const tenths = Number(seconds) * 10
 				const time = `${seconds}\u2009s`
 				let best, record
@@ -1232,8 +1239,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						return island.leave({ retreat: sim.player, walked, stairOffset, arrows, turnAge })
 					if (result) {
 						if (result === 'won' || result === 'lost') {
-							if (measure && result === 'lost' && !knock) count('world.fall')
-							measure?.(result)
+							if (result === 'lost') {
+								if (island && measure && !knock) count('world.fall')
+								measure?.end('lost')
+							}
 							const record = result === 'won' ? scoreWin() : null
 							island?.tally(result, record)
 						}
