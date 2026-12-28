@@ -177,7 +177,13 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			}
 			// A moved building changes the clay that carries both the view and the player.
 			function loadLevel(draft) {
-				const next = buildLevel(app.scene, mesa, { level, range, draft, island })
+				const next = buildLevel(app.scene, mesa, {
+					level,
+					range,
+					draft,
+					island,
+					trial: !island && trial && id,
+				})
 				activeLevel?.dispose()
 				mountLevel(next)
 			}

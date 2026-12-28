@@ -57,7 +57,7 @@ export function portalExit(destination, radius) {
 export function buildLevel(
 	scene,
 	mesa,
-	{ level, range = false, draft = null, sharedTerrain = null, visible = true, island },
+	{ level, range = false, draft = null, sharedTerrain = null, visible = true, island, trial },
 ) {
 	const architecture = island ? island.architecture : buildArchitecture(level, draft, range)
 	// World keeps its own paving and skyline, unless a room brings its own (`ownSky`). The flat encounters still walk
@@ -82,7 +82,7 @@ export function buildLevel(
 			? addHighCity(group, level, levels[level - 1].spawn, palette.light.dir)
 			: null
 	const view = createLevelView(group, architecture, range, {
-		level,
+		level: trial === 'after-you' ? trial : level,
 		light: palette.light.dir,
 		island,
 		court: island && !showMesa && !architecture ? closedCourt(level, obstacles) : null,
