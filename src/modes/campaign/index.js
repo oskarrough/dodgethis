@@ -1343,7 +1343,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				) {
 					// The king is beaten when his crown goes, however long you ride him afterwards.
 					const beaten = sim.over === 'won' && sim.king ? sim.king.hitAt : sim.endedAt
-					const time = `${(beaten ?? sim.t).toFixed(1)} s`
+					const time = `${(beaten ?? sim.t).toFixed(1)}\u2009s`
 					title = sim.over === 'won' ? `Cleared · ${time}` : time
 					// Another go at a failed attempt is a Retry; a cleared level is played again.
 					action = sim.over === 'won' ? 'Play again' : 'Retry'

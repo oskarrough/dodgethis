@@ -258,9 +258,13 @@
 .jars-inscription:is([data-action='Retry'], [data-action='Play again']) > span {
 	display: none;
 }
-.jars-inscription:is([data-action='Retry'], [data-action='Play again']) h1 {
-	padding-inline: 0.1em;
-	margin-right: 0.6em;
+/* A result stands on two centred lines: how it went, then smaller, what to do next. */
+.jars-inscription:is([data-action='Retry'], [data-action='Play again']):not([hidden]) {
+	flex-direction: column;
+}
+.jars-inscription:is([data-action='Retry'], [data-action='Play again']) button {
+	font-size: max(18px, 0.64em);
+	gap: 0.5em;
 }
 .jars-inscription button {
 	display: inline-flex;
@@ -275,15 +279,20 @@
 	cursor: var(--cursor-point, pointer);
 	transition: color 0.12s;
 }
-/* Lifting the retry verb itself would shrink its hit area away from the time under the pointer. */
+/* Lifting a result's button would shrink its hit area away from the time under the pointer. */
 .jars-inscription:not([data-action='Retry'], [data-action='Play again']) button,
-.jars-inscription:is([data-action='Retry'], [data-action='Play again']) button > span {
+.jars-inscription:is([data-action='Retry'], [data-action='Play again']) button > * {
 	transition:
 		color 0.12s,
 		translate 0.14s cubic-bezier(0.2, 1.9, 0.45, 1);
 }
 .jars-inscription .key-cap {
 	--key-size: clamp(12px, 0.45em, 16px);
+}
+/* The serif R rides high in its cap, so the padding sets it down to the eye's middle. */
+.jars-inscription:is([data-action='Retry'], [data-action='Play again']) .key-cap {
+	--key-size: clamp(11px, 0.5em, 17px);
+	padding-top: 0.14em;
 }
 /* On the verb the cream warms to apricot and lifts a hair; no underline. */
 .jars-inscription button:is(:hover, :focus-visible) {
@@ -294,7 +303,7 @@
 	button:is(:hover, :focus-visible),
 .jars-inscription:is([data-action='Retry'], [data-action='Play again'])
 	button:is(:hover, :focus-visible)
-	> span {
+	> * {
 	translate: 0 -2px;
 }
 .replaying .jars-cross {
