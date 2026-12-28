@@ -396,7 +396,7 @@ export function buildArchRoute(collision) {
 			d: 8.6,
 			clay: 'slate',
 			kerb: 'celadon',
-			gaps: { south: [[-29.0, 2.75]], north: [[-29.0, 1.75]] },
+			gaps: { south: [[-29.0, 2.75]], north: [[-29.0, 1.75]], east: [[-45.4, 0.95]] }, // Ippo’s trail
 		})
 		// Low porcelain viewing plinths flanking the crossing inside the arch's scale.
 		for (const x of [-31.65, -26.35]) {

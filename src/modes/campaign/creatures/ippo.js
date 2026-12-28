@@ -7,7 +7,7 @@ import { bump, clamp, ease, wrap } from './motion.js'
 import { still, throwOf, yourBall } from './your-throw.js'
 
 // Ippo, a garden dormouse the size of a small bear, who walks in his sleep with his tail in his arms.
-// He dozes on the east kerb of the Arch Road's first landing, north of the Workshop, and every so
+// He dozes in a gap in the east kerb of the Arch Road's first landing, north of the Workshop, and every so
 // often strolls straight off it. The air has not been told, so it holds him, and each print he
 // leaves hangs behind him for a few seconds and will bear you too.
 //
@@ -16,19 +16,19 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // that brings him over with a trail of prints behind him. A ball on Ippo himself wakes him. On stone
 // he only opens an eye at you. Over the air his feet carry on a few steps, he looks down, looks
 // round at whoever did it, hangs there one beat and drops. The wind under the World has had
-// practice: it brings him back up asleep and sets him on his kerb.
+// practice: it brings him back up asleep and sets him on his landing.
 //
-// Everything here is the walk's own: no save keeps it, and `reset` puts him back on the kerb.
+// Everything here is the walk's own: no save keeps it, and `reset` puts him back on the landing.
 // Every length is in metres, every time in seconds.
 export const IPPO = {
-	home: { x: -25.94, y: 3.96, z: -45.4 }, // on the kerb, which is this high
+	home: { x: -25.94, y: 3.6, z: -45.4 }, // on the landing
 	kerb: -25.8, // east of this there is nothing under him
 	perch: { x: -16.4, y: 4.86, z: -42.2, half: 1.3, foot: -16 },
 	bed: { x: -0.6, z: -0.55 }, // his nest on it, from its middle,
 	turn: { x: -20.5, z: -51.5 }, // left alone, he goes this far and comes back
 	field: { x0: -25.94, x1: -11, z0: -56, z1: -39.5 }, // he never leaves this air
-	near: 55, // nobody nearer than this, and he stays asleep on the kerb
-	doze: 7, // on the kerb between strolls
+	near: 55, // nobody nearer than this, and he stays asleep on the landing
+	doze: 7, // on the landing between strolls
 	nest: 9, // on the chimney before he goes home
 	pace: 1.45,
 	turnRate: 1.9, // radians a second
@@ -41,7 +41,7 @@ export const IPPO = {
 	stir: 2.2, // one eye open at you, on stone
 	woken: { on: 0.75, down: 0.7, back: 0.8, beat: 0.45 }, // feet carry on, he peers down, looks at you, hangs
 	gone: 1.7, // in the cloud before the wind has him
-	borne: 2.6, // up to the kerb
+	borne: 2.6, // up to the landing
 	deep: 30, // how far he falls out of sight
 	bell: { x: 0.8, z: 0.75, reach: 0.7, rest: 1.4 },
 }
@@ -248,7 +248,7 @@ function ippoFigure() {
 		return { side, shoulder }
 	})
 
-	// His haunches fold when he sits, but the soles stay on the kerb.
+	// His haunches fold when he sits, but the soles stay on the landing.
 	const legs = sides.map((side) => {
 		const hip = new THREE.Group()
 		hip.position.set(side * 0.164, 0.27, 0)
