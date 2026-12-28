@@ -14,6 +14,24 @@
 		"page": "#2026-12-28-flight-momentum"
 	},
 	{
+		"at": "2026-12-28T11:35:10.463Z",
+		"title": "Keep him up, with spin",
+		"ask": "When you catch him on one side, does he spin the way you meant?",
+		"status": "To review",
+		"media": [],
+		"links": [
+			{
+				"label": "Before Tinaja",
+				"href": "/play?at=73.3,1.8,49.5,0,0.08"
+			},
+			{
+				"label": "After Tinaja",
+				"href": "/play?at=73.3,1.8,49.5,0,0.08&friends=1,2,3,4,5,6,7,8,9"
+			}
+		],
+		"page": "#2026-12-28-keep-him-up-with-spin"
+	},
+	{
 		"at": "2026-12-28T10:58:15.987Z",
 		"title": "After you, take two",
 		"ask": "Did you mean to open the shutter the first time it happened?",

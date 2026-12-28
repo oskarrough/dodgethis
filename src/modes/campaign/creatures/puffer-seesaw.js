@@ -13,8 +13,10 @@ import { yourBall } from './your-throw.js'
 // north kerb of Altamesa's landing, out of the way of feet on the turn to High Bastion.
 //
 // Hit the target and up he goes, the higher the nearer the bullseye. Hit him in his seat and he swells, and a
-// swollen Puffer floats. In the air he bounces away from your ball, a little smaller each time, and always
-// paddles back to his seat. There he hops once for every touch you managed, and then once more.
+// swollen Puffer floats. In the air he bounces away from your ball, a little smaller each time, and turns the way
+// you caught him: a glance on either side rolls him over that way, a clip from below tips him backwards, and one
+// square in the middle steadies him. However he comes down, he always finds his seat and sits up as
+// if he meant it. There he hops once for every touch you managed, and then once more.
 //
 // Once Tinaja is beaten and you have stopped throwing, he owes you one. He leaves his seat empty, stands on the kerb
 // beyond the target and shows you how it goes. Hop up on the seat and he climbs, comes down on the target
@@ -55,6 +57,9 @@ const PLAY = {
 	sizes: 3, // how often he can swell before he has to let go
 	burst: 1.5, // and how high that sends him
 	touch: { high: 1.15, low: 1.25, side: 6.5 }, // off the middle of him, more for a hit below, and m/s sideways
+	// Radians a second. A hit on his very edge gives `most`, more if he is small. `carry` is how much of his old
+	// turn lives through a hit, square and glancing, and `drag` how fast the air takes it from him.
+	spin: { most: 19, limit: 17, carry: [0.2, 0.5], drag: 0.45 },
 	settle: 0.5, // from landing to the first hop
 	beat: 0.32, // from one hop to the next
 	pause: 0.5, // before the one that is meant for you
@@ -128,6 +133,12 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 	let quiet = 0 // seconds since your last throw
 	let played = false
 	let swelled = -10
+	let bopped = -10
+	let flustered = 0 // how untidily he landed, and to which side
+	const turned = new THREE.Quaternion() // how far over he is, on top of facing you
+	const spin = new THREE.Vector3() // and how he is turning, as an axis in the world
+	const axis = new THREE.Vector3()
+	const twist = new THREE.Quaternion()
 	const stood = { x: 0, z: 0 } // where you threw from
 	const bull = new THREE.Vector3()
 	const spot = new THREE.Vector3()
@@ -168,6 +179,8 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 		again = played = false
 		flight = dare = null
 		air = touches = quiet = 0
+		turned.identity()
+		spin.set(0, 0, 0)
 		radius = thin
 	}
 
@@ -443,24 +456,18 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 	const seatY = (r) => 0.13 - arm * sin(tilt) + r
 
 	// Off he goes from `at`, `high` metres up and sideways at `vx`. The way back to his seat is settled here too.
-	function send(high, vx, turns) {
+	function send(high, vx) {
 		const g = weight(air)
 		const vy = Math.sqrt(2 * g * high)
 		const drop = Math.max(0, at.y + high - seatY(girth(air)))
-		const roll = flight ? flight.roll : 0
-		flight = {
-			t: 0,
-			time: (vy + Math.sqrt(2 * g * drop)) / g,
-			x: at.x,
-			y: at.y,
-			vx,
-			vy,
-			g,
-			roll,
-			from: roll,
-			to: 2 * PI * (Math.round(roll / (2 * PI)) + turns),
-		}
+		flight = { t: 0, time: (vy + Math.sqrt(2 * g * drop)) / g, x: at.x, y: at.y, vx, vy, g }
 		dare = null
+	}
+
+	// Whole backward somersaults, so that he comes down the right way up if you leave him alone.
+	function somersault(turns) {
+		const { drag } = PLAY.spin
+		spin.set((2 * PI * turns * drag) / (1 - Math.exp(-drag * flight.time)), 0, 0)
 	}
 
 	function fly(dt, player) {
@@ -471,12 +478,32 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 		// He drifts off the way you sent him, thinks better of it and paddles home.
 		at.x = seatX + (f.x - seatX) * (1 - ease(u)) + f.vx * t * (1 - u) ** 2
 		at.y = f.y + f.vy * t - (f.g * t * t) / 2
-		f.roll = f.from + (f.to - f.from) * easeOver(u, 0.04, 0.82)
 		if (t < f.time) return
 		flight = null
 		rest = dare = 0
 		at.set(seatX, seatY(radius), 0)
+		flustered = clamp(1 - Math.abs(turned.w)) > 0.06 ? Math.sign(spin.z) || 1 : 0
 		cry('bump', player)
+	}
+
+	// Free in the air. Back on his seat he rights himself by the shorter way, a touch too far, and sits still
+	// before the first hop.
+	function tumble(dt) {
+		for (let left = dt; left > 1e-6; left -= 1 / 120) {
+			const h = Math.min(left, 1 / 120)
+			if (flight) spin.multiplyScalar(Math.exp(-PLAY.spin.drag * h))
+			else {
+				if (turned.w < 0) turned.set(-turned.x, -turned.y, -turned.z, -turned.w)
+				const half = hypot(turned.x, turned.y, turned.z)
+				axis.set(turned.x, turned.y, turned.z)
+				if (half > 1e-6) axis.multiplyScalar((2 * atan2(half, turned.w)) / half)
+				spin.addScaledVector(axis, -260 * h).multiplyScalar(Math.exp(-21 * h))
+			}
+			const rate = spin.length()
+			if (rate < 1e-5) continue
+			turned.premultiply(twist.setFromAxisAngle(axis.copy(spin).divideScalar(rate), rate * h))
+		}
+		turned.normalize()
 	}
 
 	// Once for every touch, a moment's thought, and once more.
@@ -514,6 +541,7 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 		const dz = player.z - pivot.z
 		const near = hypot(dx, dz) < 14
 		if (flight) fly(dt, player)
+		tumble(dt)
 		const counted = !flight && dare !== null ? count(dt, player) : 0
 		const busy = flight || dare !== null
 		if (!busy) idle += dt
@@ -555,7 +583,14 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 		radius += (girth(air) - radius) * (1 - Math.exp(-14 * dt))
 		const scale = radius / small.radius
 		const gulp = bump((age - swelled) / 0.4)
-		const squash = 1 - 0.37 * land + 0.12 * Math.min(1, hop) - 0.16 * gulp
+		// He gives like a beach ball where you catch him, and wobbles.
+		const hit = age - bopped
+		const give = hit < 0.6 ? 0.26 * sin(26 * hit) * Math.exp(-8 * hit) : 0
+		// On his side there is nothing to squash him flat.
+		const upright = Math.abs(1 - 2 * (turned.x ** 2 + turned.z ** 2))
+		const squash = 1 - 0.37 * land * upright + 0.12 * Math.min(1, hop) - 0.16 * gulp - give
+		// A look aside, in case anybody saw that.
+		const aside = flight ? 0 : flustered * bump((rest - 0.12) / 0.5)
 		const up = flight ? 1 : 0
 		if (!flight)
 			at.set(-arm * cos(angle), 0.13 - arm * sin(angle) + radius * squash + 0.24 * hop, 0)
@@ -564,7 +599,7 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 		const swollen = Math.max(0, air) / PLAY.sizes
 		fish.draw(age, 0, small, false, 0, {
 			wide: near ? Math.max(0.5 + 0.4 * up, gulp) : 0,
-			lookX: 0.25 * glance,
+			lookX: 0.25 * glance + 0.3 * aside,
 			lookY: 0.18 * Math.min(1, hop),
 			shut: land,
 			brace: Math.max(up, smile, 0.7 * swollen),
@@ -576,9 +611,9 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 		})
 		fish.root.position.copy(at)
 		fish.root.scale.set(scale / squash, scale * squash, scale)
-		const roll = flight ? flight.roll : 0
 		const sway = (dare === null ? 0.14 : 0.03) * sin(age * 5)
-		fish.root.rotation.set(-0.4 * Math.min(1, hop), yaw, roll - 0.32 * glance + sway, 'YXZ')
+		fish.root.rotation.set(-0.4 * Math.min(1, hop), yaw, sway - 0.32 * glance, 'YXZ')
+		fish.root.quaternion.premultiply(turned)
 		fish.root.getWorldPosition(belly)
 	}
 
@@ -590,13 +625,27 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 		const along = ox * vx + oy * vy + oz * vz
 		const reach = radius + T.ballRadius
 		const x = clamp((ox - along * vx) / reach, -1, 1)
+		const z = (oz - along * vz) / reach
 		const y = clamp((oy - along * vy) / reach, -1, 1)
 		if (flight) {
 			touches++
 			air = Math.max(-3, air - 1)
 			const { high, low, side } = PLAY.touch
 			const aside = side * clamp(vx - x, -1, 1)
-			send(Math.max(0.15, high - low * y), aside, Math.abs(aside) > 1 ? -Math.sign(aside) : 0)
+			send(Math.max(0.15, high - low * y), aside)
+			// Seen from behind the ball: right of him rolls him over to the left, below him tips him towards you.
+			const ahead = Math.max(0.01, hypot(vx, vz))
+			const [fx, fz] = [vx / ahead, vz / ahead]
+			const right = z * fx - x * fz
+			const off = Math.min(1, hypot(right, y))
+			const { most, limit, carry } = PLAY.spin
+			const turn = (most * easeOver(off, 0.04, 0.3) * thin) / Math.max(0.75 * thin, girth(air))
+			spin.multiplyScalar(carry[0] + (carry[1] - carry[0]) * off)
+			spin.x += turn * (y * fz - right * fx)
+			spin.y += turn * 0.12 * right
+			spin.z -= turn * (y * fx + right * fz)
+			spin.clampLength(0, limit)
+			bopped = age
 			return cry('squeak', player, Math.min(1, touches / 8))
 		}
 		dare = null
@@ -605,7 +654,8 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 		if (++air <= PLAY.sizes) return cry('gulp', player)
 		// More than he can hold.
 		air = touches = 0
-		send(PLAY.burst, 0, 2)
+		send(PLAY.burst, 0)
+		somersault(2)
 		cry('off', player)
 	}
 
@@ -620,7 +670,8 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 		if (flight || offered !== null) return // it claps the empty dish
 		touches = 0
 		// Thin, he goes up like a cork.
-		send(high * (1 - (0.3 * Math.max(0, air)) / PLAY.sizes), 0, turns)
+		send(high * (1 - (0.3 * Math.max(0, air)) / PLAY.sizes), 0)
+		somersault(turns)
 		cry('boing', player, Math.max(0, air) / PLAY.sizes)
 	}
 
@@ -653,7 +704,8 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 				// From the kerb he comes back to play.
 				offered = null
 				touches = air = 0
-				send(0.9, 0, 1)
+				send(0.9, 0)
+				somersault(1)
 				cry('squeak', player, 0)
 			} else if (struck) touch(b, player)
 			else strike(b, player)
