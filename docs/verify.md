@@ -51,7 +51,7 @@ With `&debug` on the link, `eval:dt.game.jars.win()` ends the fight you are in a
 
 When scripting, check `play`'s exit status before using its pictures; a later shell command can mask a failure. Show the result by attaching it in your reply as `![](<absolute path under runs/screenshots/>)`, never as a bare path.
 
-Wait for the visible state, not elapsed time. `!el?.hidden` passes for a missing element. Leave diagnostics off for ordinary play on the live site. Add `?debug` (or `&debug`) for steps that need [window.dt](../src/core/proof.js); local play exposes it without the flag. Backquote also exposes it where the Tuner is allowed. Press Backquote again to hide the Tuner. Use `agent-browser errors` to inspect script errors.
+Wait for the visible state, not elapsed time. `!el?.hidden` passes for a missing element. Leave diagnostics off for ordinary play on the live site. Add `?debug` (or `&debug`) for steps that need [window.dt](../src/core/proof.js); local play exposes it without the flag. Backquote also exposes it where the Tuner is allowed. Press Backquote again to hide the Tuner. Use `agent-browser errors` to inspect script errors. When driving it by hand, give it a `--session` name of your own and close it after; `agent-browser skills get core` prints the guide for the installed version.
 
 ## Match controls
 
@@ -72,7 +72,7 @@ The [browser smoke](../scripts/verify-moba-playability.mjs) (`bun run verify:bro
 - `bun run play:headless --help` drives one match ([protocol](../src/modes/moba/agents.js)). Use a fresh session name. Detached sessions freeze between calls; reply to every `act <seat>` before time advances. For a one-off, use `bootMoba()` from [the harness](../tests/moba-harness.js), step with `h.step(60)` and call `h.dispose()` in `finally`.
 - `bun run refs [--new N]` prints contact sheets of Oskar’s private references. Read the sheets, not the originals.
 - `bun run sound:check [words]` prints numbers and [rule flags](sound.md#tooling), not an opinion by ear.
-- `bun run profile:dodgeball [preset] [seed]` measures physics and AI tick time. Alternate revisions on the same seeds and check outcomes. Collect work counts separately. `bun run play --world-fps` and `bun run shot <map> --fps` measure on this GPU and print the rAF pacing (headless stays at 60 Hz, so neither proves a higher frame rate); plain agent-browser renders in software. See [performance](../debugging.md#measure-a-regression).
+- `bun run profile:dodgeball [preset] [seed]` measures physics and AI tick time. Alternate revisions on the same seeds and check outcomes. Collect work counts separately. `bun run play --world-fps` and `bun run shot <map> --fps` measure on this GPU and print the rAF pacing (headless stays at 60 Hz, so neither proves a higher frame rate); do not measure with plain agent-browser, whose renderer depends on the machine's config. See [performance](../debugging.md#measure-a-regression).
 
 ### Bot matches
 
