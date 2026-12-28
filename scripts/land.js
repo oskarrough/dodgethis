@@ -8,13 +8,14 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	openSync,
 	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
 } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 
 const root = process.env.LAND_ROOT ?? join(import.meta.dir, '..')
 // On disk: a landing installs a whole node_modules, and /tmp is memory with a small quota.
@@ -63,6 +64,7 @@ function chosen(names) {
 		return waiting
 	}
 	const ids = log(union(names.map((name) => `(${name})`)), 'change_id ++ "\\n"')
+	if (!ids.length) throw new Error('No matching changes to land.')
 	const waiting = new Set(log('main@origin..all()', 'change_id ++ "\\n"'))
 	for (const id of ids) {
 		const [line] = log(id, title)
@@ -105,10 +107,37 @@ function rebase(ids) {
 
 const remoteHead = () => sh(['git', 'ls-remote', 'origin', 'refs/heads/main']).split('\t')[0]
 
+// A detached worker survives SIGKILL of its supervisor. Even older supervisors put
+// their PID in the scratch name; a reparented worker must never push.
+function requireSupervisor() {
+	if (!basename(process.env.LAND_SCRATCH).startsWith(`${process.ppid}-`))
+		throw new Error('Landing supervisor exited; cancelling.')
+}
+
+// Lock the directory shared by all workspaces. flock takes the worker's open descriptor
+// as stdin; the kernel keeps the lock until this worker exits, even on cancellation.
+function reserveLanding(names) {
+	const repo = openSync(sh(['jj', 'git', 'root']), 'r')
+	let pinned
+	for (;;) {
+		// Bound the lifetime of a waiting flock if the worker is killed outright.
+		const p = Bun.spawnSync(['flock', '-w', pinned ? '2' : '0', '-E', '200', '0'], { stdin: repo })
+		requireSupervisor()
+		if (p.exitCode === 0) return pinned ?? names
+		if (p.exitCode !== 200) throw new Error(`Cannot lock the repo: ${p.stderr.toString().trim()}`)
+		if (!pinned) {
+			// Resolve moving names like @- before waiting. Recheck the IDs after fetching.
+			pinned = chosen(names)
+			console.log('Waiting for another landing in this repo.')
+		}
+	}
+}
+
 function land(args) {
 	const dry = args.includes('--dry-run')
+	const names = dry ? args.filter((a) => a !== '--dry-run') : reserveLanding(args)
 	fetch()
-	const ids = chosen(args.filter((a) => a !== '--dry-run'))
+	const ids = chosen(names)
 	const set = union(ids)
 	const tree = join(process.env.LAND_SCRATCH, `tree-${process.pid}`)
 	sh(['git', 'worktree', 'add', '--quiet', '--detach', tree, 'origin/main'])
@@ -120,7 +149,10 @@ function land(args) {
 		const [tip] = log(`heads(${set})`)
 		sh(['git', 'checkout', '--quiet', '--detach', tip], { cwd: tree })
 		sh(['bun', 'install', '--frozen-lockfile', '--silent'], { cwd: tree })
-		for (const step of ['check', 'test']) sh(['bun', 'run', step], { cwd: tree, quiet: false })
+		for (const step of ['check', 'test']) {
+			if (!dry) requireSupervisor()
+			sh(['bun', 'run', step], { cwd: tree, quiet: false })
+		}
 		const list = log(set, title).join('\n')
 		if (dry) {
 			sh(['jj', 'rebase', '-s', `roots(${set})`, '-d', under])
@@ -130,6 +162,7 @@ function land(args) {
 		if (log(`heads(${set})`)[0] !== tip)
 			throw new Error('Your changes were edited while testing; nothing landed. Run it again.')
 		const push = ['git', 'push', '--no-verify', 'origin', `${tip}:refs/heads/main`]
+		requireSupervisor()
 		const pushed = Bun.spawnSync(push, { cwd: tree, timeout: 60_000 })
 		if (pushed.exitCode !== 0) {
 			// Somebody else's push can be in flight before main has moved: that is a race too.
