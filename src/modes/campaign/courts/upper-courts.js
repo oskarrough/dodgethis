@@ -1,3 +1,5 @@
+import { highBastion, tiledWalls } from './high-bastion.js'
+
 const ivory = 'porcelain'
 const red = 'oxide'
 const ochre = 'biscuit'
@@ -9,6 +11,8 @@ export function upperCourts(level, boxes, kit) {
 	if (level === 6) sluice(boxes, kit)
 	if (level === 7) orchard(boxes, kit)
 	if (level === 8) belfry(boxes, kit)
+	if (level === 9) highBastion(boxes, kit)
+	if (level === 10) tiledWalls(boxes, kit)
 }
 
 // The Sluice's lookout: a teal door in the south wall, just east of the little bell's first corner,

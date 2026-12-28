@@ -56,6 +56,15 @@ const trialCourts = new Map([
 	['after-you', 'after-you'],
 	['chase', 12],
 	['chase-2', 13],
+	['king', 'king'],
+])
+
+const courtSun = new Map([
+	[9, clayPalette.light.dir],
+	[10, clayPalette.light.dir],
+	[12, [-1.1, 1, 0.72]],
+	[13, [-0.86, 1, 0.41]],
+	['king', [-1.22, 1, 0.54]],
 ])
 
 // Build a playable level (terrain, view, opening sim at t = 0) once so it can be previewed through
@@ -71,10 +80,8 @@ export function buildLevel(
 	const showMesa = (!island || island.ownSky) && !architecture
 	const court = trialCourts.get(trial) ?? level
 	const mesaPalette = showMesa ? mesa.palette() : clayPalette
-	const chaseSun = court === 12 ? [-1.1, 1, 0.72] : court === 13 ? [-0.86, 1, 0.41] : null
-	const palette = chaseSun
-		? { ...mesaPalette, light: { ...mesaPalette.light, dir: chaseSun } }
-		: mesaPalette
+	const sun = courtSun.get(court)
+	const palette = sun ? { ...mesaPalette, light: { ...mesaPalette.light, dir: sun } } : mesaPalette
 	const ownsTerrain = showMesa && !sharedTerrain
 	const terrain = showMesa ? (sharedTerrain ?? mesa.buildTerrain(scene)) : null
 	const { onFloor, obstacles } = architecture
@@ -89,7 +96,7 @@ export function buildLevel(
 
 	// Neighbouring courts can share the mesa across a portal, but not the skyline.
 	const clearCity =
-		showMesa && ((court >= 3 && court <= 10) || chaseSun)
+		showMesa && ((court >= 3 && court <= 10) || sun)
 			? addHighCity(group, court, levelEncounter(court).spawn, palette.light.dir)
 			: null
 	const view = createLevelView(group, architecture, range, {

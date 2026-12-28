@@ -8,16 +8,21 @@ import { upperCourts } from './upper-courts.js'
 import { glazierYard, yardPaving } from './glazier-yard.js'
 import { bellRoom, roomPaving } from './bell-room.js'
 import { potteryWorks, aqueductTerrace } from './pursuit.js'
+import { coronation, runner } from './coronation.js'
 import { theatre } from './theatre.js'
 import afterYou from '../playground-after-you.json'
 import borrowed from '../playground-borrowed.json'
 import chase from '../playground-chase.json'
 import crossfire from '../playground-chase-2.json'
 import floors from '../playground-floors.json'
+import king from '../playground-king.json'
 import levels from '../levels.json'
 
 const paving = {
 	5: '#eddcc8',
+	9: '#e7d5bc',
+	10: '#e7d5bc',
+	king: '#e3bda1',
 	12: '#db9f70',
 	13: '#bdcfca',
 	glazier: yardPaving,
@@ -26,7 +31,11 @@ const paving = {
 }
 
 export const hasCourtyard = (level) =>
-	(level >= 3 && level <= 8) || level === 'after-you' || level === 12 || level === 13
+	(level >= 3 && level <= 10) ||
+	level === 'after-you' ||
+	level === 12 ||
+	level === 13 ||
+	level === 'king'
 
 // A wall is its id, or failing that its footprint and height, never its place in
 // the editor list. A finish never changes the anchor, so a wall keeps its finish and
@@ -63,6 +72,7 @@ const courts = new Map(
 )
 courts.set(12, registerCourt(chase.boxes, potteryWorks))
 courts.set(13, registerCourt(crossfire.boxes, aqueductTerrace))
+courts.set('king', registerCourt(king.boxes, coronation))
 // A trial has no number, so these go by name.
 courts.set('glazier', registerCourt(floors.boxes, glazierYard))
 courts.set('borrowed', registerCourt(borrowed.boxes, bellRoom))
@@ -96,7 +106,7 @@ function riding(find, supports) {
 
 // The plinth and coping describe the exact box. Recess the slip between
 // the piers rather than growing columns out into the player's dash.
-export function courtyardWall(block, box, clay, { cap = clay, piers, rolled } = {}) {
+export function courtyardWall(block, parts, box, clay, { cap = clay, piers, rolled, relief } = {}) {
 	const { x, z, halfX, halfZ, height: h } = box
 	const along = halfZ > halfX
 	const span = 2 * Math.max(halfX, halfZ)
@@ -116,6 +126,8 @@ export function courtyardWall(block, box, clay, { cap = clay, piers, rolled } = 
 		inset,
 	)
 	const rim = block(cap, x, z, halfX * 2, halfZ * 2, h - lip, h, lip * 0.37)
+	// Only the visible clay receives the carving, after the World has taken its solids.
+	if (typeof relief === 'function') relief(parts, box, body)
 	if (rolled) {
 		// The World has already taken its solids. Draw in the bare foot and let
 		// the belly swell beneath the roll. Stagger the faces where the walls cross.
@@ -184,7 +196,13 @@ export function addCourtyard(layout, keep, level, boxes, light) {
 	const find = (authored) => standing.get(authored.id) ?? standing.get(anchor(authored))
 	const first = order.map(find).filter(Boolean)
 	for (const box of new Set([...first, ...boxes])) {
-		courtyardWall(block, box, wallFinish(level, box), registered(level, box)?.options ?? box.trim)
+		courtyardWall(
+			block,
+			parts,
+			box,
+			wallFinish(level, box),
+			registered(level, box)?.options ?? box.trim,
+		)
 	}
 	for (const { supports, draw } of elevations) {
 		const shift = riding(find, supports)
@@ -205,6 +223,11 @@ export function addCourtyard(layout, keep, level, boxes, light) {
 		bounds.expandByPoint(new THREE.Vector2(x - halfX, z - halfZ))
 		bounds.expandByPoint(new THREE.Vector2(x + halfX, z + halfZ))
 	}
+	// The king can be chased well past his three stools. His carpet starts behind you.
+	if (level === 'king') {
+		bounds.expandByPoint(new THREE.Vector2(-17, -10))
+		bounds.expandByPoint(new THREE.Vector2(5, 10))
+	}
 	const centre = bounds.getCenter(new THREE.Vector2())
 	const size = bounds.getSize(new THREE.Vector2())
 	const floor = new THREE.PlaneGeometry(size.x, size.y).toNonIndexed()
@@ -215,13 +238,17 @@ export function addCourtyard(layout, keep, level, boxes, light) {
 	const sun = new THREE.Vector3(...light).divideScalar(light[1])
 	const width = Math.max(size.x, size.y) + 10
 	const coat = keep(
-		glaze(geometry, {
-			n: 320,
-			width,
-			x: centre.x - width / 2,
-			z: centre.y - width / 2,
-			sun,
-		}),
+		glaze(
+			geometry,
+			{
+				n: 320,
+				width,
+				x: centre.x - width / 2,
+				z: centre.y - width / 2,
+				sun,
+			},
+			level === 'king' ? runner : undefined,
+		),
 	)
 	const wash = new THREE.Mesh(geometry, coat)
 	wash.layers.set(FORWARD_LAYER)

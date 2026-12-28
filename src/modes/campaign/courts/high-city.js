@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
 import { sandstone } from '../../../core/sandstone.js'
+import { royalStandards } from './coronation.js'
 import { clayColors } from './light.js'
 
 const ivory = clayColors.porcelain
@@ -182,6 +183,15 @@ export function addHighCity(root, level, spawn, sun) {
 	}
 
 	switch (level) {
+		case 'king':
+			royalStandards(place)
+			lantern(-50, -88, 34, 6)
+			lantern(82, -84, 36, 6)
+			arcade(76, -30, 21, 7, 1.7)
+			arcade(-88, -3, 32, 6, 1.1)
+			lantern(40, 83, 33, 6)
+			arcade(-12, 72, 30, 1, 2.99)
+			break
 		case 3:
 			lantern(-25, -84, 44, 7)
 			arcade(17, -64, 21, 6, 0.37)
@@ -226,7 +236,8 @@ export function addHighCity(root, level, spawn, sun) {
 			arcade(34, -77, 46, 1, -0.35)
 			break
 		case 10:
-			arcade(-6, -56, 44, 1, 0.23)
+			arcade(-5, -64, 46, 1, 0.23)
+			lantern(-14, -94, 37, 4)
 			arcade(-46, -68, 27, 4, -0.23)
 			hillside(28, -61, 18, 1)
 			lantern(73, 12, 39, 7)

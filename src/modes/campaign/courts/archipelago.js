@@ -205,7 +205,7 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 			z1 = box.z + box.halfZ
 		const gaps = wallGaps(x0, x1, z0, z1, along, localDoors)
 		if (!gaps.length) {
-			courtyardWall(w.block, box, clay, options)
+			courtyardWall(w.block, parts, box, clay, options)
 			return
 		}
 		const segments = splitSpan(along ? z0 : x0, along ? z1 : x1, gaps)
@@ -225,7 +225,7 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 						halfZ: box.halfZ,
 						height: box.height,
 					}
-			courtyardWall(w.block, seg, clay, options)
+			courtyardWall(w.block, parts, seg, clay, options)
 		}
 		// Tall walls frame their doorway with an overhead stone lintel; low walls stay open to sky.
 		const lintelLow = 2.75
@@ -260,33 +260,19 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 
 	const drawn = new Set()
 	const elevations = []
-	if (level >= 3 && level <= 8) {
-		const build = level <= 5 ? lowerCourts : upperCourts
-		build(level, boxes, {
-			wall(box, clay, options) {
-				drawn.add(box)
-				emitWall(box, clay, options)
-			},
-			on(_supports, draw) {
-				elevations.push(draw)
-			},
-		})
-	}
-	// Levels 9 and 10 (and any unregistered boxes) get warm ceramic finishes so they match the city.
+	const build = level <= 5 ? lowerCourts : upperCourts
+	build(level, boxes, {
+		wall(box, clay, options) {
+			drawn.add(box)
+			emitWall(box, clay, options)
+		},
+		on(_supports, draw) {
+			elevations.push(draw)
+		},
+	})
 	for (const [i, box] of boxes.entries()) {
-		if (drawn.has(box)) continue
-		const clay =
-			level === 9
-				? i === 0 || i >= 9
-					? 'porcelain'
-					: i <= 3
-						? 'oxide'
-						: 'biscuit'
-				: i <= 3
-					? 'biscuit'
-					: 'oxide'
-		const cap = level === 9 && i <= 3 ? 'sand' : level === 10 && i <= 3 ? 'porcelain' : clay
-		emitWall(box, clay, { cap, piers: i <= 3 ? 4.5 : undefined })
+		if (!drawn.has(box))
+			emitWall(box, i <= 3 ? 'biscuit' : 'oxide', { piers: i <= 3 ? 4.5 : undefined })
 	}
 
 	if (collision && level === 7) buildOrchardStair(w)
