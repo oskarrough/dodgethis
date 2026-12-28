@@ -71,10 +71,18 @@ export function createMatchMenu({
 		resetInput()
 		app.modes.start('moba', { roster: structuredClone(roster), options: { setup } })
 	}
-	function door(button) {
-		button?.classList.add('pause-leave')
-		button?.prepend(el('span', 'pause-door', null, DOOR))
+	const leaveAction = {
+		label: 'Leave',
+		icon: () => el('span', 'pause-door', null, DOOR),
+		onSelect: quit,
 	}
+	const checkBox = () =>
+		el(
+			'span',
+			'pause-box',
+			null,
+			'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+		)
 	function toggle() {
 		if (!ready() || sim.lane?.match.winner || !app.session.actions.includes('pause')) return
 		paused = !paused
@@ -90,16 +98,23 @@ export function createMatchMenu({
 			spaceConfirm: false,
 			actions: [
 				{ label: 'Resume', onSelect: toggle },
-				{ label: 'Leave', onSelect: quit },
-				// A setting, not an action: the last cursor stop, drawn small under the two. The
-				// controls preset lives on the top-right tile.
-				{ label: 'Quick cast', onSelect: toggleQuickCast },
-				// Off hides the first-time hints; on again starts their lessons over (mechanics/hints).
-				{ label: 'Hints', onSelect: toggleHints },
+				leaveAction,
+				{
+					label: 'Quick cast',
+					icon: checkBox,
+					checked: () => controls.quickCast,
+					onSelect: () => setQuickCast(!controls.quickCast),
+				},
+				{
+					label: 'Hints',
+					icon: checkBox,
+					checked: () => hintMemory.on,
+					onSelect: () => hintMemory.setOn(!hintMemory.on),
+				},
 			],
 		})
 		const card = document.querySelector('.overlay[data-theme="moba-pause"] .dialog-card')
-		if (card) pausePage(card)
+		if (card) paper(card).classList.add('moba-page', 'moba-pause')
 	}
 	// The stopped world as a two-ink print (menu.css, .pause-print): layers laid straight over the
 	// canvas and under the HUD, each with a hole over your hero, who alone keeps their colour.
@@ -121,19 +136,6 @@ export function createMatchMenu({
 		app.renderer.domElement.after(print)
 		aimPrint()
 		window.addEventListener('resize', reaimPrint)
-	}
-	// The checkbox flips in place so the selection stays put.
-	function toggleQuickCast() {
-		setQuickCast(!controls.quickCast)
-		document
-			.querySelector('.overlay[data-theme="moba-pause"] .pause-quick')
-			?.setAttribute('aria-checked', String(controls.quickCast))
-	}
-	function toggleHints() {
-		hintMemory.setOn(!hintMemory.on)
-		document
-			.querySelector('.overlay[data-theme="moba-pause"] .pause-hints')
-			?.setAttribute('aria-checked', String(hintMemory.on))
 	}
 	// The front end's paper for anything that stops play: the map's wash, day or night, and the
 	// two team inks (menu.css).
@@ -158,31 +160,6 @@ export function createMatchMenu({
 			`<span>Dodgethis <span lang="ja">取扱説明書</span></span><span>${map}<span lang="ja">${MAP_KANA[map] ?? ''}</span></span>`,
 		).setAttribute('aria-hidden', 'true')
 		el('p', 'page-kana', card, kana).setAttribute('aria-hidden', 'true')
-	}
-	// The pause page is no sheet: the world itself goes to print and the whole HUD stays up to say
-	// how the match stands, so the page holds only what you can do. Its title is drawn as the two
-	// bars of a pause mark (menu.css); the word stays for screen readers.
-	function pausePage(card) {
-		paper(card).classList.add('moba-page', 'moba-pause')
-		const [, leaveButton, quick, hintsButton] = card.querySelectorAll('.actions button')
-		door(leaveButton)
-		for (const [button, on, name] of [
-			[quick, controls.quickCast, 'pause-quick'],
-			[hintsButton, hintMemory.on, 'pause-hints'],
-		]) {
-			if (!button) continue
-			button.classList.add('pause-check', name)
-			button.setAttribute('role', 'checkbox')
-			button.setAttribute('aria-checked', String(on))
-			button.prepend(
-				el(
-					'span',
-					'pause-box',
-					null,
-					'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
-				),
-			)
-		}
 	}
 	function result(dt = 0) {
 		recap.update({
@@ -227,7 +204,7 @@ export function createMatchMenu({
 							keyLabel: 'R',
 							onSelect: runAgain,
 						},
-						{ label: 'Leave', onSelect: quit },
+						leaveAction,
 					]
 				: app.session.shared
 					? [
@@ -248,7 +225,6 @@ export function createMatchMenu({
 		if (sim.dungeon) runResult(card, { sim, hero })
 		else recap.showTable(card)
 		page(card, 'moba-result', won ? '勝利' : '敗北')
-		if (solo) door(card.querySelectorAll('.actions button')[1])
 	}
 	// The result card's brag: a line of the match and the link the address bar shows, the room's in a shared match.
 	const share = {

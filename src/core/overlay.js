@@ -1,9 +1,10 @@
-// Full-screen non-playing modal with persistent cursor navigation by keyboard or gamepad; actions are { label, key?, keyLabel?, result?, onSelect }, where key is a KeyboardEvent.code and keyLabel is its button hint; `volumes: true` adds the music and sound sliders under them.
+// Full-screen non-playing modal with persistent cursor navigation by keyboard or gamepad; actions are { label, key?, keyLabel?, result?, icon?, checked?, onSelect }, where key is a KeyboardEvent.code and keyLabel is its button hint; `volumes: true` adds the music and sound sliders under them.
 import './keycap.css'
 import { playUiSound } from './audio.js'
 import { el as make } from './dom.js'
 import { createMusicToggle, createVolumes } from './volume.js'
 
+// icon() draws a leading mark. checked() makes an action a checkbox and reads its setting after selection.
 export function createOverlay(selector = '.overlay') {
 	const el = document.querySelector(selector)
 	let actions = []
@@ -68,8 +69,10 @@ export function createOverlay(selector = '.overlay') {
 		if (acts.length) {
 			const row = make('div', 'actions')
 			acts.forEach((a, i) => {
-				const b = make('button', i === 0 ? 'court-action' : 'ink-action')
+				const b = make('button', i === 0 && !a.checked ? 'court-action' : 'ink-action')
 				if (a.result) b.classList.toggle('result-action', true)
+				if (a.checked) b.setAttribute('role', 'checkbox')
+				if (a.icon) b.append(a.icon())
 				make('span', 'label', b)
 				if (a.keyLabel) make('span', 'key-cap', b)
 				b.addEventListener('pointerenter', () => {
@@ -137,7 +140,8 @@ export function createOverlay(selector = '.overlay') {
 	}
 
 	function select(a) {
-		if (a && a.onSelect) a.onSelect()
+		a?.onSelect?.()
+		if (a?.checked) renderPrompts()
 	}
 
 	function setIndex(i, focus = false) {
@@ -156,6 +160,7 @@ export function createOverlay(selector = '.overlay') {
 		const pad = device === 'gamepad'
 		buttons.forEach((b, i) => {
 			const action = actions[i]
+			if (action.checked) b.setAttribute('aria-checked', String(action.checked()))
 			b.querySelector('.label').textContent = action.label
 			if (action.keyLabel) b.querySelector('.key-cap').textContent = pad ? '' : action.keyLabel
 		})
@@ -216,7 +221,7 @@ export function createOverlay(selector = '.overlay') {
 		}
 		if (e.code === 'Enter' || e.code === 'Space') {
 			e.preventDefault()
-			if (e.repeat || (e.code === 'Space' && !allowSpace)) return
+			if (e.repeat || (e.code === 'Space' && !allowSpace && !actions[index].checked)) return
 			playUiSound('click')
 			select(actions[index])
 			return

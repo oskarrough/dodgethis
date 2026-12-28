@@ -558,7 +558,6 @@
 				font-family: var(--subtitle-font);
 				margin: 8px 0 0;
 				color: var(--ui-muted);
-				text-transform: uppercase;
 				font-size: var(--fs-sub);
 			}
 			.dialog-card .line {
@@ -619,7 +618,7 @@
 				scale: 0.95;
 			}
 			/* The overlay follows its keyboard or pad selection, even under a still pointer. */
-			.overlay .ink-action.selected:not(.pause-check),
+			.overlay .ink-action.selected:not([aria-checked]),
 			.ink-action[aria-pressed='true'],
 			.ink-action:not(.overlay *, [aria-pressed]):enabled:is(:hover, :focus-visible) {
 				border-image: var(--wash, url('/splash/wash-day.webp')) 0 48 fill / 0 20px / 0 stretch;

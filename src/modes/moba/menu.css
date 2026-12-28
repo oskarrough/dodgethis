@@ -206,8 +206,8 @@ canvas.moba-dead-world {
 }
 
 /* The two pages: a Japanese game manual on a Swiss grid, the stopped match as its figure.
-   Twelve faint columns, the sheet over the left ones. Markup is the shared overlay card plus
-   `pausePage` and `resultPage` in menu.js. */
+   Twelve faint columns, the sheet over the left ones. These pages use the shared overlay card
+   and the paper in menu.js. */
 .overlay[data-theme^='moba'] {
 	place-items: stretch;
 	overflow: auto;
@@ -418,21 +418,14 @@ body:has(> .overlay[data-theme='moba-pause']:not([hidden])) > .moba-top {
 }
 /* Leave wears a door with an arrow out of it, drawn in the same ink as the card's type, on the
    pause and on a run's result page. */
-.overlay :is(.moba-pause, .moba-result) .actions button.pause-leave {
-	align-items: center;
-}
-.overlay :is(.moba-pause, .moba-result) .pause-leave .label {
-	flex: none;
-	padding-left: 0.3em;
-}
-:is(.moba-pause, .moba-result) .pause-door {
+.pause-door {
 	display: grid;
 	place-items: center;
 	flex: none;
 	width: 1.15em;
-	margin-left: 0.6em;
+	margin-inline: 0.6em 0.3em;
 }
-:is(.moba-pause, .moba-result) .pause-door svg {
+.pause-door svg {
 	width: 100%;
 	height: 1.15em;
 	fill: none;
@@ -441,34 +434,19 @@ body:has(> .overlay[data-theme='moba-pause']:not([hidden])) > .moba-top {
 	stroke-linecap: round;
 	stroke-linejoin: round;
 }
-/* Quick cast is a setting under the actions: an unnumbered row with the box as
-   the only frame (frame means press). Your cursor on it lifts the box and fills it with the wash. */
-.overlay .moba-pause .actions button.pause-check {
-	flex: none;
-	justify-content: flex-start;
+/* Settings take the same lettering as the actions. Only the box lifts into the wash. */
+.ink-action[role='checkbox'] {
 	align-self: start;
 	gap: 0.6em;
 	margin-top: clamp(4px, 1vw, 14px);
 	padding: 14px 0.2em 0 0;
-	font: 400 clamp(18px, 1.6vw, 26px) / 1 var(--action-font);
-	letter-spacing: 0;
-	text-transform: none;
-	color: inherit;
-	background: none;
-	border: 0;
-	border-radius: 0;
-	box-shadow: none;
-	transform: none;
+	font-size: clamp(18px, 1.6vw, 26px);
 }
-/* Hints sits right under Quick cast: two settings, one group. */
-.overlay .moba-pause .actions button.pause-check + button.pause-check {
+.ink-action[role='checkbox'] + [role='checkbox'] {
 	margin-top: 0;
 	padding-top: 8px;
 }
-.overlay .moba-pause .actions .pause-check .label {
-	padding: 0 0 0.12em;
-}
-.moba-pause .pause-box {
+.pause-box {
 	display: grid;
 	place-items: center;
 	flex: none;
@@ -484,7 +462,7 @@ body:has(> .overlay[data-theme='moba-pause']:not([hidden])) > .moba-top {
 		box-shadow var(--tile-snap, 0.18s),
 		background 0.12s;
 }
-.moba-pause .pause-box svg {
+.pause-box svg {
 	width: 100%;
 	height: 100%;
 	fill: none;
@@ -494,23 +472,17 @@ body:has(> .overlay[data-theme='moba-pause']:not([hidden])) > .moba-top {
 	stroke-linejoin: round;
 	visibility: hidden;
 }
-.moba-pause .pause-check[aria-checked='true'] .pause-box svg {
+[role='checkbox'][aria-checked='true'] .pause-box svg {
 	visibility: visible;
 }
-.overlay .moba-pause .actions button.pause-check:is(.selected, :hover, :focus-visible) {
-	outline: none;
-	background: none;
-	transform: none;
-	box-shadow: none;
-}
-.moba-pause .pause-check:is(.selected, :hover) .pause-box {
+[role='checkbox']:is(.selected, :hover) .pause-box {
 	background: var(--page-wash);
 	transform: translate(-1px, -3px) rotate(-3deg);
 	box-shadow:
 		3px 6px 6px color-mix(in srgb, var(--ui-text) 22%, transparent),
 		0 0 18px 6px color-mix(in srgb, var(--page-wash) 70%, transparent);
 }
-.moba-pause .pause-check:active .pause-box {
+[role='checkbox']:active .pause-box {
 	transform: scale(0.92);
 }
 
@@ -520,15 +492,9 @@ body:has(> .overlay[data-theme='moba-pause']:not([hidden])) > .moba-top {
 	--sheet: 8;
 	grid-template-rows: repeat(4, auto) 1fr;
 }
-/* The line under the title is a sentence, so sentence case. */
-.overlay .moba-result .sub {
+.moba-result .sub {
 	grid-row: 3;
 	grid-column: 1 / span 6;
-	margin: 10px 0 0;
-	font: 400 clamp(16px, 1.3vw, 24px) / 1.3 var(--subtitle-font);
-	letter-spacing: 0;
-	text-transform: none;
-	color: var(--ui-text);
 }
 .moba-result .moba-results {
 	grid-row: 4;
@@ -617,10 +583,10 @@ body:has(> .overlay[data-theme='moba-pause']:not([hidden])) > .moba-top {
 		gap: 8px;
 		margin-top: 8px;
 	}
-	.overlay .moba-pause .actions button:not(.pause-check) {
+	.moba-pause :is(.court-action, .ink-action:not([role='checkbox'])) {
 		font-size: clamp(20px, 1.9vw, 30px);
 	}
-	.overlay .moba-pause .actions button.pause-check {
+	.moba-pause .ink-action[role='checkbox'] {
 		margin-top: 0;
 		padding-top: 6px;
 	}
