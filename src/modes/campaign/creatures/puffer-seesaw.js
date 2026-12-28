@@ -12,7 +12,11 @@ import { yourBall } from './your-throw.js'
 // your hand to the other end of the lever and back. The whole apparatus sits on the
 // north kerb of Altamesa's landing, out of the way of feet on the turn to High Bastion.
 //
-// Once Tinaja is beaten, launch him and he owes you one. He leaves his seat empty, stands on the kerb
+// Hit the target and up he goes, the higher the nearer the bullseye. Hit him in his seat and he swells, and a
+// swollen Puffer floats. In the air he bounces away from your ball, a little smaller each time, and always
+// paddles back to his seat. There he hops once for every touch you managed, and then once more.
+//
+// Once Tinaja is beaten and you have stopped throwing, he owes you one. He leaves his seat empty, stands on the kerb
 // beyond the target and shows you how it goes. Hop up on the seat and he climbs, comes down on the target
 // and sends you over the wall into High Bastion's gallery. Step off before he lands and nothing happens.
 //
@@ -20,7 +24,6 @@ import { yourBall } from './your-throw.js'
 const pivot = { x: 73, y: 2.56, z: 43.57 }
 const arm = 0.66
 const tilt = 0.36
-const flight = 1.15
 const small = pufferPose(0)
 const full = pufferPose(-0.001)
 const { sin, cos, atan2, hypot, PI } = Math
@@ -41,6 +44,28 @@ const FAVOUR = {
 	carry: { x: -9.6, z: 1 },
 }
 const AWAY = 1e4
+
+// Keeping him up. Heights in metres above where he was, times in seconds.
+const PLAY = {
+	rings: [
+		{ within: 0.15, high: 3.8, turns: 2 },
+		{ within: 0.3, high: 2.1, turns: 1 },
+		{ within: Infinity, high: 0.55, turns: 0 },
+	],
+	sizes: 3, // how often he can swell before he has to let go
+	burst: 1.5, // and how high that sends him
+	touch: { high: 1.15, low: 1.25, side: 6.5 }, // off the middle of him, more for a hit below, and m/s sideways
+	settle: 0.5, // from landing to the first hop
+	beat: 0.32, // from one hop to the next
+	pause: 0.5, // before the one that is meant for you
+	quiet: 4, // without a throw, and he turns to other things
+	after: 1.6, // but never sooner than this after his last hop
+}
+const thin = 0.69 * small.radius
+const fat = 0.69 * full.radius
+// `air` is how often he has swelled, and below nought how often he was touched with none left to lose.
+const girth = (air) => (air < 0 ? thin * 0.87 ** -air : thin + ((fat - thin) * air) / PLAY.sizes)
+const weight = (air) => (air < 0 ? 9 - 0.7 * air : 9 - (5.6 * air) / PLAY.sizes)
 
 // He waits where the next turn can be seen. The gallery runs west towards the
 // wrong door: stay in sight on this side of the jamb until the walker is level with it.
@@ -90,11 +115,20 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 	})
 
 	let age = 0
-	let since = 10
-	let turns = 0
-	let again = false
+	let since = 10 // seconds since the lever was struck
+	let again = false // called back to his seat by a throw
 	let yaw = 0
-	let radius = 0
+	let radius = thin
+	let air = 0
+	let flight = null // the way he is going through the air
+	let touches = 0
+	let rest = 10 // seconds since he landed
+	let dare = null // seconds into his hops, while he counts them out
+	let idle = 10 // seconds since he had done with you
+	let quiet = 0 // seconds since your last throw
+	let played = false
+	let swelled = -10
+	const stood = { x: 0, z: 0 } // where you threw from
 	const bull = new THREE.Vector3()
 	const spot = new THREE.Vector3()
 	const belly = new THREE.Vector3()
@@ -120,20 +154,21 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 	let rounds = 0
 	let wind = null // seconds since you got on
 	let paid = false // you were still there when he landed
-	let hopping = false // called back to his seat from the kerb by a throw
 	let flying = false // and it is you
 
 	function reset() {
 		offered = wind = null
 		mime = rounds = 0
-		paid = hopping = flying = false
+		paid = flying = false
 		solid.x = AWAY
 		trip = null
 		peeking = false
 		surprised = -1
-		turns = 0
-		since = 10
-		again = false
+		since = rest = idle = 10
+		again = played = false
+		flight = dare = null
+		air = touches = quiet = 0
+		radius = thin
 	}
 
 	function guide(dt, player) {
@@ -157,6 +192,10 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 			if (trip.home) {
 				if (trip.next === 0) {
 					trip = null
+					// Called back, he is ready for another go.
+					played = again
+					again = false
+					quiet = idle = 0
 					return
 				}
 				trip.next--
@@ -387,7 +426,7 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 				smug: dip,
 			}
 		}
-		beam.rotation.z = angle
+		beam.rotation.z = angle - (wind === null ? 0.5 * kick() : 0)
 		target.getWorldPosition(bull)
 		yaw += wrap(look - yaw) * Math.min(1, dt * 12)
 		const scale = radius / small.radius
@@ -398,116 +437,238 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 		fish.root.getWorldPosition(belly)
 	}
 
+	// The end he sits on is thrown up, and sinks again.
+	const kick = () => easeOver(since, 0, 0.09) * (1 - easeOver(since, 0.76, 0.39))
+	const seatX = -arm * cos(tilt)
+	const seatY = (r) => 0.13 - arm * sin(tilt) + r
+
+	// Off he goes from `at`, `high` metres up and sideways at `vx`. The way back to his seat is settled here too.
+	function send(high, vx, turns) {
+		const g = weight(air)
+		const vy = Math.sqrt(2 * g * high)
+		const drop = Math.max(0, at.y + high - seatY(girth(air)))
+		const roll = flight ? flight.roll : 0
+		flight = {
+			t: 0,
+			time: (vy + Math.sqrt(2 * g * drop)) / g,
+			x: at.x,
+			y: at.y,
+			vx,
+			vy,
+			g,
+			roll,
+			from: roll,
+			to: 2 * PI * (Math.round(roll / (2 * PI)) + turns),
+		}
+		dare = null
+	}
+
+	function fly(dt, player) {
+		const f = flight
+		f.t = Math.min(f.time, f.t + dt)
+		const { t } = f
+		const u = t / f.time
+		// He drifts off the way you sent him, thinks better of it and paddles home.
+		at.x = seatX + (f.x - seatX) * (1 - ease(u)) + f.vx * t * (1 - u) ** 2
+		at.y = f.y + f.vy * t - (f.g * t * t) / 2
+		f.roll = f.from + (f.to - f.from) * easeOver(u, 0.04, 0.82)
+		if (t < f.time) return
+		flight = null
+		rest = dare = 0
+		at.set(seatX, seatY(radius), 0)
+		cry('bump', player)
+	}
+
+	// Once for every touch, a moment's thought, and once more.
+	function count(dt, player) {
+		const beat = Math.max(0.2, PLAY.beat - 0.012 * touches)
+		const last = PLAY.settle + touches * beat + (touches ? PLAY.pause : 0)
+		const before = dare
+		dare += dt
+		const starts = (when) => before < when && dare >= when
+		if (starts(last)) {
+			air = Math.max(0, air) // he has his breath back
+			cry('boing', player, 0.3)
+		} else if (dare < last) {
+			const n = Math.floor((dare - PLAY.settle) / beat)
+			if (n >= 0 && n < touches && starts(PLAY.settle + n * beat)) cry('hop', player)
+		}
+		if (dare > last + 0.5) {
+			dare = null
+			idle = 0
+			return 0
+		}
+		if (dare >= last) return 1.8 * bump((dare - last) / 0.42)
+		const into = dare - PLAY.settle
+		return into > 0 && into < touches * beat ? bump((into % beat) / (0.85 * beat)) : 0
+	}
+
 	function draw(dt, player) {
 		age += dt
 		since += dt
+		rest += dt
+		quiet += dt
 		if (offered !== null) return favour(dt, player)
 		if (trip && !unbeaten()) reset()
-		if (!trip && again && since >= flight + 0.14) {
-			again = false
-			turns = 2
-			since = 0
-		}
 		const dx = player.x - pivot.x + arm
 		const dz = player.z - pivot.z
-		const distance = hypot(dx, dz)
-		const near = distance < 14
+		const near = hypot(dx, dz) < 14
+		if (flight) fly(dt, player)
+		const counted = !flight && dare !== null ? count(dt, player) : 0
+		const busy = flight || dare !== null
+		if (!busy) idle += dt
+		// He goes back to wanting it to work by itself only when nobody could take that for counting.
+		const waiting = !busy && (!played || idle > 3)
 		const tryAt = age % 3.2
-		const eager = near && since > flight + 0.6
-		const glance = eager ? bump((tryAt - 0.35) / 1.1) : 0
-		const hop = since > flight + 0.5 ? bump((tryAt - 1.5) / 0.46) : 0
-		const arc = bump(since / flight)
-		const land = bump((since - flight) / 0.2)
-		const smile = bump((since - flight) / 1.2)
-		const kick = easeOver(since, 0, 0.09) * (1 - easeOver(since, 0.76, 0.39))
-		const angle = tilt - 0.7 * kick - 0.2 * hop + 0.07 * land
+		const glance = near && waiting ? bump((tryAt - 0.35) / 1.1) : 0
+		const hop = counted || (waiting ? bump((tryAt - 1.5) / 0.46) : 0)
+		const land = flight ? 0 : bump(rest / 0.2)
+		const smile = flight ? 0 : bump(rest / 1.2)
+		const angle = tilt - 0.7 * kick() - 0.2 * Math.min(1, hop) + 0.07 * land
 		beam.rotation.z = angle
 		target.getWorldPosition(bull)
-		if (turns && since > flight + 0.65 && unbeaten()) {
-			place.copy(road[0])
-			trip = { next: 1, home: false }
-			turns = 0
+		if (played && !busy) {
+			// Done with throwing, or off up the stair already.
+			const gone = unbeaten() && hypot(player.x - stood.x, player.z - stood.z) > 3.5
+			const done = quiet > PLAY.quiet && idle > PLAY.after
+			if (air > 0 && (gone || (quiet > PLAY.quiet - 0.7 && idle > PLAY.after - 0.7))) {
+				air = 0
+				cry('pff', player, 0.4)
+			}
+			if (done || (gone && idle > 0.3)) {
+				played = false
+				if (unbeaten()) {
+					place.copy(road[0])
+					trip = { next: 1, home: false }
+				} else {
+					offered = mime = rounds = 0
+					from.copy(fish.root.position)
+					at.copy(from)
+					return
+				}
+			}
 		}
 		if (trip) return guide(dt, player)
-		peeking = !turns && player.x > 54 && player.z > 61 && player.z < 84 && unbeaten()
+		peeking = !played && player.x > 54 && player.z > 61 && player.z < 84 && unbeaten()
 		if (peeking) return peek(player)
 
-		// He can manage a little hop by himself. With help he turns a somersault,
-		// then two, taking in enough air to be quite round before coming down.
-		const scale = 0.69 * (1 + (full.radius / small.radius - 1) * arc)
-		radius = scale * small.radius
-		const squash = 1 - 0.37 * land + 0.12 * hop
-		const lift = 0.24 * hop + arc * clamp(distance * 0.56 - 1.25, 0.12, 1.5)
-		const spin = 2 * PI * turns * easeOver(since, 0.08, flight - 0.16)
+		radius += (girth(air) - radius) * (1 - Math.exp(-14 * dt))
+		const scale = radius / small.radius
+		const gulp = bump((age - swelled) / 0.4)
+		const squash = 1 - 0.37 * land + 0.12 * Math.min(1, hop) - 0.16 * gulp
+		const up = flight ? 1 : 0
+		if (!flight)
+			at.set(-arm * cos(angle), 0.13 - arm * sin(angle) + radius * squash + 0.24 * hop, 0)
 		const look = (near ? atan2(dx, dz) : 0) + glance * 0.92
 		yaw += wrap(look - yaw) * Math.min(1, dt * 13)
+		const swollen = Math.max(0, air) / PLAY.sizes
 		fish.draw(age, 0, small, false, 0, {
-			wide: near ? 0.5 + 0.4 * arc : 0,
+			wide: near ? Math.max(0.5 + 0.4 * up, gulp) : 0,
 			lookX: 0.25 * glance,
-			lookY: 0.18 * hop,
+			lookY: 0.18 * Math.min(1, hop),
 			shut: land,
-			brace: Math.max(arc, smile),
-			press: 1 - arc,
-			open: arc,
+			brace: Math.max(up, smile, 0.7 * swollen),
+			press: 1 - up,
+			shake: 0.6 * swollen,
+			open: up,
 			hole: 0.11,
 			smug: smile,
 		})
-		fish.root.position.set(-arm * cos(angle), 0.13 - arm * sin(angle) + radius * squash + lift, 0)
+		fish.root.position.copy(at)
 		fish.root.scale.set(scale / squash, scale * squash, scale)
-		if (hopping) fish.root.position.lerpVectors(from, fish.root.position, easeOver(since, 0, 0.55))
-		fish.root.rotation.set(-0.4 * hop, yaw, spin - 0.32 * glance + 0.14 * sin(age * 5), 'YXZ')
+		const roll = flight ? flight.roll : 0
+		const sway = (dare === null ? 0.14 : 0.03) * sin(age * 5)
+		fish.root.rotation.set(-0.4 * Math.min(1, hop), yaw, roll - 0.32 * glance + sway, 'YXZ')
 		fish.root.getWorldPosition(belly)
-		if (since > flight) hopping = false
-		// Down again, and it is your turn.
-		if (turns && !again && since > flight + 1.1 && !unbeaten()) {
-			offered = mime = rounds = turns = 0
-			from.copy(fish.root.position)
-			at.copy(from)
+	}
+
+	// Your ball has met him. `x` and `y` say where, from the middle of him, in shares of his reach.
+	function touch(b, player) {
+		const speed = Math.max(0.01, hypot(b.vx, b.vy, b.vz))
+		const [vx, vy, vz] = [b.vx / speed, b.vy / speed, b.vz / speed]
+		const [ox, oy, oz] = [b.x - belly.x, b.y - belly.y, b.z - belly.z]
+		const along = ox * vx + oy * vy + oz * vz
+		const reach = radius + T.ballRadius
+		const x = clamp((ox - along * vx) / reach, -1, 1)
+		const y = clamp((oy - along * vy) / reach, -1, 1)
+		if (flight) {
+			touches++
+			air = Math.max(-3, air - 1)
+			const { high, low, side } = PLAY.touch
+			const aside = side * clamp(vx - x, -1, 1)
+			send(Math.max(0.15, high - low * y), aside, Math.abs(aside) > 1 ? -Math.sign(aside) : 0)
+			return cry('squeak', player, Math.min(1, touches / 8))
 		}
+		dare = null
+		idle = 0
+		swelled = age
+		if (++air <= PLAY.sizes) return cry('gulp', player)
+		// More than he can hold.
+		air = touches = 0
+		send(PLAY.burst, 0, 2)
+		cry('off', player)
+	}
+
+	function strike(b, player) {
+		// Where the ball meets the face of the target, however it came.
+		const face = bull.z + 0.08 + T.ballRadius
+		const t = Math.abs(b.vz) > 1 ? (face - b.z) / b.vz : 0
+		const off = hypot(b.x + b.vx * t - bull.x, b.y + b.vy * t - bull.y)
+		const { high, turns } = PLAY.rings.find(({ within }) => off < within)
+		since = 0
+		cry('bump', player)
+		if (flight || offered !== null) return // it claps the empty dish
+		touches = 0
+		// Thin, he goes up like a cork.
+		send(high * (1 - (0.3 * Math.max(0, air)) / PLAY.sizes), 0, turns)
+		cry('boing', player, Math.max(0, air) / PLAY.sizes)
 	}
 
 	function ball(sim) {
 		const b = yourBall(sim.balls)
-		if (!b || b.bounced || (!peeking && Math.abs(b.z - pivot.z) > 1)) return
-		const touches = (p, r) => hypot(b.x - p.x, b.y - p.y, b.z - p.z) < r + T.ballRadius
-		const struck = !trip && touches(belly, radius + 0.08)
-		if (!struck && !touches(bull, 0.4) && !touches(pivot, 0.27)) return
-		// Out over the hollow he puffs up. On his seat an early catch can buy him
-		// another go before he has even landed.
-		if (peeking && struck) surprised = age
-		// With you on the other end, or him on his way down to it, a ball only comes back.
-		else if (wind !== null) again = false
-		else if (trip || since < flight) again = true
-		else {
-			again = false
-			turns = since < 6 ? 2 : 1
-			since = 0
-			if (offered !== null) {
-				hopping = true
-				from.copy(at)
-				offered = null
-			}
+		if (!b || b.bounced) return
+		const { player } = sim
+		const here = hypot(player.x - pivot.x, player.z - pivot.z) < 14
+		if (here) quiet = 0
+		// While you play, a miss goes well out over the cloud and is back in the glove, not a long fall later.
+		if (here && played && !trip && b.z < pivot.z - 20) {
+			b.gone = true
+			return
 		}
-		const { x, z, yaw } = sim.player
-		const hit = peeking && struck ? belly : pivot
-		const dx = hit.x - x
-		const dz = hit.z - z
-		const d = hypot(dx, dz)
-		speak(
-			{ kind: 'bump' },
-			{ gain: 1 / (1 + (d / 9) ** 2), pan: (dx * cos(yaw) - dz * sin(yaw)) / Math.max(1, d) },
-		)
+		if (!peeking && Math.abs(b.z - pivot.z) > 1) return
+		const touching = (p, r) => hypot(b.x - p.x, b.y - p.y, b.z - p.z) < r + T.ballRadius
+		const struck = !trip && touching(belly, radius + 0.08)
+		if (!struck && !touching(bull, 0.4) && !touching(pivot, 0.27)) return
+		// Out over the hollow he puffs up. With you on the other end, or him on his way down to it, a ball
+		// only comes back.
+		if (peeking || trip || wind !== null) {
+			if (peeking && struck) surprised = age
+			if (trip) again = true
+			cry('bump', player)
+		} else {
+			if (struck || offered === null) played = true
+			stood.x = player.x
+			stood.z = player.z
+			if (struck && offered !== null) {
+				// From the kerb he comes back to play.
+				offered = null
+				touches = air = 0
+				send(0.9, 0, 1)
+				cry('squeak', player, 0)
+			} else if (struck) touch(b, player)
+			else strike(b, player)
+		}
 		// Send the same ball back. Even if you have turned away, the ordinary
-		// spent-ball rule puts it back in the glove just as he lands.
+		// spent-ball rule puts it in the glove just as it arrives.
 		const hand = sim.hand()
-		const time = 0.75
+		const time = clamp(hypot(hand.x - b.x, hand.z - b.z) / 11, 0.45, 0.75)
 		b.vx = clamp((hand.x - b.x) / time, -19, 19)
 		b.vz = clamp((hand.z - b.z) / time, -19, 19)
 		b.vy = clamp((hand.y - b.y) / time + (T.ballGravity * time) / 2, -8, 8)
 		b.gravity = T.ballGravity
 		b.bounced = true
 		b.turnedAt = sim.t
-		b.rest = T.linger - flight
+		b.rest = T.linger - time
 	}
 	return { draw, ball, step, reset, solid }
 }
