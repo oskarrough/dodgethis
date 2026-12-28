@@ -1094,7 +1094,7 @@ function copycatBridge() {
 const windings = [
 	{ id: 'wind', name: 'Wind it up', from: 0, end: 8.5 },
 	{ id: 'unwind', name: 'Let it unwind', from: 0, end: 3.5, back: 1.25 },
-	{ id: 'struck', name: 'Struck on the head', from: 0, end: 3.4, hit: 0.6 },
+	{ id: 'struck', name: 'Struck on the head', from: 0, end: 6, hit: 0.6 },
 	{ id: 'wound', name: 'Wound', from: 1.4, end: 0.45 },
 	{ id: 'straining', name: 'Straining', from: 1.8, end: 0.8 },
 	{ id: 'popped', name: 'Popped', from: 2.6, end: 1.5 },

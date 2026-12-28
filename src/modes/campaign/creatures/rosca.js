@@ -24,6 +24,9 @@ import { bump, clamp, ease, wrap } from './motion.js'
 // stripes wrung. It thinks about that, whirls back the way it came and is dizzy. A ball on the belly turns
 // it a third as far. It keeps the thread you had already given it, and a ball alone never pops the lid.
 //
+// Knock on the lid, though, and a moment after Rosca has come to rest somebody knocks back, twice, from
+// inside. Rosca heard nothing. The ceiling is very interesting.
+//
 // `busy` is true when the mochuelo should go home, as for a Challenge.
 
 const LEVEL = 9
@@ -48,6 +51,11 @@ const WHIRLED = 0.3 // round it has gone
 const THINKS = 0.75 // and only now lets go
 const BACK = 1.25
 const STEADY = 2.5
+// And answered from inside, in seconds from when it is steady.
+const KNOCKS = [0.7, 0.96]
+const KNOCK = 0.17 // the lid is up this long
+const INNOCENT = 1.5 // it looks anywhere but down
+const FORGOTTEN = 2.7
 // The mochuelo's morning, in seconds from the pop.
 const OUT = 0.12 // it starts up out of the pot
 const HOVER = 0.75 // it is up, and cannot see a thing
@@ -421,6 +429,7 @@ export function roscaFigure(scene, archipelago, signal) {
 	let eased // 1 when you are letting it unwind, and for a moment after
 	let sighed
 	let blow // the last ball that struck it: how long ago, how far it turns the head, and from where
+	let answer // seconds since it was steady after a ball on the lid, until the knock is lived down
 	let spin // how far that has the head round just now, on top of `twist`
 	let face
 	const heard = { gain: 0, pan: 0 }
@@ -431,7 +440,7 @@ export function roscaFigure(scene, archipelago, signal) {
 	function start() {
 		mode = 'watching' // or straining, popped, abroad, dizzy, shaking
 		friend = false
-		homing = blow = null
+		homing = blow = answer = null
 		spin = 0
 		age = t = twist = lag = sprung = pops = eased = aim = propped = ducked = 0
 		apex = 1
@@ -476,11 +485,13 @@ export function roscaFigure(scene, archipelago, signal) {
 			Math.abs(z - solid.z) - solid.halfZ,
 		)
 		if (beside > 0.01 || y < solid.bottom + 0.1 || y > solid.height + 0.01) return
-		const far = y > floorY + bodyTop - 0.06 ? Math.PI * 2 : (Math.PI * 2) / 3
+		const lid = y > floorY + bodyTop - 0.06
+		const far = lid ? Math.PI * 2 : (Math.PI * 2) / 3
 		// The way it is wound already, unless there isn't the thread for it.
 		const way = twist < 0 ? -1 : 1
 		const to = Math.abs(twist) * GEAR + far < WRUNG ? way * far : -way * far
-		blow = { age: 0, from: spin, to }
+		blow = { age: 0, from: spin, to, lid }
+		answer = null
 		sound('clink', 0.8, 1.1)
 		sound('creak', 0.6, 1.2)
 	}
@@ -495,8 +506,19 @@ export function roscaFigure(scene, archipelago, signal) {
 			spin = -Math.sign(to) * Math.sin((a - BACK) * 7.5) * 0.6 * left
 		} else {
 			spin = 0
+			if (blow.lid) answer = 0
 			blow = null
 		}
+	}
+	// Nobody can lift a lid that is screwed down or stood upon.
+	const loose = () => (1 - ease((Math.abs(twist) / LIMIT - 0.5) / 0.15)) * (1 - ducked)
+	function knock(dt) {
+		if (answer === null) return
+		const before = answer
+		answer += dt
+		for (const at of KNOCKS)
+			if (before < at && answer >= at && loose() > 0.5) sound('tick', 0.8, 0.8, 0)
+		if (answer > FORGOTTEN) answer = null
 	}
 
 	function step(dt, player, busy) {
@@ -523,6 +545,8 @@ export function roscaFigure(scene, archipelago, signal) {
 			const before = twist
 			const shown = twist + spin
 			reel(dt)
+			if (busy) answer = null
+			else knock(dt)
 			lag = 0
 			if (attentive) {
 				// Always the short way round to your face, from wherever the head is now, so every lap
@@ -545,7 +569,7 @@ export function roscaFigure(scene, archipelago, signal) {
 			ratchet(shown, twist + spin)
 			if (Math.abs(twist) >= LIMIT) {
 				twist = Math.sign(twist) * LIMIT
-				blow = null // it has worse to think about
+				blow = answer = null // it has worse to think about
 				set('straining')
 				sound('strain', 1, 1, 0)
 			}
@@ -725,7 +749,7 @@ export function roscaFigure(scene, archipelago, signal) {
 			}
 		}
 		if (mode === 'shaking') return { ...plain, open: 0.12, lift: -0.4 }
-		if (!attentive && k < 0.05) return asleep
+		if (!attentive && k < 0.05 && !(answer >= KNOCKS[0])) return asleep
 		// Curious at first, with one brow up. Then worried, and more so at every step.
 		const worry = ease((k - 0.12) / 0.45)
 		const curious = {
@@ -741,9 +765,15 @@ export function roscaFigure(scene, archipelago, signal) {
 		// Let go again: eyes shut, brows up, and the colour going out of it.
 		const glad = eased * (1 - ease((k - 0.9) / 0.1))
 		const relieved = { ...plain, open: 0.16, lift: 0.7, slope: 0.28, red: curious.red * 0.5 }
-		return Object.fromEntries(
-			Object.entries(curious).map(([key, n]) => [key, n + (relieved[key] - n) * glad]),
-		)
+		const mix = (from, to, k) =>
+			Object.fromEntries(Object.entries(from).map(([key, n]) => [key, n + (to[key] - n) * k]))
+		const shown = mix(curious, relieved, glad)
+		if (answer === null || answer < KNOCKS[0]) return shown
+		// Its eyes go to its own lid before it can stop them, and then a long way off.
+		const caught = { ...plain, open: 1.3, pupil: 0.5, y: -1.3, lift: 1, slope: 0.5 }
+		const innocent = { ...plain, open: 0.8, pupil: 0.9, x: 1.1, y: 1.1, lift: 1.1, slope: 0.15 }
+		const act = { ...(answer < INNOCENT ? caught : innocent), red: shown.red }
+		return mix(shown, act, loose() * (1 - ease((answer - FORGOTTEN + 0.3) / 0.3)))
 	}
 
 	// The mochuelo's part: up out of the dark, dazzled, then you, then the look, then back to bed.
@@ -844,6 +874,11 @@ export function roscaFigure(scene, archipelago, signal) {
 					rock +=
 						Math.sin((blow.age - THINKS) * 9) * 0.2 * (1 - (blow.age - THINKS) / (STEADY - THINKS))
 			}
+			if (answer !== null) {
+				const up = KNOCKS.reduce((sum, at) => sum + bump((answer - at) / KNOCK), 0) * loose()
+				lift += 0.075 * up
+				tilt -= 0.16 * up
+			}
 		} else if (mode === 'straining') {
 			press = 1 + 0.3 * ease(age / STRAIN) + 0.05 * Math.sin(age * 60)
 			shiver = 0.02 + 0.025 * ease(age / STRAIN)
@@ -905,7 +940,8 @@ export function roscaFigure(scene, archipelago, signal) {
 		head.rotation.set(tilt * (ajar ? 1 - ajar / AJAR : 1) - ajar, turned, rock, 'YXZ')
 		wake(top)
 
-		const blink = mode === 'watching' && !blow && k < 0.3 && t % 4.1 < 0.12 ? 0.1 : 1
+		const blink =
+			mode === 'watching' && !blow && answer === null && k < 0.3 && t % 4.1 < 0.12 ? 0.1 : 1
 		for (const { side, eye, pupil, brow } of eyes) {
 			const open = Math.max(0.1, (face.open + 0.25 * face.odd * side) * blink)
 			const big = 0.85 + 0.15 * Math.max(1, open)
