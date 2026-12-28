@@ -1,19 +1,5 @@
 [
 	{
-		"at": "2026-12-26T23:59:34.544Z",
-		"title": "Ippo",
-		"ask": "Did you trust Ippo’s footprints enough to follow him?",
-		"status": "To review",
-		"media": [],
-		"links": [
-			{
-				"label": "Play",
-				"href": "/play?at=ippo"
-			}
-		],
-		"page": "#2026-12-26-ippo"
-	},
-	{
 		"at": "2026-12-26T23:30:17.663Z",
 		"title": "Skimmer",
 		"ask": "Does the skimmer notice your throw soon enough to follow it with your eye?",
