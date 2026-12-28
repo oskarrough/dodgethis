@@ -182,16 +182,16 @@
 	"heron.squawk": {
 		"shuffle": [
 			{
-				"kept": "heron.squawk--a-grey-heron-barks-one-short-hoarse-indi-001.ogg",
-				"gain": 0.42
+				"kept": "heron.squawk--grey-heron-flight-call-ardea-cinerea-iso-001.ogg",
+				"gain": 0.47
 			},
 			{
-				"kept": "heron.squawk--a-grey-heron-barks-one-short-hoarse-indi-002.ogg",
-				"gain": 0.42
+				"kept": "heron.squawk--reedy-grey-heron-contact-call-one-large-001.ogg",
+				"gain": 0.57
 			},
 			{
-				"kept": "heron.squawk--a-grey-heron-barks-one-short-hoarse-indi-004.ogg",
-				"gain": 0.42
+				"kept": "heron.squawk--wild-grey-heron-scolding-call-a-big-wate-001.ogg",
+				"gain": 0.69
 			}
 		]
 	},

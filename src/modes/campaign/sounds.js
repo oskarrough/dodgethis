@@ -395,14 +395,13 @@ export function createSounds() {
 			onBus('world', () => {
 				for (const [i, at] of birds.entries()) {
 					const { pan } = heard(at, listener) ?? { pan: 0 }
-					for (const again of [0, 0.24])
-						playSound('heron.squawk', {
-							spatial: { pan, gain: 1 },
-							delay: 0.05 * i + again,
-							gain: 0.8 - 0.12 * i,
-							rate: [1, 1.18, 0.88, 1.32][i % 4] * (again ? 1.12 : 1),
-							rateJitter: 0.04,
-						})
+					playSound('heron.squawk', {
+						spatial: { pan, gain: 1 },
+						delay: 0.05 * i,
+						gain: 0.8 - 0.12 * i,
+						rate: [1, 1.18, 0.88, 1.32][i % 4],
+						rateJitter: 0.04,
+					})
 				}
 			})
 		},
