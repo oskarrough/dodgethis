@@ -231,6 +231,7 @@
 	max-width: calc(100vw - 24px);
 	translate: -50% -50%;
 	display: flex;
+	flex-direction: column;
 	align-items: center;
 	white-space: nowrap;
 	font: 400 clamp(24px, 5vw, 48px) / 1.1 var(--action-font);
@@ -245,31 +246,18 @@
 	font: inherit;
 	color: inherit;
 }
-/* The whole line takes the click, though only the verb answers the pointer. */
+/* The whole card takes the click, though only the verb answers the pointer. */
 .jars-inscription button::after {
 	content: '';
 	position: absolute;
 	inset: 0;
 }
-.jars-inscription > span {
-	color: var(--ui-button);
-	margin-inline: 0.32em;
-}
-.jars-inscription:is([data-action='Retry'], [data-action='Play again']) > span {
-	display: none;
-}
-/* A result stands on two centred lines: how it went, then smaller, what to do next. */
-.jars-inscription:is([data-action='Retry'], [data-action='Play again']):not([hidden]) {
-	flex-direction: column;
-}
-.jars-inscription:is([data-action='Retry'], [data-action='Play again']) button {
-	font-size: max(18px, 0.64em);
-	gap: 0.5em;
-}
+/* Two centred lines: what stands, then smaller, what to do next. */
 .jars-inscription button {
 	display: inline-flex;
 	align-items: center;
-	gap: 0.32em;
+	gap: 0.5em;
+	font-size: max(18px, 0.64em);
 	flex: none;
 	pointer-events: auto;
 	min-height: 50px;
@@ -279,18 +267,12 @@
 	cursor: var(--cursor-point, pointer);
 	transition: color 0.12s;
 }
-/* Lifting a result's button would shrink its hit area away from the time under the pointer. */
-.jars-inscription:not([data-action='Retry'], [data-action='Play again']) button,
-.jars-inscription:is([data-action='Retry'], [data-action='Play again']) button > * {
-	transition:
-		color 0.12s,
-		translate 0.14s cubic-bezier(0.2, 1.9, 0.45, 1);
-}
-.jars-inscription .key-cap {
-	--key-size: clamp(12px, 0.45em, 16px);
+/* Only what is inside the button lifts: moving the button would shrink its hit area. */
+.jars-inscription button > * {
+	transition: translate 0.14s cubic-bezier(0.2, 1.9, 0.45, 1);
 }
 /* The serif R rides high in its cap, so the padding sets it down to the eye's middle. */
-.jars-inscription:is([data-action='Retry'], [data-action='Play again']) .key-cap {
+.jars-inscription .key-cap {
 	--key-size: clamp(11px, 0.5em, 17px);
 	padding-top: 0.14em;
 }
@@ -299,11 +281,7 @@
 	outline: none;
 	color: var(--ui-wash);
 }
-.jars-inscription:not([data-action='Retry'], [data-action='Play again'])
-	button:is(:hover, :focus-visible),
-.jars-inscription:is([data-action='Retry'], [data-action='Play again'])
-	button:is(:hover, :focus-visible)
-	> * {
+.jars-inscription button:is(:hover, :focus-visible) > * {
 	translate: 0 -2px;
 }
 .replaying .jars-cross {
@@ -471,7 +449,7 @@
 	display: none;
 	position: fixed;
 	left: 50%;
-	top: calc(max(25%, 84px) + clamp(24px, 5vw, 48px) * 0.85);
+	top: calc(max(25%, 84px) + clamp(24px, 5vw, 48px) * 0.65 + 28px);
 	translate: -50%;
 	margin: 0;
 	white-space: nowrap;

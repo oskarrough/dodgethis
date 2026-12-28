@@ -106,7 +106,7 @@ export function createHud(
 		</button>
 		<div class="jars-inscription" hidden></div>
 		<section class="jars-inscription" hidden>
-			<h1></h1><span aria-hidden="true">→</span><button type="button" aria-keyshortcuts="Enter"></button>
+			<h1></h1><button type="button" aria-keyshortcuts="Enter"></button>
 		</section>
 		<p class="jars-tally"></p>
 		<div class="jars-tools" hidden>
@@ -386,10 +386,8 @@ export function createHud(
 				else nav.back.setAttribute('aria-keyshortcuts', 'Escape')
 				card.hidden = !text
 				card.dataset.action = text ?? ''
-				if (retry) {
-					button.innerHTML = `<span>${text}</span>${keyCapHtml('R')}`
-					button.lastElementChild.setAttribute('aria-hidden', 'true')
-				} else button.textContent = text ?? ''
+				button.innerHTML = `<span>${text ?? ''}</span>${retry ? keyCapHtml('R') : ''}`
+				if (retry) button.lastElementChild.setAttribute('aria-hidden', 'true')
 			})
 		},
 	}
