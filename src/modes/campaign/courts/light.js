@@ -163,6 +163,11 @@ export function wallGlaze(uLightDir) {
 export function glaze(geometry, print = towerPrint, surface) {
 	const { x, z, width, n, sun, pin } = print
 	const plate = sunPlate(geometry, print)
+	// The far tap can fall a texel behind the wall, where the ray meets that same
+	// wall higher up. Allow for that rise without shifting the cast shadow or the paving.
+	const offset = 0.072
+	const reach = Math.max(0, width / n - offset)
+	const rise = (slope) => (slope ? Math.min(0.36, reach / Math.abs(slope)) : 0)
 	const field = weatherField()
 	const defines = print === towerPrint ? {} : { COURTYARD: 1 }
 	if (pin) defines.PIN = 1
@@ -187,6 +192,7 @@ export function glaze(geometry, print = towerPrint, surface) {
 			plate: { value: plate },
 			sunlitPaving: { value: sunlitPaving },
 			frame: { value: new THREE.Vector4(x, z, width, n) },
+			wallBias: { value: new THREE.Vector2(rise(sun.x), rise(sun.z)) },
 			sun: { value: sun },
 			...(pin && { pin: { value: pin.box }, pinSun: { value: pin.sun } }),
 			weather: { value: field },
@@ -214,6 +220,7 @@ export function glaze(geometry, print = towerPrint, surface) {
 			${surface?.declarations ?? ''}uniform vec3 sun;
 			uniform sampler2D plate, sunlitPaving;
 			uniform vec4 frame;
+			uniform vec2 wallBias;
 			uniform highp sampler3D weather;
 			uniform float rain;
 			varying float lipHeight;
@@ -229,7 +236,8 @@ export function glaze(geometry, print = towerPrint, surface) {
 				vec2 d = vec2(1./frame.w, 0.);
 				vec4 heights = vec4(texture2D(plate, cell).r, texture2D(plate, cell+d.xy).r,
 					texture2D(plate, cell+d.yx).r, texture2D(plate, cell+d.xx).r);
-				vec4 lit = step(heights, vec4(point.y + 0.045));
+				float bias = max(.045, dot(abs(n.xz), wallBias));
+				vec4 lit = step(heights, vec4(point.y + bias));
 				// The same four taps distinguish an adjoining lip from a high cast shadow.
 				vec4 seam = (1. - lit) * (1. - smoothstep(.10,.36,heights - point.y));
 				vec2 f = fract(xy);
@@ -261,7 +269,7 @@ export function glaze(geometry, print = towerPrint, surface) {
 				vec3 N = normalize(n);
 				float distanceToEye = length(cameraPosition - wp);
 				float light = max(0., dot(N, normalize(sun)));
-				vec2 sunPlate = exposure(p + N * 0.072);
+				vec2 sunPlate = exposure(p + N * ${offset});
 				float direct = sunPlate.x;
 				#ifdef PIN
 				if (all(lessThan(abs(p.xz - pin.xy), vec2(pin.z + .001)))) light = max(0., dot(N, normalize(pinSun)));
