@@ -741,6 +741,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 			bob,
 			scale,
 			held,
+			toothIds: a.toothIds,
 			zones,
 			jars,
 			...walkerLists((list) => actors(a[list], b[list])),

@@ -1,5 +1,19 @@
 [
 	{
+		"at": "2026-12-28T10:50:30.009Z",
+		"title": "Level 9",
+		"ask": "Does a dazed Snapper block too much of the doorway?",
+		"status": "To review",
+		"media": [],
+		"links": [
+			{
+				"label": "Play",
+				"href": "/play?level=9"
+			}
+		],
+		"page": "#2026-12-28-level-9"
+	},
+	{
 		"at": "2026-12-28T00:08:10.140Z",
 		"title": "After you",
 		"ask": "What would you try on your second visit?",

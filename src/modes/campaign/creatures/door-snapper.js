@@ -119,8 +119,6 @@ export function doorSnapper(scene, home, rest, yard, signal) {
 		prey = { x: player.x, z: player.z }
 		pack = createSnappers([me], prey, walls(), [], {
 			emit: yard.cue,
-			miss() {},
-			defeat() {},
 			supported,
 			navigation,
 			touches(a, b, r) {

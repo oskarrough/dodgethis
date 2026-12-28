@@ -58,7 +58,7 @@ _If I came here straight from the last level, what would I try out of habit? Wha
 
 Give each new creature a level where it gets the first move. Let the player see it approach, commit to an attack and suffer the consequences of a miss. Start it alone, or put enough stone between the player and the rest of the company to watch a whole exchange. A new way to move or a first fight on the stairs deserves the same courtesy.
 
-Give the player another chance to enjoy the trick before you put a twist on it. A Snapper might first charge you with a wall at your back. A sidestep finishes him. Round the bend there's another, but this time the wall is on your left. Now you choose where to stand.
+Give the player another chance to enjoy the trick before you put a twist on it. A Snapper might first charge you with a wall at your back. Step aside and he misses you. Biting stone costs him a tooth and leaves him dizzy. Round the bend there's another, but this time the wall is on your left. Now you choose where to stand.
 
 In the free World the player may come at a creature from any side, so teach the lesson from every direction it can be met. A creature that is merely at rest invites a Challenge when the player beckons it; a trigger in the floor does not.
 

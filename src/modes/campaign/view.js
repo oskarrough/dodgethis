@@ -414,7 +414,7 @@ export function createLevelView(
 	scene,
 	architecture = null,
 	range = false,
-	{ level, light, world, island, court, inkBall, teeth = false } = {}, // `teeth`: what you throw is a Snapper's
+	{ level, light, world, island, court, inkBall } = {},
 ) {
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
@@ -757,11 +757,11 @@ export function createLevelView(
 	}
 
 	// Balls and the shadows that tell you where they are in depth.
-	const missile = (r) => own(teeth ? toothGeometry(r) : new THREE.IcosahedronGeometry(r, 2))
-	const ballGeometry = missile(T.ballRadius)
-	const heldGeometry = teeth ? own(heldToothGeometry(T.heldRadius)) : missile(T.heldRadius)
-	const ballMaterial = own(makeStyleMaterial(teeth ? 'cream' : 'ammo'))
-	const splinters = teeth ? createSplinters(root, shardGeometry, ballMaterial) : null
+	const ballGeometry = own(new THREE.IcosahedronGeometry(T.ballRadius, 2))
+	const heldGeometry = own(new THREE.IcosahedronGeometry(T.heldRadius, 2))
+	const ballMaterial = own(makeStyleMaterial('ammo'))
+	// Prepare teeth only when a Snapper joins the fight, including one added in the editor.
+	let tooth, heldTooth, ivory, splinters
 	const shadowGeometry = own(new THREE.CircleGeometry(T.ballRadius * 1.1, 20).rotateX(-Math.PI / 2))
 	const shadowMaterial = own(glowMaterial(ink, 0.42))
 	const ringGeometry = own(new THREE.RingGeometry(T.ballRadius * 1.16, T.ballRadius * 1.23, 48))
@@ -784,16 +784,16 @@ export function createLevelView(
 	const wake = trailGeometry.attributes.position
 	for (let i = 0; i < wake.count; i++) if (wake.getZ(i) === 0) wake.setXYZ(i, 0, 0, 0)
 	const trailMaterials = [own(glowMaterial(cream, 0.6)), own(glowMaterial(gold, 0.7))]
-	function shotMesh() {
-		const mesh = new THREE.Mesh(ballGeometry, ballMaterial)
+	function shotMesh(isTooth = false) {
+		const mesh = isTooth ? new THREE.Mesh(tooth, ivory) : new THREE.Mesh(ballGeometry, ballMaterial)
 		glows(mesh, '#ffe9a8')
 		return mesh
 	}
 	const balls = new Map()
-	function ball(id) {
+	function ball(id, isTooth) {
 		let b = balls.get(id)
 		if (b) return b
-		const mesh = shotMesh()
+		const mesh = shotMesh(isTooth)
 		mesh.userData.ballId = id
 		const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial)
 		shadow.layers.set(FORWARD_LAYER)
@@ -858,9 +858,7 @@ export function createLevelView(
 	// The walk supplies its own stone and sky.
 	if (!world && (!island || island.ownSky)) root.add(sky)
 
-	const traveller = createReplaySalvia(
-		teeth ? { geometry: heldGeometry, material: ballMaterial } : undefined,
-	)
+	const traveller = createReplaySalvia({ geometry: heldGeometry, material: ballMaterial })
 	root.add(traveller.root)
 	const rollAxis = new THREE.Vector3(0, 0, 1)
 	const viewForward = new THREE.Vector3()
@@ -1031,6 +1029,17 @@ export function createLevelView(
 
 	// Tracking a moving surface must use the requested pose, never the last draw.
 	function poseCast(slice, fallen) {
+		if (slice.snappers?.length && !tooth) {
+			tooth = own(toothGeometry(T.ballRadius))
+			heldTooth = own(heldToothGeometry(T.heldRadius))
+			ivory = own(makeStyleMaterial('cream'))
+			splinters = createSplinters(root, shardGeometry, ivory)
+		}
+		if (tooth) {
+			const holdingTooth = slice.toothIds?.includes(slice.held)
+			hand.ball.geometry = traveller.held.geometry = holdingTooth ? heldTooth : heldGeometry
+			hand.ball.material = traveller.held.material = holdingTooth ? ivory : ballMaterial
+		}
 		if (landingRing) landingRing.visible = false
 		if (fallen != null) {
 			traveller.draw(slice, fallen, scarfWalls)
@@ -1281,7 +1290,7 @@ export function createLevelView(
 		}
 
 		// Balls and velocity wakes
-		if (slice.held !== null && !teeth) inkBall?.dress(hand.ball)
+		if (slice.held !== null && !slice.toothIds?.includes(slice.held)) inkBall?.dress(hand.ball)
 		for (const b of balls.values()) b.seen = 0
 		for (const entry of slice.balls) {
 			const [
@@ -1305,8 +1314,9 @@ export function createLevelView(
 				(cameraState.lockedPov && id === knock?.ball && knock.age < T.impact)
 			)
 				continue
-			const b = ball(id)
-			if (mine && !teeth) inkBall?.dress(b.mesh)
+			const isTooth = slice.toothIds?.includes(id)
+			const b = ball(id, isTooth)
+			if (mine && !isTooth) inkBall?.dress(b.mesh)
 			b.seen = 1
 			const culprit = id === knock?.ball
 			const squash =
@@ -1321,7 +1331,7 @@ export function createLevelView(
 				fromGlove.set(-0.07, -0.25, 0).applyQuaternion(facing)
 				b.mesh.position.addScaledVector(fromGlove, rise(slice.t - releasedAt))
 			}
-			if (teeth) tumble(b.mesh, id, { vx, vy, vz }, slice.t, T.ballRadius)
+			if (isTooth) tumble(b.mesh, id, { vx, vy, vz }, slice.t, T.ballRadius)
 			const away = b.mesh.position.distanceTo(viewEye) * FAR
 			b.far.visible = !!farBall && !mine && !bounced && away > T.ballRadius
 			b.far.scale.setScalar(away)

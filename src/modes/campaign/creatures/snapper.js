@@ -91,12 +91,11 @@ export function createSnappers(
 	player,
 	obstacles,
 	jars,
-	// `struck`, when given, answers for a bite on stone, or for pulling up at a `rim`, and he lives. Without
-	// it a wall is his end. It may leave him dizzy until `wakesAt`.
+	// `struck` answers for a bite on stone or for pulling up at a `rim`.
 	// `calm` says he may not bite just now, and `goal` where he should be going meanwhile.
 	// `gapes`, in a first meeting: he holds his mouth wide open so long before he bites.
 	// `shadow`: his shadow runs ahead of every charge, as far as the stone he would meet.
-	{ emit, touches, miss, defeat, supported, navigation, struck, calm, goal, gapes, shadow },
+	{ emit, touches, miss, supported, navigation, struck, calm, goal, gapes, shadow },
 ) {
 	const snappers = []
 	function add({ x, z }) {
@@ -209,23 +208,16 @@ export function createSnappers(
 				return { ...teeth(s, pose), shooter: { x: s.x, y: pose.center, z: s.z } }
 			}
 			Object.assign(s, ahead(s, s.yaw, distance * Math.min(1, wall)))
-			if (wall <= 1 && struck) {
+			if (wall <= 1) {
 				s.attackAt = null
 				s.stride = pose.stride
 				if (age - dt < rush) emit('clack', { x: s.x, z: s.z })
 				struck(s, teeth(s, pose), rim)
 				continue
 			}
-			if (wall <= 1) {
-				s.downAt = t
-				if (age - dt < rush) emit('clack', { x: s.x, z: s.z })
-				emit('pop', teeth(s, pose))
-				defeat(s)
-				continue
-			}
 			if (age >= rush && age - dt < rush) {
 				emit('clack', { x: s.x, z: s.z })
-				miss()
+				miss?.()
 			}
 			if (age >= rush + slide) {
 				s.attackAt = null
