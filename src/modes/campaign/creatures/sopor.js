@@ -353,17 +353,18 @@ export function sopor(walk, signal) {
 			root.scale.set(0.78, stretch, -0.058)
 			root.position.y = 0.024
 		}
-		const body = carving(
-			root,
-			[...folds, ...cheek.parts, ...lower.parts, ...(wet ? eye : lids)],
-			wet,
-		)
+		const body = carving(root, [...folds, ...cheek.parts, ...lower.parts, ...lids], wet)
 		const mantle = carving(body, [...upper.parts, ...crest.parts, ...repair], wet)
-		const tentacle = carving(wet ? pool : body, arm, wet)
-		tentacle.position.set(0.416, 0.161, 0.143)
-		return (time, pull, grasp = 0, wave = 0) => {
-			body.scale.y = 1 + 0.025 * sin(time * 2.35)
+		const peek = wet && carving(body, eye, true)
+		const tentacle = carving(body, arm, wet)
+		return (time, pull, stir = 0, hiding = false, grasp = 0, wave = 0) => {
+			body.scale.y = 1 + (hiding ? 0 : 0.025 * sin(time * 2.35)) + 0.14 * stir
 			if (wet) {
+				peek.visible = !hiding
+				const parent = hiding ? body : pool
+				if (tentacle.parent !== parent) parent.add(tentacle)
+			}
+			if (wet && !hiding) {
 				// The arm alone comes up out of the picture. Offer the open curl,
 				// dip to scoop, then draw the ball in before throwing it back.
 				const lift = 0.105 * wave + 0.1 * grasp
@@ -372,10 +373,12 @@ export function sopor(walk, signal) {
 				tentacle.scale.set(0.78 + 0.3 * wave + 0.18 * grasp, 1.52 - 0.19 * grasp, -0.058 - lift)
 				return
 			}
-			tentacle.rotation.z = -0.61 * (1 - pull) + 0.98 * pull
+			tentacle.position.set(0.416, 0.161, 0.143)
+			tentacle.rotation.z = -0.61 * (1 - pull) + 0.98 * pull + 0.92 * stir
 			const draw = easeOver(pull, 0.57, 0.43)
 			tentacle.rotation.x = 0.79 * pull + 0.28 * draw
-			tentacle.scale.set(1 - 0.175 * draw, 1 - 0.175 * draw, 1)
+			const reach = 1 - 0.175 * draw - 0.16 * stir
+			tentacle.scale.set(reach, reach, 1)
 			// His suckers reach the repair first, then haul the plates over his eye.
 
 			mantle.rotation.z = -0.34 * draw
@@ -388,10 +391,10 @@ export function sopor(walk, signal) {
 		pool.traverse((part) => part.geometry?.dispose())
 		paint.dispose()
 	})
-	let caught, age, time, rally, tug, wave
+	let caught, age, time, rally, tug, wave, beat
 	function reset() {
 		caught = null
-		age = rally = tug = 10
+		age = rally = tug = beat = 10
 		time = wave = 0
 		ripple.visible = false
 		above(0, 0)
@@ -406,6 +409,7 @@ export function sopor(walk, signal) {
 		age += dt
 		rally += dt
 		tug += dt
+		beat += dt
 		const ball = yourBall(sim.balls)
 		if (caught && !still(caught, ball)) caught = null
 		if (ball && !ball.bounced && !ball.lies) {
@@ -421,19 +425,26 @@ export function sopor(walk, signal) {
 				caught = { ...throwOf(ball), x: ball.x, z: ball.z, y: ball.y, start: shell ? -0.22 : 0 }
 				if (waterHit && rally < 10 && hypot(x - bank - stretch * grip.y, z - mid + grip.x) < 0.39)
 					tug = 0
+				beat = 10
 				age = caught.start
 				Object.assign(ball, { vx: 0, vy: 0, vz: 0, bounced: true, turnedAt: sim.t })
 			}
 		}
 		const grasp = easeOver(age, 0, 0.35) * (1 - easeOver(age, release - 0.2, 0.2))
 		const pull = easeOver(tug, 0.16, 0.46) * (1 - easeOver(tug, 1.65, 0.52))
+		// A moment after the return the sleeper stirs. The culprit snaps back
+		// into his pose, holds its breath, then risks another look.
+		const stir = easeOver(beat, 0.61, 0.33) * (1 - easeOver(beat, 1.14, 0.44))
+		const hiding = beat > 0.85 && beat < 2.32
 		const offer =
 			hypot(p.x - bank, p.z - mid) < 7
-				? easeOver(age, 1.4, 0.4) * (bump((time % 3) / 0.85) + bump(((time % 3) - 0.85) / 0.85))
+				? beat < 3.14
+					? bump((beat - 2.44) / 0.7)
+					: easeOver(age, 1.4, 0.4) * (bump((time % 3) / 0.85) + bump(((time % 3) - 0.85) / 0.85))
 				: 0
 		wave += (offer - wave) * Math.min(1, dt * 13)
-		above(time, pull)
-		below(time, 0, grasp, wave)
+		above(time, pull, stir, hiding)
+		below(time, 0, hiding ? stir : 0, hiding, grasp, wave)
 		ripple.visible = age >= 0 && age < release
 		if (ripple.visible) {
 			ripple.scale.setScalar(0.26 + 0.77 * age)
@@ -458,6 +469,7 @@ export function sopor(walk, signal) {
 		ball.turnedAt = sim.t
 		caught = null
 		rally = 0
+		if (tug > 2.17) beat = 0
 	}
 	// Crossing the glass or leaving for a Challenge ends the game of catch.
 	function away(sim) {
