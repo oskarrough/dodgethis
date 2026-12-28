@@ -1,19 +1,5 @@
 [
 	{
-		"at": "2026-12-28T10:50:30.009Z",
-		"title": "Level 9",
-		"ask": "Does a dazed Snapper block too much of the doorway?",
-		"status": "To review",
-		"media": [],
-		"links": [
-			{
-				"label": "Play",
-				"href": "/play?level=9"
-			}
-		],
-		"page": "#2026-12-28-level-9"
-	},
-	{
 		"at": "2026-12-28T10:49:05.641Z",
 		"title": "Spray cans",
 		"ask": "When you shake the can and paint a line, does it sound like spray paint?",
