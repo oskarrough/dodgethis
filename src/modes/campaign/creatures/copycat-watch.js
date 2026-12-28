@@ -178,6 +178,9 @@ export function raceWatch(signal) {
 
 // Two fresh, opposite taps commit a stride. A held key still steers.
 export function raceSprint() {
+	// Two to four footfalls a second, with time to lift one finger after the other lands.
+	const beat = 0.56
+	const recover = 0.85
 	let active = false
 	let clock = 0
 	let cadence = 0
@@ -196,8 +199,8 @@ export function raceSprint() {
 	function stroke(code) {
 		if (!active || (code !== 'KeyA' && code !== 'KeyD')) return
 		const gap = clock - lastAt
-		if (lastKey && code !== lastKey && gap <= 0.65) {
-			cadence = min(1, cadence + (gap >= 0.085 && gap <= 0.4 ? 0.36 : 0.16))
+		if (lastKey && code !== lastKey && gap <= recover) {
+			cadence = gap <= beat ? min(1, cadence + 0.5) : 0.5
 			pendingCue = true
 		} else cadence = 0
 		lastKey = code
@@ -212,16 +215,16 @@ export function raceSprint() {
 		active = true
 		clock += dt
 		const idle = clock - lastAt
-		if (idle > 0.65) lastKey = null
-		if (idle > 0.42) cadence = 0
-		if (move.x && idle > 0.18) {
+		if (idle > recover) lastKey = null
+		if (idle > beat) {
 			cadence = 0
 			return move
 		}
-		if (!cadence) return idle <= 0.18 ? { x: 0, z: move.z } : move
+		// The first foot gives the other one a beat to join it, without a sideways lurch.
+		if (!cadence) return { x: 0, z: move.z < 0 ? -1 : 0 }
 
 		// Project the bridge axis into camera space, even with Copycat off to one side.
-		const speed = -dir * (1 + 0.34 * cadence)
+		const speed = -dir * (1.7 + 0.3 * cadence)
 		return { x: speed * cos(yaw), z: speed * sin(yaw) }
 	}
 

@@ -391,10 +391,9 @@ export function copycatMind(repertoire = () => [], minded = () => false, friend 
 					}
 					drift(lane(), 1.4)
 				} else {
-					// Keeps a cheeky nose ahead of an ordinary run or straight sprint/dash while alert;
-					// once fooled into a mistake its flat-out chase speed is capped at C.top.
+					// It can copy a dash, but on foot it can only chase at C.top.
 					if (fooled > 0) fooled = max(0, fooled - dt)
-					const surging = fooled <= 0 && now > T.speed + 1.5
+					const surging = fooled <= 0 && p.dash > 0 && now > T.speed + 1.5
 					const cap = surging ? max(C.top, now + 2) : C.top
 					const acc = surging ? 180 : C.accel
 					const eager = (surging ? now : heard) + 2.8 * (C.lead + 0.25 * sin(me() * 0.9) - lead)
