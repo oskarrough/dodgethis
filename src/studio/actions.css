@@ -11,6 +11,17 @@
 		radial-gradient(ellipse 50% 45% at 62% 42%, #6b4e3a 0%, #3d2b20 45%, #1e1511 85%);
 }
 
+/* Studio's buttons are bare and its sitter's name is lettered once, for Studio and the guide alike. */
+:where(.studio-side button, .studio-actions button, .studio-share) {
+	appearance: none;
+	border: 0;
+	background: none;
+	color: inherit;
+}
+.studio-name {
+	margin: 0 0 10px;
+	font: 400 clamp(30px, 2.6vw, 46px) / 1 var(--title-font);
+}
 .studio-actions {
 	display: flex;
 	flex-direction: column;
@@ -18,14 +29,9 @@
 	gap: 2px;
 }
 .studio-actions button {
-	appearance: none;
 	position: relative;
 	margin: 0 0 0 -8px;
 	padding: 5px 8px 7px;
-	border: 0;
-	background: none;
-	color: inherit;
-	cursor: var(--cursor-point, pointer);
 	font: 400 clamp(17px, 1.3vw, 22px) / 1.1 var(--action-font);
 	text-align: left;
 }
@@ -41,13 +47,8 @@
 	display: none;
 }
 .studio-scenes button {
-	appearance: none;
 	padding: 4px 0;
-	border: 0;
 	border-bottom: 2px solid transparent;
-	background: none;
-	color: inherit;
-	cursor: var(--cursor-point, pointer);
 	font: 400 16px / 1.25 var(--body-font);
 	opacity: 0.75;
 }

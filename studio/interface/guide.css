@@ -501,9 +501,6 @@ body.guide {
 	padding: 18px clamp(24px, 7cqw, 60px);
 	color: var(--ui-cream);
 }
-#choices .studio-name {
-	font: 400 clamp(28px, 2.6vw, 40px) / 1 var(--title-font);
-}
 #choices figure:nth-of-type(4) {
 	grid-column: 2;
 }
