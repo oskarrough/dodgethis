@@ -23,7 +23,7 @@ Back undoes one thing at a time. Escape cancels a drag or closes a panel before 
 
 ## Buttons
 
-Play and Resume take the campaign’s cream lettering and gold arrow (`.court-action`). Result actions keep the lettering but drop the arrow. Say Retry for another attempt at something you failed, and Play again for another full match or a level or run you already cleared. Next round, Replay round and Back to lobby stay as they are; call the same action by the same name everywhere. On paper, print the other choices in navy and brush a wash under the selection (`.ink-action`). The ability keys and the corner tools share one cut-paper tile. The ink edge stays put while the cooldown sweeps across the face. The [guide](../studio/interface/index.html) shows the same controls the player gets, with no second set of styles to choose from.
+In the campaign, Play, Resume, Retry and Play again stand centred under the title in cream lettering, with no arrow (`.hud-text`). In the menus of the other games Play and Resume wear the same lettering behind a gold arrow (`.court-action`), and result actions drop the arrow. Say Retry for another attempt at something you failed, and Play again for another full match or a level or run you already cleared. Next round, Replay round and Back to lobby stay as they are; call the same action by the same name everywhere. On paper, print the other choices in navy and brush a wash under the selection (`.ink-action`). The ability keys and the corner tools share one cut-paper tile. The ink edge stays put while the cooldown sweeps across the face. The [guide](../studio/interface/index.html) shows the same controls the player gets, with no second set of styles to choose from.
 
 Show a shortcut in a small [keycap](../src/core/keycap.js) beside the label. Never pick out a letter in the word.
 
@@ -44,5 +44,7 @@ Lead with a plain sentence carrying the numbers that matter. Give any remaining 
 Keep values in one column and labels dark enough to read on the way down. Reserve space for changing digits so the clock stands still as it ticks. Let long names wrap rather than shrink or disappear. The same table must read from phone width to 2560 px.
 
 ## Type
+
+A bare `h1` is already a title, with its face, size and spacing. Change its size only where the title is the picture itself, as on Home, the MOBA result and the name in the sky. Words lettered over the scene go in `.hud-text`: an `h1` for what stands, a `button` for what to do next and a `p` for a quiet line of facts. The screen that shows them only says where they stand.
 
 Use sentence case and let size and weight do the work. Choose a Redaction role, not a cut: title, subtitle, action, body, key or number. The roles and shared shapes live in [the page styles](../index.html). Use the same [fonts on canvas](../src/core/fonts.js) and the same [keycaps](../src/core/keycap.js) throughout.

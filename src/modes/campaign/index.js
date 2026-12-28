@@ -1131,7 +1131,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			function startReplay() {
 				phase = 'replay'
 				setOff = null
-				// The loss inscription is actionable from the first replay frame.
+				// The loss card is actionable from the first replay frame.
 				if (sim.over === 'lost') releaseMouse()
 				// Play the extra bounce through the usual replay tail instead of extending it.
 				replayEnd =
@@ -1392,13 +1392,13 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					title = sim.over === 'won' ? resultTitle : `${(sim.endedAt ?? sim.t).toFixed(1)}\u2009s`
 					// Another go at a failed attempt is a Retry; a cleared level is played again.
 					action = sim.over === 'won' ? 'Play again' : 'Retry'
-				}
-				const winning =
-					active &&
+				} else if (
 					level &&
 					!range &&
 					sim.over === 'won' &&
 					(phase === 'beat' || phase === 'replay')
+				)
+					title = completion
 				const aim =
 					phase === 'play' && !inspecting && sim.leverInReach(bob()) !== undefined
 						? 'catch'
@@ -1409,7 +1409,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 								: 'idle'
 				touch.frame(aim)
 				hud.update({
-					completed: winning ? completion : null,
 					cameraDragging: rig.dragging,
 					title,
 					action,

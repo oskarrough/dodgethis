@@ -104,11 +104,9 @@ export function createHud(
 				<rect x="14.2" y="5" width="3.8" height="14" rx="1"/>
 			</svg>
 		</button>
-		<div class="jars-inscription" hidden></div>
-		<section class="jars-inscription" hidden>
-			<h1></h1><button type="button" aria-keyshortcuts="Enter"></button>
+		<section class="hud-text" hidden>
+			<h1></h1><button type="button" aria-keyshortcuts="Enter" hidden></button><p></p>
 		</section>
-		<p class="jars-tally"></p>
 		<div class="jars-tools" hidden>
 		<details class="jars-hint" name="jars-tools">
 			<summary class="paper-tile" aria-label="Controls" title="Controls"><svg viewBox="0 0 30 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2">
@@ -148,8 +146,7 @@ export function createHud(
 	const leaving = el.querySelector('.jars-leaving')
 	const streak = el.querySelector('.jars-close-call')
 	streak.addEventListener('animationend', () => streak.classList.remove('passing'))
-	const card = el.querySelector('section.jars-inscription')
-	const completion = el.querySelector('.jars-inscription')
+	const card = el.querySelector('.hud-text')
 	const tools = el.querySelector('.jars-tools')
 	function tool(name, label, icon, onclick) {
 		const button = document.createElement('button')
@@ -185,8 +182,6 @@ export function createHud(
 		}
 		tools.append(place)
 	}
-	// World pause: a quiet tally of won challenges under the pause inscription.
-	const tally = el.querySelector('.jars-tally')
 	const lens = createCeramicLens(signal, tools)
 	if (range !== undefined) {
 		const practice = tool(
@@ -286,7 +281,7 @@ export function createHud(
 		covers(x, y) {
 			// These overlays let the pointer through but obscure the scene beneath.
 			for (const node of el.querySelectorAll(
-				'.jars-impact, .jars-scrub-loupe, .jars-scrub-hint, .jars-inscription',
+				'.jars-impact, .jars-scrub-loupe, .jars-scrub-hint, .hud-text',
 			)) {
 				const box = node.getBoundingClientRect()
 				if (
@@ -318,7 +313,8 @@ export function createHud(
 		},
 		setTally(won, total) {
 			if (!onPlace) return
-			tally.textContent = `${won} of ${total} ${total === 1 ? 'challenge' : 'challenges'} won`
+			card.querySelector('p').textContent =
+				`${won} of ${total} ${total === 1 ? 'challenge' : 'challenges'} won`
 		},
 		// A shot went by with hardly any air to spare: streaks at the edge it passed.
 		closeCall({ side, closeness }) {
@@ -340,7 +336,6 @@ export function createHud(
 		},
 		update({
 			aim,
-			completed,
 			cameraDragging,
 			title,
 			action,
@@ -357,10 +352,6 @@ export function createHud(
 			set('wayOut', Math.round(wayOut * 50) / 50, (v) => leaving.style.setProperty('--way-out', v))
 			set('film', film, (v) => el.classList.toggle('filming', v))
 			set('shut', shut, (v) => leaving.style.setProperty('--shut', v))
-			set('completed', completed, (text) => {
-				completion.textContent = text ?? ''
-				completion.hidden = !text
-			})
 			set('cameraDragging', cameraDragging, (v) => el.classList.toggle('camera-dragging', v))
 			set('waiting', waiting, (waiting) => {
 				nav.back.hidden = tools.hidden = !waiting
@@ -373,7 +364,10 @@ export function createHud(
 			set('aim', range ? 'range' : aim, (v) => (cross.dataset.aim = v))
 			set('replay', replay, (v) => el.classList.toggle('replaying', v))
 			const label = !replay && /^\d+$/.test(title) ? `Level ${title}` : title
-			set('title', label, (text) => (card.querySelector('h1').textContent = text ?? ''))
+			set('title', label, (text) => {
+				card.querySelector('h1').textContent = text ?? ''
+				card.hidden = !text
+			})
 			set('action', action, (text) => {
 				const resume = text === 'Resume'
 				const retry = text === 'Retry' || text === 'Play again'
@@ -384,7 +378,7 @@ export function createHud(
 				nav.back.title = resume ? backLabel : `${backLabel} (Esc)`
 				if (resume) nav.back.removeAttribute('aria-keyshortcuts')
 				else nav.back.setAttribute('aria-keyshortcuts', 'Escape')
-				card.hidden = !text
+				button.hidden = !text
 				card.dataset.action = text ?? ''
 				button.innerHTML = `<span>${text ?? ''}</span>${retry ? keyCapHtml('R') : ''}`
 				if (retry) button.lastElementChild.setAttribute('aria-hidden', 'true')

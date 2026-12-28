@@ -237,7 +237,7 @@
 				--fs-hud: var(--fs-base);
 				--fs-combat: 16px;
 				--fs-score: var(--fs-base);
-				--fs-title: var(--fs-base);
+				--fs-title: clamp(24px, 5vw, 48px);
 				--fs-sub: var(--fs-base);
 				--fs-button: var(--fs-base);
 				--fs-slot: var(--fs-base);
@@ -273,7 +273,10 @@
 			kbd {
 				font-family: var(--key-font);
 			}
-			h1,
+			h1 {
+				margin: 0;
+				font: 400 var(--fs-title) / 1.1 var(--title-font);
+			}
 			h2,
 			h3 {
 				font-family: var(--title-font);
@@ -546,14 +549,6 @@
 				max-height: 96dvh;
 				overflow: auto;
 			}
-			.dialog-card h1 {
-				margin: 0;
-				font-family: var(--title-font);
-				font-size: var(--fs-title);
-				font-weight: 400;
-				letter-spacing: 0.18em;
-				color: var(--ui-text);
-			}
 			.dialog-card .sub {
 				font-family: var(--subtitle-font);
 				margin: 8px 0 0;
@@ -571,6 +566,68 @@
 				align-items: center;
 				gap: 12px;
 				justify-content: center;
+			}
+			/* Words lettered over the scene: a title, what to do next, a quiet line of facts.
+			   Whoever shows it decides where it stands. */
+			.hud-text {
+				position: relative;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				width: max-content;
+				max-width: calc(100vw - 24px);
+				text-align: center;
+				text-wrap: balance;
+				font: 400 var(--fs-title) / 1.1 var(--action-font);
+				color: var(--ui-paper);
+				-webkit-text-stroke: var(--court-stroke);
+				paint-order: stroke fill;
+			}
+			.hud-text p {
+				margin: 0;
+				font-size: 0.5em;
+				-webkit-text-stroke: var(--court-stroke);
+			}
+			.hud-text button {
+				display: inline-flex;
+				align-items: center;
+				gap: 0.5em;
+				min-height: 50px;
+				padding: 0;
+				border: none;
+				background: none;
+				font: inherit;
+				font-size: max(18px, 0.64em);
+				color: inherit;
+				pointer-events: auto;
+				cursor: var(--cursor-point, pointer);
+				transition: color 0.12s;
+			}
+			.hud-text[hidden],
+			.hud-text button[hidden] {
+				display: none;
+			}
+			/* The whole block takes the click, though only the verb answers the pointer. */
+			.hud-text button::after {
+				content: '';
+				position: absolute;
+				inset: 0;
+			}
+			/* Only what is inside the button lifts: moving the button would shrink its hit area. */
+			.hud-text button > * {
+				transition: translate 0.14s cubic-bezier(0.2, 1.9, 0.45, 1);
+			}
+			.hud-text button:is(:hover, :focus-visible) {
+				outline: none;
+				color: var(--ui-wash);
+			}
+			.hud-text button:is(:hover, :focus-visible) > * {
+				translate: 0 -2px;
+			}
+			/* The serif R rides high in its cap, so the padding sets it down to the eye's middle. */
+			.hud-text .key-cap {
+				--key-size: clamp(11px, 0.5em, 17px);
+				padding-top: 0.14em;
 			}
 			/* The verb over the court takes the campaign's cream lettering. On a sheet,
 			   print the other choices in ink and brush a wash under the one you pick. */
@@ -1041,9 +1098,6 @@
 				display: none;
 			}
 			.splash-title {
-				margin: 0;
-				font-family: var(--title-font);
-				font-weight: 400;
 				grid-area: 1 / 1;
 				font-size: clamp(40px, 5vw, 88px);
 				line-height: 1;
@@ -1263,9 +1317,7 @@
 				mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M3 3 Q7 2 11 7 L28 27 L24 28 Q13 18 3 3 M2 26 Q13 12 28 3 L29 6 Q19 14 6 29Z'/></svg>");
 			}
 			.online-panel h1 {
-				font-size: clamp(21px, 5vw, 40px);
-				padding-inline: 30px;
-				letter-spacing: 0.04em;
+				padding-inline: 30px; /* clear of the close button */
 			}
 			.online-choices {
 				display: grid;

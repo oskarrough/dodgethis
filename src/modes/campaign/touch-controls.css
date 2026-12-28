@@ -155,7 +155,7 @@
 	touch-action: none;
 	-webkit-tap-highlight-color: transparent;
 }
-.touch-play :is(.jars-invitation, .jars-inscription) .key-cap {
+.touch-play :is(.jars-invitation, .hud-text) .key-cap {
 	display: none;
 }
 .touch-play .jars-pause {

@@ -310,15 +310,9 @@ body:has(> .overlay[data-theme='moba-pause']:not([hidden])) > .moba-top {
 	grid-column: 1 / span 6;
 	margin: clamp(18px, 3vw, 44px) 0 0;
 	padding: 0 0.1em;
-	font: 400 clamp(48px, min(8vw, 13vh), 120px) / 1 var(--title-font);
+	font-size: clamp(48px, min(8vw, 13vh), 120px);
+	line-height: 1;
 	letter-spacing: 0.02em;
-	color: var(--ui-text);
-	background: none;
-	border: 0;
-	border-radius: 0;
-	box-shadow: none;
-	-webkit-text-stroke: 0;
-	transform: none;
 }
 /* The same actions on the result sheet and the pause print. */
 .overlay .moba-page .actions {

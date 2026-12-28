@@ -110,7 +110,7 @@ body.guide {
 	background: var(--ground);
 	user-select: none;
 }
-#play .sample {
+:is(#play, #results) .sample {
 	height: 142px;
 }
 .guide .sky,
@@ -159,13 +159,6 @@ body.guide {
 }
 .guide .front-tools button {
 	font-size: min(7cqi, clamp(20px, 1.9vw, 30px));
-}
-.guide .jars-inscription:not([hidden]) {
-	font-size: min(48px, 10cqi);
-	position: relative;
-	inset: auto;
-	translate: none;
-	max-width: 100%;
 }
 .guide .sample.dialog-card {
 	border: none;

@@ -236,10 +236,11 @@
 			.specimens :is(.moba-tip-title, .dialog-card .sub, .actions .label, .score .mid) {
 				letter-spacing: var(--tracking);
 			}
+			/* The page's own heading rules reach in here; put the game's title back. */
 			.specimens .dialog-card h1 {
 				margin: 0;
-				font-family: var(--title-font);
-				letter-spacing: calc(0.18em + var(--tracking));
+				font: 400 var(--fs-title) / 1.1 var(--title-font);
+				letter-spacing: var(--tracking);
 			}
 			.specimens .dialog-card {
 				width: 100%;
@@ -327,7 +328,7 @@
 				<div class="specimens">
 					<div>
 						<div class="card dialog-card">
-							<h1>PAUSED</h1>
+							<h1>Paused</h1>
 							<p class="sub">Round 2 · 1–0</p>
 							<div class="actions"></div>
 						</div>

@@ -118,7 +118,7 @@
 	display: none;
 }
 /* The pointer is the only sight over the pause card. */
-.jars-hud:has(section.jars-inscription[data-action='Resume']:not([hidden])) .jars-cross {
+.jars-hud:has([data-action='Resume']) .jars-cross {
 	display: none;
 }
 .jars-pause {
@@ -191,89 +191,16 @@
 	box-shadow: 0 0 0 1px var(--ui-text);
 }
 
-/* Match the portal lettering: a 12px ink stroke at 112px, painted behind the fill. */
-.jars-inscription:not([hidden]) {
+.jars-hud > .hud-text {
 	position: fixed;
 	left: 50%;
 	top: max(25%, 84px);
-	width: max-content;
-	max-width: calc(100vw - 24px);
 	translate: -50% -50%;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	white-space: nowrap;
-	font: 400 clamp(24px, 5vw, 48px) / 1.1 var(--action-font);
-	color: #fbf0d9;
-	-webkit-text-stroke: var(--court-stroke);
-	paint-order: stroke fill;
-}
-/* A long level name and both times must still fit on a phone. */
-div.jars-inscription:not([hidden]) {
-	white-space: normal;
-	text-align: center;
-	text-wrap: balance;
-}
-.jars-inscription[data-action='Play again'] h1 {
-	max-width: calc(100vw - 24px);
-}
-.jars-inscription h1,
-.jars-inscription button {
-	margin: 0;
-	padding: 0;
-	font: inherit;
-	color: inherit;
-}
-/* The whole card takes the click, though only the verb answers the pointer. */
-.jars-inscription button::after {
-	content: '';
-	position: absolute;
-	inset: 0;
-}
-/* Two centred lines: what stands, then smaller, what to do next. */
-.jars-inscription button {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.5em;
-	font-size: max(18px, 0.64em);
-	flex: none;
-	pointer-events: auto;
-	min-height: 50px;
-	overflow: visible;
-	border: none;
-	background: none;
-	cursor: var(--cursor-point, pointer);
-	transition: color 0.12s;
-}
-/* Only what is inside the button lifts: moving the button would shrink its hit area. */
-.jars-inscription button > * {
-	transition: translate 0.14s cubic-bezier(0.2, 1.9, 0.45, 1);
-}
-/* The serif R rides high in its cap, so the padding sets it down to the eye's middle. */
-.jars-inscription .key-cap {
-	--key-size: clamp(11px, 0.5em, 17px);
-	padding-top: 0.14em;
-}
-/* On the verb the cream warms to apricot and lifts a hair; no underline. */
-.jars-inscription button:is(:hover, :focus-visible) {
-	outline: none;
-	color: var(--ui-wash);
-}
-.jars-inscription button:is(:hover, :focus-visible) > * {
-	translate: 0 -2px;
 }
 .replaying .jars-cross {
 	display: none;
 }
 
-.jars-inscription h1 {
-	/* Redaction's serifs and the ink stroke extend beyond the glyph advances. */
-	box-sizing: border-box;
-	max-width: min(80vw, 28ch);
-	padding: 0.1em 0.3em;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
 .jars-hud:is(.camera-dragging, :has(.jars-scrubber.dragging))
 	:is([data-action='Play'], [data-action='Resume']) {
 	visibility: hidden;
@@ -422,23 +349,6 @@ div.jars-inscription:not([hidden]) {
 	color: var(--ui-text);
 	font: 18px / 1 var(--action-font);
 	cursor: var(--cursor-point, pointer);
-}
-.jars-tally {
-	display: none;
-	position: fixed;
-	left: 50%;
-	top: calc(max(25%, 84px) + clamp(24px, 5vw, 48px) * 0.65 + 28px);
-	translate: -50%;
-	margin: 0;
-	white-space: nowrap;
-	pointer-events: none;
-	color: #fbf0d9;
-	font: 400 clamp(12px, 2.5vw, 24px) / 1.1 var(--action-font);
-	-webkit-text-stroke: var(--court-stroke);
-	paint-order: stroke fill;
-}
-.jars-inscription[data-action='Resume']:not([hidden]) + .jars-tally:not(:empty) {
-	display: block;
 }
 .jars-invitation[data-keys='none'] .key-cap,
 .jars-invitation[data-keys='call'] :is(span:empty, .key-cap:last-child),

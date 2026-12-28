@@ -24,7 +24,7 @@ for (let n = 1; n <= 5; n++) {
 function chooseLevel(button) {
 	levels.querySelector('[aria-current]')?.removeAttribute('aria-current')
 	button.setAttribute('aria-current', 'step')
-	find('.jars-inscription h1').textContent = button.getAttribute('aria-label')
+	find('.hud-text h1').textContent = button.getAttribute('aria-label')
 }
 chooseLevel(levels.querySelector('li:nth-child(3) button'))
 for (const button of levels.querySelectorAll('button')) button.onclick = () => chooseLevel(button)
@@ -91,12 +91,12 @@ for (const group of document.querySelectorAll(
 	}
 	reset()
 }
-const inscription = find('.jars-inscription')
-const play = inscription.querySelector('button')
+const campaign = find('.hud-text')
+const play = campaign.querySelector('button')
 const online = find('.online-primary')
 play.onclick = online.onclick = () => {
 	const action = play.textContent === 'Play' ? 'Resume' : 'Play'
-	inscription.dataset.action = play.textContent = online.textContent = action
+	campaign.dataset.action = play.firstElementChild.textContent = online.textContent = action
 }
 
 find('[data-act="play"]').insertAdjacentHTML('beforeend', keyCapHtml('E'))

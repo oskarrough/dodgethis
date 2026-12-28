@@ -2544,7 +2544,6 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 			regionClock = 0
 		}
 		hud.update({
-			completed: null,
 			cameraDragging: rig.dragging,
 			title: active ? null : 'Archipelago',
 			action: active ? null : 'Resume',

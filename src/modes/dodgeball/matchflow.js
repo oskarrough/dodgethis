@@ -110,7 +110,7 @@ export function createMatchFlow({
 			},
 		}
 		overlay.show({
-			title: 'PAUSED',
+			title: 'Paused',
 			volumes: true,
 			subtitle: `Round ${match.round} · ${match.wins.A}–${match.wins.B}`,
 			actions: [

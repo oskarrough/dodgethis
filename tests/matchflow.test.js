@@ -93,7 +93,7 @@ test('pause and resume preserve the live round, held ammo, and player position',
 	const heldArrow = round.localPlayer.heldArrow
 	flow.togglePause()
 	expect(flow.phase).toBe('paused')
-	expect(overlay.card.title).toBe('PAUSED')
+	expect(overlay.card.title).toBe('Paused')
 	expect(flow.round).toBe(round)
 	flow.endRound('B') // stale result delivery during pause must not alter the score
 	expect(flow.match.wins).toEqual({ A: 0, B: 0 })
