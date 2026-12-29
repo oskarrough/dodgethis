@@ -1,3 +1,4 @@
+import { rim } from '../../core/creatures/measures.js'
 import T from './tune.js'
 import { supported, zoneSpot } from './zone.js'
 import { createHeron, createHerons, heronHit, rift, stepHerons } from './creatures/heron.js'
@@ -53,7 +54,7 @@ export function jarPose(windup, crouch) {
 
 // Shared by the contact tests and the practice overlays. Rim offsets are
 // relative to the last point of each clay profile, before scaling.
-export const precisionZones = { rimLow: -0.17, rimHigh: 0.02, lipRadius: 0.18, puff: 0.8 }
+export const precisionZones = { ...rim, lipRadius: 0.18, puff: 0.8 }
 
 // World metres above the pad. Positive is time to spit, negative is time
 // since release, zero is rest. A replay only needs the same windup channel.

@@ -1,4 +1,4 @@
-import { styleId } from '../../../core/stylepass.js'
+import { styleId } from '../stylepass.js'
 
 // The courses follow the brim over the edge and up to the crown. Each turn of
 // the braid starts half a reed further round. Leave out marks too small to see.

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { pufferPose } from '../sim.js'
 import T from '../tune.js'
-import { botijoAct } from './botijo-acting.js'
+import { botijoAct } from '../../../core/creatures/botijo-acting.js'
 import { bump, clamp, easeOver as ease } from './motion.js'
 
 // Old friends on the rail. As the ferry brings you home from Water, creatures you have beaten come up along

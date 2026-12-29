@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { makeStyleMaterial } from '../../../core/stylepass.js'
+import { makeStyleMaterial } from '../stylepass.js'
 import { straw, cord, grain, wool, salt } from './barquero-cloth.js'
 import { barqueroHat, LOOSE } from './barquero-hat.js'
 import { barqueroPlea } from './barquero-plea.js'

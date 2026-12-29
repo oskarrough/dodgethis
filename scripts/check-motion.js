@@ -327,7 +327,10 @@ const report = (line, how) => {
 	met.add(line)
 	if (!known.has(line)) errors.push(`${line}: ${how}`)
 }
-for (const path of new Bun.Glob('src/modes/campaign/creatures/*-figure.js').scanSync()) {
+const figures = ['src/core', 'src/modes/campaign'].flatMap((home) => [
+	...new Bun.Glob(`${home}/creatures/*-figure.js`).scanSync(),
+])
+for (const path of figures) {
 	const file = path.split('/').at(-1)
 	if (!inStudio.includes(file))
 		report(

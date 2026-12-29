@@ -1,4 +1,4 @@
-import T from '../tune.js'
+import * as T from './measures.js'
 import { clamp, easeOver as ease } from './motion.js'
 
 // How Botijo carries himself in a fight. He feels nothing at all, as he would be the first to tell you.

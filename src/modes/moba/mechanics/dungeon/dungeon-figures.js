@@ -1,9 +1,52 @@
 import * as THREE from 'three'
+import { createBarquero } from '../../../../core/creatures/barquero.js'
+import { jarActs } from '../../../../core/creatures/jar-acting.js'
+import { jarFigure } from '../../../../core/creatures/jar-figure.js'
+import { windup } from '../../../../core/creatures/measures.js'
 import { makeStyleMaterial } from '../../../../core/stylepass.js'
+
+// Tinaja and Botijo are the jars you meet in Ekko, at their full height. A blow being wound up draws
+// their breath as a spit does there, and they come apart along the same staves.
+function wardenJar(id) {
+	const figure = jarFigure(id)
+	const root = new THREE.Group()
+	root.name = `warden-figure-${id}`
+	// A jar's face is on +z and a hero's body looks along -z.
+	figure.root.rotation.y = Math.PI
+	root.add(figure.root)
+	// From above you look into the fallen staves, so they need an inside: bare clay.
+	const bare = makeStyleMaterial('terracotta', { side: THREE.BackSide })
+	const staves = figure.root.children[0].children.filter((c) => c.userData.angle !== undefined)
+	const insides = staves.map((stave) => {
+		const inside = new THREE.Mesh(stave.geometry, bare)
+		inside.visible = false
+		stave.add(inside)
+		return inside
+	})
+	const pose = (t, blow = 0) =>
+		figure.act(jarActs[id]({ t, windup: blow > 0 ? Math.max(0.001, windup * (1 - blow)) : 0 }))
+	pose(0)
+	return {
+		root,
+		pose,
+		breakApart(progress) {
+			figure.fracture.visible = progress > 0
+			for (const inside of insides) inside.visible = progress > 0
+			figure.crack(progress)
+		},
+		cold() {},
+		dispose() {
+			root.removeFromParent()
+			bare.dispose()
+			figure.dispose()
+		},
+	}
+}
 
 // One sculpted body for the living Warden and its fallen remains. All parts are owned here;
 // neither a collapse nor a cold kiln recolours a shared material.
 export function wardenFigure(id) {
+	if (id === 'tinaja' || id === 'botijo') return wardenJar(id)
 	const root = new THREE.Group()
 	const owned = []
 	const materials = new Map()
@@ -25,6 +68,8 @@ export function wardenFigure(id) {
 	const drum = (top, bottom, height, role, x = 0, y = height / 2, z = 0) =>
 		part(new THREE.CylinderGeometry(top, bottom, height, 8), role, x, y, z)
 	const faces = []
+	let ferryman = null
+	let clock = null
 	if (id === 'manos') {
 		box(2.1, 1.7, 0.65, 'terracotta', 0, 1.3)
 		for (let i = 0; i < 4; i++)
@@ -34,9 +79,14 @@ export function wardenFigure(id) {
 	} else if (id === 'barquero') {
 		box(3.6, 0.45, 1.7, 'scenery')
 		for (const x of [-1.8, 1.8]) box(0.45, 0.8, 1.7, 'sand', x, 0.6).rotation.z = -x * 0.18
-		drum(0.28, 0.7, 1.8, 'enamelViolet', 0, 1.35)
-		drum(0.55, 0.55, 0.2, 'sand', 0, 2.3)
-		box(0.12, 3.8, 0.12, 'driftwood', 1.15, 2).rotation.z = -0.2
+		// Ekko's ferryman is made at half this scale, and faces the other way.
+		ferryman = createBarquero()
+		ferryman.root.scale.setScalar(2)
+		ferryman.root.position.y = 0.45
+		const stand = new THREE.Group()
+		stand.rotation.y = Math.PI
+		stand.add(ferryman.root)
+		root.add(stand)
 	} else if (id === 'carillon') {
 		drum(0.65, 1.3, 2.2, 'driftwood', 0, 1.65)
 		drum(1.5, 1.5, 0.3, 'sand', 0, 0.7)
@@ -55,30 +105,6 @@ export function wardenFigure(id) {
 		const needle = new THREE.ConeGeometry(0.8, 3.8, 3)
 		part(needle, 'enamelViolet', 0, 2.2).rotation.y = Math.PI / 2
 		box(0.12, 2.8, 0.15, 'cream', 0, 1.9, 0.45).rotation.z = -0.1
-	} else {
-		const thin = id === 'botijo'
-		for (let i = 0; i < 3; i++)
-			part(
-				new THREE.CylinderGeometry(
-					thin ? 0.5 : 0.9,
-					thin ? 0.75 : 1.3,
-					thin ? 2.3 : 1.7,
-					4,
-					1,
-					false,
-					(i * Math.PI * 2) / 3,
-					(Math.PI * 2) / 3 - 0.04,
-				),
-				'terracotta',
-				0,
-				thin ? 1.15 : 0.85,
-			)
-		drum(thin ? 0.4 : 0.85, thin ? 0.4 : 0.85, 0.24, 'sand', 0, thin ? 2.4 : 1.85)
-		drum(thin ? 0.27 : 0.65, thin ? 0.27 : 0.65, 0.04, 'ink', 0, thin ? 2.54 : 1.99)
-		if (thin) {
-			part(new THREE.CylinderGeometry(0.18, 0.3, 1, 6), 'sand', 0.75, 1.8).rotation.z = -0.8
-			part(new THREE.TorusGeometry(0.46, 0.15, 4, 8), 'terracotta', -0.65, 1.8)
-		}
 	}
 	// Fornax: a beehive kiln on a worn plinth, leaning, blacker the higher the soot has climbed. Two small
 	// eyes sit under a chipped brow on the slope the match camera sees, the door is a barred mouth with a
@@ -145,8 +171,15 @@ export function wardenFigure(id) {
 	root.name = `warden-figure-${id}`
 	return {
 		root,
+		// `t` in seconds. He beckons from the berth, and poles away once `leaving`.
+		pose(t, _blow, leaving = false) {
+			if (!ferryman) return
+			const dt = clock === null ? 0 : Math.min(0.1, Math.max(0, t - clock))
+			clock = t
+			ferryman.update(dt, 1, true, leaving)
+		},
 		breakApart(progress) {
-			if (!['tinaja', 'botijo', 'espejo'].includes(id)) return
+			if (id !== 'espejo') return
 			pieces.forEach(({ mesh, at }, i) => {
 				mesh.position.copy(at)
 				mesh.position.x += Math.cos(i * 2.4) * progress * 0.65
@@ -158,6 +191,7 @@ export function wardenFigure(id) {
 		},
 		dispose() {
 			root.removeFromParent()
+			ferryman?.dispose()
 			for (const geometry of owned) geometry.dispose()
 			for (const mat of materials.values()) mat.dispose()
 		},

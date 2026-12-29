@@ -1,6 +1,6 @@
 ---
 name: creature
-description: Make a campaign creature, or change how one looks, moves, attacks, turns or rests, so that it reads and feels alive. Use whenever a task touches a file in src/modes/campaign/creatures/, adds an enemy or an inhabitant, says a creature is stiff, or bun run check complains about how one moves.
+description: Make a campaign creature, or change how one looks, moves, attacks, turns or rests, so that it reads and feels alive. Use whenever a task touches a file in src/modes/campaign/creatures/ or src/core/creatures/, adds an enemy or an inhabitant, says a creature is stiff, or bun run check complains about how one moves.
 ---
 
 # Creature
@@ -18,6 +18,8 @@ description: Make a campaign creature, or change how one looks, moves, attacks, 
    - Does any part pass through another at the far end of a pose?
    - Could you swap this movement with another creature's without anybody noticing?
 5. **Hand Oskar a Studio link** with `takes` for before and after: name both on the subject, and `draw(t, action, take)` gets the chosen one. The last is what the game will use. Name the answer you are least sure of.
+
+The jars and Barquero live in `src/core/creatures/`, because the MOBA's Altamesa shows the same bodies. Look at `/studio?unit=warden-tinaja`, `warden-botijo` or `warden-barquero` too when you change one.
 
 ## The faults we live with
 

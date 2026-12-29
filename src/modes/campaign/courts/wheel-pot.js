@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeStyleMaterial, styleId } from '../../../core/stylepass.js'
-import { jarFigure } from '../creatures/jar-figure.js'
+import { jarFigure } from '../../../core/creatures/jar-figure.js'
 import { politely } from '../creatures/gaban.js'
 import { GULP, SPIT, jarVoice } from '../creatures/jar-voice.js'
 import { bump, easeOver } from '../creatures/motion.js'

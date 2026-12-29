@@ -1,7 +1,6 @@
 import * as THREE from 'three'
-import { FORWARD_LAYER, makeStyleMaterial, styleId } from '../../../core/stylepass.js'
-import { precisionZones } from '../sim.js'
-import T from '../tune.js'
+import { FORWARD_LAYER, makeStyleMaterial, styleId } from '../stylepass.js'
+import * as T from './measures.js'
 import { jarFace } from './jar-face.js'
 import { tipOver } from './tip-over.js'
 
@@ -332,8 +331,8 @@ export function jarFigure(id) {
 	} else {
 		// Roll each stave back into the throat, inside the same cylinder used by
 		// jarHit and the practice wash. No separate collar across the break lines.
-		const low = top + precisionZones.rimLow
-		const high = top + precisionZones.rimHigh
+		const low = top + T.rim.rimLow
+		const high = top + T.rim.rimHigh
 		const inside = lipR * 0.78
 		body.push(
 			new THREE.Vector2(lipR - 0.055, low),

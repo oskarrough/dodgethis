@@ -194,6 +194,7 @@ export function wardenCeremony(scene) {
 						id === 'barquero'
 							? fight.road().at(-1)
 							: { x: at.x + tune.encounters.manos.door.x - 2.6, z: at.z - 4.8 }
+					figure.pose(time * STEP)
 					figure.root.visible = !won
 					figure.root.position.set(point.x, lift * 0.7, point.z)
 					figure.root.rotation.z = lift * (id === 'manos' ? -0.5 : 0.2)
@@ -208,6 +209,7 @@ export function wardenCeremony(scene) {
 				const drop = clamp((age - 0.12) / 0.38) ** 2
 				const { root, at } = figure
 				figure.breakApart(drop)
+				if (id === 'barquero') figure.pose(time * STEP, 0, true)
 				root.rotation.set(0, figure.yaw, 0)
 				root.position.set(at.x, 0, at.z)
 				if (id === 'barquero') {
@@ -216,7 +218,8 @@ export function wardenCeremony(scene) {
 				} else if (id === 'fornax') {
 					root.scale.set(1 + drop * 0.25, 1 - drop * 0.7, 1 + drop * 0.18)
 					if (drop > 0.5) figure.cold()
-				} else {
+				} else if (id !== 'tinaja' && id !== 'botijo') {
+					// The jars' own staves lie down; the rest topple whole.
 					if (id === 'espejo' || id === 'manos') root.rotation.x = (-drop * Math.PI) / 2
 					else root.rotation.z = drop * (id === 'carillon' ? 1.35 : Math.PI / 2)
 					root.position.y = drop * (id === 'espejo' ? 0.28 : 0.65)

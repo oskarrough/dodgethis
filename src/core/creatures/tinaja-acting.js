@@ -1,4 +1,4 @@
-import T from '../tune.js'
+import * as T from './measures.js'
 import { bump, clamp, easeOver as ease } from './motion.js'
 
 // How Tinaja feels about her last spit. She feels everything, and one thing at a time: each feeling is
