@@ -1,6 +1,6 @@
 import T from '../tune.js'
 import { clamp } from './motion.js'
-import { carryWeight } from './snapper-weight.js'
+import { settle, stood } from './weight.js'
 
 export const snapperSize = 0.89,
 	snapperCenter = 0.96 * snapperSize,
@@ -213,10 +213,9 @@ export function createSnappers(
 	}
 
 	function step(t, dt) {
-		const before = snappers.map(({ x, z }) => ({ x, z }))
+		const before = stood(snappers)
 		const bitten = hunt(t, dt)
-		for (const [i, s] of snappers.entries())
-			if (s.downAt === null && dt > 0) carryWeight(s, before[i] ?? s, dt)
+		settle(snappers, before, dt, 4.9)
 		return bitten
 	}
 

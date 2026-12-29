@@ -1,4 +1,5 @@
 import { ease } from './motion.js'
+import { settle, stood } from './weight.js'
 
 // The causeway flock. Only feet, stride and the instant of commitment need recording.
 // Local +Z points at the frog's last position; the head and bill never track mid-strike.
@@ -141,7 +142,14 @@ function stalk(bird, birds, t, dt, player, blocked, supported) {
 
 // Move on the same stone as the player, with an unobstructed strip for the bill.
 // Check the swept tip and the actual shaft even if the player dashes behind cover.
-export function stepHerons(
+export function stepHerons(birds, t, dt, player, env) {
+	const before = stood(birds)
+	const struck = hunt(birds, t, dt, player, env)
+	settle(birds, before, dt, 2.15)
+	return struck
+}
+
+function hunt(
 	birds,
 	t,
 	dt,

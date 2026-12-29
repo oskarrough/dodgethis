@@ -7,6 +7,7 @@ import { between } from '../modes/campaign/creatures/motion.js'
 import { createSnappers, snapperPose } from '../modes/campaign/creatures/snapper.js'
 import { snapperFigure } from '../modes/campaign/creatures/snapper-figure.js'
 import { weighed } from '../modes/campaign/creatures/snapper-weight.js'
+import { facing } from '../modes/campaign/creatures/weight.js'
 
 // A creature hunting on open ground by the rules it fights with, kept step by step so that the
 // scrubber can go anywhere in it. You are the ring on the floor. Each scene sends the ring to the
@@ -103,7 +104,7 @@ const hunters = {
 				figure.root.rotation.y = me.yaw
 				return figure.draw(pose, t)
 			}
-			figure.root.rotation.y = me.weight?.face ?? me.yaw
+			figure.root.rotation.y = facing(me)
 			figure.draw(weighed(pose, me, t), t)
 		},
 	},
@@ -127,8 +128,8 @@ const hunters = {
 			return { me, step: (t, dt) => stepHerons([me], t, dt, you, env) }
 		},
 		figure: () => heronFigure(0),
-		draw(figure, me, t) {
-			figure.root.rotation.y = me.yaw
+		draw(figure, me, t, take) {
+			figure.root.rotation.y = take === 'now' ? me.yaw : facing(me)
 			figure.draw(affronted(heronPose(me, t), me, t), t, me.hurt)
 		},
 	},
