@@ -362,17 +362,25 @@ function roots(runner, painted, orange) {
 const KNOCKED = [4, 5, 3, 6, 2, 7, 1, 8] // his upper teeth, in the order the walls have them
 const idle = { turn: 0, dip: 0, gape: null, heels: 0, pull: 0, scowl: 0 }
 
-// He is drawn a tenth smaller than the rules weigh him. His middle stays where they put it and his feet on
-// the floor; a bite stretches further, so that his teeth still reach what they hit.
+// The World uses the pose of his jaws to carry your ball. Trim the figure
+// around the front teeth, without moving that grip or the tips of his toes off the ground.
 const SIZE = 0.9,
-	REACH = 0.107
+	REACH = 0.107,
+	TRIM = 0.91,
+	GRIP = new THREE.Vector3(0, 0.02, 0.6)
 
 export function snapperFigure(index = 0) {
 	const root = new THREE.Group(),
 		runner = new THREE.Group(),
-		fruit = new THREE.Group()
+		fruit = new THREE.Group(),
+		head = new THREE.Group(),
+		legs = new THREE.Group()
 	root.add(runner)
-	runner.add(fruit)
+	runner.add(fruit, legs)
+	legs.scale.set(TRIM, 1, TRIM)
+	fruit.add(head)
+	head.scale.setScalar(TRIM)
+	head.position.copy(GRIP).multiplyScalar(1 - TRIM)
 	const resources = new Set()
 	function add(parent, geo, material) {
 		resources.add(geo)
@@ -412,7 +420,7 @@ export function snapperFigure(index = 0) {
 	const poorer = [] // his upper row with one tooth gone, then two and so on
 	const [crown, chin] = [true, false].map((top) => {
 		const jaw = new THREE.Group()
-		fruit.add(jaw)
+		head.add(jaw)
 		painted(jaw, blade(top), orange, top ? face : wash)
 		const row = add(jaw, teeth(top), ivory)
 		// The first blow that does not finish him costs him his two front teeth, so that he is
@@ -427,7 +435,7 @@ export function snapperFigure(index = 0) {
 		}
 		return jaw
 	})
-	const open = throat(painted, fruit, dark)
+	const open = throat(painted, head, dark)
 	const sprout = leaf()
 	const leaves = sides.map((s) => {
 		const leaf = painted(crown, sprout, ink)
@@ -435,7 +443,7 @@ export function snapperFigure(index = 0) {
 		leaf.scale.setScalar(s === 1 ? 0.79 : 1)
 		return leaf
 	})
-	const hingeBud = add(fruit, new THREE.SphereGeometry(1, 12, 8), makeStyleMaterial('leafDeep'))
+	const hingeBud = add(head, new THREE.SphereGeometry(1, 12, 8), makeStyleMaterial('leafDeep'))
 	hingeBud.scale.set(0.286, 0.162, 0.126)
 	hingeBud.position.set(0, 0, -hinge)
 	const tongue = add(
@@ -444,7 +452,7 @@ export function snapperFigure(index = 0) {
 		makeStyleMaterial('terracotta'),
 	)
 	tongue.position.set(-0.094, -0.166, 0.164)
-	const step = roots(runner, painted, orange)
+	const step = roots(legs, painted, orange)
 	function pivot(jaw, a) {
 		jaw.rotation.x = a
 		jaw.position.set(0, -hinge * sin(a), hinge * (cos(a) - 1))
@@ -461,7 +469,7 @@ export function snapperFigure(index = 0) {
 		// The world place between his front teeth, as last drawn.
 		bite(at) {
 			fruit.updateWorldMatrix(true, false)
-			return at.set(0, 0.02, 0.6).applyMatrix4(fruit.matrixWorld)
+			return at.copy(GRIP).applyMatrix4(fruit.matrixWorld)
 		},
 		draw(pose, t) {
 			const {
@@ -579,7 +587,7 @@ export function snapperFigure(index = 0) {
 			step(fruit, stride, run, coil, chomp, slide, trip, gape)
 			shadow.scale
 				.set(0.61, 1, 0.55)
-				.multiplyScalar(SIZE * (1 - 0.22 * hop) * (1 - ease(age, 0.04, 0.49)))
+				.multiplyScalar(SIZE * TRIM * (1 - 0.22 * hop) * (1 - ease(age, 0.04, 0.49)))
 			const blink = ease(sin(t * 2.7 + phase), 0.993, 1) * run * (1 - seen)
 			const shock = stop * ease(skid, 0.057, 0.118)
 			face.uniforms.acting.value.set(

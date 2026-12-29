@@ -320,6 +320,9 @@ export function jarFigure(id) {
 		return piece
 	}
 	const profile = T.profiles[id].map(([r, y]) => new THREE.Vector2(r, y))
+	// Tuck in the belly, not the foot, rim or spout. His precision targets and the
+	// mouth he throws from stay put, with under 4 cm of grace on a grazing hit at rest.
+	if (botijo) for (const point of profile) if (point.y > 0.15 && point.y < 1.78) point.x *= 0.945
 	const top = profile.at(-1).y
 	const belly = Math.max(...profile.map((p) => p.x))
 	const body = profile.slice(0, -2)
@@ -407,19 +410,19 @@ export function jarFigure(id) {
 		)
 		// A bail sits in two shoulder lugs, clear of the cream mouth and the spout. It turns about the
 		// end on the far side from the spout, and the other end can spring out.
-		const socket = { x: 0.61, y: 1.714 }
+		const socket = { x: 0.58, y: 1.714 }
 		const wire = new THREE.CatmullRomCurve3(
 			[
 				[-socket.x, socket.y],
-				[-0.63, 1.87],
-				[-0.72, 2.04],
-				[-0.64, 2.44],
-				[-0.36, 2.74],
-				[0, 2.83],
-				[0.36, 2.74],
-				[0.64, 2.44],
-				[0.72, 2.04],
-				[0.63, 1.87],
+				[-0.59, 1.85],
+				[-0.67, 2.01],
+				[-0.59, 2.35],
+				[-0.34, 2.54],
+				[0, 2.61],
+				[0.34, 2.54],
+				[0.59, 2.35],
+				[0.67, 2.01],
+				[0.59, 1.85],
 				[socket.x, socket.y],
 			].map(([x, y]) => new THREE.Vector3(x + socket.x, y - socket.y, 0)),
 		)
@@ -455,7 +458,11 @@ export function jarFigure(id) {
 				1.685,
 				-0.1,
 			)
-			add(new THREE.CircleGeometry(0.043, 8), ink).position.set(0.63 * side, socket.y, 0.003)
+			add(new THREE.CircleGeometry(0.043, 8), ink).position.set(
+				(socket.x + 0.02) * side,
+				socket.y,
+				0.003,
+			)
 		}
 	} else {
 		// A little stepped Heltborg house on each lug. Keep the walls shallow
