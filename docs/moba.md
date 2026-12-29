@@ -2,9 +2,13 @@
 
 ## What the mode is
 
+The MOBA is a mode of Ekko. It adds abilities, more units, new mechanics, talent trees, and its own camera and controls. Everything else, such as the creatures, the ball, the look, the UI and the sound, should come from Ekko.
+
 A small Heroes of the Storm-style mode: the smallest thing that already feels like HotS in your hands. One lane, shared team XP, no items, no last-hitting, short matches, dodgeable skillshots. Feel first; MOBA systems after the hero feels right on an empty floor. Destroy the enemy core.
 
-Cut: talents (Oskar's call), mana, items, hearthstone, fountains, shift-queue, catch-up XP.
+Talents exist today only in the dungeon, Altamesa ([how they work](dungeon.md)). The versus maps don't have them.
+
+Cut: mana, items, hearthstone, fountains, shift-queue, catch-up XP.
 
 ## What awesome means here
 
