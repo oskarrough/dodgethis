@@ -97,7 +97,7 @@ One machine cannot test two networks. Use the same build on Wi-Fi and mobile dat
 
 ## Review pages
 
-When a playable variant needs a verdict, put it in [Studio → Reviews](/studio/reviews/) with the change. Give both views the same starting point and angle. For a single view, `--link /play?level=10` gives you a Play button.
+[Studio → Reviews](/studio/reviews/) is optional. Use it for a real choice still waiting on Oskar; playing or judging feel does not require an item. Give both views the same starting point and angle. For a single view, `--link /play?level=10` gives you a Play button.
 
 ```sh
 bun run review -- --title 'Workshop' --ask 'Can you see the tools by lamplight?' \
