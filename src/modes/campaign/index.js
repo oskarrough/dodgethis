@@ -10,6 +10,7 @@ import { captureEscape } from './escape.js'
 import { createHud } from './hud.js'
 import { createSounds } from './sounds.js'
 import T from './tune.js'
+import { createNearMiss } from './near-miss.js'
 import { createCloseCall } from './close-call.js'
 import { workshopOpen } from '../../core/workshop.js'
 import { campaignLevel, catalogue, heltborgLevel, levelName } from './catalogue.js'
@@ -115,7 +116,9 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let level = campaignLevel(options.level ?? params.get('level'))
 			const range = !island && params.has('range')
 			// On trial: a shot dodged by a hair slows the clock for a moment (T.heartbeat).
-			const missTrial = !island && params.get('trial') === 'miss'
+			// On the dev server `miss-clock` is the same with the clock on show instead of the ink.
+			const missClock = import.meta.env?.DEV && !island && params.get('trial') === 'miss-clock'
+			const missTrial = missClock || (!island && params.get('trial') === 'miss')
 			// On trial: a whirl costs as much fight time per degree as a full sweep does (T.sweep).
 			const turnTrial = !island && params.get('trial') === 'turn'
 			const fromStudio = params.get('from') === 'studio'
@@ -211,6 +214,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let sim, timeline, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
 			let turn, turnSpeed, whirl, heldFor, flow, heartbeat, dodged, knock, rimHold, stairOffset
 			const closeCall = createCloseCall()
+			const nearMiss = missTrial && !missClock ? createNearMiss(run.signal) : null
 			const reins = createReins()
 			let tumble = null // the live fall over an edge, while the court slows for the beat
 			let framing = null // how the replay keeps the fatal throw in view
@@ -267,6 +271,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				callAt = null
 				turn = turnSpeed = whirl = heldFor = heartbeat = 0
 				scale = flow = T.idle
+				nearMiss?.reset()
 				dodged = null // the ball whose dodge may still pay for the next catch, and until when
 			}
 
@@ -920,7 +925,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					}
 					if (phase === 'play' && fact.kind === 'catch' && fact.closing) burst = T.burst
 					if (phase === 'play' && fact.kind === 'catch' && dodged !== null) {
-						if (fact.ball !== dodged.ball && fact.t <= dodged.until) heartbeat = T.heartbeat.time
+						if (fact.ball !== dodged.ball && fact.t <= dodged.until) {
+							heartbeat = T.heartbeat.time
+							nearMiss?.caught()
+						}
 						dodged = null
 					}
 					if (phase === 'play') {
@@ -1363,9 +1371,11 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					const call =
 						flying || sim.over ? null : closeCall.step(sim, slice.catchable, idleFor === 0)
 					if (call) {
-						hud.closeCall(call)
+						const slows = missTrial && level === 5 && call.dodged !== null
+						if (slows && nearMiss) nearMiss.dodge(call.side)
+						else hud.closeCall(call)
 						sounds.closeCall(call, scale)
-						if (missTrial && level === 5 && call.dodged !== null) {
+						if (slows) {
 							heartbeat = T.heartbeat.time
 							dodged =
 								sim.player.held === null
@@ -1462,6 +1472,39 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 							: 0,
 				})
 			})
+			// Where the held ball is on screen, for the ring of ink about it.
+			const heldAt = new THREE.Vector3()
+			function heldOnScreen() {
+				const { ball, rig: glove } = view.hand
+				if (!glove.visible || !ball.visible) return null
+				const lens = app.camera.view
+				ball.getWorldPosition(heldAt)
+				const far = -heldAt.applyMatrix4(lens.matrixWorldInverse).z
+				if (far <= 0) return null
+				if (!ball.geometry.boundingSphere) ball.geometry.computeBoundingSphere()
+				const size = ball.geometry.boundingSphere.radius * ball.getWorldScale(new THREE.Vector3()).x
+				const r = ((size * lens.projectionMatrix.elements[5]) / far) * (innerHeight / 2)
+				heldAt.applyMatrix4(lens.projectionMatrix)
+				return { x: ((heldAt.x + 1) * innerWidth) / 2, y: ((1 - heldAt.y) * innerHeight) / 2, r }
+			}
+			if (nearMiss)
+				run.system('present', ({ dt }) =>
+					nearMiss.frame({
+						dt,
+						playing: active && !inspecting && phase === 'play',
+						left: heartbeat,
+						ball: heldOnScreen(),
+					}),
+				)
+			// The dev server shows the clock on `trial=miss-clock`, and on stock at `trial=clock`.
+			if (missClock || (import.meta.env?.DEV && !island && params.get('trial') === 'clock'))
+				import('./clock-gauge.js').then(({ createClockGauge }) => {
+					if (run.signal.aborted) return
+					const gauge = createClockGauge(run.signal, T.heartbeat.time)
+					run.system('present', ({ dt }) =>
+						gauge({ dt, sim, playing: active && phase === 'play', still: idleFor > 0, heartbeat }),
+					)
+				})
 			run.camera.frame(() => camera)
 
 			run.debug.expose({

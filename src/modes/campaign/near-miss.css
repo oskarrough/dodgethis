@@ -1,0 +1,21 @@
+/* Under the HUD, so the sight and the cards stay on top. */
+.near-miss {
+	position: fixed;
+	inset: 0;
+	z-index: 4;
+	pointer-events: none;
+}
+.near-miss canvas {
+	width: 100%;
+	height: 100%;
+}
+.near-miss i {
+	position: absolute;
+	inset: 0;
+	background: radial-gradient(
+		ellipse 74% 78%,
+		transparent 60%,
+		rgb(255 192 68 / 0.3) 82%,
+		rgb(255 170 30 / 0.75) 100%
+	);
+}
