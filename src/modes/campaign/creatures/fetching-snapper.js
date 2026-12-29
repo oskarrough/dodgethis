@@ -191,6 +191,8 @@ export function fetchingSnapper(starts, cleared, cue) {
 				level: Math.abs(p.y - ground) < 2,
 				far: Math.hypot(p.x - near.x, p.z - near.z) > F.far || Math.abs(p.y - ground) > 6,
 				call,
+				armed: p.held !== null,
+				aim: p.yaw + Math.PI,
 			}
 			if (him.mode === 'rest') me.yaw = figure.root.rotation.y
 			const freed = him.step(dt, you, ball ? see(ball, dt) : null)

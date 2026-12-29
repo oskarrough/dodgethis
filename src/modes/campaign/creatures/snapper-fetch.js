@@ -4,7 +4,8 @@ import { snapperCenter } from './snapper.js'
 // A Snapper who can't help playing fetch. He is a guard, and guards do not chase balls. He has got as far
 // as scowling at you about it when his feet leave without him. He runs too fast, goes past it, comes back
 // for it, brings it to you as though he had killed it himself, lays it down, and stares at it until you
-// throw it again. Call it while it is in his mouth and he comes too.
+// throw it again. Call it while it is in his mouth and he comes too. Flick your aim aside with the ball still
+// in your glove and he is off after a throw you never made.
 //
 // This is only what he decides and how he moves. fetching-snapper.js puts him in the World, and holds the
 // ball in his teeth while `holding`. Places are metres on his floor and times are seconds.
@@ -32,6 +33,14 @@ export const F = {
 	lay: 0.42,
 	stare: 5, // seconds he keeps it from rolling home by itself
 	ready: 7, // and goes on hoping after it has gone back to your hand
+	flick: 0.3, // radians your aim gets ahead of itself in a flick he takes for a throw
+	lag: 0.12, // seconds behind your aim that he follows it
+	square: 0.75, // radians off him your aim may have been before it, with him well in view
+	flinch: 0.09, // his head goes first
+	dart: 0.36, // and he is up and running until here
+	lunge: 7, // m/s
+	doubt: 1, // skidding, then a long look at your glove
+	poise: 0.8, // nothing happened
 	teeter: 0.5,
 	peer: 1.15,
 	ask: 1,
@@ -51,7 +60,20 @@ const offers = ['plain', 'tease', 'nudge', 'plain']
 
 const HOLDING = new Set(['got', 'carry', 'offer', 'lay', 'drag', 'park'])
 const CHASING = new Set(['notice', 'guard', 'bolt', 'overrun', 'scrabble', 'creep', 'snap', 'miss'])
-const EAGER = new Set(['wait', 'ready', 'look', 'home', 'rest', 'edge', 'teeter', 'peer', 'ask'])
+const EAGER = new Set([
+	'wait',
+	'ready',
+	'look',
+	'home',
+	'rest',
+	'edge',
+	'teeter',
+	'peer',
+	'ask',
+	'dart',
+	'doubt',
+	'poise',
+])
 
 // His floor: overlapping rectangles { west, east, north, south }, and how near their sides he may stand.
 export function floorOf(rooms, margin = 0.72) {
@@ -165,6 +187,8 @@ export function snapperFetch(seed, home, floorplan) {
 	let fetched = 0
 	let laid = false // he has put it down for you
 	let dealt = null // when you let go of the last throw he took up
+	let aim = null // where he believes you are aiming, a moment behind you
+	let feint = 0 // the way you made as if to throw, 1 or -1
 
 	const go = (next) => {
 		mode = next
@@ -267,6 +291,19 @@ export function snapperFetch(seed, home, floorplan) {
 		go('notice')
 	}
 
+	// Your aim, flicked off him to one side with the ball still in your glove. He goes round you that way, into
+	// the part of the court you are now looking at.
+	function flicked(dt, you) {
+		if (!you.armed) return void (aim = null)
+		aim ??= you.aim
+		const ahead = wrap(you.aim - aim)
+		const was = abs(wrap(aim - bearing(you) - PI))
+		aim += ahead * (1 - exp(-dt / F.lag))
+		if (mode !== 'ready' || age < 0.3 || abs(ahead) < F.flick || was > F.square) return
+		feint = sign(ahead)
+		go('dart')
+	}
+
 	function grab() {
 		cues.push('clack')
 		go('got')
@@ -278,7 +315,7 @@ export function snapperFetch(seed, home, floorplan) {
 
 	// `ball` is yours and loose, or null. `ball.on` says whether it is over his floor, `ball.thrown` when you
 	// let go of it, and `ball.kick(vx, vz)` knocks it on. `you.call` is the seconds until a call
-	// has the ball back in your hand, or null.
+	// has the ball back in your hand, or null, `you.armed` whether it is there and `you.aim` which way you look.
 	function live(dt, you, ball) {
 		age += dt
 		since += dt
@@ -296,6 +333,7 @@ export function snapperFetch(seed, home, floorplan) {
 				}
 			} else if (you.call !== null && mode !== 'drag') go('drag')
 		}
+		flicked(dt, you)
 		const eager = EAGER.has(mode) || (mode === 'sit' && age > 0.7)
 		if (eager && ball && ball.thrown !== dealt && ball.on) noticed(ball)
 		if (CHASING.has(mode)) {
@@ -438,6 +476,25 @@ export function snapperFetch(seed, home, floorplan) {
 			brake(dt, you, 10)
 			face(bearing(you), dt, 7)
 			if (you.far || age > F.ready || (gap(you) > 11 && age > 2)) go('home')
+		},
+		dart(dt, you) {
+			if (age < F.flinch) return brake(dt, you, 12)
+			const round = bearing(you) + PI + feint * 0.75
+			const l = max(gap(you), F.apart)
+			const goal = floorplan.keep({ x: you.x + sin(round) * l, z: you.z + cos(round) * l })
+			run(goal, F.lunge, F.heave, dt, you)
+			if (age > F.dart) go('doubt')
+		},
+		doubt(dt, you) {
+			brake(dt, you, 9)
+			if (age > F.doubt) go('poise')
+		},
+		// He was going that way in any case.
+		poise(dt, you) {
+			brake(dt, you, 12)
+			face(bearing(you), dt, 7)
+			tread(dt * 2.4 * (1 - easeOver(age, 0.3, 0.3)))
+			if (age > F.poise) go('ready')
 		},
 		// It was there a moment ago.
 		look(dt, you) {
@@ -650,6 +707,35 @@ export function snapperFetch(seed, home, floorplan) {
 			}
 			// Hoping gets heavier.
 			if (mode === 'ready') p.bend += 0.2 * easeOver(age, F.ready - 2, 1.5)
+		} else if (mode === 'dart') {
+			const off = age > F.flinch
+			p.turn = off ? 0 : -1.2 * feint
+			p.z = off ? 1 : 0
+			p.bend = off ? 0.6 : -0.5
+			p.daze = off ? 0.4 : 1
+			p.jaw = off ? 0.4 : 0.1
+			p.late = 0.6
+		} else if (mode === 'doubt') {
+			// All brakes, then stock still, side on to you, with only the head coming round.
+			const skid = 1 - easeOver(age, 0.26, 0.12)
+			p.heels = skid
+			p.z = -1
+			p.bend = 0.5 * skid
+			p.late = 0.8 * skid * sin(age * 26)
+			p.jaw = 0.45 * skid + 0.02
+			p.daze = 1
+			p.dip = 0.3 * skid
+			p.turn = age < 0.42 ? 0 : look(toYou, 1.5)
+		} else if (mode === 'poise') {
+			// Mouth shut, eyes half shut, and something of interest elsewhere.
+			p.z = 1
+			p.bend = 0.35
+			p.rise = 0.05
+			p.dip = 0.2
+			p.wince = 0.5
+			p.scowl = 0.6
+			p.jaw = 0.02
+			p.turn = look(toYou + 0.7 * feint * bump(age / F.poise), 1.2)
 		} else if (mode === 'look') {
 			p.daze = 1
 			p.heels = 0.8 * (1 - easeOver(age, 0.3, 0.2))
@@ -778,7 +864,7 @@ export function snapperFetch(seed, home, floorplan) {
 			Object.assign(now, rest)
 			vel.x = vel.z = 0
 			cues.length = 0
-			plan = gone = freed = dealt = null
+			plan = gone = freed = dealt = aim = null
 			laid = false
 			idleFor = Infinity
 			go('rest')
