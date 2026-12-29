@@ -218,84 +218,72 @@ export const sounds = {
 			rateJitter: 0.1,
 		})
 	}),
-	'tinaja.windup': trial(
-		sound(
-			'Tinaja',
-			'Water gulps up her belly, higher each time, about to spit a ball at you',
-			(a, point, gain, { spatial, rate = 1 }) => {
-				for (const [i, delay] of [0, 0.13, 0.24, 0.33].entries()) {
-					const freq = 125 * 1.28 ** i * rate
-					const level = (0.55 + 0.15 * i) * gain
-					a.blip({ spatial, delay, freq, slideTo: 2.1 * freq, dur: 0.11, gain: 0.34 * level })
-					a.playSample(DROP, {
-						spatial,
-						delay: delay + 0.03,
-						gain: 0.22 * level,
-						rate: 0.5 * 1.2 ** i * rate,
-					})
-				}
-			},
-		),
-		'creature.windup',
-	),
-	'tinaja.shot': trial(
-		sound(
-			'Tinaja',
-			'She spits it with a deep, round pop: the moment to dodge',
-			(a, point, gain, { spatial, rate = 1 }) => {
-				a.playSample(JUG, { spatial, gain: 0.9 * gain, rate: 0.55 * rate })
-				a.blip({ spatial, freq: 210 * rate, slideTo: 80 * rate, dur: 0.2, gain: 0.5 * gain })
-				// The water she has left closes behind the ball.
-				a.blip({
+	'tinaja.windup': sound(
+		'Tinaja',
+		'Water gulps up her belly, higher each time, about to spit a ball at you',
+		(a, point, gain, { spatial, rate = 1 }) => {
+			for (const [i, delay] of [0, 0.13, 0.24, 0.33].entries()) {
+				const freq = 125 * 1.28 ** i * rate
+				const level = (0.55 + 0.15 * i) * gain
+				a.blip({ spatial, delay, freq, slideTo: 2.1 * freq, dur: 0.11, gain: 0.34 * level })
+				a.playSample(DROP, {
 					spatial,
-					delay: 0.09,
-					freq: 110 * rate,
-					slideTo: 260 * rate,
-					dur: 0.18,
-					gain: 0.4 * gain,
+					delay: delay + 0.03,
+					gain: 0.22 * level,
+					rate: 0.5 * 1.2 ** i * rate,
 				})
-			},
-		),
-		'creature.shot',
+			}
+		},
 	),
-	'botijo.windup': trial(
-		sound(
-			'Botijo',
-			'Air whistles over his thin spout, two notes going up, about to spit a ball at you',
-			(a, point, gain, { spatial, rate = 1 }) => {
-				for (const [delay, dur, freq, level] of [
-					[0, 0.17, 880, 0.7],
-					[0.17, 0.27, 1175, 1],
-				]) {
-					const note = { spatial, delay, dur, attack: 0.45 * dur }
-					a.blip({
-						...note,
-						freq: 0.96 * freq * rate,
-						slideTo: freq * rate,
-						gain: 0.13 * level * gain,
-					})
-					a.noise({
-						...note,
-						from: 0.96 * freq * rate,
-						to: freq * rate,
-						gain: 0.5 * level * gain,
-						q: 7,
-					})
-				}
-			},
-		),
-		'creature.windup',
+	'tinaja.shot': sound(
+		'Tinaja',
+		'She spits it with a deep, round pop: the moment to dodge',
+		(a, point, gain, { spatial, rate = 1 }) => {
+			a.playSample(JUG, { spatial, gain: 0.9 * gain, rate: 0.55 * rate })
+			a.blip({ spatial, freq: 210 * rate, slideTo: 80 * rate, dur: 0.2, gain: 0.5 * gain })
+			// The water she has left closes behind the ball.
+			a.blip({
+				spatial,
+				delay: 0.09,
+				freq: 110 * rate,
+				slideTo: 260 * rate,
+				dur: 0.18,
+				gain: 0.4 * gain,
+			})
+		},
 	),
-	'botijo.shot': trial(
-		sound(
-			'Botijo',
-			'He spits it with a dry cork pop: the moment to dodge',
-			(a, point, gain, { spatial, rate = 1 }) => {
-				a.playSample(CORK, { spatial, gain: 0.9 * gain, rate: 1.9 * rate })
-				a.playSample(TICK, { spatial, gain: 0.8 * gain, rate: rate })
-			},
-		),
-		'creature.shot',
+	'botijo.windup': sound(
+		'Botijo',
+		'Air whistles over his thin spout, two notes going up, about to spit a ball at you',
+		(a, point, gain, { spatial, rate = 1 }) => {
+			for (const [delay, dur, freq, level] of [
+				[0, 0.17, 880, 0.7],
+				[0.17, 0.27, 1175, 1],
+			]) {
+				const note = { spatial, delay, dur, attack: 0.45 * dur }
+				a.blip({
+					...note,
+					freq: 0.96 * freq * rate,
+					slideTo: freq * rate,
+					gain: 0.13 * level * gain,
+				})
+				a.noise({
+					...note,
+					from: 0.96 * freq * rate,
+					to: freq * rate,
+					gain: 0.5 * level * gain,
+					q: 7,
+				})
+			}
+		},
+	),
+	'botijo.shot': sound(
+		'Botijo',
+		'He spits it with a dry cork pop: the moment to dodge',
+		(a, point, gain, { spatial, rate = 1 }) => {
+			a.playSample(CORK, { spatial, gain: 0.9 * gain, rate: 1.9 * rate })
+			a.playSample(TICK, { spatial, gain: 0.8 * gain, rate: rate })
+		},
 	),
 	'puffer.arrive': sound(
 		'Puffer',
@@ -378,66 +366,60 @@ export const sounds = {
 			}
 		},
 	),
-	'gaban.windup': trial(
-		sound(
-			'Gabán',
-			'He hums with his mouth shut, higher and higher, about to throw at you',
-			// It takes over from `gaban.heave`, which is still climbing when this starts.
-			(a, point, gain, { spatial, rate = 1 }) => {
-				const hum = { spatial, attack: 0.3, dur: 0.45 }
-				for (const [part, type, level] of [
-					[1, 'triangle', 0.3],
-					[1.012, 'sawtooth', 0.06],
-					[2, 'triangle', 0.1],
-				])
-					a.blip({
-						...hum,
-						type,
-						freq: 130 * part * rate,
-						slideTo: 275 * part * rate,
-						gain: level * gain,
-					})
-				a.noise({ ...hum, from: 300 * rate, to: 620 * rate, gain: 0.2 * gain, q: 2 })
-			},
-		),
-		'creature.windup',
+	'gaban.windup': sound(
+		'Gabán',
+		'He hums with his mouth shut, higher and higher, about to throw at you',
+		// It takes over from `gaban.heave`, which is still climbing when this starts.
+		(a, point, gain, { spatial, rate = 1 }) => {
+			const hum = { spatial, attack: 0.3, dur: 0.45 }
+			for (const [part, type, level] of [
+				[1, 'triangle', 0.3],
+				[1.012, 'sawtooth', 0.06],
+				[2, 'triangle', 0.1],
+			])
+				a.blip({
+					...hum,
+					type,
+					freq: 130 * part * rate,
+					slideTo: 275 * part * rate,
+					gain: level * gain,
+				})
+			a.noise({ ...hum, from: 300 * rate, to: 620 * rate, gain: 0.2 * gain, q: 2 })
+		},
 	),
-	'gaban.shot': trial(
-		sound(
-			'Gabán',
-			'He throws with a grunt and a heavy flap of wool: the moment to dodge',
-			(a, point, gain, { spatial, rate = 1 }) => {
-				for (const [part, type, level] of [
-					[1, 'triangle', 0.5],
-					[1.02, 'sawtooth', 0.12],
-				])
-					a.blip({
-						spatial,
-						type,
-						attack: 0.015,
-						freq: 260 * part * rate,
-						slideTo: 105 * part * rate,
-						dur: 0.2,
-						gain: level * gain,
-					})
-				a.playSample(WOOL, { spatial, gain: 0.95 * gain, rate: 1.3 * rate })
-				for (const [delay, level] of [
-					[0.02, 0.8],
-					[0.11, 0.45],
-				])
-					a.noise({
-						spatial,
-						delay,
-						attack: 0.02,
-						from: 1300 * rate,
-						to: 320 * rate,
-						dur: 0.1,
-						gain: level * gain,
-						q: 0.6,
-					})
-			},
-		),
-		'creature.shot',
+	'gaban.shot': sound(
+		'Gabán',
+		'He throws with a grunt and a heavy flap of wool: the moment to dodge',
+		(a, point, gain, { spatial, rate = 1 }) => {
+			for (const [part, type, level] of [
+				[1, 'triangle', 0.5],
+				[1.02, 'sawtooth', 0.12],
+			])
+				a.blip({
+					spatial,
+					type,
+					attack: 0.015,
+					freq: 260 * part * rate,
+					slideTo: 105 * part * rate,
+					dur: 0.2,
+					gain: level * gain,
+				})
+			a.playSample(WOOL, { spatial, gain: 0.95 * gain, rate: 1.3 * rate })
+			for (const [delay, level] of [
+				[0.02, 0.8],
+				[0.11, 0.45],
+			])
+				a.noise({
+					spatial,
+					delay,
+					attack: 0.02,
+					from: 1300 * rate,
+					to: 320 * rate,
+					dur: 0.1,
+					gain: level * gain,
+					q: 0.6,
+				})
+		},
 	),
 	'gaban.hit': sound('Gabán', 'A ball thumps into his bare belly', (a, point, gain) => {
 		a.sfx.thud(null, 5, 0.9 * gain)
@@ -572,52 +554,46 @@ export const sounds = {
 	),
 	'level.won': sound('Levels', 'You clear a level', (a) => a.sfx.win()),
 	'level.lost': sound('Levels', 'You are knocked out', (a) => a.sfx.fall()),
-	'heron.windup': trial(
-		sound(
-			'Heron',
-			'His bill clacks twice and he draws a breath through reed, about to strike',
-			(a, point, gain, { spatial, rate = 1 }) => {
-				for (const [i, delay] of [0, 0.11].entries()) {
-					a.playSample(WOOD_LIGHT, {
-						spatial,
-						delay,
-						gain: 0.4 * gain,
-						rate: (1.7 + 0.25 * i) * rate,
-					})
-					a.playSample(BEAD, { spatial, delay, gain: 0.2 * gain, rate: (0.6 + 0.1 * i) * rate })
-				}
-				const breath = { spatial, delay: 0.2, attack: 0.25, dur: 0.38 }
-				a.noise({ ...breath, from: 700 * rate, to: 1500 * rate, gain: 0.8 * gain, q: 2.5 })
-				a.blip({
-					...breath,
-					type: 'sawtooth',
-					freq: 175 * rate,
-					slideTo: 300 * rate,
-					gain: 0.07 * gain,
+	'heron.windup': sound(
+		'Heron',
+		'His bill clacks twice and he draws a breath through reed, about to strike',
+		(a, point, gain, { spatial, rate = 1 }) => {
+			for (const [i, delay] of [0, 0.11].entries()) {
+				a.playSample(WOOD_LIGHT, {
+					spatial,
+					delay,
+					gain: 0.4 * gain,
+					rate: (1.7 + 0.25 * i) * rate,
 				})
-			},
-		),
-		'creature.windup',
+				a.playSample(BEAD, { spatial, delay, gain: 0.2 * gain, rate: (0.6 + 0.1 * i) * rate })
+			}
+			const breath = { spatial, delay: 0.2, attack: 0.25, dur: 0.38 }
+			a.noise({ ...breath, from: 700 * rate, to: 1500 * rate, gain: 0.8 * gain, q: 2.5 })
+			a.blip({
+				...breath,
+				type: 'sawtooth',
+				freq: 175 * rate,
+				slideTo: 300 * rate,
+				gain: 0.07 * gain,
+			})
+		},
 	),
-	'heron.strike': trial(
-		sound(
-			'Heron',
-			'He misses, and his bill knocks into the paving and quivers there: your turn',
-			(a, point, gain, { spatial, rate = 1 }) => {
-				a.playSample(PLANK, { spatial, gain: 0.9 * gain, rate: 1.25 * rate })
-				a.playSample(BEAD, { spatial, gain: 0.7 * gain, rate: 0.5 * rate })
-				for (let i = 0; i < 7; i++)
-					a.blip({
-						spatial,
-						delay: 0.05 + 0.045 * i,
-						type: 'triangle',
-						freq: (i % 2 ? 350 : 310) * rate,
-						dur: 0.05,
-						gain: 0.24 * 0.72 ** i * gain,
-					})
-			},
-		),
-		(a, point, gain) => a.sfx.thud(null, 8, 0.8 * gain),
+	'heron.strike': sound(
+		'Heron',
+		'He misses, and his bill knocks into the paving and quivers there: your turn',
+		(a, point, gain, { spatial, rate = 1 }) => {
+			a.playSample(PLANK, { spatial, gain: 0.9 * gain, rate: 1.25 * rate })
+			a.playSample(BEAD, { spatial, gain: 0.7 * gain, rate: 0.5 * rate })
+			for (let i = 0; i < 7; i++)
+				a.blip({
+					spatial,
+					delay: 0.05 + 0.045 * i,
+					type: 'triangle',
+					freq: (i % 2 ? 350 : 310) * rate,
+					dur: 0.05,
+					gain: 0.24 * 0.72 ** i * gain,
+				})
+		},
 	),
 	'heron.hit': sound('Heron', 'A ball thumps into a Heron', (a, point, gain, how) => {
 		a.blip({ ...how, freq: 150, slideTo: 52, dur: 0.13, gain: 0.5 * gain })
