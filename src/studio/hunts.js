@@ -97,14 +97,9 @@ const hunters = {
 			return { me, step }
 		},
 		figure: () => snapperFigure(0),
-		draw(figure, me, t, take) {
-			const pose = recoil(snapperPose(me, t), me, t)
-			if (take === 'now') {
-				figure.root.rotation.y = me.yaw
-				return figure.draw(pose, t)
-			}
+		draw(figure, me, t) {
 			figure.root.rotation.y = me.weight?.face ?? me.yaw
-			figure.draw(weighed(pose, me, t), t)
+			figure.draw(weighed(recoil(snapperPose(me, t), me, t), me, t), t)
 		},
 	},
 	heron: {

@@ -26,7 +26,7 @@ export function carryWeight(s, from, dt) {
 	const shove = (was.go - next.go) / dt
 	next.rocking += (14 * shove - SPRING.pull * was.rock - SPRING.drag * was.rocking) * dt
 	next.rock += next.rocking * dt
-	next.shuffle += Math.abs(next.spin) * dt * 1.9
+	next.shuffle += Math.abs(next.spin) * dt * 1.9 * (1 - next.go)
 	s.weight = next
 }
 
@@ -34,8 +34,10 @@ export function carryWeight(s, from, dt) {
 export function weighed(pose, s, t) {
 	const { weight } = s
 	if (!weight || pose.deathAge !== null || pose.dizzy >= 0) return pose
-	const { coil, chomp, skid, stride } = pose
+	const { coil, chomp, skid } = pose
 	const { spin, go, rock, shuffle } = weight
+	// Turning on the spot, he treads round in small steps.
+	const stride = pose.stride + shuffle
 	const held = 1 - chomp
 	const free = (1 - coil) * held
 	// Once his heels have stopped sliding he is standing again.
@@ -44,24 +46,26 @@ export function weighed(pose, s, t) {
 	const land = foot < 1.1 ? Math.sin((Math.PI * foot) / 1.1) * go * free : 0
 	// Before he bites he rears up with his mouth open, hangs there shivering, and drops his weight
 	// into his haunches at the last. It takes just as long as it did.
-	const drop = ease((coil - 0.72) / 0.28)
-	const rear = ease(coil / 0.4) * (1 - drop) * held
+	// `coil` runs back down as he springs, so `wound` keeps him from rearing a second time on the way.
+	const wound = held > 0 ? coil / held : 1
+	const drop = ease((wound - 0.72) / 0.28)
+	const rear = ease(wound / 0.4) * (1 - drop) * held
 	const crouch = drop * held
-	const shiver = ease((coil - 0.35) / 0.3) * held * Math.sin(t * 62)
+	const shiver = ease((wound - 0.35) / 0.3) * held * Math.sin(t * 62)
 	// Teeth shut on nothing: the rest of him arrives after them.
 	const after = skid > 0 ? Math.sin(skid * 17) * Math.exp(-skid * 5) : 0
 	const breath = Math.sin(t * 3.4)
 	return {
 		...pose,
+		stride,
 		weight: {
 			go,
-			shuffle,
 			stepping: clamp(Math.abs(spin) / 5) * free,
 			// The head looks first, and the legs come round under it.
 			twist: 0.6 * clamp(wrap(s.yaw - weight.face), -1.1, 1.1) * held,
 			bank:
 				clamp(-0.05 * spin, -0.3, 0.3) * held + 0.035 * shiver + 0.045 * still * Math.sin(t * 1.7),
-			pitch: (0.17 * go + rock + 0.1 * land) * free - 0.36 * rear + 0.3 * crouch + 0.34 * after,
+			pitch: (0.17 * go + rock + 0.1 * land) * free - 0.27 * rear + 0.3 * crouch + 0.34 * after,
 			back: -0.2 * rear - 0.42 * crouch,
 			// Stopped in mid-stride, he would otherwise hang there with a foot in the air.
 			sink:
@@ -71,6 +75,8 @@ export function weighed(pose, s, t) {
 				0.08 * land +
 				0.12 * Math.max(0, after),
 			squash: 0.16 * crouch - 0.12 * rear + 0.09 * land + 0.025 * still * breath,
+			// Rearing, he drops his chin rather than throw up his brow, and never takes his eyes off you.
+			glare: 0.2 * rear,
 			gape: 0.7 * rear + 0.3 * crouch + 0.05 * still * (1 + breath),
 		},
 	}
