@@ -131,6 +131,7 @@ function creatureCue(kind, listener, source, precise = false) {
 	const who = source?.creature
 	if (who === 'puffer') return playSound(PUFFER[kind], { ...how, precise })
 	if (kind === 'arrive') return playSound('jar.arrive', how)
+	if (kind === 'strike') return playSound('heron.strike', how)
 	const act = kind === 'windup' ? 'windup' : 'shot'
 	const own = `${who}.${act}`
 	playSound(
@@ -396,7 +397,8 @@ export function createSounds() {
 			// The knock of her foot comes from her side, for someone looking elsewhere.
 			if (kind === 'leap' || kind === 'dizzied')
 				return onBus('world', () => creatureCue('arrive', listener, source ?? fact))
-			if (kind === 'pin') return playSound('heron.strike')
+			if (kind === 'pin')
+				return onBus('world', () => creatureCue('strike', listener, { ...fact, creature: 'heron' }))
 			if (kind === 'shatter' && fact.precision && source?.creature !== 'puffer') {
 				// A precision shot rings out above the clay.
 				playSample(POP, { gain: 0.95, rate: 1.55 })

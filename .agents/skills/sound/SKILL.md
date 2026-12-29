@@ -42,7 +42,7 @@ Oskar has heard the Snapper's and likes it: that is the measure. The others are 
 | Botijo   | A small hard jar with a thin spout   | Air whistles over the spout, two notes going up           | A dry cork pop, half as long as hers             | The spout splutters                                                |
 | Puffer   | Air in a tight skin                  | A long sip of air through small lips, tighter and tighter | A wet burst                                      | Air leaks out in flaps                                             |
 | Gabán    | A big chest under wool               | A hum with his mouth shut, climbing                       | A grunt and a heavy flap of cloth                | He holds his breath, then groans                                   |
-| Heron    | Dry reed and bone                    | Two clacks of the bill, then a breath through reed        | The bill knocks into stone and goes on quivering | A squawk: she is insulted                                          |
+| Heron    | Dry reed and bone                    | Two clacks of the bill, then a breath through reed        | The bill knocks into stone and goes on quivering | A squawk: he is insulted                                           |
 | Snapper  | A juicy stalk and hard teeth         | The stalk creaks like wet rope as he leans back           | Two rows of teeth clap shut, clean               | On air, nothing more. On stone, a knock and a tooth rattling loose |
 | King     | A great soft belly and a glass crown | A smug hoot that wobbles as he does                       | Air rushing past, falling                        | A thump, and the crown rings                                       |
 

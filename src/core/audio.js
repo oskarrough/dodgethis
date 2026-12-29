@@ -484,6 +484,7 @@ export function blip(options) {
 		dur = 0.12,
 		gain = 0.2,
 		slideTo = null,
+		attack = 0.005,
 		delay = 0,
 		point = null,
 		spatial,
@@ -500,7 +501,7 @@ export function blip(options) {
 	const mix = spatial ?? spatialMix(point)
 	const peak = Math.max(0.0001, gain * tune.output.volume * mix.gain)
 	g.gain.setValueAtTime(0.0001, t0)
-	g.gain.exponentialRampToValueAtTime(peak, t0 + 0.005)
+	g.gain.exponentialRampToValueAtTime(peak, t0 + attack)
 	g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
 	const panner = c.createStereoPanner()
 	panner.pan.value = mix.pan

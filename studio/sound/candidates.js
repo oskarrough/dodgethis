@@ -138,16 +138,16 @@ const compare = (id) => {
 	})
 	return [el('div', { className: 'keys' }, ...keys)]
 }
-// Everything of this creature's that waits for a choice, on one page.
-const trials = (source) =>
+// Everything that waits for a choice, on one page, whoever makes it.
+const trials = () =>
 	ids
-		.filter((id) => uses[id].source === source && onTrial(id))
+		.filter(onTrial)
 		.map((id) =>
 			el(
 				'section',
 				{},
 				el('h2', { textContent: id }),
-				el('p', { textContent: uses[id].about }),
+				el('p', { textContent: `${uses[id].source}. ${uses[id].about}` }),
 				...compare(id),
 			),
 		)
@@ -174,7 +174,7 @@ function draw() {
 		...compare(id),
 	)
 	const list = (shortlists[id] ?? []).slice(0, 5)
-	const waiting = trials(uses[id].source)
+	const waiting = trials()
 	$('tabs').textContent = waiting.length ? 'On trial, old and new' : 'Top five candidates'
 	$('tool').replaceChildren(
 		...waiting,

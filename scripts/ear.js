@@ -8,27 +8,21 @@ const { kept, swapUrl } = await import('../src/core/sound-swap.js')
 export const { attacks, sounds } = await import('../src/modes/campaign/sound-uses.js')
 const { playUse } = await import('../studio/sound/uses.js')
 
-// Whose sound a use really plays: its own, or the one it borrows.
-export function heardAs(id) {
-	while (!kept[id] && sounds[id]?.borrows) id = sounds[id].borrows
-	return id
-}
 // Every take of a use, rendered: one, or as many as its shuffle holds.
 const rendered = new Map()
 export function listen(id) {
-	const root = heardAs(id)
-	if (!rendered.has(root)) rendered.set(root, render(root))
-	return rendered.get(root)
+	if (!rendered.has(id)) rendered.set(id, render(id))
+	return rendered.get(id)
 }
-async function render(root) {
-	const swap = kept[root]
+async function render(id) {
+	const swap = kept[id]
 	const takes = []
 	for (const take of swap?.shuffle ?? [swap]) {
-		if (take) kept[root] = take
+		if (take) kept[id] = take
 		const url = swapUrl(take)
-		takes.push(await audio.render(() => playUse(audio, root), { warm: url ? [url] : [] }))
+		takes.push(await audio.render(() => playUse(audio, id), { warm: url ? [url] : [] }))
 	}
-	if (swap) kept[root] = swap
+	if (swap) kept[id] = swap
 	return takes
 }
 
@@ -135,7 +129,7 @@ export async function judge(who) {
 		let nearest = { far: Infinity }
 		for (const [name, theirs] of Object.entries(attacks)) {
 			if (name === who) continue
-			const same = heardAs(id) === heardAs(theirs[what])
+			const same = id === theirs[what]
 			const far = same ? 0 : unlike(takes, await listen(theirs[what]))
 			if (far < nearest.far) nearest = { name, far }
 		}
