@@ -17,8 +17,8 @@ description: Make a campaign creature, or change how one looks, moves, attacks, 
    - When it stops, where are its feet, and what is it doing while it waits?
    - Does any part pass through another at the far end of a pose?
    - Could you swap this movement with another creature's without anybody noticing?
-5. **Hand Oskar a Studio link** with `takes` for before and after. Name the answer you are least sure of.
+5. **Hand Oskar a Studio link** with `takes` for before and after: name both on the subject, and `draw(t, action, take)` gets the chosen one. The last is what the game will use. Name the answer you are least sure of.
 
 ## The faults we live with
 
-`scripts/motion-faults.txt` lists what was wrong when the check was made. If your work takes you into one of those creatures, mend its lines while you are there. The check asks you to delete a line once it is mended. Never add one to get past the check: a pose held on purpose gets `poses: true` on its clip in Studio, with a comment that says why.
+`scripts/motion-faults.txt` lists what was wrong when the check was made. If your work takes you into one of those creatures, mend its lines while you are there. The check asks you to delete a line once it is mended. If one can only be mended by moving what a ball hits, or by a longer warning, leave the line and put that choice to Oskar. Never add one to get past the check: a pose held on purpose gets `poses: true` on its clip in Studio, with a comment that says why.
