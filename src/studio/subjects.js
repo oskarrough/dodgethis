@@ -190,6 +190,12 @@ function smallDial({ at, half, top }) {
 	}
 }
 
+// Tinaja's handles, tune and sighs beside the way she was without them.
+const jarTakes = [
+	{ id: 'before', name: 'Before' },
+	{ id: 'after', name: 'After' },
+]
+
 function jar(id) {
 	const spec = T.shooters.find((j) => j.id === id)
 	const { lift, time, rest, afterSpit } = spec.step
@@ -227,6 +233,7 @@ function jar(id) {
 	return {
 		id,
 		group: 'world',
+		takes: id === 'tinaja' ? jarTakes : undefined,
 		// The dial must not push the camera back from his other movements.
 		frameActions: id === 'botijo' ? movements : [...movements, ...worldly],
 		actions: [...movements, ...worldly],
@@ -238,7 +245,8 @@ function jar(id) {
 			body.add(figure.root)
 			holder.add(body)
 			return {
-				draw(t, action) {
+				draw(t, action, take) {
+					const before = take === 'before'
 					figure.fracture.visible = action === 'break' && t >= lead
 					figure.act(jarActs[id]({ t, windup: 0 }))
 					// The sundial's own pose has his scale and height in it.
@@ -259,7 +267,7 @@ function jar(id) {
 						figure.crack(0)
 						figure.root.rotation.x = 0
 						figure.root.scale.setScalar(1)
-						body.position.y = studioWelcome[action].draw(figure, t) * spec.scale
+						body.position.y = studioWelcome[action].draw(figure, t, before) * spec.scale
 						return
 					}
 					if (action === 'break') {
@@ -278,11 +286,11 @@ function jar(id) {
 						const w = windupAt(t, spitAt)
 						windup = w > 0 ? w : 0
 						const beat = t < spitAt ? undefined : { spitAt, next: Infinity }
-						figure.act(jarActs[id]({ t, windup, beat }))
+						figure.act(jarActs[id]({ t, windup, beat, before }))
 					} else if (action !== 'hop') {
 						const at = mine.find((e) => e.clip.id === action).scene(t)
 						windup = at.windup
-						figure.act(jarActs[id]({ t, ...at }))
+						figure.act(jarActs[id]({ t, ...at, before }))
 						if (afterSpit !== undefined && t >= spitAt && at.beat) {
 							// He leaps clear after every spit, and is down again before he hears how it went.
 							const k = clamp01((t - spitAt - afterSpit) / time)

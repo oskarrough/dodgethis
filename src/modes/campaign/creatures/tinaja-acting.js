@@ -44,8 +44,11 @@ const slighted = (beat) =>
 	minds(beat) && beat.throwAt === undefined && beat.crackAt - beat.missAt > TURN + 0.2
 
 // Taking aim. It is on her face before the coil has fairly begun and stays put until the ball is gone,
-// so the coil alone still tells you when.
+// so the coil and her handles still tell you when.
 const aiming = { open: 2.3, lid: 0.12, cheek: 0.2, bend: -0.42, brow: 0.04, pupil: 1 }
+// The clay is what you aim at and may not swell, so her handles show the breath going in. They spread
+// until the ball leaves her, and then they clap to her sides.
+const DRAWN = 1.25
 // Look what she has got in her mouth! She looks at you over it with her brows up until it is time to aim.
 const keeping = { open: 3.1, cheek: 0.24, brow: 0.2, bend: 0.12, pupil: 1.1, droop: -0.3 }
 // This one is going to hit you. She is sure of it.
@@ -75,9 +78,10 @@ function feel(scene) {
 	const won = beat?.hitAt !== undefined
 	if (windup > 0 && !won) {
 		mix(aiming, ease(T.windup - windup, 0, 0.12))
+		if (!scene.before) pose.droop += (DRAWN - pose.droop) * ease(T.windup - windup, 0, T.windup)
 		return pose
 	}
-	if (beat) exchange(mix, pose, { t, beat, ball, hand, aimed })
+	if (beat) exchange(mix, pose, { t, beat, ball, hand, aimed, drawn: scene.before ? 0 : DRAWN })
 	if (fallen && !won) {
 		const { spitAt = -Infinity, catchAt = -Infinity, next = Infinity } = beat ?? {}
 		const later = [spitAt, catchAt].filter((at) => at > fallen.at)
@@ -86,12 +90,12 @@ function feel(scene) {
 	}
 	if (vexed?.dizzy) reel(mix, pose, t - vexed.at)
 	else if (vexed) vex(mix, pose, t - vexed.at, vexed.bell)
-	if (news) realise(mix, pose, t - news.at, { ...news, hand })
+	if (news) realise(mix, pose, t - news.at, { ...news, hand, before: scene.before })
 	if (gulpAt !== undefined) swallow(mix, pose, t - gulpAt)
 	return pose
 }
 
-function exchange(mix, pose, { t, beat, ball, hand, aimed }) {
+function exchange(mix, pose, { t, beat, ball, hand, aimed, drawn }) {
 	const { spitAt, next, missAt, side, popAt, catchAt, throwAt, crackAt, hitAt } = beat
 	const over = (at, time = 0.14) => (at === undefined ? 0 : ease(t, at, time))
 	const watch = {
@@ -99,7 +103,7 @@ function exchange(mix, pose, { t, beat, ball, hand, aimed }) {
 		y: clamp(ball[1] / 0.3, -1, 1),
 		spin: clamp(ball[0], -0.6, 0.6) * 0.7,
 	}
-	mix(aiming, 1)
+	mix({ ...aiming, droop: drawn }, 1)
 	mix({ ...rest, ...hopeful, ...watch }, over(spitAt, 0.12))
 	if (hitAt !== undefined) return gloat(mix, pose, t - hitAt)
 	// In a crowd there may be no time to mind. Then she doesn't.
@@ -234,7 +238,7 @@ const GATE = 0.7
 const YOU = 1.45
 const ASIDE = 2.35
 const MEANT = 2.85
-function realise(mix, pose, age, { bell, gate, hand }) {
+function realise(mix, pose, age, { bell, gate, hand, before }) {
 	const to = ([bearing, rise], most) => {
 		const spin = clamp(bearing, -most, most)
 		return { spin, x: clamp((bearing - spin) / 0.35, -1, 1), y: clamp(rise / 0.3, -1, 1) }
@@ -253,6 +257,12 @@ function realise(mix, pose, age, { bell, gate, hand }) {
 	mix({ ...proud, x: 0 }, meant)
 	pose.toward = PI
 	pose.lean = 0.1 * meant
+	if (before) return
+	// She sways as if to a tune, handles and all, but her eyes stay on you to see whether you believe it.
+	const tune = sin((age - MEANT) * 2.6) * ease(age, MEANT + 0.1, 0.5)
+	pose.spin += 0.09 * tune
+	pose.x -= 0.26 * tune
+	pose.droop += 0.12 * tune
 }
 
 // She has rung a bell that she never meant to. She gapes at it, and then she rounds on you, and stamps.

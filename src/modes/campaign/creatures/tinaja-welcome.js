@@ -39,6 +39,8 @@ const SUNK = 1.25
 const RISE = 3
 const OVER = 4
 const HUNG = 2.4 // radians: her handles hang down her sides, as low as the rug allows
+const SIGHS = [1.3, 2.15] // and she heaves a sigh, and then a smaller one
+const SIGH = 0.8
 
 const rest = {
 	lean: 0,
@@ -103,7 +105,7 @@ function welcomed(t) {
 }
 
 // `looked` is how long ago you looked back, or less than 0 if you have not yet.
-function missing(t, looked) {
+function missing(t, looked, before) {
 	const { pose, mix } = posing()
 	mix({ squash: -0.08, open: 2.3, pupil: 1, brow: 0.12 }, ease(t, 0, 0.2))
 	// Half a mind to follow. It gets her as far as the air above her own rug.
@@ -112,6 +114,14 @@ function missing(t, looked) {
 	mix({ lean: 0.15, squash: -0.1, droop: -0.2 }, ease(t, 0.62, 0.4))
 	const sag = { lean: 0.03, squash: 0.2, bow: 0.24, brow: 0, bend: 0.42, open: 0.6, pupil: 0 }
 	mix({ ...sag, y: -1, droop: HUNG }, ease(looked, SINK, SUNK - SINK))
+	// Up a little and down again, so that her handles never go lower than they hung.
+	if (!before)
+		for (const [i, at] of SIGHS.entries()) {
+			const heave = bump((looked - at) / SIGH) ** 2 * (i ? 0.6 : 1)
+			pose.squash -= 0.08 * heave
+			pose.bow -= 0.04 * heave
+			pose.droop -= 0.3 * heave
+		}
 	mix(rest, ease(looked, RISE, OVER - RISE))
 	return pose
 }
@@ -217,6 +227,6 @@ export const studioWelcome = {
 	missing: {
 		end: LOOK + OVER + 0.3,
 		markers: [{ t: LOOK, kind: 'look' }],
-		draw: (figure, t) => wear(figure, (at) => missing(at, at - LOOK), t, 1),
+		draw: (figure, t, before) => wear(figure, (at) => missing(at, at - LOOK, before), t, 1),
 	},
 }
