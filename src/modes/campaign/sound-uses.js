@@ -12,6 +12,10 @@ const BREAK = kept('warden.tinaja-botijo.fall--glass-heavy-004')
 const SHARDS = [kept('ball-hit--impact-glass-heavy-003'), kept('ball-hit--impact-glass-heavy-004')]
 const TICK = kept('tap--tick-004')
 const POPUP = kept('camp--popup-popup-002')
+const STRAIN = kept('rosca.strain--clay-003')
+const CREAK = kept('rosca.creak--clay-003')
+const BEAD = kept('graffiti.clink--bead-001')
+const SLIDE = kept('warden.gnomon.fall--slide-rock')
 const OWL = kept('rosca.offended--owl-004')
 let shards = 0
 
@@ -50,6 +54,12 @@ function pufferSkin(a, gain, { spatial, rate = 1 }) {
 		dur: 0.16,
 		gain: 0.16 * gain,
 	})
+}
+
+// A row of the Snapper's teeth meeting the other: hard enamel over a wooden jaw.
+function teethMeet(a, gain, { spatial, rate = 1, delay = 0 }) {
+	a.playSample(WOOD, { spatial, delay, gain: 0.95 * gain, rate: 1.5 * rate })
+	a.playSample(BEAD, { spatial, delay, gain: 1.1 * gain, rate: 0.8 * rate })
 }
 
 /** @type {Record<string, Sound>} */
@@ -536,9 +546,29 @@ export const sounds = {
 	'snapper.step': sound('Snapper', 'His feet as he comes for you', (a, point, gain, how) =>
 		a.playSample(WOOD_LIGHT, { ...how, gain: 0.19 * gain, rate: 1.9 * (how.rate ?? 1) }),
 	),
-	'snapper.windup': sound(
-		'Snapper',
-		'He draws his jaws back, about to bite',
+	'snapper.windup': trial(
+		sound(
+			'Snapper',
+			'His stalk creaks like wet rope as he leans back, about to bite',
+			// As long as he draws back (0.43 s): the creak climbs, and the fibres slip faster and higher under it.
+			(a, point, gain, { spatial, rate = 1 }) => {
+				a.playSample(STRAIN, { spatial, gain: 0.3 * gain, rate: 1.75 * rate })
+				let delay = 0
+				for (let i = 0; i < 10; i++) {
+					const freq = 210 * 1.1 ** i * rate
+					a.blip({
+						spatial,
+						delay,
+						type: 'triangle',
+						freq: 1.5 * freq,
+						slideTo: freq,
+						dur: 0.05,
+						gain: (0.07 + 0.012 * i) * gain,
+					})
+					delay += 0.062 * 0.92 ** i
+				}
+			},
+		),
 		(a, point, gain, { spatial, rate = 1 }) => {
 			for (let i = 0; i < 4; i++)
 				a.blip({
@@ -552,20 +582,59 @@ export const sounds = {
 				})
 		},
 	),
-	'snapper.bite': sound(
-		'Snapper',
-		'His teeth shut on air or stone, and he has missed you',
+	'snapper.bite': trial(
+		sound(
+			'Snapper',
+			'His two rows of teeth clap shut, on air or on stone, and he has missed you',
+			(a, point, gain, { spatial, rate = 1 }) => {
+				teethMeet(a, gain, { spatial, rate })
+				teethMeet(a, 0.7 * gain, { spatial, rate: 1.3 * rate, delay: 0.045 })
+			},
+		),
 		(a, point, gain, { spatial, rate = 1 }) => {
 			a.playSample(WOOD, { spatial, gain: 0.74 * gain, rate: 1.65 * rate })
 			a.playSample(GLASS_LIGHT, { spatial, gain: 0.57 * gain, rate: 1.85 * rate })
 		},
 	),
-	'snapper.bump': sound(
-		'Snapper',
-		'You walk into him and he bumps you back',
+	'snapper.stone': trial(
+		sound(
+			'Snapper',
+			'He has bitten a wall, a pot or a friend: a knock in his jaw, a tooth rattles loose and his stalk settles',
+			(a, point, gain, { spatial, rate = 1 }) => {
+				a.playSample(WOOD, { spatial, gain: 0.85 * gain, rate: 0.75 * rate })
+				for (const [i, delay] of [0.08, 0.15, 0.2, 0.235].entries())
+					a.playSample(BEAD, {
+						spatial,
+						delay,
+						gain: (0.5 - 0.09 * i) * gain,
+						rate: [1.1, 0.95, 1.2, 1.05][i] * rate,
+					})
+				a.playSample(CREAK, { spatial, delay: 0.1, gain: 0.06 * gain, rate: 0.85 * rate })
+			},
+		),
+		// The smack of a ball, which this used to be.
+		'snapper.hit',
+	),
+	'snapper.bump': trial(
+		sound(
+			'Snapper',
+			'You walk into him: his thick stalk knocks you back and creaks',
+			(a, point, gain, { spatial, rate = 1 }) => {
+				a.playSample(WOOD, { spatial, gain: 0.8 * gain, rate: 0.8 * rate })
+				a.playSample(CREAK, { spatial, delay: 0.03, gain: 0.09 * gain, rate: 0.9 * rate })
+			},
+		),
 		(a, point, gain, how) => {
 			a.playSample(WOOD, { ...how, gain: 0.8 * gain, rate: 0.7 })
 			a.blip({ ...how, type: 'triangle', freq: 190, slideTo: 420, dur: 0.16, gain: 0.22 * gain })
+		},
+	),
+	'snapper.bricks': sound(
+		'Snapper',
+		'He bites through the bricks in the kiln door',
+		(a, point, gain, { spatial, rate = 1 }) => {
+			a.playSample(SLIDE, { spatial, gain: 0.9 * gain, rate: 1.25 * rate })
+			a.playSample(SHARDS[1], { spatial, gain: 0.5 * gain, rate: 0.6 * rate })
 		},
 	),
 	'snapper.hit': sound('Snapper', 'A ball smacks a Snapper', (a, point, gain, how) => {

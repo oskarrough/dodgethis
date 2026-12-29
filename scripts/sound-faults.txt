@@ -17,7 +17,6 @@ jar-pipe.js is not on the sound board
 chair.js is not on the sound board
 copycat.js is not on the sound board
 rosca.js is not on the sound board
-door-snapper.js is not on the sound board
 vain-heron.js is not on the sound board
 lasagna.js is not on the sound board
 little-bell.js is not on the sound board

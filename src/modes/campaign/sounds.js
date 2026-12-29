@@ -91,7 +91,14 @@ function clayPot(fact, listener) {
 	noise({ spatial, from: 480, to: 160, dur: 0.07, gain: 0.04 + 0.08 * f, q: 0.6 })
 }
 
-const SNAPPER = { tick: 'snapper.step', ratchet: 'snapper.windup', clack: 'snapper.bite' }
+const SNAPPER = {
+	tick: 'snapper.step',
+	ratchet: 'snapper.windup',
+	clack: 'snapper.bite',
+	stone: 'snapper.stone',
+}
+// He bit something hard and lost a tooth over it (`loseTooth`). No ball touched him.
+const lostTooth = (fact) => fact.creature === 'snapper' && fact.staggered && fact.ball === undefined
 const PUFFER = {
 	arrive: 'puffer.arrive',
 	windup: 'puffer.windup',
@@ -260,7 +267,8 @@ export function createSounds() {
 				} else if (kind === 'pop' && fact.incoming !== undefined) {
 					playSample(POP, { gain: 0.26 * soft, rate: 1.45 * rate })
 				} else if (kind === 'pop') {
-					playSound(fact.creature === 'heron' ? 'heron.hit' : 'snapper.hit', {
+					const id = lostTooth(fact) ? 'snapper.stone' : 'snapper.hit'
+					playSound(fact.creature === 'heron' ? 'heron.hit' : id, {
 						gain: 0.4 * soft,
 						rate: (reverse ? 0.85 : 1) * rate,
 					})
@@ -410,6 +418,7 @@ export function createSounds() {
 			} else if (kind === 'shatter') {
 				playSound('jar.shatter', { rateJitter: 0.05 })
 			} else if (kind === 'pop') {
+				if (lostTooth(fact)) return onBus('world', () => creatureCue('stone', listener, fact))
 				if (fact.incoming === undefined)
 					return onBus('world', () => bodyHit(fact, listener, source))
 				// Two balls meeting in the air: glaze on glaze.

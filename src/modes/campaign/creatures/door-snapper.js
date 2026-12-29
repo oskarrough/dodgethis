@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { playSample } from '../../../core/audio.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
+import { playSound } from '../sound-uses.js'
 import T from '../tune.js'
 import { recoil } from './blow.js'
 import { createSnappers, pursuit, snapperHeight, snapperPose, snapperRadius } from './snapper.js'
@@ -28,9 +28,6 @@ const D = {
 	knock: 7.5, // m/s his bump gives you
 	peek: 1.3, // seconds one eye stays open when you wake him after all that
 }
-const STONE = '/sfx/kept/warden.gnomon.fall--slide-rock.ogg'
-const RUBBLE = '/sfx/kept/ball-hit--impact-glass-heavy-004.ogg'
-const BUMP = '/sfx/kept/loose.hit--impact-wood-medium-001.ogg'
 
 const { smoothstep: ease, clamp } = THREE.MathUtils
 const still = { x: 0, z: 0, bend: 0, late: 0, askew: 0, wince: 0, daze: 0 }
@@ -110,8 +107,7 @@ export function doorSnapper(scene, home, rest, yard, signal) {
 		fallen = 0
 		for (const { mesh } of rubble) mesh.visible = true
 		const { x, z } = door
-		playSample(STONE, { gain: 0.9, rate: 1.25 })
-		playSample(RUBBLE, { gain: 0.5, rate: 0.6 })
+		playSound('snapper.bricks')
 		yard.cue('clack', { x, z })
 	}
 
@@ -172,7 +168,7 @@ export function doorSnapper(scene, home, rest, yard, signal) {
 			dash: 0,
 			grounded: false,
 		})
-		playSample(BUMP, { gain: 0.9, rate: 0.7 })
+		playSound('snapper.bump')
 	}
 
 	// Did a thrown ball's last stride touch him? Then it comes back off him.

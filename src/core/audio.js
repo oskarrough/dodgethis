@@ -687,6 +687,8 @@ export async function render(play, { seconds = 2, rate = 44100, warm = [] } = {}
 		;[ctx, master, buses, levels, tune.output.sound] = live
 		capped = true
 	}
+	// A recipe asks for its files only as it plays. Let them all decode, or it renders without them.
+	await Promise.allSettled(buffers.values())
 	await new Promise((resolve) => setTimeout(resolve)) // samples start once their cached decode resolves
 	return offline.startRendering()
 }
