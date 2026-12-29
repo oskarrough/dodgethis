@@ -95,8 +95,10 @@ export function buildLevel(
 		showMesa && ((court >= 3 && court <= 10) || sun)
 			? addHighCity(group, court, levelEncounter(court).spawn, palette.light.dir)
 			: null
+	const lamplit = catalogue.get(court)?.lamplit
 	const view = createLevelView(group, architecture, range, {
 		level: court,
+		lamplit,
 		light: palette.light.dir,
 		island,
 		court: island && !showMesa && !architecture ? closedCourt(court, obstacles) : null,
@@ -138,7 +140,7 @@ export function buildLevel(
 		range,
 		architecture,
 		terrain,
-		palette: encounter.nido ? { ...palette, grade: moonlight } : palette,
+		palette: encounter.nido && !lamplit ? { ...palette, grade: moonlight } : palette,
 		onFloor,
 		obstacles,
 		encounter,

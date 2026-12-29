@@ -59,7 +59,7 @@ export function addNido(layout, keep, sky, sun, placed, island) {
 	}
 	crescent(seat.x, socket.y - 0.022, seat.z + 0.052, 1).rotation.x = 0.4
 	const crest = crescent(gate.x, 1.45, gate.z + gate.halfZ + 0.01, 1.9)
-	if (island) {
+	if (island?.returnDoor) {
 		const { x, z } = island.returnDoor
 		block(x, 3.15, z, 4.4, 0.32, 0.84, lip)
 		crescent(x, 1.6, z, 2.2)

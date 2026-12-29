@@ -42,6 +42,7 @@ import { createRisingClay } from './rising-clay.js'
 import { createStoneMarks } from './stone-marks.js'
 import { addBorrowedView } from './borrowed-view.js'
 import { createDeviceView } from './devices-view.js'
+import { addLantern } from './lantern.js'
 import { addNido } from './nido-view.js'
 import { addWheel } from './wheel-view.js'
 
@@ -416,7 +417,7 @@ export function createLevelView(
 	scene,
 	architecture = null,
 	range = false,
-	{ level, light, world, island, court, inkBall } = {},
+	{ level, light, world, island, court, inkBall, lamplit } = {},
 ) {
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
@@ -458,6 +459,7 @@ export function createLevelView(
 	let risingClay
 	let turnWheel
 	let nido
+	let lantern
 	let borrowed
 	let scarfWalls = []
 	const devices = createDeviceView(layout, keep, shotMesh)
@@ -689,6 +691,7 @@ export function createLevelView(
 		keepaway = island && bears && !range
 		farBall = marked
 		nido = night && !range ? addNido(layout, keep, sky, sunDisc, placed, island) : null
+		lantern = nido && lamplit ? addLantern(layout, keep, placed, boxes) : null
 		turnWheel = wheel && addWheel(layout, keep, wheel)
 		if (footing) createFloorsView(layout, keep, footing, light)
 		island?.dress?.(layout, keep)
@@ -1401,6 +1404,7 @@ export function createLevelView(
 
 		traveller.root.visible = !preview && !cameraState.showHand && !cameraState.hideBody
 
+		lantern?.(slice, cameraState.showHand ? hand.ball : traveller.held)
 		drawShards(slice.shards ?? [])
 		splinters?.(slice.effects ?? [])
 		drawBench(slice)

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import T from '../tune.js'
 import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
+import { guacharoFigure } from '../creatures/guacharo-figure.js'
 import { heronFigure } from '../creatures/heron-figure.js'
 import { createHeron, heronPose } from '../creatures/heron.js'
 import { snapperFigure } from '../creatures/snapper-figure.js'
@@ -12,7 +13,7 @@ import { plateHalf } from '../devices.js'
 import { addSpan, addTerrace } from './arch-route.js'
 import { levelRound } from './level-door.js'
 
-// Straight on from the Sluice landing, five arches with a keeper in each.
+// Straight on from the Sluice landing, six arches with a keeper in each.
 const y = 3.6
 const z = 86
 const doors = [
@@ -21,17 +22,20 @@ const doors = [
 	{ x: 39, level: 14 },
 	{ x: 54, level: 15 },
 	{ x: 59, level: 23 },
+	{ x: 34, level: 24 },
 ]
+const centre = 46.5
+const width = 5 * doors.length
 const strike = { every: 3.6, reach: 1.1 } // the Spearfisher at his practice: seconds, metres
 const shutter = { slats: 8, tall: 0.6, head: 4.15, near: 9 } // metres
 
 export function buildChaseTerrace(local, collision) {
 	addSpan(local, collision, { from: [49, y, 72.2], to: [49, y, 79], width: 3.88, kerb: 'oxide' })
 	addTerrace(local, collision, {
-		cx: 49,
+		cx: centre,
 		cz: 83.5,
 		y,
-		w: 25,
+		w: width,
 		d: 9,
 		clay: 'sand',
 		kerb: 'oxide',
@@ -45,8 +49,8 @@ export function buildChaseTerrace(local, collision) {
 	})
 	// The beasts stand in the recess. The solid face is at the bars, just beyond the threshold,
 	// so a shut door stops you before you can stand in its keeper.
-	local.block('umber', 49, z + 1.3, 25, 1.4, y - 0.3, y + 5)
-	collision.block('umber', 49, z + 0.62, 25, 2.76, y - 0.3, y + 5)
+	local.block('umber', centre, z + 1.3, width, 1.4, y - 0.3, y + 5)
+	collision.block('umber', centre, z + 0.62, width, 2.76, y - 0.3, y + 5)
 	// Three blind arches on the return, high above the walking line.
 	local.block('celadon', 60.7, 82.55, 0.46, 4.95, y + 2.45, y + 2.65, 0.06)
 	for (const bay of [80.95, 82.55, 84.15])
@@ -155,15 +159,33 @@ function tollKeeper(scene, x, signal) {
 		},
 	}
 }
+// Even in daylight the guácharo keeps one lamp alight beneath its chin.
+function lanternKeeper(scene, x, signal, globe, gold) {
+	const figure = guacharoFigure()
+	const ball = new THREE.Mesh(globe, gold)
+	ball.layers.set(FORWARD_LAYER)
+	ball.scale.setScalar(0.47)
+	ball.position.set(0, -0.46, 0.69)
+	figure.root.add(ball)
+	return {
+		figure,
+		draw(t, dt, player) {
+			const beat = (1 - Math.cos(t * 8)) / 2
+			figure.root.position.y = y + 1.8 + beat * 0.15
+			figure.draw({ t, beat, gaze: [Math.tanh(x - player.x), -0.3], gape: 0.6 })
+		},
+	}
+}
 const keepers = {
 	12: snapperKeeper,
 	13: heronKeeper,
 	14: spearKeeper,
 	15: shutterKeeper,
 	23: tollKeeper,
+	24: lanternKeeper,
 }
 
-// The bars on the second arch go up when you beat the Snapper. The other four stand open from the
+// The bars on the second arch go up when you beat the Snapper. The other five stand open from the
 // start, and every keeper stays for a rematch.
 export function chaseDoors(scene, signal, memory, cleared) {
 	const gold = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.05, 0.32) })
@@ -193,7 +215,7 @@ export function chaseDoors(scene, signal, memory, cleared) {
 		const lamp = new THREE.Mesh(globe, iron)
 		lamp.layers.set(FORWARD_LAYER)
 		lamp.position.set(x, y + 5.35, z - 0.94)
-		const keeper = keepers[level](scene, x, signal)
+		const keeper = keepers[level](scene, x, signal, globe, gold)
 		const { root } = keeper.figure
 		root.position.set(x, y, z + (keeper.back ?? -0.12))
 		root.rotation.y = Math.PI

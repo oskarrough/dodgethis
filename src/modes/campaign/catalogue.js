@@ -1,3 +1,4 @@
+import lantern from './level-lantern.json'
 import peaje from './level-peaje.json'
 import levels from './levels.json'
 import afterYou from './playground-after-you.json'
@@ -36,6 +37,7 @@ export const catalogue = new Map([
 	[21, { encounter: afterYou, legacy: 'after-you', timeBySeed: true }],
 	[22, { encounter: gaban, legacy: 'gaban' }],
 	[23, { encounter: peaje }],
+	[24, { encounter: lantern, lamplit: true }],
 ])
 for (const [level, entry] of catalogue) {
 	entry.island ??= entry.flag ?? `island-level-${level}`
