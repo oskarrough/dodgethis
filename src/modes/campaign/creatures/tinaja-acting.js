@@ -238,6 +238,7 @@ const GATE = 0.7
 const YOU = 1.45
 const ASIDE = 2.35
 const MEANT = 2.85
+const SWAY = 1.8
 function realise(mix, pose, age, { bell, gate, hand }) {
 	const to = ([bearing, rise], most) => {
 		const spin = clamp(bearing, -most, most)
@@ -257,6 +258,13 @@ function realise(mix, pose, age, { bell, gate, hand }) {
 	mix({ ...proud, x: 0 }, meant)
 	pose.toward = PI
 	pose.lean = 0.1 * meant
+	// She sways once as if to a tune, handles and all, but her eyes stay on you to see whether you believe
+	// it. Then she holds still.
+	const sung = age - MEANT
+	const tune = sung < SWAY ? sin((sung / SWAY) * 2 * PI) * ease(sung, 0.1, 0.5) : 0
+	pose.spin += 0.09 * tune
+	pose.x -= 0.26 * tune
+	pose.droop += 0.12 * tune
 }
 
 // She has rung a bell that she never meant to. She gapes at it, and then she rounds on you, and stamps.
