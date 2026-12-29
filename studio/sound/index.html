@@ -46,22 +46,22 @@
 				background: var(--body);
 				color: var(--ink);
 			}
-			.app h1,
-			.app h2,
-			.app h3,
-			.app section {
+			.page.app h1,
+			.page.app h2,
+			.page.app h3,
+			.page.app section {
 				margin: 0;
 			}
-			.app h1 {
+			.page.app h1 {
 				font: 400 var(--fs-title) / 1.1 var(--title-font);
 			}
-			.app h2,
-			.app h3 {
+			.page.app h2,
+			.page.app h3 {
 				font: 400 var(--fs-head) / 1.2 var(--title-font);
 			}
 
 			/* Keys: raised tiles that press in. */
-			.app button {
+			.page.app button {
 				font: var(--fs-base) / 1.25 var(--action-font);
 				font: inherit;
 				color: inherit;
@@ -77,24 +77,24 @@
 					transform 60ms,
 					box-shadow 60ms;
 			}
-			.app button:hover {
+			.page.app button:hover {
 				background: #fff;
 			}
-			.app button:active,
-			.app button.pressed {
+			.page.app button:active,
+			.page.app button.pressed {
 				transform: translateY(2px);
 				box-shadow: 0 0 0 var(--edge);
 			}
-			.app button[aria-pressed='true'] {
+			.page.app button[aria-pressed='true'] {
 				background: var(--ink);
 				color: var(--white);
 				border-color: var(--ink);
 			}
-			.app button:disabled {
+			.page.app button:disabled {
 				opacity: 0.4;
 				cursor: default;
 			}
-			.app kbd {
+			.page.app kbd {
 				font: var(--fs-small) / 1.4 var(--key-font);
 				display: inline-block;
 				min-width: 1.3em;
@@ -102,10 +102,10 @@
 				text-align: center;
 				color: var(--soft);
 			}
-			.app select,
-			.app input[type='search'],
-			.app input[type='number'],
-			.app textarea {
+			.page.app select,
+			.page.app input[type='search'],
+			.page.app input[type='number'],
+			.page.app textarea {
 				font: var(--fs-base) / 1.35 var(--body-font);
 				font: inherit;
 				color: inherit;
@@ -115,7 +115,7 @@
 				padding: 5px 8px;
 				max-width: 100%;
 			}
-			.app input[type='range'] {
+			.page.app input[type='range'] {
 				accent-color: var(--orange);
 			}
 
@@ -149,7 +149,7 @@
 			.bar button {
 				white-space: nowrap;
 			}
-			.app button.progress {
+			.page.app button.progress {
 				font-size: var(--fs-small);
 				min-width: 0;
 				background: var(--screen);
@@ -157,7 +157,7 @@
 				box-shadow: 0 2px 0 #000;
 				color: var(--dim);
 			}
-			.app button.progress:hover {
+			.page.app button.progress:hover {
 				background: #1a1a1c;
 			}
 			.progress .next {
@@ -290,7 +290,7 @@
 				flex-wrap: wrap;
 				gap: 4px;
 			}
-			.app .light {
+			.page.app .light {
 				all: unset;
 				box-sizing: border-box;
 				width: 14px;
@@ -301,33 +301,33 @@
 				box-shadow: inset 0 1px 2px #0000002a;
 				transition: transform 80ms;
 			}
-			.app .light[data-status='kept'] {
+			.page.app .light[data-status='kept'] {
 				background: var(--green);
 				box-shadow: 0 0 6px #2bd67b99;
 			}
-			.app .light[data-status='trying'] {
+			.page.app .light[data-status='trying'] {
 				background: var(--blue);
 				box-shadow: 0 0 6px #3fa9f599;
 			}
-			.app .light[data-status='music'] {
+			.page.app .light[data-status='music'] {
 				background: transparent;
 				box-shadow: inset 0 0 0 1.5px var(--edge);
 			}
-			.app .light[data-flag] {
+			.page.app .light[data-flag] {
 				outline: 1.5px solid #ff3b3baa;
 				outline-offset: 1px;
 			}
-			.app .light[data-status='kept'][data-trying] {
+			.page.app .light[data-status='kept'][data-trying] {
 				box-shadow:
 					0 0 0 2px var(--blue),
 					0 0 6px #2bd67b99;
 			}
-			.app .light[aria-current='true'] {
+			.page.app .light[aria-current='true'] {
 				outline: 2px solid var(--ink);
 				outline-offset: 2px;
 				transform: scale(1.15);
 			}
-			.app .light:hover {
+			.page.app .light:hover {
 				transform: scale(1.3);
 			}
 
@@ -349,24 +349,24 @@
 				box-shadow: 0 2px 0 var(--edge);
 			}
 			/* Sources: a calm list, like Linear's sidebar. Roomy rows, quiet headings, a soft highlight. */
-			.sources {
+			.page .sources {
 				padding: 10px 8px 16px;
 			}
-			.sources h2 {
+			.page .sources h2 {
 				color: var(--soft);
 				padding: 18px 10px 6px;
 			}
-			.sources h2:first-child {
+			.page .sources h2:first-child {
 				padding-top: 6px;
 			}
-			.sources ul {
+			.page .sources ul {
 				list-style: none;
 				margin: 0;
 				padding: 0;
 				display: grid;
 				gap: 2px;
 			}
-			.sources a {
+			.page .sources a {
 				display: flex;
 				align-items: center;
 				gap: 9px;
@@ -376,26 +376,26 @@
 				color: var(--ink);
 				text-decoration: none;
 			}
-			.sources a:hover {
+			.page .sources a:hover {
 				background: #00000008;
 			}
-			.sources a[aria-current='true'] {
+			.page .sources a[aria-current='true'] {
 				background: #d9d9d4;
 				color: var(--ink);
 			}
-			.sources .count {
+			.page .sources .count {
 				font-size: var(--fs-small);
 				margin-left: auto;
 				color: var(--soft);
 				font-variant-numeric: tabular-nums;
 			}
-			.sources .pre {
+			.page .sources .pre {
 				color: var(--soft);
 			}
-			.sources ul ul {
+			.page .sources ul ul {
 				margin: 2px 0 6px;
 			}
-			.sources ul ul a {
+			.page .sources ul ul a {
 				min-height: 26px;
 				padding-left: 18px;
 			}
@@ -448,22 +448,22 @@
 			#map[hidden] {
 				display: none;
 			}
-			.tool {
+			.page .tool {
 				padding: 16px 22px;
 				max-width: 54rem;
 				color: var(--white);
 			}
-			.tool a {
+			.page .tool a {
 				color: var(--blue);
 			}
-			.tool button {
+			.page .tool button {
 				color: var(--ink);
 			}
-			.tool th,
-			.tool td {
+			.page .tool th,
+			.page .tool td {
 				border-color: #ffffff1a;
 			}
-			.tool pre {
+			.page .tool pre {
 				color: var(--green);
 			}
 
@@ -634,14 +634,14 @@
 				align-items: center;
 				gap: 12px;
 			}
-			.app button.keep {
+			.page.app button.keep {
 				font-size: var(--fs-small);
 				display: grid;
 				justify-items: center;
 				gap: 3px;
 				padding: 7px 2px 6px;
 			}
-			.app button.keep::before {
+			.page.app button.keep::before {
 				content: '';
 				width: 18px;
 				height: 18px;
@@ -649,7 +649,7 @@
 				background: var(--orange);
 				box-shadow: inset 0 -3px 0 #0000002a;
 			}
-			.app button.keep:disabled::before {
+			.page.app button.keep:disabled::before {
 				background: var(--builtin);
 			}
 			.keep-label {
@@ -703,26 +703,26 @@
 				color: var(--red);
 				min-height: 1.45em;
 			}
-			.app details:not(.studio-nav-fold) {
+			.page.app details:not(.studio-nav-fold) {
 				border-top: 1px solid var(--edge);
 				padding-top: 8px;
 			}
-			.app summary:not(.studio-nav-tab) {
+			.page.app summary:not(.studio-nav-tab) {
 				cursor: pointer;
 				color: var(--soft);
 			}
-			.app details[open]:not(.studio-nav-fold) > summary {
+			.page.app details[open]:not(.studio-nav-fold) > summary {
 				margin-bottom: 8px;
 			}
 
-			.app summary:not(.studio-nav-tab) {
+			.page.app summary:not(.studio-nav-tab) {
 				font-family: var(--action-font);
 			}
-			.app code,
-			.app pre {
+			.page.app code,
+			.page.app pre {
 				font: inherit;
 			}
-			.app pre {
+			.page.app pre {
 				white-space: pre-wrap;
 				overflow-wrap: anywhere;
 			}
@@ -730,19 +730,19 @@
 				font-family: var(--body-font);
 			}
 			/* Forms: the label sits over its field. */
-			.app form p {
+			.page.app form p {
 				margin: 8px 0;
 			}
-			.app form label {
+			.page.app form label {
 				display: grid;
 				gap: 4px;
 			}
-			.app form label:has([type='checkbox']) {
+			.page.app form label:has([type='checkbox']) {
 				display: flex;
 				align-items: center;
 				gap: 8px;
 			}
-			.app textarea {
+			.page.app textarea {
 				width: 100%;
 				box-sizing: border-box;
 				resize: vertical;
