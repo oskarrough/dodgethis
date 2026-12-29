@@ -85,8 +85,8 @@ function startStudio(app, run, back, params) {
 					</div>
 				</div>
 				<div class="studio-scenes" role="group" aria-label="Scene"></div>
-				<div class="studio-takes" role="group" aria-label="Version" hidden></div>
 				<div class="studio-actions" role="group" aria-label="Movement"></div>
+				<div class="studio-takes" role="group" aria-label="Version" hidden></div>
 				<input class="studio-link" type="text" readonly hidden aria-label="Link to this moment">
 			</div>
 			<aside class="studio-card studio-roster" id="studio-roster">
@@ -175,7 +175,6 @@ function startStudio(app, run, back, params) {
 		const card = cardEl.getBoundingClientRect()
 		const scrub = scrubRoot.hidden ? null : scrubRoot.getBoundingClientRect()
 		const across = phone.matches
-		captionEl.style.left = ''
 		const caption = captionEl.getBoundingClientRect()
 		// On a phone the caption sits up top, the roster folded away, and the sitter takes what is left.
 		const top = across ? Math.max(card.bottom, caption.bottom) : 0
@@ -209,16 +208,8 @@ function startStudio(app, run, back, params) {
 		}
 		shift.y = (top + bottom - H) / 2 / H
 		if (across) return fitFrom(0)
-		// Beside the roster the caption is lettered just left of the plinth's rim, worked out from the
-		// home view, so it holds still while the camera turns. If the plinth leaves too little room,
-		// the sitter moves right instead.
-		const clear = card.right + 44 // past the roster's step tabs
-		fitFrom(clear)
-		const reach = Math.max(spans[0], plinth.scale.x)
-		const rim = clear + (W - clear) / 2 - (reach / (home.distance * tanHalf)) * (H / 2)
-		const from = Math.max(clear, rim - 28 - caption.width)
-		captionEl.style.left = `${from - cardEl.parentElement.getBoundingClientRect().left}px`
-		if (from + caption.width + 16 > rim) fitFrom(from + caption.width + 16)
+		// The caption never moves, so the sitter always stands in the middle of what is left beside it.
+		fitFrom(caption.right + 16)
 	}
 	window.addEventListener('resize', layout, { signal })
 	canvas.addEventListener(
@@ -395,17 +386,20 @@ function startStudio(app, run, back, params) {
 	// A creature has one place in the roster, however many scenes it sits for.
 	const ownerOf = (s) => subjects.find((o) => o.id === s.of) ?? s
 
-	let reserved = false
-	// Hold the room the longest name and the fullest set of movements need, so nothing below jumps.
+	let reservedFor = null
+	// Hold the room the longest name needs, and the fullest of a creature's scenes with versions listed
+	// below their movements, so nothing jumps.
 	function reserve() {
+		if (!subject) return
 		nameEl.style.minHeight = actionsEl.style.minHeight = ''
 		const keep = [nameEl.textContent, actionsEl.innerHTML]
 		let nameH = 0,
 			actionsH = 0
 		for (const s of subjects) {
 			nameEl.textContent = ownerOf(s).name
-			actionsEl.innerHTML = actionButtons(s, null)
 			nameH = Math.max(nameH, nameEl.offsetHeight)
+			if (!s.takes || ownerOf(s) !== ownerOf(subject)) continue
+			actionsEl.innerHTML = actionButtons(s, null)
 			actionsH = Math.max(actionsH, actionsEl.offsetHeight)
 		}
 		nameEl.textContent = keep[0]
@@ -427,8 +421,8 @@ function startStudio(app, run, back, params) {
 		const owner = ownerOf(subject)
 		nameEl.textContent = owner.name
 		const scenes = subjects.filter((s) => ownerOf(s) === owner)
-		scenesEl.hidden = scenes.length < 2
-		scenesEl.innerHTML = scenes
+		// A creature with a single scene keeps the empty row, so the movements start at one height for all.
+		scenesEl.innerHTML = (scenes.length < 2 ? [] : scenes)
 			.map(
 				(s) =>
 					`<button type="button" data-scene="${s.id}" aria-pressed="${s === subject}">${escapeHtml(s.scene ?? 'Alone')}</button>`,
@@ -436,8 +430,8 @@ function startStudio(app, run, back, params) {
 			.join('')
 		actionsEl.innerHTML = actionButtons(subject, action)
 		paintTakes()
-		if (!reserved) {
-			reserved = true
+		if (reservedFor !== owner) {
+			reservedFor = owner
 			reserve()
 		}
 		for (const button of listEl.querySelectorAll('button')) {

@@ -576,19 +576,12 @@ function ferryman() {
 	}
 }
 
-// The weight of the walkers is on trial: how they move today beside how they would move.
-const trialTakes = [
-	{ id: 'now', name: 'Now' },
-	{ id: 'prototype', name: 'Prototype' },
-]
-
 function snapper() {
 	const pace = (2.6 * Math.PI) / 1.15 // stride per second at a trot
 	const biteAt = lead
 	return {
 		id: 'snapper',
 		group: 'world',
-		takes: trialTakes,
 		actions: [
 			clip('hop', 'Hop', 2.4),
 			{
@@ -601,7 +594,7 @@ function snapper() {
 			const figure = snapperFigure(0)
 			holder.add(figure.root)
 			return {
-				draw(t, action, take) {
+				draw(t, action) {
 					const s = {
 						stride: action === 'hop' ? t * pace : 0,
 						attackAt: action === 'bite' ? biteAt : null,
@@ -619,7 +612,7 @@ function snapper() {
 						rocking: 0,
 						shuffle: 0,
 					}
-					figure.draw(take === 'now' ? pose : weighed(pose, s, t), t)
+					figure.draw(weighed(pose, s, t), t)
 				},
 				dispose: () => figure.dispose(),
 			}
@@ -836,6 +829,12 @@ function heronBasin() {
 		},
 	}
 }
+
+// Her weight is on trial: how she moves today beside how she would move.
+const heronTakes = [
+	{ id: 'now', name: 'Now' },
+	{ id: 'prototype', name: 'Prototype' },
+]
 
 function heron() {
 	const pace = (1.2 * Math.PI) / 1.05
@@ -1385,10 +1384,10 @@ export const subjects = [
 	restingPuffer(),
 	rosca(),
 	snapper(),
-	hunting('snapper', 'Snapper hunting', trialTakes),
+	hunting('snapper', 'Snapper hunting'),
 	snapperFetching(),
 	heron(),
-	hunting('heron', 'Heron hunting', trialTakes),
+	hunting('heron', 'Heron hunting', heronTakes),
 	ferryman(),
 	copycat(),
 	copycatBridge(),

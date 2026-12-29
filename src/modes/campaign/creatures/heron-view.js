@@ -5,7 +5,6 @@ import { hex } from '../../../core/style.js'
 import { affronted } from './blow.js'
 import { heronFigure } from './heron-figure.js'
 import { heronPose, rift } from './heron.js'
-import { facing } from './weight.js'
 
 // A narrow amber slit, distinct from the round, traversable campaign gate.
 // It stands on ground at 0, 3.3 metres high when fully open.
@@ -67,7 +66,8 @@ export function createFlock(root, own, shots) {
 				figure.root.visible = !!bird && t >= bird.enterAt
 				if (!figure.root.visible) return
 				figure.root.position.copy(bird)
-				figure.root.rotation.y = facing(bird)
+				// Her weight (heron-weight.js) is still on trial in Studio, and not worn here.
+				figure.root.rotation.y = bird.yaw
 				const pose = heronPose(bird, t)
 				path.visible = !!bird.shadow && bird.downAt === null && pose.coil > 0 && pose.stuckAge === 0
 				if (path.visible) path.scale.set(0.5, 1, (bird.reach + 3.5) * Math.min(1, pose.coil * 2.5))

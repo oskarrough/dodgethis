@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { makeStyleMaterial } from '../core/stylepass.js'
 import { affronted, recoil } from '../modes/campaign/creatures/blow.js'
+import { weighed as weighedHeron } from '../modes/campaign/creatures/heron-weight.js'
 import { createHeron, heronPose, stepHerons } from '../modes/campaign/creatures/heron.js'
 import { heronFigure } from '../modes/campaign/creatures/heron-figure.js'
 import { between } from '../modes/campaign/creatures/motion.js'
@@ -98,14 +99,9 @@ const hunters = {
 			return { me, step }
 		},
 		figure: () => snapperFigure(0),
-		draw(figure, me, t, take) {
-			const pose = recoil(snapperPose(me, t), me, t)
-			if (take === 'now') {
-				figure.root.rotation.y = me.yaw
-				return figure.draw(pose, t)
-			}
+		draw(figure, me, t) {
 			figure.root.rotation.y = facing(me)
-			figure.draw(weighed(pose, me, t), t)
+			figure.draw(weighed(recoil(snapperPose(me, t), me, t), me, t), t)
 		},
 	},
 	heron: {
@@ -129,8 +125,9 @@ const hunters = {
 		},
 		figure: () => heronFigure(0),
 		draw(figure, me, t, take) {
-			figure.root.rotation.y = take === 'now' ? me.yaw : facing(me)
-			figure.draw(affronted(heronPose(me, t), me, t), t, me.hurt)
+			const pose = affronted(heronPose(me, t), me, t)
+			figure.root.rotation.y = take === 'now' ? me.yaw : facing(me, pose.coil)
+			figure.draw(take === 'now' ? pose : weighedHeron(pose, me, t), t, me.hurt)
 		},
 	},
 }

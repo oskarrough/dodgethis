@@ -215,7 +215,7 @@ export function createSnappers(
 	function step(t, dt) {
 		const before = stood(snappers)
 		const bitten = hunt(t, dt)
-		settle(snappers, before, dt, 4.9)
+		settle(snappers, before, dt, { pace: 4.9 })
 		return bitten
 	}
 

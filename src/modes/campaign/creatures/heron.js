@@ -19,6 +19,8 @@ const coilTime = 0.62,
 	recovery = 0.48
 const impact = coilTime + strikeTime
 const billLength = 1.65
+// She is slower to come round than a Snapper, and rocks longer on her two reeds.
+const gait = { pace: 2.15, turn: 10, look: 20, quick: 8, shove: 6, pull: 70, drag: 7, tread: 1.5 }
 
 export function createHeron(x, z, stride, lane = x, enterAt = 0) {
 	return {
@@ -145,7 +147,7 @@ function stalk(bird, birds, t, dt, player, blocked, supported) {
 export function stepHerons(birds, t, dt, player, env) {
 	const before = stood(birds)
 	const struck = hunt(birds, t, dt, player, env)
-	settle(birds, before, dt, 2.15)
+	settle(birds, before, dt, gait)
 	return struck
 }
 

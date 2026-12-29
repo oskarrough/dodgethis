@@ -78,15 +78,17 @@ const CSS = `
 .studio-nav-tab::marker{content:''}
 .studio-nav-tab::before,.studio-nav-tab::after{content:'';position:absolute;inset:0 5px 5px 0;pointer-events:none;background:no-repeat 0 0/100% 100%}
 .studio-nav-tab::before{z-index:-1;background-color:var(--tint);clip-path:polygon(4% 5%,55% 8%,97% 3%,94% 50%,98% 95%,45% 92%,3% 97%,7% 44%)}
-.studio-nav-tab[aria-current],summary.studio-nav-tab{--tint:var(--wash)}
-.studio-nav-tab:active,.studio-nav-tab[aria-current]{transform:translate(2px,2px)}
+summary.studio-nav-tab{--tint:var(--wash)}
+.studio-nav .studio-nav-tab[aria-current]{background:none;border-image:url(/splash/wash-day.webp) 0 48 fill/0 20px/7px 9px 5px}
+.studio-nav-tab[aria-current]::before,.studio-nav-tab[aria-current]::after{display:none}
+.studio-nav-tab:active{transform:translate(2px,2px)}
 .studio-nav-tab:focus-visible,.studio-nav-item:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-@media (hover:hover){.studio-nav-tab:not([aria-current]):hover{--tint:color-mix(in srgb,var(--wash) 45%,var(--paper))}.studio-nav-item:hover{background:color-mix(in srgb,var(--wash) 55%,transparent)}}
+@media (hover:hover){.studio-nav-tab:not([aria-current]):hover{--tint:color-mix(in srgb,var(--wash) 45%,var(--paper))}.studio-nav-item:not([aria-current]):hover{translate:0 -2px}}
 .studio-nav-tab svg{width:13px;height:13px;transition:rotate .12s}
 .studio-nav-fold[open] svg{rotate:180deg}
 .studio-nav-menu{position:absolute;z-index:30;top:calc(100% + 6px);left:0;min-width:180px;padding:6px 0;background:var(--paper);border:1.5px solid var(--ink);border-radius:10px;box-shadow:0 10px 30px #0006}
 .studio-nav-item{display:block;padding:9px 16px;font:400 17px/1.25 var(--body-font,'Redaction page',Georgia,serif);color:var(--ink)!important;text-decoration:none!important}
-.studio-nav-item[aria-current]{background:var(--wash)}
+.studio-nav-item[aria-current]{border-image:url(/splash/wash-day.webp) 0 48 fill/0 20px/0 stretch}
 .studio-nav.float{position:fixed;top:12px;right:12px;z-index:40}
 .studio-nav.float .studio-nav-tabs{display:none}
 .studio-nav.float .studio-nav-fold{display:block}
