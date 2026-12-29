@@ -114,6 +114,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			// Level 0 is the Playground: the mesa with plates, targets and doors.
 			let level = campaignLevel(options.level ?? params.get('level'))
 			const range = !island && params.has('range')
+			// On trial: a whirl costs as much fight time per degree as a full sweep does (T.sweep).
+			const turnTrial = !island && params.get('trial') === 'turn'
 			const fromStudio = params.get('from') === 'studio'
 			// The Playground is for building, so its E and F are the player's.
 			const workshop = workshopOpen() || (!level && !island)
@@ -205,7 +207,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let checkpoint = null
 			let waitForRelease = false
 			let sim, timeline, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
-			let turn, turnSpeed, knock, rimHold, stairOffset
+			let turn, turnSpeed, whirl, heldFor, flow, knock, rimHold, stairOffset
 			const closeCall = createCloseCall()
 			const reins = createReins()
 			let tumble = null // the live fall over an edge, while the court slows for the beat
@@ -259,8 +261,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				turnAge = stillFor = idleFor = keptFor = restedFor = settledFor = 0
 				beckoning = false
 				callAt = null
-				turn = turnSpeed = 0
-				scale = T.idle
+				turn = turnSpeed = whirl = heldFor = 0
+				scale = flow = T.idle
 			}
 
 			const forSim = (draft) => activeLevel.forSim(draft)
@@ -955,7 +957,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					left -= dt
 					first = false
 					if (portal) continue
-					const grab = phase === 'play' ? { now: clock - left / scale, bob: bob() } : null
+					const grab = phase === 'play' ? { now: clock - left / flow, bob: bob() } : null
 					if (grab) sim.finishGrab(grab.now, grab.bob)
 					if (phase === 'play' && sim.over) {
 						playedScale = (seconds - left) / realDt
@@ -1029,6 +1031,14 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					T.sweepSpeed,
 					THREE.MathUtils.damp(turnSpeed, dt > 0 ? turn / dt : 0, 32, dt),
 				)
+				// Uncapped by sweepSpeed, but never faster than whole time can charge for.
+				// A turn made while a clean hit held the clock is spread over that hold.
+				const turned = dt > 0 ? turn / (dt + heldFor) : 0
+				heldFor = 0
+				whirl =
+					turnTrial && level === 5
+						? Math.min(T.sweepSpeed / T.sweep, THREE.MathUtils.damp(whirl, turned, 32, dt))
+						: 0
 				turn = 0
 				const look =
 					T.idle + (T.sweep - T.idle) * THREE.MathUtils.smoothstep(turnSpeed, 0, T.sweepSpeed)
@@ -1049,8 +1059,11 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				}
 				const rate = hanging || target > scale ? T.rise : T.fall
 				scale += (target - scale) * Math.min(1, rate * dt)
+				// Added outside `scale`, the surcharge leaves with the turn instead of settling after it.
+				const surcharge = hanging ? 0 : T.sweep * Math.max(0, whirl / T.sweepSpeed - 1)
+				flow = Math.min(1, scale + surcharge)
 				const before = { x: p.x, z: p.z }
-				stepWorld(Math.min(dt, 1 / 30) * scale, input, dt)
+				stepWorld(Math.min(dt, 1 / 30) * flow, input, dt)
 				if (p.grounded) walked += Math.hypot(p.x - before.x, p.z - before.z)
 				if (portal) {
 					if (p.y <= 0 && !onFloor(p)) resetWalk()
@@ -1338,7 +1351,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				} else if (active) {
 					// Hitstop holds only the live clock, never the inspection controls.
 					rimHold = Math.max(0, rimHold - dt)
-					if (rimHold > 0) return
+					if (rimHold > 0) {
+						heldFor += dt
+						return
+					}
 					frame = advance(dt)
 					if (!frame) return
 				} else if (portal) frame = portal.walk.frame()
