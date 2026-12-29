@@ -115,9 +115,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			// Level 0 is the Playground: the mesa with plates, targets and doors.
 			let level = campaignLevel(options.level ?? params.get('level'))
 			const range = !island && params.has('range')
-			// On trial: a whirl costs as much fight time per degree as a full sweep does (T.sweep).
-			// A near miss slows nothing there, so the trial is judged on its own.
-			const turnTrial = !island && params.get('trial') === 'turn'
 			const fromStudio = params.get('from') === 'studio'
 			// The Playground is for building, so its E and F are the player's.
 			const workshop = workshopOpen() || (!level && !island)
@@ -211,7 +208,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let sim, timeline, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
 			let turn, turnSpeed, whirl, heldFor, flow, heartbeat, dodged, knock, rimHold, stairOffset
 			const closeCall = createCloseCall()
-			const nearMiss = level && !range && !turnTrial ? createNearMiss(run.signal) : null
+			const nearMiss = level && !range ? createNearMiss(run.signal) : null
 			const reins = createReins()
 			let tumble = null // the live fall over an edge, while the court slows for the beat
 			let framing = null // how the replay keeps the fatal throw in view
@@ -1053,8 +1050,9 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				// A turn made while a clean hit held the clock is spread over that hold.
 				const turned = dt > 0 ? turn / (dt + heldFor) : 0
 				heldFor = 0
+				// In a level's fight a whirl costs as much time per degree as a full sweep does.
 				whirl =
-					turnTrial && level === 5
+					level && !range
 						? Math.min(T.sweepSpeed / T.sweep, THREE.MathUtils.damp(whirl, turned, 32, dt))
 						: 0
 				turn = 0
@@ -1086,7 +1084,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				const rate = hanging || spared || target > scale ? T.rise : T.fall
 				scale += (target - scale) * Math.min(1, rate * dt)
 				// Added outside `scale`, the surcharge leaves with the turn instead of settling after it.
-				const surcharge = hanging ? 0 : T.sweep * Math.max(0, whirl / T.sweepSpeed - 1)
+				const surcharge = hanging || spared ? 0 : T.sweep * Math.max(0, whirl / T.sweepSpeed - 1)
 				flow = Math.min(1, scale + surcharge)
 				const before = { x: p.x, z: p.z }
 				stepWorld(Math.min(dt, 1 / 30) * flow, input, dt)

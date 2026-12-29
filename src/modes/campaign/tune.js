@@ -255,7 +255,7 @@ export default {
 	arrow: { tap: 0.014, speed: 2.85, ramp: 0.34 }, // radians, radians/s, real seconds to full speed
 	// Time: standing still runs the world at `idle`; movement runs it whole except at the crest of a jump.
 	idle: 0.06,
-	sweep: 0.33, // fastest the court runs from looking around alone
+	sweep: 0.33, // how fast the court runs through a full sweep; in a level's fight a whirl runs it faster
 	sweepSpeed: 2.35, // radians per real second for a full sweep
 	rise: 22, // per second, toward whole time
 	fall: 9, // per second, back toward idle
