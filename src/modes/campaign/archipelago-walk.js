@@ -1,5 +1,4 @@
 import { backOnRaceBridge, backOnWestBridge } from './courts/west-bridge.js'
-import { workshopOpen } from '../../core/workshop.js'
 import { count, setPlace } from '../../core/telemetry.js'
 import * as THREE from 'three'
 import { createCamera } from './camera.js'
@@ -1850,8 +1849,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 		if (active && e.code.startsWith('Arrow')) e.preventDefault()
 		if (e.repeat) return
 		if (!fromStudio && active && (e.code === 'Backquote' || e.key === '~')) {
-			// Where Backquote already opens the Tuner, leave it the unshifted key.
-			if (workshopOpen() && !e.shiftKey && e.key !== '~') return
+			// The unshifted key belongs to the Tuner.
+			if (!e.shiftKey && e.key !== '~') return
 			if (e.target?.closest?.('dialog[open], .player-feedback, .tuner')) return
 			e.preventDefault()
 			e.stopPropagation()

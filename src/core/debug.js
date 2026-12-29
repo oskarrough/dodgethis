@@ -84,6 +84,7 @@ export function createDebugPanel() {
 	let tuner = null
 	let loading = null
 	let visible = false
+	let openings = 0
 	let inert = false
 	function ensureTuner() {
 		if (tuner) return Promise.resolve(tuner)
@@ -133,8 +134,15 @@ export function createDebugPanel() {
 		// Backquote opens and hides the tuner.
 		show() {
 			visible = true
+			openings++
 			if (tuner) tuner.show(true)
 			else ensureTuner()
+		},
+		// Returns a check for whether the Tuner has been open at any time from this call on.
+		watch() {
+			const before = openings
+			const already = visible
+			return () => already || openings !== before
 		},
 		hide() {
 			visible = false

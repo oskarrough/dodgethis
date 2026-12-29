@@ -220,6 +220,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let paused = false
 			let clock = 0
 			const authored = ranked && (!island || params.size === 0)
+			// Changed values must not set a best: a round that saw the Tuner open does not count.
+			const tuned = run.debug.panel?.watch()
 			let measure = !workshop && authored ? challengeRound(run.signal, () => clock, !!island) : null
 			let playedScale = 0
 			let terrainTime = 0
@@ -1217,6 +1219,11 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			function scoreWin() {
 				const beaten = Number.isFinite(sim.king?.hitAt) ? sim.king.hitAt : sim.endedAt
 				const seconds = (beaten ?? sim.t).toFixed(1)
+				if (tuned?.()) {
+					ranked = false
+					measure?.end('abandoned')
+					measure = null
+				}
 				measure?.end('won', Number(seconds))
 				const tenths = Number(seconds) * 10
 				const time = `${seconds}\u2009s`

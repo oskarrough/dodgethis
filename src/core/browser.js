@@ -284,7 +284,16 @@ export function createBrowserApp() {
 		if (enabled || import.meta.env.DEV) window.dt = proof
 	}
 	setDiagnostics(diagnostics)
+	// In a campaign without the workshop, the key opens the Tuner alone: no diagnostics and no window.game.
+	let peeking = false
+	function setPeeking(open) {
+		peeking = open
+		panel.ignoreSaved(!open)
+		if (open) panel.show()
+		else panel.hide()
+	}
 	app.on('mode', (id) => {
+		if (peeking) setPeeking(false)
 		setPlace(id)
 		const shut = tunerShut(id)
 		if (shut && diagnostics) setDiagnostics(false)
@@ -295,8 +304,16 @@ export function createBrowserApp() {
 		(e) => {
 			if (e.defaultPrevented || e.repeat) return
 			if (e.code !== 'Backquote' && !(app.modes.active === 'home' && e.key === '~')) return
-			if (tunerShut(app.modes.active)) return
-			setDiagnostics(!diagnostics)
+			const altGraph = e.getModifierState('AltGraph')
+			if (e.metaKey || ((e.ctrlKey || e.altKey) && !altGraph)) return
+			if (
+				e.target?.closest?.(
+					'input:not([type="range"]), textarea, select, [contenteditable], dialog[open]',
+				)
+			)
+				return
+			if (!tunerShut(app.modes.active)) setDiagnostics(!diagnostics)
+			else if (app.modes.active === 'campaign') setPeeking(!peeking)
 		},
 		{ signal: app.signal },
 	)
