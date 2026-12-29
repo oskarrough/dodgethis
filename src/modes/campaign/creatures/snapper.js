@@ -105,22 +105,7 @@ export function createSnappers(
 	// `gapes`, in a first meeting: he holds his mouth wide open so long before he bites.
 	// `shadow`: his shadow runs ahead of every charge, as far as the stone he would meet.
 	// `floors` does to him what it does to you: sand clogs his run, and on glaze he can't stop.
-	// `crossbite`: they hunt from both sides of you, and one who misses you bites whoever stands behind.
-	{
-		emit,
-		touches,
-		miss,
-		supported,
-		navigation,
-		struck,
-		maul,
-		calm,
-		goal,
-		gapes,
-		shadow,
-		floors,
-		crossbite,
-	},
+	{ emit, touches, miss, supported, navigation, struck, maul, calm, goal, gapes, shadow, floors },
 ) {
 	const snappers = []
 	const footing = (p) => floors?.at({ x: p.x, y: 0, z: p.z }) ?? null
@@ -179,6 +164,7 @@ export function createSnappers(
 	// Use the mesa's existing corner planner only when the direct run is blocked.
 	const { sweepObstacles } = navigation
 	const route = pursuit(player, obstacles, snapperRadius, navigation)
+	// They hunt from both sides of you, and one who misses you bites the friend behind.
 	const others = (s) => snappers.filter((b) => b !== s && b.downAt === null)
 	const body = (b) => ({ x: b.x, z: b.z, r: snapperRadius })
 	const inTheWay = (s) => sweepObstacles(s, player, toothRadius, others(s).map(body)) !== null
@@ -197,7 +183,7 @@ export function createSnappers(
 	}
 
 	function chase(s, dt) {
-		const target = goal?.(s) ?? (crossbite ? flank(s) : player)
+		const target = goal?.(s) ?? flank(s)
 		const to = route(s, target)
 		if (!to) return
 		const step = Math.min(4.9 * pace(s) * dt, gap(s, to))
@@ -254,8 +240,8 @@ export function createSnappers(
 				s.yaw = Math.atan2(player.x - s.x, player.z - s.z)
 				const waits =
 					t < s.readyAt || snappers.some((b) => b.attackAt !== null && t - b.attackAt < 1.02)
-				if (waits || (crossbite && inTheWay(s))) {
-					if (distance > 2.65 || (crossbite && flank(s) !== player)) chase(s, dt)
+				if (waits || inTheWay(s)) {
+					if (distance > 2.65 || flank(s) !== player) chase(s, dt)
 					continue
 				}
 				s.attackAt = t
@@ -287,7 +273,7 @@ export function createSnappers(
 			// Whoever is behind you when you step aside. Struck, he is out, and the biter is a tooth short.
 			let friend = null
 			let caught = Infinity
-			for (const b of crossbite ? others(s) : []) {
+			for (const b of others(s)) {
 				const at = sweepObstacles(from, to, toothRadius, [body(b)])
 				if (at !== null && at < caught) [friend, caught] = [b, at]
 			}

@@ -490,7 +490,6 @@ export function createSimulation(
 							catchOnMiss()
 					},
 					shadow: !!encounter.shadows,
-					crossbite: !!encounter.crossbite,
 					floors,
 					emit: fact,
 					touches: playerContact,
@@ -2816,7 +2815,7 @@ export function createSimulation(
 	}
 
 	// He has bitten the wall. The tooth springs back over his head, the way he came, into the open.
-	// Or he has bitten the friend behind you (`crossbite`), who has had enough and leaves the fight.
+	// Or he has bitten the friend behind you, who has had enough and leaves the fight.
 	function loseTooth(s, mouth, rim, friend) {
 		if (rim) {
 			s.readyAt = sim.t + 0.5

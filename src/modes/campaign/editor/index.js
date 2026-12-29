@@ -420,7 +420,6 @@ export function readDraft(
 		wheel,
 		shadows,
 		crossfire,
-		crossbite,
 		oneBall,
 		nido,
 		king,
@@ -479,7 +478,6 @@ export function readDraft(
 		...(crossfire?.stops === true && {
 			crossfire: { stops: true, ...(crossfire.bites === true && { bites: true }) },
 		}),
-		...(crossbite === true && { crossbite }),
 		...(oneBall === true && { oneBall }),
 		...(nido === true && { nido }),
 		...(king && { king: point(king) }),

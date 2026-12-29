@@ -62,7 +62,6 @@
 	{
 		"title": "Loggia",
 		"seed": 52,
-		"crossbite": true,
 		"spawn": { "x": -10.5, "z": 4.6 },
 		"snappers": [
 			{ "preset": "snapper", "x": -10.5, "z": 0.1 },
@@ -226,7 +225,6 @@
 		"title": "High Bastion",
 		"seed": 158,
 		"crossfire": { "stops": true, "bites": true },
-		"crossbite": true,
 		"spawn": { "x": 26.25, "z": -7 },
 		"snappers": [{ "preset": "snapper", "x": 25.15, "z": -12.3 }],
 		"jars": [
