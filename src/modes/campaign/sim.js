@@ -2538,7 +2538,7 @@ export function createSimulation(
 		blow.rise = (contact.y - jar.y) / jar.scale
 		if (!jar.alive) return sim.over ? undefined : gaban.missed(jar, sim.t)
 		if (jar.coat && !(keepaway || gaban).struck(jar, ball, sim.t)) return
-		if (!keepaway && (!precision || jar.coat) && !jar.cracked) {
+		if (!keepaway && !encounter.oneHit && (!precision || jar.coat) && !jar.cracked) {
 			jar.cracked = true
 			fact('crack', { jar: jar.index, ball: ball.id, ...contact, ...blow })
 			if (firstFight) {

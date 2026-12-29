@@ -8,9 +8,9 @@ import T from './tune.js'
 const radius = 1.3
 const openTime = 0.85
 
-function inscription(nextLevel, seconds) {
+function inscription(nextLevel, seconds, words) {
 	const destination = nextLevel === null ? 'Home' : `Level ${nextLevel}`
-	const label = portalLabel(`${seconds.toFixed(1)} s  →  ${destination}`, {
+	const label = portalLabel(words ?? `${seconds.toFixed(1)} s  →  ${destination}`, {
 		width: 1024,
 		height: 176,
 		fontSize: 112,
@@ -47,7 +47,10 @@ function createHomeDestination(r) {
 	}
 }
 
-export function createLevelPortal(app, { at, yaw, nextLevel, seconds, near, far = null, glow }) {
+export function createLevelPortal(
+	app,
+	{ at, yaw, nextLevel, words, seconds, near, far = null, glow },
+) {
 	const home = far ? null : createHomeDestination(radius)
 	const destination = far ? portalExit(far, radius) : home
 	const farPalette = far ? { ...far.palette, glow } : null
@@ -84,7 +87,7 @@ export function createLevelPortal(app, { at, yaw, nextLevel, seconds, near, far 
 	const exitNormal = destination.normal.clone()
 	portal.place(centre, normal)
 	portal.exit(destination.exit, exitNormal)
-	const label = inscription(nextLevel, seconds)
+	const label = inscription(nextLevel, seconds, words)
 	portal.object.add(label)
 	app.scene.add(portal.object)
 	portal.open()

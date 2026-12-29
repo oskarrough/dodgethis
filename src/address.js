@@ -57,6 +57,7 @@ export function addressFor({ mode, screen, others, setup, room, world, level, ed
 		if (world) keep(guestOptions)
 		else {
 			if (level) url.searchParams.set('level', String(level))
+			else if (from.searchParams.has('dodgeball')) keep(['dodgeball'])
 			else if (level === 0)
 				url.searchParams.set(
 					'playground',
