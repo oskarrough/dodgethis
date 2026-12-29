@@ -886,8 +886,44 @@ export const sounds = {
 	'jar.sigh': sound('Jars', 'The yawn gets out of her after all', (a, point, gain, how) =>
 		a.blip({ ...how, freq: 390, slideTo: 170, dur: 0.6, gain: 0.2 * gain }),
 	),
-	'tinaja.gulp': sound('Tinaja', 'She swallows a ball', (a, point, gain, how) =>
-		a.playSample(WOOD, { ...how, gain: 0.9 * gain, rate: 0.65 }),
+	'tinaja.gulp': trial(
+		sound(
+			'Tinaja',
+			'She swallows a ball: it knocks her lip, plunges into the water and two bubbles come up',
+			(a, point, gain, { spatial, rate = 1 }) => {
+				a.playSample(WOOD, { spatial, gain: 0.5 * gain, rate: 0.65 * rate })
+				a.blip({
+					spatial,
+					delay: 0.04,
+					attack: 0.02,
+					freq: 260 * rate,
+					slideTo: 80 * rate,
+					dur: 0.2,
+					gain: 0.5 * gain,
+				})
+				a.playSample(DROP, { spatial, delay: 0.06, gain: 0.35 * gain, rate: 0.45 * rate })
+				for (const [delay, freq, level] of [
+					[0.21, 130, 0.36],
+					[0.31, 175, 0.22],
+				]) {
+					a.blip({
+						spatial,
+						delay,
+						freq: freq * rate,
+						slideTo: 2.1 * freq * rate,
+						dur: 0.1,
+						gain: level * gain,
+					})
+					a.playSample(DROP, {
+						spatial,
+						delay: delay + 0.03,
+						gain: 0.4 * level * gain,
+						rate: (freq / 260) * rate,
+					})
+				}
+			},
+		),
+		(a, point, gain, how) => a.playSample(WOOD, { ...how, gain: 0.9 * gain, rate: 0.65 }),
 	),
 	'king.snatch': sound('The king', 'He snatches your ball for his crown', (a, point, gain, how) =>
 		a.playSample(POPUP, { ...how, gain: 0.9 * gain, rate: 0.8 }),
