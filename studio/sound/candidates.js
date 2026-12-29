@@ -2,7 +2,7 @@
 import * as audio from '/src/core/audio.js'
 import * as swap from '/src/core/sound-swap.js'
 import { createSounds } from '/src/modes/moba/sounds.js'
-import { playUse, uses } from './uses.js'
+import { comparisons, onTrial, playUse, uses } from './uses.js'
 
 createSounds(audio)
 audio.previewMusic(null)
@@ -126,6 +126,31 @@ $('sources').replaceChildren(
 		),
 	]),
 )
+// Old and new, and the whole attack, each with its key.
+const compare = (id) => {
+	const list = comparisons(audio, id)
+	if (!list.length) return []
+	const keys = list.map(({ key, text, play }) => {
+		const b = button('', () => (stop(), play()))
+		b.append(el('kbd', { textContent: key }), text)
+		b.dataset.key = key
+		return b
+	})
+	return [el('div', { className: 'keys' }, ...keys)]
+}
+// Everything of this creature's that waits for a choice, on one page.
+const trials = (source) =>
+	ids
+		.filter((id) => uses[id].source === source && onTrial(id))
+		.map((id) =>
+			el(
+				'section',
+				{},
+				el('h2', { textContent: id }),
+				el('p', { textContent: uses[id].about }),
+				...compare(id),
+			),
+		)
 function draw() {
 	const id = uses[selected()] ? selected() : ids[0]
 	for (const b of $('strip').querySelectorAll('button'))
@@ -146,9 +171,13 @@ function draw() {
 		el('h3', { textContent: 'Current pick' }),
 		el('p', { textContent: playing }),
 		button('Play current pick', () => current(id), { id: 'play-current' }),
+		...compare(id),
 	)
 	const list = (shortlists[id] ?? []).slice(0, 5)
+	const waiting = trials(uses[id].source)
+	$('tabs').textContent = waiting.length ? 'On trial, old and new' : 'Top five candidates'
 	$('tool').replaceChildren(
+		...waiting,
 		...(list.length
 			? list.map((c, i) =>
 					el(
@@ -162,19 +191,28 @@ function draw() {
 						el('p', { textContent: `${c.why} · gain ×${c.gain}` }),
 					),
 				)
-			: [
-					el('p', {
-						textContent: uses[id].music
-							? 'Music has no library shortlist.'
-							: 'No shortlist for this sound yet.',
-					}),
-				]),
+			: waiting.length
+				? []
+				: [
+						el('p', {
+							textContent: uses[id].music
+								? 'Music has no library shortlist.'
+								: 'No shortlist for this sound yet.',
+						}),
+					]),
 	)
 }
 addEventListener('hashchange', draw)
 addEventListener('keydown', (e) => {
 	if (e.metaKey || e.ctrlKey || e.altKey) return
-	if (e.key === 'Escape') stop()
+	const compared = comparisons(audio, selected()).find(
+		({ key }) => key === (e.key === ' ' ? '␣' : e.key.toUpperCase()),
+	)
+	if (compared) {
+		e.preventDefault()
+		stop()
+		compared.play()
+	} else if (e.key === 'Escape') stop()
 	else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
 		e.preventDefault()
 		const at = ids.indexOf(selected())

@@ -28,7 +28,30 @@ export const playOwn = play(moba.playOwn)
 // Past a picked file, or, for a sound on trial, as it was before.
 const how = (id, act) => (audio) => audio.onBus(sounds[id].bus, () => act(id))
 export const builtInUse = (id) => sounds[id] && how(id, playBuiltIn)
-export const oldUse = (id) => sounds[id]?.was && how(id, playOld)
-// The warning and the blow it belongs to, for a creature that attacks.
-export const attackOf = (id) =>
-	Object.values(attacks).find(({ warning, blow }) => warning === id || blow === id)
+// A sound on trial (`trial` in sound-uses.js) keeps its old version until Oskar has chosen.
+export const onTrial = (id) => !!sounds[id]?.was
+export const playOldUse = (audio, id) =>
+	onTrial(id) ? how(id, playOld)(audio) : playUse(audio, id)
+
+// What both boards offer to compare: old and new, alone and as the whole attack, the blow as long after its warning
+// as in a fight.
+export function comparisons(audio, id) {
+	const attack = Object.values(attacks).find(({ warning, blow }) => warning === id || blow === id)
+	const whole = (one) => () => {
+		one(audio, attack.warning)
+		setTimeout(() => one(audio, attack.blow), attack.after * 1000)
+	}
+	const changed = attack && (onTrial(attack.warning) || onTrial(attack.blow))
+	return [
+		...(onTrial(id)
+			? [
+					{ key: 'O', text: 'old', play: () => playOldUse(audio, id) },
+					{ key: '␣', text: 'new', play: () => playUse(audio, id) },
+				]
+			: []),
+		...(changed ? [{ key: 'Q', text: 'old attack', play: whole(playOldUse) }] : []),
+		...(attack
+			? [{ key: 'W', text: changed ? 'new attack' : 'whole attack', play: whole(playUse) }]
+			: []),
+	]
+}
