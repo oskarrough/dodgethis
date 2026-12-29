@@ -70,6 +70,8 @@ _If I take one step, who has to change his plans?_
 
 A Heron is running at you, and Botijo has a ball ready on the far side of the yard. Stay where you are and the bird arrives. Step to the left and he turns after you, straight into the path of the ball. Let the player see both before having to choose. Have the thrower aim while the Heron is still closing in, so the player has to dodge them both in one step.
 
+Think of the lobby in _The Matrix_. Not every level need feel like that, but some fights should let you move as if dancing, in command of yourself, where every look, catch and throw counts. A player who sways round a Heron's strike and hits it from close by has had a fine time of it. The test is whether the dodge that saves you can also set up your next shot, so that you need not stop and wait for another lob. Leave that rhythm open for the player to take up, and let no rule demand it.
+
 ## The family resemblance
 
 _If I put Tinaja in Botijo’s place, would the player have to change a single step?_
