@@ -691,7 +691,7 @@ export function createLevelView(
 		keepaway = island && bears && !range
 		farBall = marked
 		nido = night && !range ? addNido(layout, keep, sky, sunDisc, placed, island) : null
-		lantern = nido && lamplit ? addLantern(layout, keep, placed, boxes) : null
+		lantern = lamplit && !range ? addLantern(layout, keep, nido ? { placed, boxes } : null) : null
 		turnWheel = wheel && addWheel(layout, keep, wheel)
 		if (footing) createFloorsView(layout, keep, footing, light)
 		island?.dress?.(layout, keep)
@@ -1404,7 +1404,7 @@ export function createLevelView(
 
 		traveller.root.visible = !preview && !cameraState.showHand && !cameraState.hideBody
 
-		lantern?.(slice, cameraState.showHand ? hand.ball : traveller.held)
+		lantern?.(slice, cameraState.showHand ? hand.ball : traveller.held, balls)
 		drawShards(slice.shards ?? [])
 		splinters?.(slice.effects ?? [])
 		drawBench(slice)

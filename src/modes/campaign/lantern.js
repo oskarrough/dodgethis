@@ -4,10 +4,7 @@ import { sandstone } from '../../core/sandstone.js'
 import { socket } from './devices.js'
 import T from './tune.js'
 
-// The same ink and glaze the room had in daylight, seen now by the light of one ball.
-// First tint the print, then lay the reflection on top. Both read the stone's actual depth.
-export function addLantern(layout, keep, placed, boxes) {
-	const seat = placed.find((d) => d.device === 'socket')
+function dressPiers(layout, keep, boxes) {
 	const lip = keep(makeStyleMaterial('sand'))
 	const band = keep(makeStyleMaterial('seaTeal'))
 	for (const pillar of boxes.filter((box) => box.id?.startsWith('pier'))) {
@@ -24,14 +21,22 @@ export function addLantern(layout, keep, placed, boxes) {
 			layout.add(stone)
 		}
 	}
-	const lamp = new THREE.Vector3()
-	const radius = { value: T.ballRadius }
+}
+
+// Two passes for the whole volley: tint the print, then lay the reflection on top.
+// The nearest lamp wins at each fragment, so crossing shots never turn the paving white.
+export function addLantern(layout, keep, room) {
+	if (room) dressPiers(layout, keep, room.boxes)
+	const seat = room?.placed.find((d) => d.device === 'socket')
+	const lamps = Array.from({ length: room ? 1 : 16 }, () => new THREE.Vector4())
+	const count = { value: 0 }
+	const hand = new THREE.Vector3()
 	const pane = keep(new THREE.PlaneGeometry(2, 2))
 	for (const reflection of [false, true]) {
 		const material = keep(
 			new THREE.ShaderMaterial({
-				uniforms: { ...sceneDepth, radius, lamp: { value: lamp } },
-				defines: reflection ? { REFLECTION: 1 } : {},
+				uniforms: { ...sceneDepth, lamps: { value: lamps }, count },
+				defines: { LAMPS: lamps.length, REFLECTION: reflection, ROOM: !!room },
 				transparent: true,
 				depthTest: false,
 				depthWrite: false,
@@ -44,14 +49,27 @@ export function addLantern(layout, keep, placed, boxes) {
 				fragmentShader: /* glsl */ `
 				uniform highp sampler2D tSceneDepth;
 				uniform mat4 uFromClip;
-				uniform vec3 lamp;
-				uniform float radius;
+				uniform vec4 lamps[LAMPS];
+				uniform int count;
 				void main() {
 					vec2 uv = gl_FragCoord.xy / vec2(textureSize(tSceneDepth, 0));
 					float depth = texelFetch(tSceneDepth, ivec2(gl_FragCoord.xy), 0).x;
 					vec4 world = uFromClip * vec4(vec3(uv, depth) * 2. - 1., 1.);
 					vec3 p = world.xyz / world.w;
-					float d = distance(p, lamp);
+					float nearest = 1e8;
+					vec4 source = vec4(0.);
+					for (int i = 0; i < LAMPS; ++i) {
+						if (i >= count) break;
+						vec3 delta = p - lamps[i].xyz;
+						float d2 = dot(delta, delta);
+						if (d2 < nearest) {
+							nearest = d2;
+							source = lamps[i];
+						}
+					}
+					vec3 lamp = source.xyz;
+					float radius = source.w;
+					float d = sqrt(nearest);
 					float pool = 1. - smoothstep(.35, 6.85, d);
 					float hot = exp(-.72 * d * d);
 					float wick = 1. - smoothstep(1.01,1.14,d / max(.001, radius));
@@ -64,11 +82,16 @@ export function addLantern(layout, keep, placed, boxes) {
 						vec3 mirror = normalize(lamp * vec3(1.,-1.,1.) - cameraPosition);
 						vec3 offset = (ray - mirror) * vec3(1.,.28,1.);
 						float glint = exp(-300. * dot(offset,offset));
-						glint *= 1. - smoothstep(.025,.06,abs(p.y));
+						glint *= count > 0 ? 1. - smoothstep(.025,.06,abs(p.y)) : 0.;
 						vec3 gold = vec3(1.,.44,.095) * (.024 * pool + .085 * hot + .43 * glint + .65 * wick);
 						gl_FragColor = vec4(dusk * (1.-pool) + gold, 1.);
 					#else
-						vec3 cold = vec3(.018,.035,.092) * (1.-.98*smoothstep(7.5,9.,distance(p,cameraPosition)));
+						#ifdef ROOM
+							vec3 cold = vec3(.018,.035,.092) * (1.-.98*smoothstep(7.5,9.,distance(p,cameraPosition)));
+						#else
+							// The far bank must still show who is about to throw.
+							vec3 cold = vec3(.105,.155,.31);
+						#endif
 						vec3 warm = vec3(1.34,.83,.49) - vec3(.72,.5,.32) * hot;
 						warm += vec3(1.15,1.38,.9) * wick;
 						gl_FragColor = vec4(mix(cold,warm,pool*pool),1.);
@@ -82,13 +105,26 @@ export function addLantern(layout, keep, placed, boxes) {
 		mesh.renderOrder = reflection ? 101 : 100
 		layout.add(mesh)
 	}
-	return ({ held, balls, devices }, glove) => {
-		// The glove holds a miniature ball in eye space.
-		radius.value = T.ballRadius
+	return ({ held, balls, devices }, glove, drawn) => {
+		count.value = 0
 		if (held !== null) {
-			glove.getWorldPosition(lamp)
-			radius.value = T.heldRadius * glove.matrixWorld.getMaxScaleOnAxis()
-		} else if (devices.sockets[0]) lamp.set(seat.x, socket.y, seat.z)
-		else if (balls.length) lamp.fromArray(balls[0], 1)
+			// The glove holds a miniature ball in eye space.
+			glove.getWorldPosition(hand)
+			lamps[count.value++].set(
+				hand.x,
+				hand.y,
+				hand.z,
+				T.heldRadius * glove.matrixWorld.getMaxScaleOnAxis(),
+			)
+		} else if (seat && devices?.sockets[0]) {
+			lamps[count.value++].set(seat.x, socket.y, seat.z, T.ballRadius)
+		}
+		for (const [id, x, y, z] of balls) {
+			if (count.value === lamps.length) break
+			// A throw leaves the drawn glove a little below its flight path.
+			const p = !room && drawn.get(id)?.mesh.position
+			if (p) lamps[count.value++].set(p.x, p.y, p.z, T.ballRadius)
+			else lamps[count.value++].set(x, y, z, T.ballRadius)
+		}
 	}
 }

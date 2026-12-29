@@ -115,6 +115,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			// Level 0 is the Playground: the mesa with plates, targets and doors.
 			let level = campaignLevel(options.level ?? params.get('level'))
 			const range = !island && params.has('range')
+			const lanterns = !island && !range && !!level && params.has('lantern')
 			const fromStudio = params.get('from') === 'studio'
 			// The Playground is for building, so its E and F are the player's.
 			const workshop = workshopOpen() || (!level && !island)
@@ -174,6 +175,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				const next = buildLevel(app.scene, mesa, {
 					level,
 					range,
+					lanterns,
 					draft,
 					island,
 				})
@@ -471,6 +473,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						? null
 						: buildLevel(app.scene, mesa, {
 								level: nextLevel,
+								lanterns,
 								range: false,
 								sharedTerrain: activeLevel.terrain,
 								visible: false,

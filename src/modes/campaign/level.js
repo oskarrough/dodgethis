@@ -67,7 +67,7 @@ const courtSun = new Map([
 export function buildLevel(
 	scene,
 	mesa,
-	{ level, range = false, draft = null, sharedTerrain = null, visible = true, island },
+	{ level, range = false, draft = null, sharedTerrain = null, visible = true, island, lanterns },
 ) {
 	const architecture = island ? island.architecture : buildArchitecture(level, draft, range)
 	// World keeps its own paving and skyline, unless a room brings its own (`ownSky`). The flat encounters still walk
@@ -95,7 +95,7 @@ export function buildLevel(
 		showMesa && ((court >= 3 && court <= 10) || sun)
 			? addHighCity(group, court, levelEncounter(court).spawn, palette.light.dir)
 			: null
-	const lamplit = catalogue.get(court)?.lamplit
+	const lamplit = encounter.nido ? catalogue.get(court)?.lamplit : lanterns
 	const view = createLevelView(group, architecture, range, {
 		level: court,
 		lamplit,
