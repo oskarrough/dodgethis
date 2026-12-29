@@ -260,8 +260,8 @@ export default function dodgeball(app, lobbyExit) {
 		// What a fresh Tuner shows, in players' words.
 		const featured = {
 			player: { speed: 'Run speed', dashMul: 'Dash power' },
-			arrow: { maxSpeed: 'Arrow speed' },
-			weapons: { chargeTime: 'Bow draw time', bowlSpeed: 'Bowl speed' },
+			arrow: { maxSpeed: 'Ball speed' },
+			weapons: { chargeTime: 'Throw wind-up', bowlSpeed: 'Bowl speed' },
 			ai: { reaction: 'Bot reaction time' },
 		}
 		debug.tune('shortcuts', {}, (f) => {
@@ -271,7 +271,7 @@ export default function dodgeball(app, lobbyExit) {
 				['= / −', 'add / remove enemy'],
 				['] / [', 'add / remove ally'],
 				['R', 'restart round'],
-				['1 / 2', 'bow / bowl'],
+				['1 / 2', 'throw / bowl'],
 				['Esc', 'pause / back'],
 			])
 				f.add({ key }, 'key').name(action).disable()
@@ -481,6 +481,8 @@ export default function dodgeball(app, lobbyExit) {
 						if (stepped && mine && (flow.phase === 'playing' || flow.phase === 'lobby'))
 							sfx.step(unit.position)
 					}
+				if (flow.round && !frozen)
+					for (const projectile of flow.round.projectiles) projectile.animate(gameDt)
 				const round = flow.round
 				shadows.update(
 					round &&

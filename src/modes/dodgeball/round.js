@@ -120,7 +120,7 @@ export function createRound(
 			sourceIsHuman: unit.isHuman,
 		})
 		unit.heldArrow = null
-		const shot = a.kind === 'bowl' ? 'rolled ball' : 'loosed arrow'
+		const shot = a.kind === 'bowl' ? 'bowled ball' : 'threw ball'
 		const tag = opts.perfect ? ' — PERFECT!' : ''
 		combat.push(
 			`Team ${unit.team} unit #${unit.id} ${shot} #${a.id}${tag}`,
@@ -140,7 +140,7 @@ export function createRound(
 		if (best && d2 <= tune.player.pickupRadius ** 2) {
 			best.hold()
 			unit.heldArrow = best
-			combat.push(`Team ${unit.team} unit #${unit.id} grabbed arrow #${best.id}`, 'pickup')
+			combat.push(`Team ${unit.team} unit #${unit.id} picked up ball #${best.id}`, 'pickup')
 			present({
 				type: 'pickup',
 				arrowId: best.id,
@@ -158,7 +158,7 @@ export function createRound(
 		a.hold()
 		unit.heldArrow = a
 		projectiles.push(a)
-		combat.push('infinite ammo — fresh arrow nocked', 'pickup')
+		combat.push('infinite ammo — fresh ball in hand', 'pickup')
 	}
 
 	function dashUnit(unit, direction) {
@@ -202,7 +202,7 @@ export function createRound(
 			)
 			if (!unit || unit.team === projectile.ownerTeam) return
 			const event = projectile.snapshotImpact()
-			const weapon = projectile.kind === 'bowl' ? 'ball' : 'arrow'
+			const weapon = projectile.kind === 'bowl' ? 'bowl' : 'ball'
 			event.surface = 'unit'
 			event.target = { id: unit.id, team: unit.team, isHuman: unit.isHuman }
 			world.contactPair(

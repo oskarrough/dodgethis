@@ -1,44 +1,30 @@
 import * as THREE from 'three'
 import { tune } from './tune.js'
 import { makeStyleMaterial } from '../../core/stylepass.js'
+import { createFigure } from './figure.js'
 
-// The hand sits ahead of a body along `dir`: held arrows, the aim preview and launches all start here.
+// The hand sits ahead of a body along `dir`: held balls, the aim preview and launches all start here.
 export function handPoint(position, dir, out = new THREE.Vector3()) {
 	return out.set(position.x + dir.x * 0.6, position.y + 0.6, position.z + dir.z * 0.6)
 }
 
-// Dodgeball's loadout on a core body (src/core/body.js): the team badge, bow and hand, the held arrow, weapon and windup,
+// Dodgeball's loadout on a core body (src/core/body.js): the traveller and her team badge, the held ball, weapon and windup,
 // hit points, the dash cooldown, and which facts kick which spring. Returns the unit round.js, ai.js and replica.js know.
 export function createLoadout(body, { id, participant, hp = 1, replica = false }) {
-	const { visual, radius, halfHeight } = body
+	const { visual } = body
 	const team = participant.team
 
-	// Shape-coded badges survive grayscale and style flattening: Team A wears a ring, Team B a bar.
+	const figure = createFigure(body, team === 'A' ? 'teamA' : 'teamB')
+	// Shape-coded badges at the peak of the hood survive grayscale and style flattening: Team A wears a ring, Team B a bar.
 	const badge = new THREE.Mesh(
 		team === 'A'
 			? new THREE.TorusGeometry(0.17, 0.05, 6, 16)
 			: new THREE.BoxGeometry(0.42, 0.09, 0.09),
 		makeStyleMaterial('ink'),
 	)
-	badge.position.set(0, halfHeight + radius * 0.55, 0)
+	badge.position.set(0, tune.figure.badge.y, tune.figure.badge.z)
 	badge.rotation.x = Math.PI / 2
-	visual.add(badge)
-
-	// The decorative bow exposes armed state without changing the capsule target.
-	const bow = new THREE.Mesh(
-		new THREE.TorusGeometry(0.34, 0.045, 6, 16, Math.PI * 1.1),
-		makeStyleMaterial('ammoShaft'),
-	)
-	bow.position.set(radius * 0.85, halfHeight * 0.15, -0.05)
-	bow.rotation.set(0, Math.PI / 2, Math.PI * 0.45)
-	bow.visible = false
-	visual.add(bow)
-	const hand = new THREE.Mesh(
-		new THREE.SphereGeometry(0.14, 8, 6),
-		makeStyleMaterial('cream', { flat: true }),
-	)
-	bow.add(hand)
-	hand.position.set(0.28, 0, 0)
+	figure.coat.add(badge)
 
 	let dashCd = 0
 	const _hand = new THREE.Vector3()
@@ -147,6 +133,7 @@ export function createLoadout(body, { id, participant, hp = 1, replica = false }
 	// Which facts kick which spring. Feedback never writes the root, body, aim or muzzle.
 	function react(event) {
 		if (!unit.alive) return
+		figure.react(event.type)
 		if (event.type === 'dash') body.lean(event.direction)
 		else if (event.type === 'shot') body.kick(event.perfect ? 0.22 : 0.16)
 		else if (event.type === 'pickup') body.squash(0.16)
@@ -159,16 +146,10 @@ export function createLoadout(body, { id, participant, hp = 1, replica = false }
 
 	// `charge` is the 0–1 windup. Returns true on a footstep.
 	function updateVisual(dt, charge = 0) {
-		bow.visible = !!unit.heldArrow
 		if (!unit.alive) return false // feedback owns the detached corpse
 		const stepped = body.animate(dt, charge, unit.aim)
-		bow.position.set(
-			radius * 0.85,
-			halfHeight * 0.15 + charge * 0.2,
-			-0.05 + charge * 0.22 - body.recoil,
-		)
-		bow.rotation.z = Math.PI * 0.45 - charge * 0.3
-		hand.position.x = 0.28 - charge * 0.2
+		figure.animate(dt, { charge, holding: !!unit.heldArrow, aim: unit.aim })
+		unit.heldArrow?.rest(figure.palm(tune.arrow.radius))
 		return stepped
 	}
 
@@ -204,10 +185,7 @@ export function createLoadout(body, { id, participant, hp = 1, replica = false }
 
 	// The Round calls it on every unit to reset without a reload.
 	function dispose() {
-		for (const part of [badge, bow, hand]) {
-			part.geometry.dispose()
-			part.material.dispose()
-		}
+		figure.dispose()
 		body.dispose()
 	}
 

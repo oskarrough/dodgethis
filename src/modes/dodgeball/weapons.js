@@ -3,7 +3,7 @@ import { PALETTE } from '../../core/style.js'
 
 // Weapon identity belongs to the shooter, not ammo; `kind` selects flight behavior, tune.weapons holds the numbers.
 export const WEAPONS = {
-	bow: { label: 'Bow', kind: 'arrow', role: 'ammo', slot: 'slot1', key: '1', pad: '←' },
+	bow: { label: 'Throw', kind: 'arrow', role: 'ammo', slot: 'slot1', key: '1', pad: '←' },
 	bowl: { label: 'Bowl', kind: 'bowl', role: 'bowl', slot: 'slot2', key: '2', pad: '→' },
 }
 

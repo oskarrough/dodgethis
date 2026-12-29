@@ -565,9 +565,14 @@ function scuff(point, dash = false) {
 export const sfx = {
 	// Synth blips — punchy, time-critical; `gain` scales the default (e.g. enemy shots quieter than the player's bow).
 	loose: (gain = 1, point) =>
-		blip({ freq: 360, slideTo: 150, type: 'sawtooth', dur: 0.16, gain: 0.16 * gain, point }),
+		playUseOr('ball.throw', { gain, point }, () =>
+			blip({ freq: 360, slideTo: 150, type: 'sawtooth', dur: 0.16, gain: 0.16 * gain, point }),
+		),
 	hit: (point) => blip({ freq: 200, slideTo: 55, type: 'square', dur: 0.22, gain: 0.3, point }),
-	land: (point) => blip({ freq: 160, slideTo: 95, type: 'triangle', dur: 0.06, gain: 0.06, point }),
+	land: (point) =>
+		playUseOr('ball.bounce', { gain: 0.5, point }, () =>
+			blip({ freq: 160, slideTo: 95, type: 'triangle', dur: 0.06, gain: 0.06, point }),
+		),
 	deflect: (point) =>
 		blip({ freq: 900, slideTo: 350, type: 'triangle', dur: 0.1, gain: 0.12, point }),
 	fall: (point) => blip({ freq: 180, slideTo: 35, type: 'sine', dur: 0.35, gain: 0.2, point }),
@@ -621,7 +626,10 @@ export const sfx = {
 	},
 
 	// Sample-backed cues (Ogg files in public/sfx/kept/) — the UI / character layer.
-	grab: (point, gain = 1) => playSample(unboxUrl, { gain: 0.6 * gain, rateJitter: 0.05, point }),
+	grab: (point, gain = 1) =>
+		playUseOr('glove.catch', { gain: 0.5 * gain, point }, () =>
+			playSample(unboxUrl, { gain: 0.6 * gain, rateJitter: 0.05, point }),
+		),
 	menuOpen: () => playSample(menuOpenUrl, { gain: 0.5 }),
 	menuClose: () => playSample(menuCloseUrl, { gain: 0.5 }),
 	// Menu buttons: hover whisper + mouse press/release pair; keyboard gets a single click.

@@ -30,16 +30,27 @@ export const tune = {
 		dashTime: 0.12, // seconds the burst lasts
 		dashCooldown: 0.7, // seconds (from dash start) before you can dash again
 	},
+	figure: {
+		size: 1.36, // the traveller drawn as tall as the capsule she walks in
+		badge: { y: 0.84, z: -0.17 }, // near the peak of her hood, in her own measure
+		turn: 18, // per second, how fast she squares up to her aim
+	},
+	// The thrown ball. (Named for the arrow it replaced.)
 	arrow: {
 		impulse: 22, // fallback launch speed (m/s) when no aim distance is known
 		maxSpeed: 34, // cap on the auto-solved launch speed (the reticle's reach limit)
 		launchAngle: 12, // degrees above horizontal (flatter = faster, harder to dodge)
 		linearDamping: 0.05,
+		radius: 0.2, // drawn size (m); it hits as a 0.06 m point
+		hops: [
+			{ height: 0.42, time: 0.34 },
+			{ height: 0.12, time: 0.18 },
+		], // metres and seconds of the drawn bounce after landing
 		nearMiss: 1.2, // a whiff inside this radius (m) of an enemy earns a dodge/close cue
 	},
 	// Human weapons 1/2 share the scarce arrow pool and only change how held ammo is loosed.
 	weapons: {
-		// (1) Bow — hold to wind a ping-pong meter, release to fire.
+		// (1) Throw — hold to wind a ping-pong meter, release to let go.
 		chargeTime: 0.45, // seconds for the meter to climb 0→1 (then it reverses) — quick so shots stay snappy
 		chargeMin: 20, // launch speed (m/s) at an empty meter — even a tap-shot flies with intent
 		chargeMax: 30, // launch speed (m/s) at a full meter

@@ -6,7 +6,7 @@ import { ARENA, clamp as clampToCourt, onCourt } from './arena.js'
 import { PALETTE } from '../../core/style.js'
 import { makeStyleMaterial, FORWARD_LAYER } from '../../core/stylepass.js'
 
-// Only a flying projectile owns a body. Both arrows and bowling balls return to the ground as pickup arrows.
+// Only a flying projectile owns a body. Thrown and bowled balls alike return to the ground as pickups. Code calls the thrown ball `arrow`, as snapshots do.
 
 const FORWARD = new THREE.Vector3(0, 0, 1)
 const GROUND_Y = 0.045
@@ -83,27 +83,10 @@ export function aimArrowSpeed(distance, height, availableSpeed) {
 let _id = 0
 
 // Shared for the application lifetime; projectile disposal owns only its geometry.
-const shaftMat = makeStyleMaterial('ammoShaft')
-const tipMat = makeStyleMaterial('ammoTip')
-const fletchMat = makeStyleMaterial('ammoFletch')
+const ammoMat = makeStyleMaterial('ammo')
 const pickupInkMat = makeStyleMaterial('ink', { flat: true })
 const pickupCreamMat = makeStyleMaterial('cream', { flat: true })
 const bowlMat = makeStyleMaterial('bowl')
-
-function buildMesh() {
-	// Built pointing along local +Z, ~0.9m long.
-	const g = new THREE.Group()
-	const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.8, 6), shaftMat)
-	shaft.rotation.x = Math.PI / 2
-	const tip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 8), tipMat)
-	tip.rotation.x = Math.PI / 2
-	tip.position.z = 0.49
-	const fletch = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.01, 0.16), fletchMat)
-	fletch.position.z = -0.36
-	for (const m of [shaft, tip, fletch]) m.castShadow = true
-	g.add(shaft, tip, fletch)
-	return g
-}
 
 const TRAIL_N = 20
 
@@ -116,8 +99,13 @@ export function createProjectile(
 	const id = replica ? replicaId : _id++
 	let disposed = false
 	let replicaInitialized = false
-	const mesh = buildMesh()
+	// `mesh` carries the sim pose. The ball drawn in it may sit in a glove or hop on the court without moving that.
+	const mesh = new THREE.Group()
+	const look = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), ammoMat)
+	look.castShadow = true
+	mesh.add(look)
 	scene.add(mesh)
+	let hopping = Infinity // seconds since it came down
 	// Sim poses for the arrow and the ball: gameplay reads these, smoothing renders between them.
 	const pose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), heading: 0 }
 	const ballPose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() }
@@ -206,6 +194,7 @@ export function createProjectile(
 		pickup.visible = true
 	}
 	placeGrounded(position[0], position[2], Math.random() * Math.PI)
+	animate(0)
 
 	function destroyBody() {
 		if (body) {
@@ -236,6 +225,32 @@ export function createProjectile(
 		mesh.position.copy(pos)
 		mesh.quaternion.setFromUnitVectors(FORWARD, dir)
 		if (replica) keep()
+	}
+	// Show the held ball in the glove, wherever the hand point is.
+	const _look = new THREE.Quaternion()
+	function rest(point) {
+		look.position
+			.copy(point)
+			.sub(mesh.position)
+			.applyQuaternion(_look.copy(mesh.quaternion).invert())
+	}
+	// Presentation only: its live size, and two dying hops where it landed. It can be picked up all the while.
+	function animate(dt) {
+		look.scale.setScalar(tune.arrow.radius)
+		if (state === 'held') return
+		look.position.set(0, 0, 0)
+		if (state !== 'grounded') return
+		hopping += dt
+		const [first, second] = tune.arrow.hops
+		const arc = (height, start, time) => {
+			const k = (hopping - start) / time
+			return k > 0 && k < 1 ? 4 * height * k * (1 - k) : 0
+		}
+		look.position.y =
+			tune.arrow.radius -
+			GROUND_Y +
+			arc(first.height, 0, first.time) +
+			arc(second.height, first.time, second.time)
 	}
 
 	// Launch from the hand at `speed` m/s (reticle-solved or tunable default); opts selects arrow/bowl and a perfect-release trail.
@@ -308,6 +323,7 @@ export function createProjectile(
 
 	// Clamp void landings to the rim: a small visual snap prevents unreachable ammo, AI suicides and an empty-pool soft-lock.
 	function land(x, z, heading) {
+		if (state === 'flying' && kind === 'arrow') hopping = 0
 		const landing = clampArrowLanding(x, z)
 		x = landing.x
 		z = landing.z
@@ -425,6 +441,7 @@ export function createProjectile(
 			state !== data.state ||
 			kind !== data.kind ||
 			source?.id !== data.source?.id
+		if (state === 'flying' && kind === 'arrow' && data.state === 'grounded') hopping = 0
 		state = data.state
 		kind = data.kind
 		perfect = data.perfect
@@ -469,9 +486,7 @@ export function createProjectile(
 		scene.remove(pickup)
 		pickup.geometry.dispose()
 		pickupFill.geometry.dispose()
-		mesh.traverse((o) => {
-			if (o.geometry) o.geometry.dispose()
-		})
+		look.geometry.dispose()
 		ball.geometry.dispose()
 		trailGeom.dispose()
 		trail.material.dispose()
@@ -505,6 +520,8 @@ export function createProjectile(
 		hold,
 		carry,
 		setHeldPose,
+		rest,
+		animate,
 		launch,
 		loose: launch, // game.round.arrows[i].loose(...) in the console.
 		ground,

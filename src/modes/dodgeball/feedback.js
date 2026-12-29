@@ -93,8 +93,7 @@ export function createFeedback(scene, { sfx, confirm, addShake = () => {}, kickF
 		if (event.outcome === 'recovered') return // ammo rescue is not a wall impact
 		if (event.outcome === 'eliminated') {
 			kickFov(2.5)
-			if (mesh)
-				juice.retire(mesh, { fell: event.type === 'fall', radius: mesh.geometry.parameters.radius })
+			if (mesh) juice.retire(mesh, { fell: event.type === 'fall', radius: tune.player.radius })
 			if (event.type === 'fall') sfx.fall(event.point)
 			else sfx.hit(event.point)
 			addShake(

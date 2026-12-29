@@ -70,7 +70,7 @@ export function createWeaponHud({ onSelect } = {}) {
 					? pad
 						? 'press RT / A to roll'
 						: 'click to roll'
-					: 'grab an arrow to rearm'
+					: 'pick up a ball'
 				return
 			}
 
@@ -89,7 +89,7 @@ export function createWeaponHud({ onSelect } = {}) {
 					? pad
 						? 'hold RT / A for reach'
 						: 'hold click for reach'
-					: 'grab an arrow to rearm'
+					: 'pick up a ball'
 			}
 		},
 	}
