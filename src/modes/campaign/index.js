@@ -114,6 +114,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			// Level 0 is the Playground: the mesa with plates, targets and doors.
 			let level = campaignLevel(options.level ?? params.get('level'))
 			const range = !island && params.has('range')
+			// On trial: a shot dodged by a hair slows the clock for a moment (T.heartbeat).
+			const missTrial = !island && params.get('trial') === 'miss'
 			// On trial: a whirl costs as much fight time per degree as a full sweep does (T.sweep).
 			const turnTrial = !island && params.get('trial') === 'turn'
 			const fromStudio = params.get('from') === 'studio'
@@ -207,7 +209,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let checkpoint = null
 			let waitForRelease = false
 			let sim, timeline, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
-			let turn, turnSpeed, whirl, heldFor, flow, knock, rimHold, stairOffset
+			let turn, turnSpeed, whirl, heldFor, flow, heartbeat, dodged, knock, rimHold, stairOffset
 			const closeCall = createCloseCall()
 			const reins = createReins()
 			let tumble = null // the live fall over an edge, while the court slows for the beat
@@ -261,8 +263,9 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				turnAge = stillFor = idleFor = keptFor = restedFor = settledFor = 0
 				beckoning = false
 				callAt = null
-				turn = turnSpeed = whirl = heldFor = 0
+				turn = turnSpeed = whirl = heldFor = heartbeat = 0
 				scale = flow = T.idle
+				dodged = null // the ball whose dodge may still pay for the next catch, and until when
 			}
 
 			const forSim = (draft) => activeLevel.forSim(draft)
@@ -629,6 +632,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				const did = sim.click(bob(), clock)
 				if (!did) return
 				burst = Math.max(burst, did === 'grab' ? T.grabBurst : T.burst)
+				if (did === 'throw') {
+					heartbeat = 0
+					dodged = null
+				}
 				tellFactsUpTo(sim.t)
 				recordLive(0)
 			}
@@ -910,6 +917,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						continue
 					}
 					if (phase === 'play' && fact.kind === 'catch' && fact.closing) burst = T.burst
+					if (phase === 'play' && fact.kind === 'catch' && dodged !== null) {
+						if (fact.ball !== dodged.ball && fact.t <= dodged.until) heartbeat = T.heartbeat.time
+						dodged = null
+					}
 					if (phase === 'play') {
 						view.tellHand(fact)
 						if (fact.kind === 'shatter' && fact.precision) rimHold = T.rimHold
@@ -1057,7 +1068,15 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					const k = THREE.MathUtils.smoothstep(Math.abs(p.vy), crest, edge)
 					target = Math.min(target, slow + (1 - slow) * k)
 				}
-				const rate = hanging || target > scale ? T.rise : T.fall
+				// It only ever slows the clock: standing still is slower yet, and stays so.
+				const spared = heartbeat > 0 && level === 5
+				if (spared) {
+					const { scale: slow, ease } = T.heartbeat
+					const back = 1 - THREE.MathUtils.smoothstep(heartbeat, 0, ease)
+					target = Math.min(target, slow + (1 - slow) * back)
+				}
+				heartbeat = Math.max(0, heartbeat - dt)
+				const rate = hanging || spared || target > scale ? T.rise : T.fall
 				scale += (target - scale) * Math.min(1, rate * dt)
 				// Added outside `scale`, the surcharge leaves with the turn instead of settling after it.
 				const surcharge = hanging ? 0 : T.sweep * Math.max(0, whirl / T.sweepSpeed - 1)
@@ -1334,10 +1353,18 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				// Judge what is off screen by the frame just posed, not the one before it.
 				if (phase === 'play' && !range) {
 					sounds.warn(sim, app.camera.view)
-					const call = flying || sim.over ? null : closeCall.step(sim, slice.catchable)
+					const call =
+						flying || sim.over ? null : closeCall.step(sim, slice.catchable, idleFor === 0)
 					if (call) {
 						hud.closeCall(call)
 						sounds.closeCall(call, scale)
+						if (missTrial && level === 5 && call.dodged !== null) {
+							heartbeat = T.heartbeat.time
+							dodged =
+								sim.player.held === null
+									? { ball: call.dodged, until: sim.t + T.heartbeat.within }
+									: null
+						}
 					}
 				}
 				return slice
