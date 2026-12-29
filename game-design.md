@@ -16,7 +16,7 @@ A saved game remembers your wins and best times, the doors you opened and the sh
 
 ### What we propose
 
-- **The fight comes first.** The World is where the fights live and what you see when you look up from one. When an evening's work could go to either, it goes to the fight. Of Oskar's three Yes votes in [Ideas](docs/ideas.md), all three are about fights.
+- **The fight and the World are one game.** The Snapper steals your ball on the landing, leads you down to his fight, and plays fetch with you once you have beaten him. So a new creature needs a life outside its fight, and a new corner of the World needs something to do with a ball.
 - **The best moment is a dodge that was also an attack.** You sway aside, the Snapper bites the jar behind you, and her ball is already in your glove. A fight that never offers such a moment is a puzzle with a waiting room, and we rework it.
 - **You think while standing still and dance while moving.** Every fight needs both. If the player never stops to look, it is too simple. If they stop after every step, it is too fussy.
 - **The glove never improves.** We add no upgrades, no currency and no second weapon to carry between fights. A new creature or a new floor is how the game grows.
