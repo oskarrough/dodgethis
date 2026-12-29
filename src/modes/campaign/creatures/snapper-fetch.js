@@ -78,29 +78,35 @@ export function floorOf(rooms, margin = 0.72) {
 				rooms.map((r) => inset(r, m)),
 				p,
 			),
-		// Where to head for next, to end at `b`: straight there, or by the corner between two rooms.
+		// Where to head for next, to end at `b`: straight there, or by the corners between rooms.
 		way(a, b) {
-			if (walks.some((r) => within([r], a) && within([r], b))) return b
-			let best = b
-			let least = Infinity
-			for (const p of walks)
-				for (const q of walks) {
-					if (p === q || !within([p], a) || !within([q], b)) continue
-					const both = {
-						west: max(p.west, q.west),
-						east: min(p.east, q.east),
-						north: max(p.north, q.north),
-						south: min(p.south, q.south),
-					}
-					for (const via of [into(both, a), into(both, b)]) {
-						const d = gap(a, via) + gap(via, b)
-						if (d < least && gap(a, via) > 1e-4) {
-							least = d
-							best = via
+			const stands = (r, p) => within([r], p)
+			function route(from, left) {
+				if (walks.some((r) => stands(r, from) && stands(r, b)))
+					return { far: gap(from, b), next: b }
+				let best = { far: Infinity, next: b }
+				if (!left) return best
+				for (const p of walks) {
+					if (!stands(p, from)) continue
+					for (const q of walks) {
+						const both = {
+							west: max(p.west, q.west),
+							east: min(p.east, q.east),
+							north: max(p.north, q.north),
+							south: min(p.south, q.south),
+						}
+						if (p === q || both.west > both.east || both.north > both.south) continue
+						for (const via of [into(both, from), into(both, b)]) {
+							const step = gap(from, via)
+							if (step < 1e-4) continue
+							const far = step + route(via, left - 1).far
+							if (far < best.far) best = { far, next: via }
 						}
 					}
 				}
-			return best
+				return best
+			}
+			return route(a, 2).next
 		},
 	}
 }

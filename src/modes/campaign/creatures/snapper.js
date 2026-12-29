@@ -104,7 +104,21 @@ export function createSnappers(
 	// `gapes`, in a first meeting: he holds his mouth wide open so long before he bites.
 	// `shadow`: his shadow runs ahead of every charge, as far as the stone he would meet.
 	// `floors` does to him what it does to you: sand clogs his run, and on glaze he can't stop.
-	{ emit, touches, miss, supported, navigation, struck, calm, goal, gapes, shadow, floors },
+	// `crossbite`: they hunt from both sides of you, and one who misses you bites whoever stands behind.
+	{
+		emit,
+		touches,
+		miss,
+		supported,
+		navigation,
+		struck,
+		calm,
+		goal,
+		gapes,
+		shadow,
+		floors,
+		crossbite,
+	},
 ) {
 	const snappers = []
 	const footing = (p) => floors?.at({ x: p.x, y: 0, z: p.z }) ?? null
@@ -163,8 +177,25 @@ export function createSnappers(
 	// Use the mesa's existing corner planner only when the direct run is blocked.
 	const { sweepObstacles } = navigation
 	const route = pursuit(player, obstacles, snapperRadius, navigation)
+	const others = (s) => snappers.filter((b) => b !== s && b.downAt === null)
+	const body = (b) => ({ x: b.x, z: b.z, r: snapperRadius })
+	const inTheWay = (s) => sweepObstacles(s, player, toothRadius, others(s).map(body)) !== null
+
+	// With a friend nearer to you than he is, he makes for your other side, or as near it as there is room.
+	function flank(s) {
+		const friend = others(s).sort((a, b) => gap(a, player) - gap(b, player))[0]
+		if (!friend || gap(friend, player) > Math.min(5, gap(s, player))) return player
+		const away = Math.atan2(player.x - friend.x, player.z - friend.z)
+		const side = Math.sin(Math.atan2(s.x - player.x, s.z - player.z) - away) < 0 ? -1 : 1
+		for (const turn of [0, 0.6 * side, -0.6 * side, 1.2 * side, -1.2 * side]) {
+			const at = ahead(player, away + turn, 2.1)
+			if (supported(at) && sweepObstacles(player, at, snapperRadius, obstacles) === null) return at
+		}
+		return player
+	}
+
 	function chase(s, dt) {
-		const target = goal?.(s) ?? player
+		const target = goal?.(s) ?? (crossbite ? flank(s) : player)
 		const to = route(s, target)
 		if (!to) return
 		const step = Math.min(4.9 * pace(s) * dt, gap(s, to))
@@ -219,8 +250,10 @@ export function createSnappers(
 					continue
 				}
 				s.yaw = Math.atan2(player.x - s.x, player.z - s.z)
-				if (t < s.readyAt || snappers.some((b) => b.attackAt !== null && t - b.attackAt < 1.02)) {
-					if (distance > 2.65) chase(s, dt)
+				const waits =
+					t < s.readyAt || snappers.some((b) => b.attackAt !== null && t - b.attackAt < 1.02)
+				if (waits || (crossbite && inTheWay(s))) {
+					if (distance > 2.65 || (crossbite && flank(s) !== player)) chase(s, dt)
 					continue
 				}
 				s.attackAt = t
@@ -249,18 +282,25 @@ export function createSnappers(
 				sweepObstacles(s, next, snapperRadius, obstacles) ?? Infinity,
 				sweepObstacles(from, to, toothRadius, obstacles) ?? Infinity,
 			)
+			// Whoever is behind you when you step aside. Struck, he is out, and the biter is a tooth short.
+			let friend = null
+			let caught = Infinity
+			for (const b of crossbite ? others(s) : []) {
+				const at = sweepObstacles(from, to, toothRadius, [body(b)])
+				if (at !== null && at < caught) [friend, caught] = [b, at]
+			}
 			const bite = age - dt < rush ? touches(from, to, toothRadius) : null
-			if (bite !== null && bite < wall) {
+			if (bite !== null && bite < Math.min(wall, caught)) {
 				Object.assign(s, ahead(s, s.yaw, distance * bite))
 				return { ...teeth(s, pose), shooter: { x: s.x, y: pose.center, z: s.z } }
 			}
-			Object.assign(s, ahead(s, s.yaw, distance * Math.min(1, wall)))
-			if (wall <= 1) {
+			Object.assign(s, ahead(s, s.yaw, distance * Math.min(1, wall, caught)))
+			if (Math.min(wall, caught) <= 1) {
 				s.attackAt = null
 				s.sliding = undefined
 				s.stride = pose.stride
 				if (age - dt < rush) emit('clack', { x: s.x, z: s.z })
-				struck(s, teeth(s, pose), rim)
+				struck(s, teeth(s, pose), rim && wall <= caught, caught < wall ? friend : null)
 				continue
 			}
 			if (age >= rush && age - dt < rush) {

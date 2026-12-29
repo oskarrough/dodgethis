@@ -13,6 +13,7 @@ import { theatre } from './theatre.js'
 import { catalogue } from '../catalogue.js'
 
 const paving = {
+	4: '#f3d3a2',
 	5: '#eddcc8',
 	9: '#e7d5bc',
 	10: '#e7d5bc',
@@ -98,11 +99,29 @@ function riding(find, supports) {
 
 // The plinth and coping describe the exact box. Recess the slip between
 // the piers rather than growing columns out into the player's dash.
-export function courtyardWall(block, parts, box, clay, { cap = clay, piers, rolled, relief } = {}) {
+export function courtyardWall(
+	block,
+	parts,
+	box,
+	clay,
+	{ cap = clay, piers, rolled, relief, gnawed } = {},
+) {
 	const { x, z, halfX, halfZ, height: h } = box
 	const along = halfZ > halfX
 	const span = 2 * Math.max(halfX, halfZ)
 	const depth = 2 * Math.min(halfX, halfZ)
+	// Bitten in to the waist at jaw height, like a tree a beaver has begun on. The solid stays square.
+	if (gnawed) {
+		const course = (low, top, bite, bevel = 0.05) =>
+			block(clay, x, z, 2 * (halfX - bite), 2 * (halfZ - bite), low, top, bevel)
+		course(-0.07, 0.62, 0)
+		course(0.56, 0.86, 0.07)
+		course(0.8, 1.42, 0.15, 0.09)
+		course(1.36, 1.62, 0.08)
+		course(1.56, h - 0.2, 0)
+		block(cap, x, z, halfX * 2, halfZ * 2, h - 0.26, h, 0.06)
+		return
+	}
 	const lip = Math.min(0.24, h * 0.12, depth * 0.38)
 	const foot = Math.min(0.45, h * 0.16)
 	const inset = Math.min(0.085, depth * 0.1)

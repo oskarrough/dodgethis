@@ -21,8 +21,12 @@ const ONWARD = 5
 const GLANCE = { every: 3.2, long: 1.7 } // seconds from one look at the stairs to the next
 // His court and the arm of it that runs south, from the middle of the level.
 export const rooms = [
-	{ west: -14, east: 3, north: -5.5, south: 1 },
 	{ west: -14, east: -7, north: -5.5, south: 5.5 },
+	// Past the loggia's two piers on either side, and between them.
+	{ west: -14, east: 3, north: -5.5, south: -2.65 },
+	{ west: -14, east: 3, north: -1.85, south: 1 },
+	{ west: -6.1, east: -2.4, north: -5.5, south: 1 },
+	{ west: -1.6, east: 3, north: -5.5, south: 1 },
 ]
 const over = 3.4 // metres above his floor at which a ball is no longer his business
 const wall = T.ballRadius + 0.04

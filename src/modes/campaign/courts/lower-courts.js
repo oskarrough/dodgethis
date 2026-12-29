@@ -52,13 +52,26 @@ function kiln([north, west, east, left, right, ...entry], { wall, on }) {
 
 // A narrow street turning right. The galleries ride on the insides of the
 // buildings, not over the roadway. Leave the north end low for the city gate.
-function street([north, west, east, long, short, south], { wall, on }) {
+function street([north, west, east, long, short, south, ...piers], { wall, on }) {
 	wall(north, ochre, { piers: 4.5 })
 	wall(west, ivory, { piers: 3.6 })
 	wall(east, red)
 	wall(long, ochre, { cap: ivory, piers: 3.2 })
 	wall(short, ochre, { cap: ivory })
 	wall(south, red)
+	// Two piers of the loggia, gnawed at the height of a Snapper's jaws.
+	for (const pier of piers) wall(pier, ivory, { cap: ochre, gnawed: true })
+	on(piers, ({ block, vault }) => {
+		const [a, b] = piers
+		const middle = (a.x + b.x) / 2
+		vault(ivory, middle, a.z, b.x - a.x + 1, 0.94, 3.36, 6.3, 1.78, 3.9, { rise: 1.7 })
+		block(red, middle, a.z, b.x - a.x + 1.3, 1.2, 6.24, 6.6, 0.1)
+		for (const { x, z } of piers)
+			vault(ochre, x, (z + north.z) / 2, z - north.z + 0.5, 0.8, 3.36, 5.7, 1.2, 3.7, {
+				side: true,
+				rise: 1.2,
+			})
+	})
 
 	on([long, short], ({ block, vault, tree }) => {
 		block(ochre, -2.05, 3.45, 9.16, 4.12, -0.25, 4.74)

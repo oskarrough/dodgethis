@@ -18,6 +18,8 @@ import wheel from './playground-wheel.json'
 export const heltborgLevel = 11
 export const catalogue = new Map([
 	...levels.map((encounter, i) => [i + 1, { encounter }]),
+	// Both rebuilt, so their times are kept apart from those of the old fights.
+	[4, { encounter: levels[3], timeBySeed: true }],
 	[8, { encounter: levels[7], timeBySeed: true }],
 	[heltborgLevel, { island: 'heltborg' }],
 	[12, { encounter: chase, legacy: 'chase' }],
