@@ -158,6 +158,30 @@
 .studio-flip {
 	display: none;
 }
+/* Two versions of the same movement, as one switch above the movements. It changes nothing but how the
+   sitter moves: the moment, the angle and the pause all stay. */
+.studio-takes {
+	display: inline-flex;
+	margin: 2px 0 10px;
+	overflow: hidden;
+	border: 2px solid currentColor;
+	border-radius: 8px;
+}
+.studio-takes[hidden] {
+	display: none;
+}
+.studio-takes button {
+	padding: 5px 11px 7px;
+	font: 400 16px / 1.25 var(--body-font);
+}
+.studio-takes button[aria-pressed='true'] {
+	color: var(--ui-text);
+	background: var(--ui-cream);
+}
+.studio-takes button:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: -4px;
+}
 /* On a phone the roster folds away so the sitter keeps the screen. The name opens it, with a
    small turned-down caret, and two paper arrows beside it step through the creatures. */
 @media (max-width: 600px) {

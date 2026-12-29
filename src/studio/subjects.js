@@ -24,6 +24,8 @@ import { snapperFigure } from '../modes/campaign/creatures/snapper-figure.js'
 import { createHeron, heronPose } from '../modes/campaign/creatures/heron.js'
 import { fetchScenes, playFetch } from '../modes/campaign/creatures/snapper-scenes.js'
 import { pipeScenes, playPipe } from '../modes/campaign/creatures/jar-pipe-scenes.js'
+import { hunting } from './hunts.js'
+import { weighed } from '../modes/campaign/creatures/snapper-weight.js'
 import { heronFigure } from '../modes/campaign/creatures/heron-figure.js'
 import {
 	heronAtWater,
@@ -546,12 +548,19 @@ function ferryman() {
 	}
 }
 
+// His weight is on trial: how he moves today beside how he would move.
+const snapperTakes = [
+	{ id: 'now', name: 'Now' },
+	{ id: 'prototype', name: 'Prototype' },
+]
+
 function snapper() {
 	const pace = (2.6 * Math.PI) / 1.15 // stride per second at a trot
 	const biteAt = lead
 	return {
 		id: 'snapper',
 		group: 'world',
+		takes: snapperTakes,
 		actions: [
 			clip('hop', 'Hop', 2.4),
 			clip('bite', 'Bite', biteAt + 1.6, [{ t: biteAt + 0.43 + 0.14, kind: 'knock' }]),
@@ -561,13 +570,24 @@ function snapper() {
 			const figure = snapperFigure(0)
 			holder.add(figure.root)
 			return {
-				draw(t, action) {
+				draw(t, action, take) {
 					const s = {
 						stride: action === 'hop' ? t * pace : 0,
 						attackAt: action === 'bite' ? biteAt : null,
 						downAt: action === 'fall' && t >= lead ? lead : null,
 					}
-					figure.draw(snapperPose(s, t), t)
+					const pose = snapperPose(s, t)
+					// On his plinth he only treads or stands, so there is no start or turn to feel.
+					s.yaw = 0
+					s.weight = {
+						face: 0,
+						spin: 0,
+						go: action === 'hop' ? 1 : 0,
+						rock: 0,
+						rocking: 0,
+						shuffle: 0,
+					}
+					figure.draw(take === 'now' ? pose : weighed(pose, s, t), t)
 				},
 				dispose: () => figure.dispose(),
 			}
@@ -1330,8 +1350,10 @@ export const subjects = [
 	restingPuffer(),
 	rosca(),
 	snapper(),
+	hunting('snapper', 'Snapper hunting', snapperTakes),
 	snapperFetching(),
 	heron(),
+	hunting('heron', 'Heron hunting'),
 	ferryman(),
 	copycat(),
 	copycatBridge(),

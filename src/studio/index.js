@@ -85,6 +85,7 @@ function startStudio(app, run, back, params) {
 					</div>
 				</div>
 				<div class="studio-scenes" role="group" aria-label="Scene"></div>
+				<div class="studio-takes" role="group" aria-label="Version" hidden></div>
 				<div class="studio-actions" role="group" aria-label="Movement"></div>
 				<input class="studio-link" type="text" readonly hidden aria-label="Link to this moment">
 			</div>
@@ -119,6 +120,7 @@ function startStudio(app, run, back, params) {
 	const nameEl = el.querySelector('.studio-pick')
 	const scenesEl = el.querySelector('.studio-scenes')
 	const actionsEl = el.querySelector('.studio-actions')
+	const takesEl = el.querySelector('.studio-takes')
 	const listEl = el.querySelector('.studio-list')
 	const scrubber = createScrubber(el, signal, { loop: true, autoplay: true })
 	const scrubRoot = el.querySelector('.jars-scrubber')
@@ -293,10 +295,37 @@ function startStudio(app, run, back, params) {
 	let subject = null
 	let action = null
 	let sitter = null
+	// Two versions of one movement (`takes` of a subject), switched on the same instant. A link with
+	// no `take` opens the last, which is the one the game uses.
+	let take = params.get('take')
+	const takeOf = (s) => (s.takes?.find((k) => k.id === take) ?? s.takes?.at(-1))?.id
+	const draw = (t, id) => sitter.draw(t, id, takeOf(subject))
+	function choose(id) {
+		take = id
+		const url = new URL(location.href)
+		url.searchParams.set('take', id)
+		history.replaceState(history.state, '', url)
+		paintTakes()
+		draw(now, action.id)
+	}
+	function paintTakes() {
+		const chosen = takeOf(subject)
+		takesEl.hidden = !subject.takes
+		takesEl.innerHTML = (subject.takes ?? [])
+			.map(
+				(k) =>
+					`<button type="button" data-take="${k.id}" aria-pressed="${k.id === chosen}" aria-keyshortcuts="C" title="Switch versions (C)">${escapeHtml(k.name)}</button>`,
+			)
+			.join('')
+	}
+	function otherTake() {
+		const i = subject.takes.findIndex((k) => k.id === takeOf(subject))
+		choose(subject.takes[(i + 1) % subject.takes.length].id)
+	}
 
 	// A new sitter gets a plinth to its standing size and a three-quarter view from its front.
 	function seatSitter() {
-		sitter.draw(0, subject.actions[0].id)
+		draw(0, subject.actions[0].id)
 		const size = new THREE.Box3().setFromObject(holder).getSize(new THREE.Vector3())
 		const footprint = Math.max(0.7, Math.hypot(size.x, size.z) / 2)
 		plinth.scale.set(footprint * 1.5, 1, footprint * 1.5)
@@ -318,7 +347,7 @@ function startStudio(app, run, back, params) {
 		}
 		for (const clip of subject.frameActions ?? subject.actions) {
 			for (let t = 0; t <= clip.end + 1e-6; t += 0.1) {
-				sitter.draw(t, clip.id)
+				draw(t, clip.id)
 				fit.box.union(pose.setFromObject(holder))
 			}
 		}
@@ -360,7 +389,7 @@ function startStudio(app, run, back, params) {
 			view.pitch = clamp(moment.view.pitch, -0.15, 1.4)
 			view.zoom = clamp(moment.view.zoom, 0.25, 3)
 		}
-		sitter.draw(now, action.id)
+		draw(now, action.id)
 	}
 
 	// A creature has one place in the roster, however many scenes it sits for.
@@ -406,6 +435,7 @@ function startStudio(app, run, back, params) {
 			)
 			.join('')
 		actionsEl.innerHTML = actionButtons(subject, action)
+		paintTakes()
 		if (!reserved) {
 			reserved = true
 			reserve()
@@ -445,6 +475,16 @@ function startStudio(app, run, back, params) {
 		},
 		{ signal },
 	)
+	takesEl.addEventListener(
+		'click',
+		(e) => {
+			const id = e.target.closest('button')?.dataset.take
+			if (!id) return
+			choose(id)
+			takesEl.querySelector('[aria-pressed="true"]').focus()
+		},
+		{ signal },
+	)
 	listEl.addEventListener(
 		'click',
 		(e) => {
@@ -478,6 +518,7 @@ function startStudio(app, run, back, params) {
 			else if (e.code === 'ArrowUp' || e.code === 'PageUp') step(-1)
 			else if (e.code === 'ArrowDown' || e.code === 'PageDown') step(1)
 			else if (e.code === 'KeyR' && !e.repeat) resetView()
+			else if (e.code === 'KeyC' && !e.repeat && subject.takes) otherTake()
 			else if (/^Digit[1-9]$/.test(e.code)) {
 				const next = subject.actions[Number(e.code.slice(5)) - 1]
 				if (!next) return
@@ -492,7 +533,7 @@ function startStudio(app, run, back, params) {
 	run.system('present', ({ dt }) => {
 		if (!sitter) return
 		now = scrubber.update(dt, false)
-		sitter.draw(now, action.id)
+		draw(now, action.id)
 		// Bring the view camera to this frame's eye, as the campaign does after its draw.
 		app.camera.update(0)
 	})
@@ -560,6 +601,7 @@ function startStudio(app, run, back, params) {
 		const url = new URL(location.href)
 		url.searchParams.set('unit', subject.id)
 		url.searchParams.set('action', action.id)
+		if (subject.takes) url.searchParams.set('take', takeOf(subject))
 		// Keep the exact side of contact, even when the blow falls between milliseconds.
 		url.searchParams.set('t', String(now))
 		url.searchParams.set(
