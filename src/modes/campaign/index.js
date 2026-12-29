@@ -4,7 +4,6 @@ import { K, createReins, swept } from './creatures/king.js'
 import { createSimulation, forwardOf, previewEncounter } from './sim.js'
 import { buildLevel, levelEncounter } from './level.js'
 import { createLevelPortal } from './portal.js'
-import { createBout, dodgeballSize, opponents, roundLayout, sizes } from './dodgeball.js'
 import { createTimeline } from './replay/timeline.js'
 import { createCamera } from './camera.js'
 import { captureEscape } from './escape.js'
@@ -102,10 +101,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const mesa = prepareMesa()
 			const world =
 				options.world ??
-				(options.level === undefined &&
-					!params.has('level') &&
-					!params.has('playground') &&
-					!params.has('dodgeball'))
+				(options.level === undefined && !params.has('level') && !params.has('playground'))
 			if (!world) return campaign.playRound(run, mesa, params, options)
 			return startArchipelago(app, run, mesa, mountEditorNav, (scope, island) =>
 				campaign.playRound(scope, mesa, params, { level: island.level }, island),
@@ -116,16 +112,12 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 		playRound(run, mesa, params, options, island) {
 			const { navigation } = mesa
 			const { sweepObstacles } = navigation
-			// Level 0 is the Playground: the mesa with plates, targets and doors. Dodgeball borrows its bare floor.
-			const bout =
-				!island && options.level === undefined && dodgeballSize(params)
-					? createBout(dodgeballSize(params), run.signal)
-					: null
-			let level = bout ? 0 : campaignLevel(options.level ?? params.get('level'))
-			const range = !island && !bout && params.has('range')
+			// Level 0 is the Playground: the mesa with plates, targets and doors.
+			let level = campaignLevel(options.level ?? params.get('level'))
+			const range = !island && params.has('range')
 			const fromStudio = params.get('from') === 'studio'
 			// The Playground is for building, so its E and F are the player's.
-			const workshop = !bout && (workshopOpen() || (!level && !island))
+			const workshop = workshopOpen() || (!level && !island)
 			const toLevels = () => location.assign('/studio/levels/')
 			const returnToLevels = !island && fromStudio && !!level
 			const back = island
@@ -155,7 +147,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				onConfirm: confirmCard,
 				onPause: pause,
 				onToggleCamera: rig.toggleMode,
-				onEdit: range || island || bout ? null : () => openLevelEditor(),
+				onEdit: range || island ? null : () => openLevelEditor(),
 				editKey: workshop,
 				inWorld: !!island,
 				range: island ? undefined : range,
@@ -169,7 +161,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			function mountLevel(prepared) {
 				activeLevel = prepared
 				level = activeLevel.level
-				if (!island) setPlace(bout ? 'dodgeball' : level ? `level-${level}` : 'playground')
+				if (!island) setPlace(level ? `level-${level}` : 'playground')
 				architecture = activeLevel.architecture
 				onFloor = activeLevel.onFloor
 				obstacles = activeLevel.obstacles
@@ -188,7 +180,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				activeLevel?.dispose()
 				mountLevel(next)
 			}
-			const openingEditor = !island && !bout && !range && (options.editor || params.has('editor'))
+			const openingEditor = !island && !range && (options.editor || params.has('editor'))
 			const resumeDrawing =
 				fromStudio && openingEditor ? run.use((scope) => stillBackdrop(scope, canvas)) : null
 			// Play always starts the authored level. Only the Playground plays its saved edit.
@@ -200,7 +192,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				: stock && params.size === 1 && !options.draft && !openingEditor
 			loadLevel(
 				island?.encounter ??
-					bout?.layout() ??
 					options.draft ??
 					(level
 						? null
@@ -217,7 +208,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let sim, timeline, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
 			let turn, turnSpeed, whirl, heldFor, flow, heartbeat, dodged, knock, rimHold, stairOffset
 			const closeCall = createCloseCall()
-			const nearMiss = (level || bout) && !range ? createNearMiss(run.signal) : null
+			const nearMiss = level && !range ? createNearMiss(run.signal) : null
 			const reins = createReins()
 			let tumble = null // the live fall over an edge, while the court slows for the beat
 			let framing = null // how the replay keeps the fatal throw in view
@@ -238,7 +229,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			// Only ordinary campaign links open on the Play card.
 			let active =
 				!openingEditor &&
-				!bout &&
 				(!level || level > heltborgLevel || returnToLevels || (!!options.level && !options.draft))
 			const arrows = new Set()
 			let turnAge = 0
@@ -304,10 +294,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				startPlay()
 			}
 			function retryRound() {
-				if (bout) {
-					bout.restart()
-					return beginRound(bout.layout())
-				}
 				measure?.end('retried')
 				island?.tally('retried')
 				if (!checkpoint || sim.over !== 'lost') return beginRound()
@@ -457,7 +443,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				// If a draft walls the player in on all sides, restore the authored approach
 				// for this walk only. E and R still own the unmodified draft.
 				const path = approach(encounter, obstacles, architecture, onFloor, sweepObstacles)
-				let layout = path || bout ? encounter : levelEncounter(level, architecture)
+				let layout = path ? encounter : levelEncounter(level, architecture)
 				let route = path ?? approach(layout, obstacles, architecture, onFloor, sweepObstacles)
 				// The authored spawn can itself be behind a newly placed wall.
 				if (!route && !activeLevel.sameBuildings(null)) {
@@ -479,13 +465,12 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					snappers: undefined,
 				}
 				const walk = createSimulation(cleared, obstacles, onFloor, navigation)
-				const nextLevel = bout ? bout.size + 1 : level === heltborgLevel ? null : level + 1
+				const nextLevel = level === heltborgLevel ? null : level + 1
 				const prepared =
 					nextLevel === null
 						? null
 						: buildLevel(app.scene, mesa, {
-								level: bout ? 0 : nextLevel,
-								draft: bout ? roundLayout(nextLevel, 1) : null,
+								level: nextLevel,
 								range: false,
 								sharedTerrain: activeLevel.terrain,
 								visible: false,
@@ -495,7 +480,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					at,
 					yaw: facing,
 					nextLevel,
-					words: bout ? `${bout.score}  →  ${opponents(nextLevel)}` : undefined,
 					seconds: sim.endedAt,
 					near: activeLevel,
 					far: prepared,
@@ -562,12 +546,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				portal.gate.dispose()
 				portal = null
 				activeLevel.dispose({ keepTerrain })
-				if (bout) {
-					bout.restart(nextLevel)
-					const url = new URL(location.href)
-					url.searchParams.set('dodgeball', nextLevel)
-					history.replaceState(history.state, '', url)
-				}
 				mountLevel(prepared)
 				checkpoint = null
 				encounter = activeLevel.encounter
@@ -1165,11 +1143,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 
 			// After a win the picture shuts to black on the beaten one and opens on the replay.
 			function irisShut() {
+				if (!active || sim.over !== 'won') return 0
 				const { iris } = T.won
-				// Between two rounds it shuts and opens again on the next, whoever took the last.
-				if (bout && phase === 'play' && bout.round > 1)
-					return 1 - THREE.MathUtils.smoothstep(clock, 0.05, iris)
-				if (!active || (sim.over !== 'won' && !(bout && !bout.over))) return 0
 				if (phase === 'beat') return THREE.MathUtils.smoothstep(iris + 0.15 - beat, 0, iris)
 				if (phase !== 'replay') return 0
 				return 1 - THREE.MathUtils.smoothstep(replayTime - timeline.start, 0.05, iris)
@@ -1291,8 +1266,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 								if (island && measure && !knock) count('world.fall')
 								measure?.end('lost')
 							}
-							bout?.point(result)
-							const record = result === 'won' && !bout ? scoreWin() : null
+							const record = result === 'won' ? scoreWin() : null
 							island?.tally(result, record)
 						}
 						if (flying) endFlight()
@@ -1340,11 +1314,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					stepWorld(seconds, { move: { x: 0, z: 0 }, yaw, pitch }, dt)
 					tellFactsUpTo(sim.t)
 					if (beat <= 0) {
-						if (bout && !bout.over) {
-							bout.next()
-							beginRound(bout.layout())
-							return recordLive(0)
-						}
 						recordLive(dt)
 						startReplay()
 					}
@@ -1356,8 +1325,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					tellFactsUpTo(replayTime, { silent: skipping })
 					if (replayTime >= replayEnd) {
 						if (island && sim.over === 'won') return island.leave({ won: wonAt ?? sim.player })
-						const onward = bout ? bout.size < sizes : level && level <= heltborgLevel && !range
-						if (onward && sim.over === 'won') openPortal()
+						if (level && level <= heltborgLevel && !range && sim.over === 'won') openPortal()
 						else {
 							phase = 'done'
 							pause()
@@ -1457,11 +1425,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					(phase === 'done' && frame.t >= replayEnd) ||
 					(phase === 'replay' && sim.over === 'lost')
 				) {
-					title = bout
-						? bout.score
-						: sim.over === 'won'
-							? resultTitle
-							: `${(sim.endedAt ?? sim.t).toFixed(1)}\u2009s`
+					title = sim.over === 'won' ? resultTitle : `${(sim.endedAt ?? sim.t).toFixed(1)}\u2009s`
 					// Another go at a failed attempt is a Retry; a cleared level is played again.
 					action = sim.over === 'won' ? 'Play again' : 'Retry'
 				} else if (
@@ -1480,7 +1444,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 								? 'catch'
 								: 'idle'
 				touch.frame(aim)
-				bout?.show(sim, inspecting || phase === 'replay' || phase === 'done' || !!portal)
 				hud.update({
 					cameraDragging: rig.dragging,
 					title,
