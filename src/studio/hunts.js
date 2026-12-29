@@ -124,10 +124,10 @@ const hunters = {
 			return { me, step: (t, dt) => stepHerons([me], t, dt, you, env) }
 		},
 		figure: () => heronFigure(0),
-		draw(figure, me, t, take) {
+		draw(figure, me, t) {
 			const pose = affronted(heronPose(me, t), me, t)
-			figure.root.rotation.y = take === 'now' ? me.yaw : facing(me, pose.coil)
-			figure.draw(take === 'now' ? pose : weighedHeron(pose, me, t), t, me.hurt)
+			figure.root.rotation.y = facing(me, pose.coil)
+			figure.draw(weighedHeron(pose, me, t), t, me.hurt)
 		},
 	},
 }

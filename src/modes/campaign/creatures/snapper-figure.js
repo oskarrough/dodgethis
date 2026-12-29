@@ -511,6 +511,7 @@ export function snapperFigure(index = 0) {
 				rouse = 0,
 				spied = -1,
 				lane,
+				aim = 0,
 				lost = 0,
 				agape = 0,
 				weight = light,
@@ -545,6 +546,7 @@ export function snapperFigure(index = 0) {
 			// The first body blow plucks one leaf and bruises the skin beneath it.
 			leaves[1].visible = !hurt
 			path.visible = !!lane && lane.dark > 0
+			path.rotation.y = aim
 			if (path.visible) path.scale.set(1.15 * lane.dark, 1, Math.max(0.1, lane.length * lane.dark))
 			const gone = Math.min(lost, KNOCKED.length)
 			bare.visible = gummy
