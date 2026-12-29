@@ -34,7 +34,7 @@ Sounds with a pick in `src/core/sfx/kept.json` were chosen by Oskar. Leave them 
 
 ## The voices
 
-These are proposals until Oskar has heard them. Where a creature has none of its own yet, `sound-faults.txt` says so.
+Oskar has heard the Snapper's and likes it: that is the measure. The others are proposals until he has heard them. Where a creature has none of its own yet, `sound-faults.txt` says so.
 
 | Creature | Made of                              | Warning                                                   | Blow                                             | How it takes a miss or a hit                                       |
 | -------- | ------------------------------------ | --------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------ |
