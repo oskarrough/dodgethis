@@ -21,7 +21,7 @@ There are save games. There is no levelling up and there are no skills to unlock
 - **Fights should make you stop and plan,** but not after every step.
 - **No upgrades, no “money”, no ‘killing’**
 - **No written story (but lots of visual story telling!)**
-- **Dodgeball and the MOBA are game modes of Ekko.** They should build on the main game and not drift away from it.
+- **Dodgeball and the MOBA are game modes of Ekko.** They share its creatures, ball, look, UI and sound, and each adds its own things. Dodgeball adds third-person moving, throwing and physics. The MOBA adds abilities, more units, new mechanics, talent trees, and its own camera and controls.
 
 ### Improving a fight
 
