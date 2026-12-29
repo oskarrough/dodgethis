@@ -30,11 +30,17 @@ History belongs in version control and compatibility code, not in the vocabulary
 
 ## Voice
 
-Everything we write for players or for each other (game text, tooltips, docs, presentations, briefs) should read like the Warcraft II manual and its mission briefings, not like a startup pitch deck. Picture a narrator who believes in the world and has been there: a little gravitas, some dry humour, and concrete detail about the places, the creatures and what happens to you.
+Text that players see (game text, tooltips, the newspaper) should read like the Warcraft II manual and its mission briefings. Picture a narrator who believes in the world and has been there: a little gravitas, some dry humour, and concrete detail about the places, the creatures and what happens to you.
 
-- Write whole sentences that flow and have some rhythm and warmth. No staccato fragments ("Fast. Fun. Co-op."), no slogans, no em-dash punchlines, no bullet lists of three-word phrases
+- Write whole sentences that flow and have some rhythm and warmth
 - Explain a mechanic the way a good manual does: what you see, what you do, and what befalls you if you don't
-- Keep headings short and nominal: a place, a foe or a rule. Never a rhetorical question
+
+Everything else (docs, skills, briefs, presentations, messages to Oskar) is in plain words. Say what is in the game and what isn't, the way you would say it out loud: "You catch their ball and throw it back." Cut any sentence that only sounds good.
+
+In both:
+
+- No staccato fragments ("Fast. Fun. Co-op."), no slogans, no em-dash punchlines, no bullet lists of three-word phrases
+- Keep headings short and nominal: a place, an enemy or a rule. Never a rhetorical question
 - Leave out startup and AI vocabulary: "seamless", "unlock", "elevate", "core loop", "delightful", "game-changer", "it's not X, it's Y"
 
 ## Coordinating
