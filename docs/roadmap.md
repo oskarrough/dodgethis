@@ -4,6 +4,8 @@ Ekko is a first-person playground high above the clouds. A ball hangs a hand’s
 
 Read [Game design](../game-design.md) before laying out a level and [World](world.md) before giving the place a name or a face. Home and the campaign set the [look](look.md). Dodgeball and the MOBA still have their own doors under Other games.
 
+What we would like to try next, best first, is in [Ideas](ideas.md): twenty of them, none promised.
+
 ## What stands in the World
 
 > the game feels alive, in sackboy the menu IS the game. i love that.
