@@ -21,6 +21,8 @@ Obedience from HotS, springs and juice from dodgethis. Stops dead. Facing is cos
 
 Movement during a cast point is kept, and the previous order resumes at release. Stop and cancel abort a cast point without firing and refund its cooldown, so a cast can be faked out as in HotS. Abilities have no backswing.
 
+Heroes block each other on purpose: you can stand in someone's way, and walking into a hero slides you around them. Heroes that end up overlapping ease apart (`tune.physics.separation`).
+
 Buffering: Melee-style. The latest press wins, fires on the first legal tick, and clears on stop, cancel, stun or death.
 
 Tune projectile speed before anything else.
@@ -51,6 +53,8 @@ A MOBA map tile from the splash opens a place you play in, like the LittleBigPla
 The lobby is also the first lesson, and it never says so. Every verb of the match happens there before you leave: you walk off your mark, step onto a difficulty plate (a choice, so no aim is asked), cross the acequia that curves in front of the portal (wading is slow, so your dash earns its key), ring the bell in its arch with your attack and the rest of your kit, and walk into the portal. By each of these stands the key that does it, drawn as the ability bar draws it, and once you have pressed a key it is gone for good on that device and control scheme, so a veteran walks a clean floor.
 
 The lobby is its own world: the same lobby whichever map you picked, but the portal shows the map you're about to enter, live through the tear. When everyone who is going has stood in it for `tune.lobby.portal.countdown` seconds, the tear takes them and the crane starts. Step out and it lets go.
+
+The lobby floor has no star in the centre, no stairs that lead nowhere, and a clear raised edge. This applies to the lobby only; stairs to nowhere are welcome elsewhere in the [World](world.md).
 
 No stock fantasy: generic D&D-Steam props (training dummies, banner plinths, rune stones) read as AI filler. Moebius sets the line, the light and the empty sky; the mesas set what things are made of, stone, bark and bone, weathered, per [look.md](look.md). The line is drawn; the props are built. They squash when bumped, rock when hit and settle with a little overshoot.
 
