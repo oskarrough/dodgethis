@@ -9,14 +9,15 @@
 		     (every sound as a light, in the order a player meets them), then three panes: sources, the stage (the
 		     sound map or a tool) and the inspector with the deck. -->
 		<style>
-			/* Teenage Engineering for a sound board: a light grey hardware body, black screens with neon line work,
+			/* The production build loads page.css after this block, so every rule starts at :root to outrank it.
+			   Teenage Engineering for a sound board: a light grey hardware body, black screens with neon line work,
 			   chunky keys. Four colours mean the same number everywhere, like OP-1's four encoders: blue length,
 			   green attack, white level, orange brightness. */
 			html,
 			body {
 				height: 100%;
 			}
-			.page.app {
+			:root .page.app {
 				font: var(--fs-base) / 1.4 var(--body-font);
 				--body: #e3e3e0;
 				--module: #ededea;
@@ -46,22 +47,22 @@
 				background: var(--body);
 				color: var(--ink);
 			}
-			.page.app h1,
-			.page.app h2,
-			.page.app h3,
-			.page.app section {
+			:root .app h1,
+			:root .app h2,
+			:root .app h3,
+			:root .app section {
 				margin: 0;
 			}
-			.page.app h1 {
+			:root .app h1 {
 				font: 400 var(--fs-title) / 1.1 var(--title-font);
 			}
-			.page.app h2,
-			.page.app h3 {
+			:root .app h2,
+			:root .app h3 {
 				font: 400 var(--fs-head) / 1.2 var(--title-font);
 			}
 
 			/* Keys: raised tiles that press in. */
-			.page.app button {
+			:root .app button {
 				font: var(--fs-base) / 1.25 var(--action-font);
 				font: inherit;
 				color: inherit;
@@ -77,24 +78,24 @@
 					transform 60ms,
 					box-shadow 60ms;
 			}
-			.page.app button:hover {
+			:root .app button:hover {
 				background: #fff;
 			}
-			.page.app button:active,
-			.page.app button.pressed {
+			:root .app button:active,
+			:root .app button.pressed {
 				transform: translateY(2px);
 				box-shadow: 0 0 0 var(--edge);
 			}
-			.page.app button[aria-pressed='true'] {
+			:root .app button[aria-pressed='true'] {
 				background: var(--ink);
 				color: var(--white);
 				border-color: var(--ink);
 			}
-			.page.app button:disabled {
+			:root .app button:disabled {
 				opacity: 0.4;
 				cursor: default;
 			}
-			.page.app kbd {
+			:root .app kbd {
 				font: var(--fs-small) / 1.4 var(--key-font);
 				display: inline-block;
 				min-width: 1.3em;
@@ -102,10 +103,10 @@
 				text-align: center;
 				color: var(--soft);
 			}
-			.page.app select,
-			.page.app input[type='search'],
-			.page.app input[type='number'],
-			.page.app textarea {
+			:root .app select,
+			:root .app input[type='search'],
+			:root .app input[type='number'],
+			:root .app textarea {
 				font: var(--fs-base) / 1.35 var(--body-font);
 				font: inherit;
 				color: inherit;
@@ -115,41 +116,41 @@
 				padding: 5px 8px;
 				max-width: 100%;
 			}
-			.page.app input[type='range'] {
+			:root .app input[type='range'] {
 				accent-color: var(--orange);
 			}
 
 			/* The bar. */
-			.bar,
-			.board-title,
-			.shortcuts,
-			.controls {
+			:root .bar,
+			:root .board-title,
+			:root .shortcuts,
+			:root .controls {
 				display: flex;
 				flex-wrap: wrap;
 				align-items: center;
 				gap: 8px;
 			}
-			.board-title {
+			:root .board-title {
 				gap: 8px 18px;
 			}
-			.bar {
+			:root .bar {
 				padding: 12px 16px 10px;
 				background: var(--module);
 				border-bottom: 1px solid var(--edge);
 			}
-			.bar .page-back {
+			:root .bar .page-back {
 				align-self: flex-start;
 			}
-			.bar h1 {
+			:root .bar h1 {
 			}
-			.shortcuts {
+			:root .shortcuts {
 				flex: auto;
 				justify-content: space-between;
 			}
-			.bar button {
+			:root .bar button {
 				white-space: nowrap;
 			}
-			.page.app button.progress {
+			:root .app button.progress {
 				font-size: var(--fs-small);
 				min-width: 0;
 				background: var(--screen);
@@ -157,13 +158,13 @@
 				box-shadow: 0 2px 0 #000;
 				color: var(--dim);
 			}
-			.page.app button.progress:hover {
+			:root .app button.progress:hover {
 				background: #1a1a1c;
 			}
-			.progress .next {
+			:root .progress .next {
 				color: var(--white);
 			}
-			.progress {
+			:root .progress {
 				font-size: var(--fs-small);
 				display: flex;
 				align-items: center;
@@ -173,47 +174,47 @@
 				border-radius: 8px;
 				background: var(--screen);
 			}
-			.progress .leds {
+			:root .progress .leds {
 				display: flex;
 				min-width: 0;
 				gap: 2px;
 			}
-			.progress .leds i {
+			:root .progress .leds i {
 				width: clamp(2px, 0.2vw, 4px);
 				height: 12px;
 				border-radius: 1px;
 				background: #2a2a2b;
 			}
-			.progress .leds i.on {
+			:root .progress .leds i.on {
 				background: var(--green);
 				box-shadow: 0 0 6px #2bd67b88;
 			}
-			.progress .leds i.try {
+			:root .progress .leds i.try {
 				background: var(--blue);
 			}
-			.progress b {
+			:root .progress b {
 				font: var(--fs-head) / 1 var(--number-font);
 				color: var(--white);
 				font-variant-numeric: tabular-nums;
 			}
-			.bar output:empty {
+			:root .bar output:empty {
 				display: none;
 			}
-			.bar output {
+			:root .bar output {
 				overflow-wrap: anywhere;
 				color: var(--soft);
 			}
-			.hint {
+			:root .hint {
 				font-size: var(--fs-small);
 				display: flex;
 				flex-wrap: wrap;
 				gap: 4px 8px;
 				color: var(--soft);
 			}
-			.hint span {
+			:root .hint span {
 				white-space: nowrap;
 			}
-			.hint b {
+			:root .hint b {
 				font-family: var(--key-font);
 				font-weight: 400;
 				padding: 0 5px;
@@ -222,37 +223,37 @@
 				box-shadow: 0 1px 0 var(--edge);
 				color: var(--ink);
 			}
-			.hint b.nope {
+			:root .hint b.nope {
 				color: var(--red);
 			}
-			.hint b.like {
+			:root .hint b.like {
 				color: var(--green);
 			}
-			.hint b.keep-dot {
+			:root .hint b.keep-dot {
 				color: #fff;
 				background: var(--orange);
 			}
-			.legend {
+			:root .legend {
 				font-size: var(--fs-small);
 				display: flex;
 				align-items: center;
 				gap: 6px;
 				color: var(--soft);
 			}
-			.legend i {
+			:root .legend i {
 				width: 10px;
 				height: 10px;
 				border-radius: 50%;
 				margin-left: 6px;
 				background: var(--builtin);
 			}
-			.legend i[data-status='kept'] {
+			:root .legend i[data-status='kept'] {
 				background: var(--green);
 			}
-			.legend i[data-status='trying'] {
+			:root .legend i[data-status='trying'] {
 				background: var(--blue);
 			}
-			#notice:not(:empty) {
+			:root #notice:not(:empty) {
 				color: var(--ink);
 				background: #fff;
 				border-radius: 8px;
@@ -261,7 +262,7 @@
 			}
 
 			/* The strip: an LED per sound. */
-			.strip {
+			:root .strip {
 				display: flex;
 				flex-wrap: wrap;
 				gap: 8px 16px;
@@ -269,28 +270,28 @@
 				background: var(--module);
 				border-bottom: 1px solid var(--edge);
 			}
-			.strip .source {
+			:root .strip .source {
 				box-sizing: border-box;
 				max-width: 100%;
 				display: grid;
 				gap: 5px;
 				flex: none;
 			}
-			.strip .source > span {
+			:root .strip .source > span {
 				font-size: var(--fs-small);
 				color: var(--soft);
 				white-space: nowrap;
 			}
-			.strip .group-start {
+			:root .strip .group-start {
 				padding-left: 16px;
 				border-left: 1px solid var(--edge);
 			}
-			.lights {
+			:root .lights {
 				display: flex;
 				flex-wrap: wrap;
 				gap: 4px;
 			}
-			.page.app .light {
+			:root .app .light {
 				all: unset;
 				box-sizing: border-box;
 				width: 14px;
@@ -301,38 +302,38 @@
 				box-shadow: inset 0 1px 2px #0000002a;
 				transition: transform 80ms;
 			}
-			.page.app .light[data-status='kept'] {
+			:root .app .light[data-status='kept'] {
 				background: var(--green);
 				box-shadow: 0 0 6px #2bd67b99;
 			}
-			.page.app .light[data-status='trying'] {
+			:root .app .light[data-status='trying'] {
 				background: var(--blue);
 				box-shadow: 0 0 6px #3fa9f599;
 			}
-			.page.app .light[data-status='music'] {
+			:root .app .light[data-status='music'] {
 				background: transparent;
 				box-shadow: inset 0 0 0 1.5px var(--edge);
 			}
-			.page.app .light[data-flag] {
+			:root .app .light[data-flag] {
 				outline: 1.5px solid #ff3b3baa;
 				outline-offset: 1px;
 			}
-			.page.app .light[data-status='kept'][data-trying] {
+			:root .app .light[data-status='kept'][data-trying] {
 				box-shadow:
 					0 0 0 2px var(--blue),
 					0 0 6px #2bd67b99;
 			}
-			.page.app .light[aria-current='true'] {
+			:root .app .light[aria-current='true'] {
 				outline: 2px solid var(--ink);
 				outline-offset: 2px;
 				transform: scale(1.15);
 			}
-			.page.app .light:hover {
+			:root .app .light:hover {
 				transform: scale(1.3);
 			}
 
 			/* Panes. */
-			.panes {
+			:root .panes {
 				display: grid;
 				grid-template-columns: 14rem 25rem minmax(22rem, 1fr);
 				overflow-x: auto;
@@ -340,7 +341,7 @@
 				padding: 10px;
 				min-height: 0;
 			}
-			.panes > * {
+			:root .panes > * {
 				min-height: 0;
 				overflow: auto;
 				border-radius: 14px;
@@ -349,24 +350,24 @@
 				box-shadow: 0 2px 0 var(--edge);
 			}
 			/* Sources: a calm list, like Linear's sidebar. Roomy rows, quiet headings, a soft highlight. */
-			.page .sources {
+			:root .sources {
 				padding: 10px 8px 16px;
 			}
-			.page .sources h2 {
+			:root .sources h2 {
 				color: var(--soft);
 				padding: 18px 10px 6px;
 			}
-			.page .sources h2:first-child {
+			:root .sources h2:first-child {
 				padding-top: 6px;
 			}
-			.page .sources ul {
+			:root .sources ul {
 				list-style: none;
 				margin: 0;
 				padding: 0;
 				display: grid;
 				gap: 2px;
 			}
-			.page .sources a {
+			:root .sources a {
 				display: flex;
 				align-items: center;
 				gap: 9px;
@@ -376,63 +377,63 @@
 				color: var(--ink);
 				text-decoration: none;
 			}
-			.page .sources a:hover {
+			:root .sources a:hover {
 				background: #00000008;
 			}
-			.page .sources a[aria-current='true'] {
+			:root .sources a[aria-current='true'] {
 				background: #d9d9d4;
 				color: var(--ink);
 			}
-			.page .sources .count {
+			:root .sources .count {
 				font-size: var(--fs-small);
 				margin-left: auto;
 				color: var(--soft);
 				font-variant-numeric: tabular-nums;
 			}
-			.page .sources .pre {
+			:root .sources .pre {
 				color: var(--soft);
 			}
-			.page .sources ul ul {
+			:root .sources ul ul {
 				margin: 2px 0 6px;
 			}
-			.page .sources ul ul a {
+			:root .sources ul ul a {
 				min-height: 26px;
 				padding-left: 18px;
 			}
-			.dot {
+			:root .dot {
 				width: 7px;
 				height: 7px;
 				border-radius: 50%;
 				flex: none;
 				background: var(--builtin);
 			}
-			.dot[data-status='kept'] {
+			:root .dot[data-status='kept'] {
 				background: var(--green);
 			}
-			.dot[data-status='trying'] {
+			:root .dot[data-status='trying'] {
 				background: var(--blue);
 			}
-			.dot[data-status='music'] {
+			:root .dot[data-status='music'] {
 				background: transparent;
 				box-shadow: inset 0 0 0 1px currentColor;
 			}
 
 			/* The stage: the map is a screen. */
-			.stage {
+			:root .stage {
 				display: grid;
 				grid-template-rows: auto minmax(0, 1fr);
 				overflow: hidden;
 			}
-			.tabs {
+			:root .tabs {
 				display: flex;
 				gap: 6px;
 				padding: 10px 12px;
 			}
-			.tabs button {
+			:root .tabs button {
 				font-size: var(--fs-small);
 				padding: 4px 12px;
 			}
-			#view {
+			:root #view {
 				position: relative;
 				min-height: 0;
 				overflow: auto;
@@ -441,40 +442,40 @@
 				background: var(--screen);
 				color: var(--white);
 			}
-			#map {
+			:root #map {
 				position: absolute;
 				inset: 0;
 			}
-			#map[hidden] {
+			:root #map[hidden] {
 				display: none;
 			}
-			.page .tool {
+			:root .tool {
 				padding: 16px 22px;
 				max-width: 54rem;
 				color: var(--white);
 			}
-			.page .tool a {
+			:root .tool a {
 				color: var(--blue);
 			}
-			.page .tool button {
+			:root .tool button {
 				color: var(--ink);
 			}
-			.page .tool th,
-			.page .tool td {
+			:root .tool th,
+			:root .tool td {
 				border-color: #ffffff1a;
 			}
-			.page .tool pre {
+			:root .tool pre {
 				color: var(--green);
 			}
 
 			/* The inspector: screens and keys. */
-			.inspector {
+			:root .inspector {
 				padding: 12px;
 				display: grid;
 				gap: 10px;
 				align-content: start;
 			}
-			.screen {
+			:root .screen {
 				background: var(--screen);
 				color: var(--white);
 				border-radius: 10px;
@@ -483,13 +484,13 @@
 				gap: 8px;
 				box-shadow: inset 0 0 0 3px #1f1f21;
 			}
-			.inspector .screen {
+			:root .inspector .screen {
 				cursor: pointer;
 			}
-			.inspector .screen:hover {
+			:root .inspector .screen:hover {
 				box-shadow: inset 0 0 0 3px #2c2c2f;
 			}
-			.screen.tapped {
+			:root .screen.tapped {
 				animation: tap 0.25s ease-out;
 			}
 			@keyframes tap {
@@ -497,89 +498,89 @@
 					box-shadow: inset 0 0 0 3px var(--white);
 				}
 			}
-			.screen h2 {
+			:root .screen h2 {
 				color: var(--white);
 			}
-			.screen .about {
+			:root .screen .about {
 				margin: 0;
 				color: var(--dim);
 			}
-			.screen .meta {
+			:root .screen .meta {
 				font-size: var(--fs-small);
 				color: var(--dim);
 				overflow-wrap: anywhere;
 			}
-			.screen .head {
+			:root .screen .head {
 				display: flex;
 				justify-content: space-between;
 				align-items: baseline;
 				gap: 8px;
 			}
-			.screen .tag {
+			:root .screen .tag {
 				font-size: var(--fs-small);
 				padding: 1px 6px;
 				border: 1.5px solid currentColor;
 				border-radius: 4px;
 				white-space: nowrap;
 			}
-			.readouts {
+			:root .readouts {
 				display: grid;
 				grid-template-columns: repeat(4, 1fr);
 				gap: 6px;
 			}
-			.readouts > div {
+			:root .readouts > div {
 				display: grid;
 			}
-			.readouts span {
+			:root .readouts span {
 				font-size: var(--fs-small);
 			}
-			.readouts b {
+			:root .readouts b {
 				font: var(--fs-head) / 1.2 var(--number-font);
 				line-height: 1.05;
 				color: var(--white);
 				font-variant-numeric: tabular-nums;
 			}
-			.readouts em {
+			:root .readouts em {
 				font-size: var(--fs-small);
 				font-style: normal;
 				color: var(--dim);
 				white-space: nowrap;
 			}
-			.readouts small {
+			:root .readouts small {
 				font-size: var(--fs-small);
 				color: var(--dim);
 				margin-left: 2px;
 			}
-			.wave {
+			:root .wave {
 				display: block;
 				width: 100%;
 				height: 56px;
 			}
-			.card .wave {
+			:root .card .wave {
 				height: 76px;
 				cursor: pointer;
 			}
-			.card .name {
+			:root .card .name {
 				font: var(--fs-head) / 1.25 var(--title-font);
 				min-height: 3.2em;
 				overflow-wrap: anywhere;
 			}
-			.card .name .meta {
+			:root .card .name .meta {
 			}
-			.card select {
+			:root .card select {
 				background: #1c1c1e;
 				color: var(--white);
 				border-color: #333;
 			}
-			.card {
+			:root .card {
 				touch-action: pan-y;
 				user-select: none;
 				transition: box-shadow 0.1s;
 			}
-			.card.swipe-left {
+			:root .card.swipe-left {
 				animation: left 0.2s ease-in;
 			}
-			.card.swipe-right {
+			:root .card.swipe-right {
 				animation: right 0.2s ease-in;
 			}
 			@keyframes left {
@@ -594,54 +595,54 @@
 					opacity: 0.1;
 				}
 			}
-			.row {
+			:root .row {
 				display: flex;
 				flex-wrap: wrap;
 				gap: 6px;
 				align-items: center;
 			}
-			.row .grow {
+			:root .row .grow {
 				flex: 1;
 			}
-			.keys {
+			:root .keys {
 				display: grid;
 				grid-template-columns: repeat(5, 1fr);
 				gap: 6px;
 			}
-			.keys button {
+			:root .keys button {
 				font-size: var(--fs-small);
 				display: grid;
 				justify-items: center;
 				gap: 1px;
 				padding: 7px 2px 6px;
 			}
-			.keys button kbd {
+			:root .keys button kbd {
 				font-size: var(--fs-base);
 				margin: 0;
 				color: var(--ink);
 			}
-			.keys .nope kbd {
+			:root .keys .nope kbd {
 				color: var(--red);
 			}
-			.keys .like kbd {
+			:root .keys .like kbd {
 				color: var(--green);
 			}
-			.keys .near kbd {
+			:root .keys .near kbd {
 				color: var(--purple);
 			}
-			.keep-row {
+			:root .keep-row {
 				display: flex;
 				align-items: center;
 				gap: 12px;
 			}
-			.page.app button.keep {
+			:root .app button.keep {
 				font-size: var(--fs-small);
 				display: grid;
 				justify-items: center;
 				gap: 3px;
 				padding: 7px 2px 6px;
 			}
-			.page.app button.keep::before {
+			:root .app button.keep::before {
 				content: '';
 				width: 18px;
 				height: 18px;
@@ -649,23 +650,23 @@
 				background: var(--orange);
 				box-shadow: inset 0 -3px 0 #0000002a;
 			}
-			.page.app button.keep:disabled::before {
+			:root .app button.keep:disabled::before {
 				background: var(--builtin);
 			}
-			.keep-label {
+			:root .keep-label {
 				display: flex;
 				gap: 8px;
 				align-items: baseline;
 				justify-content: flex-end;
 				margin-top: -4px;
 			}
-			.keep-label b {
+			:root .keep-label b {
 			}
-			.keep-label span {
+			:root .keep-label span {
 				font-size: var(--fs-small);
 				color: var(--soft);
 			}
-			.facts {
+			:root .facts {
 				font-size: var(--fs-small);
 				color: var(--soft);
 				display: grid;
@@ -673,12 +674,12 @@
 				gap: 2px 10px;
 				margin: 0;
 			}
-			.facts dd {
+			:root .facts dd {
 				margin: 0;
 				color: var(--ink);
 				overflow-wrap: anywhere;
 			}
-			.shuffle {
+			:root .shuffle {
 				font-size: var(--fs-small);
 				list-style: none;
 				margin: 0;
@@ -686,70 +687,70 @@
 				display: grid;
 				gap: 4px;
 			}
-			.shuffle li {
+			:root .shuffle li {
 				display: flex;
 				gap: 6px;
 				align-items: center;
 			}
-			.shuffle li span {
+			:root .shuffle li span {
 				flex: 1;
 				overflow-wrap: anywhere;
 			}
-			.shuffle button {
+			:root .shuffle button {
 				padding: 2px 8px;
 			}
-			.flag {
+			:root .flag {
 				font-size: var(--fs-small);
 				color: var(--red);
 				min-height: 1.45em;
 			}
-			.page.app details:not(.studio-nav-fold) {
+			:root .app details:not(.studio-nav-fold) {
 				border-top: 1px solid var(--edge);
 				padding-top: 8px;
 			}
-			.page.app summary:not(.studio-nav-tab) {
+			:root .app summary:not(.studio-nav-tab) {
 				cursor: pointer;
 				color: var(--soft);
 			}
-			.page.app details[open]:not(.studio-nav-fold) > summary {
+			:root .app details[open]:not(.studio-nav-fold) > summary {
 				margin-bottom: 8px;
 			}
 
-			.page.app summary:not(.studio-nav-tab) {
+			:root .app summary:not(.studio-nav-tab) {
 				font-family: var(--action-font);
 			}
-			.page.app code,
-			.page.app pre {
+			:root .app code,
+			:root .app pre {
 				font: inherit;
 			}
-			.page.app pre {
+			:root .app pre {
 				white-space: pre-wrap;
 				overflow-wrap: anywhere;
 			}
-			.card .name .meta {
+			:root .card .name .meta {
 				font-family: var(--body-font);
 			}
 			/* Forms: the label sits over its field. */
-			.page.app form p {
+			:root .app form p {
 				margin: 8px 0;
 			}
-			.page.app form label {
+			:root .app form label {
 				display: grid;
 				gap: 4px;
 			}
-			.page.app form label:has([type='checkbox']) {
+			:root .app form label:has([type='checkbox']) {
 				display: flex;
 				align-items: center;
 				gap: 8px;
 			}
-			.page.app textarea {
+			:root .app textarea {
 				width: 100%;
 				box-sizing: border-box;
 				resize: vertical;
 			}
 
 			/* The palette: a screen that drops in. */
-			.palette {
+			:root .palette {
 				width: min(38rem, 90vw);
 				margin-top: 12vh;
 				padding: 0;
@@ -761,11 +762,11 @@
 					inset 0 0 0 3px #1f1f21,
 					0 30px 80px #0006;
 			}
-			.palette::backdrop {
+			:root .palette::backdrop {
 				background: #e3e3e0aa;
 				backdrop-filter: blur(2px);
 			}
-			.palette input {
+			:root .palette input {
 				width: 100%;
 				box-sizing: border-box;
 				border: 0 !important;
@@ -777,17 +778,17 @@
 				color: var(--white) !important;
 				background: transparent !important;
 			}
-			.palette ol {
+			:root .palette ol {
 				list-style: none;
 				margin: 0;
 				padding: 6px;
 				max-height: 50vh;
 				overflow: auto;
 			}
-			.palette ol:empty {
+			:root .palette ol:empty {
 				display: none;
 			}
-			.palette li {
+			:root .palette li {
 				display: flex;
 				gap: 12px;
 				align-items: baseline;
@@ -795,26 +796,26 @@
 				border-radius: 8px;
 				cursor: pointer;
 			}
-			.palette li small {
+			:root .palette li small {
 				margin-left: auto;
 				color: var(--dim);
 				white-space: nowrap;
 				overflow: hidden;
 				text-overflow: ellipsis;
 			}
-			.palette li[aria-selected='true'] {
+			:root .palette li[aria-selected='true'] {
 				background: var(--orange);
 				color: #000;
 			}
-			.palette li[aria-selected='true'] small {
+			:root .palette li[aria-selected='true'] small {
 				color: #000a;
 			}
 			/* The map draws its own chips; they shouldn't look like keys. */
-			#map button {
+			:root #map button {
 				box-shadow: none;
 				transform: none;
 			}
-			.empty {
+			:root .empty {
 				color: var(--dim);
 				padding: 40px 20px;
 			}
