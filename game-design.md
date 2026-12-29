@@ -2,31 +2,38 @@
 
 ## What Ekko is
 
-_Draft, waiting for Oskar. Nobody should build on the second half yet._
+_Draft, waiting for Oskar._
 
 ### What stands today
 
-You are a pair of eyes and a white glove, on foot in a city of islands above the clouds. In a fight, time all but stops when you do. A ball hangs a hand's breadth from your nose, thrown by a jar who would very much like it to arrive, and you may stand there and consider the matter. Then you take a step, and everybody else takes theirs.
+You play in first person, on islands above the clouds. In a fight, time almost stops when you stand still. When a ball is coming at you, you can stop, look around and decide what to do. When you move, everything else moves too.
 
-You begin nearly every fight with an empty hand. What the others throw at you is what you have to throw back, so the danger and the ammunition are the same yellow ball. One hit and you have lost. Afterwards you watch the replay, see exactly what hit you, and go back in.
+You start almost every fight without a ball. You catch what they throw and throw it back. One hit and you lose. Then you watch the replay and try again.
 
-Out on the walk the clock runs freely and the ball is a way of saying hello. Throw it at somebody and they answer in character. Whoever you beat holds no grudge: Tinaja shows you the stairs, the Snapper learns to fetch, and several of them move into your yard.
+Outside the fights, time runs normally and you carry one ball. Throw it at a creature and it reacts in its own way. Creatures you have beaten become friendly: Tinaja shows you the stairs, the Snapper plays fetch, and some of them move into the first yard.
 
-A saved game remembers your wins and best times, the doors you opened and the shirt you wore. It holds nothing that makes you stronger. You get better, and the glove stays as it was.
+Your save keeps your wins, best times, opened doors and outfit. Nothing in it makes you stronger.
 
 ### What we propose
 
-- **The fight and the World are one game.** The Snapper steals your ball on the landing, leads you down to his fight, and plays fetch with you once you have beaten him. So a new creature needs a life outside its fight, and a new corner of the World needs something to do with a ball.
-- **The best moment is a dodge that was also an attack.** You sway aside, the Snapper bites the jar behind you, and her ball is already in your glove. A fight that never offers such a moment is a puzzle with a waiting room, and we rework it.
-- **You think while standing still and dance while moving.** Every fight needs both. If the player never stops to look, it is too simple. If they stop after every step, it is too fussy.
-- **The glove never improves.** We add no upgrades, no currency and no second weapon to carry between fights. A new creature or a new floor is how the game grows.
-- **Everyone is a neighbour who fights for sport.** Nobody is killed and nobody is evil. A creature we would not want living in the yard afterwards does not belong in the fight.
-- **The story is what you did and who remembers it.** There is no text to read and no villain to unmask. If a plot needs explaining, we leave it out.
-- **Dodgeball and the MOBA are other games.** They keep their doors, but they don't decide how Ekko looks, sounds or plays.
+- **The fights and the World are one game.** The Snapper steals your ball, leads you to his fight, and plays fetch after you beat him. Every new creature should do something outside its fight, and every new place should have something to do with the ball.
+- **The best moves do two things at once.** You dodge, and the Snapper bites the jar behind you. If a fight never allows that, we change the fight.
+- **You plan while standing still, then you move.** A fight is too easy if you never need to stop, and too fiddly if you have to stop after every step.
+- **No upgrades.** No currency either, and no second weapon to carry between fights. The game grows with new creatures and new floors.
+- **Nobody dies and nobody is evil.** They fight for fun, and they are still around afterwards.
+- **No written story.** The story is what you did, and how the creatures treat you afterwards.
+- **Dodgeball and the MOBA are separate games.** They don't decide how Ekko looks, sounds or plays.
 
 ### Improving a fight
 
-Play it, then answer four things in a sentence each. Which moment would somebody replay? Where did one step change two creatures' plans? What did a loss teach? What does standing where you began and clicking win you? If the first two have no answer, change who is in the fight or where they stand before touching a number.
+Play it, then answer these:
+
+1. Which moment would you show a friend?
+2. Where does one step change what two creatures do?
+3. What do you learn from losing?
+4. Can you win by standing where you started and clicking?
+
+If you have no answer to the first two, change which creatures are in the fight or where they stand before you change any numbers.
 
 ## Designing a level
 
