@@ -1,5 +1,35 @@
 # Game design
 
+## What Ekko is
+
+_Draft, waiting for Oskar. Nobody should build on the second half yet._
+
+### What stands today
+
+You are a pair of eyes and a white glove, on foot in a city of islands above the clouds. In a fight, time all but stops when you do. A ball hangs a hand's breadth from your nose, thrown by a jar who would very much like it to arrive, and you may stand there and consider the matter. Then you take a step, and everybody else takes theirs.
+
+You begin nearly every fight with an empty hand. What the others throw at you is what you have to throw back, so the danger and the ammunition are the same yellow ball. One hit and you have lost. Afterwards you watch the replay, see exactly what hit you, and go back in.
+
+Out on the walk the clock runs freely and the ball is a way of saying hello. Throw it at somebody and they answer in character. Whoever you beat holds no grudge: Tinaja shows you the stairs, the Snapper learns to fetch, and several of them move into your yard.
+
+A saved game remembers your wins and best times, the doors you opened and the shirt you wore. It holds nothing that makes you stronger. You get better, and the glove stays as it was.
+
+### What we propose
+
+- **The fight comes first.** The World is where the fights live and what you see when you look up from one. When an evening's work could go to either, it goes to the fight. Of Oskar's three Yes votes in [Ideas](docs/ideas.md), all three are about fights.
+- **The best moment is a dodge that was also an attack.** You sway aside, the Snapper bites the jar behind you, and her ball is already in your glove. A fight that never offers such a moment is a puzzle with a waiting room, and we rework it.
+- **You think while standing still and dance while moving.** Every fight needs both. If the player never stops to look, it is too simple. If they stop after every step, it is too fussy.
+- **The glove never improves.** We add no upgrades, no currency and no second weapon to carry between fights. A new creature or a new floor is how the game grows.
+- **Everyone is a neighbour who fights for sport.** Nobody is killed and nobody is evil. A creature we would not want living in the yard afterwards does not belong in the fight.
+- **The story is what you did and who remembers it.** There is no text to read and no villain to unmask. If a plot needs explaining, we leave it out.
+- **Dodgeball and the MOBA are other games.** They keep their doors, but they don't decide how Ekko looks, sounds or plays.
+
+### Improving a fight
+
+Play it, then answer four things in a sentence each. Which moment would somebody replay? Where did one step change two creatures' plans? What did a loss teach? What does standing where you began and clicking win you? If the first two have no answer, change who is in the fight or where they stand before touching a number.
+
+## Designing a level
+
 In the first-person campaign, each level should give the player one good idea. Before laying the first stone, say what you hope they'll discover, in their words: “If I step aside at the last moment, he'll bite the wall.” Keep that line out of the game. It belongs to the player.
 
 The questions below are for the designer. Pick the one that makes you doubt your first idea. Imagine two very different ways the next few seconds could go, then decide which one you'd most like to put in someone's hands.
