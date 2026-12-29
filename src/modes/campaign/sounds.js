@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { blip, noise, onBus, playSample, sfx } from '../../core/audio.js'
 import { catchForce } from './catch-force.js'
-import { playSound } from './sound-uses.js'
+import { playSound, sounds } from './sound-uses.js'
 import T from './tune.js'
 import { roster } from './creatures/roster.js'
 
@@ -91,56 +91,13 @@ function clayPot(fact, listener) {
 	noise({ spatial, from: 480, to: 160, dur: 0.07, gain: 0.04 + 0.08 * f, q: 0.6 })
 }
 
-// Air through a small mouth: a rising gulp, a wet burst and a hollow skin under tension.
-function puffer(kind, spatial, pitch, precise) {
-	if (kind === 'arrive') {
-		blip({ spatial, freq: 330 * pitch, slideTo: 890 * pitch, dur: 0.13, gain: 0.15 })
-		blip({ spatial, delay: 0.075, freq: 535 * pitch, slideTo: 1210 * pitch, dur: 0.14, gain: 0.11 })
-	} else if (kind === 'windup') {
-		noise({
-			spatial,
-			from: 1450 * pitch,
-			to: 2850 * pitch,
-			attack: 0.018,
-			dur: 0.115,
-			gain: 0.14,
-			q: 0.5,
-		})
-	} else if (kind === 'spit') {
-		noise({ spatial, from: 3100 * pitch, to: 460 * pitch, dur: 0.14, gain: 0.24, q: 0.5 })
-		blip({ spatial, freq: 1140 * pitch, slideTo: 205 * pitch, dur: 0.095, gain: 0.17 })
-		blip({ spatial, delay: 0.032, freq: 550 * pitch, slideTo: 1190 * pitch, dur: 0.09, gain: 0.11 })
-	} else {
-		blip({ spatial, freq: 570 * pitch, slideTo: 105 * pitch, dur: 0.105, gain: 0.22 })
-		blip({ spatial, delay: 0.022, freq: 245 * pitch, slideTo: 510 * pitch, dur: 0.16, gain: 0.16 })
-		if (kind !== 'shatter') return
-		if (precise) {
-			// Caught full in the lips: a tight rubber squeal over a deeper pop.
-			blip({ spatial, freq: 165 * pitch, slideTo: 52 * pitch, dur: 0.2, gain: 0.3 })
-			blip({
-				spatial,
-				type: 'triangle',
-				delay: 0.03,
-				freq: 610 * pitch,
-				slideTo: 1720 * pitch,
-				dur: 0.13,
-				gain: 0.17,
-			})
-		}
-		// The lip flaps more slowly as the last of the air escapes.
-		for (let i = 0; i < 6; i++) {
-			const freq = (460 - 59 * i) * pitch
-			blip({
-				spatial,
-				type: 'sawtooth',
-				delay: 0.065 + i * (0.025 + i * 0.003),
-				freq,
-				slideTo: freq * 0.57,
-				dur: 0.095,
-				gain: 0.081 - i * 0.008,
-			})
-		}
-	}
+const SNAPPER = { tick: 'snapper.step', ratchet: 'snapper.windup', clack: 'snapper.bite' }
+const PUFFER = {
+	arrive: 'puffer.arrive',
+	windup: 'puffer.windup',
+	spit: 'puffer.shot',
+	crack: 'puffer.hit',
+	shatter: 'puffer.beaten',
 }
 
 // Take a fresh bearing at the spit: the player may have turned since the jar drew breath.
@@ -162,30 +119,17 @@ function creatureCue(kind, listener, source, precise = false) {
 		// The lower register marks a jar behind her, even in mono.
 		if (forward < 0) pitch = 0.72
 	}
-	if (kind === 'tick') return playSample(SPIT, { spatial, gain: 0.19, rate: 1.9 * pitch })
-	if (kind === 'ratchet') {
-		for (let i = 0; i < 4; i++)
-			blip({
-				spatial,
-				type: 'triangle',
-				delay: i * 0.047,
-				freq: (490 + i * 190) * pitch,
-				slideTo: 250 * pitch,
-				dur: 0.043,
-				gain: 0.18,
-			})
-		return
-	}
-	if (kind === 'clack') {
-		playSample(CATCH, { spatial, gain: 0.74, rate: 1.65 * pitch })
-		return playSample(POP, { spatial, gain: 0.57, rate: 1.85 * pitch })
-	}
-	if (source?.creature === 'puffer') return puffer(kind, spatial, pitch, precise)
-	if (kind === 'arrive') {
-		playSound('jar.arrive', { spatial, rate: pitch })
-	} else if (kind === 'windup') {
-		playSound('creature.windup', { spatial, rate: pitch })
-	} else playSound('creature.shot', { spatial, rate: pitch, rateJitter: 0.025 })
+	const how = { spatial, rate: pitch }
+	if (SNAPPER[kind]) return playSound(SNAPPER[kind], how)
+	const who = source?.creature
+	if (who === 'puffer') return playSound(PUFFER[kind], { ...how, precise })
+	if (kind === 'arrive') return playSound('jar.arrive', how)
+	const act = kind === 'windup' ? 'windup' : 'shot'
+	const own = `${who}.${act}`
+	playSound(
+		sounds[own] ? own : `creature.${act}`,
+		act === 'shot' ? { ...how, rateJitter: 0.025 } : how,
+	)
 }
 
 // A shot you cannot see, on course for you, gets one short air whistle from its side: a thin
@@ -440,11 +384,11 @@ export function createSounds() {
 				const spatial = { pan: heard(source ?? fact, listener)?.pan ?? 0, gain: 1 }
 				return onBus('world', () => playSound('tinaja.gulp', { spatial }))
 			}
-			if (kind === 'coil') return creatureCue('windup', listener, source)
+			if (kind === 'coil') return creatureCue('windup', listener, { ...source, creature: 'heron' })
 			// The knock of her foot comes from her side, for someone looking elsewhere.
 			if (kind === 'leap' || kind === 'dizzied')
 				return onBus('world', () => creatureCue('arrive', listener, source ?? fact))
-			if (kind === 'pin') return sfx.thud(null, 8, 0.8)
+			if (kind === 'pin') return playSound('heron.strike')
 			if (kind === 'shatter' && fact.precision && source?.creature !== 'puffer') {
 				// A precision shot rings out above the clay.
 				playSample(POP, { gain: 0.95, rate: 1.55 })

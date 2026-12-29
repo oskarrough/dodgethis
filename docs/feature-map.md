@@ -329,7 +329,8 @@ Paths are under `src/modes/moba/` unless they start with `src/`. `tune.js` means
 - Sound board, swaps and kept sounds (audition, swap files into a running game, keep them): `studio/sound/board.js`; `src/core/sound-swap.js` `setSwap`, `swapOf`; `src/core/audio.js` `swapped`, `ui`; `vite.config.js` `soundKeep`; `src/core/sfx/kept.json`
 - Mix bus (bus levels, caps, music duck): `src/core/audio.js` `onBus`; `src/core/tune.js` `mix`; `sound-table.js` `BUS`; `sounds.js` `playOwn`
 - Sound library and shortlists (`bun run sound:sync` mirrors Dropbox, measures and rebuilds every shortlist): `scripts/sound-library.js` `libraryNumbers`, `writeShortlists`, `decode`; `scripts/sound-check.js` (`--files`, `--shortlist`); `src/core/sound-swap.js` `libraryUrl`, `swapUrl`
-- Sound numbers and rule check: `studio/sound/numbers.js` `measure`, `check`; `src/core/audio.js` `render`; `scripts/sound-check.js`
+- Sound numbers and rule check: `studio/sound/numbers.js` `measure`, `check`; `src/core/audio.js` `render`; `scripts/sound-check.js`; `scripts/ear.js` `judge`, `unlike`; `scripts/web-audio.js`
+- Who attacks and how it sounds (warning, blow, old and new on the board): `src/modes/campaign/sound-uses.js` `attacks`, `trial`; `scripts/check-sounds.js`; faults in `scripts/sound-faults.txt`; `.agents/skills/sound/SKILL.md`
 - Screen shake, camera nudge, hit flash, dust, floor cracks: `src/core/juice.js` `createJuice` (`burst`, `mark`, `crack`, `puff`, `flash`, `retire`); `core/render.js` `addShake`, `kickFov`, `nudge`; `look.js` `juice`
 - Hero and dummy death animation: `src/core/death.js` `startDeath`
 - Style pass (inked outlines, palette): `src/core/stylepass.js`, `src/core/style.js` `PALETTE`; `look.md`

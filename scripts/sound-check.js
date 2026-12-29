@@ -1,19 +1,16 @@
-// `bun run sound:check [words…] [--all] [url]`: every sound's numbers (length, attack, tail, peak, rms, timbre
-// centroid) against the docs/sound.md rules, rendered offline in a headless browser on the sound board
-// (studio/sound/numbers.js). Prints the flagged uses; words pick uses by id, --all prints every use.
+// `bun run sound:check [words…] [--all]`: every sound's numbers (length, attack, tail, peak, rms, timbre centroid)
+// against the docs/sound.md rules, rendered without a browser (scripts/ear.js). Prints the flagged uses; words pick
+// uses by id, --all prints every use. A creature that attacks (`snapper`) also gets a verdict on its warning and blow.
 // `--files` measures Oskar's library (sounds/osk-sfx/) instead; `--shortlist [words]` ranks library files for each
 // use the words pick (every use without words) and writes the top five to sounds/shortlists.json for the board.
-import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { devServer } from './capture.js'
+import { attacks, hear, judge, listen } from './ear.js'
 import { libraryNumbers, writeShortlists } from './sound-library.js'
+import { check, measure } from '../studio/sound/numbers.js'
+import { uses } from '../studio/sound/uses.js'
 
 const args = process.argv.slice(2)
-const url = args.find((arg) => arg.startsWith('http'))
-const words = args.filter((arg) => !arg.startsWith('http') && !arg.startsWith('--'))
-const session = `sound-check-${process.pid}`
-const browser = (...rest) =>
-	execFileSync('agent-browser', ['--session', session, ...rest], { encoding: 'utf8' })
+const words = args.filter((arg) => !arg.startsWith('--'))
 
 if (args.includes('--files')) {
 	const numbers = await libraryNumbers()
@@ -28,22 +25,10 @@ if (args.includes('--files')) {
 	process.exit(0)
 }
 
-// Without a URL, measure the dev server of this checkout, never whoever holds the usual port.
-const base = url ?? devServer()
-console.log(`Measuring ${base}`)
-let result
-try {
-	browser('open', new URL('/studio/sound/?check', base).href)
-	// The page counts as open before the board has read its library, so wait for the board itself.
-	const ready = `(async () => {
-		for (let i = 0; i < 200 && !globalThis.soundNumbers; i++) await new Promise((r) => setTimeout(r, 100))
-		return JSON.stringify(await soundNumbers())
-	})()`
-	result = JSON.parse(JSON.parse(browser('eval', ready)))
-} finally {
-	browser('close')
-}
-const { rows, flags } = result
+const rows = []
+for (const [id, { source, music }] of Object.entries(uses))
+	if (!music) rows.push({ id, source, numbers: measure((await listen(id))[0]) })
+const flags = check(rows)
 mkdirSync('sounds', { recursive: true })
 writeFileSync('sounds/builtins.json', JSON.stringify(rows)) // the built-in levels shortlists match, for sound:sync
 const shown = rows.filter((row) =>
@@ -51,6 +36,17 @@ const shown = rows.filter((row) =>
 		? words.some((word) => row.id.includes(word))
 		: args.includes('--all') || flags[row.id],
 )
+// 25 ms to a column, half an octave to a row, high notes on top.
+const picture = (buffer) => {
+	const { frames } = hear(buffer)
+	return frames[0]
+		.map((_, b) => {
+			const hz = Math.round(90 * 2 ** (b / 2))
+			return `${String(hz).padStart(6)} Hz ${frames.map((f) => ' ░▒▓█'[Math.ceil((f[b] + 36) / 9)]).join('')}`
+		})
+		.reverse()
+		.join('\n')
+}
 const pad = (value, width) => String(value).padStart(width)
 console.log(
 	`${'use'.padEnd(22)} ${pad('ms', 5)} ${pad('atk', 4)} ${pad('tail', 5)} ${pad('peak', 6)} ${pad('rms', 6)} ${pad('Hz', 6)}`,
@@ -62,6 +58,17 @@ for (const { id, numbers } of shown)
 			: `${id.padEnd(22)} silent`,
 	)
 console.log(`${Object.keys(flags).length} of ${rows.length} uses flagged.`)
+for (const who of Object.keys(attacks).filter((name) => words.includes(name))) {
+	const { faults, ...heard } = await judge(who)
+	for (const [what, { id, name, far, under }] of Object.entries(heard)) {
+		const level = `${Math.abs(Math.round(under))} dB ${under > 0 ? 'under' : 'over'}`
+		console.log(
+			`\n${who}'s ${what}, ${id}: ${level} your own catch, ${far.toFixed(2)} from ${name}'s, the nearest (0.25 at least)`,
+		)
+		console.log(picture((await listen(id))[0]))
+	}
+	for (const [fault, how] of faults) console.log(`  ${fault}: ${how}`)
+}
 
 if (args.includes('--shortlist')) {
 	const lists = await writeShortlists(words.length ? shown : rows)
@@ -73,3 +80,4 @@ if (args.includes('--shortlist')) {
 		`Shortlists for ${words.length ? shown.length : rows.length} uses in sounds/shortlists.json.`,
 	)
 }
+process.exit()

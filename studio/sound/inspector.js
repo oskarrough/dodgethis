@@ -25,6 +25,10 @@ import {
 	step,
 	play,
 	playBuiltin,
+	playOld,
+	playAttack,
+	attackOf,
+	onTrial,
 	previewMusic,
 	playing,
 	status,
@@ -83,6 +87,10 @@ const forget = (id) => {
 }
 
 const lastNope = []
+const attackOnTrial = (id) => {
+	const attack = attackOf(id)
+	return !!attack && (onTrial(attack.warning) || onTrial(attack.blow))
+}
 
 // Deck actions, shared with the keyboard (board.js).
 export const actions = {
@@ -91,6 +99,9 @@ export const actions = {
 	again: () => where().use && play(where().use),
 	builtin: () => where().use && playBuiltin(where().use),
 	fight: () => where().use && fight(where().use),
+	old: () => where().use && onTrial(where().use) && playOld(where().use),
+	attack: () => where().use && attackOf(where().use) && playAttack(where().use),
+	oldAttack: () => where().use && attackOnTrial(where().use) && playAttack(where().use, playOld),
 	nope() {
 		const { use } = where()
 		const path = candidate()
@@ -445,8 +456,17 @@ function build(root, id) {
 	})
 	const pad = (letter, text, action, className, title) =>
 		key(letter, text, action, { className, ...(title ? { title } : {}) })
+	// Old and new next to each other, for as long as a sound is on trial.
+	const attack = [
+		...(onTrial(id) ? [pad('O', 'old', actions.old), pad('␣', 'new', actions.again)] : []),
+		...(attackOnTrial(id) ? [pad('Q', 'old attack', actions.oldAttack)] : []),
+		...(attackOf(id)
+			? [pad('W', attackOnTrial(id) ? 'new attack' : 'whole attack', actions.attack)]
+			: []),
+	]
 	root.replaceChildren(
 		screen,
+		...(attack.length ? [el('div', { className: 'keys' }, ...attack)] : []),
 		el(
 			'div',
 			{ className: 'keys' },

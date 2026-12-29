@@ -32,7 +32,7 @@ In the layout, `x` and `z` are metres on the Playground floor and `-z` is ahead 
 
 A new creature is its own files (`creatures/king.js` is the pattern), a line in `creatures/roster.js`, its sounds in `sound-uses.js`, and its rules called from `sim.js`, where `keep` hands its state to the view, replay and rewind.
 
-How a creature should move, and how to see whether it does, is in the [creature skill](../.agents/skills/creature/SKILL.md).
+How a creature should move, and how to see whether it does, is in the [creature skill](../.agents/skills/creature/SKILL.md). How it should sound is in the [sound skill](../.agents/skills/sound/SKILL.md); one that attacks also needs a line in `attacks`.
 
 ## Screenshot a state
 

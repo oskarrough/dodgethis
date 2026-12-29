@@ -1365,7 +1365,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 	}
 	function stepBlown(room, dt) {
 		if (room.swell < 1) {
-			if (!room.swell) sounds.play({ kind: 'coil' }, sim.player, room.blown.center)
+			if (!room.swell)
+				sounds.play({ kind: 'windup' }, sim.player, { ...room.blown.center, creature: 'tinaja' })
 			return (room.swell = Math.min(1, room.swell + dt / STAGE.swell))
 		}
 		room.k = Math.min(1, room.k + dt / room.dur)

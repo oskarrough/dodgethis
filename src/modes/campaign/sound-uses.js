@@ -1,4 +1,5 @@
 import * as audio from '../../core/audio.js'
+import { windup } from '../../core/creatures/measures.js'
 
 // The files the built-in sounds below are made from.
 const kept = (name) => `/sfx/kept/${name}.ogg`
@@ -18,7 +19,7 @@ let shards = 0
  * A sound Oskar can swap in Studio → Sound: what makes it, when you hear it, and the built-in sound that plays when
  * no file is picked for it (src/core/sfx/kept.json) or the picked one won't load. It gets the gain with the distance
  * in it, and `how` with the rest: `spatial` for the pan, `rate`, `delay`.
- * @typedef {{ source: string, about: string, play: (a: typeof audio, point: any, gain: number, how?: any) => void, bus: string }} Sound
+ * @typedef {{ source: string, about: string, play: (a: typeof audio, point: any, gain: number, how?: any) => void, bus: string, borrows?: string, was?: any }} Sound
  * @returns {Sound}
  */
 export const sound = (source, about, play, bus = 'world') => ({
@@ -28,8 +29,29 @@ export const sound = (source, about, play, bus = 'world') => ({
 	bus,
 })
 
+// A creature that still speaks with somebody else's sound. Give it one of its own (.agents/skills/sound).
+const borrows = (source, about, id) => ({ ...sound(source, about), borrows: id })
+
+/**
+ * A new sound Oskar hasn't judged yet. `was` is what it replaces: the old `play`, or the id of a sound it borrowed.
+ * The board plays Old and New next to each other until he has chosen; then take the wrapper off.
+ */
+export const trial = (now, was) => ({ ...now, was })
+
 // One line per sound. Its id is `<what makes it>.<what happens>`, never a mode's name:
 // 'heron.hit': sound('Heron', 'A ball thumps into a Heron', (a, point, gain) => a.sfx.thud(point, 9, 3 * gain)),
+function pufferSkin(a, gain, { spatial, rate = 1 }) {
+	a.blip({ spatial, freq: 570 * rate, slideTo: 105 * rate, dur: 0.105, gain: 0.22 * gain })
+	a.blip({
+		spatial,
+		delay: 0.022,
+		freq: 245 * rate,
+		slideTo: 510 * rate,
+		dur: 0.16,
+		gain: 0.16 * gain,
+	})
+}
+
 /** @type {Record<string, Sound>} */
 export const sounds = {
 	// `force` is how hard the blow was, 0 to 1; `small` marks the little bounces after the first landing.
@@ -110,7 +132,7 @@ export const sounds = {
 	'you.land': sound('Movement', 'You land from a jump, softly', () => {}),
 	'creature.windup': sound(
 		'Creatures',
-		'The breath a jar, Heron or Snapper draws before it shoots at you',
+		'The breath that creatures without a warning of their own draw before they attack',
 		(a, point, gain, { spatial, rate = 1 }) =>
 			a.noise({
 				spatial,
@@ -124,7 +146,7 @@ export const sounds = {
 	),
 	'creature.shot': sound(
 		'Creatures',
-		'A jar, Heron or Snapper shoots at you: the moment to dodge',
+		'The shot of every creature without one of its own: the moment to dodge',
 		(a, point, gain, { spatial, rate = 1 }) =>
 			a.playSample(WOOD_LIGHT, {
 				spatial,
@@ -184,6 +206,93 @@ export const sounds = {
 			rateJitter: 0.1,
 		})
 	}),
+	'tinaja.windup': borrows('Tinaja', 'She draws breath to spit a ball at you', 'creature.windup'),
+	'tinaja.shot': borrows('Tinaja', 'She spits it: the moment to dodge', 'creature.shot'),
+	'botijo.windup': borrows('Botijo', 'He draws breath to spit a ball at you', 'creature.windup'),
+	'botijo.shot': borrows('Botijo', 'He spits it: the moment to dodge', 'creature.shot'),
+	'puffer.arrive': sound(
+		'Puffer',
+		'He swells up and settles in his place',
+		(a, point, gain, { spatial, rate = 1 }) => {
+			a.blip({ spatial, freq: 330 * rate, slideTo: 890 * rate, dur: 0.13, gain: 0.15 * gain })
+			a.blip({
+				spatial,
+				delay: 0.075,
+				freq: 535 * rate,
+				slideTo: 1210 * rate,
+				dur: 0.14,
+				gain: 0.11 * gain,
+			})
+		},
+	),
+	'puffer.windup': sound(
+		'Puffer',
+		'He sucks in air through his small mouth, about to spit',
+		(a, point, gain, { spatial, rate = 1 }) =>
+			a.noise({
+				spatial,
+				from: 1450 * rate,
+				to: 2850 * rate,
+				attack: 0.018,
+				dur: 0.115,
+				gain: 0.14 * gain,
+				q: 0.5,
+			}),
+	),
+	'puffer.shot': sound(
+		'Puffer',
+		'He spits the ball, a wet burst: the moment to dodge',
+		(a, point, gain, { spatial, rate = 1 }) => {
+			a.noise({ spatial, from: 3100 * rate, to: 460 * rate, dur: 0.14, gain: 0.24 * gain, q: 0.5 })
+			a.blip({ spatial, freq: 1140 * rate, slideTo: 205 * rate, dur: 0.095, gain: 0.17 * gain })
+			a.blip({
+				spatial,
+				delay: 0.032,
+				freq: 550 * rate,
+				slideTo: 1190 * rate,
+				dur: 0.09,
+				gain: 0.11 * gain,
+			})
+		},
+	),
+	'puffer.hit': sound('Puffer', 'A ball smacks his tight skin', (a, point, gain, how) =>
+		pufferSkin(a, gain, how),
+	),
+	'puffer.beaten': sound(
+		'Puffer',
+		'A ball lets the air out of him',
+		(a, point, gain, { spatial, rate = 1, precise }) => {
+			pufferSkin(a, gain, { spatial, rate })
+			if (precise) {
+				// Caught full in the lips: a tight rubber squeal over a deeper pop.
+				a.blip({ spatial, freq: 165 * rate, slideTo: 52 * rate, dur: 0.2, gain: 0.3 * gain })
+				a.blip({
+					spatial,
+					type: 'triangle',
+					delay: 0.03,
+					freq: 610 * rate,
+					slideTo: 1720 * rate,
+					dur: 0.13,
+					gain: 0.17 * gain,
+				})
+			}
+			// The lip flaps more slowly as the last of the air escapes.
+			for (let i = 0; i < 6; i++) {
+				const freq = (460 - 59 * i) * rate
+				a.blip({
+					spatial,
+					type: 'sawtooth',
+					delay: 0.065 + i * (0.025 + i * 0.003),
+					freq,
+					slideTo: freq * 0.57,
+					dur: 0.095,
+					gain: (0.081 - i * 0.008) * gain,
+				})
+			}
+		},
+	),
+	'gaban.windup': borrows('Gabán', 'He draws breath to throw at you', 'creature.windup'),
+	'gaban.shot': borrows('Gabán', 'He throws: the moment to dodge', 'creature.shot'),
 	'gaban.hit': sound('Gabán', 'A ball thumps into his bare belly', (a, point, gain) => {
 		a.sfx.thud(null, 5, 0.9 * gain)
 		a.blip({
@@ -317,6 +426,12 @@ export const sounds = {
 	),
 	'level.won': sound('Levels', 'You clear a level', (a) => a.sfx.win()),
 	'level.lost': sound('Levels', 'You are knocked out', (a) => a.sfx.fall()),
+	'heron.windup': borrows('Heron', 'He draws back his neck to strike', 'creature.windup'),
+	'heron.strike': sound(
+		'Heron',
+		'He misses, and his bill is stuck in the paving: your turn',
+		(a, point, gain) => a.sfx.thud(null, 8, 0.8 * gain),
+	),
 	'heron.hit': sound('Heron', 'A ball thumps into a Heron', (a, point, gain, how) => {
 		a.blip({ ...how, freq: 150, slideTo: 52, dur: 0.13, gain: 0.5 * gain })
 		a.noise({
@@ -417,6 +532,33 @@ export const sounds = {
 			gain: 0.35 * gain,
 			q: 0.6,
 		}),
+	),
+	'snapper.step': sound('Snapper', 'His feet as he comes for you', (a, point, gain, how) =>
+		a.playSample(WOOD_LIGHT, { ...how, gain: 0.19 * gain, rate: 1.9 * (how.rate ?? 1) }),
+	),
+	'snapper.windup': sound(
+		'Snapper',
+		'He draws his jaws back, about to bite',
+		(a, point, gain, { spatial, rate = 1 }) => {
+			for (let i = 0; i < 4; i++)
+				a.blip({
+					spatial,
+					type: 'triangle',
+					delay: i * 0.047,
+					freq: (490 + i * 190) * rate,
+					slideTo: 250 * rate,
+					dur: 0.043,
+					gain: 0.18 * gain,
+				})
+		},
+	),
+	'snapper.bite': sound(
+		'Snapper',
+		'His teeth shut on air or stone, and he has missed you',
+		(a, point, gain, { spatial, rate = 1 }) => {
+			a.playSample(WOOD, { spatial, gain: 0.74 * gain, rate: 1.65 * rate })
+			a.playSample(GLASS_LIGHT, { spatial, gain: 0.57 * gain, rate: 1.85 * rate })
+		},
 	),
 	'snapper.bump': sound(
 		'Snapper',
@@ -881,16 +1023,37 @@ export const sounds = {
 	),
 }
 
+// Who attacks in a fight: the sound that warns you, the one the attack makes, and the seconds between them.
+// Each must be known by ear from all the others; scripts/check-sounds.js listens.
+export const attacks = {
+	tinaja: { warning: 'tinaja.windup', blow: 'tinaja.shot', after: windup },
+	botijo: { warning: 'botijo.windup', blow: 'botijo.shot', after: windup },
+	puffer: { warning: 'puffer.windup', blow: 'puffer.shot', after: windup },
+	gaban: { warning: 'gaban.windup', blow: 'gaban.shot', after: windup },
+	heron: { warning: 'heron.windup', blow: 'heron.strike', after: 0.84 },
+	snapper: { warning: 'snapper.windup', blow: 'snapper.bite', after: 0.78 },
+	king: { warning: 'king.wiggle', blow: 'king.drop', after: 1.6 },
+}
+
 // `how` takes playSample's options: spatial, gain, rate, rateJitter, delay, and whatever the built-in sound reads
 // besides. Plays on the caller's bus (`onBus`).
-/** @param {{ spatial?: { pan: number, gain: number }, gain?: number, rate?: number, rateJitter?: number, delay?: number, force?: number, small?: boolean, square?: number }} [how] */
+/** @param {{ spatial?: { pan: number, gain: number }, gain?: number, rate?: number, rateJitter?: number, delay?: number, force?: number, small?: boolean, square?: number, precise?: boolean }} [how] */
 export function playSound(id, how = {}) {
-	audio.playUseOr(id, how, () => {
-		// The distance goes into the gain, so a built-in sound that can't pan still fades; `spatial` keeps the pan.
-		const { gain = 1, spatial = { pan: 0, gain: 1 } } = how
-		sounds[id].play(audio, null, gain * spatial.gain, {
-			...how,
-			spatial: { ...spatial, gain: 1 },
-		})
-	})
+	audio.playUseOr(id, how, () => playBuiltIn(id, how))
+}
+export function playBuiltIn(id, how = {}) {
+	const { play, borrows } = sounds[id]
+	if (borrows) playSound(borrows, how)
+	else recipe(play, how)
+}
+// What a sound on trial replaces.
+export function playOld(id, how = {}) {
+	const { was } = sounds[id]
+	if (typeof was === 'string') playSound(was, how)
+	else recipe(was, how)
+}
+function recipe(play, how) {
+	// The distance goes into the gain, so a built-in sound that can't pan still fades; `spatial` keeps the pan.
+	const { gain = 1, spatial = { pan: 0, gain: 1 } } = how
+	play(audio, null, gain * spatial.gain, { ...how, spatial: { ...spatial, gain: 1 } })
 }

@@ -242,6 +242,9 @@ addEventListener('keydown', (e) => {
 		' ': actions.again,
 		b: actions.builtin,
 		f: actions.fight,
+		o: actions.old,
+		w: actions.attack,
+		q: actions.oldAttack,
 		s: actions.like,
 		x: actions.nope,
 		n: actions.near,
@@ -281,5 +284,5 @@ if (!where().use && !where().tool)
 draw()
 swap.loaded.then(() => {
 	draw()
-	if (!location.search.includes('check')) measureAll()
+	measureAll()
 })

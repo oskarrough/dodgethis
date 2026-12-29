@@ -3,10 +3,10 @@
 // redraws on `on('change')`.
 import * as audio from '/src/core/audio.js'
 import * as swap from '/src/core/sound-swap.js'
-import { playUse, uses, facts } from './uses.js'
+import { attackOf, builtInUse, facts, oldUse, playUse, uses } from './uses.js'
 import { check, measure } from './numbers.js'
 
-export { audio, swap, uses, facts, check }
+export { attackOf, audio, swap, uses, facts, check }
 
 // Events: 'change' (swaps, kept, numbers, selection), 'select' (the selected use changed).
 const listeners = new Map()
@@ -269,9 +269,19 @@ export const play = (id) => (uses[id].music ? previewMusic(uses[id].music) : pla
 export function playBuiltin(id) {
 	const use = uses[id]
 	if (use.music) return previewMusic(use.music)
-	if (use.voice) swap.voiceNamed(use.voice)?.(null, 1)
+	if (builtInUse(id)) builtInUse(id)(audio)
+	else if (use.voice) swap.voiceNamed(use.voice)?.(null, 1)
 	else if (use.recipe) audio.blip(use.recipe())
 	else use.play?.(audio, null, 1)
+}
+// A sound on trial (`trial` in sound-uses.js) as it was before.
+export const onTrial = (id) => !!oldUse(id)
+export const playOld = (id) => (oldUse(id) ?? ((a) => playUse(a, id)))(audio)
+// The whole attack as you hear it in a fight: the warning, then the blow when it would come.
+export function playAttack(id, one = play) {
+	const { warning, blow, after } = attackOf(id)
+	one(warning)
+	setTimeout(() => one(blow), after * 1000)
 }
 // Try a library file in a use: it becomes the use's swap (the game in another tab hears it too) and plays.
 // It plays on the preview voice, so the next candidate cuts this one off and a skipped one never plays late;
@@ -348,13 +358,6 @@ export async function measureAll(ids = pickable) {
 export const rows = () =>
 	[...numbers].map(([id, n]) => ({ id, source: uses[id].source, numbers: n }))
 export const flags = () => check(rows())
-// The headless check (`bun run sound:check`) reads every use's numbers and flags here.
-globalThis.soundNumbers = async () => {
-	await swap.loaded
-	await measureAll()
-	return { rows: rows(), flags: check(rows()) }
-}
-
 // Other uses that already play a library file, kept (public/sfx/kept/<use>--<stem>.ogg) or being tried here.
 const stem = (name) =>
 	name

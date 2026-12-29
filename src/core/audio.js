@@ -517,7 +517,17 @@ export function blip(options) {
 let noiseBuffer = null
 // Bandpass-filtered white noise swept from `from` to `to` Hz over `dur`; the one shared buffer serves every scuff, dash and whoosh.
 export function noise(options) {
-	const { point = null, spatial, from, to, dur, gain: level, q = 0.7, attack = 0.008 } = options
+	const {
+		point = null,
+		spatial,
+		from,
+		to,
+		dur,
+		gain: level,
+		q = 0.7,
+		attack = 0.008,
+		delay = 0,
+	} = options
 	if (!tune.output.sound || (!ctx && (!gestureReceived || !volumes.sound))) return
 	if (deferLive(() => noise(options))) return
 	const c = ac()
@@ -528,10 +538,11 @@ export function noise(options) {
 	}
 	const source = c.createBufferSource()
 	source.buffer = noiseBuffer
+	source.loop = true // it lasts a quarter of a second, and some sounds longer
 	const filter = c.createBiquadFilter()
 	filter.type = 'bandpass'
 	filter.Q.value = q
-	const now = c.currentTime
+	const now = c.currentTime + delay
 	filter.frequency.setValueAtTime(from, now)
 	filter.frequency.exponentialRampToValueAtTime(to, now + dur)
 	const mix = spatial ?? spatialMix(point)
