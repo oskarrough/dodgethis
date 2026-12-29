@@ -56,6 +56,8 @@ import { createReplaySalvia } from '../modes/campaign/replay/salvia.js'
 // Studio's sitters. Each one is a real game figure driven by its real pose function at
 // an absolute time, so the scrubber can seek anywhere and the figure answers exactly.
 // `build(holder)` → { draw(t, action), dispose() }; every action is a short clip from 0 to `end`.
+// `warns` is from when until when a clip warns you of a blow, and `poses` that he holds still on purpose
+// (scripts/check-motion.js).
 // `facing` is the yaw a sitter looks along, when it is not +z.
 // `of` makes a sitter another `scene` of that creature, which has the one place in the roster.
 // `follow` is the room to frame about a sitter that runs, whose own `follow(t, action)` says where
@@ -195,11 +197,19 @@ function jar(id) {
 	const spitAt = lead + T.windup
 	const hop = rest + time
 	const movements = [
-		clip('spit', 'Spit', spitAt + 1, [{ t: spitAt, kind: 'spit' }]),
-		clip('hop', 'Hop', lead + hop * 2, [
-			{ t: lead + hop, kind: 'arrive' },
-			{ t: lead + hop * 2, kind: 'arrive' },
-		]),
+		{
+			...clip('spit', 'Spit', spitAt + 1, [{ t: spitAt, kind: 'spit' }]),
+			warns: [lead, spitAt],
+		},
+		// Botijo only hops after a spit.
+		...(rest === undefined
+			? []
+			: [
+					clip('hop', 'Hop', lead + hop * 2, [
+						{ t: lead + hop, kind: 'arrive' },
+						{ t: lead + hop * 2, kind: 'arrive' },
+					]),
+				]),
 		clip('break', 'Break', lead + 0.9, [{ t: lead, kind: 'shatter' }]),
 		...mine.map((e) => e.clip),
 	]
@@ -307,6 +317,7 @@ function gaban() {
 		guard: { name: 'Guard', end: 3, modes: [] },
 		throw: {
 			name: 'Throw',
+			warns: [lead, thrownAt],
 			end: thrownAt + G.open + 0.9,
 			modes: [
 				[lead, 'heave'],
@@ -345,7 +356,10 @@ function gaban() {
 	return {
 		id: 'gaban',
 		group: 'world',
-		actions: Object.entries(clips).map(([id, { name, end }]) => clip(id, name, end)),
+		actions: Object.entries(clips).map(([id, { name, end, warns }]) => ({
+			...clip(id, name, end),
+			warns,
+		})),
 		build(holder) {
 			const figure = gabanFigure()
 			holder.scale.setScalar(T.shooters.find((j) => j.id === 'gaban').scale)
@@ -378,7 +392,10 @@ function puffer() {
 		id: 'puffer',
 		group: 'world',
 		actions: [
-			clip('spit', 'Spit', spitAt + 1.2, [{ t: spitAt, kind: 'spit' }]),
+			{
+				...clip('spit', 'Spit', spitAt + 1.2, [{ t: spitAt, kind: 'spit' }]),
+				warns: [lead, spitAt],
+			},
 			clip('pop', 'Pop', lead + 1, [{ t: lead, kind: 'pop' }]),
 		],
 		build(holder) {
@@ -506,7 +523,10 @@ function ferryman() {
 		facing: Math.PI,
 		actions: [
 			clip('caught', 'Loses his hat', 3.6, [{ t: lead, kind: 'knock' }]),
-			clip('ready', 'Holds on to it', 6.8, [{ t: 4.6, kind: 'knock' }]),
+			clip('ready', 'Holds on to it', 6.8, [
+				{ t: lead, kind: 'knock' },
+				{ t: 4.6, kind: 'knock' },
+			]),
 			clip('blind', 'Poles on blind', 3.4, [{ t: lead, kind: 'knock' }]),
 			clip('notyet', 'Not yet', 9),
 			clip('glad', 'A lantern opens', lead + 1.4),
@@ -556,7 +576,10 @@ function snapper() {
 		group: 'world',
 		actions: [
 			clip('hop', 'Hop', 2.4),
-			clip('bite', 'Bite', biteAt + 1.6, [{ t: biteAt + 0.43 + 0.14, kind: 'knock' }]),
+			{
+				...clip('bite', 'Bite', biteAt + 1.6, [{ t: biteAt + 0.43 + 0.14, kind: 'knock' }]),
+				warns: [biteAt, biteAt + 0.43],
+			},
 			clip('fall', 'Fall', lead + 1.4, [{ t: lead, kind: 'crack' }]),
 		],
 		build(holder) {
@@ -575,6 +598,7 @@ function snapper() {
 					s.weight = {
 						face: 0,
 						spin: 0,
+						look: 0,
 						go: action === 'hop' ? 1 : 0,
 						rock: 0,
 						rocking: 0,
@@ -809,9 +833,12 @@ function heron() {
 	const strikeAt = lead
 	const movements = [
 		clip('stalk', 'Stalk', 2.6),
-		clip('strike', 'Strike', strikeAt + 0.84 + 1.65 + 0.48 + 0.4, [
-			{ t: strikeAt + 0.84, kind: 'pin' },
-		]),
+		{
+			...clip('strike', 'Strike', strikeAt + 0.84 + 1.65 + 0.48 + 0.4, [
+				{ t: strikeAt + 0.84, kind: 'pin' },
+			]),
+			warns: [strikeAt, strikeAt + 0.62],
+		},
 		clip('fall', 'Fall', lead + 1.6, [{ t: lead, kind: 'crack' }]),
 	]
 	return {

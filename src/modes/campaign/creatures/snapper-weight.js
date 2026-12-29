@@ -1,19 +1,7 @@
-import { clamp, ease, wrap } from './motion.js'
-import { carry } from './weight.js'
+import { clamp, ease } from './motion.js'
 
-// The weight of a Snapper. His head goes first and his legs step round after it, and he leans into a start
-// and rocks out of a stop.
-
-export const carryWeight = (s, from, dt) =>
-	carry(s, from, dt, {
-		turn: 18,
-		quick: 11,
-		pull: 150,
-		drag: 11,
-		shove: 14,
-		pace: 4.9,
-		tread: 1.9,
-	})
+// How a Snapper wears his weight (weight.js): his head goes first and his legs step round after it. He
+// leans into a start and rocks out of a stop.
 
 // The same pose with his weight in it, for the figure to draw.
 export function weighed(pose, s, t) {
@@ -47,7 +35,7 @@ export function weighed(pose, s, t) {
 			go,
 			stepping: clamp(Math.abs(spin) / 5) * free,
 			// The head looks first, and the legs come round under it.
-			twist: 0.6 * clamp(wrap(s.yaw - weight.face), -1.1, 1.1) * held,
+			twist: 0.6 * weight.look * held,
 			bank:
 				clamp(-0.05 * spin, -0.3, 0.3) * held + 0.035 * shiver + 0.045 * still * Math.sin(t * 1.7),
 			pitch: (0.17 * go + rock + 0.1 * land) * free - 0.27 * rear + 0.3 * crouch + 0.34 * after,

@@ -1,26 +1,9 @@
-import { bump, clamp, ease, wrap } from './motion.js'
-import { carry } from './weight.js'
+import { bump, clamp, ease } from './motion.js'
 
-// The weight of a Heron. She is all neck and nerves on two reeds: the head turns first and hangs still in the
-// air while the body walks on beneath it, and before she strikes she opens her wings and stands tall over
-// you. Her head and breast stay close to where the rules have them, since that is what you throw at.
-
-export const carryWeight = (bird, from, dt) =>
-	carry(bird, from, dt, {
-		turn: 10,
-		quick: 8,
-		pull: 70,
-		drag: 7,
-		shove: 6,
-		pace: bird.pace ?? 2.15,
-		tread: 1.5,
-	})
-
-// Which way to draw her facing. By the time the bill comes down she has come all the way round.
-export function facing(bird, { coil }) {
-	if (!bird.weight) return bird.yaw
-	return bird.yaw - wrap(bird.yaw - bird.weight.face) * (1 - coil)
-}
+// How a Heron wears her weight (weight.js). She is all neck and nerves on two reeds: the head turns first
+// and hangs still in the air while the body walks on beneath it, and before she strikes she opens her
+// wings and stands tall over you. Her head and breast stay close to where the rules have them, since that
+// is what you throw at.
 
 // The same pose with her weight in it, for the figure to draw.
 export function weighed(pose, bird, t) {
@@ -64,7 +47,7 @@ export function weighed(pose, bird, t) {
 		head: move(pose.head, ...neck),
 		tip: move(pose.tip, ...neck),
 		// The head looks first, and the rest of her comes round under it.
-		turn: (pose.turn ?? 0) + 0.8 * clamp(wrap(bird.yaw - weight.face), -1.3, 1.3) * free,
+		turn: (pose.turn ?? 0) + 0.8 * weight.look * free,
 		cock: (pose.cock ?? 0) + cock,
 		weight: {
 			pitch: rock * free - 0.34 * rear + 0.2 * drop - 0.26 * heave - 0.3 * freed + 0.02 * breath,

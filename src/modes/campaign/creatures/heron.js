@@ -1,5 +1,5 @@
-import { carryWeight } from './heron-weight.js'
 import { ease } from './motion.js'
+import { settle, stood } from './weight.js'
 
 // The causeway flock. Only feet, stride and the instant of commitment need recording.
 // Local +Z points at the frog's last position; the head and bill never track mid-strike.
@@ -19,6 +19,8 @@ const coilTime = 0.62,
 	recovery = 0.48
 const impact = coilTime + strikeTime
 const billLength = 1.65
+// She is slower to come round than a Snapper, and rocks longer on her two reeds.
+const gait = { pace: 2.15, turn: 10, look: 20, quick: 8, shove: 6, pull: 70, drag: 7, tread: 1.5 }
 
 export function createHeron(x, z, stride, lane = x, enterAt = 0) {
 	return {
@@ -142,13 +144,11 @@ function stalk(bird, birds, t, dt, player, blocked, supported) {
 
 // Move on the same stone as the player, with an unobstructed strip for the bill.
 // Check the swept tip and the actual shaft even if the player dashes behind cover.
-export function stepHerons(birds, t, dt, player, world) {
-	const from = birds.map(({ x, z, yaw }) => ({ x, z, yaw }))
-	const hit = hunt(birds, t, dt, player, world)
-	birds.forEach((bird, i) => {
-		if (bird.downAt === null && t >= bird.enterAt) carryWeight(bird, from[i], dt)
-	})
-	return hit
+export function stepHerons(birds, t, dt, player, env) {
+	const before = stood(birds)
+	const struck = hunt(birds, t, dt, player, env)
+	settle(birds, before, dt, gait)
+	return struck
 }
 
 function hunt(
