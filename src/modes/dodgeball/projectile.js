@@ -83,7 +83,9 @@ export function aimArrowSpeed(distance, height, availableSpeed) {
 let _id = 0
 
 // Shared for the application lifetime; projectile disposal owns only its geometry.
-const ammoMat = makeStyleMaterial('ammo')
+// The ball is a few pixels wide from up here. Shade, or ink between its facets, would turn it brown, so it
+// is flat and every facet claims to face the same way.
+const ammoMat = makeStyleMaterial('ammo', { flat: true })
 const pickupInkMat = makeStyleMaterial('ink', { flat: true })
 const pickupCreamMat = makeStyleMaterial('cream', { flat: true })
 const bowlMat = makeStyleMaterial('bowl')
@@ -101,7 +103,10 @@ export function createProjectile(
 	let replicaInitialized = false
 	// `mesh` carries the sim pose. The ball drawn in it may sit in a glove or hop on the court without moving that.
 	const mesh = new THREE.Group()
-	const look = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), ammoMat)
+	const round = new THREE.IcosahedronGeometry(1, 2)
+	const { normal } = round.attributes
+	for (let i = 0; i < normal.count; i++) normal.setXYZ(i, 0, 1, 0)
+	const look = new THREE.Mesh(round, ammoMat)
 	look.castShadow = true
 	mesh.add(look)
 	scene.add(mesh)
