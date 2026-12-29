@@ -6,22 +6,22 @@ _Draft, waiting for Oskar._
 
 ### What stands today
 
-You play in first person, on islands above the clouds. In a fight, time almost stops when you stand still. When a ball is coming at you, you can stop, look around and decide what to do. When you move, everything else moves too.
+Ekko is a first-person game on floating islands. In a fight, time almost stops when you stand still, so you can look around and decide what to do. When you move, everything else moves too.
 
-You start almost every fight without a ball. You catch what they throw and throw it back. One hit and you lose. Then you watch the replay and try again.
+You usually start a fight without a ball. You catch theirs and throw it back. One hit and you lose. Then you watch the replay and try again.
 
-Outside the fights, time runs normally and you carry one ball. Throw it at a creature and it reacts in its own way. Creatures you have beaten become friendly: Tinaja shows you the stairs, the Snapper plays fetch, and some of them move into the first yard.
+Between fights you walk around with one ball. You can throw it at the creatures, play with them and look for secrets.
 
-Your save keeps your wins, best times, opened doors and outfit. Nothing in it makes you stronger.
+There are save games. There is no levelling up and there are no skills to unlock.
 
 ### What we propose
 
-- **The fights and the World are one game.** The Snapper steals your ball, leads you to his fight, and plays fetch after you beat him. Every new creature should do something outside its fight, and every new place should have something to do with the ball.
-- **The best moves do two things at once.** You dodge, and the Snapper bites the jar behind you. If a fight never allows that, we change the fight.
-- **You plan while standing still, then you move.** A fight is too easy if you never need to stop, and too fiddly if you have to stop after every step.
-- **No upgrades.** No currency either, and no second weapon to carry between fights. The game grows with new creatures and new floors.
-- **Nobody dies and nobody is evil.** They fight for fun, and they are still around afterwards.
-- **No written story.** The story is what you did, and how the creatures treat you afterwards.
+- **Creatures are more than enemies.** You should be able to play with them outside fights too. The Snapper already plays fetch after you beat him.
+- **Dodging should help you attack.** For example, you step aside and the Snapper bites the jar behind you.
+- **Fights should make you stop and plan,** but not after every step.
+- **No upgrades, money or extra weapons.** New creatures and new floors keep it interesting instead.
+- **No killing and no villains.** Creatures you beat are still around afterwards.
+- **No written story.**
 - **Dodgeball and the MOBA are separate games.** They don't decide how Ekko looks, sounds or plays.
 
 ### Improving a fight
@@ -33,7 +33,7 @@ Play it, then answer these:
 3. What do you learn from losing?
 4. Can you win by standing where you started and clicking?
 
-If you have no answer to the first two, change which creatures are in the fight or where they stand before you change any numbers.
+If you can't answer the first two, change the creatures or where they stand before you change any numbers.
 
 ## Designing a level
 
