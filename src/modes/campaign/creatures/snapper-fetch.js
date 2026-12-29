@@ -1,4 +1,5 @@
 import { bump, clamp, ease, easeOver, wrap } from './motion.js'
+import { snapperCenter } from './snapper.js'
 
 // A Snapper who can't help playing fetch. He is a guard, and guards do not chase balls. He has got as far
 // as scowling at you about it when his feet leave without him. He runs too fast, goes past it, comes back
@@ -750,7 +751,7 @@ export function snapperFetch(seed, home, floorplan) {
 			const hop = abs(sin(me.stride)) * (1 - coil) * (1 - now.heels)
 			return {
 				stride: me.stride,
-				center: 0.96 + 0.24 * hop - 0.24 * coil + rise,
+				center: snapperCenter + 0.24 * hop - 0.24 * coil + rise,
 				coil,
 				chomp,
 				skid: 0,

@@ -24,7 +24,7 @@ export const sundialSpot = { x: gnomon.x, y: altamesa.rim, z: 60.3 }
 
 const spec = T.shooters.find((s) => s.id === 'botijo')
 const { scale, mouth } = spec
-const shoulder = 1.5 // metres: his neck, above this, is open to a ball
+const shoulder = 1.78 * scale // where his neck begins on the clay profile, clear of the spout
 const throat = 0.42 // metres round his neck that count as in at the top
 const HOLD = 1 // seconds he keeps the ball
 const SPEED = 3.1 // m/s: a dribble, but an upright one

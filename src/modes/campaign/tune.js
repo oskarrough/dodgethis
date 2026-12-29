@@ -1,6 +1,6 @@
 // Campaign and Playground (`/play`): numbers in metres, seconds of world time and m/s unless noted.
-const tinajaScale = 0.765
-const botijoScale = 0.846
+const tinajaScale = 0.696
+const botijoScale = 0.753
 const gabanScale = 0.704
 const ballRadius = 0.1377
 
@@ -316,13 +316,13 @@ export default {
 			[0.46, 0],
 			[0.46, 0.11],
 			[0.41, 0.15],
-			[0.6, 0.27],
-			[0.76, 0.5],
-			[0.82, 0.84],
-			[0.8, 1.2],
-			[0.735, 1.44],
-			[0.7, 1.56],
-			[0.62, 1.68],
+			[0.567, 0.27],
+			[0.718, 0.5],
+			[0.775, 0.84],
+			[0.756, 1.2],
+			[0.695, 1.44],
+			[0.662, 1.56],
+			[0.586, 1.68],
 			[0.48, 1.78],
 			[0.31, 1.84],
 			[0.275, 1.9],
@@ -352,6 +352,7 @@ export default {
 	},
 	// Tinaja wanders between throws. Botijo leaps clear of the return once per spit.
 	// The signed stride runs from home to the first end, then hops cross the whole path.
+	// The stance governs room to hop and the forward reach of a throw, independent of body size.
 	// Presets are the keys used by saved encounters. Use the creature's id in play.
 	// Tinaja's first fight in the World, until you have won it once, and Gabán's on Level 8.
 	firstFight: {
@@ -369,6 +370,7 @@ export default {
 			preset: 'big',
 			id: 'tinaja',
 			scale: tinajaScale,
+			stance: 0.765,
 			mouth: 1.95 * tinajaScale,
 			loft: [1, 0.32, 0.88], // gravity per throw as a share of normal: 1 lobs, low drives flat
 			step: { stride: -2, lift: 0.24, time: 0.88, rest: 0.38 },
@@ -377,6 +379,7 @@ export default {
 			preset: 'tall',
 			id: 'botijo',
 			scale: botijoScale,
+			stance: 0.846,
 			mouth: 2.45 * botijoScale,
 			loft: [0.16, 0.24, 0.86],
 			step: { stride: -2.7, lift: 0.85, time: 0.48, afterSpit: 0.04 },

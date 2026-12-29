@@ -1,7 +1,9 @@
 import T from '../tune.js'
 import { clamp } from './motion.js'
 
-export const snapperRadius = 0.69,
+export const snapperSize = 0.89,
+	snapperCenter = 0.96 * snapperSize,
+	snapperRadius = 0.69,
 	snapperHeight = 1.85,
 	toothRadius = 0.4
 const usual = 0.43, // seconds he draws back
@@ -9,6 +11,9 @@ const usual = 0.43, // seconds he draws back
 	slide = 0.55
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const ahead = (p, yaw, d) => ({ x: p.x + Math.sin(yaw) * d, z: p.z + Math.cos(yaw) * d })
+
+// He stretches up to bite at 1.08 m, however low he carries his chin at rest.
+const biteHeight = (chomp) => snapperCenter + (1.08 - snapperCenter) * chomp
 
 // The figure, thrown balls and bite all use the same height and jaw extension.
 export function snapperPose(s, t) {
@@ -22,7 +27,7 @@ export function snapperPose(s, t) {
 	const chomp = launch * (1 - clamp(skid / 0.06))
 	const stride = skid ? Math.round(s.stride / Math.PI) * Math.PI : s.stride
 	const hop = Math.abs(Math.sin(stride)) * (1 - coil) * (1 - chomp)
-	const center = 0.96 + 0.24 * hop - 0.24 * coil + 0.12 * chomp
+	const center = biteHeight(chomp) + 0.24 * (hop - coil)
 	const deathAge = s.downAt === null ? null : t - s.downAt
 	const agape = s.gapes ? clamp(age / 0.25) * (1 - launch) : 0
 	const lane = s.lane && age >= 0 && { length: s.lane, dark: clamp(age / 0.25) }
@@ -39,7 +44,7 @@ function dizzyPose(s, t) {
 	const rouse = clamp((dizzy - (s.wakesAt - s.dizzyAt) + 0.4) / 0.4)
 	return {
 		stride,
-		center: 0.96 + 0.12 * chomp,
+		center: biteHeight(chomp),
 		coil: 0,
 		chomp,
 		skid: 0,

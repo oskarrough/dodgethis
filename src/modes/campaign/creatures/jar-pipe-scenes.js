@@ -8,7 +8,7 @@ import { GAP, jarPipe } from './jar-pipe.js'
 const FRAME = 1 / 60
 const APART = 2.2 // metres to either side of the doorway they look for each other in
 const BACK = 1 // and behind it, so that you see their faces
-const SCALE = 0.765
+const SCALE = T.shooters.find((s) => s.id === 'tinaja').scale
 const YOU = 6
 
 // `from` is the second of the whole journey on which the clip opens, and `calls` when you call the ball.

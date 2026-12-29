@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { snapperHeight } from './snapper.js'
+import { snapperCenter, snapperHeight } from './snapper.js'
 import { floorOf, F, snapperFetch } from './snapper-fetch.js'
 import { yourBall } from './your-throw.js'
 import { clamp } from './motion.js'
@@ -80,7 +80,7 @@ export function fetchingSnapper(starts, cleared, cue) {
 		figure.draw(
 			{
 				...him.pose(),
-				center: 0.96,
+				center: snapperCenter,
 				whip: {
 					x: 0.5 * sway,
 					z: 1,

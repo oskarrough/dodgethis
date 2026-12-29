@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import T from '../tune.js'
 import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
 import { heronFigure } from '../creatures/heron-figure.js'
 import { createHeron, heronPose } from '../creatures/heron.js'
@@ -106,7 +107,7 @@ function spearKeeper(scene, x) {
 function shutterKeeper(scene, x, signal) {
 	const figure = jarFigure('tinaja')
 	figure.fracture.visible = false
-	figure.root.scale.setScalar(0.765)
+	figure.root.scale.setScalar(T.shooters.find((s) => s.id === 'tinaja').scale)
 	const slat = new THREE.BoxGeometry(3.5, shutter.tall - 0.04, 0.08)
 	const paint = makeStyleMaterial('seaTeal')
 	const slats = Array.from({ length: shutter.slats }, () => {

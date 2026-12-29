@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
 import { hex } from '../../../core/style.js'
 import { glowMaterial } from '../../../core/marks.js'
+import { snapperSize } from './snapper.js'
 
 const sides = [-1, 1]
 const { sin, cos, PI } = Math
@@ -364,8 +365,8 @@ const idle = { turn: 0, dip: 0, gape: null, heels: 0, pull: 0, scowl: 0 }
 
 // The World uses the pose of his jaws to carry your ball. Trim the figure
 // around the front teeth, without moving that grip or the tips of his toes off the ground.
-const SIZE = 0.9,
-	REACH = 0.107,
+const SIZE = 0.9 * snapperSize,
+	REACH = 1.15 / SIZE - 0.877,
 	TRIM = 0.91,
 	GRIP = new THREE.Vector3(0, 0.02, 0.6)
 
@@ -558,11 +559,7 @@ export function snapperFigure(index = 0) {
 			const squeeze = 0.12 * coil + 0.17 * clack + 0.07 * (1 - hop) * run
 			// Stretch around the rear hinge. At full gape the tooth tips travel
 			// 1.15 m past the feet, just as on the swept bite sphere.
-			fruit.position.set(
-				0.05 * lean,
-				(center - 0.28 * trip) / SIZE,
-				0.088 * coil + (0.265 / SIZE + REACH) * chomp,
-			)
+			fruit.position.set(0.05 * lean, (center - 0.28 * trip) / SIZE, 0.088 * coil + REACH * chomp)
 			fruit.rotation.set(0.84 * trip - 0.18 * slide, 0.034 * lean, -0.114 * lean + 0.13 * slide)
 			fruit.scale.set(1 + 0.55 * squeeze, 1 - squeeze, 1 + 0.446 * chomp)
 			if (whip) {

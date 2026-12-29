@@ -7,6 +7,7 @@ import {
 	snapperHeight,
 	snapperPose,
 	snapperRadius,
+	snapperSize,
 	teeth,
 	toothRadius,
 } from './creatures/snapper.js'
@@ -90,7 +91,8 @@ export function walkerLists(read) {
 
 const full = pufferPose(-0.001)
 const clearance = (spec) => (spec.id === 'puffer' ? full.center + full.radius : spec.mouth)
-export const footprint = (spec) => (spec.id === 'puffer' ? full.radius : T.jarRadius * spec.scale)
+export const footprint = (spec) =>
+	spec.id === 'puffer' ? full.radius : T.jarRadius * (spec.stance ?? spec.scale)
 function pufferLip(jar, pose) {
 	return {
 		x: jar.x + Math.sin(jar.yaw) * pose.lipZ,
@@ -1163,7 +1165,7 @@ export function createSimulation(
 				const pose = snapperPose(snapper, sim.t)
 				const body = { x: snapper.x, y: pose.center, z: snapper.z }
 				const mouth = teeth(snapper, pose)
-				const touch = roundHit(a, b, radius, [body, 0.65], [mouth, toothRadius, true])
+				const touch = roundHit(a, b, radius, [body, 0.65 * snapperSize], [mouth, toothRadius, true])
 				if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, foe: snapper }
 			}
 		if (herons)
@@ -1298,19 +1300,20 @@ export function createSimulation(
 		track.z += z * k
 	}
 
+	// The sight at the bells and the throw itself must start at the same lip.
+	function releasePoint(jar) {
+		if (jar.id === 'puffer') return pufferLip(jar, full)
+		const stance = jar.stance ?? jar.scale
+		return {
+			x: jar.x + Math.sin(jar.yaw) * 0.6 * stance,
+			y: jar.y + jar.mouth,
+			z: jar.z + Math.cos(jar.yaw) * 0.6 * stance,
+		}
+	}
+
 	function throwFrom(jar) {
 		const fish = jar.id === 'puffer'
-		const {
-			x,
-			y: mouthY,
-			z,
-		} = fish
-			? pufferLip(jar, full)
-			: {
-					x: jar.x + Math.sin(jar.yaw) * 0.6 * jar.scale,
-					y: jar.y + jar.mouth,
-					z: jar.z + Math.cos(jar.yaw) * 0.6 * jar.scale,
-				}
+		const { x, y: mouthY, z } = releasePoint(jar)
 		// Tinaja shoots straight. Botijo leads a run. The little one watches for a cutback.
 		const close = Math.hypot(player.x - x, player.z - z) <= T.melee
 		const running = track.steady >= 0.16
@@ -2070,9 +2073,7 @@ export function createSimulation(
 		if (next) next = { ...next }
 		else {
 			if (jar.hop) return null
-			const x = jar.x + Math.sin(jar.yaw) * 0.6 * jar.scale,
-				y = jar.y + jar.mouth,
-				z = jar.z + Math.cos(jar.yaw) * 0.6 * jar.scale
+			const { x, y, z } = releasePoint(jar)
 			const time = Math.max(
 				loan.aloft(jar) ?? 0.001,
 				Math.hypot(player.x - x, player.z - z) / T.ballSpeed,

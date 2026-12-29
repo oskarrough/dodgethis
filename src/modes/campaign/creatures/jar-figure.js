@@ -320,9 +320,6 @@ export function jarFigure(id) {
 		return piece
 	}
 	const profile = T.profiles[id].map(([r, y]) => new THREE.Vector2(r, y))
-	// Tuck in the belly, not the foot, rim or spout. His precision targets and the
-	// mouth he throws from stay put, with under 4 cm of grace on a grazing hit at rest.
-	if (botijo) for (const point of profile) if (point.y > 0.15 && point.y < 1.78) point.x *= 0.945
 	const top = profile.at(-1).y
 	const belly = Math.max(...profile.map((p) => p.x))
 	const body = profile.slice(0, -2)

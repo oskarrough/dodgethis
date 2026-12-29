@@ -302,11 +302,7 @@ export function doorSnapper(scene, home, rest, yard, signal) {
 
 		keepsake.visible = root.visible && (carrying || yard.opened())
 		if (carrying) {
-			keepsake.position.set(
-				me.x + Math.sin(me.yaw) * 0.62,
-				ground + (mode === 'shame' ? 0.86 : 0.74),
-				me.z + Math.cos(me.yaw) * 0.62,
-			)
+			figure.bite(keepsake.position)
 			keepsake.rotation.set(0, me.yaw, 0.12)
 		} else {
 			keepsake.position.set(home.x + 0.45, ground + 0.1, home.z + 1.05)
