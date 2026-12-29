@@ -571,7 +571,8 @@ export function createSimulation(
 		route: pursuit(player, tallWalls, girth, navigation),
 		room(jar, to) {
 			if (!bears(to)) return 0
-			const k = sweepObstacles(jar, to, jar.r - 1e-5, tallWalls)
+			// A hair wider than `route` allows for, or a wall he brushed would leave him no way on.
+			const k = sweepObstacles(jar, to, girth + 1e-4, tallWalls)
 			return k === null ? 1 : Math.max(0, k - 0.001)
 		},
 		miss: () => catchOnMiss(),
@@ -1513,7 +1514,8 @@ export function createSimulation(
 			for (const bird of herons) if (present(bird)) slide(p, { x: bird.x, z: bird.z, r: 0.55 })
 		if (king?.mode === 'down' && p.y < 1) slide(p, { x: king.x, z: king.z, r: 0.6 })
 		for (const jar of jars) {
-			if (!jar.alive) continue
+			// Lunging, he takes hold of you. He would only shove you out of his own reach.
+			if (!jar.alive || jar.coat?.mode === 'lunge') continue
 			if (jar.id === 'puffer') {
 				const { center, radius } = pufferPose(windupAt(jar))
 				const dy = Math.max(0, jar.y + center - (p.y + T.height), p.y - jar.y - center)

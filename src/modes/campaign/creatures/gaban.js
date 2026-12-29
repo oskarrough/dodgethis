@@ -65,13 +65,13 @@ const waiting = (jars, balls, { x, z }) =>
 // Standing still slows the world, but never while his hands are on their way.
 export const hurried = (jars, balls, t, player) =>
 	(waiting(jars, balls, player) && !jars.some((j) => j.alive && hugging(j.coat))) ||
-	// Nor while he is on his way to you with his belly covered. Once his arms open, time is your own.
-	jars.some((j) => j.alive && j.coat?.hugs && !hugging(j.coat)) ||
 	(!balls.some((b) => b.owner === 'jar' && !b.bounced && !b.gone) &&
 		jars.some(({ alive, coat }) => {
 			if (!alive || !coat) return false
 			const { mode, since, hint, slow } = coat
 			return (
+				// On his way to you with his belly covered. Once his arms open, time is your own.
+				(coat.hugs && !hugging(coat)) ||
 				(slow && t - since < 1) ||
 				(mode === 'guard' && hint > 0 && balls.some((b) => b.owner === 'held')) ||
 				mode === 'startle' ||
@@ -165,8 +165,11 @@ export function createGabanRules({ player, emit, toss, returning, tries = G.trie
 				case 'guard':
 					if (alone && jar.windup <= 0) {
 						coat.hint = 0
-						if (age > G.fold) go(jar, 'stalk', t, coat.hugs ? null : 'taunt')
-						coat.hugs = true
+						wait(jar, t + G.calm)
+						if (age > G.fold) {
+							go(jar, 'stalk', t, coat.hugs ? null : 'taunt')
+							coat.hugs = true
+						}
 						break
 					}
 					if (coat.hint) {
