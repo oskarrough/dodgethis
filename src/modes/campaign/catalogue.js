@@ -18,6 +18,7 @@ import wheel from './playground-wheel.json'
 export const heltborgLevel = 11
 export const catalogue = new Map([
 	...levels.map((encounter, i) => [i + 1, { encounter }]),
+	[8, { encounter: levels[7], timeBySeed: true }],
 	[heltborgLevel, { island: 'heltborg' }],
 	[12, { encounter: chase, legacy: 'chase' }],
 	[13, { encounter: crossfire, legacy: 'chase-2' }],
