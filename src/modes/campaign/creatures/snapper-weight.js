@@ -1,34 +1,19 @@
 import { clamp, ease, wrap } from './motion.js'
+import { carry } from './weight.js'
 
-// The weight of a Snapper: how his body catches up with what his rules have already decided. The rules turn
-// him in a single step and start and stop him dead. Here his head goes first, his legs step round after it,
-// and he leans into a start and rocks out of a stop.
-// Nothing here is read by the rules. His bite, his path and the target you throw at stay where they were.
+// The weight of a Snapper. His head goes first and his legs step round after it, and he leans into a start
+// and rocks out of a stop.
 
-const TURN = 18 // how briskly his legs come round, per second
-const GO = 11 // and how soon he is up to speed, or standing
-const SPRING = { pull: 150, drag: 11 } // the rock of his body on his legs
-
-const loose = (yaw) => ({ face: yaw, spin: 0, go: 0, rock: 0, rocking: 0, shuffle: 0 })
-
-// Called once a step after his rules have moved him. `from` is where he stood before it. The record is
-// replaced, never changed, so a frame kept for the replay holds the moment it was taken.
-export function carryWeight(s, from, dt) {
-	const was = s.weight ?? loose(s.yaw)
-	const next = { ...was }
-	const off = wrap(s.yaw - was.face)
-	next.spin += (TURN * TURN * off - 2 * TURN * was.spin) * dt
-	next.face = wrap(was.face + next.spin * dt)
-	// A bite carries him by itself, so only his own walking counts as going.
-	const speed = s.attackAt === null ? Math.hypot(s.x - from.x, s.z - from.z) / dt / 4.9 : 0
-	next.go += (clamp(speed) - was.go) * (1 - Math.exp(-GO * dt))
-	// Starting throws his body back over his heels, stopping throws it on over his toes.
-	const shove = (was.go - next.go) / dt
-	next.rocking += (14 * shove - SPRING.pull * was.rock - SPRING.drag * was.rocking) * dt
-	next.rock += next.rocking * dt
-	next.shuffle += Math.abs(next.spin) * dt * 1.9 * (1 - next.go)
-	s.weight = next
-}
+export const carryWeight = (s, from, dt) =>
+	carry(s, from, dt, {
+		turn: 18,
+		quick: 11,
+		pull: 150,
+		drag: 11,
+		shove: 14,
+		pace: 4.9,
+		tread: 1.9,
+	})
 
 // The same pose with his weight in it, for the figure to draw.
 export function weighed(pose, s, t) {

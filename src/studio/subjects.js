@@ -798,6 +798,12 @@ function heronBasin() {
 	}
 }
 
+// Her weight is on trial: how she moves today beside how she would move.
+const heronTakes = [
+	{ id: 'now', name: 'Now' },
+	{ id: 'prototype', name: 'Prototype' },
+]
+
 function heron() {
 	const pace = (1.2 * Math.PI) / 1.05
 	const strikeAt = lead
@@ -1346,7 +1352,7 @@ export const subjects = [
 	hunting('snapper', 'Snapper hunting'),
 	snapperFetching(),
 	heron(),
-	hunting('heron', 'Heron hunting'),
+	hunting('heron', 'Heron hunting', heronTakes),
 	ferryman(),
 	copycat(),
 	copycatBridge(),

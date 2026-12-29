@@ -387,7 +387,8 @@ function startStudio(app, run, back, params) {
 	const ownerOf = (s) => subjects.find((o) => o.id === s.of) ?? s
 
 	let reservedFor = null
-	// Hold the room the longest name and the fullest of a creature's scenes need, so nothing below jumps.
+	// Hold the room the longest name needs, and the fullest of a creature's scenes with versions listed
+	// below their movements, so nothing jumps.
 	function reserve() {
 		if (!subject) return
 		nameEl.style.minHeight = actionsEl.style.minHeight = ''
@@ -397,7 +398,7 @@ function startStudio(app, run, back, params) {
 		for (const s of subjects) {
 			nameEl.textContent = ownerOf(s).name
 			nameH = Math.max(nameH, nameEl.offsetHeight)
-			if (ownerOf(s) !== ownerOf(subject)) continue
+			if (!s.takes || ownerOf(s) !== ownerOf(subject)) continue
 			actionsEl.innerHTML = actionButtons(s, null)
 			actionsH = Math.max(actionsH, actionsEl.offsetHeight)
 		}

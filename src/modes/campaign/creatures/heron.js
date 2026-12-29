@@ -1,3 +1,4 @@
+import { carryWeight } from './heron-weight.js'
 import { ease } from './motion.js'
 
 // The causeway flock. Only feet, stride and the instant of commitment need recording.
@@ -141,7 +142,16 @@ function stalk(bird, birds, t, dt, player, blocked, supported) {
 
 // Move on the same stone as the player, with an unobstructed strip for the bill.
 // Check the swept tip and the actual shaft even if the player dashes behind cover.
-export function stepHerons(
+export function stepHerons(birds, t, dt, player, world) {
+	const from = birds.map(({ x, z, yaw }) => ({ x, z, yaw }))
+	const hit = hunt(birds, t, dt, player, world)
+	birds.forEach((bird, i) => {
+		if (bird.downAt === null && t >= bird.enterAt) carryWeight(bird, from[i], dt)
+	})
+	return hit
+}
+
+function hunt(
 	birds,
 	t,
 	dt,

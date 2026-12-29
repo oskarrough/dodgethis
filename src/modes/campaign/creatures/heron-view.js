@@ -4,6 +4,7 @@ import { glowMaterial } from '../../../core/marks.js'
 import { hex } from '../../../core/style.js'
 import { affronted } from './blow.js'
 import { heronFigure } from './heron-figure.js'
+import { facing, weighed } from './heron-weight.js'
 import { heronPose, rift } from './heron.js'
 
 // A narrow amber slit, distinct from the round, traversable campaign gate.
@@ -66,11 +67,11 @@ export function createFlock(root, own, shots) {
 				figure.root.visible = !!bird && t >= bird.enterAt
 				if (!figure.root.visible) return
 				figure.root.position.copy(bird)
-				figure.root.rotation.y = bird.yaw
 				const pose = heronPose(bird, t)
+				figure.root.rotation.y = facing(bird, pose)
 				path.visible = !!bird.shadow && bird.downAt === null && pose.coil > 0 && pose.stuckAge === 0
 				if (path.visible) path.scale.set(0.5, 1, (bird.reach + 3.5) * Math.min(1, pose.coil * 2.5))
-				figure.draw(affronted(pose, bird, t), t, bird.hurt)
+				figure.draw(weighed(affronted(pose, bird, t), bird, t), t, bird.hurt)
 				highlight?.(pose)
 			})
 		},

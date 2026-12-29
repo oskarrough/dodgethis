@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { makeStyleMaterial } from '../core/stylepass.js'
 import { affronted, recoil } from '../modes/campaign/creatures/blow.js'
+import { facing, weighed as weighedHeron } from '../modes/campaign/creatures/heron-weight.js'
 import { createHeron, heronPose, stepHerons } from '../modes/campaign/creatures/heron.js'
 import { heronFigure } from '../modes/campaign/creatures/heron-figure.js'
 import { between } from '../modes/campaign/creatures/motion.js'
@@ -122,9 +123,10 @@ const hunters = {
 			return { me, step: (t, dt) => stepHerons([me], t, dt, you, env) }
 		},
 		figure: () => heronFigure(0),
-		draw(figure, me, t) {
-			figure.root.rotation.y = me.yaw
-			figure.draw(affronted(heronPose(me, t), me, t), t, me.hurt)
+		draw(figure, me, t, take) {
+			const pose = affronted(heronPose(me, t), me, t)
+			figure.root.rotation.y = take === 'now' ? me.yaw : facing(me, pose)
+			figure.draw(take === 'now' ? pose : weighedHeron(pose, me, t), t, me.hurt)
 		},
 	},
 }
