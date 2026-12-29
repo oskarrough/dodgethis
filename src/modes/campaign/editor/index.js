@@ -476,7 +476,9 @@ export function readDraft(
 		...(wheel && !architecture && { wheel: readWheel(wheel) }),
 		...(shadows === true && { shadows }),
 		...(crossfire === true && { crossfire }),
-		...(crossfire?.stops === true && { crossfire: { stops: true } }),
+		...(crossfire?.stops === true && {
+			crossfire: { stops: true, ...(crossfire.bites === true && { bites: true }) },
+		}),
 		...(crossbite === true && { crossbite }),
 		...(oneBall === true && { oneBall }),
 		...(nido === true && { nido }),

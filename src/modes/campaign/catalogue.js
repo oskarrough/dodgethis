@@ -21,6 +21,8 @@ export const catalogue = new Map([
 	// Both rebuilt, so their times are kept apart from those of the old fights.
 	[4, { encounter: levels[3], timeBySeed: true }],
 	[8, { encounter: levels[7], timeBySeed: true }],
+	// High Bastion's cast changed: its new times stand apart from the old ones.
+	[9, { encounter: levels[8], timeBySeed: true }],
 	[heltborgLevel, { island: 'heltborg' }],
 	[12, { encounter: chase, legacy: 'chase' }],
 	[13, { encounter: crossfire, legacy: 'chase-2' }],

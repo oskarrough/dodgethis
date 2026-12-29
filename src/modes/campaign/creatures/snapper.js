@@ -100,6 +100,7 @@ export function createSnappers(
 	obstacles,
 	jars,
 	// `struck` answers for a bite on stone or for pulling up at a `rim`.
+	// `maul` finds the first pot his teeth meet, on a level where a bite breaks one.
 	// `calm` says he may not bite just now, and `goal` where he should be going meanwhile.
 	// `gapes`, in a first meeting: he holds his mouth wide open so long before he bites.
 	// `shadow`: his shadow runs ahead of every charge, as far as the stone he would meet.
@@ -112,6 +113,7 @@ export function createSnappers(
 		supported,
 		navigation,
 		struck,
+		maul,
 		calm,
 		goal,
 		gapes,
@@ -290,6 +292,18 @@ export function createSnappers(
 				if (at !== null && at < caught) [friend, caught] = [b, at]
 			}
 			const bite = age - dt < rush ? touches(from, to, toothRadius) : null
+			const pot = age - dt < rush ? maul?.(from, to, toothRadius) : null
+			if (pot && pot.time < Math.min(wall, caught) && pot.time < (bite ?? Infinity)) {
+				Object.assign(s, ahead(s, s.yaw, distance * pot.time))
+				s.attackAt = null
+				s.sliding = undefined
+				s.stride = pose.stride
+				emit('clack', { x: s.x, z: s.z })
+				const mouth = teeth(s, pose)
+				struck(s, mouth)
+				pot.shatter(mouth)
+				continue
+			}
 			if (bite !== null && bite < Math.min(wall, caught)) {
 				Object.assign(s, ahead(s, s.yaw, distance * bite))
 				return { ...teeth(s, pose), shooter: { x: s.x, y: pose.center, z: s.z } }

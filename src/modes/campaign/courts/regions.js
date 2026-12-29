@@ -77,7 +77,7 @@ export const pennantSpots = [
 	{ x: 76.8, y: 6.15, z: 61.2, wide: 5.0, turn: 0, tilt: 0.67, count: 11 },
 	// Across High Bastion's long gallery to the corner where the way turns south to Tinaja.
 	{ x: 49.15, y: 9.6, z: 43.1, wide: 9.2, turn: 1.21, tilt: 0.35, count: 13 },
-	{ x: 46, y: 8.04, z: 47.15, wide: 3.2, turn: Math.PI, count: 7 },
+	{ x: 49.125, y: 8.04, z: 47.15, wide: 3.95, turn: Math.PI, count: 7 },
 	{ x: 48.75, y: 8.16, z: 54.68, wide: 2.6, turn: Math.PI, count: 6 },
 	// On West Glass, along both sides of the stair to the Aqueduct. None on the arch, which is a mirror, nor
 	// across the stair's head, where the Heron walks (creatures/heron-guide.js).

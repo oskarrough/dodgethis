@@ -478,6 +478,7 @@ export function createSimulation(
 						goal: (s) => (faced(s) ? player : frontOf() === player ? s : frontOf()),
 					}),
 					struck: loseTooth,
+					maul: encounter.crossfire?.bites && potBitten,
 					// An empty Playground plan may have no wall to lead him to.
 					miss() {
 						if (
@@ -2868,6 +2869,20 @@ export function createSimulation(
 				gone: false,
 			})
 		}
+	}
+
+	// `crossfire.bites`: a pot between you and a Snapper's teeth takes the bite for you, and breaks.
+	function potBitten(from, to, radius) {
+		let first = null
+		for (const jar of jars) {
+			if (!jar.alive || jar.coat) continue
+			const hit = jarHit(from, to, jar, radius)
+			if (!hit || hit.time >= (first?.time ?? Infinity)) continue
+			const { x, y, z } = delta(from, to)
+			const blow = impact(hit.normal, x, y, z)
+			first = { time: hit.time, shatter: () => strikeJar(jar, hit.point, blow, true) }
+		}
+		return first
 	}
 
 	// Off the glaze he comes at full tilt. If that was a pot's pedestal, she comes down off it.

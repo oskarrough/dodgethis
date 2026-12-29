@@ -223,7 +223,7 @@ export default {
 					// Square before the doorway in the west wall, clear of the pillar beside it.
 					{
 						from: { x: 29.5, z: -18.4 },
-						at: { x: 23.8, z: -21.2 },
+						at: { x: 22.3, z: -21 },
 						look: { x: 20.5, y: 1.6, z: -18.5 },
 					},
 				],

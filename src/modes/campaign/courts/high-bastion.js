@@ -4,7 +4,7 @@ import { pigment } from './architecture-view.js'
 import { clayColors } from './light.js'
 
 // The two jambs at the entrance, then the three posts leading you round to
-// the east and the great wall beyond. The flower turns the corner with you.
+// the east and the great gate beyond. The flower turns the corner with you.
 const flowers = [
 	[4, 'porcelain', 'oxide'],
 	[7, 'oxide', 'biscuit'],
@@ -18,6 +18,11 @@ const flowers = [
 
 export function highBastion(boxes, { wall }) {
 	for (const [i, box] of boxes.entries()) {
+		// The last two keep watch over a low battlement each, square in the great gate.
+		if (i > 11) {
+			wall(box, 'biscuit', { cap: 'porcelain' })
+			continue
+		}
 		if (i < 4 || !flowers[i - 4]) {
 			wall(box, i === 0 ? 'biscuit' : 'oxide', { cap: 'sand', piers: 4.5 })
 			continue
