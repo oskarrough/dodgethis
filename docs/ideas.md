@@ -1,38 +1,8 @@
 # Ideas
 
-Twenty things we would like to try in the campaign and its World, best first, and after them the older pitches for the MOBA. Nothing here is promised. Each has one moment we can already picture and the cheapest honest way to find out whether it deserves to exist. When one is built, move it to the [feature map](feature-map.md); when one fails, take it out and let something better have the number.
+Twenty ideas for the campaign and its World, sorted by Oskar's vote of 29 December 2026, and after them the older pitches for the MOBA. The numbers are names, not ranks: they stay with their ideas for good, and the order within a group means nothing. Each idea still in play has one moment we can already picture and the cheapest honest way to find out whether it deserves to exist. When one is built, move it to the [feature map](feature-map.md).
 
-## Twenty for Ekko
-
-### 1. Wrong foot [medium]
-
-A duellist about your own size stands across a small court with a ball in his hand, and he is watching your glove. Hold your aim on him and he shifts his weight, then steps aside, and once he has stepped he cannot take it back. So you aim at his left shoulder, let him go, swing right and put the ball where he is about to land.
-
-**Try it:** one duellist on an empty court, as a plain figure with a single sidestep. Keep him if Oskar starts lying to him on purpose by the third round. Drop him if throwing straight at him works as well.
-
-### 2. Pocket Puffer [medium]
-
-In a few levels a small, proud Puffer rides in your glove. He spits three balls, one to a click, and grows thinner with each. Once he is flat he needs a breath, and he only draws it while you move. You fire twice at a Heron, once at Tinaja, slip round a pillar while his cheeks fill, and come out shooting. You never have to catch a thing.
-
-**Try it:** one room, two Herons, Tinaja and a pillar. Keep him if the reload becomes the best part of the dance. Shorten his range or drop him if Oskar can win from one spot.
-
-### 3. Thread the needle [medium]
-
-Two shutters slide across the court, one behind the other and out of step, and Botijo stands behind both. You jump, the world slows at the top, and for a moment the two gaps line up. Throw through them from the air, or keep the ball and dash through after it yourself.
-
-**Try it:** two moving shutters, one jar, no other company. Keep it if both ways win and Oskar goes back for the one he didn't choose.
-
-### 4. Heron step [small]
-
-The Heron misses and stands with his bill in the paving, his back as level as a bench. You run up it, jump from his shoulders and hang above the wall that has been hiding Tinaja, with the ball in your hand and all the time in the world. He takes it personally.
-
-**Try it:** let a stuck Heron bear your weight in one draft with a high wall. Keep it if Oskar begins choosing where the bird should miss.
-
-### 5. Paper walls [medium]
-
-You fight in a house of paper screens with a low sun behind it, so everybody is a shadow. Throw at the shadow and the ball goes through, leaving a hole its own size. Now you can see her through it, and she can see you. By the end the room is in ribbons and there is nowhere left to hide.
-
-**Try it:** six screens and two jars who throw only at what they can see. Keep it if Oskar thinks twice before making a hole.
+## Yes
 
 ### 6. Cut in [medium]
 
@@ -52,17 +22,33 @@ These balls come straight out of the kiln. You can catch one, but your glove sta
 
 **Try it:** a burning time on caught balls in one two-jar fight. Keep it if he plans the three steps before the catch.
 
+## Maybe
+
+These wait for another word from Oskar before anyone builds them.
+
+### 1. Wrong foot [medium]
+
+A duellist about your own size stands across a small court with a ball in his hand, and he is watching your glove. Hold your aim on him and he shifts his weight, then steps aside, and once he has stepped he cannot take it back. So you aim at his left shoulder, let him go, swing right and put the ball where he is about to land.
+
+**Try it:** one duellist on an empty court, as a plain figure with a single sidestep. Keep him if Oskar starts lying to him on purpose by the third round. Drop him if throwing straight at him works as well.
+
+### 2. Pocket Puffer [medium]
+
+In a few levels a small, proud Puffer rides in your glove. He spits three balls, one to a click, and grows thinner with each. Once he is flat he needs a breath, and he only draws it while you move. You fire twice at a Heron, once at Tinaja, slip round a pillar while his cheeks fill, and come out shooting. You never have to catch a thing.
+
+**Try it:** one room, two Herons, Tinaja and a pillar. Keep him if the reload becomes the best part of the dance. Shorten his range or drop him if Oskar can win from one spot.
+
+### 5. Paper walls [medium]
+
+You fight in a house of paper screens with a low sun behind it, so everybody is a shadow. Throw at the shadow and the ball goes through, leaving a hole its own size. Now you can see her through it, and she can see you. By the end the room is in ribbons and there is nowhere left to hide.
+
+**Try it:** six screens and two jars who throw only at what they can see. Keep it if Oskar thinks twice before making a hole.
+
 ### 9. Yesterday's you [big]
 
 You lost, and when the fight begins again your last attempt is in the court beside you, making the same brave mistake. It throws what you threw and falls where you fell, and the Snapper goes for whoever is nearer. This time you know where he will be looking.
 
 **Try it:** play back one lost run in a short level as a second body that creatures can see and strike. Keep it if Oskar loses once on purpose to put himself somewhere useful.
-
-### 10. Empty tunic [medium]
-
-Your spare tunic hangs on a line across the court, and a Heron can't tell it from you. Slip behind it, let him make up his mind, then step out the other side. He drives his bill clean through the sleeve and stands there wearing it.
-
-**Try it:** one line, one tunic and one Heron who strikes at whichever he saw last. Keep it if the bird in the shirt gets a laugh and an easy shot at him feels earned.
 
 ### 11. Pin court [big]
 
@@ -70,47 +56,11 @@ The whole court is balanced on a single stone pin. Walk to one side and it leans
 
 **Try it:** a flat draft that leans by where the weight stands, with one jar and one Snapper. Keep it if he moves the floor deliberately. Drop it if aiming on a slope only makes him seasick.
 
-### 12. Stowaway [small]
-
-On the walk, throw your ball far out over the clouds and call it home. Now and then it comes back with something small and bewildered clinging to it. It rides on your glove, looks at everything, and jumps ship to the first creature you visit, who has not been consulted.
-
-**Try it:** one passenger and one host, Tinaja, who finds it on her lid. Keep it if Oskar goes to the edge and throws again.
-
-### 13. Full hand [small]
-
-With a ball already in your glove you can't catch another, but you can turn one aside. Click as it arrives and it glances off yours at the angle you hold it, across the court and into Botijo, who was looking the other way. You still have yours to throw.
-
-**Try it:** a switch on Level 5, where the shots come thick. Keep it if he waits for a ball he could have dodged. Drop it if it makes standing still safe.
-
-### 14. Borrowed gravity [big]
-
-A stair climbs the wall and goes on across the ceiling, and Tinaja lives up there. To her, you are the one hanging upside down. Her lobs fall up. Yours fall down until you catch one of hers, which still belongs to her floor and will drop straight into her mouth if you let it go.
-
-**Try it:** no stair yet, only one jar on a ceiling and balls that remember whose floor they came from. Keep it if he solves it by letting go rather than by aiming.
-
-### 15. Bell round [medium]
-
-Three jars throw in turn, and each waits for her own bell. The round goes low, middle, high, and you can fight it with your eyes on somebody else. Strike the high bell early and its jar throws out of turn, straight into her neighbour's ball.
-
-**Try it:** three bells and three jars from pieces we have. Keep it if he can dodge the third ball without looking, and then starts playing the bells against them.
-
-### 16. Rug pull [small]
-
-A long runner lies down the middle of the hall with a very composed Botijo at the far end. Step aside and the Snapper bites the carpet instead of the wall, shakes it like a rat and backs away with it. Botijo arrives in front of you, still composed. Mind that you aren't standing on it too.
-
-**Try it:** one rug, one Snapper, one jar, no walls to bite. Keep it if somebody rides the rug on purpose.
-
 ### 17. Sky duel [big]
 
 The Heron catches you at the kerb and you both go over. The islands slide up past you, the wind has you, and he folds his wings and comes down after you. Bank, let him overshoot, and throw before the clouds close over his tail. The wind brings home whoever won, and presently the other one too.
 
 **Try it:** a Heron who follows you off one ledge in the long fall and makes a single pass. Keep it if Oskar jumps off again to look for him.
-
-### 18. Word gets round [medium]
-
-Bounce a ball off Tinaja's lid once too often, and by the time you reach the Aqueduct Gabán has his hands on his head. Play catch with her instead and he is already holding them out. Nobody says anything. They have simply been talking.
-
-**Try it:** one deed, one witness and one change of greeting two islands away. Keep it if Oskar works out who told on him, and goes back to put it right.
 
 ### 19. Second hearing [tiny]
 
@@ -118,11 +68,20 @@ When you win, the replay plays your run back as music. Every catch is a warm Rho
 
 **Try it:** one phrase made in Jukebox and split across the catches, throws and breaks of a single level. Keep it if he plays the level again to make it sound better.
 
-### 20. Wet through [tiny]
+## No
 
-Skim the clouds on a long fall and you come home dripping, with a dark trail behind you on the warm stone. Shake yourself beside the Heron and he is appalled. Stand by a thirsty flower and it opens. A minute in the sun and you are dry, and the evidence is gone.
+Oskar turned these down. Don't build them or pitch them again; they are listed so that nobody does so by accident.
 
-**Try it:** wet footprints and one offended Heron. Keep it if Oskar goes back into the clouds to do it to somebody else.
+- **#3** Thread the needle: throw or dash through two sliding gaps as they line up.
+- **#4** Heron step: jump from the back of a Heron whose bill is stuck.
+- **#10** Empty tunic: a Heron spears your spare tunic instead of you.
+- **#12** Stowaway: something small comes back from the clouds on your ball.
+- **#13** Full hand: turn a shot aside with the ball you hold.
+- **#14** Borrowed gravity: Tinaja lives on the ceiling, and her balls fall her way.
+- **#15** Bell round: three jars throw to their own bells.
+- **#16** Rug pull: a Snapper drags Botijo to you on a carpet.
+- **#18** Word gets round: creatures hear how you treated the others.
+- **#20** Wet through: you come home dripping from the clouds.
 
 ## For the MOBA
 
