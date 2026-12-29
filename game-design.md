@@ -1,5 +1,11 @@
 # Game design
 
+Ekko is one game, in a fight and out on the walk. What you learn about the World in one place should give you something new to try in another. A creature is somebody to play with as well as somebody to beat.
+
+In a fight, time almost stops while you stand still, so you can look around and decide what to do. Moving spends it, and so does turning to look behind you. A fight should make you stop and plan, but not after every step.
+
+The player gets better by noticing things, never by buying them, so there are no upgrades, no money and no skills to collect. It is sport, and nobody is killed. Let the story be told by what everyone does, and by the marks they leave on the place.
+
 In the first-person campaign, each level should give the player one good idea. Before laying the first stone, say what you hope they'll discover, in their words: “If I step aside at the last moment, he'll bite the wall.” Keep that line out of the game. It belongs to the player.
 
 The questions below are for the designer. Pick the one that makes you doubt your first idea. Imagine two very different ways the next few seconds could go, then decide which one you'd most like to put in someone's hands.
@@ -127,6 +133,17 @@ _What did I walk past ten minutes ago that I suddenly want to go back and try?_
 Let the player see something ordinary, learn a habit elsewhere and come back with a daft theory that turns out to work. A door that needs your weight looks different the moment you catch a statue following you.
 
 Show what the player has done in the place itself. A secret stair stays open, and the creature still takes rematches.
+
+## The flat fight
+
+When a fight works but nobody would miss it, play it and ask:
+
+1. Which moment would you show a friend?
+2. Where does one step change what two creatures do?
+3. What do you learn from losing?
+4. Can you win by standing where you started and clicking?
+
+If the first two leave you without an answer, change the creatures or where they stand before you change any numbers. The questions are there to help you find the trouble. A duel has no second creature to ask about, and a peaceful level needs none of them.
 
 ## The playtest
 

@@ -2,7 +2,7 @@
 
 Ekko is a first-person playground high above the clouds. A ball hangs a hand’s breadth from your nose. You have all afternoon to decide what to do about it. One step spends a little of that time.
 
-Read [Game design](../game-design.md) before laying out a level and [World](world.md) before giving the place a name or a face. Home and the campaign set the [look](look.md). Dodgeball and the MOBA still have their own doors under Other games.
+Read [Game design](../game-design.md) before laying out a level and [World](world.md) before giving the place a name or a face. Home and the campaign set the [look](look.md). Dodgeball and the MOBA are game modes of Ekko, with their own doors under Other games. The campaign is where the work goes now.
 
 What we would like to try next is in [Ideas](ideas.md), sorted by Oskar's vote. Start with a Yes, and leave a Maybe until he says so.
 
