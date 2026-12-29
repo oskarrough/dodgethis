@@ -378,8 +378,9 @@ Plugin in `src/modes/dodgeball/`; its snapshots are locked by `tests/characteriz
 - Dodgeball mode entry: `index.js` `dodgeball` (default export)
 - Round and match flow: `matchflow.js` `createMatchFlow`; `round.js`
 - Court and arena: `court.js` `buildCourt`; `arena.js` `bounds`, `spawnPoint`, `ammoPoint`
-- Projectiles (arrows and bowling balls): `projectile.js` `createProjectile`, `projectArrowFlight`, `solveLaunch`, `launchVelocity`; tune `arrow`
+- Projectiles (thrown balls, called `arrow` in code, and bowled ones): `projectile.js` `createProjectile`, `projectArrowFlight`, `solveLaunch`, `launchVelocity`; tune `arrow`
 - Weapons and charge meter: `weapons.js` `createChargeMeter`; `weaponhud.js` `createWeaponHud`; tune `weapons`
+- Players drawn as Ekko's traveller in team colours, with the ball in her glove: `figure.js` `createFigure` (over `src/core/traveller`); tune `figure`
 - Loadout and hand point: `loadout.js` `createLoadout`, `handPoint`
 - Aim line: `aimline.js` `createAimLine`; `aim.js`
 - Near-miss tracker: `nearmiss.js` `createNearMissTracker`
