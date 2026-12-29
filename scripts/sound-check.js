@@ -58,6 +58,8 @@ for (const { id, numbers } of shown)
 			: `${id.padEnd(22)} silent`,
 	)
 console.log(`${Object.keys(flags).length} of ${rows.length} uses flagged.`)
+for (const id of words.filter((word) => uses[word] && !uses[word].music))
+	console.log(`\n${id}\n${picture((await listen(id))[0])}`)
 for (const who of Object.keys(attacks).filter((name) => words.includes(name))) {
 	const { faults, ...heard } = await judge(who)
 	for (const [what, { id, name, far, under }] of Object.entries(heard)) {
