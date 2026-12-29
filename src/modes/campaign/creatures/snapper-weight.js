@@ -31,6 +31,8 @@ export function weighed(pose, s, t) {
 	return {
 		...pose,
 		stride,
+		// His shadow runs where he will, whichever way he is still turning.
+		aim: s.yaw - weight.face,
 		weight: {
 			go,
 			stepping: clamp(Math.abs(spin) / 5) * free,
