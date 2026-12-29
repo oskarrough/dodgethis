@@ -30,7 +30,7 @@ In the layout, `x` and `z` are metres on the Playground floor and `-z` is ahead 
 
 A new creature is its own files (`creatures/king.js` is the pattern), a line in `creatures/roster.js`, its sounds in `sound-uses.js`, and its rules called from `sim.js`, where `keep` hands its state to the view, replay and rewind.
 
-A creature that walks gets its weight from [weight.js](../src/modes/campaign/creatures/weight.js): wrap the step of its rules in `stood` and `settle`, and draw it at `facing`. It then comes round on a spring instead of snapping. Only the drawing changes, so see that any warning on the floor still points where the blow will fall. Then watch the attack in Studio. The wind-up should show in the outline alone, and a hit and a miss should end differently.
+How a creature should move, and how to see whether it does, is in the [creature skill](../.agents/skills/creature/SKILL.md).
 
 ## Screenshot a state
 
