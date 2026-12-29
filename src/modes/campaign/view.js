@@ -21,6 +21,7 @@ import { createFloorsView } from './floors-view.js'
 import { roster } from './creatures/roster.js'
 import { createFlock } from './creatures/heron-view.js'
 import { snapperPose } from './creatures/snapper.js'
+import { weighed } from './creatures/snapper-weight.js'
 import { BREAK_HOLD, parted, recoil, rockPot, turned } from './creatures/blow.js'
 import { snapperFigure } from './creatures/snapper-figure.js'
 import {
@@ -1064,8 +1065,8 @@ export function createLevelView(
 			figure.root.visible = !!s
 			if (!s) continue
 			figure.root.position.set(s.x, 0, s.z)
-			figure.root.rotation.y = s.yaw
-			const pose = recoil(snapperPose(s, slice.t), s, slice.t)
+			figure.root.rotation.y = s.weight?.face ?? s.yaw
+			const pose = weighed(recoil(snapperPose(s, slice.t), s, slice.t), s, slice.t)
 			if (s.dizzyAt != null)
 				pose.turn = turnTo(Math.atan2(slice.p[0] - s.x, slice.p[2] - s.z) - s.yaw)
 			figure.draw(pose, slice.t)

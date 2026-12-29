@@ -619,6 +619,12 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		const scale = mix(a.scale ?? 1, b.scale ?? 1)
 		const held = a.held
 
+		function glideWeight(from, to) {
+			const weight = {}
+			for (const key in from) weight[key] = mix(from[key], to[key])
+			weight.face = lerpAngle(from.face, to.face, k)
+			return weight
+		}
 		// The left sample owns discrete state until the instant of the next event.
 		function actors(from, to) {
 			return from?.map((actor, i) => {
@@ -629,6 +635,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 					z: mix(actor.z, next.z),
 					yaw: lerpAngle(actor.yaw, next.yaw, k),
 					stride: mix(actor.stride, next.stride),
+					...(actor.weight && { weight: glideWeight(actor.weight, next.weight) }),
 				}
 			})
 		}

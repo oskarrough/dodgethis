@@ -357,6 +357,20 @@ function roots(runner, painted, orange) {
 	}
 }
 
+// His weight (snapper-weight.js), for one who has none.
+const light = {
+	go: 1,
+	shuffle: 0,
+	stepping: 0,
+	twist: 0,
+	bank: 0,
+	pitch: 0,
+	back: 0,
+	sink: 0,
+	squash: 0,
+	gape: 0,
+}
+
 // What he does with himself outside a fight, on top of the pose, all of it optional in `whip`: `turn` and
 // `dip` point the whole head, in radians, `gape` holds the jaws that far open, `heels` digs the feet in
 // ahead of him, `pull` draws him out by the teeth and `scowl` is only the brows.
@@ -474,7 +488,7 @@ export function snapperFigure(index = 0) {
 		},
 		draw(pose, t) {
 			const {
-				stride,
+				stride: walked,
 				center,
 				coil,
 				chomp,
@@ -487,6 +501,7 @@ export function snapperFigure(index = 0) {
 				lane,
 				lost = 0,
 				agape = 0,
+				weight = light,
 			} = pose
 			let { whip } = pose
 			// Dropped back from the wall, he sits and sways until he comes to.
@@ -537,7 +552,10 @@ export function snapperFigure(index = 0) {
 			const stop = skid > 0 ? 1 - ease(skid, 0.35, 0.55) : 0
 			const slide = Math.max(stop * ease(skid, 0.01, 0.15), heels)
 			const clack = stop * sin(PI * ease(skid, 0.018, 0.12))
-			const run = (1 - coil) * (1 - chomp) * (1 - stop) * (1 - heels)
+			const free = (1 - coil) * (1 - chomp) * (1 - stop) * (1 - heels)
+			// Turning on the spot, he treads round in small steps.
+			const run = free * Math.max(weight.go, 0.55 * weight.stepping)
+			const stride = walked + weight.shuffle * (1 - weight.go)
 			const hop = Math.abs(sin(stride)) * run
 			const lean = cos(stride) * run
 			// A bad landing carries the chin nearly to the flags. Pick by the instant
@@ -554,14 +572,20 @@ export function snapperFigure(index = 0) {
 						0.55 * agape +
 						chomp +
 						pop * 0.4 +
-						0.22 * lick,
+						0.22 * lick +
+						weight.gape,
 			)
-			const squeeze = 0.12 * coil + 0.17 * clack + 0.07 * (1 - hop) * run
+			const squeeze = 0.12 * coil + 0.17 * clack + 0.07 * (1 - hop) * run + weight.squash
 			// Stretch around the rear hinge. At full gape the tooth tips travel
 			// 1.15 m past the feet, just as on the swept bite sphere.
 			fruit.position.set(0.05 * lean, (center - 0.28 * trip) / SIZE, 0.088 * coil + REACH * chomp)
 			fruit.rotation.set(0.84 * trip - 0.18 * slide, 0.034 * lean, -0.114 * lean + 0.13 * slide)
 			fruit.scale.set(1 + 0.55 * squeeze, 1 - squeeze, 1 + 0.446 * chomp)
+			fruit.position.y -= weight.sink / SIZE
+			fruit.position.z += weight.back / SIZE
+			fruit.rotation.x += weight.pitch
+			fruit.rotation.y += weight.twist
+			fruit.rotation.z += weight.bank
 			if (whip) {
 				const { x, z, bend, askew } = whip
 				const squat = bend > 0 ? bend : 0.6 * bend
@@ -599,7 +623,12 @@ export function snapperFigure(index = 0) {
 				const lag = Math.max(0, skid - 0.03 - 0.044 * i)
 				const flap = stop * sin(32 * lag) * Math.exp(-lag * 5)
 				leaves[i].rotation.set(
-					0.18 - 0.47 * chomp + 0.25 * sin(2 * stride - 0.72 * i) * run + 1.32 * flap - 0.66 * trip,
+					0.18 -
+						0.9 * weight.pitch -
+						0.47 * chomp +
+						0.25 * sin(2 * stride - 0.72 * i) * run +
+						1.32 * flap -
+						0.66 * trip,
 					0.28 * s,
 					-s * (0.55 + 0.21 * i + 0.43 * coil + 0.32 * flap + 0.65 * pop),
 				)
