@@ -204,6 +204,7 @@
 				"z": -23.5,
 				"fireAt": 1.6,
 				"every": 3.2,
+				"hugs": true,
 				"opening": { "flight": 1.2, "loft": 0.15 }
 			}
 		],

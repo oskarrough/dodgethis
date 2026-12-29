@@ -4,6 +4,7 @@ import { makeStyleMaterial } from '../../../core/stylepass.js'
 import { jarPose } from '../sim.js'
 import T from '../tune.js'
 import { G } from './gaban.js'
+import { HUG_TAKES, hugActs } from './gaban-hug.js'
 import { TURN, turnAt, WAIT } from './gaban-juggle.js'
 import { jarFace } from './jar-face.js'
 import { bump, clamp, ease, easeOver } from './motion.js'
@@ -522,7 +523,9 @@ const acts = {
 		}
 	},
 }
+Object.assign(acts, hugActs({ calm, folded, arm, twice, blendArms }))
 const TAKES = {
+	...HUG_TAKES,
 	guard: 0.3,
 	heave: 0.34,
 	open: 0.12,
@@ -968,7 +971,7 @@ export function gabanFigure() {
 			)
 			// Whatever he holds over his head stays up there.
 			if (mode === 'taunt') swinging[0] = pose.arms[0]
-			pose = { ...pose, arms: blendArms(pose.arms, swinging, much) }
+			pose = { ...pose, arms: mode === 'stalk' ? pose.arms : blendArms(pose.arms, swinging, much) }
 			pose.lean += 0.09 * much
 			// He comes down on each foot, and all of him settles after it.
 			pose.lift += 0.09 * abs(roll)

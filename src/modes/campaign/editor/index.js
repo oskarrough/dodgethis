@@ -482,7 +482,7 @@ export function readDraft(
 		...(footing !== undefined && { footing: readFooting(footing, bounds) }),
 		...(Number.isFinite(borrowed?.z) && { borrowed: { z: borrowed.z } }),
 		spawn: point(spawn),
-		jars: jars.map(({ preset, fireAt, every, loft, put, bides, ...p }) => {
+		jars: jars.map(({ preset, fireAt, every, loft, put, bides, hugs, ...p }) => {
 			if (!presets.includes(preset) || !Number.isFinite(fireAt) || fireAt < 0)
 				throw Error(
 					'Use big for Tinaja, tall for Botijo, small for Puffer and gaban for Gabán. First shot must be 0 s or later.',
@@ -497,6 +497,7 @@ export function readDraft(
 				jar.loft = loft
 			}
 			if (preset === 'gaban' && bides === true) jar.bides = true
+			if (preset === 'gaban' && hugs === true) jar.hugs = true
 			if (every !== undefined) Object.assign(jar, positive({ every }, 'every'))
 			// With a `loft` an opening is only how the first ball flies, among buildings as on open ground.
 			const floats = !architecture || p.opening?.loft !== undefined

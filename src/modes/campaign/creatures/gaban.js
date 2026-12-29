@@ -1,4 +1,5 @@
 import T from '../tune.js'
+import { H, createHugRules, hugging, shielded } from './gaban-hug.js'
 
 // Gabán: a great shaggy creature with six arms, like three people in one coat. Four of the arms are
 // folded over his belly, and whatever you throw at them he catches, looks over and politely lobs back.
@@ -48,7 +49,7 @@ export const createCoat = () => ({
 
 const clamp01 = (k) => Math.max(0, Math.min(1, k))
 
-const BARE = ['heave', 'open', 'startle', 'beg']
+const BARE = ['heave', 'open', 'startle', 'beg', 'knot']
 export const bare = ({ mode }) => BARE.includes(mode)
 
 // With nobody but him left, your hand empty and no ball in the air or near your feet, there is nothing to
@@ -63,7 +64,9 @@ const waiting = (jars, balls, { x, z }) =>
 
 // Standing still slows the world, but never while his hands are on their way.
 export const hurried = (jars, balls, t, player) =>
-	waiting(jars, balls, player) ||
+	(waiting(jars, balls, player) && !jars.some((j) => j.alive && hugging(j.coat))) ||
+	// Nor while he is on his way to you with his belly covered. Once his arms open, time is your own.
+	jars.some((j) => j.alive && j.coat?.hugs && !hugging(j.coat)) ||
 	(!balls.some((b) => b.owner === 'jar' && !b.bounced && !b.gone) &&
 		jars.some(({ alive, coat }) => {
 			if (!alive || !coat) return false
@@ -107,7 +110,8 @@ export function createLesson(player) {
 }
 
 // `tries`: how many throws at his folded arms before he shows you. One is enough in a first fight.
-export function createGabanRules({ player, emit, toss, returning, tries = G.tries }) {
+export function createGabanRules({ player, emit, toss, returning, tries = G.tries, ground }) {
+	const hug = ground && createHugRules({ player, ...ground })
 	const go = (jar, mode, t, tell = mode) => {
 		const { coat } = jar
 		coat.was = coat.mode
@@ -150,11 +154,21 @@ export function createGabanRules({ player, emit, toss, returning, tries = G.trie
 			jar.coat.noAt = t
 			emit('gaban', { act: 'no', jar: jar.index, x: jar.x, y: jar.y, z: jar.z })
 		},
-		step(jar, t) {
+		// `alone`: a Gabán who `hugs` has nobody left to throw for him. True once he has you in his arms.
+		step(jar, t, dt, alone) {
 			const { coat } = jar
 			const age = t - coat.since
+			// Nobody else is left, and you have nothing he could ask for.
+			if (alone && player.held === null && (coat.mode === 'open' || coat.mode === 'beg'))
+				go(jar, 'guard', t)
 			switch (coat.mode) {
 				case 'guard':
+					if (alone && jar.windup <= 0) {
+						coat.hint = 0
+						if (age > G.fold) go(jar, 'stalk', t, coat.hugs ? null : 'taunt')
+						coat.hugs = true
+						break
+					}
 					if (coat.hint) {
 						wait(jar, t + G.calm)
 						// You are watching your ball come down, and then you go and get it.
@@ -215,12 +229,22 @@ export function createGabanRules({ player, emit, toss, returning, tries = G.trie
 				case 'hurt':
 					wait(jar, t + G.calm)
 					if (age > (coat.teaches ? G.counts : G.hurt)) go(jar, 'guard', t)
+					break
+				case 'knot':
+					if (age > H.knot) go(jar, 'guard', t)
 			}
+			if (!coat.hugs) return false
+			wait(jar, t + G.calm)
+			return hug.step(jar, t, dt, go)
 		},
+		yaw: (jar, t) =>
+			jar.coat?.hugs ? hug.yaw(jar, t) : Math.atan2(player.x - jar.x, player.z - jar.z),
 		// You caught a ball of his. `toss` marks the polite one.
 		caught(jar, ball, t) {
 			const { mode } = jar.coat
 			if (!jar.alive || jar.windup > 0 || mode === 'inspect' || mode === 'hurt') return
+			// On his way to you he is past asking.
+			if (jar.coat.hugs) return
 			// Picking up the ball he gave back does not interrupt him.
 			if (ball.toss && (mode === 'no' || jar.coat.slow)) return
 			jar.coat.soft = !!ball.toss
@@ -249,7 +273,11 @@ export function createGabanRules({ player, emit, toss, returning, tries = G.trie
 				if (!jar.cracked) go(jar, 'hurt', t, null)
 				return true
 			}
-			if (mode === 'guard') {
+			// It bounces off the two hands that mind the belly.
+			if (shielded(jar.coat))
+				emit('gaban', { act: 'guard', jar: jar.index, x: jar.x, y: jar.y, z: jar.z })
+			if (mode === 'guard' || mode === 'stalk') {
+				jar.coat.stride = 0
 				ball.gone = true
 				jar.coat.tries = (jar.coat.tries ?? 0) + 1
 				go(jar, 'inspect', t)

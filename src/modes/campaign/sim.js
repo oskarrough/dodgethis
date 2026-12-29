@@ -22,6 +22,7 @@ import {
 } from './creatures/gaban.js'
 import { K, carried, createKing, createKingRules } from './creatures/king.js'
 import { createKingHome } from './creatures/king-home.js'
+import { H as HUG } from './creatures/gaban-hug.js'
 import { createKeepaway } from './keepaway.js'
 import { createNido } from './nido.js'
 import { createWheel } from './wheel.js'
@@ -305,7 +306,7 @@ export function createSimulation(
 			: null
 	let reachedAt = -Infinity
 	function makeShooter(
-		{ preset, x, y = 0, z, fireAt, every, opening, loft, waits, holds, put, yields, bides },
+		{ preset, x, y = 0, z, fireAt, every, opening, loft, waits, holds, put, yields, bides, hugs },
 		index,
 	) {
 		const j = T.shooters.find((spec) => spec.preset === preset)
@@ -330,6 +331,7 @@ export function createSimulation(
 			shots: 0,
 			opening,
 			...(every && { every }),
+			...(hugs && { hugs }),
 			loft: loft ?? j.loft,
 			holds, // a Puffer being taught stays swollen this long after he spits
 			...(yields !== undefined && { yields }), // where he goes once beaten, out of the others' way
@@ -556,7 +558,26 @@ export function createSimulation(
 		sim.tug = () => !sim.over && player.held === null && court.tug(sim.t)
 		sim.court = court
 	}
+	// Where a Gabán who `hugs` can go: round the tall walls, over the low ones and never off the edge.
+	const huggers = !range && encounter.jars.some((j) => j.hugs)
+	const steps = huggers && obstacles.filter((o) => o.halfX && o.height > 0 && o.height <= HUG.step)
+	const tallWalls = huggers && walls('snapper').filter((o) => (o.height ?? Infinity) > HUG.step)
+	const girth = footprint(T.shooters.find((j) => j.id === 'gaban'))
+	const bears = (p) =>
+		architecture ? architecture.floor(p.x, HUG.step + 0.1, p.z) >= 0 : onFloor(p)
+	const hugGround = huggers && {
+		low: steps,
+		clear: (jar) => sweepObstacles(jar, player, 0.25, tallWalls) === null,
+		route: pursuit(player, tallWalls, girth, navigation),
+		room(jar, to) {
+			if (!bears(to)) return 0
+			const k = sweepObstacles(jar, to, jar.r - 1e-5, tallWalls)
+			return k === null ? 1 : Math.max(0, k - 0.001)
+		},
+		miss: () => catchOnMiss(),
+	}
 	const gaban = createGabanRules({
+		ground: hugGround,
 		player,
 		emit: fact,
 		tries: firstFight ? 1 : undefined,
@@ -1981,7 +2002,15 @@ export function createSimulation(
 			if (drawn && jar.id === 'botijo' && jar.windup <= 0) jar.next = Math.min(jar.next, sim.t)
 			stepHop(jar)
 			if (jar.coat && jar.opening?.pair) jar.coat.pair = true // he holds up both
-			if (jar.coat && !sim.over) gaban.step(jar, sim.t)
+			if (jar.coat && !sim.over && gaban.step(jar, sim.t, dt, jar.hugs && live === 1)) {
+				const at = { x: jar.x, y: jar.y + jar.mouth * 0.8, z: jar.z }
+				fact('knock', {
+					...at,
+					shooter: at,
+					ground: Math.max(0, architecture?.floor(player.x, player.y + 0.01, player.z) ?? 0),
+				})
+				endRound('lost')
+			}
 			// `pair`: a second ball hard on the first. One glove can't take both, so you must step aside.
 			if (jar.second !== undefined && sim.t + 1e-9 >= jar.second) {
 				jar.second = undefined
@@ -1990,7 +2019,7 @@ export function createSimulation(
 					jar.coat.shots = jar.shots
 				}
 			}
-			jar.yaw = Math.atan2(player.x - jar.x, player.z - jar.z)
+			jar.yaw = gaban.yaw(jar, sim.t)
 			if (jar.windup > 0 && firstFight?.rolls && player.held !== null) {
 				// You have a ball after all. He swallows his again: one at a time, while you are learning.
 				jar.windup += 2 * dt
