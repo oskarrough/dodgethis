@@ -19,10 +19,9 @@ There are save games. There is no levelling up and there are no skills to unlock
 - **Creatures are more than enemies.** You should be able to play with them outside fights too. The Snapper already plays fetch after you beat him.
 - **Dodging should help you attack.** For example, you step aside and the Snapper bites the jar behind you.
 - **Fights should make you stop and plan,** but not after every step.
-- **No upgrades, money or extra weapons.** New creatures and new floors keep it interesting instead.
-- **No killing and no villains.** Creatures you beat are still around afterwards.
-- **No written story.**
-- **Dodgeball and the MOBA are separate games.** They don't decide how Ekko looks, sounds or plays.
+- **No upgrades, no “money”, no ‘killing’**
+- **No written story (but lots of visual story telling!)**
+- **Dodgeball and the MOBA are game modes of Ekko.** They should build on the main game and not drift away from it.
 
 ### Improving a fight
 
