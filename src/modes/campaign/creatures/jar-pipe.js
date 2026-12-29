@@ -1,7 +1,7 @@
 import T from '../tune.js'
 import { blip, onBus } from '../../../core/audio.js'
 import { BEATS, empty, pose, receiver, robbed, struck, swallower } from './jar-pipe-acting.js'
-import { jarActs } from './jar-acting.js'
+import { jarActs } from '../../../core/creatures/jar-acting.js'
 import { GULP, SPIT, jarVoice } from './jar-voice.js'
 import { clamp, ease, wrap } from './motion.js'
 import { still, throwOf, yourBall } from './your-throw.js'

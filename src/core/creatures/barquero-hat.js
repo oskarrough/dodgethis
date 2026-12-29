@@ -1,4 +1,4 @@
-import T from '../tune.js'
+import * as T from './measures.js'
 import { bump, clamp, easeOver as ease } from './motion.js'
 
 // Barquero's hat, and what your ball does to it. Caught out, he stands bareheaded and quite still while it

@@ -1,8 +1,9 @@
+import { ballGravity, ballRadius, profiles, spout, windup } from '../../core/creatures/measures.js'
+
 // Campaign and Playground (`/play`): numbers in metres, seconds of world time and m/s unless noted.
 const tinajaScale = 0.696
 const botijoScale = 0.753
 const gabanScale = 0.704
-const ballRadius = 0.1377
 
 export default {
 	// Tagoror, Altamesa's central court, between its four council pillars, looking north into the shade wing.
@@ -296,45 +297,7 @@ export default {
 	throwGravity: 5,
 	// Shared lathe sections [radius, height] for drawing and orb contact.
 	profiles: {
-		tinaja: [
-			[0.01, 0],
-			[0.72, 0],
-			[0.76, 0.05],
-			[0.94, 0.16],
-			[1.08, 0.33],
-			[1.17, 0.56],
-			[1.2, 0.8],
-			[1.18, 1.04],
-			[1.13, 1.2],
-			[1.01, 1.34],
-			[0.83, 1.46],
-			[0.59, 1.54],
-			[0.45, 1.57],
-			[0.45, 1.61],
-			[0.52, 1.77],
-			[0.66, 1.84],
-			[0.6, 1.94],
-		],
-		botijo: [
-			[0.01, 0],
-			[0.46, 0],
-			[0.46, 0.11],
-			[0.41, 0.15],
-			[0.567, 0.27],
-			[0.718, 0.5],
-			[0.775, 0.84],
-			[0.756, 1.2],
-			[0.695, 1.44],
-			[0.662, 1.56],
-			[0.586, 1.68],
-			[0.48, 1.78],
-			[0.31, 1.84],
-			[0.275, 1.9],
-			[0.29, 2.24],
-			[0.32, 2.29],
-			[0.36, 2.38],
-			[0.3, 2.46],
-		],
+		...profiles,
 		// His whole body and head. The arms stand outside it.
 		gaban: [
 			[0.01, 0.02],
@@ -428,10 +391,10 @@ export default {
 		stride: 3, // where the last stops, his speed and radians per metre
 		call: 1.5, // seconds between calls if he stands behind you
 	},
-	windup: 0.45,
+	windup,
 	zoneShotDelay: 0.65, // seconds after each arrival, including the windup
 	ballSpeed: 11, // across the ground
-	ballGravity: 9,
+	ballGravity,
 	ballRadius,
 	heldRadius: (ballRadius * 4) / 3,
 	arcDots: 5, // steps of flight to show ahead of an incoming ball in slow time
@@ -440,7 +403,7 @@ export default {
 	bounce: 0.45,
 	linger: 2.2, // seconds a spent ball rolls before it is gone
 	jarRadius: 1.15, // generous belly contact
-	spout: { x: 0.44, y: 2.08, z: 0.75, radius: 0.22, tilt: [0.9, 0, -0.35] }, // Botijo's forward lip in local space, and its lean in radians
+	spout,
 	rimHold: 0.065, // real seconds on a clean mouth hit
 	// After the end
 	beat: 1.1, // real seconds of slow motion before the replay

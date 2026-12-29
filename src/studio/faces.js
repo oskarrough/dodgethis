@@ -69,14 +69,14 @@ const faces = {
 		<path fill="none" d="M-4-15V-4M3-17V-4M10-13V-4M-10 5Q-3 9-4 14"/>
 		<path stroke-width="3" d="M-3 3H10"/>`,
 	'warden-tinaja': `
-		<path fill="#c87955" d="M-13-12H13L21 11 11 17H-11L-21 11Z"/>
-		<path fill="#e5996c" d="M-7-10H7L11 17H-11Z"/>
-		<ellipse cy="-12" rx="14" ry="5" fill="currentColor" stroke="#f9ce92" stroke-width="4"/>`,
+		<path fill="#3f8f92" d="M-13-12H13L21 11 11 17H-11L-21 11Z"/>
+		<path fill="#7fc3c0" d="M-7-10H7L11 17H-11Z"/>
+		<ellipse cy="-12" rx="14" ry="5" fill="currentColor" stroke="#7fc3c0" stroke-width="4"/>`,
 	'warden-botijo': `
 		<ellipse cx="-11" cy="-4" rx="9" ry="10" fill="none" stroke-width="5"/>
 		<path fill="#f3d09a" d="M4-3L17-15 21-9 6 4Z"/>
-		<path fill="#d77b52" d="M-7-16H6L12 14 6 19H-7L-12 14Z"/>
-		<path fill="#e5996c" d="M-3-15H3L6 19H-7Z"/>
+		<path fill="#2f5186" d="M-7-16H6L12 14 6 19H-7L-12 14Z"/>
+		<path fill="#5b86b8" d="M-3-15H3L6 19H-7Z"/>
 		<ellipse cy="-16" rx="7" ry="3" fill="currentColor" stroke="#f9ce92" stroke-width="3"/>`,
 	'warden-fornax': `
 		<path fill="#a9583b" d="M-20 17Q-20-12-9-13L-10-19H7L6-13Q19-9 20 17Z"/>

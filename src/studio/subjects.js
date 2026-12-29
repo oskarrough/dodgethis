@@ -8,9 +8,9 @@ import { animate as animateSalvia } from '../modes/moba/heroes/salvia/salvia-vie
 import { wardenFigure } from '../modes/moba/mechanics/dungeon/dungeon-figures.js'
 import T from '../modes/campaign/tune.js'
 import { jarPose, pufferPose } from '../modes/campaign/sim.js'
-import { jarFigure } from '../modes/campaign/creatures/jar-figure.js'
-import { CLAP, POP, TOSS } from '../modes/campaign/creatures/botijo-acting.js'
-import { jarActs } from '../modes/campaign/creatures/jar-acting.js'
+import { jarFigure } from '../core/creatures/jar-figure.js'
+import { CLAP, POP, TOSS } from '../core/creatures/botijo-acting.js'
+import { jarActs } from '../core/creatures/jar-acting.js'
 import { gabanFigure } from '../modes/campaign/creatures/gaban-figure.js'
 import { G } from '../modes/campaign/creatures/gaban.js'
 import { pufferBreath } from '../modes/campaign/creatures/puffer-breath.js'
@@ -37,7 +37,7 @@ import {
 	studioSpotLost,
 	studioVisits,
 } from '../modes/campaign/creatures/vain-heron.js'
-import { createBarquero } from '../modes/campaign/creatures/barquero.js'
+import { createBarquero } from '../core/creatures/barquero.js'
 import { momoFigure } from '../modes/campaign/creatures/momo-figure.js'
 import { momoPose, YAWN } from '../modes/campaign/creatures/momo-acting.js'
 import { guacharoFigure } from '../modes/campaign/creatures/guacharo-figure.js'
@@ -1033,9 +1033,11 @@ function warden(id, name) {
 		],
 		build(holder) {
 			const figure = wardenFigure(id)
+			if (id === 'tinaja' || id === 'botijo') figure.root.rotation.y = Math.PI
 			holder.add(figure.root)
 			return {
 				draw(t, action) {
+					figure.pose(t)
 					if (breaks) figure.breakApart(action === 'break' ? clamp01((t - lead) / 0.6) : 0)
 				},
 				dispose: () => figure.dispose(),

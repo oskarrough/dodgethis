@@ -6,7 +6,7 @@ import T from '../tune.js'
 import { G } from './gaban.js'
 import { HUG_TAKES, hugActs } from './gaban-hug.js'
 import { TURN, turnAt, WAIT } from './gaban-juggle.js'
-import { jarFace } from './jar-face.js'
+import { jarFace } from '../../../core/creatures/jar-face.js'
 import { bump, clamp, ease, easeOver } from './motion.js'
 
 // Gabán, upright on two solid feet: a heavy belly, real shoulders, and three pairs of thick furry arms
