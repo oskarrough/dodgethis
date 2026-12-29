@@ -1,5 +1,6 @@
 import T from '../tune.js'
 import { clamp } from './motion.js'
+import { settle, stood } from './weight.js'
 
 export const snapperSize = 0.89,
 	snapperCenter = 0.96 * snapperSize,
@@ -212,6 +213,13 @@ export function createSnappers(
 	}
 
 	function step(t, dt) {
+		const before = stood(snappers)
+		const bitten = hunt(t, dt)
+		settle(snappers, before, dt, { pace: 4.9 })
+		return bitten
+	}
+
+	function hunt(t, dt) {
 		for (const s of snappers) {
 			if (s.downAt !== null) continue
 			if (s.dizzyAt != null) {

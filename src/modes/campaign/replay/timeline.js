@@ -1,3 +1,4 @@
+import { between } from '../creatures/motion.js'
 import { tune } from '../../../core/tune.js'
 import { BREAK_HOLD } from '../creatures/blow.js'
 import { walkerLists } from '../sim.js'
@@ -621,16 +622,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 
 		// The left sample owns discrete state until the instant of the next event.
 		function actors(from, to) {
-			return from?.map((actor, i) => {
-				const next = to[i]
-				return {
-					...actor,
-					x: mix(actor.x, next.x),
-					z: mix(actor.z, next.z),
-					yaw: lerpAngle(actor.yaw, next.yaw, k),
-					stride: mix(actor.stride, next.stride),
-				}
-			})
+			return from?.map((actor, i) => between(actor, to[i], k))
 		}
 		// A creature glides between samples by whichever of these its state has.
 		function glide(from, to) {

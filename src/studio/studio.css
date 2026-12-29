@@ -26,13 +26,13 @@
 	border-radius: 10px;
 }
 /* Who is sitting and its movements, lettered straight onto the room beside the plinth: no card.
-   It stays put while the camera turns and the movements play. */
+   It hangs from the roster's top edge and grows downward, so it stays put whichever creature, scene
+   or movement you pick; the sitter makes room for it. */
 .studio-now {
 	position: absolute;
-	top: calc(50dvh - 24px - clamp(44px, 3.6vw, 58px));
+	top: 12px;
 	left: calc(100% + 58px);
-	translate: 0 -50%;
-	width: clamp(150px, 12vw, 210px);
+	width: clamp(200px, 15vw, 240px);
 	color: var(--studio-ink, var(--ui-cream));
 	pointer-events: auto;
 }
@@ -92,9 +92,6 @@
 	stroke-width: 2;
 	overflow: visible;
 }
-.studio-list button[aria-current] {
-	background: var(--ui-wash);
-}
 .studio-share.copied {
 	--paper-tint: var(--ui-wash);
 }
@@ -138,11 +135,6 @@
 	font: 400 17px / 1.25 var(--body-font);
 	text-align: left;
 }
-@media (hover: hover) {
-	.studio-list button:hover {
-		background: color-mix(in srgb, var(--ui-wash) 55%, transparent);
-	}
-}
 /* Without the eyes key the bank holds play and speed only. */
 .studio .jars-scrub-keys {
 	grid-template-columns: minmax(0, 1fr) var(--unit);
@@ -158,6 +150,14 @@
 .studio-flip {
 	display: none;
 }
+/* The versions of a movement change nothing but how the sitter moves: the moment, the angle and the
+   pause all stay. They come last, so a creature without them leaves no gap. */
+.studio-takes {
+	margin: 12px 0 0;
+}
+.studio-takes[hidden] {
+	display: none;
+}
 /* On a phone the roster folds away so the sitter keeps the screen. The name opens it, with a
    small turned-down caret, and two paper arrows beside it step through the creatures. */
 @media (max-width: 600px) {
@@ -170,7 +170,6 @@
 	}
 	.studio-now {
 		position: static;
-		translate: none;
 		width: auto;
 		margin: 2px 4px 0;
 	}
@@ -194,12 +193,8 @@
 			url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f6e3c8' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M5 9l7 7 7-7'/></svg>");
 	}
 	.studio-pick[aria-expanded='true'] {
-		color: var(--ui-text);
-		background:
-			no-repeat right 8px center / 14px
-				url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2326445f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M5 15l7-7 7 7'/></svg>"),
-			no-repeat center / 100% 100%
-				url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'><path d='M3 22C8 9 30 6 52 8s40 0 45 10-6 17-30 16-52 3-60-2S-1 30 3 22Z' fill='%23f3c98b'/></svg>");
+		background: no-repeat right 8px center / 14px
+			url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2326445f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M5 15l7-7 7 7'/></svg>");
 	}
 	.studio-pick:focus-visible {
 		outline: 2px solid currentColor;

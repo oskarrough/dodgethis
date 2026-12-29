@@ -51,7 +51,7 @@ export function addressFor({ mode, screen, others, setup, room, world, level, ed
 	else if (mode === 'home' && others) url.pathname = OTHER_GAMES
 	else if (mode === 'studio') {
 		url.pathname = '/studio'
-		keep(['unit', 'action', 't', 'view'])
+		keep(['unit', 'action', 'take', 't', 'view'])
 	} else if (mode === 'campaign') {
 		url.pathname = '/play'
 		if (world) keep(guestOptions)

@@ -302,11 +302,12 @@ function roots(runner, painted, orange) {
 			}
 		}
 	}
-	return (fruit, stride, run, coil, chomp, slide, trip, gape) => {
+	return (fruit, joint, stride, run, coil, chomp, slide, trip, gape) => {
 		const hip = fruit.position
 		// Keep the belly inside the round target, even on the way up. It flattens as he lands.
 		const bottom = Math.max(0.06, hip.y - 0.64)
-		const depth = (hip.y - 0.24 - 0.25 * gape - bottom) / 2
+		const top = path[0].set(0, -0.25 - 0.06 * gape, 0.24).applyMatrix4(joint).y
+		const depth = (top - bottom) / 2
 		belly.visible = depth > 0.04
 		belly.position.set(0, bottom + depth, -0.02)
 		belly.scale.set(0.44, Math.max(0.04, depth), 0.39)
@@ -318,9 +319,18 @@ function roots(runner, painted, orange) {
 			const y = 0.08 + 0.33 * tuck + 0.15 * chomp + 0.28 * trip
 			ankle.set(x, y, z)
 			// The knee comes forward beside the belly, the heel folds back behind it.
-			const height = Math.max(0.25, hip.y - y)
-			path[0].set(hip.x + s * 0.34, hip.y - 0.22, hip.z - 0.2)
-			path[3].set(s * (0.63 + 0.07 * coil), y + height * 0.43, 0.17 + z * 0.36)
+			// Both hang from the underside of his chin, clear of an open mouth, and the lower he sits
+			// the wider his knees go.
+			path[0].set(s * 0.34, -0.22 - 0.2 * gape, -0.2).applyMatrix4(joint)
+			path[0].x /= TRIM
+			path[0].z /= TRIM
+			const height = Math.max(0.25, path[0].y + 0.22 - y)
+			const low = 1 - ease(height, 0.4, 0.8)
+			path[3].set(
+				s * (0.63 + 0.07 * coil + 0.26 * low),
+				y + height * (0.43 - 0.16 * low),
+				0.17 + z * 0.36,
+			)
 			path[6].set(s * 0.46, y + height * 0.16, z - 0.32)
 			path[8].copy(ankle)
 			for (const j of [0, 3]) {
@@ -355,6 +365,20 @@ function roots(runner, painted, orange) {
 		}
 		positions.needsUpdate = normals.needsUpdate = true
 	}
+}
+
+// His weight (snapper-weight.js), for one who has none.
+const light = {
+	go: 1,
+	stepping: 0,
+	twist: 0,
+	bank: 0,
+	pitch: 0,
+	back: 0,
+	sink: 0,
+	squash: 0,
+	gape: 0,
+	glare: 0,
 }
 
 // What he does with himself outside a fight, on top of the pose, all of it optional in `whip`: `turn` and
@@ -454,6 +478,8 @@ export function snapperFigure(index = 0) {
 	)
 	tongue.position.set(-0.094, -0.166, 0.164)
 	const step = roots(legs, painted, orange)
+	head.updateMatrix()
+	const joint = new THREE.Matrix4() // of his chin, where his legs hang
 	function pivot(jaw, a) {
 		jaw.rotation.x = a
 		jaw.position.set(0, -hinge * sin(a), hinge * (cos(a) - 1))
@@ -485,8 +511,10 @@ export function snapperFigure(index = 0) {
 				rouse = 0,
 				spied = -1,
 				lane,
+				aim = 0,
 				lost = 0,
 				agape = 0,
+				weight = light,
 			} = pose
 			let { whip } = pose
 			// Dropped back from the wall, he sits and sways until he comes to.
@@ -518,6 +546,7 @@ export function snapperFigure(index = 0) {
 			// The first body blow plucks one leaf and bruises the skin beneath it.
 			leaves[1].visible = !hurt
 			path.visible = !!lane && lane.dark > 0
+			path.rotation.y = aim
 			if (path.visible) path.scale.set(1.15 * lane.dark, 1, Math.max(0.1, lane.length * lane.dark))
 			const gone = Math.min(lost, KNOCKED.length)
 			bare.visible = gummy
@@ -537,7 +566,8 @@ export function snapperFigure(index = 0) {
 			const stop = skid > 0 ? 1 - ease(skid, 0.35, 0.55) : 0
 			const slide = Math.max(stop * ease(skid, 0.01, 0.15), heels)
 			const clack = stop * sin(PI * ease(skid, 0.018, 0.12))
-			const run = (1 - coil) * (1 - chomp) * (1 - stop) * (1 - heels)
+			const free = (1 - coil) * (1 - chomp) * (1 - stop) * (1 - heels)
+			const run = free * Math.max(weight.go, 0.55 * weight.stepping)
 			const hop = Math.abs(sin(stride)) * run
 			const lean = cos(stride) * run
 			// A bad landing carries the chin nearly to the flags. Pick by the instant
@@ -554,14 +584,20 @@ export function snapperFigure(index = 0) {
 						0.55 * agape +
 						chomp +
 						pop * 0.4 +
-						0.22 * lick,
+						0.22 * lick +
+						weight.gape,
 			)
-			const squeeze = 0.12 * coil + 0.17 * clack + 0.07 * (1 - hop) * run
+			const squeeze = 0.12 * coil + 0.17 * clack + 0.07 * (1 - hop) * run + weight.squash
 			// Stretch around the rear hinge. At full gape the tooth tips travel
 			// 1.15 m past the feet, just as on the swept bite sphere.
 			fruit.position.set(0.05 * lean, (center - 0.28 * trip) / SIZE, 0.088 * coil + REACH * chomp)
 			fruit.rotation.set(0.84 * trip - 0.18 * slide, 0.034 * lean, -0.114 * lean + 0.13 * slide)
 			fruit.scale.set(1 + 0.55 * squeeze, 1 - squeeze, 1 + 0.446 * chomp)
+			fruit.position.y -= weight.sink / SIZE
+			fruit.position.z += weight.back / SIZE
+			fruit.rotation.x += weight.pitch
+			fruit.rotation.y += weight.twist
+			fruit.rotation.z += weight.bank
 			if (whip) {
 				const { x, z, bend, askew } = whip
 				const squat = bend > 0 ? bend : 0.6 * bend
@@ -578,10 +614,11 @@ export function snapperFigure(index = 0) {
 				fruit.scale.z *= 1 + 0.3 * pull
 			}
 			fruit.updateMatrix()
-			pivot(crown, -0.319 * gape)
-			pivot(chin, 0.361 * gape)
+			pivot(crown, -0.319 * gape + weight.glare)
+			pivot(chin, 0.361 * gape + 0.6 * weight.glare)
 			open(crown, chin)
-			step(fruit, stride, run, coil, chomp, slide, trip, gape)
+			joint.copy(chin.matrix).premultiply(head.matrix).premultiply(fruit.matrix)
+			step(fruit, joint, stride, run, coil, chomp, slide, trip, gape)
 			shadow.scale
 				.set(0.61, 1, 0.55)
 				.multiplyScalar(SIZE * TRIM * (1 - 0.22 * hop) * (1 - ease(age, 0.04, 0.49)))
@@ -599,7 +636,12 @@ export function snapperFigure(index = 0) {
 				const lag = Math.max(0, skid - 0.03 - 0.044 * i)
 				const flap = stop * sin(32 * lag) * Math.exp(-lag * 5)
 				leaves[i].rotation.set(
-					0.18 - 0.47 * chomp + 0.25 * sin(2 * stride - 0.72 * i) * run + 1.32 * flap - 0.66 * trip,
+					0.18 -
+						0.9 * weight.pitch -
+						0.47 * chomp +
+						0.25 * sin(2 * stride - 0.72 * i) * run +
+						1.32 * flap -
+						0.66 * trip,
 					0.28 * s,
 					-s * (0.55 + 0.21 * i + 0.43 * coil + 0.32 * flap + 0.65 * pop),
 				)

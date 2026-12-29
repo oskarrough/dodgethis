@@ -24,6 +24,8 @@ import { snapperFigure } from '../modes/campaign/creatures/snapper-figure.js'
 import { createHeron, heronPose } from '../modes/campaign/creatures/heron.js'
 import { fetchScenes, playFetch } from '../modes/campaign/creatures/snapper-scenes.js'
 import { pipeScenes, playPipe } from '../modes/campaign/creatures/jar-pipe-scenes.js'
+import { hunting } from './hunts.js'
+import { weighed } from '../modes/campaign/creatures/snapper-weight.js'
 import { heronFigure } from '../modes/campaign/creatures/heron-figure.js'
 import {
 	heronAtWater,
@@ -567,7 +569,19 @@ function snapper() {
 						attackAt: action === 'bite' ? biteAt : null,
 						downAt: action === 'fall' && t >= lead ? lead : null,
 					}
-					figure.draw(snapperPose(s, t), t)
+					const pose = snapperPose(s, t)
+					// On his plinth he only treads or stands, so there is no start or turn to feel.
+					s.yaw = 0
+					s.weight = {
+						face: 0,
+						spin: 0,
+						look: 0,
+						go: action === 'hop' ? 1 : 0,
+						rock: 0,
+						rocking: 0,
+						shuffle: 0,
+					}
+					figure.draw(weighed(pose, s, t), t)
 				},
 				dispose: () => figure.dispose(),
 			}
@@ -1330,8 +1344,10 @@ export const subjects = [
 	restingPuffer(),
 	rosca(),
 	snapper(),
+	hunting('snapper', 'Snapper hunting'),
 	snapperFetching(),
 	heron(),
+	hunting('heron', 'Heron hunting'),
 	ferryman(),
 	copycat(),
 	copycatBridge(),

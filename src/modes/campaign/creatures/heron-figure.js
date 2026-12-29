@@ -158,6 +158,9 @@ function waders(parent, own, contact) {
 	}
 }
 
+// Her weight (heron-weight.js), for one who has none.
+const light = { pitch: 0, bank: 0, wings: 0, crest: 0 }
+
 export function heronFigure(index = 0) {
 	const root = new THREE.Group(),
 		bird = new THREE.Group(),
@@ -356,7 +359,7 @@ export function heronFigure(index = 0) {
 	return {
 		root,
 		draw(pose, t, hurt = false) {
-			const { affront } = pose
+			const { affront, weight = light } = pose
 			for (const [i, feather] of loose.entries())
 				feather.visible = !!affront && featherAt(i, affront, feather)
 			const shove = affront?.shove ?? 0,
@@ -389,6 +392,8 @@ export function heronFigure(index = 0) {
 				torso.rotation.x += affront.back.z * 0.5 * shove
 				torso.rotation.z -= affront.back.x * 0.5 * shove
 			}
+			torso.rotation.x += weight.pitch
+			torso.rotation.z += weight.bank
 			// Every feather on end while she looks you over.
 			torso.scale.setScalar(1 + 0.13 * pride)
 			stretch(body, head, coil, lunge, 0.11 * jolt, pose.arch ?? 0)
@@ -424,7 +429,7 @@ export function heronFigure(index = 0) {
 					-s * (0.41 + 0.12 * whip + 0.18 * flick),
 					0,
 				)
-				plume.rotation.x += 0.75 * whipped + 0.75 * pride
+				plume.rotation.x += 0.75 * whipped + 0.75 * pride + 0.7 * weight.crest
 				// The bent plume stays bent: this one goes down to the next blow.
 				if (hurt && i) plume.rotation.set(-0.35 + 0.3 * whipped, -1.15, 0.7)
 				const stare = stuck * ease(hit, 0.16 + 0.15 * i, 0.85 + 0.14 * i)
@@ -442,11 +447,12 @@ export function heronFigure(index = 0) {
 					-s * (0.18 + 0.28 * tense + 0.48 * whip + 0.27 * stuck + flap),
 					s * (0.11 + 0.33 * whip),
 				)
-				wing.rotation.y -= s * (0.85 * shove + 0.3 * pride)
-				wing.rotation.z += s * (0.6 * shove + 0.22 * pride)
+				wing.rotation.y -= s * (0.85 * shove + 0.3 * pride + 0.95 * weight.wings)
+				wing.rotation.z += s * (0.6 * shove + 0.22 * pride + 0.6 * weight.wings)
 				// Both thrown up and out, as the flock calls.
 				const grown = pose.hail ?? 0
-				wing.scale.set(s, 1 + 0.9 * grown, 1 + 0.6 * grown)
+				const fanned = 0.4 * weight.wings
+				wing.scale.set(s, 1 + 0.9 * grown + fanned, 1 + 0.6 * grown + 0.5 * fanned)
 				if (grown) {
 					aim.set(0.95, s * 1.6 - PI - torso.rotation.y, 0)
 					wing.quaternion.slerp(opened.setFromEuler(aim), pose.hail)
