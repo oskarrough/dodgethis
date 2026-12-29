@@ -17,6 +17,7 @@
 				height: 100%;
 			}
 			.page.app {
+				font: var(--fs-base) / 1.4 var(--body-font);
 				--body: #e3e3e0;
 				--module: #ededea;
 				--key: #f7f7f5;
@@ -44,11 +45,6 @@
 				overflow: auto;
 				background: var(--body);
 				color: var(--ink);
-				font:
-					14px/1.45 system-ui,
-					-apple-system,
-					'Segoe UI',
-					sans-serif;
 			}
 			.app h1,
 			.app h2,
@@ -56,18 +52,18 @@
 			.app section {
 				margin: 0;
 			}
+			.app h1 {
+				font: 400 var(--fs-title) / 1.1 var(--title-font);
+			}
+			.app h2,
 			.app h3 {
-				font-size: 10px;
-				font-weight: 700;
-				letter-spacing: 0.12em;
-				text-transform: uppercase;
-				color: var(--soft);
+				font: 400 var(--fs-head) / 1.2 var(--title-font);
 			}
 
 			/* Keys: raised tiles that press in. */
 			.app button {
+				font: var(--fs-base) / 1.25 var(--action-font);
 				font: inherit;
-				font-size: 13px;
 				color: inherit;
 				border: 1px solid var(--edge);
 				border-radius: 8px;
@@ -99,12 +95,10 @@
 				cursor: default;
 			}
 			.app kbd {
+				font: var(--fs-small) / 1.4 var(--key-font);
 				display: inline-block;
 				min-width: 1.3em;
 				margin-right: 6px;
-				font:
-					700 11px/1.5 system-ui,
-					sans-serif;
 				text-align: center;
 				color: var(--soft);
 			}
@@ -112,8 +106,8 @@
 			.app input[type='search'],
 			.app input[type='number'],
 			.app textarea {
+				font: var(--fs-base) / 1.35 var(--body-font);
 				font: inherit;
-				font-size: 13px;
 				color: inherit;
 				border: 1px solid var(--edge);
 				border-radius: 8px;
@@ -147,9 +141,6 @@
 				align-self: flex-start;
 			}
 			.bar h1 {
-				font-size: 15px;
-				font-weight: 800;
-				letter-spacing: 0.02em;
 			}
 			.shortcuts {
 				flex: auto;
@@ -159,25 +150,24 @@
 				white-space: nowrap;
 			}
 			.app button.progress {
+				font-size: var(--fs-small);
 				min-width: 0;
 				background: var(--screen);
 				border: 0;
 				box-shadow: 0 2px 0 #000;
 				color: var(--dim);
-				font-size: 12px;
 			}
 			.app button.progress:hover {
 				background: #1a1a1c;
 			}
 			.progress .next {
 				color: var(--white);
-				font-weight: 600;
 			}
 			.progress {
+				font-size: var(--fs-small);
 				display: flex;
 				align-items: center;
 				gap: 10px;
-				font-size: 12px;
 				color: var(--soft);
 				padding: 5px 10px;
 				border-radius: 8px;
@@ -202,9 +192,8 @@
 				background: var(--blue);
 			}
 			.progress b {
+				font: var(--fs-head) / 1 var(--number-font);
 				color: var(--white);
-				font-weight: 300;
-				font-size: 18px;
 				font-variant-numeric: tabular-nums;
 			}
 			.bar output:empty {
@@ -212,29 +201,26 @@
 			}
 			.bar output {
 				overflow-wrap: anywhere;
-				font-size: 13px;
 				color: var(--soft);
 			}
 			.hint {
+				font-size: var(--fs-small);
 				display: flex;
 				flex-wrap: wrap;
 				gap: 4px 8px;
-				font-size: 12px;
 				color: var(--soft);
 			}
 			.hint span {
 				white-space: nowrap;
 			}
 			.hint b {
-				font:
-					700 14px/1.2 system-ui,
-					sans-serif;
+				font-family: var(--key-font);
+				font-weight: 400;
 				padding: 0 5px;
 				border-radius: 4px;
 				background: var(--key);
 				box-shadow: 0 1px 0 var(--edge);
 				color: var(--ink);
-				font-size: 11px;
 			}
 			.hint b.nope {
 				color: var(--red);
@@ -247,10 +233,10 @@
 				background: var(--orange);
 			}
 			.legend {
+				font-size: var(--fs-small);
 				display: flex;
 				align-items: center;
 				gap: 6px;
-				font-size: 12px;
 				color: var(--soft);
 			}
 			.legend i {
@@ -291,10 +277,7 @@
 				flex: none;
 			}
 			.strip .source > span {
-				font-size: 10px;
-				font-weight: 700;
-				letter-spacing: 0.08em;
-				text-transform: uppercase;
+				font-size: var(--fs-small);
 				color: var(--soft);
 				white-space: nowrap;
 			}
@@ -368,13 +351,8 @@
 			/* Sources: a calm list, like Linear's sidebar. Roomy rows, quiet headings, a soft highlight. */
 			.sources {
 				padding: 10px 8px 16px;
-				font-size: 13.5px;
 			}
 			.sources h2 {
-				font-size: 12px;
-				font-weight: 500;
-				letter-spacing: 0;
-				text-transform: none;
 				color: var(--soft);
 				padding: 18px 10px 6px;
 			}
@@ -404,17 +382,15 @@
 			.sources a[aria-current='true'] {
 				background: #d9d9d4;
 				color: var(--ink);
-				font-weight: 600;
 			}
 			.sources .count {
+				font-size: var(--fs-small);
 				margin-left: auto;
-				font-size: 12px;
 				color: var(--soft);
 				font-variant-numeric: tabular-nums;
 			}
 			.sources .pre {
 				color: var(--soft);
-				font-weight: 400;
 			}
 			.sources ul ul {
 				margin: 2px 0 6px;
@@ -422,7 +398,6 @@
 			.sources ul ul a {
 				min-height: 26px;
 				padding-left: 18px;
-				font-size: 13px;
 			}
 			.dot {
 				width: 7px;
@@ -454,7 +429,7 @@
 				padding: 10px 12px;
 			}
 			.tabs button {
-				font-size: 12px;
+				font-size: var(--fs-small);
 				padding: 4px 12px;
 			}
 			#view {
@@ -523,19 +498,14 @@
 				}
 			}
 			.screen h2 {
-				font:
-					600 17px ui-monospace,
-					'SF Mono',
-					monospace;
 				color: var(--white);
 			}
 			.screen .about {
 				margin: 0;
 				color: var(--dim);
-				font-size: 13px;
 			}
 			.screen .meta {
-				font-size: 11px;
+				font-size: var(--fs-small);
 				color: var(--dim);
 				overflow-wrap: anywhere;
 			}
@@ -546,10 +516,7 @@
 				gap: 8px;
 			}
 			.screen .tag {
-				font-size: 10px;
-				font-weight: 700;
-				letter-spacing: 0.1em;
-				text-transform: uppercase;
+				font-size: var(--fs-small);
 				padding: 1px 6px;
 				border: 1.5px solid currentColor;
 				border-radius: 4px;
@@ -564,25 +531,22 @@
 				display: grid;
 			}
 			.readouts span {
-				font-size: 9px;
-				font-weight: 700;
-				letter-spacing: 0.12em;
+				font-size: var(--fs-small);
 			}
 			.readouts b {
-				font-weight: 200;
-				font-size: 26px;
+				font: var(--fs-head) / 1.2 var(--number-font);
 				line-height: 1.05;
 				color: var(--white);
 				font-variant-numeric: tabular-nums;
 			}
 			.readouts em {
+				font-size: var(--fs-small);
 				font-style: normal;
-				font-size: 9px;
 				color: var(--dim);
 				white-space: nowrap;
 			}
 			.readouts small {
-				font-size: 10px;
+				font-size: var(--fs-small);
 				color: var(--dim);
 				margin-left: 2px;
 			}
@@ -596,19 +560,16 @@
 				cursor: pointer;
 			}
 			.card .name {
+				font: var(--fs-head) / 1.25 var(--title-font);
 				min-height: 3.2em;
-				font-size: 17px;
-				font-weight: 600;
 				overflow-wrap: anywhere;
 			}
 			.card .name .meta {
-				font-weight: 400;
 			}
 			.card select {
 				background: #1c1c1e;
 				color: var(--white);
 				border-color: #333;
-				font-size: 12px;
 			}
 			.card {
 				touch-action: pan-y;
@@ -648,15 +609,15 @@
 				gap: 6px;
 			}
 			.keys button {
+				font-size: var(--fs-small);
 				display: grid;
 				justify-items: center;
 				gap: 1px;
 				padding: 7px 2px 6px;
-				font-size: 11px;
 			}
 			.keys button kbd {
+				font-size: var(--fs-base);
 				margin: 0;
-				font-size: 15px;
 				color: var(--ink);
 			}
 			.keys .nope kbd {
@@ -674,12 +635,11 @@
 				gap: 12px;
 			}
 			.app button.keep {
+				font-size: var(--fs-small);
 				display: grid;
 				justify-items: center;
 				gap: 3px;
 				padding: 7px 2px 6px;
-				font-size: 11px;
-				font-weight: 600;
 			}
 			.app button.keep::before {
 				content: '';
@@ -696,19 +656,17 @@
 				display: flex;
 				gap: 8px;
 				align-items: baseline;
-				font-size: 13px;
 				justify-content: flex-end;
 				margin-top: -4px;
 			}
 			.keep-label b {
-				font-size: 15px;
 			}
 			.keep-label span {
+				font-size: var(--fs-small);
 				color: var(--soft);
-				font-size: 12px;
 			}
 			.facts {
-				font-size: 12px;
+				font-size: var(--fs-small);
 				color: var(--soft);
 				display: grid;
 				grid-template-columns: auto 1fr;
@@ -721,10 +679,10 @@
 				overflow-wrap: anywhere;
 			}
 			.shuffle {
+				font-size: var(--fs-small);
 				list-style: none;
 				margin: 0;
 				padding: 0;
-				font-size: 12px;
 				display: grid;
 				gap: 4px;
 			}
@@ -741,8 +699,8 @@
 				padding: 2px 8px;
 			}
 			.flag {
+				font-size: var(--fs-small);
 				color: var(--red);
-				font-size: 12px;
 				min-height: 1.45em;
 			}
 			.app details:not(.studio-nav-fold) {
@@ -751,14 +709,43 @@
 			}
 			.app summary:not(.studio-nav-tab) {
 				cursor: pointer;
-				font-size: 10px;
-				font-weight: 700;
-				letter-spacing: 0.12em;
-				text-transform: uppercase;
 				color: var(--soft);
 			}
 			.app details[open]:not(.studio-nav-fold) > summary {
 				margin-bottom: 8px;
+			}
+
+			.app summary:not(.studio-nav-tab) {
+				font-family: var(--action-font);
+			}
+			.app code,
+			.app pre {
+				font: inherit;
+			}
+			.app pre {
+				white-space: pre-wrap;
+				overflow-wrap: anywhere;
+			}
+			.card .name .meta {
+				font-family: var(--body-font);
+			}
+			/* Forms: the label sits over its field. */
+			.app form p {
+				margin: 8px 0;
+			}
+			.app form label {
+				display: grid;
+				gap: 4px;
+			}
+			.app form label:has([type='checkbox']) {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+			}
+			.app textarea {
+				width: 100%;
+				box-sizing: border-box;
+				resize: vertical;
 			}
 
 			/* The palette: a screen that drops in. */
@@ -785,7 +772,7 @@
 				border-bottom: 1px solid #ffffff1a !important;
 				border-radius: 0 !important;
 				padding: 16px 18px !important;
-				font-size: 18px !important;
+				font-size: var(--fs-head) !important;
 				outline: none;
 				color: var(--white) !important;
 				background: transparent !important;
@@ -845,8 +832,8 @@
 				title="Go to the next sound nobody has picked yet"
 			></button>
 			<span class="legend"
-				><i data-status="kept"></i>picked <i data-status="trying"></i>not kept yet
-				<i></i>untouched</span
+				><i data-status="kept"></i>Picked <i data-status="trying"></i>Not kept yet
+				<i></i>Untouched</span
 			>
 			<div class="shortcuts">
 				<span

@@ -42,7 +42,7 @@ const palette = [
 	'#00b3ff',
 	'#ff3b3b',
 ]
-const font = 'system-ui, sans-serif'
+const font = 'Redaction-20-Regular, serif'
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n))
 
 // All geometry stays in CSS pixels. Only the canvas backing store uses device pixels.
@@ -50,7 +50,7 @@ const LONG = place({ centroid: 1000, length: 4000 }).y
 
 export function createMap(container) {
 	const root = document.createElement('div')
-	root.style.cssText = `position:absolute;inset:0;overflow:hidden;background:${paper};color:${ink};font:12px ${font}`
+	root.style.cssText = `position:absolute;inset:0;overflow:hidden;background:${paper};color:${ink};font:14px ${font}`
 	const canvas = document.createElement('canvas')
 	canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none'
 	canvas.setAttribute('role', 'img')
@@ -96,7 +96,7 @@ export function createMap(container) {
 	for (const folder of folders) {
 		const chip = document.createElement('button')
 		chip.type = 'button'
-		chip.style.cssText = `display:flex;align-items:center;gap:6px;border:1px solid transparent;border-radius:5px;padding:4px 7px;background:transparent;color:${ink};font:11px ${font};cursor:pointer;white-space:nowrap`
+		chip.style.cssText = `display:flex;align-items:center;gap:6px;border:1px solid transparent;border-radius:5px;padding:4px 7px;background:transparent;color:${ink};font:14px ${font};cursor:pointer;white-space:nowrap`
 		const swatch = document.createElement('span')
 		swatch.style.cssText = `width:6px;height:6px;border-radius:50%;background:${colours.get(folder)};flex:none`
 		chip.append(swatch, document.createTextNode(folder))
@@ -200,6 +200,8 @@ export function createMap(container) {
 	const observer = new ResizeObserver(resize)
 	observer.observe(root)
 	observer.observe(legend)
+	// Canvas lettering drawn before the face arrives needs one more pass.
+	document.fonts?.load(`14px ${font}`).then(resize, () => {})
 	window.addEventListener('resize', resize)
 	// A monitor change can change pixel density without changing the container's CSS size.
 	function watchDensity() {
@@ -231,7 +233,7 @@ export function createMap(container) {
 		return text + '…'
 	}
 	function axes() {
-		ctx.font = `10px ${font}`
+		ctx.font = `14px ${font}`
 		ctx.lineWidth = 1
 		const bottom = plot.top + plot.height
 		const right = plot.left + plot.width
@@ -270,24 +272,24 @@ export function createMap(container) {
 				horizontal ? bottom + 19 : tick.y + 3,
 			)
 		}
-		ctx.font = `700 10px ${font}`
+		ctx.font = `14px ${font}`
 		ctx.textAlign = 'center'
 		ctx.fillStyle = '#ff5a1f'
-		ctx.fillText('BRIGHT · kHz', plot.left + plot.width / 2, bottom + 40)
+		ctx.fillText('Brightness · kHz', plot.left + plot.width / 2, bottom + 40)
 		ctx.save()
 		ctx.translate(18, plot.top + plot.height / 2)
 		ctx.rotate(-Math.PI / 2)
 		ctx.fillStyle = '#3fa9f5'
-		ctx.fillText('LENGTH', 0, 0)
+		ctx.fillText('Length', 0, 0)
 		ctx.restore()
 	}
 	function tooltip(point) {
 		const s = screen(point)
 		const maxWidth = Math.max(40, Math.min(310, width - 32))
-		ctx.font = `12px ${font}`
+		ctx.font = `14px ${font}`
 		const name = fit(fileName(point.path), maxWidth - 24)
 		const nameWidth = ctx.measureText(name).width
-		ctx.font = `10px ${font}`
+		ctx.font = `14px ${font}`
 		const folder = fit(folderOf(point.path) + '/', maxWidth - 24)
 		const stats = `${point.n.length} ms  ·  ${(point.n.centroid / 1000).toFixed(2)} kHz`
 		const boxWidth = Math.min(
@@ -308,13 +310,13 @@ export function createMap(container) {
 		ctx.strokeStyle = '#ffffff22'
 		ctx.stroke()
 		ctx.textAlign = 'left'
-		ctx.font = `10px ${font}`
+		ctx.font = `14px ${font}`
 		ctx.fillStyle = colours.get(point.folder)
 		ctx.fillText(folder, x + 12, y + 17)
-		ctx.font = `12px ${font}`
+		ctx.font = `14px ${font}`
 		ctx.fillStyle = ink
 		ctx.fillText(name, x + 12, y + 35)
-		ctx.font = `10px ${font}`
+		ctx.font = `14px ${font}`
 		ctx.fillStyle = '#8a8a86'
 		ctx.fillText(stats, x + 12, y + 53)
 	}
@@ -354,7 +356,7 @@ export function createMap(container) {
 				ctx.lineWidth = 2
 				circle(s.x, s.y, 10, ink, true)
 				circle(s.x, s.y, 3.5, colours.get(selected.folder))
-				ctx.font = `12px ${font}`
+				ctx.font = `14px ${font}`
 				ctx.textAlign = 'left'
 				const label = fit(fileName(selected.path), Math.max(30, plot.width - 36))
 				const labelWidth = ctx.measureText(label).width
@@ -386,9 +388,9 @@ export function createMap(container) {
 				}
 				ctx.stroke()
 				ctx.fillStyle = '#2bd67b'
-				ctx.font = `700 9px ${font}`
+				ctx.font = `14px ${font}`
 				ctx.textAlign = 'left'
-				ctx.fillText('NOW', s.x + 9, s.y - 9)
+				ctx.fillText('Now', s.x + 9, s.y - 9)
 			}
 		}
 		if (hovered) {
@@ -398,7 +400,7 @@ export function createMap(container) {
 			circle(s.x, s.y, 4, colours.get(hovered.folder))
 		}
 		ctx.restore()
-		ctx.font = `10px ${font}`
+		ctx.font = `14px ${font}`
 		ctx.fillStyle = '#8a8a86'
 		ctx.textAlign = 'left'
 		ctx.fillText(

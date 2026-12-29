@@ -25,6 +25,47 @@
 	src: url('/fonts/redaction-50-bold.woff2') format('woff2');
 }
 
+/* A tool page (.page.app) speaks in the game's type roles (the root index.html, docs/ui.md) and in
+   four sizes: the h1, a heading, text and small print. */
+@font-face {
+	font-family: Redaction-50-Bold;
+	font-display: swap;
+	src: url('/fonts/redaction-50-bold.woff2') format('woff2');
+}
+@font-face {
+	font-family: Redaction-35-Regular;
+	font-display: swap;
+	src: url('/fonts/redaction-35-regular.woff2') format('woff2');
+}
+@font-face {
+	font-family: Redaction-35-Bold;
+	font-display: swap;
+	src: url('/fonts/redaction-35-bold.woff2') format('woff2');
+}
+@font-face {
+	font-family: Redaction-20-Regular;
+	font-display: swap;
+	src: url('/fonts/redaction-20-regular.woff2') format('woff2');
+}
+@font-face {
+	font-family: Redaction-70-Bold;
+	font-display: swap;
+	src: url('/fonts/redaction-70-bold.woff2') format('woff2');
+}
+.page.app {
+	--title-font: Redaction-50-Bold, serif;
+	--subtitle-font: Redaction-35-Regular, serif;
+	--action-font: Redaction-35-Bold, serif;
+	--body-font: Redaction-20-Regular, serif;
+	--key-font: Redaction-70-Bold, serif;
+	--number-font: Redaction-35-Bold, serif;
+	--fs-title: clamp(24px, 5vw, 48px);
+	--fs-head: 20px;
+	--fs-base: 16px;
+	--fs-small: 14px;
+	font-synthesis: none;
+}
+
 .page {
 	--cream: #f6eedb;
 	--ink: #1d1a17;

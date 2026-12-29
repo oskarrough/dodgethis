@@ -155,7 +155,13 @@ function mixTool() {
 			hear()
 		})
 		input.addEventListener('change', hear)
-		return el('tr', {}, el('th', { textContent: label }), el('td', {}, input), el('td', {}, shown))
+		return el(
+			'tr',
+			{},
+			el('th', { textContent: label[0].toUpperCase() + label.slice(1) }),
+			el('td', {}, input),
+			el('td', {}, shown),
+		)
 	})
 	return [
 		el('p', {

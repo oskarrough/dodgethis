@@ -275,10 +275,10 @@ function readouts() {
 		}
 	}
 	const cells = [
-		cell('LENGTH', 'blue'),
-		cell('ATTACK', 'green'),
-		cell('PEAK', 'white'),
-		cell('BRIGHT', 'orange'),
+		cell('Length', 'blue'),
+		cell('Attack', 'green'),
+		cell('Peak', 'white'),
+		cell('Bright', 'orange'),
 	]
 	// How a candidate differs from what the sound played when Oskar arrived, so a swipe compares without remembering numbers.
 	const diff = (a, b, digits = 0) => {
@@ -319,10 +319,10 @@ function plain(list = []) {
 		.join(' · ')
 }
 const STATUS = {
-	kept: ['picked', 'green'],
-	trying: ['not kept yet', 'blue'],
-	builtin: ['built in', 'dim'],
-	music: ['music', 'purple'],
+	kept: ['Picked', 'green'],
+	trying: ['Not kept yet', 'blue'],
+	builtin: ['Built in', 'dim'],
+	music: ['Music', 'purple'],
 }
 
 function build(root, id) {
@@ -408,7 +408,7 @@ function build(root, id) {
 		className: 'keep',
 		title: 'Keep: puts this sound in the game (K)',
 	})
-	v.keep.append(el('span', { textContent: 'keep' }))
+	v.keep.append(el('span', { textContent: 'Keep' }))
 	v.keep.dataset.key = 'K'
 	v.keep.addEventListener('click', actions.keep)
 	v.keepText = el('b')
@@ -460,20 +460,20 @@ function build(root, id) {
 		el(
 			'div',
 			{ className: 'keys' },
-			pad('␣', 'play', actions.again),
-			pad('B', 'built in', actions.builtin),
-			pad('F', 'in a fight', actions.fight),
-			pad('N', 'near', actions.near, 'near', 'Candidates that sound like this one'),
-			pad('↓', 'skip', () => step(1), '', 'Next sound, keeping nothing'),
+			pad('␣', 'Play', actions.again),
+			pad('B', 'Built in', actions.builtin),
+			pad('F', 'In a fight', actions.fight),
+			pad('N', 'Near', actions.near, 'near', 'Candidates that sound like this one'),
+			pad('↓', 'Skip', () => step(1), '', 'Next sound, keeping nothing'),
 		),
 		v.card,
 		el(
 			'div',
 			{ className: 'keys' },
-			pad('←', 'back', actions.previous),
-			pad('X', 'nope', actions.nope, 'nope', 'Never offer this file for this sound again'),
-			pad('S', 'like', actions.like, 'like', 'Add to the shuffle and go on'),
-			pad('→', 'next', actions.next),
+			pad('←', 'Back', actions.previous),
+			pad('X', 'Nope', actions.nope, 'nope', 'Never offer this file for this sound again'),
+			pad('S', 'Like', actions.like, 'like', 'Add to the shuffle and go on'),
+			pad('→', 'Next', actions.next),
 			v.keep,
 		),
 		el('div', { className: 'keep-label' }, v.keepText, v.keepHint),
@@ -496,7 +496,7 @@ function update() {
 	const v = view
 	const id = v.id
 	const [tag, colour] = STATUS[status(id)]
-	v.tag.textContent = status(id) === 'kept' && isTrying(id) ? 'picked · trying another' : tag
+	v.tag.textContent = status(id) === 'kept' && isTrying(id) ? 'Picked · trying another' : tag
 	v.tag.style.color = `var(--${colour})`
 	if (uses[id].music) return
 	const n = numbers.get(id)
