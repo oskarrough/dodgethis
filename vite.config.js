@@ -451,6 +451,9 @@ const privateMaps = {
 
 export default defineConfig({
 	appType: 'mpa',
+	// Vite allows one dev server per cache folder. Agent servers take a folder per port, so that
+	// `bun dev` still starts beside them.
+	cacheDir: process.env.DEV_AGENT ? `node_modules/.vite-agent-${process.env.DEV_AGENT}` : undefined,
 	plugins: [idleQuit, wasm(), pagesRouter, soundKeep, soundCandidates, pages, drune, privateMaps],
 	// The build's id, its time: online rooms only seat guests from the same build (online/net.js `BUILD`).
 	define: {

@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import kept from '../src/core/sfx/kept.json'
+import kept from '../src/core/sfx/kept.json' with { type: 'json' }
 import { measure } from '../studio/sound/numbers.js'
 import { syncCandidates } from './sound-candidates.js'
 
