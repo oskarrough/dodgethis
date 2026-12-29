@@ -261,7 +261,7 @@ export default {
 	fall: 9, // per second, back toward idle
 	burst: 0.18, // real seconds a catch or throw spends at whole time
 	grabBurst: 0.06, // a swipe at empty air
-	// On trial (/play?level=5&trial=miss): dodge a shot by a hair and even your own running is slow for
+	// Dodge a shot by a hair and even your own running is slow for
 	// `time` real seconds, the last `ease` of them coming back to speed. Catching another
 	// ball `within` that many seconds of the fight buys the same again to aim. A throw ends it.
 	heartbeat: { scale: 0.22, time: 1.4, ease: 0.35, within: 1.5 },

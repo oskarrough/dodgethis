@@ -1,6 +1,6 @@
 import './near-miss.css'
 
-// The Near miss trial in ink (/play?level=5&trial=miss). A shot you slip past drags brush strokes in from
+// A near miss in ink. A shot you slip past drags brush strokes in from
 // the side it skimmed. A rim of short strokes stays for as long as the fight is slow and draws back as
 // it recovers. Catch the next ball and one stroke of the brush rings it in your glove.
 const INK = '#26445f'

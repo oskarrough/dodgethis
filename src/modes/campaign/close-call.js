@@ -53,7 +53,7 @@ export function createCloseCall() {
 							? {
 									side: right < 0 ? -1 : 1,
 									closeness: 1 - Math.max(0, gap) / narrow,
-									dodged: past.meant && moving ? ball.id : null,
+									dodged: past.meant && moving && !ball.blind ? ball.id : null,
 								}
 							: null
 				}

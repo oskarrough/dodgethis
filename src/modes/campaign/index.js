@@ -115,11 +115,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			// Level 0 is the Playground: the mesa with plates, targets and doors.
 			let level = campaignLevel(options.level ?? params.get('level'))
 			const range = !island && params.has('range')
-			// On trial: a shot dodged by a hair slows the clock for a moment (T.heartbeat).
-			// On the dev server `miss-clock` is the same with the clock on show instead of the ink.
-			const missClock = import.meta.env?.DEV && !island && params.get('trial') === 'miss-clock'
-			const missTrial = missClock || (!island && params.get('trial') === 'miss')
 			// On trial: a whirl costs as much fight time per degree as a full sweep does (T.sweep).
+			// A near miss slows nothing there, so the trial is judged on its own.
 			const turnTrial = !island && params.get('trial') === 'turn'
 			const fromStudio = params.get('from') === 'studio'
 			// The Playground is for building, so its E and F are the player's.
@@ -214,7 +211,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let sim, timeline, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
 			let turn, turnSpeed, whirl, heldFor, flow, heartbeat, dodged, knock, rimHold, stairOffset
 			const closeCall = createCloseCall()
-			const nearMiss = missTrial && !missClock ? createNearMiss(run.signal) : null
+			const nearMiss = level && !range && !turnTrial ? createNearMiss(run.signal) : null
 			const reins = createReins()
 			let tumble = null // the live fall over an edge, while the court slows for the beat
 			let framing = null // how the replay keeps the fatal throw in view
@@ -1079,7 +1076,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					target = Math.min(target, slow + (1 - slow) * k)
 				}
 				// It only ever slows the clock: standing still is slower yet, and stays so.
-				const spared = heartbeat > 0 && level === 5
+				const spared = heartbeat > 0
 				if (spared) {
 					const { scale: slow, ease } = T.heartbeat
 					const back = 1 - THREE.MathUtils.smoothstep(heartbeat, 0, ease)
@@ -1371,8 +1368,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					const call =
 						flying || sim.over ? null : closeCall.step(sim, slice.catchable, idleFor === 0)
 					if (call) {
-						const slows = missTrial && level === 5 && call.dodged !== null
-						if (slows && nearMiss) nearMiss.dodge(call.side)
+						const slows = nearMiss && call.dodged !== null
+						if (slows) nearMiss.dodge(call.side)
 						else hud.closeCall(call)
 						sounds.closeCall(call, scale)
 						if (slows) {
@@ -1496,8 +1493,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						ball: heldOnScreen(),
 					}),
 				)
-			// The dev server shows the clock on `trial=miss-clock`, and on stock at `trial=clock`.
-			if (missClock || (import.meta.env?.DEV && !island && params.get('trial') === 'clock'))
+			// The dev server shows the clock at `trial=clock`.
+			if (import.meta.env?.DEV && !island && params.get('trial') === 'clock')
 				import('./clock-gauge.js').then(({ createClockGauge }) => {
 					if (run.signal.aborted) return
 					const gauge = createClockGauge(run.signal, T.heartbeat.time)

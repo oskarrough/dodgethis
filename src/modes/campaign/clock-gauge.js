@@ -1,4 +1,4 @@
-// Dev server only: how fast the fight runs right now, and why. `trial=miss-clock` and `trial=clock` show it.
+// Dev server only: how fast the fight runs right now, and why. `trial=clock` shows it.
 const WHY = {
 	still: ['Standing still', '#8fb8ff'],
 	hit: ['Impact: held for a blink', '#ffffff'],

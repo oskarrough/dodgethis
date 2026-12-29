@@ -1,19 +1,5 @@
 [
 	{
-		"at": "2026-12-29T01:38:58.868Z",
-		"title": "Near miss",
-		"ask": "Stand still until a shot is nearly on you, then step aside and keep running. When time slowed, did the dodge flow into turning, catching the next ball and throwing it, with you in control throughout?",
-		"status": "To review",
-		"media": [],
-		"links": [
-			{
-				"label": "Play",
-				"href": "/play?level=5&trial=miss"
-			}
-		],
-		"page": "#2026-12-29-near-miss"
-	},
-	{
 		"at": "2026-12-29T00:02:07.185Z",
 		"title": "Turn cost",
 		"ask": "Plant your feet, keep an eye on a shot in the air and spin all the way round. Did looking away cost you enough to think twice, while small aims still felt free?",
