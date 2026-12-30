@@ -3470,6 +3470,8 @@ export function startArchipelago(
 		[1, ...T.post.wayOn.order].find((level) => !cleared.has(`island-level-${level}`)) ===
 			island.level
 	const puffers = restingPuffers(starts, architecture, lineClear, cleared, hitResting, isNext)
+	// A link's wins count before anybody is put where they live, as a saved game's do.
+	for (const { island, flag } of victories) if (!flag) cleared.add(island)
 	const homecoming = homecomings(walk, starts, cleared, run.signal, {
 		pool: view.basin,
 		inkBall: view.inkBall,
@@ -3702,7 +3704,6 @@ export function startArchipelago(
 		},
 	})
 	const rail = railWelcome(starts, cleared)
-	for (const { island, flag } of victories) if (!flag) cleared.add(island)
 	seatHeron()
 	seatGaban()
 	if (preview && params.has('inked')) view.inkBall?.soak()
