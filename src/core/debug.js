@@ -1,5 +1,5 @@
 import { createRegistry } from './registry.js'
-import { tunerShut } from './workshop.js'
+import { tunerShut, workshopOpen } from './workshop.js'
 import { tune } from './tune.js'
 
 // Leveled console logging + a ring buffer you can dump or surface in the HUD.
@@ -107,6 +107,8 @@ export function createDebugPanel() {
 	}
 	let ignoring = tunerShut(null)
 	if (!ignoring && hasSavedTunerValues()) ensureTuner()
+	// In the workshop, fetch the Tuner now: a second tap during a slow first load would close it unseen.
+	else if (workshopOpen()) import('./tuner.js').catch(() => {})
 	const adding = (...args) => {
 		const remove = registry.add(...args)
 		tuner?.refresh()
