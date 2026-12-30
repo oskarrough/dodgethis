@@ -26,6 +26,7 @@ History belongs in version control and compatibility code, not in the vocabulary
 
 - No new unit tests. Iterate with `bun test <file>`. Run `bun run collect-mods` after adding or removing a mod folder, `bun run check` often; `bun run land` runs the tests.
 - When asked or when Oskar must judge a look or feel, send one screenshot, clip or number directly in the thread. For a movement, send a [Studio link](docs/verify.md#routes) he can scrub, with `takes` to switch between old and new, never a video. Save screenshots under the current checkout's ignored `runs/screenshots/`, never `/tmp`, and embed them inline with `![](absolute-path)`, even in handoffs, never as a bare path. [Studio → Reviews](docs/verify.md#review-pages) is optional, for a real choice still waiting on Oskar, never a required step for playing or judging feel. Whoever receives the verdict removes the item. Publish a separate media page only if he wants one to share.
+- On WSL, run Chrome tests with a throwaway profile and `--password-store=basic` so the desktop keyring stays closed. For direct launches, including `runs/` scripts, pass a fresh `--user-data-dir` and remove it after Chrome exits. Never connect to a personal browser or change its settings.
 - Agents check that it loads, plays, saves and strands nobody. Oskar judges feel: give him a playable link, not a simulation. If a small change is hard to make or check, say what got in the way before building around it.
 
 ## Voice
