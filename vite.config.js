@@ -461,6 +461,8 @@ export default defineConfig({
 		// The commit Workers Builds deploys, so player feedback names the version it came from.
 		__COMMIT__: JSON.stringify(commit || 'dev'),
 	},
+	// The jukebox finds its worklet and songs next to its own files, which pre-bundling would move.
+	optimizeDeps: { exclude: ['jukebox'] },
 	server: {
 		// Vite rejects Host headers it does not recognise. Two dev setups need
 		// naming: portless gives each app a stable https://<name>.localhost URL,

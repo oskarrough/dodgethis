@@ -9,7 +9,7 @@ const SETTLE = 2.5 // seconds in a new region before its song takes over
 // `mirrors` and `altamesa` that courts/regions.js builds.
 const SONG = {
 	yard: 'theme',
-	aqueduct: 'overthrow',
+	aqueduct: 'rain-check',
 	water: 'flagfall',
 	mirrors: 'close-shave',
 	altamesa: 'altamesa',

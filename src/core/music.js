@@ -1,18 +1,13 @@
-// Jukebox synth and score parser load lazily on the first song playback, keeping initial startup light.
+// Oskar's jukebox is a package. Its synth and score parser load lazily on the first song playback, keeping initial startup light.
 let jukeboxModule = null
 function loadJukebox() {
 	jukeboxModule ??= Promise.all([
-		import('./jukebox/score.js'),
-		import('./jukebox/synth.js'),
-		import('./jukebox/player.js'),
+		import('jukebox/score'),
+		import('jukebox/synth'),
+		import('jukebox/player'),
+		import('jukebox/dsp'),
 	])
-		.then(([score, synth, player]) => ({
-			compile: score.compile,
-			createSynth: synth.createSynth,
-			AHEAD: player.AHEAD,
-			feed: player.feed,
-			join: player.join,
-		}))
+		.then((parts) => Object.assign({}, ...parts))
 		.catch((err) => {
 			jukeboxModule = null
 			throw err
@@ -28,15 +23,19 @@ const PROFILES = {
 	victory: { bpm: 118, gain: 0.045 },
 	defeat: { bpm: 88, gain: 0.032 },
 }
-// Scenes scored in Oskar's jukebox (scripts/sync-jukebox.js copies them to public/music/), by scene.
+// Scenes scored in the jukebox, each fetched when it first plays.
 export const SONGS = {
-	theme: 'dodgethis-theme',
-	altamesa: 'altamesa',
-	overthrow: 'overthrow',
-	flagfall: 'flagfall',
-	'close-shave': 'close-shave',
+	theme: () => import('jukebox/music/dodgethis-theme.song?raw'),
+	altamesa: () => import('jukebox/music/altamesa.song?raw'),
+	overthrow: () => import('jukebox/music/overthrow.song?raw'),
+	flagfall: () => import('jukebox/music/flagfall.song?raw'),
+	'close-shave': () => import('jukebox/music/close-shave.song?raw'),
+	'rain-check': () => import('jukebox/music/rain-check.song?raw'),
+	'six-in-the-bath': () => import('jukebox/music/six-in-the-bath.song?raw'),
 }
 const SONG_LEVEL = 0.22 // the jukebox mixes hot; this sits it under the effects
+const FIRST = 2 // seconds of a song that must be rendered before it starts
+const PATIENCE = 5 // seconds it waits for them
 const ROOTS = [48, 53, 57, 55]
 const MELODY = [12, null, 16, 19, null, 16, 14, null]
 
@@ -58,9 +57,9 @@ export function createMusic(
 	const voices = new Set()
 	let wind = null
 	let jukebox = null // { synth, level }, made on the first song
-	let song = null // the playing song: { song, session, start, cue }
+	let song = null // the playing song: { song, session, start, cue, held }
 	let wanted = 0 // bumps on every start and stop, so a song that loads late stays quiet
-	const loaded = new Map() // file → Promise<compiled song>
+	const loaded = new Map() // scene → Promise<compiled song>
 
 	function note(midi, at, duration, level, type = 'triangle') {
 		const osc = context.createOscillator()
@@ -116,41 +115,65 @@ export function createMusic(
 		}
 	}
 
-	function load(file) {
-		let p = loaded.get(file)
+	function load(name) {
+		let p = loaded.get(name)
 		if (!p) {
-			p = Promise.all([fetch(`/music/${file}.song`).then((r) => r.text()), loadJukebox()])
-				.then(([text, engine]) => ({ compiled: engine.compile(text), engine }))
+			p = Promise.all([SONGS[name](), loadJukebox()])
+				.then(([text, engine]) => ({ compiled: engine.compile(text.default), engine }))
 				.catch((err) => {
-					loaded.delete(file)
+					loaded.delete(name)
 					throw err
 				})
-			loaded.set(file, p)
+			loaded.set(name, p)
 		}
 		return p
 	}
 
-	function startSong(file) {
+	function startSong(name) {
 		const ask = ++wanted
-		load(file)
-			.then(({ compiled, engine: { createSynth, AHEAD, feed, join } }) => {
+		load(name)
+			.then(({ compiled, engine }) => {
 				if (ask !== wanted || !enabled) return
 				if (!jukebox) {
 					const level = context.createGain()
 					level.connect(destination)
-					const synth = createSynth(context, level)
+					const synth = engine.createSynth(context, level)
 					synth.out.gain.value = 0.6
 					jukebox = { synth, level }
 				}
 				jukebox.level.gain.setValueAtTime(SONG_LEVEL * volume(), context.currentTime)
-				jukebox.synth.warm(compiled)
-				const now = context.currentTime
-				song = {
-					song: compiled,
-					session: jukebox.synth.session(compiled),
-					...join(compiled, 0, now + 0.05),
+				const { synth } = jukebox
+				const asked = context.currentTime
+				const place = engine.join(compiled, 0, asked + 0.05)
+				const { list, i } = place.cue
+				const events = compiled[list].events.slice(i)
+				const plucked = compiled.loop.events
+					.concat(events)
+					.filter((ev) => !engine.isPhysical(compiled.voices[ev.v].inst))
+				synth.warm({
+					...compiled,
+					intro: { dur: 0, events: [] },
+					loop: { ...compiled.loop, events: plucked },
+				})
+				// The session's worker renders physical notes ahead of the playhead. Hold the song where it is until
+				// the first ones are in. openingNotes lists the missing notes at time zero, so put them all there.
+				// A motor's notes depend on when they land, so they can't be waited for.
+				const first = events
+					.filter((ev) => ev.t < events[0].t + FIRST && !compiled.voices[ev.v].motor)
+					.map((ev) => ({ ...ev, t: 0 }))
+				const opening = { ...compiled, intro: { dur: 0 }, loop: { events: first } }
+				song = { song: compiled, session: synth.session(compiled), held: true, ...place }
+				const tick = () => {
+					const now = context.currentTime
+					if (song.held) {
+						song.session.prepare(compiled, place.start, place.cue, now)
+						if (now < asked + PATIENCE && engine.openingNotes(synth.S, opening, engine.mtof).length)
+							return
+						song.held = false
+						song.start += now - asked
+					}
+					engine.feed(song, now + engine.AHEAD, now)
 				}
-				const tick = () => feed(song, context.currentTime + AHEAD, context.currentTime)
 				timer = startTimer(tick)
 				tick()
 			})
@@ -183,7 +206,7 @@ export function createMusic(
 	}
 	function start() {
 		if (!enabled || finished || timer !== null || wind || song) return
-		if (SONGS[scene]) return startSong(SONGS[scene])
+		if (SONGS[scene]) return startSong(scene)
 		if (scene === 'wind') {
 			const buffer = context.createBuffer(1, context.sampleRate * 4, context.sampleRate)
 			const samples = buffer.getChannelData(0)
@@ -209,7 +232,7 @@ export function createMusic(
 	return {
 		// The scheduler's cue runs ahead. Read the output clock instead, relative to the first loop.
 		position(forScene, lookahead = 0) {
-			if (!song || scene !== forScene) return null
+			if (!song || song.held || scene !== forScene) return null
 			const { intro, loop } = song.song
 			if (!loop.dur) return null
 			const now = context.getOutputTimestamp?.().contextTime ?? context.currentTime

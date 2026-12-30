@@ -157,7 +157,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				sounds,
 			})
 			run.signal.addEventListener('abort', () => app.setPalette({}))
-			app.audio.setMusicScene('lobby')
+			app.audio.setMusicScene(level === 5 && !range ? 'six-in-the-bath' : 'lobby')
 			let activeLevel, architecture, onFloor, obstacles, view
 			function mountLevel(prepared) {
 				activeLevel = prepared
