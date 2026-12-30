@@ -1,5 +1,5 @@
 import { tune } from './tune.js'
-import { createMusic } from './music.js'
+import { createMusic, preloadSong } from './music.js'
 import {
 	keptUrl,
 	kept,
@@ -106,6 +106,11 @@ export function musicPosition(scene, lookahead = 0) {
 	)
 		return null
 	return music.position(scene, lookahead)
+}
+
+// Fetch the current scene's song ahead of the first click, unless nobody would hear it.
+export function preloadMusic() {
+	if (tune.output.sound && volumes.music > 0) preloadSong(musicScene).catch(() => {})
 }
 
 export function setMusicScene(scene) {

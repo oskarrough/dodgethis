@@ -33,9 +33,15 @@ export const SONGS = {
 	'rain-check': () => import('jukebox/music/rain-check.song?raw'),
 	'six-in-the-bath': () => import('jukebox/music/six-in-the-bath.song?raw'),
 }
+// Fetches a scene's song and the engine before anybody clicks. Makes no sound and opens no audio device.
+export async function preloadSong(scene) {
+	if (!SONGS[scene]) return
+	const [engine] = await Promise.all([loadJukebox(), SONGS[scene]()])
+	await engine.ensureModule()
+}
 const SONG_LEVEL = 0.22 // the jukebox mixes hot; this sits it under the effects
 const FIRST = 2 // seconds of a song that must be rendered before it starts
-const PATIENCE = 5 // seconds it waits for them
+const PATIENCE = 5 // seconds it waits for them, once the instruments have downloaded
 const ROOTS = [48, 53, 57, 55]
 const MELODY = [12, null, 16, 19, null, 16, 14, null]
 
@@ -163,12 +169,17 @@ export function createMusic(
 					.map((ev) => ({ ...ev, t: 0 }))
 				const opening = { ...compiled, intro: { dur: 0 }, loop: { events: first } }
 				song = { song: compiled, session: synth.session(compiled), held: true, ...place }
+				// Out of patience, the engine renders on this thread, and without its download that would freeze the game.
+				let giveUp = Infinity
+				engine
+					.ensureModule()
+					.catch(() => {})
+					.then(() => (giveUp = context.currentTime + PATIENCE))
 				const tick = () => {
 					const now = context.currentTime
 					if (song.held) {
 						song.session.prepare(compiled, place.start, place.cue, asked)
-						if (now < asked + PATIENCE && engine.openingNotes(synth.S, opening, engine.mtof).length)
-							return
+						if (now < giveUp && engine.openingNotes(synth.S, opening, engine.mtof).length) return
 						song.held = false
 						song.start += now - asked
 					}

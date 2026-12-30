@@ -264,6 +264,10 @@ try {
 	document.body.removeAttribute('data-booting')
 	followScreen(app, route)
 	app.run()
+	// A link to a place in the World has everything it needs by now, so it can fetch the song before the first click.
+	// Levels may still be fetching pictures, and menus may never play a song.
+	if (gameMode(location.pathname) === 'campaign' && new URLSearchParams(location.search).has('at'))
+		app.audio.preloadMusic()
 } catch (err) {
 	reportBootError(err)
 }
