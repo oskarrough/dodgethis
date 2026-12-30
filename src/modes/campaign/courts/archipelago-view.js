@@ -160,6 +160,8 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 		root.add(group)
 
 		const clay = clayGeometry(island.forms, island.heltborg ? heltborgCrown() : island.parts)
+		// Merging copies the arrays. Disposing the pieces alone leaves them on the island.
+		island.parts.length = 0
 		const coat = own(island.heltborg ? glaze(clay) : glaze(clay, island.print, surfaceFor(island)))
 		// The sun plate reads loose triangles. Once printed, ink and glaze can share matching vertices.
 		const geometry = own(mergeVertices(clay, Number.EPSILON))
