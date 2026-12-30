@@ -4,6 +4,7 @@ import { windup } from '../../core/creatures/measures.js'
 // The files the built-in sounds below are made from.
 const kept = (name) => `/sfx/kept/${name}.ogg`
 const WOOD = kept('loose.hit--impact-wood-medium-001')
+const POP = kept('warden.espejo.arrival--glass-light-003')
 const WOOD_LIGHT = kept('loose.hit--impact-wood-light-002')
 const THROW = kept('loose.shot--game-player-hit-throw-002')
 const GLASS_LIGHT = kept('warden.espejo.arrival--glass-light-003')
@@ -131,6 +132,22 @@ export const sounds = {
 	'glove.call': sound('Glove', 'A ball you called back pats into the glove', (a, point, gain) => {
 		a.playSample(WOOD, { gain: 0.17 * gain, rate: 0.62, rateJitter: 0.03 })
 		a.noise({ from: 520, to: 210, dur: 0.06, gain: 0.05 * gain, q: 0.6 })
+	}),
+	'glove.scorch': sound(
+		'Glove',
+		'A step with a ball from the kiln: your glove hisses, higher each time',
+		(a, point, gain, { burn = 0.67 }) =>
+			a.noise({
+				from: 1500 + 2600 * burn,
+				to: 700 + 1600 * burn,
+				dur: 0.16 + 0.14 * burn,
+				gain: (0.05 + 0.1 * burn) * gain,
+				q: 1.1,
+			}),
+	),
+	'glove.drop': sound('Glove', 'The ball is too hot to hold, and you drop it', (a, point, gain) => {
+		a.noise({ from: 5200, to: 500, dur: 0.38, gain: 0.16 * gain, q: 0.8 })
+		a.playSample(POP, { gain: 0.3 * gain, rate: 0.62 })
 	}),
 	'glove.cheer': sound(
 		'Glove',

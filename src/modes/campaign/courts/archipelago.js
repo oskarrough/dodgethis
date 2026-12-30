@@ -47,6 +47,7 @@ import { addBridge, buildArchRoute, localPrint, makeSegment } from './arch-route
 import { buildOrchardLoft, loftDevices } from './orchard-loft.js'
 import { buildBellGable } from './bell-gable.js'
 import { buildWorkshop } from './workshop.js'
+import { buildKilnYard } from './kiln-door.js'
 import { buildWheelTerrace } from './wheel-door.js'
 import { buildGableRails, holdOnFirstRoad } from './route-rails.js'
 import { buildCopycatLedge, buildRaceRails, buildWestRails } from './west-bridge.js'
@@ -830,6 +831,12 @@ export function buildArchipelago() {
 			name: 'theatre',
 			build(local) {
 				buildAfterYouTheatre(local, collision)
+			},
+		},
+		{
+			name: 'kiln-yard',
+			build(local) {
+				buildKilnYard(local, collision)
 			},
 		},
 		{

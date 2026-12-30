@@ -440,7 +440,9 @@ export function createSounds() {
 			} else if (kind === 'call') {
 				// A called ball only pats the leather, far under a catch.
 				playSound('glove.call', { rateJitter: 0.03 })
-			} else if (kind === 'land') playSound('you.land', { rateJitter: 0.06 })
+			} else if (kind === 'scorch') playSound('glove.scorch', { burn: fact.step / fact.of })
+			else if (kind === 'drop') playSound('glove.drop')
+			else if (kind === 'land') playSound('you.land', { rateJitter: 0.06 })
 			else if (kind === 'footing') {
 				const spatial = fact.foe ? heard(fact, listener) : undefined
 				if (!fact.foe || spatial) playSound(`floor.${fact.floor}`, { spatial, rateJitter: 0.05 })

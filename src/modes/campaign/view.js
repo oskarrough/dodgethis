@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../core/stylepass.js'
+import { FORWARD_LAYER, glows, makeStyleMaterial, styleId } from '../../core/stylepass.js'
 import { hex } from '../../core/style.js'
 import { createReplaySalvia } from './replay/salvia.js'
 import {
@@ -686,10 +686,12 @@ export function createLevelView(
 		jars,
 		farBall: marked,
 		keepaway: bears,
+		hot,
 	}) {
 		clearLayout()
 		keepaway = island && bears && !range
 		farBall = marked
+		ballMaterial.uniforms.uStyleId.value = styleId(hot ? 'portalSpicy' : 'ammo')
 		nido = night && !range ? addNido(layout, keep, sky, sunDisc, placed, island) : null
 		lantern = lamplit && !range ? addLantern(layout, keep, nido ? { placed, boxes } : null) : null
 		turnWheel = wheel && addWheel(layout, keep, wheel)
@@ -705,8 +707,8 @@ export function createLevelView(
 		if (!court && boxes.length && dressed) {
 			addCourtyard(layout, keep, dressed, boxes, light)
 		} else if (!court && boxes.length) {
-			const walls = boxes.map(({ x, z, halfX, halfZ, height }) =>
-				sandstone(2 * halfX, height, 2 * halfZ).translate(x, height / 2, z),
+			const walls = boxes.map(({ x, z, halfX, halfZ, height, bottom = 0 }) =>
+				sandstone(2 * halfX, height - bottom, 2 * halfZ).translate(x, (height + bottom) / 2, z),
 			)
 			const geometry = keep(mergeGeometries(walls))
 			for (const wall of walls) wall.dispose()
@@ -765,6 +767,7 @@ export function createLevelView(
 	const ballGeometry = own(new THREE.IcosahedronGeometry(T.ballRadius, 2))
 	const heldGeometry = own(new THREE.IcosahedronGeometry(T.heldRadius, 2))
 	const ballMaterial = own(makeStyleMaterial('ammo'))
+	const ashMaterial = own(makeStyleMaterial('gabanDeep'))
 	// Prepare teeth only when a Snapper joins the fight, including one added in the editor.
 	let tooth, heldTooth, ivory, splinters
 	const shadowGeometry = own(new THREE.CircleGeometry(T.ballRadius * 1.1, 20).rotateX(-Math.PI / 2))
@@ -902,6 +905,7 @@ export function createLevelView(
 			fact.kind === 'catch' ||
 			fact.kind === 'call' ||
 			fact.kind === 'throw' ||
+			fact.kind === 'drop' ||
 			fact.kind === 'knock'
 		) {
 			const force = hand.start(fact)
@@ -1322,6 +1326,11 @@ export function createLevelView(
 			const isTooth = slice.toothIds?.includes(id)
 			const b = ball(id, isTooth)
 			if (mine && !isTooth) inkBall?.dress(b.mesh)
+			if (slice.heat && !isTooth) {
+				const spent = id === slice.heat.ash
+				b.mesh.material = spent ? ashMaterial : ballMaterial
+				for (const twin of b.mesh.children) if (twin.userData.glowTwin) twin.visible = !spent
+			}
 			b.seen = 1
 			const culprit = id === knock?.ball
 			const squash =

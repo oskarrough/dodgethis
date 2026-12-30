@@ -338,7 +338,12 @@ export function buildArchRoute(collision) {
 			d: 5.2,
 			clay: 'slate',
 			kerb: 'celadon',
-			gaps: { south: [[-41.4, 1.75]], east: [[-20.2, 1.75]], west: [[-20.2, 1.3]] }, // west to the Wheel
+			gaps: {
+				south: [[-41.4, 1.75]],
+				east: [[-20.2, 1.75]],
+				west: [[-20.2, 1.3]],
+				north: [[-42.3, 1.2]],
+			}, // west to the Wheel, north to the kiln
 		})
 
 		// 2D. Broad eastward step-up onto the Great Gate's central axis (y: 1.8 -> 2.7).

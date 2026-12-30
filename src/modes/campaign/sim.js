@@ -622,6 +622,39 @@ export function createSimulation(
 			? createNido(sim, devices, fact, () => endRound('won'), encounter.nido === 'world')
 			: null
 	if (nido) sim.flyer = keep('flyer', nido.state)
+	// `hot`: a caught ball burns by the ground you cover with it, never by the clock. The burn belongs
+	// to the ball, so a toss or a rebound cools nothing.
+	const { hot } = encounter
+	const heat = hot && keep('heat', { burn: 0, ash: null })
+	function carryHot(metres) {
+		const ball = balls.find((b) => b.id === player.held)
+		heat.burn = 0
+		if (!ball) return
+		const before = ball.burn ?? 0
+		ball.burn = before + metres / hot.stride
+		heat.burn = Math.min(1, ball.burn / hot.steps)
+		const step = Math.floor(ball.burn)
+		if (step > Math.floor(before)) fact('scorch', { step, of: hot.steps, x: player.x, z: player.z })
+		if (ball.burn < hot.steps) return
+		// The glove lets go. What falls is ash, and nobody can catch it again.
+		player.held = null
+		heat.burn = 0
+		heat.ash = ball.id
+		// It falls from below the wrist, so it never fills your view.
+		const from = sim.hand()
+		Object.assign(ball, from, {
+			y: Math.max(player.y + 0.35, from.y - 0.35),
+			owner: 'you',
+			ash: true,
+			bounced: true,
+			releasedAt: sim.t,
+			vx: player.vx * 0.3,
+			vy: 0,
+			vz: player.vz * 0.3,
+			rest: 0,
+		})
+		fact('drop', { ball: ball.id, x: ball.x, y: ball.y, z: ball.z })
+	}
 	const lesson = createLesson(player)
 	// In your first fight Tinaja loses patience once you have stood empty-handed for long enough: the
 	// world wakes until she has thrown, and brings her ball to you. Move, and time is your own again.
@@ -948,7 +981,7 @@ export function createSimulation(
 		let best = null,
 			bestAim = 0
 		for (const ball of balls) {
-			if (ball.gone) continue
+			if (ball.gone || ball.ash) continue
 			if (ball.lies) {
 				const dot = distanceTo(ball, hand) > snapperTeeth.reach ? 0 : aim(ball, bob, hand)
 				if (!early && dot > bestAim) {
@@ -2983,8 +3016,10 @@ export function createSimulation(
 		sim.t += dt
 		wheel?.step(sim.t, dt, player, balls)
 		const shoved = bump !== null && sim.t - bump.t < BUMP.stun
+		const { x: fromX, z: fromZ } = player
 		if (!king || sim.over || !carried(king))
 			sim.walk(dt, shoved ? { ...input, move: { x: 0, z: 0 }, dash: false } : input, fact)
+		if (hot && !sim.over) carryHot(Math.hypot(player.x - fromX, player.z - fromZ))
 		if (snappers && !range && !sim.over) stepBump(dt)
 		// Only a foot on the far stone ends a Challenge. A leap over it is still in play.
 		if (!sim.over && player.grounded && encounter.leftIsland?.(player)) return endRound('retreated')

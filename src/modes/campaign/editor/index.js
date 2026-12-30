@@ -414,6 +414,8 @@ export function readDraft(
 		title,
 		seed,
 		aloft,
+		patience,
+		hot,
 		keepaway,
 		armed,
 		haste,
@@ -469,6 +471,10 @@ export function readDraft(
 		title,
 		seed,
 		...(aloft > 0 && Number.isFinite(aloft) && { aloft }),
+		...(patience > 0 && Number.isFinite(patience) && { patience }),
+		...(hot && {
+			hot: { ...positive(hot, 'steps', 'stride') },
+		}),
 		...(keepaway === true && { keepaway }),
 		...(armed === true && { armed }),
 		...(haste !== undefined && positive({ haste }, 'haste')),
@@ -532,7 +538,7 @@ export function readDraft(
 			}
 			return jar
 		}),
-		boxes: boxes.map(({ id, halfX, halfZ, height, finish, stage, ...p }) => {
+		boxes: boxes.map(({ id, halfX, halfZ, height, bottom, finish, stage, ...p }) => {
 			if (![halfX, halfZ, height].every((v) => Number.isFinite(v) && v > 0))
 				throw Error('Give each wall positive dimensions.')
 			if (finish !== undefined && !finishes.includes(finish))
@@ -540,6 +546,7 @@ export function readDraft(
 			if (id !== undefined && typeof id !== 'string') throw Error('A wall id is a name.')
 			const wall = { ...point(p), halfX, halfZ, height, ...(finish && { finish }) }
 			if (stage === true) wall.stage = true
+			if (bottom > 0 && bottom < height) wall.bottom = bottom
 			return id ? { id, ...wall } : wall
 		}),
 	}

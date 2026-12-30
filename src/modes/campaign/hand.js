@@ -4,6 +4,7 @@ import { createGlove } from '../../core/traveller/glove.js'
 import T from './tune.js'
 import { catchForce } from './catch-force.js'
 import { cloth } from './outfit.js'
+import { createScorch } from './scorch.js'
 
 // Drawings in eye space: palm xyz, pitch/yaw/roll, finger curl, spread, thumb opposition.
 // Local +Y is out of the palm, -Z runs along the fingers. The rig mirrors the drawings for the left hand.
@@ -268,6 +269,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	const sway = new THREE.Group()
 	rig.add(sway)
 	sway.add(arm, palm)
+	const scorch = createScorch(sway, palm, own)
 	const ink = own(makeStyleMaterial('ink', { flat: true }))
 	const forearm = new THREE.Mesh(
 		own(new THREE.CylinderGeometry(0.089, 0.049, 1, 10).rotateX(Math.PI / 2).translate(0, 0, 0.5)),
@@ -502,7 +504,8 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			keys = welcomed
 			return
 		}
-		if (action === 'flinch' || action === 'toss') {
+		// Too hot to hold: the glove springs open and shies from the falling ball.
+		if (action === 'flinch' || action === 'toss' || action === 'drop') {
 			keys = action === 'toss' ? tossUp : flinch
 			return
 		}
@@ -737,6 +740,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		// The wrist tips to keep the ball aboard.
 		drawn[3] += 2.2 * roll.z
 		drawn[5] -= 3.2 * roll.x
+		scorch.shake(drawn, held ? (slice?.heat?.burn ?? 0) : 0, dt)
 		placeGlove(drawn, bob)
 		ball.visible = held
 		if (held) {

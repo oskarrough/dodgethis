@@ -6,7 +6,9 @@ import { sounds } from '../src/modes/campaign/sound-uses.js'
 const root = 'src/modes/campaign'
 const list = `${root}/creatures/roster.js`
 const errors = []
-const voices = new Set(Object.values(roster).map((creature) => creature.voice))
+const voices = new Set(
+	Object.values(roster).flatMap((creature) => creature.voice ?? []), // a rule may keep a state and say nothing
+)
 for (const voice of voices)
 	if (!Object.keys(sounds).some((id) => id.startsWith(`${voice}.`)))
 		errors.push(`${list}: '${voice}' has no '${voice}.…' sound in ${root}/sound-uses.js`)

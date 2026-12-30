@@ -1,6 +1,6 @@
 # Ideas
 
-Twenty ideas for the campaign and its World, sorted by Oskar's vote of 29 December 2026, and after them the older pitches for the MOBA. The numbers are names, not ranks: they stay with their ideas for good, and the order within a group means nothing. Each idea still in play has one moment we can already picture and the cheapest honest way to find out whether it deserves to exist. When one is built, move it to the [feature map](feature-map.md).
+Twenty ideas for the campaign and its World, sorted by Oskar's vote of 29 December 2026, and after them the older pitches for the MOBA. The numbers are names, not ranks: they stay with their ideas for good, and the order within a group means nothing. Each idea still in play has one moment we can already picture and the cheapest honest way to find out whether it deserves to exist. When one is built, move it to the [feature map](feature-map.md), as #7 Lantern shot (Level 24) and #8 Hot clay (Level 25) have been.
 
 ## Yes
 
@@ -9,18 +9,6 @@ Twenty ideas for the campaign and its World, sorted by Oskar's vote of 29 Decemb
 You lose, and in the replay you see the very moment you should have gone left. Stop the film there, press a key, and you are back in your own shoes with the ball still in the air. The win doesn't count, but now you know, and you start again from the top with a plan.
 
 **Try it:** rewind to three seconds before the fatal ball, on one level, using the fight's own checkpoints. Keep it if it sends Oskar back for a proper win. Drop it if he stops caring about one.
-
-### 7. Lantern shot [medium]
-
-The room is dark and the ball in your hand is the only lamp. While you hold it, everyone knows where you are. Throw it and the light goes with it, sliding over pillars and an open beak before it strikes the far wall, and you must cross the dark to what you saw.
-
-**Try it:** put out the lights in one existing fight and let every ball carry a lamp. Keep it if Oskar throws once just to look, and remembers what he saw.
-
-### 8. Hot clay [small]
-
-These balls come straight out of the kiln. You can catch one, but your glove starts to smoke, and after three steps you must let go or drop it. Stand still and it hardly burns at all, so you stop, choose your line, and take exactly the steps you can afford.
-
-**Try it:** a burning time on caught balls in one two-jar fight. Keep it if he plans the three steps before the catch.
 
 ## Maybe
 
