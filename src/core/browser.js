@@ -9,6 +9,7 @@ import { framePlayed } from './play-metrics.js'
 import { captureBootError, setPlace, telemetryOn } from './telemetry.js'
 import { applyCssVariables } from './style.js'
 import { log, createCombatLog, createDebugPanel } from './debug.js'
+import { createFrameMeter } from './frame-meter.js'
 import { createProofApi } from './proof.js'
 import { tune } from './tune.js'
 import { controls, cyclePreset, onPreset } from './controls.js'
@@ -284,6 +285,20 @@ export function createBrowserApp() {
 		if (enabled || import.meta.env.DEV) window.dt = proof
 	}
 	setDiagnostics(diagnostics)
+	// The frame meter stays up with the Tuner closed and from screen to screen. It only watches, so bests still count.
+	let meter = null
+	const meterButton = document.createElement('button')
+	function setMeter(on) {
+		meter?.remove()
+		meter = on ? createFrameMeter() : null
+		meterButton.textContent = on ? 'hide frame meter' : 'show frame meter'
+	}
+	setMeter(false)
+	meterButton.addEventListener('click', () => {
+		setMeter(!meter)
+		meterButton.blur() // the Tuner keeps keys pressed inside it
+	})
+	panel.addControl(meterButton, app.signal)
 	// In a campaign without the workshop, the key opens the Tuner alone: no diagnostics and no window.game.
 	let peeking = false
 	function setPeeking(open) {
@@ -314,6 +329,8 @@ export function createBrowserApp() {
 				return
 			if (!tunerShut(app.modes.active)) setDiagnostics(!diagnostics)
 			else if (app.modes.active === 'campaign') setPeeking(!peeking)
+			// Home has no Tuner for a child to find, so there the key is the meter's own switch.
+			else setMeter(!meter)
 		},
 		{ signal: app.signal },
 	)
@@ -386,7 +403,9 @@ export function createBrowserApp() {
 	document.addEventListener(
 		'visibilitychange',
 		() => {
-			if (!document.hidden) last = performance.now()
+			if (document.hidden) return
+			last = performance.now()
+			meter?.reset()
 		},
 		{ signal: app.signal },
 	)
@@ -402,6 +421,7 @@ export function createBrowserApp() {
 		// Treat such a frame as no time passed, so no clock or position turns into NaN.
 		const dt = Number.isFinite(interval) ? Math.min(Math.max(interval, 0) / 1000, 0.1) : 0
 		if (Number.isFinite(now)) last = now
+		meter?.frame(now, interval)
 		app.frame(dt)
 		stage?.drawColliders(activeWorld())
 		const renderStart = perf.enabled ? performance.now() : 0
