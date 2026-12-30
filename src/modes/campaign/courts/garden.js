@@ -143,7 +143,8 @@ export function addGarden(root, biome, forms, light, time) {
 	}
 	const positions = [],
 		colors = [],
-		buds = []
+		buds = [],
+		indices = []
 	const base = new THREE.Color('#4d5431')
 	const leaf = new THREE.Color('#787f4c')
 	const tip = new THREE.Color('#a5a970')
@@ -152,6 +153,7 @@ export function addGarden(root, biome, forms, light, time) {
 	const straw = new THREE.Color('#e6c690')
 	let lightness = 1
 	function vertex(p, color, value, bud = p, start = -2) {
+		const i = positions.length / 3
 		positions.push(p.x, p.y, p.z)
 		colors.push(
 			color.r * value * lightness,
@@ -159,6 +161,10 @@ export function addGarden(root, biome, forms, light, time) {
 			color.b * value * lightness,
 		)
 		buds.push(bud.x, bud.y, bud.z, start)
+		return i
+	}
+	function quad(a, b, c, d) {
+		indices.push(a, b, c, c, b, d)
 	}
 	// A pinched midrib: one face catches the light, the other stays dark.
 	function blade(p, angle, length, rise, width, end, start) {
@@ -167,12 +173,12 @@ export function addGarden(root, biome, forms, light, time) {
 		for (const s of [-1, 1]) {
 			const edge = offset(mid, angle + Math.PI / 2, s * width, -width * 0.58)
 			const shade = 0.91 + s * 0.09
-			vertex(p, base, 1)
-			vertex(mid, leaf, shade, p, start)
-			vertex(edge, leaf, shade * 0.78, p, start)
-			vertex(edge, leaf, shade * 0.78, p, start)
-			vertex(mid, leaf, shade, p, start)
-			vertex(point, end, shade, p, start)
+			quad(
+				vertex(p, base, 1),
+				vertex(mid, leaf, shade, p, start),
+				vertex(edge, leaf, shade * 0.78, p, start),
+				vertex(point, end, shade, p, start),
+			)
 		}
 	}
 	function frond(p, angle, r, trail) {
@@ -189,7 +195,12 @@ export function addGarden(root, biome, forms, light, time) {
 			const side = angle + Math.PI / 2
 			const c = offset(a, side, r * 0.05, 0),
 				d = offset(b, side, r * 0.05, 0)
-			for (const v of [a, b, c, c, b, d]) vertex(v, leaf, 0.62)
+			quad(
+				vertex(a, leaf, 0.62),
+				vertex(b, leaf, 0.62),
+				vertex(c, leaf, 0.62),
+				vertex(d, leaf, 0.62),
+			)
 			const size = (1.3 - t) * r
 			for (const s of [-1, 1])
 				blade(
@@ -219,12 +230,12 @@ export function addGarden(root, biome, forms, light, time) {
 			const c = offset(mid, side, -width * spread, 0),
 				d = offset(mid, side, width * spread, 0)
 			const light = 0.52 + t * 0.43
-			vertex(a, tint, shade)
-			vertex(b, tint, shade)
-			vertex(c, tint, light)
-			vertex(c, tint, light)
-			vertex(b, tint, shade)
-			vertex(d, tint, light)
+			quad(
+				vertex(a, tint, shade),
+				vertex(b, tint, shade),
+				vertex(c, tint, light),
+				vertex(d, tint, light),
+			)
 			a = c
 			b = d
 			shade = light
@@ -321,6 +332,7 @@ export function addGarden(root, biome, forms, light, time) {
 	const moss = clumps.length ? mossMesh(clumps, light) : null
 	if (moss) root.add(moss)
 	const geometry = new THREE.BufferGeometry()
+	geometry.setIndex(indices)
 	geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
 	geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
 	geometry.setAttribute('bud', new THREE.Float32BufferAttribute(buds, 4))
