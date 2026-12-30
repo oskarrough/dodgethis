@@ -43,7 +43,7 @@
 	"dependencies": {
 		"@dimforge/rapier3d": "0.21.0",
 		"@sentry/browser": "11.29.0",
-		"jukebox": "github:oskarrough/jukebox#585a6b4b5d630215eba66823660f33e97e68245d",
+		"jukebox": "github:oskarrough/jukebox#457a3ee763a93f1c53e054546aa77109e2f67234",
 		"peerjs": "1.5.5",
 		"three": "^0.188.0"
 	},

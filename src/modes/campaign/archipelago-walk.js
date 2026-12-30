@@ -3710,13 +3710,11 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 		settle({ ...meets.back, yaw: facing(bird.at, meets.back), pitch: 0.1 })
 	if (meeting && passed(sim.player)) seat(true)
 	if (held && ferry.depart(sim.player)) ferry.step(held, sim.player)
-	// Open on the score of the place you start in (the synth lobby only where no region has one).
 	function walkIsland() {
 		const here = nearestIsland(archipelago, sim.player)
 		setPlace(here?.name, moonlight.amount >= 0.5)
 		return here
 	}
-	if (!regionMusic.sync(walkIsland())) app.audio.setMusicScene('lobby')
 	if (memory) worldJourney(memory, 'entered')
 
 	function showStartNote(text) {
@@ -3804,6 +3802,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 			safe.remember(spot, facing.yaw, facing.pitch)
 		}
 	}
+	// Open on the score of the place you start in (the synth lobby only where no region has one).
+	if (!regionMusic.sync(walkIsland())) app.audio.setMusicScene('lobby')
 	let round = null
 	// Closed the game just after a win: the beaten one is still showing you the way.
 	if (memory)

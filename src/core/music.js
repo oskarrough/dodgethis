@@ -166,7 +166,7 @@ export function createMusic(
 				const tick = () => {
 					const now = context.currentTime
 					if (song.held) {
-						song.session.prepare(compiled, place.start, place.cue, now)
+						song.session.prepare(compiled, place.start, place.cue, asked)
 						if (now < asked + PATIENCE && engine.openingNotes(synth.S, opening, engine.mtof).length)
 							return
 						song.held = false
