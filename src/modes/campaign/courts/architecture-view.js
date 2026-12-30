@@ -59,15 +59,15 @@ function slab({ outline, holes, d, bevel, turn }) {
 }
 
 function shape(form) {
-	const { w, d, low, top, radius, bevel } = form
-	if (form.outline) return slab(form)
-	if (form.feet) return vault(form)
+	const { x, z, w, d, low, top, radius, bevel } = form
+	if (form.outline) return slab(form).translate(x, 0, z)
+	if (form.feet) return vault(form).translate(x, 0, z)
 	if (radius)
 		return new THREE.SphereGeometry(radius, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2)
 			.toNonIndexed()
-			.translate(0, low, 0)
+			.translate(x, low, z)
 	const segments = form.segments ?? (bevel <= 0.14 ? 1 : 2)
-	return new RoundedBoxGeometry(w, top - low, d, segments, bevel).translate(0, (top + low) / 2, 0)
+	return new RoundedBoxGeometry(w, top - low, d, segments, bevel).translate(x, (top + low) / 2, z)
 }
 
 // Cut away the inward bottom bevel, then turn the actual wall contour out
@@ -201,7 +201,7 @@ export function pigment(g, tint, glazeTop = -1) {
 
 export function clayGeometry(forms, parts = []) {
 	for (const form of forms) {
-		const g = shape(form).translate(form.x, 0, form.z)
+		const g = shape(form)
 		if ((form.low ?? form.feet?.[0][1]) === 0 && !form.radius) pressIntoFloor(g, form.bevel)
 		const glazeTop = form.clay === 'celadon' ? (form.top ?? form.feet.at(-1)[1]) : -1
 		parts.push(pigment(g, clayColors[form.clay], glazeTop))
