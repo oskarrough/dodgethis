@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass.js'
 import { jarActs } from '../../../core/creatures/jar-acting.js'
 import { jarFigure } from '../../../core/creatures/jar-figure.js'
+import { fumble, LASTS } from '../creatures/tinaja-fumble.js'
 import T from '../tune.js'
 import { addSpan, addTerrace } from './arch-route.js'
 import { levelRound } from './level-door.js'
@@ -15,6 +16,7 @@ const outside = { x: door.x, y, z: door.z + 3.6, yaw: 0, pitch: 0 }
 const homeward = { ...outside, yaw: Math.PI, pitch: 0.05 }
 const chimney = { x: door.x, z: door.z - 2.5, top: y + 6.5 }
 const toss = { every: 1.5, height: 0.75 } // seconds, metres over her rim
+const linger = { near: 8.5, gone: 12, time: 2 } // metres, and seconds of watching before one gets away from her
 const smoke = { puffs: 9, life: 7, rise: 4.2, drift: -2.6 }
 export const kilnGap = [door.x, 1.2] // in the landing's north kerb, centre and half width
 
@@ -103,6 +105,12 @@ export function kilnDoor(scene, signal, memory, cleared) {
 		{ once: true },
 	)
 	let t = 0
+	let watched = 0 // seconds you have stood and looked at her, or Infinity once you have had your show
+	let slip = null // seconds into it
+	const watching = ({ x, z, yaw, held }, away) =>
+		away < linger.near &&
+		held !== null &&
+		(door.x - x) * -Math.sin(yaw) + (door.z - z) * -Math.cos(yaw) > 0.8 * away
 	return {
 		id,
 		level,
@@ -128,17 +136,28 @@ export function kilnDoor(scene, signal, memory, cleared) {
 				mesh.scale.setScalar((0.16 + 0.42 * k) * Math.sin(Math.PI * Math.min(1, 0.12 + 0.88 * k)))
 			}
 			if (!seen) return
+			if (away > linger.gone) watched = 0
+			else if (watching(player, away)) watched += dt
+			if (slip !== null) slip = slip + dt < LASTS ? slip + dt : null
 			// Up it goes, down it comes, and it burns her every time.
 			const u = (t % toss.every) / toss.every
-			const ouch = Math.max(0, 1 - Math.min(u, 1 - u) / 0.12)
-			ball.position.set(door.x, y + mouth + 0.1 + toss.height * 4 * u * (1 - u), door.z - 0.2)
+			if (watched >= linger.time && watched < Infinity && u * toss.every < dt) {
+				watched = Infinity
+				slip = u * toss.every
+			}
+			const idle = jarActs.tinaja({ t, windup: 0 })
+			const show = slip === null ? null : fumble(slip, idle)
+			const [across, over] = show?.ball ?? [0, toss.height * 4 * u * (1 - u)]
+			const ouch = show ? 0 : Math.max(0, 1 - Math.min(u, 1 - u) / 0.12)
+			ball.position.set(door.x + across, y + mouth + 0.1 + over, door.z - 0.2)
+			her.root.position.x = door.x + (show?.x ?? 0)
 			her.root.scale.set(
 				scale * (1 + 0.1 * ouch),
 				scale * (1 - 0.12 * ouch),
 				scale * (1 + 0.1 * ouch),
 			)
 			her.root.rotation.y = Math.atan2(player.x - door.x, player.z - door.z + 0.2) * 0.6
-			her.act(jarActs.tinaja({ t, windup: 0 }))
+			her.act(show?.pose ?? idle)
 		},
 		cross(p) {
 			if (
@@ -149,6 +168,11 @@ export function kilnDoor(scene, signal, memory, cleared) {
 				p.z > door.z - 0.6
 			)
 				return 'enter'
+		},
+		// Walk in on her and the show is over. Come out again and she may have another accident.
+		enter() {
+			slip = null
+			watched = 0
 		},
 		round: levelRound(level, {
 			cleared,
