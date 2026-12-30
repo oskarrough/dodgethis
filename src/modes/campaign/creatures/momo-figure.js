@@ -253,7 +253,7 @@ export function momoFigure(scene, at) {
 					.rotateY(0.2 * sin(i * 5))
 					.translate(0.012 * sin(i * 9), high, z)
 			}),
-		).toNonIndexed(),
+		),
 		'momoBelly',
 		body,
 	)
