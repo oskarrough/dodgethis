@@ -87,12 +87,8 @@ export function createTuner(source) {
 	if (state.at) Object.assign(root.style, { left: `${state.at[0]}px`, top: `${state.at[1]}px` })
 	for (const type of ['keydown', 'keyup', 'wheel', 'contextmenu'])
 		root.addEventListener(type, (e) => {
-			if (
-				type === 'keydown' &&
-				e.target.type === 'range' &&
-				(e.code === 'Backquote' || e.key === '~')
-			)
-				return
+			// The key that hides the Tuner gets through; the listener that takes it leaves typing alone.
+			if (type === 'keydown' && (e.code === 'Backquote' || e.key === '~')) return
 			e.stopPropagation()
 		})
 

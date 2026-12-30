@@ -1838,9 +1838,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 				'input, textarea, select, [contenteditable], button, summary, a[href], [role="button"]',
 			)
 		) {
-			if (
-				/^(Backquote|Space|ShiftLeft|ShiftRight|Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)
-			)
+			if (/^(Space|ShiftLeft|ShiftRight|Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code))
 				e.stopPropagation()
 			return
 		}

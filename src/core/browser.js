@@ -332,7 +332,7 @@ export function createBrowserApp() {
 			if (e.metaKey || ((e.ctrlKey || e.altKey) && !altGraph)) return
 			if (
 				e.target?.closest?.(
-					'input:not([type="range"]), textarea, select, [contenteditable], dialog[open]',
+					'input:not([type="range"], [type="checkbox"]), textarea, select, [contenteditable], dialog[open]',
 				)
 			)
 				return
