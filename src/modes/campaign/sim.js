@@ -880,7 +880,7 @@ export function createSimulation(
 	}
 
 	function screened(from, to, except) {
-		if (obstacles.some((o) => crossing(from, to, o, 0) !== null)) return true
+		if (blocked(from, to)) return true
 		for (const jar of jars) {
 			if (!jar.alive || jar === except) continue
 			if (jar.id === 'puffer') {
@@ -945,6 +945,22 @@ export function createSimulation(
 			if (hit) return hit.normal.y === 1 && hit.point.y === 0
 		}
 		return true
+	}
+
+	function outOfReach(o, b, d, radius) {
+		return (
+			Math.abs(b.x - o.x) > (o.r ?? o.halfX) + radius + Math.abs(d.x) ||
+			Math.abs(b.z - o.z) > (o.r ?? o.halfZ) + radius + Math.abs(d.z)
+		)
+	}
+
+	function blocked(a, b, radius = 0) {
+		const d = delta(a, b)
+		for (const o of obstacles) {
+			if (outOfReach(o, b, d, radius + 1e-5)) continue
+			if (crossing(a, b, o, radius) !== null) return true
+		}
+		return false
 	}
 
 	// Clip to the solid's height before sweeping its footprint. Sight has no radius;
@@ -1123,11 +1139,7 @@ export function createSimulation(
 		}
 		const checkObstacle = (o) => {
 			if (o.ballsPass) return // whoever stands there meets the ball itself
-			if (
-				Math.abs(b.x - o.x) > (o.r ?? o.halfX) + radius + Math.abs(d.x) ||
-				Math.abs(b.z - o.z) > (o.r ?? o.halfZ) + radius + Math.abs(d.z)
-			)
-				return
+			if (outOfReach(o, b, d, radius)) return
 			// Only a brush past raised masonry. Keep the whole ball against the floor,
 			// the stone under the sight and every device and creature.
 			const r =
@@ -1693,7 +1705,7 @@ export function createSimulation(
 	function hidden(jar, cone = GAZE) {
 		const eye = eyeOf()
 		const him = chestOf(jar)
-		return gazeAt(him, eye) < cone || obstacles.some((o) => crossing(eye, him, o, 0) !== null)
+		return gazeAt(him, eye) < cone || blocked(eye, him)
 	}
 
 	// The nearest he can come to the middle of your view in one hop, clear of walls, of you and of
@@ -1715,7 +1727,7 @@ export function createSimulation(
 				if (loan && !(loan.welcome(to, r) && roomy(to, r))) continue
 				if (waiting.some(([x, z]) => Math.hypot(to.x - x, to.z - z) < ROUND.clear)) continue
 				if (sweepObstacles(jar, to, r - 1e-5, walls) !== null) continue
-				if (obstacles.some((o) => crossing(eye, chestOf(to), o, 0) !== null)) continue
+				if (blocked(eye, chestOf(to))) continue
 				best = to
 				least = far
 			}
@@ -1827,7 +1839,7 @@ export function createSimulation(
 				player.z > (opening?.z ?? Infinity) ||
 				distanceTo(mouth, eye) > (opening?.range ?? 17) ||
 				(herons && jars.some((other) => other.alive && other.windup > 0)) ||
-				obstacles.some((o) => crossing(mouth, eye, o, 0) !== null)
+				blocked(mouth, eye)
 			) {
 				jar.next = sim.t + 0.1
 				return
@@ -1838,7 +1850,7 @@ export function createSimulation(
 		if (wheel) {
 			const mouth = { x: jar.x, y: jar.base + jar.hover + jar.mouth, z: jar.z }
 			const eye = { x: player.x, y: player.y + T.eye, z: player.z }
-			const sees = (at) => !obstacles.some((o) => crossing(mouth, at, o, 0) !== null)
+			const sees = (at) => !blocked(mouth, at)
 			const { lift, time, lasts } = WHEEL_CALL
 			const busy =
 				(jar.hop && sim.t >= jar.hop.at) || jars.some((other) => other.alive && other.windup > 0)
@@ -2957,7 +2969,7 @@ export function createSimulation(
 	const causeway = herons && {
 		chase: birdWalls && pursuit(player, birdWalls, walkers.heron.r, navigation),
 		walkBlocked: (a, b) => sweepObstacles(a, b, walkers.heron.r - 1e-5, birdWalls) !== null,
-		blocked: (a, b, radius) => obstacles.some((o) => crossing(a, b, o, radius) !== null),
+		blocked,
 		supported: architecture ? ({ x, z }) => architecture.floor(x, 0.25, z) === 0 : onFloor,
 		touches: (a, b) => playerContact(a, b, 0.07) !== null,
 		// Only the sweeping point can pierce clay, not the shadow or the pinned bill.
