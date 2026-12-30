@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass.js'
 import { sandstone } from '../../../core/sandstone.js'
 import { clayGeometry } from './architecture-view.js'
@@ -158,12 +159,10 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 		group.position.set(island.offset.x, island.offset.y, island.offset.z)
 		root.add(group)
 
-		const geometry = own(
-			clayGeometry(island.forms, island.heltborg ? heltborgCrown() : island.parts),
-		)
-		const coat = own(
-			island.heltborg ? glaze(geometry) : glaze(geometry, island.print, surfaceFor(island)),
-		)
+		const clay = clayGeometry(island.forms, island.heltborg ? heltborgCrown() : island.parts)
+		const coat = own(island.heltborg ? glaze(clay) : glaze(clay, island.print, surfaceFor(island)))
+		// The sun plate reads loose triangles. Once printed, ink and glaze can share matching vertices.
+		const geometry = own(mergeVertices(clay, Number.EPSILON))
 		const wash = new THREE.Mesh(geometry, coat)
 		wash.layers.set(FORWARD_LAYER)
 		wash.renderOrder = -5
