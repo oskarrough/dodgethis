@@ -103,8 +103,13 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				options.world ??
 				(options.level === undefined && !params.has('level') && !params.has('playground'))
 			if (!world) return campaign.playRound(run, mesa, params, options)
-			return startArchipelago(app, run, mesa, mountEditorNav, (scope, island) =>
-				campaign.playRound(scope, mesa, params, { level: island.level }, island),
+			return startArchipelago(
+				app,
+				run,
+				mesa,
+				mountEditorNav,
+				(scope, island) => campaign.playRound(scope, mesa, params, { level: island.level }, island),
+				options,
 			)
 		},
 		// An island lends this round its place in the sky. The clock, glove, retries and

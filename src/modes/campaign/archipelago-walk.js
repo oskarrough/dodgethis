@@ -167,7 +167,14 @@ function drawWhole(app) {
 	}
 }
 
-export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
+export function startArchipelago(
+	app,
+	run,
+	mesa,
+	mountEditorNav,
+	startRound,
+	{ covered = false } = {},
+) {
 	const params = new URLSearchParams(location.search)
 	const fromStudio = params.get('from') === 'studio'
 	const plan = deckPlans.get(params.get('deck'))
@@ -671,6 +678,8 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 	}
 	let sim
 	sim = makeSim()
+	let drawn = !covered // until then the walk stands still and nothing is drawn
+	run.renderDemand(() => drawn)
 
 	let debugWalk = false
 	let dashStart = null
@@ -2119,6 +2128,7 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 	}
 
 	function presentWalk({ dt }) {
+		if (!drawn) return
 		if (active) elapsed += dt
 		const walking = active && !flying && !closeEditor
 		// Keys and fingers wake you in controlWalk.
@@ -4143,9 +4153,25 @@ export function startArchipelago(app, run, mesa, mountEditorNav, startRound) {
 	// The Studio link opens the island's editor straight away, as the Playground's does.
 	if (params.has('editor')) openIslandEditor()
 
-	drawWhole(app)
+	// Behind Home there is time to let the graphics card compile beside us. Otherwise the first draw waits for it.
+	// Three would also compile what is hidden. Hand it only what the first draw needs.
+	const seen = { traverse: (fn) => app.scene.traverseVisible(fn), traverseVisible() {} }
+	const ready =
+		covered &&
+		Promise.resolve(
+			app.renderer.extensions.has('KHR_parallel_shader_compile') &&
+				app.renderer.compileAsync(seen, app.camera.view, app.scene),
+		)
+			.catch(() => {})
+			.then(() => {
+				if (run.signal.aborted) return
+				drawWhole(app)
+				drawn = true
+			})
+	if (!covered) drawWhole(app)
 
 	return {
+		ready,
 		snapshot: () => round?.snapshot() ?? { screen: 'walk' },
 		apply: () => false,
 		validFact: () => false,

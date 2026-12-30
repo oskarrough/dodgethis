@@ -530,6 +530,29 @@
 .front-home .front-chrome button:active {
 	transform: scale(0.96);
 }
+/* The chosen game lifts and glows at once and the others stand back. Only opacity and transforms move,
+   so it keeps breathing while the World is being built. */
+.front-home .save-page:has(.opening) button:not(.opening) {
+	opacity: 0.35;
+	transition: opacity 180ms;
+}
+.front-home .front-chrome .save-slot.opening {
+	color: #ffbf46;
+	transform: translateY(-2px);
+}
+@media (prefers-reduced-motion: no-preference) {
+	.front-home .save-slot.opening svg {
+		animation: save-opening 900ms ease-in-out infinite alternate;
+	}
+}
+@keyframes save-opening {
+	from {
+		transform: scale(1.06);
+	}
+	to {
+		transform: scale(1.2);
+	}
+}
 /* Quiet links beneath the games. */
 .front-home .front-aside {
 	position: absolute;

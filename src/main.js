@@ -103,7 +103,7 @@ try {
 		disposeHomeStub = null
 		let home
 		app.use((scope) => {
-			home = homeMenu(scope, mapHandle, openWorld, openMode)
+			home = homeMenu(scope, mapHandle, openWorld, openMode, warmWorld)
 		})
 		if (wasStub && handoff) app.modes.start('home', handoff)
 		return home
@@ -181,7 +181,38 @@ try {
 		{ signal: app.signal },
 	)
 
-	async function openWorld(menuSignal, beforeStart) {
+	// Home fetches the World's code once its own opening is over, so a tap goes straight to building the World.
+	// If this fails nobody has asked for anything yet: the tap tries again and says so.
+	function warmWorld() {
+		if (navigator.connection?.saveData) return
+		const start = () => ensureCampaign().catch(() => {})
+		if (window.requestIdleCallback) requestIdleCallback(start, { timeout: 2000 })
+		else setTimeout(start, 200)
+	}
+
+	// Resolves once the graphics card has finished a frame drawn after this call.
+	function firstPicture() {
+		return new Promise((done) => {
+			let gl, fence
+			// The game loop asked for its frame first, so by now it has drawn.
+			requestAnimationFrame(function look() {
+				if (!fence) {
+					gl = app.renderer.getContext()
+					fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+					gl.flush()
+				} else if (
+					gl.isContextLost() ||
+					gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.SIGNALED
+				) {
+					gl.deleteSync(fence)
+					return done()
+				}
+				requestAnimationFrame(look)
+			})
+		})
+	}
+
+	async function openWorld(menuSignal, beforeStart, cover) {
 		const token = ++navToken
 		await ensureCampaign()
 		const current = () => token === navToken && !menuSignal.aborted
@@ -190,7 +221,23 @@ try {
 		// Reload and Forward know which save Home chose. A shared URL never does.
 		const url = '/play' + location.search
 		history.pushState({ fromSplash: true, gameId }, '', url)
-		app.modes.start('campaign')
+		const uncover = cover()
+		try {
+			app.modes.start('campaign', { options: { covered: true } })
+		} catch (error) {
+			uncover(true)
+			throw error
+		}
+		const { ready } = app.modes.current
+		// Going back, or on to another screen, before the World shows drops the old Home at once.
+		const stop = app.use((scope) => scope.on('mode', () => uncover(true)))
+		try {
+			await ready
+			await firstPicture()
+		} finally {
+			stop()
+			uncover()
+		}
 	}
 
 	async function openMode(mode, { options = {}, beforeStart } = {}, menuSignal) {

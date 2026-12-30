@@ -72,12 +72,19 @@ async function transitionMenu(others, signal, switchPage) {
 	}).updateCallbackDone
 }
 
+// The tap has to show before the World takes the main thread. A hidden page never paints, and has nobody to show it to.
+const painted = () =>
+	document.hidden
+		? Promise.resolve()
+		: new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+
 // The splash is the only menu before the playable lobby.
 export function homeMenu(
 	app,
 	map,
 	openWorld,
 	openMode = (mode, args) => app.modes.start(mode, args),
+	warmWorld = () => {},
 ) {
 	let activeBackdrop = null
 	let activeFront = null
@@ -354,6 +361,12 @@ export function homeMenu(
 			const center =
 				!others && mountImpact(el, run.signal, () => playUse(app.audio, 'splash.knock'))
 			const intro = !others && homeIntro(el, run, reduced, options.intro, center)
+			let warmed = others
+			run.system('present', () => {
+				if (warmed || intro.playing) return
+				warmed = true
+				warmWorld()
+			})
 			// The lobby takes `el` and the backdrop in it; the tiles fly away above it on their own sheet.
 			const sheet = document.createElement('div')
 			sheet.className = 'moba-front front-leaving'
@@ -369,6 +382,20 @@ export function homeMenu(
 			front.retune()
 			let transferred = false
 			let leaving = false
+			// Home stays up over the World until the World has a picture. Every press already belongs to the walk.
+			function cover() {
+				transferred = true
+				el.inert = true
+				el.setAttribute('aria-hidden', 'true')
+				el.style.pointerEvents = 'none'
+				return (now = reduced.matches) => {
+					if (now) return el.remove()
+					music.remove() // the World's own speaker stands in the same corner
+					el.animate({ opacity: 0 }, { duration: 260, easing: 'ease-in-out', fill: 'forwards' })
+						.finished.catch(() => {})
+						.then(() => el.remove())
+				}
+			}
 			// History names the destination; menu controls toggle it. A newer traversal wins
 			// even while the old page is waiting for its print or the catalog to load.
 			let pageChange = 0
@@ -404,12 +431,16 @@ export function homeMenu(
 				const { mode, map: mapId } = data
 				const world = beforeStart || data.destination === 'world'
 				count('home.pick', { mode: world ? 'world' : mode })
+				let picked = null
 				leaving = true
 				el.ariaBusy = 'true'
 				try {
 					if (world) {
 						playUse(app.audio, 'splash.enter')
-						await openWorld(run.signal, beforeStart)
+						picked = buttons[index]
+						picked.classList.add('opening')
+						await painted()
+						await openWorld(run.signal, beforeStart, cover)
 					} else if (mode === 'moba') {
 						backdrop ??= catalog.createBackdrop()
 						activeBackdrop = backdrop
@@ -439,6 +470,7 @@ export function homeMenu(
 				} finally {
 					leaving = false
 					el.removeAttribute('aria-busy')
+					if (!transferred) picked?.classList.remove('opening')
 				}
 			}
 			function dropTiles() {
