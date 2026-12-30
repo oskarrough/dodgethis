@@ -272,8 +272,30 @@ export function createBrowserApp() {
 	const hud = document.querySelector('.hud')
 	const combatEl = document.querySelector('.combat')
 	const proof = createProofApi(app, input)
+	// The frame meter is up while the Tuner is open, or pinned to stay up in play. It only watches, so bests still count.
+	let meter = null
+	let pinned = false
+	let diagnostics = false
+	let peeking = false
+	const pinButton = document.createElement('button')
+	function syncMeter() {
+		pinButton.textContent = pinned ? 'unpin frame meter' : 'keep frame meter while playing'
+		if (pinned || diagnostics || peeking) meter ??= createFrameMeter()
+		else {
+			meter?.remove()
+			meter = null
+		}
+	}
+	function togglePin() {
+		pinned = !pinned
+		syncMeter()
+	}
+	pinButton.addEventListener('click', () => {
+		togglePin()
+		pinButton.blur() // the Tuner keeps keys pressed inside it
+	})
+	panel.addControl(pinButton, app.signal)
 	const query = new URLSearchParams(location.search)
-	let diagnostics = query.has('debug') || query.has('knobs')
 	function setDiagnostics(enabled) {
 		diagnostics = enabled
 		hud.hidden = !enabled
@@ -283,29 +305,16 @@ export function createBrowserApp() {
 		if (enabled || import.meta.env.DEV) window.game = app.debug.game
 		else delete window.game
 		if (enabled || import.meta.env.DEV) window.dt = proof
+		syncMeter()
 	}
-	setDiagnostics(diagnostics)
-	// The frame meter stays up with the Tuner closed and from screen to screen. It only watches, so bests still count.
-	let meter = null
-	const meterButton = document.createElement('button')
-	function setMeter(on) {
-		meter?.remove()
-		meter = on ? createFrameMeter() : null
-		meterButton.textContent = on ? 'hide frame meter' : 'show frame meter'
-	}
-	setMeter(false)
-	meterButton.addEventListener('click', () => {
-		setMeter(!meter)
-		meterButton.blur() // the Tuner keeps keys pressed inside it
-	})
-	panel.addControl(meterButton, app.signal)
+	setDiagnostics(query.has('debug') || query.has('knobs'))
 	// In a campaign without the workshop, the key opens the Tuner alone: no diagnostics and no window.game.
-	let peeking = false
 	function setPeeking(open) {
 		peeking = open
 		panel.ignoreSaved(!open)
 		if (open) panel.show()
 		else panel.hide()
+		syncMeter()
 	}
 	app.on('mode', (id) => {
 		if (peeking) setPeeking(false)
@@ -329,8 +338,8 @@ export function createBrowserApp() {
 				return
 			if (!tunerShut(app.modes.active)) setDiagnostics(!diagnostics)
 			else if (app.modes.active === 'campaign') setPeeking(!peeking)
-			// Home has no Tuner for a child to find, so there the key is the meter's own switch.
-			else setMeter(!meter)
+			// Home has no Tuner for a child to find, so there the key pins and unpins the meter itself.
+			else togglePin()
 		},
 		{ signal: app.signal },
 	)
