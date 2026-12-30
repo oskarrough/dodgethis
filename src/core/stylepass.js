@@ -271,7 +271,7 @@ export function glows(object, color, { material: supplied } = {}) {
 		}
 		twin.userData.glowTwin = true
 		twin.layers.set(GLOW_LAYER)
-		twin.frustumCulled = false
+		twin.frustumCulled = mesh.frustumCulled
 		const release = () => {
 			twin.removeEventListener('removed', release)
 			glowTwins--
@@ -450,7 +450,8 @@ export function createStylePass(canvas) {
 					image.rgb = defocus(image.rgb);
 				#endif
 				if (uGrade > 0.0) image.rgb = grade(image.rgb);
-				vec3 c = image.rgb + texture2D(tGlow, vUv).rgb * uGlow;
+				vec3 c = image.rgb;
+				if (uGlow != 0.0) c += texture2D(tGlow, vUv).rgb * uGlow;
 				// linear -> sRGB
 				vec3 lo = c * 12.92;
 				vec3 hi = 1.055 * pow(max(c, vec3(0.0031308)), vec3(1.0 / 2.4)) - 0.055;
@@ -649,14 +650,18 @@ export function createStylePass(canvas) {
 		}
 
 		// 4. bloom from whatever opted into the glow layer
+		const beforeGlow = renderer.info.render.calls
 		blit.uniforms.uGlow.value = 0
-		if (glow.on && glowTwins > 0 && post.uniforms.uImpact.value === 0) {
+		if (glow.on && glow.strength !== 0 && glowTwins > 0 && post.uniforms.uImpact.value === 0) {
 			camera.layers.set(GLOW_LAYER)
 			renderer.setRenderTarget(glowSource)
 			renderer.setClearColor(0x000000, 0)
 			renderer.clear(true, false, false)
 			renderer.render(scene, camera)
 			camera.layers.set(OPAQUE_LAYER)
+		}
+		// If every emitter was culled, the source is black and so are all four blurs.
+		if (renderer.info.render.calls > beforeGlow) {
 			for (let pass = 0; pass < 2; pass++)
 				for (const [from, to, x, y] of [
 					[pass ? glowA : glowSource, glowB, 1, 0],
