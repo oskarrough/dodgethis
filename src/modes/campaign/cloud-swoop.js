@@ -272,17 +272,19 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 	let awaited = null // where someone is who comes to fetch you
 	let rider = null // who carries you
 
+	// One cell includes every stone within the player's radius, but not the platforms added later.
+	const footing = (x, z) => architecture.nearStatic(x, x, z, z)
 	const stillFloor = (x, y, z) => {
 		// Altamesa's own ground is no block of stone, but you stand on it all the same.
 		let ground = y >= 0 && architecture.onFloor({ x, z }) ? 0 : -Infinity
-		for (const o of still)
+		for (const o of footing(x, z))
 			if (o.height <= y && o.height > ground && within(o, x, z, 0)) ground = o.height
 		return ground
 	}
 	const level = (x, y, z) => Math.abs(stillFloor(x, y + 0.5, z) - y) < 0.5
 	// Leaning on a wall is not being in it, so allow 5 cm.
 	const walled = (x, y, z) =>
-		still.some(
+		footing(x, z).some(
 			(o) => o.height > y + 0.6 && (o.bottom ?? 0) < y + 1 && within(o, x, z, T.radius - 0.05),
 		)
 
@@ -343,7 +345,7 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 	}
 
 	const stops = (x, y, z) =>
-		still.some(
+		footing(x, z).some(
 			(o) => o.height > y + 0.26 && (o.bottom ?? 0) < y + 1 && within(o, x, z, T.radius - 0.02),
 		)
 
