@@ -100,11 +100,14 @@ export function addInkCaps(root, forms, { sun, plate }, wetSeam) {
 		if (openings && x === 0 && clay === 'oxide') {
 			const left = x - openings[0][2],
 				floor = feet[0][1]
-			seam = [left + 0.08, floor, front + 0.39]
-			tuft(...seam, 31, 1.07, stalks)
-			tuft(left + 0.43, floor, front + 0.23, 12, 0.73, stalks)
-			tuft(left - 0.32, floor, front + 0.68, 8, 0.67, stalks)
-			tuft(left + 0.25, floor, front + 0.83, 4, 0.45, stalks)
+			// The middle pier upstairs has the same red arch. Only the gate spills ink.
+			const foot = [left + 0.08, floor, front + 0.39]
+			const wet = floor === 0 ? stalks : null
+			if (wet) seam = foot
+			tuft(...foot, 31, 1.07, wet)
+			tuft(left + 0.43, floor, front + 0.23, 12, 0.73, wet)
+			tuft(left - 0.32, floor, front + 0.68, 8, 0.67, wet)
+			tuft(left + 0.25, floor, front + 0.83, 4, 0.45, wet)
 		} else if (openings && x === 0 && z === -6) {
 			tuft(x + openings[0][2] + 0.34, feet[0][1], front + 0.18, 12, 0.78)
 		} else if (clay === 'porcelain' && x === 5.25) {

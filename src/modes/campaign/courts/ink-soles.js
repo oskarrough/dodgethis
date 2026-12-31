@@ -72,6 +72,11 @@ export function addInkSoles(group, own, forms, x, y, z, bells) {
 		return { mesh, strength: 0, born: 0 }
 	})
 	const paving = forms.filter((f) => f.clay === 'slate' && f.top === y)
+	const onPaving = (u, v, lip) =>
+		paving.some((f) => {
+			const inset = f.bevel + lip
+			return Math.abs(u - f.x) < f.w / 2 - inset && Math.abs(v - f.z) < f.d / 2 - inset
+		})
 	const steps = 8
 	let next = 0
 	function stamp(p, side, t, strength) {
@@ -79,11 +84,7 @@ export function addInkSoles(group, own, forms, x, y, z, bells) {
 		const u = p.x + side * 0.12 * Math.cos(p.yaw)
 		const v = p.z - side * 0.12 * Math.sin(p.yaw)
 		// Keep the entire boot on one flat face, clear of the rounded lip.
-		const supported = paving.some((f) => {
-			const inset = f.bevel + 0.16
-			return Math.abs(u - f.x) < f.w / 2 - inset && Math.abs(v - f.z) < f.d / 2 - inset
-		})
-		if (!supported) return false
+		if (!onPaving(u, v, 0.16)) return false
 		const print = prints[next]
 		next = (next + 1) % prints.length
 		print.born = t
@@ -97,6 +98,8 @@ export function addInkSoles(group, own, forms, x, y, z, bells) {
 		return true
 	}
 
+	const paved = (fact) => Math.abs(fact.y - y) < 0.01 && onPaving(fact.x, fact.z, 0)
+	const inkBall = dipBall(root, own, ink, x, y, z, bells, paved)
 	let remaining = 0,
 		dryAt = 0,
 		foot = -1,
@@ -112,17 +115,20 @@ export function addInkSoles(group, own, forms, x, y, z, bells) {
 			mesh.visible = mesh.material.opacity > 0
 		}
 		if (!p) return
-		if (p.grounded && p.y === y && Math.hypot(p.x - x, p.z - z) < 0.45) {
-			if (!inPool) bells.shake(p, 0.33)
-			inPool = true
-			remaining = steps
+		const down = p.grounded && p.y === y
+		const pool = down && Math.hypot(p.x - x, p.z - z) < 0.45
+		if (pool && !inPool) bells.shake(p, 0.33)
+		inPool = pool
+		const blot = pool ? 1 : down && t < inkBall.wetUntil && inkBall.tread(p, t)
+		if (blot) {
+			// A paler splat wets her soles for fewer steps.
+			remaining = Math.max(t > dryAt ? 0 : remaining, Math.round(steps * blot))
 			dryAt = t + 5
-			lastX = x
-			lastZ = z
+			lastX = pool ? x : p.x
+			lastZ = pool ? z : p.z
 			airborne = false
 			return
 		}
-		inPool = false
 		if (!remaining || t > dryAt) return
 		if (!p.grounded) {
 			airborne = true
@@ -138,10 +144,10 @@ export function addInkSoles(group, own, forms, x, y, z, bells) {
 		airborne = false
 		remaining--
 	}
-	return { root, draw, settle: bells.settle, inkBall: dipBall(root, own, ink, x, y, z, bells) }
+	return { root, draw, settle: bells.settle, inkBall }
 }
 
-function dipBall(root, own, ink, x, y, z, bells) {
+function dipBall(root, own, ink, x, y, z, bells, paved) {
 	// One ragged dip over the crown. The ball changes size and identity on recall,
 	// but the same stain goes back into her hand with it.
 	const cap = own(new THREE.SphereGeometry(1, 36, 8, 0, Math.PI * 2, 0, 1))
@@ -164,7 +170,8 @@ function dipBall(root, own, ink, x, y, z, bells) {
 		// Whether the ball would leave a mark on anybody it brushed past.
 		wet: () => coats > 0,
 		soak: () => (coats = 5),
-		tell(fact, onStone) {
+		wetUntil: 0,
+		tell(fact, onStone, t) {
 			if (fact.kind === 'throw') shot = coats ? fact.ball : null
 			if (fact.kind === 'bounce' && Math.hypot(fact.x - x, fact.y - y, fact.z - z) < 0.52) {
 				bells.shake(fact, 0.68)
@@ -174,10 +181,25 @@ function dipBall(root, own, ink, x, y, z, bells) {
 			// Only the aimed blow prints. No trail of stray dots from the ricochets.
 			if (fact.ball !== shot || (fact.kind !== 'wall' && fact.kind !== 'bounce')) return
 			shot = null
-			if (!onStone || fact.door) return
-			stamps.push({ fact, age: 0, ink: 0.2 + 0.16 * coats-- })
+			const wet = fact.kind === 'bounce' && paved(fact)
+			if (!wet && (!onStone || fact.door)) return
+			if (wet) this.wetUntil = t + 5
+			stamps.push({ fact, age: 0, ink: 0.2 + 0.16 * coats--, wet, dryAt: t + 5 })
 			if (stamps.length > 24) stamps.shift()
 			stone.draw(stamps)
+		},
+		// The first boot on a splat of hers lifts some of its ink and leaves the rest dry.
+		tread(p, t) {
+			for (let i = stamps.length - 1; i >= 0 && stamps[i].dryAt > t; i--) {
+				const splat = stamps[i]
+				if (!splat.wet || Math.hypot(p.x - splat.fact.x, p.z - splat.fact.z) >= 0.3) continue
+				const { ink } = splat
+				splat.wet = false
+				splat.ink *= 0.6
+				stone.draw(stamps)
+				return ink
+			}
+			return 0
 		},
 		dress(ball) {
 			if (!coats) return stain.removeFromParent()

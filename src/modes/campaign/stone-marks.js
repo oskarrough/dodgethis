@@ -30,7 +30,7 @@ const fragmentShader = /* glsl */ `
 		if (ink > 0.) {
 			// A torn edge and two flecks thrown clear. Turn them a little with each blow.
 			float a = dot(contact, vec3(7., 13., 5.));
-			vec3 across = vec3(facing.z, 0., -facing.x);
+			vec3 across = facing.y > .9 ? vec3(1., 0., 0.) : vec3(facing.z, 0., -facing.x);
 			vec3 flick = across * cos(a) + cross(facing, across) * sin(a);
 			float edge = .155 + .023 * sin(43. * dot(p, flick)) + .014 * sin(71. * p.y + a);
 			float blot = min(d - edge, length(p - .224 * flick) - .032);
@@ -89,7 +89,7 @@ export function createStoneMarks(parent, own) {
 	function draw(effects, devices) {
 		let used = 0
 		for (const { fact, age, ink = 0 } of effects) {
-			if (fact.kind !== 'wall' || age >= LIFE) continue
+			if ((!ink && fact.kind !== 'wall') || age >= LIFE) continue
 			const { x, z, normal, speed, door } = fact
 			let y = fact.y
 			if (door) {
@@ -103,7 +103,8 @@ export function createStoneMarks(parent, own) {
 			mesh.position.set(x, y, z)
 			mesh.updateWorldMatrix(true, false)
 			uniforms.contact.value.setFromMatrixPosition(mesh.matrixWorld)
-			uniforms.facing.value.copy(normal)
+			if (normal) uniforms.facing.value.copy(normal)
+			else uniforms.facing.value.set(0, 1, 0)
 			uniforms.age.value = age / LIFE
 			uniforms.ink.value = ink
 			const force = Math.min(1, Math.max(0, (speed - SOFT) / (HARD - SOFT)))

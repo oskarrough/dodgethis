@@ -578,7 +578,7 @@ export function startArchipelago(
 	function keepStruck(fact) {
 		const wall = fact.kind === 'wall' && !onCreature(fact)
 		if (fact.kind === 'catch' || wall) struck.push(fact)
-		view.inkBall?.tell(fact, wall && marksStone(struck, struck.length - 1))
+		view.inkBall?.tell(fact, wall && marksStone(struck, struck.length - 1), elapsed)
 	}
 	function struckEffects() {
 		while (struck.length && struck[0].t < sim.t - 0.55) struck.shift()
