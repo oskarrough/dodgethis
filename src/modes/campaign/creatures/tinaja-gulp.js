@@ -8,8 +8,8 @@ import { yourBall } from './your-throw.js'
 
 // Tinaja's habit on her rug in Potter's Yard: hit her anywhere and she swallows your ball, thinks about
 // it, and lobs it back to your hand. Catch it and she is so pleased that the next lob goes higher, and by
-// the third she pretends to spit before she does. Between times she is glad to see you, and sorry to see
-// you go (tinaja-welcome.js).
+// the third she pretends to spit before she does. She would rather you didn't know how pleased. Between
+// times she is glad to see you, and sorry to see you go (tinaja-welcome.js).
 
 const GULP_RADIUS = 1.05 // metres round its axis that count as fed to it: generous on purpose
 const CHEW = 0.9 // seconds before the ball comes back
@@ -129,6 +129,7 @@ export function gulp(guest) {
 			seen: () => outline.every((point) => inView(point)),
 			ready: solo.ready,
 			caught: glad,
+			rally: streak,
 			now: t,
 		})
 	}
@@ -201,7 +202,6 @@ export function gulp(guest) {
 		const breath = Math.sin(breathed) * calm
 		const swallow = bump((t - swallowed) / 0.45)
 		const hic = bump((t - hiccup) / 0.3)
-		const joy = (t - glad) / 0.9
 		const slump = bump((t - sulk) / 1.1)
 		// A challenge can be what makes it spit, so that it always sees through.
 		const retch = bump((t - spat + 0.02) / 0.4)
@@ -224,11 +224,6 @@ export function gulp(guest) {
 			0.35 * retch
 		root.rotation.z =
 			ease * (0.07 * full * Math.sin(t * 9) + 0.025 * doze * (1 - full) * Math.sin(t * 0.9))
-		if (joy > 0 && joy < 1) {
-			const hops = Math.min(streak, 3)
-			root.position.y += ease * Math.abs(Math.sin(joy * Math.PI * 2)) * 0.18 * hops
-			root.rotation.y += ease * bump(joy) * 0.5 * Math.sin(joy * Math.PI * 6)
-		}
 	}
 	habit.state = () => ({ full: !!meal, streak, solo: solo.state(), welcome: welcome.state() })
 	return habit

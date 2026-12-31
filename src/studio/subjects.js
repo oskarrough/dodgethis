@@ -223,6 +223,7 @@ function jar(id) {
 			: [
 					clip('welcome', 'Welcome', studioWelcome.welcome.end, studioWelcome.welcome.markers),
 					clip('missing', 'Missing you', studioWelcome.missing.end, studioWelcome.missing.markers),
+					clip('proud', 'Proud of you', studioWelcome.proud.end, studioWelcome.proud.markers),
 				]
 	return {
 		id,

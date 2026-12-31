@@ -4,6 +4,8 @@ import { bump, clamp, easeOver as ease } from './motion.js'
 // Tinaja misses you. Come back after a real absence and she spots you, tries to keep the lid on it, boils
 // over into three hops, and lands to find you looking. After that she was only ever getting comfortable.
 // Walk off in the middle of a game of catch and she cranes after you, and sinks when you look back.
+// Catch a lob of hers and up go her handles before she can stop them. Then she sits as if they hadn't, and
+// one of them is late. The longer the rally, the higher she goes.
 //
 // Stepped after the solo catch. Each pose is a function of its age alone, which is what Studio scrubs.
 const FAR = 30 // metres from her that count as gone: Altamesa and everything past it
@@ -42,6 +44,15 @@ const HUNG = 2.4 // radians: her handles hang down her sides, as low as the rug 
 const SIGHS = [1.3, 2.15] // and she heaves a sigh, and then a smaller one
 const SIGH = 0.8
 
+// And her pride, from the moment you have her in view again: a high lob leaves you looking at the sky.
+const MOMENT = 3 // seconds after a catch that she is still bursting with it
+const NOTICED = 0.42 // finds herself up there, and you looking
+const SIT = 0.66 // comes down with dignity, and studies something else
+const STRAY = 1.3 // looks at the handle that has not come down
+const TUCK = 1.52 // and down it comes
+const CALM = 2
+const PRIDE = 2.4
+
 const rest = {
 	lean: 0,
 	toward: 0,
@@ -51,6 +62,7 @@ const rest = {
 	bend: 0,
 	open: 1,
 	wink: 0,
+	cheek: 0,
 	pupil: 0,
 	x: 0,
 	y: 0,
@@ -58,6 +70,8 @@ const rest = {
 	squash: 0, // positive is flatter
 	hop: 0, // metres off the rug
 	shiver: 0, // of the handles, like a lid on the boil
+	left: 0, // 1 throws that handle up
+	right: 0,
 }
 function posing() {
 	const pose = { ...rest }
@@ -125,7 +139,39 @@ function missing(t, looked) {
 	return pose
 }
 
+// `rally` is how many she has seen you catch in a row.
+function proud(t, rally) {
+	const { pose, mix } = posing()
+	const much = clamp((rally - 1) / 2)
+	const up = ease(t, 0, 0.13)
+	mix({ squash: -0.03 - 0.15 * much, open: 3, pupil: 1, brow: 0.2, cheek: 0.3 }, up)
+	pose.left = pose.right = (0.4 + 0.6 * much) * up
+	pose.hop = 0.42 * much * bump(t / 0.36)
+	// Nothing moves but her eyes.
+	mix({ cheek: 0, open: 3.3, pupil: 0.6 }, ease(t, NOTICED, 0.08))
+	const sat = ease(t, SIT, 0.3)
+	mix(
+		{
+			squash: 0.1,
+			open: 0.7,
+			pupil: 0,
+			brow: -0.02,
+			spin: -0.34,
+			x: -1,
+			left: 0,
+			right: 0.7 + 0.5 * much,
+		},
+		sat,
+	)
+	mix({ open: 2.1, pupil: 1, x: 1 }, ease(t, STRAY, 0.08))
+	mix({ right: 0, squash: 0.13 }, ease(t, TUCK, 0.12))
+	mix({ open: 0.5, pupil: 0, x: -1, squash: 0.08 }, ease(t, TUCK + 0.1, 0.12))
+	mix(rest, ease(t, CALM, PRIDE - CALM))
+	return pose
+}
+
 // The handles are loose, and hear of everything a moment later.
+const RAISED = { lift: 0.3, droop: 0.5 }
 function wear(figure, poseAt, age, weight) {
 	const pose = poseAt(age)
 	const hands = [0.05, 0.085].map((late, i) => {
@@ -134,9 +180,10 @@ function wear(figure, poseAt, age, weight) {
 			was.droop +
 			0.3 * (i ? 1 : -1) * (pose.spin - was.spin) +
 			0.13 * pose.shiver * sin(age * 62 + i * 2)
+		const raised = i ? was.right : was.left
 		return {
-			lift: 0.03 * weight * pose.shiver * Math.abs(sin(age * 31 + i)),
-			droop: weight * droop,
+			lift: weight * (0.03 * pose.shiver * Math.abs(sin(age * 31 + i)) + RAISED.lift * raised),
+			droop: weight * (droop + RAISED.droop * raised),
 		}
 	})
 	const worn = { hands }
@@ -151,12 +198,14 @@ function wear(figure, poseAt, age, weight) {
 export function warmWelcome({ start }, { hopped, landed }) {
 	const { figure } = start
 	const missed = absence({ far: FAR, gone: GONE, near: GREET })
-	let mood = null // 'welcome' or 'missing'
+	let mood = null // 'welcome', 'missing' or 'proud'
 	let age = 0
 	let looked = -1
 	let weight = 0
 	let stopping = false
 	let game = null // the last catch she has already been left over
+	let cheered = null // and the last she has been proud of
+	let long = 0 // the rally she is proud of
 
 	function begin(next) {
 		mood = next
@@ -167,9 +216,11 @@ export function warmWelcome({ start }, { hopped, landed }) {
 	}
 
 	// `taken` is anything else she has to do, `seen` whether you have a clear view of all of her, `ready`
-	// clears the last of the solo catch away, and `caught` is when you last caught a lob of hers.
-	function step(dt, { player, distance, level, taken, seen, ready, caught, now }) {
+	// clears the last of the solo catch away, `caught` is when you last caught a lob of hers, and `rally`
+	// how many you have caught in a row.
+	function step(dt, { player, distance, level, taken, seen, ready, caught, rally, now }) {
 		game ??= caught
+		cheered ??= caught
 		missed.step(dt, distance)
 		if (taken && distance < GREET) missed.greeted()
 		if (!mood && !taken) {
@@ -179,6 +230,10 @@ export function warmWelcome({ start }, { hopped, landed }) {
 			} else if (caught > game && now - caught < FRESH && distance > LEAVING && ready()) {
 				game = caught
 				begin('missing')
+			} else if (caught > cheered && now - caught < MOMENT && level && seen() && ready()) {
+				cheered = caught
+				long = rally
+				begin('proud')
 			}
 		}
 		if (!mood) return
@@ -188,14 +243,19 @@ export function warmWelcome({ start }, { hopped, landed }) {
 			if (looked >= 0) looked += dt
 			else if (age > 0.9 && seen()) looked = 0
 			if (distance < BACK || (looked < 0 && distance > FORGOTTEN)) stopping = true
-		} else if (!stopping) {
+		} else if (mood === 'welcome' && !stopping) {
 			if (before < BURST && age >= BURST) hopped(player)
 			for (const at of LANDINGS) if (before < at && age >= at) landed(player)
 		}
 		if (taken) stopping = true
 		if (stopping) weight = Math.max(0, weight - dt / YIELD)
-		const poseAt = mood === 'welcome' ? welcomed : (t) => missing(t, looked - (age - t))
-		if (weight === 0 || (mood === 'welcome' ? age >= END : looked >= OVER)) {
+		const poseAt = {
+			welcome: welcomed,
+			missing: (t) => missing(t, looked - (age - t)),
+			proud: (t) => proud(t, long),
+		}[mood]
+		const over = { welcome: age >= END, missing: looked >= OVER, proud: age >= PRIDE }[mood]
+		if (weight === 0 || over) {
 			mood = null
 			weight = 0
 			wear(figure, () => rest, 0, 0)
@@ -207,7 +267,11 @@ export function warmWelcome({ start }, { hopped, landed }) {
 	// How much of her is taken up with you: the rest of her habit makes room for it.
 	function presence() {
 		if (!mood) return 0
-		const over = mood === 'welcome' ? ease(age, PEEK + 0.6, 0.5) : ease(looked, RISE, OVER - RISE)
+		const over = {
+			welcome: ease(age, PEEK + 0.6, 0.5),
+			missing: ease(looked, RISE, OVER - RISE),
+			proud: ease(age, CALM, PRIDE - CALM),
+		}[mood]
 		return ease(age, 0, 0.15) * ease(weight, 0, 1) * (1 - over)
 	}
 	// Nothing else amuses her while this is going on, or about to.
@@ -227,5 +291,13 @@ export const studioWelcome = {
 		end: LOOK + OVER + 0.3,
 		markers: [{ t: LOOK, kind: 'look' }],
 		draw: (figure, t) => wear(figure, (at) => missing(at, at - LOOK), t, 1),
+	},
+	proud: {
+		end: PRIDE + 0.3,
+		markers: [
+			{ t: SIT, kind: 'land' },
+			{ t: TUCK, kind: 'land' },
+		],
+		draw: (figure, t) => wear(figure, (at) => proud(at, 3), Math.min(t, PRIDE), 1),
 	},
 }
