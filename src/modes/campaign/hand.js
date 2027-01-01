@@ -820,6 +820,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		const bob = channels[17]
 		placeGlove(scrubPose, bob)
 		ball.visible = channels[11] > 1e-4
+		scorch.show(scrubPose, ball.visible ? (slice?.heat?.burn ?? 0) : 0, slice?.t ?? 0)
 		if (ball.visible) {
 			ball.scale.setScalar(channels[11])
 			ball.position.set(channels[12], channels[13], channels[14])

@@ -4,6 +4,7 @@ import { createTraveller } from '../../../core/traveller/figure.js'
 import T from '../tune.js'
 import { createOutfit } from '../outfit.js'
 import { catchForce } from '../catch-force.js'
+import { createScorch } from '../scorch.js'
 
 const { smoothstep } = THREE.MathUtils
 const size = 0.85
@@ -31,6 +32,12 @@ export function createReplaySalvia(missile) {
 	held.position.set(0, T.heldRadius / size + 0.065, -0.039)
 	held.scale.setScalar(1 / size)
 	wrist.add(held)
+	// The smoke rises straight up, however she turns her wrist. It is drawn for a glove before your own
+	// eyes, so out here it is larger than life, or its ink would swallow it.
+	const smoke = new THREE.Group()
+	smoke.scale.setScalar(4.5)
+	root.add(smoke)
+	let scorch
 	function draw(frame, fallen = 0, walls = []) {
 		const {
 			t,
@@ -98,6 +105,11 @@ export function createReplaySalvia(missile) {
 				tugs: frame.closeShaves,
 			},
 		})
+		if (!frame.heat) return
+		scorch ??= createScorch(smoke, wrist.children[0], own)
+		wrist.parent.updateMatrix()
+		smoke.position.copy(wrist.position).applyMatrix4(wrist.parent.matrix)
+		scorch.show([0, 0, 0], held.visible ? frame.heat.burn : 0, t)
 	}
 	return {
 		root,
