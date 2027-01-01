@@ -44,6 +44,7 @@ import { bellGable } from './courts/bell-gable.js'
 import { chaseDoors } from './courts/chase-doors.js'
 import { glazierDoor, pouredGlaze } from './courts/glazier-door.js'
 import { nidoDoor } from './courts/nido-door.js'
+import { colonnadeDoor } from './courts/colonnade-door.js'
 import { kilnDoor } from './courts/kiln-door.js'
 import { wheelDoor } from './courts/wheel-door.js'
 import { nightFlyer } from './creatures/guacharo.js'
@@ -3512,6 +3513,7 @@ export function startArchipelago(
 		glazierDoor(walk, run.signal, flags),
 		wheelDoor(walk, run.signal, flags, architecture.pots),
 		kilnDoor(walk, run.signal, memory, cleared),
+		colonnadeDoor(walk, run.signal, memory, cleared),
 		bellGable(walk, run.signal, flags, (at) =>
 			sounds.play({ kind: 'chime', ...at }, sim.player, at),
 		),

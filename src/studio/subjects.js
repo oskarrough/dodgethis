@@ -26,6 +26,8 @@ import { fetchScenes, playFetch } from '../modes/campaign/creatures/snapper-scen
 import { pipeScenes, playPipe } from '../modes/campaign/creatures/jar-pipe-scenes.js'
 import { hunting } from './hunts.js'
 import { weighed } from '../modes/campaign/creatures/snapper-weight.js'
+import { alfilFigure } from '../modes/campaign/creatures/alfil-figure.js'
+import { ALFIL, alfilPose, createAlfil } from '../modes/campaign/creatures/alfil.js'
 import { heronFigure } from '../modes/campaign/creatures/heron-figure.js'
 import {
 	heronAtWater,
@@ -1357,6 +1359,64 @@ const names = {
 
 const heroes = listedHeroes({ debug: true })
 
+function alfil() {
+	const windupAt = lead
+	const throwAt = windupAt + ALFIL.windup
+	const staggerAt = lead
+	const fallAt = lead
+	return {
+		id: 'alfil',
+		name: 'Alfil',
+		group: 'world',
+		actions: [
+			clip('rest', 'Guard', 2.4),
+			{
+				...clip('throw', 'Throw', throwAt + ALFIL.follow + 0.45, [
+					{ t: windupAt, kind: 'windup' },
+					{ t: throwAt, kind: 'spit' },
+				]),
+				warns: [windupAt, throwAt],
+			},
+			clip('stagger', 'Torso hit', staggerAt + ALFIL.stagger + 0.45, [
+				{ t: staggerAt, kind: 'crack' },
+			]),
+			clip('fall', 'Headshot', fallAt + 0.85, [{ t: fallAt, kind: 'pop' }]),
+		],
+		build(holder) {
+			const figure = alfilFigure()
+			holder.add(figure.root)
+			const actor = createAlfil({ x: 0, z: 0 }, 0)
+			return {
+				draw(t, action) {
+					actor.hurt = action === 'stagger' && t >= staggerAt
+					actor.headshot = action === 'fall'
+					actor.downAt = action === 'fall' && t >= fallAt ? fallAt : null
+					if (action === 'throw') {
+						if (t < windupAt) {
+							actor.mode = 'guard'
+							actor.since = 0
+						} else if (t < throwAt) {
+							actor.mode = 'windup'
+							actor.since = windupAt
+						} else {
+							actor.mode = 'follow'
+							actor.since = throwAt
+						}
+					} else if (action === 'stagger' && t >= staggerAt) {
+						actor.mode = 'stagger'
+						actor.since = staggerAt
+					} else {
+						actor.mode = 'guard'
+						actor.since = 0
+					}
+					figure.draw(alfilPose(actor, t))
+				},
+				dispose: () => figure.dispose(),
+			}
+		},
+	}
+}
+
 export const groups = [
 	['world', 'World'],
 	['heroes', 'Heroes'],
@@ -1397,6 +1457,7 @@ export const subjects = [
 	snapperFetching(),
 	heron(),
 	hunting('heron', 'Heron hunting'),
+	alfil(),
 	ferryman(),
 	copycat(),
 	copycatBridge(),

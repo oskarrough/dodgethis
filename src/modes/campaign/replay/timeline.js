@@ -626,6 +626,7 @@ export function createTimeline({ seed = 1, architecture = null, zonesCount = 0 }
 		}
 		// A creature glides between samples by whichever of these its state has.
 		function glide(from, to) {
+			if (Array.isArray(from)) return from.map((item, i) => glide(item, to?.[i] ?? item))
 			const pose = { ...from }
 			for (const key of ['x', 'y', 'z', 'pitch', 'bank'])
 				if (key in from) pose[key] = mix(from[key], to[key])

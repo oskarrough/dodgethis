@@ -4,6 +4,7 @@ import { createGlove } from '../../core/traveller/glove.js'
 import T from './tune.js'
 import { catchForce } from './catch-force.js'
 import { cloth } from './outfit.js'
+import { createPocketPuffer } from './pocket-puffer.js'
 import { createScorch } from './scorch.js'
 
 // Drawings in eye space: palm xyz, pitch/yaw/roll, finger curl, spread, thumb opposition.
@@ -270,6 +271,7 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	rig.add(sway)
 	sway.add(arm, palm)
 	const scorch = createScorch(sway, palm, own)
+	const pocketPuffer = createPocketPuffer(sway, own)
 	const ink = own(makeStyleMaterial('ink', { flat: true }))
 	const forearm = new THREE.Mesh(
 		own(new THREE.CylinderGeometry(0.089, 0.049, 1, 10).rotateX(Math.PI / 2).translate(0, 0, 0.5)),
@@ -696,17 +698,19 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 	}
 	let relaxing = false
 	function draw(eye, facing, dt, bob, held, beckoning, slice, helped = null) {
+		const hasPuffer = !!slice?.puffer
+		const carry = held || hasPuffer
 		rig.position.copy(eye)
 		rig.quaternion.copy(facing)
 		const dropAge = held ? slice?.dropAge : null
 		age += dt
 		const beckons = action !== 'knock' && (beckoning || owed > 0 || lift > 0)
-		if (bonkAge !== null) stepBonk(dt, held || beckons || action === 'knock')
+		if (bonkAge !== null) stepBonk(dt, carry || beckons || action === 'knock')
 		if (dressed && !keys && !beckons) {
 			dressed = false
 			start({ kind: 'admire' })
 		}
-		const folding = stepClasp(dt, held)
+		const folding = stepClasp(dt, carry)
 		const playing = !!keys
 		const flinching = playing && action === 'flinch'
 		if (keys) {
@@ -723,8 +727,8 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			scrubbed = false
 			// A beckon never waits for a flinch. It rises out of it while the flinch plays out below.
 			for (let i = 0; i < rest.length; i++) rest[i] = flinching ? pose[i] : home[i]
-			stepBeckon(dt, beckoning, held, dropAge)
-		} else if (!playing && !held && (helped || out > 0)) {
+			stepBeckon(dt, beckoning, carry, dropAge)
+		} else if (!playing && !carry && (helped || out > 0)) {
 			scrubbed = false
 			stepReach(dt, helped)
 		} else if (!playing && (scrubbed || folding)) {
@@ -732,17 +736,18 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 			if (action !== 'knock') for (let i = 0; i < pose.length; i++) pose[i] = home[i]
 			poseFingers()
 		}
-		const relax = bodySway(pose, held, slice)
+		const relax = bodySway(pose, carry, slice)
 		if (relax || relaxing) poseFingers(pose, relax)
 		relaxing = relax > 0
-		rollBall(facing, dt, held && dropAge == null)
+		rollBall(facing, dt, carry && dropAge == null)
 		for (let i = 0; i < pose.length; i++) drawn[i] = pose[i]
 		// The wrist tips to keep the ball aboard.
 		drawn[3] += 2.2 * roll.z
 		drawn[5] -= 3.2 * roll.x
-		scorch.shake(drawn, held ? (slice?.heat?.burn ?? 0) : 0, dt)
+		scorch.shake(drawn, held && !hasPuffer ? (slice?.heat?.burn ?? 0) : 0, dt)
 		placeGlove(drawn, bob)
-		ball.visible = held
+		pocketPuffer.show(palm, seat, slice?.puffer ?? null, slice?.t ?? 0)
+		ball.visible = held && !hasPuffer
 		if (held) {
 			const remaining = action === 'catch' ? Math.max(0, 1 - age / contact) : 0
 			if (remaining > 0) {
@@ -819,7 +824,9 @@ export function createHand(root, own, ballGeometry, ballMaterial) {
 		poseFingers(scrubPose, bodySway(scrubPose, channels[11] > 1e-4, slice))
 		const bob = channels[17]
 		placeGlove(scrubPose, bob)
-		ball.visible = channels[11] > 1e-4
+		const hasPuffer = !!slice?.puffer
+		ball.visible = channels[11] > 1e-4 && !hasPuffer
+		pocketPuffer.show(palm, seat, slice?.puffer ?? null, slice?.t ?? 0)
 		scorch.show(scrubPose, ball.visible ? (slice?.heat?.burn ?? 0) : 0, slice?.t ?? 0)
 		if (ball.visible) {
 			ball.scale.setScalar(channels[11])

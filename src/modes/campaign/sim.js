@@ -1,6 +1,7 @@
 import { rim } from '../../core/creatures/measures.js'
 import T from './tune.js'
 import { supported, zoneSpot } from './zone.js'
+import { ALFIL, alfilHit, createAlfils, stepAlfils } from './creatures/alfil.js'
 import { createHeron, createHerons, heronHit, rift, stepHerons } from './creatures/heron.js'
 import {
 	createSnappers,
@@ -410,7 +411,11 @@ export function createSimulation(
 		names.push(name)
 		return (kept[name] = state)
 	}
-	const copyKept = () => Object.fromEntries(names.map((name) => [name, { ...kept[name] }]))
+	const cloneKept = (value) =>
+		Array.isArray(value)
+			? value.map((item) => ({ ...item, ...(item.weight ? { weight: { ...item.weight } } : {}) }))
+			: { ...value }
+	const copyKept = () => Object.fromEntries(names.map((name) => [name, cloneKept(kept[name])]))
 	let nextId = 1
 	const fact = (kind, data = {}) => facts.push({ kind, t: sim.t, ...data })
 	// Do not turn a bridge overhead into a wall across the approach below.
@@ -626,6 +631,22 @@ export function createSimulation(
 	// to the ball, so a toss or a rebound cools nothing.
 	const { hot } = encounter
 	const heat = hot && keep('heat', { burn: 0, ash: null })
+	const puffer =
+		encounter.pocketPuffer &&
+		keep('puffer', { ammo: 3, max: 3, breath: 1, reloading: false, spitAt: -Infinity })
+	const alfils =
+		!range && encounter.alfils?.length ? keep('alfils', createAlfils(encounter.alfils)) : null
+	if (alfils) sim.alfils = alfils
+	if (puffer) {
+		sim.puffer = puffer
+		sim.reloadPuffer = () => {
+			if (sim.over || puffer.reloading || puffer.ammo >= puffer.max) return false
+			puffer.ammo = 0
+			puffer.reloading = true
+			puffer.breath = 0
+			return true
+		}
+	}
 	function carryHot(metres) {
 		const ball = balls.find((b) => b.id === player.held)
 		heat.burn = 0
@@ -665,7 +686,7 @@ export function createSimulation(
 		if (player.held !== null || still < patience) return 0
 		const ball = balls.find((b) => b.owner === 'jar' && !b.gone && !b.bounced)
 		if (!ball) return 1
-		return arriving(ball, sim.hand(), sim.catchable, jars[ball.from].opening?.patient)
+		return arriving(ball, sim.hand(), sim.catchable, jars[ball.from]?.opening?.patient)
 	}
 	// The least the world slows to while you stand still, and have stood for so many real seconds.
 	// Nor does a Snapper you cannot see wait in slow motion: stand still and he comes round to you.
@@ -796,6 +817,7 @@ export function createSimulation(
 	const foes = Object.values(walkers)
 		.map((walker) => [walker, cast[walker.list]])
 		.filter(([, actors]) => actors)
+	if (alfils) foes.push([{ list: 'alfils', r: ALFIL.radius }, alfils])
 	// A reserve heron counts as standing for the win but has no body to meet yet.
 	const standing = (foe) => foe.downAt === null
 	const present = (foe) => standing(foe) && (foe.enterAt ?? 0) <= sim.t
@@ -992,7 +1014,7 @@ export function createSimulation(
 
 	const distanceTo = (ball, hand) => Math.hypot(ball.x - hand.x, ball.y - hand.y, ball.z - hand.z)
 	sim.catchable = (bob = 0, early = false) => {
-		if (player.held !== null || sim.over) return null
+		if (puffer || player.held !== null || sim.over) return null
 		const hand = sim.hand()
 		let best = null,
 			bestAim = 0
@@ -1072,6 +1094,20 @@ export function createSimulation(
 		if (handle !== undefined) {
 			devices.pull(handle, fact)
 			return 'lever'
+		}
+		if (puffer) {
+			if (puffer.reloading || puffer.ammo <= 0) {
+				fact('grab', { x: player.x, z: player.z })
+				return 'grab'
+			}
+			refillHand()
+			puffer.ammo--
+			puffer.spitAt = sim.t
+			if (puffer.ammo <= 0) {
+				puffer.reloading = true
+				puffer.breath = 0
+			}
+			return throwHeld(bob)
 		}
 		if (player.held !== null) return throwHeld(bob)
 		const ball = sim.catchable(bob)
@@ -1241,6 +1277,11 @@ export function createSimulation(
 			for (const bird of herons) {
 				const touch = heronHit(bird, sim.t, a, b, radius)
 				if (touch && touch.time < (hit?.time ?? Infinity)) hit = touch
+			}
+		if (alfils)
+			for (const alfil of alfils) {
+				const touch = alfilHit(alfil, sim.t, a, b, radius, roundHit)
+				if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, foe: alfil }
 			}
 		return hit
 	}
@@ -1559,6 +1600,8 @@ export function createSimulation(
 	function slideJars(p) {
 		if (herons && p.y < 1.9)
 			for (const bird of herons) if (present(bird)) slide(p, { x: bird.x, z: bird.z, r: 0.55 })
+		if (alfils && p.y < 1.85)
+			for (const a of alfils) if (a.downAt === null) slide(p, { x: a.x, z: a.z, r: ALFIL.radius })
 		if (king?.mode === 'down' && p.y < 1) slide(p, { x: king.x, z: king.z, r: 0.6 })
 		for (const jar of jars) {
 			// Lunging, he takes hold of you. He would only shove you out of his own reach.
@@ -2124,7 +2167,11 @@ export function createSimulation(
 		// Dots behind cover help nobody: favour a ball in sight. A fresh shot may still be
 		// inside its own jar. With none in sight, keep the nearest so a lob can clear the wall.
 		const eye = { x: player.x, y: player.y + T.eye, z: player.z }
-		const seen = shots.length > 1 && shots.find(({ ball }) => !screened(eye, ball, jars[ball.from]))
+		const seen =
+			shots.length > 1 &&
+			shots.find(
+				({ ball }) => ball.from != null && jars[ball.from] && !screened(eye, ball, jars[ball.from]),
+			)
 		const incoming = (seen || shots[0])?.ball
 		const dots = []
 		if (!incoming) return dots
@@ -2267,6 +2314,7 @@ export function createSimulation(
 		fact('knock', {
 			ball: ball.id,
 			jar: ball.from,
+			...(ball.shooter && { shooter: ball.shooter }),
 			x: ball.x,
 			y: ball.y,
 			z: ball.z,
@@ -2544,7 +2592,8 @@ export function createSimulation(
 		}
 		if (foe) {
 			// A body blow only staggers a foe that can be hurt; the next one drops it.
-			const creature = herons?.includes(foe) ? 'heron' : 'snapper'
+			const isAlfil = !!alfils?.includes(foe)
+			const creature = isAlfil ? 'gaban' : herons?.includes(foe) ? 'heron' : 'snapper'
 			const staggered = foe.hurt === false && !precision && foe.dizzyAt == null
 			if (ball.tooth) ball.gone = true // it goes to splinters on him
 			fact('pop', {
@@ -2559,6 +2608,13 @@ export function createSimulation(
 			if (staggered) {
 				foe.hurt = true
 				foe.blow = { t: sim.t, ...contact, ...blow }
+				if (isAlfil) {
+					foe.mode = 'stagger'
+					foe.since = sim.t
+					foe.staggerAt = sim.t
+					foe.attackAt = null
+					return
+				}
 				// `crossfire.stops`: struck by a pot of his own side, he lets go a bite or strike he was
 				// still drawing back for, and turns on her for a moment.
 				const pot = encounter.crossfire?.stops && ball.owner === 'jar' && jars[ball.from]
@@ -2571,6 +2627,7 @@ export function createSimulation(
 				}
 				return
 			}
+			if (isAlfil) foe.headshot = !!precision
 			foe.downAt = sim.t
 			defeat(foe)
 			return
@@ -2655,7 +2712,9 @@ export function createSimulation(
 		const hand = sim.hand()
 		if (!ball.bounced && (approaching(ball, hand) || distanceTo(ball, hand) <= T.reach)) return
 		ball.missed = true
-		const { yaw } = jars[ball.from]
+		const shooter = jars[ball.from]
+		if (!shooter) return
+		const { yaw } = shooter
 		const across = (ball.x - player.x) * Math.cos(yaw) - (ball.z - player.z) * Math.sin(yaw)
 		const { x, y, z } = ball
 		fact('miss', { jar: ball.from, ball: ball.id, x, y, z, side: Math.sign(across) || 1 })
@@ -3020,7 +3079,20 @@ export function createSimulation(
 
 	// Walking to the portal uses the same footing, without a clock, facts or combat.
 	sim.walk = (dt, input, emit) => {
+		const prevX = player.x,
+			prevZ = player.z
 		stepPlayer(dt, input, emit)
+		if (puffer && !sim.over && puffer.reloading) {
+			const moved = Math.hypot(player.x - prevX, player.z - prevZ)
+			if (moved > 1e-4) {
+				puffer.breath = Math.min(1, puffer.breath + moved / 4.2)
+				if (puffer.breath >= 1) {
+					puffer.reloading = false
+					puffer.ammo = puffer.max
+					fact('call', { x: player.x, z: player.z })
+				}
+			}
+		}
 		if (player.grounded) player.jumping = false
 	}
 
@@ -3064,6 +3136,40 @@ export function createSimulation(
 			if (keepaway) keepaway.step(dt)
 			else stepJars(dt)
 			spawnArrivals()
+			if (alfils)
+				stepAlfils(alfils, sim.t, dt, player, {
+					blocked,
+					supported: onFloor,
+					emit: fact,
+					random,
+					launch(a, from) {
+						const lead = track.steady > 0.25 ? 0.35 : 0
+						const tx = player.x + track.vx * lead
+						const tz = player.z + track.vz * lead
+						const ty = player.y + T.eye * 0.96
+						const dist = Math.hypot(tx - from.x, tz - from.z)
+						const time = Math.max(0.28, dist / ALFIL.ballSpeed)
+						const gravity = T.ballGravity * ALFIL.loft
+						const ball = {
+							id: nextId++,
+							owner: 'jar',
+							shooter: { x: a.x, y: 1.55, z: a.z },
+							releasedAt: sim.t,
+							gravity,
+							x: from.x,
+							y: from.y,
+							z: from.z,
+							vx: (tx - from.x) / time,
+							vy: (ty - from.y + 0.5 * gravity * time * time) / time,
+							vz: (tz - from.z) / time,
+							bounced: false,
+							rest: 0,
+							gone: false,
+						}
+						balls.push(ball)
+						fact('spit', { ball: ball.id, x: from.x, y: from.y, z: from.z, creature: 'gaban' })
+					},
+				})
 			const strike =
 				(herons && stepHerons(herons, sim.t, dt, player, causeway)) ??
 				pack?.step(sim.t, dt) ??
@@ -3229,9 +3335,14 @@ export function createSimulation(
 		random.restore(snap.rng)
 		Object.assign(track, snap.track)
 		Object.assign(player, snap.player)
-		for (const name of names) Object.assign(kept[name], snap[name])
+		for (const name of names) {
+			if (Array.isArray(kept[name]))
+				kept[name].splice(0, kept[name].length, ...cloneKept(snap[name]))
+			else Object.assign(kept[name], snap[name])
+		}
 		if (borrowed) Object.assign(borrowed, snap.borrowed)
-		for (const [{ list }, actors] of foes) actors.splice(0, actors.length, ...copy(snap[list]))
+		for (const [{ list }, actors] of foes)
+			if (!kept[list]) actors.splice(0, actors.length, ...copy(snap[list]))
 		for (let i = 0; i < zones.length; i++) {
 			zones[i].next = snap.zones[i].next
 			zones[i].remaining = snap.zones[i].remaining

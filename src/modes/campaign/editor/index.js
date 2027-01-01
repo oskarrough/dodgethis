@@ -416,6 +416,7 @@ export function readDraft(
 		aloft,
 		patience,
 		hot,
+		pocketPuffer,
 		keepaway,
 		armed,
 		haste,
@@ -432,6 +433,7 @@ export function readDraft(
 		boxes,
 		zones = [],
 		snappers = [],
+		alfils = [],
 		buildings,
 		devices = [],
 	} = JSON.parse(text)
@@ -442,8 +444,15 @@ export function readDraft(
 		!Array.isArray(jars) ||
 		!Array.isArray(zones) ||
 		!Array.isArray(snappers) ||
+		!Array.isArray(alfils) ||
 		!Array.isArray(devices) ||
-		(!jars.length && !zones.length && !snappers.length && !devices.length && !king && !island) ||
+		(!jars.length &&
+			!zones.length &&
+			!snappers.length &&
+			!alfils.length &&
+			!devices.length &&
+			!king &&
+			!island) ||
 		!Array.isArray(boxes)
 	)
 		throw Error('Include a title, seed, spawn, boxes and at least one enemy, zone or device.')
@@ -475,6 +484,7 @@ export function readDraft(
 		...(hot && {
 			hot: { ...positive(hot, 'steps', 'stride') },
 		}),
+		...(pocketPuffer === true && { pocketPuffer }),
 		...(keepaway === true && { keepaway }),
 		...(armed === true && { armed }),
 		...(haste !== undefined && positive({ haste }, 'haste')),
@@ -560,6 +570,33 @@ export function readDraft(
 	if (draft.buildings && !held.every((b) => draft.buildings.some((c) => sameBuilding(b, c))))
 		throw Error(carrying)
 	if (snappers.length) draft.snappers = snappers.map((p) => ({ preset: 'snapper', ...point(p) }))
+	if (alfils.length)
+		draft.alfils = alfils.map(({ peekX, peekZ, firstAt, range, side, yaw, ...p }) => {
+			const entry = { ...point(p) }
+			if (peekX !== undefined) {
+				if (!Number.isFinite(peekX)) throw Error('Give each Alfil a finite peekX.')
+				entry.peekX = peekX
+			}
+			if (peekZ !== undefined) {
+				if (!Number.isFinite(peekZ)) throw Error('Give each Alfil a finite peekZ.')
+				entry.peekZ = peekZ
+			}
+			if (firstAt !== undefined) {
+				if (!Number.isFinite(firstAt) || firstAt < 0)
+					throw Error('Give each Alfil a non-negative firstAt.')
+				entry.firstAt = firstAt
+			}
+			if (range !== undefined) Object.assign(entry, positive({ range }, 'range'))
+			if (side !== undefined) {
+				if (side !== 1 && side !== -1) throw Error('Give each Alfil a side of 1 or -1.')
+				entry.side = side
+			}
+			if (yaw !== undefined) {
+				if (!Number.isFinite(yaw)) throw Error('Give each Alfil a finite yaw.')
+				entry.yaw = yaw
+			}
+			return entry
+		})
 	if (devices.length) {
 		draft.devices = devices.map(({ device, id, to = [], halfX, halfZ, height, travel, ...p }) => {
 			if (device === 'portal' && island) {

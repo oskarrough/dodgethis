@@ -40,6 +40,14 @@ const faces = {
 		<path fill="#b8561f" d="M-13 2L0-3 13 2 10 11 0 20-10 11Z"/>
 		<path fill="none" stroke="#f6e2bd" stroke-width="4" d="M-10 2L0 15 10 2"/>
 		<path stroke-width="4" d="M-9 7l2 2M9 7L7 9M-2 17h4"/>`,
+	alfil: `
+		<path fill="#c8533b" d="M-4-12Q0-23 11-18Q4-12 5-6H-4Z"/>
+		<path fill="#e6b84c" d="M-2-15L2-22 6-14Z"/>
+		<ellipse cy="1" rx="12" ry="14" fill="#f6e6ce"/>
+		<path fill="#342b44" d="M-12-3H12V3H-12Z"/>
+		<circle cx="-4.5" cy="0" r="2.2" fill="#f3c95b" stroke="none"/>
+		<circle cx="4.5" cy="0" r="2.2" fill="#f3c95b" stroke="none"/>
+		<path fill="#c8533b" d="M-10 13Q0 18 10 13L12 19H-12Z"/>`,
 }
 
 export function creatureStamp(kind) {

@@ -3,8 +3,8 @@ import { catalogue, heltborgLevel, levelName } from '../../src/modes/campaign/ca
 import { creatureStamp } from '../../src/modes/campaign/stamps.js'
 
 // The opening cast, followed by the creatures due to arrive from the rings.
-function cast({ jars, snappers = [], zones = [] }) {
-	return [...jars, ...snappers, ...zones]
+function cast({ jars, snappers = [], alfils = [], zones = [] }) {
+	return [...jars, ...snappers, ...alfils.map(() => ({ preset: 'alfil' })), ...zones]
 		.map(({ preset, count = 1 }) =>
 			`<svg viewBox="-1.25 -1.25 2.5 2.5" stroke="currentColor" stroke-width=".1">${creatureStamp(preset)}</svg>`.repeat(
 				count,

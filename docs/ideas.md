@@ -1,6 +1,6 @@
 # Ideas
 
-Twenty ideas for the campaign and its World, sorted by Oskar's vote of 29 December 2026, and after them the older pitches for the MOBA. The numbers are names, not ranks: they stay with their ideas for good, and the order within a group means nothing. Each idea still in play has one moment we can already picture and the cheapest honest way to find out whether it deserves to exist. When one is built, move it to the [feature map](feature-map.md), as #7 Lantern shot (Level 24) and #8 Hot clay (Level 25) have been.
+Twenty ideas for the campaign and its World, sorted by Oskar's vote of 29 December 2026, and after them the older pitches for the MOBA. The numbers are names, not ranks: they stay with their ideas for good, and the order within a group means nothing. Each idea still in play has one moment we can already picture and the cheapest honest way to find out whether it deserves to exist. When one is built, move it to the [feature map](feature-map.md), as #2 Pocket Puffer (Level 26), #7 Lantern shot (Level 24) and #8 Hot clay (Level 25) have been.
 
 ## Yes
 
@@ -19,12 +19,6 @@ These wait for another word from Oskar before anyone builds them.
 A duellist about your own size stands across a small court with a ball in his hand, and he is watching your glove. Hold your aim on him and he shifts his weight, then steps aside, and once he has stepped he cannot take it back. So you aim at his left shoulder, let him go, swing right and put the ball where he is about to land.
 
 **Try it:** one duellist on an empty court, as a plain figure with a single sidestep. Keep him if Oskar starts lying to him on purpose by the third round. Drop him if throwing straight at him works as well.
-
-### 2. Pocket Puffer [medium]
-
-In a few levels a small, proud Puffer rides in your glove. He spits three balls, one to a click, and grows thinner with each. Once he is flat he needs a breath, and he only draws it while you move. You fire twice at a Heron, once at Tinaja, slip round a pillar while his cheeks fill, and come out shooting. You never have to catch a thing.
-
-**Try it:** one room, two Herons, Tinaja and a pillar. Keep him if the reload becomes the best part of the dance. Shorten his range or drop him if Oskar can win from one spot.
 
 ### 5. Paper walls [medium]
 

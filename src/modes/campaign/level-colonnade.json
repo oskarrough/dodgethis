@@ -1,0 +1,65 @@
+{
+	"title": "The Colonnade",
+	"seed": 4109,
+	"pocketPuffer": true,
+	"spawn": { "x": 37, "z": 9.8, "yaw": 0, "pitch": 0 },
+	"footing": [
+		{ "kind": "glaze", "x": 37, "z": 4.9, "halfX": 1.8, "halfZ": 2.9, "round": 0.5 },
+		{ "kind": "glaze", "x": 37, "z": -10.8, "halfX": 1.9, "halfZ": 2.6, "round": 0.5 }
+	],
+	"jars": [],
+	"alfils": [
+		{ "x": 34.4, "z": 1.9, "peekX": 35.8, "peekZ": 2.1, "firstAt": 0.35, "range": 16, "side": 1 },
+		{ "x": 39.6, "z": 0.2, "peekX": 38.2, "peekZ": 0.4, "firstAt": 0.95, "range": 16, "side": -1 },
+		{
+			"x": 33.4,
+			"z": -3.6,
+			"peekX": 35.0,
+			"peekZ": -3.4,
+			"firstAt": 0.4,
+			"range": 12.5,
+			"side": 1
+		},
+		{
+			"x": 40.6,
+			"z": -5.6,
+			"peekX": 39.0,
+			"peekZ": -5.4,
+			"firstAt": 0.7,
+			"range": 12.5,
+			"side": -1
+		},
+		{
+			"x": 34.2,
+			"z": -13.6,
+			"peekX": 35.6,
+			"peekZ": -13.2,
+			"firstAt": 0.35,
+			"range": 13.5,
+			"side": 1
+		},
+		{
+			"x": 39.4,
+			"z": -15.4,
+			"peekX": 38.0,
+			"peekZ": -15.0,
+			"firstAt": 0.8,
+			"range": 14.5,
+			"side": -1
+		}
+	],
+	"boxes": [
+		{ "id": "west", "x": 31.25, "z": -3.75, "halfX": 0.25, "halfZ": 15.25, "height": 3.6 },
+		{ "id": "east", "x": 42.75, "z": -3.75, "halfX": 0.25, "halfZ": 15.25, "height": 3.6 },
+		{ "id": "south", "x": 37, "z": 11.25, "halfX": 6, "halfZ": 0.25, "height": 3.6 },
+		{ "id": "north", "x": 37, "z": -18.75, "halfX": 6, "halfZ": 0.25, "height": 3.6 },
+		{ "id": "p1-west", "x": 34.4, "z": 4.6, "halfX": 0.45, "halfZ": 0.45, "height": 3.6 },
+		{ "id": "p1-east", "x": 39.6, "z": 4.6, "halfX": 0.45, "halfZ": 0.45, "height": 3.6 },
+		{ "id": "hurdle", "x": 37, "z": 4.6, "halfX": 2.15, "halfZ": 0.22, "height": 0.8 },
+		{ "id": "p2-west", "x": 34.2, "z": -1.4, "halfX": 0.5, "halfZ": 0.5, "height": 3.6 },
+		{ "id": "p2-east", "x": 39.8, "z": -3.0, "halfX": 0.5, "halfZ": 0.5, "height": 3.6 },
+		{ "id": "plinth", "x": 37, "z": -6.2, "halfX": 1.35, "halfZ": 0.3, "height": 1.05 },
+		{ "id": "p3-west", "x": 34.2, "z": -11.4, "halfX": 0.55, "halfZ": 0.55, "height": 3.6 },
+		{ "id": "p3-east", "x": 39.8, "z": -11.4, "halfX": 0.55, "halfZ": 0.55, "height": 3.6 }
+	]
+}

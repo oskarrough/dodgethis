@@ -668,6 +668,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			function beckonPress() {
 				beckoning = true
 				view.hand.beckon()
+				sim.reloadPuffer?.()
 				if (encounter.oneBall && sim.player.held === null)
 					callAt ??= clock + (sim.tug?.() ? K.beat : T.beckonBeat)
 			}
@@ -935,7 +936,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					}
 					if (phase === 'play') {
 						view.tellHand(fact)
-						if (fact.kind === 'shatter' && fact.precision) rimHold = T.rimHold
+						if ((fact.kind === 'shatter' || fact.kind === 'pop') && fact.precision)
+							rimHold = T.rimHold
 					}
 					if (silent || (phase !== 'play' && ['crack', 'shatter', 'won'].includes(fact.kind)))
 						continue
@@ -945,7 +947,11 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						? { x: recorded.p[0], y: recorded.p[1], z: recorded.p[2], yaw: recorded.p[3] }
 						: sim.player
 					let source = fact.x === undefined ? undefined : { x: fact.x, z: fact.z }
-					if (fact.kind === 'windup' || fact.kind === 'spit') {
+					if (
+						(fact.kind === 'windup' || fact.kind === 'spit') &&
+						fact.jar !== undefined &&
+						sim.jars[fact.jar]
+					) {
 						const jar = sim.jars[fact.jar]
 						const then = recorded?.jars[fact.jar]
 						source = { x: then?.[3] ?? jar.x, z: then?.[13] ?? jar.z }
