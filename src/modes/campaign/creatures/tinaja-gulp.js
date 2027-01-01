@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import T from '../tune.js'
-import { GULP, SPIT, jarVoice } from './jar-voice.js'
+import { onBus } from '../../../core/audio.js'
+import { playSound } from '../sound-uses.js'
+import { SPIT, jarVoice } from './jar-voice.js'
 import { bump } from './motion.js'
 import { soloCatch } from './tinaja-solo-catch.js'
 import { lob, warmWelcome } from './tinaja-welcome.js'
@@ -152,7 +154,11 @@ export function gulp(guest) {
 				thrown = null
 				chewed = 0
 				swallowed = t
-				sound(GULP, p, 0.9, 0.65)
+				const gain = 1 / (1 + (distance / 6) ** 2)
+				const right = (start.at.x - p.x) * Math.cos(p.yaw) - (start.at.z - p.z) * Math.sin(p.yaw)
+				const pan = THREE.MathUtils.clamp((1.15 * right) / Math.max(distance, 1), -0.9, 0.9)
+				if (distance < 24)
+					onBus('world', () => playSound('tinaja.gulp', { spatial: { gain, pan } }))
 			}
 		}
 		if (meal) {
