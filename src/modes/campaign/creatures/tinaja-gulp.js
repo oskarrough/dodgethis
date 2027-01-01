@@ -3,7 +3,7 @@ import T from '../tune.js'
 import { GULP, SPIT, jarVoice } from './jar-voice.js'
 import { bump } from './motion.js'
 import { soloCatch } from './tinaja-solo-catch.js'
-import { warmWelcome } from './tinaja-welcome.js'
+import { lob, warmWelcome } from './tinaja-welcome.js'
 import { yourBall } from './your-throw.js'
 
 // Tinaja's habit on her rug in Potter's Yard: hit her anywhere and she swallows your ball, thinks about
@@ -143,7 +143,7 @@ export function gulp(guest) {
 			// You called it home out of its belly.
 			meal = null
 			streak = 0
-			sulk = t
+			if (!busy && p.held !== null) welcome.empty()
 		}
 		if (!meal) {
 			const ball = yourBall(sim.balls)
@@ -204,7 +204,7 @@ export function gulp(guest) {
 		const hic = bump((t - hiccup) / 0.3)
 		const slump = bump((t - sulk) / 1.1)
 		// A challenge can be what makes it spit, so that it always sees through.
-		const retch = bump((t - spat + 0.02) / 0.4)
+		const retch = lob(t - spat)
 		const squash =
 			ease *
 				(0.015 * breath +

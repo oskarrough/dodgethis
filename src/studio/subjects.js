@@ -1365,6 +1365,26 @@ export const groups = [
 
 export const subjects = [
 	jar('tinaja'),
+	{
+		id: 'tinaja-rug',
+		of: 'tinaja',
+		scene: 'On her rug',
+		name: 'Tinaja on her rug',
+		group: 'world',
+		takes: [
+			{ id: 'slump', name: 'Slump' },
+			{ id: 'now', name: 'Empty lob' },
+		],
+		actions: [clip('empty', 'Empty lob', studioWelcome.empty.end)],
+		build(holder) {
+			const figure = jarFigure('tinaja')
+			holder.add(figure.root)
+			return {
+				draw: (t, action, take) => studioWelcome.empty.draw(figure, t, take),
+				dispose: () => figure.dispose(),
+			}
+		},
+	},
 	joinedJars(),
 	jar('botijo'),
 	gaban(),

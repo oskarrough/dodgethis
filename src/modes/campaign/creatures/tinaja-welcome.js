@@ -170,6 +170,30 @@ function proud(t, rally) {
 	return pose
 }
 
+// The same heave whether or not there's a ball left to spit.
+export const lob = (t) => bump((t + 0.02) / 0.4)
+const EMPTY = 2.2
+function empty(t) {
+	const { pose, mix } = posing()
+	mix({ lean: -0.25, squash: 0.2, open: 0.25, droop: 1 }, ease(t, 0, 0.22))
+	mix(
+		{ open: 3, pupil: 1, y: 1, left: 1, right: 1, lean: 0, squash: 0, droop: 0 },
+		ease(t, 0.22, 0.16),
+	)
+	const heave = lob(t - 0.26)
+	pose.lean += 0.35 * heave
+	pose.squash -= 0.2 * heave
+	// Follow the absent ball up, check under one handle, then spot it in the glove.
+	mix({ lean: -0.24, open: 3.4 }, ease(t, 0.51, 0.2))
+	mix({ spin: 0.75, lean: 0.32, x: 1, y: -1, left: 0 }, ease(t, 0.87, 0.25))
+	mix(
+		{ spin: -0.32, lean: 0.08, x: -1, y: -0.8, pupil: 0.65, right: 0, droop: 1.8 },
+		ease(t, 1.32, 0.18),
+	)
+	mix(rest, ease(t, 1.8, EMPTY - 1.8))
+	return pose
+}
+
 // The handles are loose, and hear of everything a moment later.
 const RAISED = { lift: 0.3, droop: 0.5 }
 function wear(figure, poseAt, age, weight) {
@@ -198,7 +222,7 @@ function wear(figure, poseAt, age, weight) {
 export function warmWelcome({ start }, { hopped, landed }) {
 	const { figure } = start
 	const missed = absence({ far: FAR, gone: GONE, near: GREET })
-	let mood = null // 'welcome', 'missing' or 'proud'
+	let mood = null
 	let age = 0
 	let looked = -1
 	let weight = 0
@@ -247,14 +271,20 @@ export function warmWelcome({ start }, { hopped, landed }) {
 			if (before < BURST && age >= BURST) hopped(player)
 			for (const at of LANDINGS) if (before < at && age >= at) landed(player)
 		}
-		if (taken) stopping = true
+		if (taken || (mood === 'empty' && player.held === null)) stopping = true
 		if (stopping) weight = Math.max(0, weight - dt / YIELD)
 		const poseAt = {
 			welcome: welcomed,
+			empty,
 			missing: (t) => missing(t, looked - (age - t)),
 			proud: (t) => proud(t, long),
 		}[mood]
-		const over = { welcome: age >= END, missing: looked >= OVER, proud: age >= PRIDE }[mood]
+		const over = {
+			welcome: age >= END,
+			missing: looked >= OVER,
+			proud: age >= PRIDE,
+			empty: age >= EMPTY,
+		}[mood]
 		if (weight === 0 || over) {
 			mood = null
 			weight = 0
@@ -268,6 +298,7 @@ export function warmWelcome({ start }, { hopped, landed }) {
 	function presence() {
 		if (!mood) return 0
 		const over = {
+			empty: ease(age, 1.8, EMPTY - 1.8),
 			welcome: ease(age, PEEK + 0.6, 0.5),
 			missing: ease(looked, RISE, OVER - RISE),
 			proud: ease(age, CALM, PRIDE - CALM),
@@ -276,12 +307,26 @@ export function warmWelcome({ start }, { hopped, landed }) {
 	}
 	// Nothing else amuses her while this is going on, or about to.
 	const busy = (distance) => mood !== null || (missed.due && distance < EXPECT)
-	return { step, presence, busy, state: () => ({ mood, due: missed.due, age, looked }) }
+	return {
+		step,
+		presence,
+		busy,
+		empty: () => begin('empty'),
+		state: () => ({ mood, due: missed.due, age, looked }),
+	}
 }
 
 // Studio's clips. In the second you look back a second and a half after you walked off.
 const LOOK = 1.5
 export const studioWelcome = {
+	empty: {
+		end: EMPTY,
+		draw(figure, t, take) {
+			if (take !== 'slump') return wear(figure, empty, t, 1)
+			const slump = bump(t / 1.1)
+			return wear(figure, () => ({ ...rest, squash: 0.12 * slump, lean: 0.18 * slump }), t, 1)
+		},
+	},
 	welcome: {
 		end: END + 0.3,
 		markers: [{ t: BURST, kind: 'arrive' }, ...LANDINGS.map((t) => ({ t, kind: 'land' }))],
