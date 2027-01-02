@@ -347,7 +347,7 @@ function restingPuffer(start, seed, { stonework, floor }, lineClear, cleared, an
 			}
 			// Going to his post he is wherever the walk has just put him.
 			const where = start.astray ? { x: root.position.x, y: ground, z: root.position.z } : mine
-			const { pose } = breath
+			const pose = breath.drawn
 			const shown = full
 				? { ...pose, face: holdingBall(pose.beat, full) }
 				: asks > 0.02

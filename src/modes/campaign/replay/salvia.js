@@ -94,6 +94,7 @@ export function createReplaySalvia(missile) {
 			roll: 0.17 * shove - 0.07 * follow,
 			pull: 0.2 * shove * free - 0.08 * follow,
 			lift: -0.16 * scoop * free - 0.08 * follow + 0.06 * waft,
+			breath: (1 - run) * (1 - fallen) * Math.sin(t * 2.4),
 			grip: held.visible ? 1 : 0,
 			hand: frame.hand ?? undefined,
 			trail: {

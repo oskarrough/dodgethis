@@ -105,7 +105,11 @@ export function pufferBreath(seed = 1) {
 	const shoved = { x: 0, z: 0 } // and how far you have made him bob aside
 	const cues = []
 	let yaw = null // the way he faces, or null to leave it to the walk
-	let pose
+	let pose // where he is and how big, by the rules: your ball meets this one
+	let drawn // and what you see of him, who never changes his shape between two frames
+	let shown // the mode he was last drawn in
+	let beat // seconds of paddling, faster or slower as he goes
+	let carried // what is left of the last mode's shape
 	let rise = RISE.high
 
 	const go = (next) => {
@@ -120,9 +124,11 @@ export function pufferBreath(seed = 1) {
 
 	function reset() {
 		go('rest')
-		clock = strain = air = looked = unlooked = cool = tries = panted = 0
+		beat = clock = strain = air = looked = unlooked = cool = tries = panted = 0
 		patience = B.patience[0]
 		quirk = alibi = flight = from = yaw = null
+		shown = drawn = null
+		carried = {}
 		called = false
 		at.x = at.z = shoved.x = shoved.z = 0
 		cues.length = 0
@@ -325,13 +331,46 @@ export function pufferBreath(seed = 1) {
 		shoved.z += (z - shoved.z) * k
 	}
 
-	function draw() {
+	function draw(dt = 0) {
 		const p = figureOf(mode, t, { clock, strain, air, quirk, alibi, flight, from, tries, rise })
 		p.x = at.x + shoved.x
 		p.z = at.z + shoved.z
 		p.yaw = yaw === null ? null : yaw + (p.turn ?? 0)
 		if (mode === 'fly' || mode === 'bump') p.yaw = flight.yaw + (p.turn ?? 0)
 		pose = p
+		drawn = settle(p, dt)
+	}
+
+	// A new mode begins from the shape the last one left, and lets go of the difference in a few frames.
+	function settle(p, dt) {
+		beat += dt * (PACE[mode] ?? 1)
+		const next = { ...p, beat, face: { brace: 0, big: 0, ...p.face } }
+		if (mode === 'bump') {
+			// The floor takes a moment to flatten him. The rules have him flat as he touches it.
+			const late = t - SQUASH
+			const flat = late < 0 ? ease(t / SQUASH) : exp(-late * 11) * cos(late * 26)
+			next.tall = 0.88 - 0.42 * flat
+			next.wide = 1.04 + 0.3 * flat
+			next.center += SPENT * (next.tall - p.tall)
+		}
+		const was = drawn
+		if (was && shown !== mode) {
+			for (const key of SHAPE) carried[key] = was[key] - next[key]
+			for (const key of TURNS) carried[key] = wrap((was[key] ?? 0) - (next[key] ?? 0))
+			if (was.yaw === null || next.yaw === null) carried.yaw = 0
+			for (const key of FACE) carried[key] = was.face[key] - next.face[key]
+			carried.cheeks = was.face.cheeks.map((full, i) => full - next.face.cheeks[i])
+		}
+		shown = mode
+		if (!carried.cheeks) return next
+		const k = exp(-22 * dt)
+		for (const key of [...SHAPE, ...TURNS, ...FACE]) carried[key] *= k
+		carried.cheeks = carried.cheeks.map((left) => left * k)
+		for (const key of SHAPE) next[key] += carried[key]
+		for (const key of TURNS) if (next[key] !== null) next[key] += carried[key]
+		for (const key of FACE) next.face[key] += carried[key]
+		next.face.cheeks = next.face.cheeks.map((full, i) => full + carried.cheeks[i])
+		return next
 	}
 
 	reset()
@@ -347,7 +386,7 @@ export function pufferBreath(seed = 1) {
 			clock += dt
 			breathe(dt, you, yard)
 			shove(dt, you, yard)
-			draw()
+			draw(dt)
 		},
 		// Accept a Challenge and he is back in his place before the nod.
 		recall(you) {
@@ -398,6 +437,9 @@ export function pufferBreath(seed = 1) {
 		get pose() {
 			return pose
 		},
+		get drawn() {
+			return drawn
+		},
 		get tries() {
 			return tries
 		},
@@ -406,6 +448,14 @@ export function pufferBreath(seed = 1) {
 		},
 	}
 }
+
+// How fast he paddles, where it isn't by the clock.
+const PACE = { fly: 1.4, dizzy: 0.3, hop: 0.8 }
+const SQUASH = 0.06 // seconds from touching the floor to lying flat on it
+// What of his shape is carried over from one mode to the next.
+const SHAPE = ['center', 'radius', 'y', 'wide', 'tall']
+const TURNS = ['pitch', 'roll', 'yaw']
+const FACE = ['brace', 'big']
 
 // The moments, by strain, when a squeak gets out.
 const LEAKS = [0.34, 0.56, 0.72, 0.84, 0.94]
@@ -542,7 +592,7 @@ function figureOf(mode, t, { clock, strain, air, quirk, alibi, flight, from, tri
 		p.roll = -2 * PI * flight.spin * easeOver(u, 0.02, 0.93)
 		p.wide = 1 + 0.07 * sin(t * 61) * (1 - u)
 		p.tall = 1 - 0.07 * sin(t * 61) * (1 - u) - 0.12 * u
-		p.beat = clock * 1.4
+		p.beat = clock * PACE.fly
 		face.wide = 1
 		face.big = 0.5 * (1 - u)
 		face.open = 1
@@ -568,7 +618,7 @@ function figureOf(mode, t, { clock, strain, air, quirk, alibi, flight, from, tri
 		p.center = SPENT * p.tall
 		p.roll = 0.32 * over * sin(t * 7)
 		p.pitch = 0.16 * over * cos(t * 7)
-		p.beat = clock * 0.3
+		p.beat = clock * PACE.dizzy
 		face.daze = over
 		face.lookX = 0.24 * over * cos(t * 13)
 		face.lookY = 0.2 * over * sin(t * 13)
@@ -588,7 +638,7 @@ function figureOf(mode, t, { clock, strain, air, quirk, alibi, flight, from, tri
 		p.tall = 0.88 + 0.2 * up
 		p.wide = 1.06 - 0.1 * up
 		p.roll = 0.14 * (Math.floor(n) % 2 ? 1 : -1) * up
-		p.beat = clock * 0.8
+		p.beat = clock * PACE.hop
 		face.press = 0.7
 		// One sidelong look on the way, to see whether you saw.
 		face.lookX = 0.26

@@ -247,8 +247,11 @@ export function tiptoePose(step, look) {
 }
 
 // Standing exactly as you are standing. `peep` is a glance, to see how it is going.
+// Keeping still is the one thing it can't copy: it breathes, and shifts from foot to foot.
 export const mimicPose = (age, look, pitch, peep) => ({
 	...standing,
+	squash: 1 + 0.02 * sin(age * 2.9),
+	roll: 0.035 * sin(age * 1.45),
 	look: peep ? look : 0,
 	lean: clamp(-pitch * 0.3, -0.25, 0.25),
 	// It arrives a touch too tall.
@@ -256,8 +259,8 @@ export const mimicPose = (age, look, pitch, peep) => ({
 	open: peep ? 1.25 : 0.85,
 	brow: peep ? 1 : 0.5,
 	gaze: [0, peep ? 0.3 : clamp(pitch * 1.4, -1, 1)],
-	crest: 0.05,
-	arms: both(0.28),
+	crest: 0.05 + 0.08 * sin(age * 2.9 - 0.7),
+	arms: both(0.28 + 0.04 * sin(age * 2.9)),
 })
 
 // You have set off without it. Its legs go first.

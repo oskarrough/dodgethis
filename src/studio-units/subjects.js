@@ -504,9 +504,9 @@ function playBreath({ from, end, aside = [0, 0], go = 1 }) {
 		breath.step(1 / 60, you, yard)
 		if (t !== null) t += 1 / 60
 		else if (breath.mode === from && breath.tries >= (from === 'notice' ? 0 : go)) t = 0
-		if (t !== null) frames.push(breath.pose)
+		if (t !== null) frames.push({ before: breath.pose, now: breath.drawn })
 	}
-	return (at) => frames[Math.min(frames.length - 1, Math.max(0, Math.floor(at * 60)))]
+	return (at) => frames[Math.min(frames.length - 1, Math.max(0, Math.floor(at * 60 + 1e-6)))]
 }
 
 function restingPuffer() {
@@ -516,6 +516,11 @@ function restingPuffer() {
 		scene: 'Breath',
 		name: 'Puffer holding his breath',
 		group: 'world',
+		// By the rules alone, and as he is drawn.
+		takes: [
+			{ id: 'before', name: 'Before' },
+			{ id: 'now', name: 'Now' },
+		],
 		actions: breathClips.map(({ id, name, end }) => clip(id, name, end)),
 		build(holder) {
 			const figure = pufferFigure(0, null)
@@ -524,9 +529,9 @@ function restingPuffer() {
 			const played = {}
 			const home = { x: 0, y: 0, z: 0 }
 			return {
-				draw(t, action) {
+				draw(t, action, take = 'now') {
 					played[action] ??= playBreath(breathClips.find(({ id }) => id === action))
-					const pose = played[action](t)
+					const pose = played[action](t)[take]
 					drawBreath(figure, { ...pose, yaw: pose.yaw ?? 0 }, home)
 				},
 				dispose: () => figure.dispose(),

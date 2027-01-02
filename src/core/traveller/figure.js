@@ -129,6 +129,7 @@ export function createTraveller(own, { size = 1, patch, outfit } = {}) {
 			hand = fallback,
 			lean = 0,
 			roll = 0,
+			breath = 0, // -1 to 1, out to in; it never moves the glove or what it holds
 			lift = 0,
 			fistLift = 0,
 			pull = 0,
@@ -150,9 +151,17 @@ export function createTraveller(own, { size = 1, patch, outfit } = {}) {
 		const bow = -0.15 * run - 0.31 * dash - 0.21 * release + 0.13 * reach
 		const sway = 0.07 * swing
 		coat.rotation.set(bow + lean, -0.38 * release + 0.18 * reach + 0.095 * swing, sway + roll)
-		coat.scale.set(1 + 0.094 * land, 1 - 0.117 * land, 1 + 0.054 * land)
+		coat.scale.set(
+			1 + 0.094 * land + 0.012 * breath,
+			1 - 0.117 * land + 0.012 * breath,
+			1 + 0.054 * land + 0.018 * breath,
+		)
 		coat.updateMatrix()
-		head.rotation.set(0.31 * pitch - 0.7 * bow - 0.13 * land, -0.58 * coat.rotation.y, -0.3 * sway)
+		head.rotation.set(
+			0.31 * pitch - 0.7 * bow - 0.13 * land + 0.02 * breath,
+			-0.58 * coat.rotation.y,
+			-0.3 * sway,
+		)
 		for (const { s, boot, leg } of legs) {
 			const stridePhase = s * run * Math.cos(step)
 			const trailing = rise * (s < 0 ? 0.25 : 0.14) + 0.17 * dash
@@ -185,7 +194,7 @@ export function createTraveller(own, { size = 1, patch, outfit } = {}) {
 		sleeve(left, -1, cuff)
 		fist.position.set(
 			0.386 + 0.16 * release + 0.07 * tuck,
-			height - 0.164 + 0.059 * rise + fistLift,
+			height - 0.164 + 0.059 * rise + fistLift + 0.012 * breath,
 			-0.142 + 0.178 * swing + 0.16 * release,
 		)
 		sleeve(right, 1, fist.position)
