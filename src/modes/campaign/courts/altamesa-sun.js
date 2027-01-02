@@ -40,11 +40,61 @@ export function drawnSun(own) {
 				// Distance along the stone includes both the run and the drop.
 				vec2 sheet = stair ? vec2(p.x - 67. + 7.2 - p.y, p.z - 70. + 6.75)
 				                   : vec2(east ? p.z - 56.75 : p.x - 74.75, 7.18 - p.y);
-				vec2 grain = vec2(.0012,.00206) * vec2(fleck - .5, pore - .5);
-				vec4 pigment = texture2D(wax, sheet / vec2(15.5, 8.) + grain);
-				vec3 shade = pigment.rgb * vec3(.23,.2,.24) + vec3(.009,.009,.027);
-				vec3 honey = pigment.rgb * vec3(1.34,1.08,.8);
-				col = mix(col, mix(shade, honey, direct) * (1. + .24 * (pore - .5)), pigment.a);
+				${waxColour}
+			}
+		`,
+	}
+}
+
+const waxColour = /* glsl */ `
+	vec2 grain = vec2(.0012,.00206) * vec2(fleck - .5, pore - .5);
+	vec4 pigment = texture2D(wax, sheet / vec2(15.5, 8.) + grain);
+	vec3 shade = pigment.rgb * vec3(.23,.2,.24) + vec3(.009,.009,.027);
+	vec3 honey = pigment.rgb * vec3(1.34,1.08,.8);
+	col = mix(col, mix(shade, honey, direct) * (1. + .24 * (pore - .5)), pigment.a);
+`
+
+// The rays over the bars keep their wax. Inside, use the same drawing as a
+// shallow cut in the stone, with just the lower edge catching the light.
+const cutSun = /* glsl */ `
+	vec2 uv = sheet / vec2(15.5, 8.);
+	vec2 nick = vec2(.003, .007);
+	float cut = smoothstep(.1, .34, texture2D(wax, uv).g);
+	float lip = smoothstep(.1, .34, texture2D(wax, uv - nick).g);
+	col *= 1. - .15 * cut + .22 * (lip - cut);
+`
+
+// Read the cuts as one length of cliff, including where a pier turns a corner.
+// Leave the pavement, the flowers of the Bastion and the pale window frames alone.
+export const strata = {
+	paint: /* glsl */ `
+		if (abs(N.y) < .6 && clay.r > clay.g * 2. && lipHeight > -1.5) {
+			float fault = p.y + .22 * bed + .07 * drip + .015 * tuft;
+			float course = mod(fault, 1.86);
+			float seam = 1. - smoothstep(.016,.052,abs(course - .78));
+			float ochreBand = smoothstep(.83,.88,course) - smoothstep(1.02,1.12,course);
+			col *= 1. - .22 * seam + vec3(.24,.32,.14) * ochreBand;
+		}
+	`,
+}
+
+export function crossfireSun(sun, outside = false) {
+	if (!sun) return
+	const stone = outside
+		? `abs(p.x - 44.) < 2.5 && p.z > 85. && p.z < 85.35 && N.z < -.5 && p.y > 6.`
+		: `p.z < -6.9 && p.z > -7.5 && N.z > .5 && p.y > 0.`
+	const sheet = outside
+		? 'vec2(10.25 - (p.x - 44.) * 2.15, 5.5 - (p.y - 6.8) * 2.15)'
+		: 'vec2(10.25 + (p.x + 6.) * 1.8, 5.5 - p.y * 1.8)'
+	return {
+		...sun,
+		paint: /* glsl */ `
+			if (painted && ${stone}) {
+				vec2 sheet = ${sheet};
+				vec3 rock = col;
+				${outside ? waxColour : cutSun}
+				float edge = length(sheet - vec2(10.25, 5.5));
+				col = mix(rock, col, .84 * (1. - smoothstep(4.66, 5.18, edge)));
 			}
 		`,
 	}

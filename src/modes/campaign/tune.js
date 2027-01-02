@@ -270,7 +270,7 @@ export default {
 	speed: 4.55,
 	accel: 14, // per second: how quickly she reaches the speed you ask for, and stops
 	jump: 8.2,
-	hang: { scale: 0.22, crest: 1.5, edge: 4.7 }, // world speed at the crest; vertical speed thresholds in m/s
+	hang: { scale: 0.22, crest: 3.0, edge: 7.4, fallCrest: 2.6, fallEdge: 6.4 }, // world speed at the crest; rising and falling vertical speed thresholds in m/s
 	gravity: 18,
 	dash: { speed: 19, time: 0.16, cooldown: 0.55 },
 	radius: 0.45,

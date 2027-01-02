@@ -30,7 +30,6 @@ import { bump, clamp, ease, wrap } from './motion.js'
 // `busy` is true when the mochuelo should go home, as for a Challenge.
 
 const LEVEL = 9
-const AT = { x: 57.5, z: 53 } // world: the middle of the bay past the pier, clear of the jar's floor
 const REST = -1.88 // the way its feet point: at the opening you come in by
 const NEAR = 5 // it watches you this close
 const WRUNG = 1.5 * Math.PI * 2 // all the thread its belly has
@@ -185,7 +184,8 @@ export function glazedParts() {
 	return { part, glaze, glazed, thrown, dispose }
 }
 
-export function roscaFigure(scene, archipelago, signal) {
+export function roscaFigure(scene, archipelago, signal, east = 0) {
+	const AT = { x: 57.5 + east, z: 53 } // the middle of the bay past the pier
 	const floorY = archipelago.islands.find((i) => i.level === LEVEL).offset.y
 	const bodyTop = FOOT + RINGS.length * RING
 

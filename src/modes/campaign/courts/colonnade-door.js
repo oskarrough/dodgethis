@@ -19,15 +19,21 @@ export function colonnadeDoor(scene, signal, memory, cleared) {
 	const keep = (o) => (owned.push(o), o)
 
 	const porcelain = keep(makeStyleMaterial('cream'))
-	const glaze = keep(makeStyleMaterial('teamB'))
+	const glaze = keep(makeStyleMaterial('seaTeal'))
 	const frame = new THREE.Group()
 	frame.name = 'colonnade-door'
 	// Twin porcelain jambs and lintel flush against Heltborg's north terracotta wall (z = -6.0).
+	const cuff = keep(new THREE.BoxGeometry(0.4, 0.13, 0.4))
 	const jambGeo = keep(new THREE.BoxGeometry(0.36, 2.58, 0.36))
 	for (const side of [-1, 1]) {
 		const jamb = new THREE.Mesh(jambGeo, porcelain)
 		jamb.position.set(door.x + side * 1.48, y + 1.29, -5.82)
 		frame.add(jamb)
+		for (const h of [0.26, 0.5, 2.38]) {
+			const band = new THREE.Mesh(cuff, glaze)
+			band.position.set(jamb.position.x, h, -5.82)
+			frame.add(band)
+		}
 	}
 	const lintel = new THREE.Mesh(keep(new THREE.BoxGeometry(3.38, 0.28, 0.42)), porcelain)
 	lintel.position.set(door.x, y + 2.68, -5.8)

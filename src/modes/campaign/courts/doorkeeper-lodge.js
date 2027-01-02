@@ -111,7 +111,10 @@ export const backOnPorch = (last, at) =>
 		? { x: -56.6, y, z: 76.4, yaw: -0.8, pitch: 0 }
 		: null
 
-export function buildDoorkeeperLodge({ block, dome }) {
+// A side entrance on the north of the porch, beyond the plate and short of the lamp.
+export const porchTurn = { x: -56.85, z: middle - half - 1.95, half: 1.95 }
+
+export function buildDoorkeeperLodge({ block, dome }, fromWater = false) {
 	const mid = (a, b) => (a + b) / 2
 	const top = y + 3
 	block('sand', mid(porch.east, back), middle, porch.east - back, half * 2, y - 2.4, y, 0.08)
@@ -119,7 +122,11 @@ export function buildDoorkeeperLodge({ block, dome }) {
 	for (const s of [-1, 1]) {
 		// The west bridge's rail runs along the porch, on the stairs' side as far as their head.
 		const kerb = middle + s * (half - 0.14)
-		rail({ block }, [porch.west, kerb], [s < 0 ? lodgeSpots.lamp.x + 0.1 : porch.east, kerb])
+		const end = s < 0 ? lodgeSpots.lamp.x + 0.1 : porch.east
+		if (fromWater && s < 0) {
+			rail({ block }, [porch.west, kerb], [porchTurn.x - 1.65, kerb])
+			rail({ block }, [porchTurn.x + 1.65, kerb], [end, kerb])
+		} else rail({ block }, [porch.west, kerb], [end, kerb])
 		block('porcelain', mid(porch.west, back), kerb, porch.west - back, 0.28, y, y + 2.1, 0.05)
 		block('celadon', mid(room.east, back), kerb, room.east - back, 0.44, y + 2.1, y + 2.26, 0.05)
 		// Either side of the door, a pier with a little cap.

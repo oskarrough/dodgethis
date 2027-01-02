@@ -3,6 +3,8 @@ import { count, setPlace } from '../../core/telemetry.js'
 import * as THREE from 'three'
 import { createCamera } from './camera.js'
 import { buildArchipelago, earns, nearestIsland, placeName } from './courts/archipelago.js'
+import { moved } from './courts/land-plan.js'
+import { fourRoads, onMark, roadRoom } from './courts/four-roads.js'
 import { buildApproachCourt } from './courts/architecture.js'
 import { createArchipelagoView } from './courts/archipelago-view.js'
 import { upLasagna, walkOnLasagna } from './courts/lasagna-walk.js'
@@ -42,6 +44,7 @@ import { carried, createReins } from './creatures/king.js'
 import { gabanDoor } from './courts/gaban-door.js'
 import { afterYouDoor } from './courts/after-you-door.js'
 import { bellGable } from './courts/bell-gable.js'
+import { bellView } from './courts/bell-passage.js'
 import { chaseDoors } from './courts/chase-doors.js'
 import { glazierDoor, pouredGlaze } from './courts/glazier-door.js'
 import { nidoDoor } from './courts/nido-door.js'
@@ -174,7 +177,7 @@ export function startArchipelago(
 	mesa,
 	mountEditorNav,
 	startRound,
-	{ covered = false } = {},
+	{ covered = false, visit = {} } = {},
 ) {
 	const params = new URLSearchParams(location.search)
 	const fromStudio = params.get('from') === 'studio'
@@ -187,6 +190,10 @@ export function startArchipelago(
 	// Only a plain walk launched from Home may touch a save, even on Reload or Forward.
 	const guest = fromStudio || params.has('editor') || guestOptions.some((key) => params.has(key))
 	const gameId = guest ? null : history.state?.gameId
+	// Old location links (including the newspaper) use the original coordinates.
+	// New copies identify their map. A plain /play always opens the four lands.
+	const connected = !guest || (params.has('lands') && !fromStudio && !params.has('editor') && !plan)
+	const arcade = connected && params.has('arcade')
 	// ?voyage puts you aboard at Water with the ferry ready to sail home, and ?voyage=2.55 holds the crossing
 	// at that second. &look=0,1.1 is the yaw and pitch you face with.
 	// &friends=5,6,10 are the levels you have won, in order, in any preview, and &inked dips the ball in your hand.
@@ -194,39 +201,67 @@ export function startArchipelago(
 	// Nothing of it is saved.
 	const aboard = params.has('voyage')
 	const held = Number(params.get('voyage')) || 0
-	const memory = !gameId
+	const save = !gameId
 		? null
-		: worldMemory(gameId, (failure) => {
-				showStartNote(
-					failure === 'changed'
-						? 'Another tab changed this game. This walk won’t be saved.'
-						: 'This browser can’t save this walk.',
-				)
-			})
-	const preview = !memory
+		: worldMemory(
+				gameId,
+				(failure) => {
+					showStartNote(
+						failure === 'changed'
+							? 'Another tab changed this game. This walk won’t be saved.'
+							: 'This browser can’t save this walk.',
+					)
+				},
+				arcade,
+			)
+	// Guests carry the walk across the Arcade round trip, never across reloads.
+	const memory =
+		save ??
+		(!guest
+			? {
+					...visit,
+					cleared: new Set(visit.cleared),
+					remember({ at, ...changes }) {
+						if (at && !arcade) visit.at = at
+						Object.assign(visit, changes)
+					},
+				}
+			: null)
+	const preview = !save
 	const firstWalk =
 		memory && !memory.at && !memory.cleared.size && !matchMedia('(pointer: coarse)').matches
 	setPlace('world')
 	const found = discoveries()
 	const cleared = memory?.cleared ?? new Set()
 	// Guests keep their times for this walk. Studio controls can change the fight.
-	const ordinary = params.size === 0 || (params.size === 1 && params.has('at'))
+	const ordinary =
+		params.size === 0 || (params.size === 1 && (params.has('at') || params.has('arcade')))
 	let combatBests = ordinary ? (memory?.combatBests ?? {}) : null
 	// The old victories with flags never went in `cleared`. The ferry counts that list.
 	const flags = memory ?? {}
 	const friends = preview ? (params.get('friends') ?? (aboard ? '5,6,10' : '')) : ''
-	const victories = friends
-		.split(',')
-		.map((n) => catalogue.get(Number(n)))
-		.filter(Boolean)
-	for (const { flag } of victories) if (flag) flags[flag] = true
+	for (const n of friends.split(',')) {
+		const victory = catalogue.get(Number(n))
+		if (victory?.flag) flags[victory.flag] = true
+		else if (victory) cleared.add(victory.island)
+	}
 	flags.king ||= preview && params.has('king')
+	const roads = connected ? fourRoads(cleared, flags, arcade) : null
+	function switchArcade() {
+		const url = new URL(location.href)
+		if (arcade) url.searchParams.delete('arcade')
+		else url.searchParams.set('arcade', '')
+		history.replaceState(history.state, '', url)
+		app.modes.start('campaign', { options: { world: true, visit } })
+	}
+	const allowed = (level) => !roads || roads.open(level)
+	const fightName = (level) => roads?.offer(level) ?? levelName(level)
 	const reins = createReins()
 	const riding = () => carried(sim.king)
 	let bellOpened = memory?.bell ?? false
 	let glassLatched = memory?.glass ?? false // the East Glass bell stands rung
 	let kilnOpen = memory?.kiln ?? false // Potter's Yard's bricked doorway is down
-	let waterOpen = memory?.water ?? false // the lever by the Water stair stands pulled
+	let waterOpen = roads?.waterfront || (memory?.water ?? false) // the lever by the Water stair stands pulled
 	// A preview starts with the travel portals asleep and forgets the walk after.
 	const earned = {
 		roofPortal: memory?.roofPortal ?? false,
@@ -235,9 +270,16 @@ export function startArchipelago(
 		bastionPortal: memory?.bastionPortal ?? false,
 	}
 	const toLevels = () => location.assign('/studio/levels/')
-	const back = () => (fromStudio ? toLevels() : app.modes.start('home'))
+	const back = () => {
+		if (arcade) return switchArcade()
+		if (fromStudio) return toLevels()
+		app.modes.start('home')
+	}
 	const canvas = document.querySelector('.app')
-	const archipelago = buildArchipelago()
+	const archipelago = buildArchipelago(roads)
+	const { glazier, 'orchard-loft': loftSite } = archipelago.moves
+	const east = archipelago.moves.altamesa?.x ?? 0
+	const race = archipelago.moves.race?.x ?? 0
 	const kingDecks = archipelago.editable
 		.filter(({ key }) => key.startsWith('island-level-'))
 		.map((d) => ({ ...d, level: Number(d.key.slice('island-level-'.length)) }))
@@ -266,11 +308,12 @@ export function startArchipelago(
 	const lasagnaStones = archipelago.islands.find((island) => island.name === 'lasagna').solids
 	const slowSun = createSlowSun(altamesa.print.pin, places.hollow)
 	const nightfall = createNight(slowSun)
-	const dial = createGnomonDial(places.gnomon, slowSun)
+	const dial = createGnomonDial(moved(places.gnomon, altamesa.offset), slowSun)
 	const dialStone = view.root
 		.getObjectByName(altamesa.name)
 		.children.find((m) => m.material?.uniforms?.pin)
 	const moonflowers = createMoonflowers(places.gnomon, dialStone.material.uniforms, slowSun)
+	moonflowers.group.position.x = east
 	walk.add(moonflowers.group)
 	const water = aqueductSounds(archipelago, run.signal)
 	const stream = createAqueductCurrent(archipelago, T.ballRadius)
@@ -290,6 +333,21 @@ export function startArchipelago(
 	)
 	// The smaller bell caged on the Sluice's lookout, and whether an ordinary walk has freed it.
 	let reunited = memory?.reunited ?? false
+	let bookmark = arcade ? null : memory?.at
+	if (save && bookmark && !bookmark.lands) {
+		// Keep the same spot on a moved island. A bridge that no longer
+		// exists returns the walker to the Aqueduct, not the roof below.
+		const old = nearestIsland(buildArchipelago(), bookmark)
+		const here = archipelago.islands.find((i) => i.name === old?.name)
+		bookmark = here
+			? {
+					...bookmark,
+					x: bookmark.x + (here.offset.x - old.offset.x),
+					y: bookmark.y + (here.offset.y - old.offset.y),
+					z: bookmark.z + (here.offset.z - old.offset.z),
+				}
+			: null
+	}
 	const ferry = createFerry(
 		view.root,
 		architecture,
@@ -298,7 +356,7 @@ export function startArchipelago(
 			aboard
 				? Array(T.ferry.acts).fill('water')
 				: ferryDeeds(cleared, { bell: bellOpened, rescue: reunited }),
-		aboard ? waterBerth : memory?.at,
+		aboard ? waterBerth : (bookmark ?? spawn),
 		{
 			goal: (from) => nearestUnbeaten(from),
 			lanterns: memory?.lanterns,
@@ -312,13 +370,17 @@ export function startArchipelago(
 	})
 	const statue = stoneFollower(walk, aqueductOffset, statueRoom, architecture.stonework)
 	architecture.stonework.push(statue.solid)
-	const rosca = roscaFigure(walk, archipelago, run.signal)
+	const rosca = roscaFigure(walk, archipelago, run.signal, east)
 	architecture.stonework.push(rosca.solid)
 	const momo = momoAt(walk, run.signal, { jars: () => pipe.jars, clear: lineClear })
 	architecture.stonework.push(...momo.solids)
 	const chair = chairFigure(walk, chairSpots, run.signal)
 	architecture.stonework.push(chair.solid)
-	const loft = chairFigure(walk, loftChair, run.signal)
+	const loft = chairFigure(
+		walk,
+		{ home: moved(loftChair.home, loftSite), hide: moved(loftChair.hide, loftSite) },
+		run.signal,
+	)
 	architecture.stonework.push(loft.solid)
 	const snapperWaits = () => !cleared.has('island-level-4')
 	const keeper = doorkeeper(walk, lodgeSpots, run.signal, {
@@ -332,10 +394,10 @@ export function startArchipelago(
 		},
 	})
 	architecture.stonework.push(keeper.solid)
-	const seesaw = pufferSeesaw(walk, run.signal, () => !cleared.has('island-level-9'))
+	const seesaw = pufferSeesaw(walk, run.signal, () => !cleared.has('island-level-9'), east)
 	architecture.stonework.push(seesaw.solid)
-	const skim = skimmer(walk, run.signal)
-	const pennants = roadPennants(walk, run.signal)
+	const skim = skimmer(walk, run.signal, east)
+	const pennants = roadPennants(walk, run.signal, archipelago.pennants)
 	const ippo = ippoStroll(walk, run.signal)
 	architecture.stonework.push(...ippo.solids)
 	architecture.stonework.push(...burrowSolids)
@@ -349,6 +411,7 @@ export function startArchipelago(
 		},
 	})
 	const copycat = copycatOn(walk, run.signal, () => repertoire(starts, cleared), {
+		dx: race,
 		won: memory?.copycat,
 		friend: memory?.copycatCatch,
 		best: memory?.copycatBest,
@@ -364,7 +427,7 @@ export function startArchipelago(
 		play.hand.admireSleeve()
 		saveProgress()
 	})
-	const mural = altamesaMural(view.root, run.signal, archipelago.islands)
+	const mural = altamesaMural(view.root, run.signal, archipelago.islands, east, roads?.waterfront)
 	const graffiti = worldGraffiti(view.root, run.signal, {
 		architecture,
 		extras: [mural.plaster],
@@ -634,7 +697,7 @@ export function startArchipelago(
 				herons: false,
 				oneBall: true,
 				king: kingAtHome(kingDecks, flags.king),
-				footing: [pouredGlaze],
+				footing: [moved(pouredGlaze, glazier)],
 			},
 			// The lens and shots can descend below zero here, so the zero-height slabs also stop them.
 			[...architecture.stonework, ...architecture.base],
@@ -791,7 +854,7 @@ export function startArchipelago(
 	}
 
 	function saveProgress() {
-		if (!memory || flying || closeEditor) return
+		if (!memory || arcade || flying || closeEditor) return
 		memory.remember({
 			at: { ...safe.at, yaw, pitch },
 			cleared: [...cleared],
@@ -848,9 +911,22 @@ export function startArchipelago(
 		app.intents.drain('local')
 	}
 
+	function goHome() {
+		// Also disembarks from the ferry, wakes the player and calls the ball home.
+		restart()
+		heldOver = false
+		cameOut = null
+		resume()
+		regionMusic.sync(walkIsland())
+	}
+
 	// The nearest stone's island (see nearestIsland); level 0 is the bridges and landings between them.
 	function nearestPlace(at) {
-		return placeName(nearestIsland(archipelago, at))
+		const island = nearestIsland(archipelago, at)
+		if (roads?.waterfront && island?.level === 2) return 'Aqueduct'
+		if (roads && island?.level) return roads.title(island.level)
+		if (island?.region) return island.region[0].toUpperCase() + island.region.slice(1)
+		return placeName(island)
 	}
 
 	// Where you stand and look; from Fly, the lens's eye and gaze (opened, the link lands you on the
@@ -872,8 +948,9 @@ export function startArchipelago(
 			'at',
 			[at.x, at.y, at.z, at.yaw, at.pitch].map((n) => Number(n.toFixed(2))).join(','),
 		)
-		for (const key of [...worldOptions, 'lens', 'biome', 'sky'])
+		for (const key of [...worldOptions, 'lens', 'biome', 'sky', 'arcade'])
 			if (params.has(key)) url.searchParams.set(key, params.get(key))
+		if (roads) url.searchParams.set('lands', '')
 		return { name: nearestPlace(at), url: url.href.replace(/=(?=&|$)/g, '').replaceAll('%2C', ',') }
 	}
 
@@ -882,7 +959,7 @@ export function startArchipelago(
 	function pause() {
 		saveProgress()
 		hud.setPlace(whereAmI().name)
-		hud.setTally(winCount(cleared, flags), catalogue.size)
+		hud.setTally(winCount(cleared, flags), catalogue.size + Number(!!roads))
 		water()
 		ferry.quiet()
 		active = throwOnCapture = false
@@ -1093,7 +1170,7 @@ export function startArchipelago(
 	}
 
 	function challenge(start) {
-		if (challenging) return
+		if (challenging || !allowed(start.island.level)) return
 		// He wants the ball even if you came by the other stair, or called for a rematch.
 		if (start === channeled && sim.player.held !== null) gabans.offer(start, sim)
 		if (takerOf(start)?.hit()) return
@@ -1499,7 +1576,7 @@ export function startArchipelago(
 	// Until you have beaten it, a clean throw at any other resting creature is a Challenge too. From a
 	// doorway it brings you the last step in. From farther off it hops until you come over.
 	function hitResting(start, ball) {
-		if (cleared.has(start.island.name) || ball.toss) return false
+		if (!allowed(start.island.level) || cleared.has(start.island.name) || ball.toss) return false
 		if (takerOf(start)?.hit()) return true
 		// Off a wall it is an accident, and so is one that only rolls up. Off the paving and still
 		// flying it is a low throw, and one that merely brushed a wall was meant for him too.
@@ -1552,7 +1629,7 @@ export function startArchipelago(
 			cleared.has(s.island.name) &&
 			!s.heron &&
 			!takerOf(s)?.waits &&
-			!(channel.waits && s.island.level === 2) &&
+			!(channel.waits && !archipelago.sluiceFoot && s.island.level === 2) &&
 			!s.keeps &&
 			T.post.rests[s.island.level] === undefined &&
 			challenging?.start !== s
@@ -1750,7 +1827,7 @@ export function startArchipelago(
 		// An empty hand only ever beckons the ball. With the ball in it, the beckon is for the ferryman
 		// or a creature, unless you look right away from the creature.
 		if (sim.player.held !== null) {
-			if (climbOn() || ferry.depart(sim.player)) return
+			if (climbOn() || ferry.depart(sim.player) || takeMark()) return
 			const { start, behind } = nearbyChallenger()
 			if (start && !behind) {
 				if (start === channeled && cleared.has(start.island.name)) return
@@ -1774,15 +1851,34 @@ export function startArchipelago(
 
 	// Whom the ferryman sends you to.
 	function nearestUnbeaten({ x, z }) {
-		const left = starts.filter((s) => !cleared.has(s.island.name))
+		const left = starts.filter((s) => allowed(s.island.level) && !cleared.has(s.island.name))
 		const far = ({ at }) => Math.hypot(at.x - x, at.z - z)
 		return left.length ? left.reduce((a, b) => (far(b) < far(a) ? b : a)).at : null
+	}
+
+	function paving() {
+		return (
+			roads?.waterfront &&
+			active &&
+			!flying &&
+			!challenging &&
+			!riding() &&
+			!ferry.sailing &&
+			onMark(sim.player)
+		)
+	}
+	function takeMark() {
+		const mark = paving()
+		if (!mark || !allowed(mark.level)) return false
+		const { x, y, z } = sim.player
+		startRoom(roadRoom(mark, cleared, flags, { x, y, z, yaw, pitch }))
+		return true
 	}
 
 	function answerInvitation() {
 		if (momo.asleep) return rouse()
 		if (swoop.active || climbOn()) return
-		if (ferry.depart(sim.player)) return
+		if (ferry.depart(sim.player) || takeMark()) return
 		// Enter answers only the invitation that is showing. A creature behind your shoulders
 		// shows none, so it is not challenged by a key pressed for something else.
 		const { start, behind } = nearbyChallenger()
@@ -1859,6 +1955,13 @@ export function startArchipelago(
 		if (flying && e.code === 'Space') return rig.rise(e)
 		if (active && e.code.startsWith('Arrow')) e.preventDefault()
 		if (e.repeat) return
+		if (
+			roads &&
+			active &&
+			e.code === 'KeyH' &&
+			!e.target?.closest?.('input,textarea,dialog,.tuner')
+		)
+			return goHome()
 		if (!fromStudio && active && (e.code === 'Backquote' || e.key === '~')) {
 			// The unshifted key belongs to the Tuner.
 			if (!e.shiftKey && e.key !== '~') return
@@ -2057,7 +2160,7 @@ export function startArchipelago(
 		stairOffset *= Math.exp(-16 * dt)
 		// A NaN here would stay forever and put the eye, and the water sounds, at NaN.
 		if (!Number.isFinite(stairOffset)) stairOffset = 0
-		if (!riding()) slowSun.walk(beforeX, beforeZ, p)
+		if (!riding()) slowSun.walk(beforeX - east, beforeZ, east ? { x: p.x - east, z: p.z } : p)
 		tellFacts()
 		if (p.grounded) {
 			walked += Math.hypot(p.x - beforeX, p.z - beforeZ)
@@ -2082,7 +2185,7 @@ export function startArchipelago(
 				: (upTowerStair(safe.at) ??
 					backOnWestGlass(safe.at) ??
 					backOnWestBridge(safe.at, p, cleared.has('island-level-3')) ??
-					backOnRaceBridge(safe.at, p) ??
+					backOnRaceBridge(safe.at, p, race) ??
 					backOnPorch(safe.at, p) ??
 					upLasagna(lasagnaStones, ground))
 			if (back) Object.assign(ground, back)
@@ -2137,12 +2240,24 @@ export function startArchipelago(
 		if (padStirs() && walking && momo.asleep) rouse()
 		if (walking) stepWalk(dt)
 		else swoop.hush()
+		markWays?.(sim.player, walking ? dt : 0)
 		view.setTime(elapsed, dt, walking ? sim.player : null)
 		if (active) slowSun.step(dt)
 		nightfall.step(active ? dt : 0)
 		let doorway
-		for (const room of rooms) room.draw(active ? dt : 0, sim.player, sim)
+		// A Challenge stops the walk. Until it begins, its greeting counts as part of the fight.
+		for (const room of rooms) room.draw(active ? dt : 0, sim.player, sim, !!challenging)
 		if (walking && !challenging && !swoop.active && !ferry.sailing && !riding()) {
+			const gate = roads?.near(sim.player)
+			if (gate) {
+				const down = gate === roads.below
+				const d = (sim.player.z - gate.z) * (down ? -1 : 1)
+				if (d < 1.1 && (down ? heading.z : -heading.z) > 0.3) {
+					if (down) return switchArcade()
+					if (allowed(gate.level)) return enterRoad(gate)
+				}
+				doorway = gate
+			}
 			for (const room of rooms) {
 				const door = room.cross(sim.player)
 				// These doors answer a step, not Enter. Name only the one straight ahead.
@@ -2158,7 +2273,7 @@ export function startArchipelago(
 					doorway = room
 				if (cameOut?.room === room && clearOf(room)) cameOut = null
 				if (door === 'enter') {
-					if (walksInto(room)) return startRoom(room)
+					if (allowed(room.level) && walksInto(room)) return startRoom(room)
 					continue
 				}
 				if (door) {
@@ -2198,7 +2313,12 @@ export function startArchipelago(
 			// as soon as you stand where it can: no second throw.
 			const s = eager.start
 			const p = sim.player
-			if (cleared.has(s.island.name) || Math.hypot(p.x - s.at.x, p.z - s.at.z) > 70) eager = null
+			if (
+				!allowed(s.island.level) ||
+				cleared.has(s.island.name) ||
+				Math.hypot(p.x - s.at.x, p.z - s.at.z) > 70
+			)
+				eager = null
 			else if (!challenging && active && !flying && !swoop.active && p.grounded && hears(s)) {
 				eager = null
 				challenge(s)
@@ -2208,11 +2328,16 @@ export function startArchipelago(
 		const passage = active && !flying && !swoop.active && ferry.invite(sim.player)
 		// An empty hand's right-click calls the ball and a can's throws water, so only Enter is offered then.
 		const keys = sim.player.held === null || graffiti.hand !== null ? 'enter' : 'all'
+		const mark = paving()
 		if (mountable()) hud.invite('Climb on', keys)
+		else if (mark && allowed(mark.level)) hud.invite(fightName(mark.level), keys)
 		else if (passage) hud.invite(passage, keys)
 		else if (challenging?.nod != null) hud.invite('Challenge accepted')
-		else if (doorway) hud.invite(levelName(doorway.level))
-		else if (walking && !nearby && sim.king?.mode === 'gloat') hud.invite(levelName(20))
+		else if (doorway)
+			hud.invite(doorway === roads?.below ? 'World below' : fightName(doorway.level))
+		else if (walking && !nearby && sim.king?.mode === 'gloat') hud.invite(fightName(20))
+		else if (roads && nearby && !behind && !challenging)
+			hud.invite(fightName(nearby.island.level), allowed(nearby.island.level) ? 'enter' : 'none')
 		else {
 			const offer =
 				nearby &&
@@ -2453,7 +2578,12 @@ export function startArchipelago(
 			view.skyAt(camera.eye)
 		}
 
-		if (active) moonflowers.draw(camera.eye, sim.player, dt)
+		if (active)
+			moonflowers.draw(
+				east ? camera.eye.clone().setX(camera.eye.x - east) : camera.eye,
+				east ? { ...sim.player, x: sim.player.x - east } : sim.player,
+				dt,
+			)
 		if (walking) pot?.draw(dt, camera.eye)
 		play.hand.rig.visible = active && !flying && camera.showHand
 		const bonked = mirrorEcho.takeBonk()
@@ -2577,7 +2707,7 @@ export function startArchipelago(
 		}
 		hud.update({
 			cameraDragging: rig.dragging,
-			title: active ? null : 'Archipelago',
+			title: active ? null : arcade ? 'Arcade' : roads ? nearestPlace(sim.player) : 'Archipelago',
 			action: active ? null : 'Resume',
 			knocked: false,
 			impact: false,
@@ -2662,7 +2792,7 @@ export function startArchipelago(
 		}
 		const free = active && !flying && !closeEditor && !round && !challenging
 		const met = free && !swoop.active && !ferry.sailing && sim.court.fight()
-		if (met) startKingRound(met)
+		if (met && allowed(20)) startKingRound(met)
 		if (round) return
 		if (calling && (calling.left -= dt) <= 0) {
 			calling = null
@@ -2696,6 +2826,10 @@ export function startArchipelago(
 			editLabel: 'Edit island',
 			onFly: fromStudio || debugWalk ? toggleFly : null,
 			onPlace: copyLocation,
+			worldMap: roads?.waterfront ? () => mural.sheet(sim.player) : null,
+			returnToAqueduct: !!roads,
+			arcade,
+			onArcade: memory && roads?.waterfront && !debugWalk ? switchArcade : null,
 			onAnswer: () => {
 				if (touch.using && active && !flying && !closeEditor) answerInvitation()
 			},
@@ -3132,15 +3266,15 @@ export function startArchipelago(
 		near: 2.9,
 		far: 10,
 		off: 0.42,
-		stair: { x: 0, z: 95 },
+		stair: { x: starts.find((s) => s.island.level === 1).ring.x, z: 95 },
 	}
-	function asideOf(s, next) {
+	function asideOf(s, aim) {
 		const p = sim.player
 		const { offset } = s.island
 		const { r } = s.bodies[0]
 		const local = ({ x, z }) => ({ x: x - offset.x, y: 0, z: z - offset.z })
 		const eye = { x: p.x, y: p.y + T.eye, z: p.z }
-		const heading = Math.atan2(p.x - next.at.x, p.z - next.at.z)
+		const heading = Math.atan2(p.x - aim.x, p.z - aim.z)
 		const beside = (at, to) => {
 			const dx = to.x - p.x
 			const dz = to.z - p.z
@@ -3155,7 +3289,7 @@ export function startArchipelago(
 				const at = { x: s.ring.x + dx, z: s.ring.z + dz }
 				const far = Math.hypot(at.x - p.x, at.z - p.z)
 				if (far < ASIDE.near || far > ASIDE.far) continue
-				if (beside(at, ASIDE.stair) < ASIDE.clear || beside(at, next.at) < ASIDE.clear) continue
+				if (beside(at, ASIDE.stair) < ASIDE.clear || beside(at, aim) < ASIDE.clear) continue
 				const off = Math.abs(angle(Math.atan2(p.x - at.x, p.z - at.z) - heading))
 				const cost = Math.abs(off - ASIDE.off) + 0.05 * far
 				if (off > 0.85 || cost >= least) continue
@@ -3467,14 +3601,15 @@ export function startArchipelago(
 	})
 	// The next fight for you to win, in the order the way on goes by. The first is the Yard's.
 	const isNext = ({ island }) =>
-		!cleared.has('heltborg') &&
-		[1, ...T.post.wayOn.order].find((level) => !cleared.has(`island-level-${level}`)) ===
-			island.level
+		roads
+			? allowed(island.level) && !cleared.has(island.name)
+			: !cleared.has('heltborg') &&
+				[1, ...T.post.wayOn.order].find((level) => !cleared.has(`island-level-${level}`)) ===
+					island.level
 	const puffers = restingPuffers(starts, architecture, lineClear, cleared, hitResting, isNext)
-	// A link's wins count before anybody is put where they live, as a saved game's do.
-	for (const { island, flag } of victories) if (!flag) cleared.add(island)
 	const homecoming = homecomings(walk, starts, cleared, run.signal, {
 		pool: view.basin,
+		east,
 		inkBall: view.inkBall,
 		kiln: crackedKiln,
 		stonework: architecture.stonework,
@@ -3505,19 +3640,27 @@ export function startArchipelago(
 		enter: () => flyer.visited(),
 		home: (won) => won && lasagna.visit(),
 	})
+	const chime = (at) => sounds.play({ kind: 'chime', ...at }, sim.player, at)
 	const rooms = [
-		...chaseDoors(walk, run.signal, memory, cleared),
-		gabanDoor(walk, run.signal, memory, cleared),
-		afterYouDoor(walk, run.signal, memory, cleared),
+		...chaseDoors(walk, run.signal, memory, cleared, east),
+		gabanDoor(
+			walk,
+			run.signal,
+			memory,
+			cleared,
+			archipelago.moves['gaban-den'],
+			roads?.westWalk,
+			roads?.silverView,
+		),
+		afterYouDoor(walk, run.signal, memory, cleared, archipelago.moves.theatre),
 		nido,
-		glazierDoor(walk, run.signal, flags),
-		wheelDoor(walk, run.signal, flags, architecture.pots),
+		glazierDoor(walk, run.signal, flags, mesa.navigation, glazier),
+		wheelDoor(walk, run.signal, flags, architecture.pots, cleared, chime),
 		kilnDoor(walk, run.signal, memory, cleared),
 		colonnadeDoor(walk, run.signal, memory, cleared),
-		bellGable(walk, run.signal, flags, (at) =>
-			sounds.play({ kind: 'chime', ...at }, sim.player, at),
-		),
+		bellGable(walk, run.signal, flags, chime),
 	]
+	const markWays = roads?.mount(walk, run.signal, starts, rooms, mural, chime)
 	const flyer = nightFlyer(walk, run.signal, {
 		met: memory?.guacharo ?? false,
 		meet: () => {
@@ -3543,7 +3686,7 @@ export function startArchipelago(
 	let away = false // he has gone to his post, or is on his way there
 	let sending = false
 	const facing = (from, to) => Math.atan2(to.x - from.x, to.z - from.z)
-	// Between the wins of Levels 7 and 6, Level 6's Gabán sits where you come down to the Aqueduct.
+	// In Mirrors he waits below his own west stair rather than borrowing the Aqueduct's channel.
 	const channeled = starts.find((s) => s.island.level === 6)
 	const channel = channelGaban(
 		channeled,
@@ -3554,6 +3697,7 @@ export function startArchipelago(
 			say: (fact, player) => sounds.play(fact, player),
 			callHome: () => sim.callHome(),
 		},
+		archipelago.sluiceFoot,
 	)
 	// Until you have beaten him, Level 4's Snapper comes up to meet you once the doorkeeper's little ones are out.
 	const landed = starts.find((s) => s.island.level === 4)
@@ -3571,7 +3715,8 @@ export function startArchipelago(
 	function seatGaban(won) {
 		const has = (level) => cleared.has(`island-level-${level}`)
 		gabans.rise()
-		channel.seat(has(2) && has(7) && !has(6) && !cleared.has('heltborg'), won?.level === 2)
+		if (archipelago.sluiceFoot) channel.seat(roads.open(6) && !has(6))
+		else channel.seat(has(2) && has(7) && !has(6) && !cleared.has('heltborg'), won?.level === 2)
 	}
 	function seatHeron() {
 		// With Level 6 still to win he is wanted elsewhere (`heronLeads`).
@@ -3712,7 +3857,8 @@ export function startArchipelago(
 	const marks = params.has('night') ? Number(params.get('night')) || 6 : 0
 	if (preview) for (let i = 0; i < marks; i++) slowSun.push()
 	const [ahead, above] = (params.get('look') ?? '-1.57,0.15').split(',').map(Number)
-	const arrival = firstWalk ? { ...spawn, yaw: 0.26, pitch: -0.09 } : (memory?.at ?? spawn)
+	const arrival =
+		save && bookmark && !bookmark.lands && !footing(bookmark) ? spawn : (bookmark ?? spawn)
 	settle(aboard ? { ...waterBerth, yaw: ahead, pitch: above } : arrival)
 	const room = memory && channel.before(sim.player)
 	if (room) settle(room)
@@ -3726,7 +3872,7 @@ export function startArchipelago(
 		setPlace(here?.name, moonlight.amount >= 0.5)
 		return here
 	}
-	if (memory) worldJourney(memory, 'entered')
+	if (save && !arcade) worldJourney(save, 'entered')
 
 	function showStartNote(text) {
 		const note = document.createElement('p')
@@ -3816,31 +3962,24 @@ export function startArchipelago(
 	// Open on the score of the place you start in.
 	regionMusic.sync(walkIsland())
 	let round = null
-	// Closed the game just after a win: the beaten one is still showing you the way.
-	if (memory)
-		for (const s of starts) {
-			if (!cleared.has(s.island.name) || Math.abs(sim.player.y - s.ground) > 1) continue
-			const way = onwardFrom(s.island.level, wonLevel)
-			if (way) showWay(s, way, true)
-		}
 	let stopWalk = run.use(controlWalk)
 	function toggleDebugWalk() {
 		// Return to the ordinary bookmark, never bring a flight or a win back to it.
-		if (debugWalk && memory) return app.modes.start('campaign', { options: { world: true } })
+		if (debugWalk && save) return app.modes.start('campaign', { options: { world: true } })
 		// A guest already walks in a preview. They can land and carry on here.
 		if (flying) toggleFly()
 		stopWalk() // bookmarks the last ordinary step before we give up the save
-		memory?.stopSaving()
+		save?.stopSaving()
 		combatBests = null
 		debugWalk = !debugWalk
 		stopWalk = run.use(controlWalk)
 	}
 	// The flat decks without reinforcements or roaming foes (3 and 5) need no new paths.
 	// Keep the plan whole or play the ordinary fight, never a switch without its door.
-	function challengeDevices({ island, stone, encounter }) {
+	function challengeDevices({ island, stone, encounter, start }, gate) {
 		if (stone || encounter.keepaway || encounter.zones?.length || encounter.snappers?.length) return
 		if (encounter.jars.some((jar) => jar.bides)) return
-		const plan = currentIsland()
+		const plan = gate ? editableIslands.find((d) => d.key === island.name) : currentIsland()
 		if (plan?.key !== island.name || !plan.placed.length) return
 		const devices = plan.placed.map((d) => ({
 			...d,
@@ -3851,7 +3990,7 @@ export function startArchipelago(
 		if (!fitsChallenge(devices, walls, mesa.navigation.bounds)) return
 		// The walk can step over a low sill. In the fight even a finger of door above
 		// the paving stops the player. A door already sunk beneath their feet is safe.
-		const p = sim.player
+		const p = gate ? start : sim.player
 		const raised = solids.filter((o) => o.height > p.y && o.bottom < p.y + T.height)
 		if (mesa.navigation.sweepObstacles(p, p, T.radius - 1e-5, raised) !== null) return
 
@@ -3936,22 +4075,47 @@ export function startArchipelago(
 	}
 	function playRound(scope, fight) {
 		fight.song = regionMusic.song
-		if (!currentIsland()?.edited) fight.combatBests = combatBests
-		if (memory) {
+		if (fight.level && !currentIsland()?.edited) fight.combatBests = combatBests
+		if (roads) {
+			fight.roadTitle = roads.title(fight.level)
+			fight.fromArcade = arcade
+		}
+		if (save && fight.level) {
 			const { island } = catalogue.get(fight.level)
-			worldJourney(memory, 'started', island)
+			worldJourney(save, 'started', island)
 			const tally = fight.tally
 			fight.tally = (outcome, record) => {
 				tally(outcome, record)
-				if (outcome === 'won') worldJourney(memory, 'won', island)
+				if (outcome === 'won') worldJourney(save, 'won', island)
 			}
 		}
 		return startRound(scope, fight)
 	}
 
+	function enterRoad(gate) {
+		const start = starts.find((s) => s.island.level === gate.level)
+		sim.callHome()
+		if (start) return startIslandRound(start, start.encounter.spawn, gate)
+		const room = rooms.find((r) => r.level === gate.level) ?? roadRoom(gate, cleared, flags)
+		startRoom(room, gate)
+	}
+
+	function backOnRoad(gate, passed) {
+		roads.refresh()
+		heldOver = true
+		rested = 0
+		cameOut = null
+		settle(roads.returnTo(gate, passed))
+	}
+
+	function pointOnward(level) {
+		const next = roads.onward(level)
+		if (next) showStartNote(`${next.title} · ${next.direction}`)
+	}
+
 	// Nido borrows the walk's night but brings its own sky and floor. As in a
 	// Challenge, the clock outside (including the sundial) waits until we leave.
-	function startRoom(room) {
+	function startRoom(room, gate) {
 		setPlace(room.id, moonlight.amount >= 0.5)
 		found(room.id)
 		pauseWalk()
@@ -3967,11 +4131,26 @@ export function startArchipelago(
 					room.home?.(won)
 					view.root.visible = walk.visible = true
 					run.intents.cancel('local')
-					heldOver = true
-					rested = 0
-					const far = fromDoor(room, spot)
-					cameOut = { room, facing: won && facesDoor(room, spot), clear: far + 1, nearest: far }
-					settle(spot)
+					if (gate) {
+						backOnRoad(gate, won)
+						if (won && gate.level === 20) sim.court.after(true, sim.t)
+					} else {
+						roads?.refresh()
+						if (roads?.waterfront && won) {
+							if (room.level === 20) sim.court.after(true, sim.t)
+							// The silver beside Gabán's porch says it without a word, and so do the pots from the kiln.
+							const shown =
+								room.level === 22
+									? roads.silverView()
+									: room.level === 25 && roads.onward(25)?.level === 18
+							if (!shown) pointOnward(room.level)
+						}
+						heldOver = true
+						rested = 0
+						const far = fromDoor(room, spot)
+						cameOut = { room, facing: won && facesDoor(room, spot), clear: far + 1, nearest: far }
+						settle(spot)
+					}
 					saveProgress()
 					returnedAt = performance.now()
 					regionMusic.sync(walkIsland())
@@ -3983,9 +4162,14 @@ export function startArchipelago(
 		app.camera.update(0)
 	}
 
-	function startIslandRound(start, given) {
+	function startIslandRound(start, given, gate) {
+		if (!allowed(start.king ? 20 : start.island.level)) {
+			cancelBeckon()
+			return
+		}
 		// The last frame of the greeting opens every retry.
 		const { island, stone, encounter } = start
+		const fresh = !start.king && !cleared.has(island.name)
 		after.home()
 		setPlace(start.king ? 'king' : island.name)
 		// A first meeting in the World is taught a piece at a time (`post.lessons` in tune.js).
@@ -4001,16 +4185,21 @@ export function startArchipelago(
 		const tally = (outcome, record) => {
 			if (terms && outcome === 'lost') terms.losses = start.losses = terms.losses + 1
 			// Written down before the replay, so closing the page during it can't lose the win.
-			if (outcome === 'won')
-				memory?.remember({
-					...(start.king
-						? { king: true }
-						: { cleared: [...new Set([...cleared, island.name])], lanterns: ferry.lanterns }),
-					...record,
-				})
+			if (outcome !== 'won') return
+			// A return during the replay must keep the same gate open as a reload.
+			if (roads) {
+				if (start.king) flags.king = true
+				else cleared.add(island.name)
+			}
+			memory?.remember({
+				...(start.king
+					? { king: true }
+					: { cleared: [...new Set([...cleared, island.name])], lanterns: ferry.lanterns }),
+				...record,
+			})
 		}
 		const opening = given ?? { ...localFeet(island), yaw, pitch }
-		const layout = start.king ? null : challengeDevices(start)
+		const layout = start.king ? null : challengeDevices(start, gate)
 		// At arm's length even the quickest jar owes us its whole windup.
 		// From its own flagstone the level keeps the times it was written with.
 		// Where the creature has no post you are standing beside it, so its first ball also floats:
@@ -4078,22 +4267,37 @@ export function startArchipelago(
 					view.focus(null)
 					walk.visible = true
 					const { won, retreat } = result
-					if (!retreat) run.intents.cancel('local')
+					let toBells = false
+					if (gate || !retreat) run.intents.cancel('local')
 					gabans.rise()
 					showing.rise()
-					if (won || retreat) {
+					if (gate) {
+						if (won) {
+							seatHeron()
+							seatGaban(island)
+							if (island.level === 6) bell.goHome()
+						}
+						returnedAt = performance.now()
+						backOnRoad(gate, won)
+						saveProgress()
+					} else if (won || retreat) {
 						returnedAt = performance.now()
 						const p = won ?? retreat
 						const spot = new THREE.Vector3().copy(p).add(island.offset)
 						if (won) {
-							const fresh = !start.king && !cleared.has(island.name)
-							const wayOn = fresh && onwardFrom(island.level, wonLevel)
-							const onward = island.level === 1 ? 2 : wayOn?.next
+							const onto = roads?.onward(island.level)
+							const wayOn =
+								fresh &&
+								(!roads || starts.some((s) => s.island.level === onto?.level)) &&
+								onwardFrom(island.level, roads ? (l) => l !== onto.level : wonLevel)
+							const onward =
+								island.level === 1 ? (roads?.waterfront ? onto?.level : 2) : wayOn?.next
 							const next = fresh && starts.find((s) => s.island.level === onward)
 							// Busy pointing out the way on, the beaten one has no eyes for the next creature.
 							if (next && !cleared.has(next.island.name))
 								beckon = { yard: wayOn ? null : start, start: next, age: 0, seen: null }
-							const first = island.level === 1 && !start.king && !cleared.has(island.name)
+							const first = island.level === 1 && fresh
+							toBells = fresh && island.level === 3 && roads?.bellPassage && onto?.level === 16
 							if (!start.king) cleared.add(island.name)
 							seatHeron()
 							seatGaban(island)
@@ -4113,13 +4317,17 @@ export function startArchipelago(
 							if (first) {
 								// The first win turns you to the stair, whichever way you were looking.
 								const { x, z } = sim.player
-								yaw = sim.player.yaw = Math.atan2(x - next.at.x, z - next.at.z)
-								pitch = sim.player.pitch = 0.06
+								const aim = roads?.waterfront ? ASIDE.stair : next.at
+								yaw = sim.player.yaw = Math.atan2(x - aim.x, z - aim.z)
+								pitch = sim.player.pitch = roads?.kilnBridge ? -0.14 : 0.06
 								safe.remember(sim.player, yaw, pitch)
-								const aside = asideOf(start, next)
-								homecoming.stepAside(start, aside, next.at)
+								const aside = asideOf(start, aim)
+								homecoming.stepAside(start, aside, aim)
 							}
-							if (wayOn) showWay(start, wayOn)
+							if (fresh && island.level === 2 && roads?.westWalk && onto?.level === 22)
+								settle(roads.westWalk.from)
+							else if (toBells) showWay(start, bellView)
+							else if (wayOn) showWay(start, wayOn)
 						} else {
 							// Already standing on the walk. Keep the stride and dash, not the fight's ball.
 							Object.assign(sim.player, p, spot, { held: sim.player.held })
@@ -4138,10 +4346,19 @@ export function startArchipelago(
 						sim.court.after(!!won, sim.t)
 						if (won) flags.king = true
 					}
+					if (roads && !gate) {
+						const shown =
+							toBells ||
+							(island.level === 1 && roads.kilnBridge) ||
+							(island.level === 2 && roads.westWalk && roads.onward(2)?.level === 22)
+						if (won && roads.waterfront && !shown) pointOnward(start.king ? 20 : island.level)
+						roads.refresh()
+						portals.syncAll(sim.player, bob())
+					}
 					// Back from a challenge, whatever played there gives way to the region's score at once.
 					regionMusic.sync(walkIsland())
 					stopWalk = run.use(controlWalk)
-					if (retreat) {
+					if (retreat && !gate) {
 						hud.walkedOut()
 						sounds.walkedOut(start.at, sim.player)
 					}

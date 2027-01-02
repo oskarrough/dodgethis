@@ -422,9 +422,9 @@ export function createSimulation(
 	let nextId = 1
 	const fact = (kind, data = {}) => facts.push({ kind, t: sim.t, ...data })
 	// Do not turn a bridge overhead into a wall across the approach below.
-	const walls = (kind) =>
+	const walls = (kind, y = 0) =>
 		architecture
-			? obstacles.filter((o) => o.bottom < walkers[kind].height && o.height > 0)
+			? obstacles.filter((o) => o.bottom < y + walkers[kind].height && o.height > y)
 			: obstacles
 	// `ballHome`, in a first meeting: once you have had a ball it is yours. Spent, it comes back to
 	// your hand; until it has, nobody arrives and nobody attacks; and a Snapper bites only from in
@@ -451,7 +451,12 @@ export function createSimulation(
 	// Somewhere a Snapper can stand in front of you: straight ahead if there is room, else a little
 	// to one side. Closer than two paces his teeth would fill your view, so with your nose to a
 	// wall there is nowhere, and he waits behind you.
-	const snapperWalls = walls('snapper')
+	const snapperY = encounter.snappers?.[0]?.y ?? rings.find((z) => z.preset === 'snapper')?.y ?? 0
+	const snapperWalls = walls('snapper', snapperY)
+	const snapperFloor =
+		architecture && snapperY
+			? ({ x, y = snapperY, z }) => Math.abs(architecture.floor(x, y + 0.25, z) - y) < 0.05
+			: onFloor
 	let front = { t: -1, at: player }
 	function frontOf() {
 		if (front.t === sim.t) return front.at
@@ -479,7 +484,7 @@ export function createSimulation(
 	}
 	const pack =
 		encounter.snappers?.length || hasZone('snapper')
-			? createSnappers(encounter.snappers ?? [], player, walls('snapper'), jars, {
+			? createSnappers(encounter.snappers ?? [], player, snapperWalls, jars, {
 					...(ballHome && {
 						gapes: encounter.gapes && { ...encounter.gapes, losses: firstFight?.losses ?? 0 },
 						calm: (s) => player.held === null || !faced(s),
@@ -502,7 +507,7 @@ export function createSimulation(
 					floors,
 					emit: fact,
 					touches: playerContact,
-					supported: onFloor,
+					supported: snapperFloor,
 					navigation,
 				})
 			: null
@@ -1271,7 +1276,7 @@ export function createSimulation(
 			for (const snapper of snappers) {
 				if (snapper.downAt !== null) continue
 				const pose = snapperPose(snapper, sim.t)
-				const body = { x: snapper.x, y: pose.center, z: snapper.z }
+				const body = { x: snapper.x, y: (snapper.y ?? 0) + pose.center, z: snapper.z }
 				const mouth = teeth(snapper, pose)
 				const touch = roundHit(a, b, radius, [body, 0.65 * snapperSize], [mouth, toothRadius, true])
 				if (touch && touch.time < (hit?.time ?? Infinity)) hit = { ...touch, foe: snapper }
@@ -1972,7 +1977,7 @@ export function createSimulation(
 		const readyAt = sim.t + shotDelay
 		let actor
 		if (walkers[preset]) {
-			actor = groups[preset].add({ x, z })
+			actor = groups[preset].add({ x, y, z })
 			actor.readyAt = readyAt
 			// `hunter`, on a Heron's zone: his `pace` in m/s, the seconds his bill stays `pinned`, and his
 			// miss chips no ball loose while a pot still throws.
@@ -2858,7 +2863,8 @@ export function createSimulation(
 		}
 		for (const s of snappers) {
 			if (s.downAt !== null) continue
-			if (player.y > snapperHeight) continue
+			const sy = s.y ?? 0
+			if (player.y > sy + snapperHeight || (sy && player.y + T.height < sy)) continue
 			const dx = player.x - s.x
 			const dz = player.z - s.z
 			const d = Math.hypot(dx, dz)
@@ -2871,8 +2877,8 @@ export function createSimulation(
 				const z = d > 0.05 ? dz / d : Math.cos(s.yaw)
 				let room = 0
 				for (let far = 0.2; far <= BUMP.far + 0.01; far += 0.2) {
-					const to = { x: player.x + x * far, z: player.z + z * far }
-					if (!hasRoom(player, to, T.radius, obstacles)) break
+					const to = { x: player.x + x * far, y: sy, z: player.z + z * far }
+					if (!hasRoom(player, to, T.radius, sy ? snapperWalls : obstacles)) break
 					room = far
 				}
 				bump = { t: sim.t, foe: s, x, z, back: BUMP.far - room }
@@ -2881,7 +2887,7 @@ export function createSimulation(
 				s.yaw = Math.atan2(x, z)
 				if (age !== null) s.attackAt = Math.max(s.attackAt, sim.t - 0.25)
 				else s.readyAt = Math.max(s.readyAt, sim.t + BUMP.rest)
-				const at = { x: s.x + x * snapperRadius, y: 0.9, z: s.z + z * snapperRadius }
+				const at = { x: s.x + x * snapperRadius, y: sy + 0.9, z: s.z + z * snapperRadius }
 				s.blow = { t: sim.t, ...at, push: { x: -x, y: 0, z: -z }, square: 1 }
 				fact('bump', at)
 			}
@@ -2892,7 +2898,7 @@ export function createSimulation(
 	}
 
 	function hasRoom(from, to, radius, walls) {
-		return onFloor(to) && navigation.sweepObstacles(from, to, radius, walls) === null
+		return snapperFloor(to) && navigation.sweepObstacles(from, to, radius, walls) === null
 	}
 
 	function endRound(result) {
@@ -2945,14 +2951,15 @@ export function createSimulation(
 			defeat(friend)
 		}
 		if (floors?.at({ x: s.x, y: 0, z: s.z }) === 'glaze') bowl(s, mouth)
+		const sy = s.y ?? 0
 		const { time, far: distance } = snapperTeeth
 		const from = { x: mouth.x, y: mouth.y + 0.35, z: mouth.z }
 		let best = null
 		for (const far of [distance, 0.7 * distance, 0.4 * distance])
 			for (const turn of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1]) {
 				const yaw = s.yaw + Math.PI + turn
-				const to = (d) => ({ x: from.x + Math.sin(yaw) * d, z: from.z + Math.cos(yaw) * d })
-				if (!onFloor(to(far)) || !hasRoom(from, to(far + 0.7), 0.3, snapperWalls)) continue
+				const to = (d) => ({ x: from.x + Math.sin(yaw) * d, y: sy, z: from.z + Math.cos(yaw) * d })
+				if (!snapperFloor(to(far)) || !hasRoom(from, to(far + 0.7), 0.3, snapperWalls)) continue
 				const at = to(far)
 				best ??= at
 				// Not at your feet, if there is anywhere else.
@@ -2967,7 +2974,7 @@ export function createSimulation(
 				tooth: true,
 				...from,
 				vx: (at.x - from.x) / time,
-				vy: (T.ballRadius - from.y) / time + 0.5 * T.ballGravity * time,
+				vy: (sy + T.ballRadius - from.y) / time + 0.5 * T.ballGravity * time,
 				vz: (at.z - from.z) / time,
 				gravity: T.ballGravity,
 				releasedAt: sim.t,

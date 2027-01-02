@@ -27,7 +27,7 @@ const length = 5
 const lane = 85.25
 const home = -11.25 - length / 2
 const quayEdge = home + length / 2 + 0.12
-const landingX = -78
+export const landingX = -78
 const water = landingX + 5 + length / 2
 export const waterBerth = { x: water, y: quay, z: lane }
 export const ferryGap = [lane - 73.5, 1.25]
@@ -144,7 +144,7 @@ export function buildBasin(world, parts) {
 	spout(world, bendSpout)
 }
 
-export function buildWaterLanding(world, parts) {
+export function buildWaterLanding(world, parts, yard = false) {
 	const { block, vault } = world
 	block('slate', landingX, lane, 10, 10, -3.2, quay, 0.18)
 	vault('celadon', landingX, lane, 10, 9.6, -16, -3.1, 3.4, -8, {
@@ -162,15 +162,19 @@ export function buildWaterLanding(world, parts) {
 	}
 	for (const side of [-1, 1])
 		kerbs.push(block('celadon', landingX - 4.82, lane + side * 3.4, 0.36, 2.8, 0.62, 1.26, 0.06))
-	kerbs.push(block('celadon', landingX, lane + 4.82, 9.92, 0.36, 0.6, 1.26, 0.06))
+	if (yard) {
+		for (const side of [-1, 1])
+			kerbs.push(block('celadon', landingX + side * 3.4, lane + 4.82, 3.2, 0.36, 0.6, 1.26, 0.06))
+	} else kerbs.push(block('celadon', landingX, lane + 4.82, 9.92, 0.36, 0.6, 1.26, 0.06))
 	seatKerbs(quay, kerbs)
 	vault('porcelain', landingX - 3.65, lane, 8, 1.33, 0.88, 8.3, 2.56, 4.58, {
 		side: true,
 		rise: 3,
 	})
 	block('celadon', landingX - 3.65, lane, 1.64, 8.28, 8.22, 8.58, 0.1)
-	block('sand', landingX - 0.8, lane + 3.84, 2.6, 1.66, 0.8, 1.54, 0.14)
-	courtyardTree(parts, landingX - 0.8, lane + 3.84, 1.54, 1.17)
+	const tree = landingX - (yard ? 3.25 : 0.8)
+	block('sand', tree, lane + 3.84, 2.6, 1.66, 0.8, 1.54, 0.14)
+	courtyardTree(parts, tree, lane + 3.84, 1.54, 1.17)
 }
 
 function ferryGeometry() {

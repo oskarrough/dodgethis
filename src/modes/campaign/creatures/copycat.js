@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { playSample } from '../../../core/audio.js'
 import T from '../tune.js'
 import { copycatFigure } from './copycat-figure.js'
-import { bridge, copycatMind } from './copycat-mind.js'
+import { bridge as course, copycatMind } from './copycat-mind.js'
 import { raceBanners } from './copycat-race.js'
 import { raceSprint, raceWatch } from './copycat-watch.js'
 import { still, throwOf } from './your-throw.js'
@@ -41,14 +41,15 @@ export function copycatOn(
 	scene,
 	signal,
 	repertoire,
-	{ won, friend, best = null, onAcross, onBest, held },
+	{ won, friend, best = null, onAcross, onBest, held, dx = 0 },
 ) {
+	const bridge = { ...course, x: course.x + dx }
 	const figure = copycatFigure()
-	const mind = copycatMind(repertoire, held, () => friend)
+	const mind = copycatMind(repertoire, held, () => friend, bridge)
 	const watch = raceWatch(signal)
 	const sprint = raceSprint()
 	scene.add(figure.root)
-	const banners = raceBanners(scene, signal, !!won)
+	const banners = raceBanners(scene, signal, !!won, bridge)
 	const right = new THREE.Vector3()
 	let touched = null // the last throw to have hit it, which won't do so twice
 	let caught = null // your ball, between its paddles

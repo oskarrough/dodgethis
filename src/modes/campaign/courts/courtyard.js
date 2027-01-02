@@ -4,26 +4,35 @@ import { clayWorld } from './architecture.js'
 import { clayGeometry, pigment } from './architecture-view.js'
 import { clayColors, glaze } from './light.js'
 import { lowerCourts } from './lower-courts.js'
-import { upperCourts } from './upper-courts.js'
+import { gabanPosts, upperCourts } from './upper-courts.js'
 import { glazierYard, yardPaving } from './glazier-yard.js'
 import { bellRoom, roomPaving } from './bell-room.js'
-import { potteryWorks, aqueductTerrace, tollhouse } from './pursuit.js'
+import { potteryWorks, aqueductTerrace, spearfisher, shutters, tollhouse } from './pursuit.js'
 import { coronation, runner } from './coronation.js'
+import { drawnBaths, kilnWaterline, loggiaFoot } from './drawn-baths.js'
+import { crossfireSun, drawnSun, strata } from './altamesa-sun.js'
+import { lockTiles, mirrorTiles, theatreTiles } from './mirror-tiles.js'
 import { theatre } from './theatre.js'
 import { catalogue } from '../catalogue.js'
 
 const paving = {
 	4: '#f3d3a2',
 	5: '#eddcc8',
-	9: '#e7d5bc',
+	9: '#e7b894',
 	10: '#e7d5bc',
 	12: '#db9f70',
-	13: '#bdcfca',
+	13: '#e1ae88',
+	14: '#e6b98f',
+	15: '#dfa476',
 	16: roomPaving,
 	17: yardPaving,
 	20: '#e3bda1',
-	21: '#d49e79',
+	21: '#d1c9c8',
+	23: '#e7ba95',
+	26: '#e3bda1',
 }
+
+export const courtyardPaving = (level) => paving[level] ?? '#f1cc9e'
 
 // A wall is its id, or failing that its footprint and height, never its place in
 // the editor list. A finish never changes the anchor, so a wall keeps its finish and
@@ -61,13 +70,31 @@ for (let level = 3; level <= 10; level++) {
 for (const [level, build] of [
 	[12, potteryWorks],
 	[13, aqueductTerrace],
+	[14, spearfisher],
+	[15, shutters],
 	[16, bellRoom],
 	[17, glazierYard],
 	[20, coronation],
 	[21, theatre],
+	[22, gabanPosts],
 	[23, tollhouse],
+	[26, colonnade],
 ])
 	courts.set(level, registerCourt(catalogue.get(level).encounter.boxes, build))
+
+function colonnade(boxes, { wall, on }) {
+	for (const box of boxes) {
+		if (!/^p\d-/.test(box.id)) {
+			wall(box, 'oxide', { cap: 'jade' })
+			continue
+		}
+		wall(box, 'porcelain', { cap: 'jade' })
+		on([box], ({ block }) => {
+			for (const y of [0.26, 0.5, box.height - 0.47])
+				block('jade', box.x, box.z, 2 * box.halfX + 0.012, 2 * box.halfZ + 0.012, y, y + 0.13, 0.04)
+		})
+	}
+}
 
 export const hasCourtyard = (level) => courts.has(level)
 
@@ -241,13 +268,25 @@ export function addCourtyard(layout, keep, level, boxes, light) {
 	}
 	const centre = bounds.getCenter(new THREE.Vector2())
 	const size = bounds.getSize(new THREE.Vector2())
-	const floor = new THREE.PlaneGeometry(size.x, size.y).toNonIndexed()
-	floor.rotateX(-Math.PI / 2).translate(centre.x, 0.018, centre.y)
-	parts.push(pigment(floor, paving[level] ?? '#f1cc9e', -2))
+	// Gabán’s two posts sit in the open on the mesa.
+	if (level !== 22) {
+		const floor = new THREE.PlaneGeometry(size.x, size.y).toNonIndexed()
+		floor.rotateX(-Math.PI / 2).translate(centre.x, 0.018, centre.y)
+		parts.push(pigment(floor, courtyardPaving(level), -2))
+	}
 
 	const geometry = keep(clayGeometry(forms, parts))
 	const sun = new THREE.Vector3(...light).divideScalar(light[1])
 	const width = Math.max(size.x, size.y) + 10
+	let surface
+	if (level === 3) surface = kilnWaterline(drawnBaths(keep))
+	if (level === 4) surface = loggiaFoot(drawnBaths(keep))
+	if (level === 5) surface = drawnBaths(keep)
+	if (level === 6) surface = lockTiles(mirrorTiles(keep))
+	if ([9, 12, 14, 15, 23].includes(level)) surface = strata
+	if (level === 13) surface = crossfireSun(drawnSun(keep))
+	if (level === 20) surface = runner
+	if (level === 21) surface = theatreTiles(mirrorTiles(keep))
 	const coat = keep(
 		glaze(
 			geometry,
@@ -258,7 +297,7 @@ export function addCourtyard(layout, keep, level, boxes, light) {
 				z: centre.y - width / 2,
 				sun,
 			},
-			level === 20 ? runner : undefined,
+			surface,
 		),
 	)
 	const wash = new THREE.Mesh(geometry, coat)

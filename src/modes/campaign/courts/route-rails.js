@@ -1,4 +1,5 @@
 import T from '../tune.js'
+import { courtSide } from './bell-gable.js'
 import { rail } from './west-bridge.js'
 
 // The rest of the first road, from Potter's Yard up to the Aqueduct and down again to the Snapper, wherever
@@ -22,8 +23,13 @@ export function flightRail({ block }, x, head, foot, steps) {
 }
 
 // Where the race ends, the terrace before the bell gable: a runner overshoots onto it.
-export function buildGableRails(world) {
-	rail(world, [-50.94, 78.7], [-50.94, 82.8])
+export function buildGableRails(world, apart) {
+	if (apart) {
+		// Open to the Puffers' court, whose own far edge behind the wall then needs a rail.
+		const [middle, half] = courtSide
+		rail(world, [-50.94, middle + half], [-50.94, 82.8])
+		rail(world, [-50.94, 81.36], [-46.9, 81.36])
+	} else rail(world, [-50.94, 78.7], [-50.94, 82.8])
 	rail(world, [-55.1, 82.66], [-50.8, 82.66])
 }
 
@@ -58,16 +64,32 @@ const kerbs = [
 const PAST = 0.4 // metres over the line still held: more than the longest step of a dash
 
 // Hook: `walk: holdOnFirstRoad(walk)` on the World's collider.
-export const holdOnFirstRoad = (walk) => (p, wasY, slide) => {
-	if (!p.grounded && p.z > 85 && p.z < 115 && p.x > -12 && p.x < 16)
-		for (const { across, at, out, from, to, high } of kerbs) {
-			const along = across === 'x' ? p.z : p.x
-			const over = (p[across] - at) * out + T.radius
-			if (over <= 0 || over > PAST || along < from || along > to) continue
-			if (p.y < high[0] || p.y > high[1]) continue
-			p[across] = at - out * T.radius
-			const v = across === 'x' ? 'vx' : 'vz'
-			if (p[v] * out > 0) p[v] = 0
-		}
-	return walk(p, wasY, slide)
+export const holdOnFirstRoad = (walk, yardX = 0) => {
+	// The waterfront Yard meets a level bridge instead of the flight out of Home.
+	const edges = !yardX
+		? kerbs
+		: kerbs.map((edge) => {
+				if (edge.high === court) return edge
+				const line = { ...edge, high: court }
+				if (edge.high === stairs) line.from = 90.25
+				if (line.across === 'x') line.at += yardX
+				else {
+					line.from += yardX
+					line.to += yardX
+				}
+				return line
+			})
+	return (p, wasY, slide) => {
+		if (!p.grounded && p.z > 85 && p.z < 115 && p.x > yardX - 12 && p.x < 16)
+			for (const { across, at, out, from, to, high } of edges) {
+				const along = across === 'x' ? p.z : p.x
+				const over = (p[across] - at) * out + T.radius
+				if (over <= 0 || over > PAST || along < from || along > to) continue
+				if (p.y < high[0] || p.y > high[1]) continue
+				p[across] = at - out * T.radius
+				const v = across === 'x' ? 'vx' : 'vz'
+				if (p[v] * out > 0) p[v] = 0
+			}
+		return walk(p, wasY, slide)
+	}
 }

@@ -37,7 +37,16 @@ export function heltborgCrown() {
 			.translate(crown.x, crown.foot + crown.mast / 2, crown.z),
 		clayColors.porcelain,
 	)
-	return [...hoops, mast]
+	// The same gilt and jade binding as the king's stools.
+	const cuffs = [crown.jade, '#efb875', crown.jade].map((tint, i) =>
+		pigment(
+			new THREE.CylinderGeometry(0.45, 0.45, 0.28, 16)
+				.toNonIndexed()
+				.translate(crown.x, crown.foot + 0.58 + i * 0.28, crown.z),
+			tint,
+		),
+	)
+	return [...hoops, mast, ...cuffs]
 }
 
 // The lamp rides on the tower's wash, so it is drawn back and lent out with the stone.

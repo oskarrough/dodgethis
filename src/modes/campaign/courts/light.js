@@ -8,6 +8,10 @@ export const clayColors = {
 	umber: '#97504a',
 	sand: '#ffd69a',
 	slate: '#a5b6b5',
+	indigo: '#555287',
+	lagoon: '#459eaa',
+	jade: '#367a75',
+	sienna: '#bc4834',
 }
 const sun = new THREE.Vector3(-0.78, 1, 0.29)
 export const clayPalette = {
@@ -122,9 +126,10 @@ function weatherField() {
 
 // Editable cover borrows the tower's clay grain, not its sun plate or garden.
 // The style pass still supplies the court's light direction, depth and ink.
-export function wallGlaze(uLightDir) {
+export function wallGlaze(uLightDir, kiln = false) {
 	const field = weatherField()
 	const material = new THREE.ShaderMaterial({
+		vertexColors: kiln,
 		uniforms: {
 			uLightDir,
 			weather: { value: field },
@@ -133,15 +138,25 @@ export function wallGlaze(uLightDir) {
 		depthWrite: false,
 		vertexShader: /* glsl */ `
 			uniform vec3 uLightDir;
+			#ifdef USE_COLOR
+			attribute float glazeTop;
+			varying vec4 slip;
+			#endif
 			varying vec3 p;
 			varying float light;
 			void main() {
 				p = position;
+				#ifdef USE_COLOR
+				slip = vec4(color, glazeTop);
+				#endif
 				light = smoothstep(-.54,.72,dot(normalMatrix * normal, uLightDir));
 				gl_Position = projectionMatrix * (modelViewMatrix * vec4(position, 1.));
 			}`,
 		fragmentShader: /* glsl */ `
 			uniform highp sampler3D weather;
+			#ifdef USE_COLOR
+			varying vec4 slip;
+			#endif
 			varying vec3 p;
 			varying float light;
 			void main() {
@@ -150,11 +165,22 @@ export function wallGlaze(uLightDir) {
 				float fleck = texture(weather, q.zxy * 51.3 + .16 * bed).r;
 				float pore = texture(weather, q * 134. + .18 * fleck).r;
 				float iron = smoothstep(.77,.91,.83 * fleck + .17 * bed);
+				#ifdef USE_COLOR
+				vec3 clay = slip.rgb;
+				float drop = slip.a - p.y;
+				if (slip.a > 1.) {
+					if (drop < .24 || p.y < .23) clay = vec3(.034,.191,.174);
+					if (abs(drop - .24) < .035 || abs(p.y - .23) < .035) clay = vec3(1.,.96,.85);
+				}
+				vec3 col = clay * mix(vec3(.29,.25,.37), vec3(1.25,1.08,.96), light);
+				col += vec3(.013,.012,.03);
+				#else
 				vec3 col = mix(vec3(.32,.23,.26), vec3(1.,.79,.56), light);
+				#endif
 				col *= .83 + .17 * smoothstep(0.,.46,p.y);
 				col *= 1. + .10 * (bed-.5) + .21 * (pore-.5);
 				col = mix(col, vec3(.22,.077,.025), .52 * iron);
-				gl_FragColor = vec4(col, .66);
+				gl_FragColor = vec4(col, ${kiln ? 0.94 : 0.66});
 			}`,
 	})
 	return material

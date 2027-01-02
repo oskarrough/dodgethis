@@ -13,7 +13,8 @@ const level = 25
 const y = 1.8 // the landing's deck
 const door = { x: -42.3, z: -28.4, r: 1.5, spring: y + 1.9 }
 const outside = { x: door.x, y, z: door.z + 3.6, yaw: 0, pitch: 0 }
-const homeward = { ...outside, yaw: Math.PI, pitch: 0.05 }
+// After a win you come out looking along the line of pots to the Wheel (ware-line.js).
+const homeward = { x: -40.2, y, z: -26.4, yaw: 2.05, pitch: 0.2 }
 const chimney = { x: door.x, z: door.z - 2.5, top: y + 6.5 }
 const toss = { every: 1.5, height: 0.75 } // seconds, metres over her rim
 const linger = { near: 8.5, gone: 12, time: 2 } // metres, and seconds of watching before one gets away from her
@@ -25,7 +26,7 @@ export function buildKilnYard(local, collision) {
 		from: [door.x, y, -22.8],
 		to: [door.x, y, -24.6],
 		width: 2.4,
-		kerb: 'oxide',
+		kerb: 'jade',
 	})
 	addTerrace(local, collision, {
 		cx: door.x,
@@ -33,8 +34,8 @@ export function buildKilnYard(local, collision) {
 		y,
 		w: 7,
 		d: 8.4,
-		clay: 'sand',
-		kerb: 'oxide',
+		clay: 'porcelain',
+		kerb: 'jade',
 		gaps: { south: [kilnGap] },
 	})
 	// A round-shouldered oven behind a white arch. The stone you meet is just behind her.
@@ -42,14 +43,14 @@ export function buildKilnYard(local, collision) {
 	collision.block('umber', door.x, door.z - 1.2, 3.6, 1.1, y - 0.3, y + 3.6)
 	for (const w of [local, collision]) {
 		w.block('oxide', door.x, door.z - 2.65, 5, 3.3, y - 0.2, y + 3.5, 0.9)
-		w.vault('oxide', door.x, door.z, 4.6, 1.3, y, y + 3.95, door.r + 0.15, door.spring, {
+		w.vault('jade', door.x, door.z, 4.6, 1.3, y, y + 3.95, door.r + 0.15, door.spring, {
 			bevel: 0.2,
 		})
 		w.vault('porcelain', door.x, door.z + 0.6, 3.9, 0.3, y, y + 3.7, door.r, door.spring, {
 			bevel: 0.08,
 		})
 		w.block('oxide', chimney.x, chimney.z, 1.1, 1.1, y + 4.6, chimney.top - 0.3, 0.12)
-		w.block('umber', chimney.x, chimney.z, 1.35, 1.35, chimney.top - 0.32, chimney.top, 0.08)
+		w.block('porcelain', chimney.x, chimney.z, 1.35, 1.35, chimney.top - 0.32, chimney.top, 0.08)
 	}
 	local.dome('oxide', door.x, door.z - 2.5, y + 3.25, 2.05)
 	collision.block('oxide', door.x, door.z - 2.5, 3.2, 3, y + 3.4, y + 4.9)

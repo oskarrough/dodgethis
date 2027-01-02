@@ -61,7 +61,7 @@ function blocks(islands) {
 const LIFT = 0.5 // how far up the wall a metre of height is drawn, against a metre of ground
 const UNDER = 3.5 // metres of rock drawn under an island before it is left to the clouds
 
-function drawWorld(islands) {
+function drawWorld(islands, key) {
 	const size = 2048
 	const canvas = document.createElement('canvas')
 	canvas.width = canvas.height = size
@@ -81,10 +81,10 @@ function drawWorld(islands) {
 		bounds.y1 = Math.max(bounds.y1, b.z1 - Math.max(b.low, b.top - UNDER) * LIFT)
 	}
 	const margin = 84
-	const span = Math.max(bounds.x1 - bounds.x0, bounds.y1 - bounds.y0, 1)
-	const scale = (size - 2 * margin) / span
+	const room = size - 2 * margin
+	const scale = Math.min(room / (bounds.x1 - bounds.x0), (room - key) / (bounds.y1 - bounds.y0))
 	const left = (size - (bounds.x1 - bounds.x0) * scale) / 2 - bounds.x0 * scale
-	const up = (size - (bounds.y1 - bounds.y0) * scale) / 2 - bounds.y0 * scale
+	const up = (size + key - (bounds.y1 - bounds.y0) * scale) / 2 - bounds.y0 * scale
 	// Where a place in the World falls on the wall, as a share of its width and of its height from the top.
 	const place = (x, y, z) => [(left + x * scale) / size, (up + (z - y * LIFT) * scale) / size]
 
@@ -101,7 +101,13 @@ function drawWorld(islands) {
 	c.lineCap = c.lineJoin = 'round'
 	for (let j = 2; j < cells - 2; j += 3)
 		for (let i = 2; i < cells - 3; i += 4) {
-			if (land[j * cells + i] || land[j * cells + i + 1] || roll() < 0.3) continue
+			if (
+				(j * size) / cells < key ||
+				land[j * cells + i] ||
+				land[j * cells + i + 1] ||
+				roll() < 0.3
+			)
+				continue
 			const x = ((i + 0.5 + shake(0.8)) * size) / cells
 			const y = ((j + 0.5 + shake(0.8)) * size) / cells
 			const w = 26 + roll() * 30
@@ -212,9 +218,10 @@ function glazeOver(map, order) {
 	return mesh
 }
 
-export function altamesaMural(scene, signal, islands) {
+export function altamesaMural(scene, signal, islands, east = 0, regional = false) {
 	const root = new THREE.Group()
 	root.name = 'altamesa-mural'
+	root.position.x = east
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
 	const part = (geometry, material, parent = root) => {
@@ -223,7 +230,7 @@ export function altamesaMural(scene, signal, islands) {
 		return mesh
 	}
 
-	const { map, place } = drawWorld(islands)
+	const { map, place } = drawWorld(islands, regional ? 242 : 0)
 	own(map)
 	const picture = glazeOver(map, 3)
 	own(picture.geometry)
@@ -304,6 +311,7 @@ export function altamesaMural(scene, signal, islands) {
 
 	// Which place on the shelf the eye rests on, within reach, or null.
 	function aimed({ x, y, z, yaw, pitch }) {
+		x -= east
 		if (Math.hypot(x - MURAL.x, z - MURAL.z) > CAN.reach + 1) return null
 		const dx = -Math.sin(yaw) * Math.cos(pitch)
 		const dy = Math.sin(pitch)
@@ -322,9 +330,10 @@ export function altamesaMural(scene, signal, islands) {
 	}
 
 	return {
+		...(regional && mapKey(map, place)),
 		// The plaster as a stone of its own, so that paint lands on its face and not on the rock behind.
 		plaster: {
-			x: MURAL.x,
+			x: MURAL.x + east,
 			z: MURAL.z + MURAL.proud / 2,
 			halfX: MURAL.wide / 2 + 0.15,
 			halfZ: MURAL.proud / 2,
@@ -341,7 +350,7 @@ export function altamesaMural(scene, signal, islands) {
 			t += dt
 			offered = !busy && aimed(sight) !== null
 			for (const [i, group] of shelved.entries()) group.visible = i !== hand
-			if (Math.hypot(player.x - MURAL.x, player.z - MURAL.z) > 40) return
+			if (Math.hypot(player.x - east - MURAL.x, player.z - MURAL.z) > 40) return
 			const [u, v] = place(player.x, player.y, player.z)
 			you.position.x = MURAL.x + (u - 0.5) * MURAL.wide
 			you.position.y = MURAL.y + (1 - v) * MURAL.tall + 0.03
@@ -352,6 +361,73 @@ export function altamesaMural(scene, signal, islands) {
 			youInks[3].opacity = 0.85 * (1 - beat)
 			const dim = 1 - 0.45 * night.value
 			youInks.forEach((ink, i) => ink.color.set(PALETTE[roles[i]]).multiplyScalar(dim))
+		},
+	}
+}
+
+// The paper on the walk and the plaster in the hollow share one print.
+function mapKey(map, place) {
+	const paper = map.image
+	const size = paper.width
+	const copy = () => {
+		const sheet = paper.cloneNode()
+		sheet.getContext('2d').drawImage(paper, 0, 0)
+		return sheet
+	}
+	const base = copy()
+	const c = paper.getContext('2d')
+	const colours = { lagoon: '#176b83', indigo: '#55448d', porcelain: '#286447', sienna: '#a23f29' }
+	let names
+	return {
+		mark(gates, won) {
+			names = gates.map((g) => g.title).join(', ')
+			c.drawImage(base, 0, 0)
+			c.textBaseline = 'middle'
+			c.textAlign = 'center'
+			gates.forEach((gate, i) => {
+				const { road, number, name, at } = gate
+				const x = 304 + i * 480
+				c.fillStyle = colours[road.clay]
+				c.font = '74px Redaction-35-Bold, serif'
+				c.fillText(`${road.name} ${number}`, x, 146, 460)
+				c.font = '62px Redaction-20-Regular, serif'
+				c.fillStyle = INK
+				c.fillText(won(gate) ? 'Complete' : name, x, 222, 450)
+				if (won(gate)) return
+				const [u, v] = place(at.x, at.y, at.z)
+				c.beginPath()
+				c.arc(u * size, v * size, 59, 0, Math.PI * 2)
+				c.fillStyle = colours[road.clay]
+				c.fill()
+				c.strokeStyle = '#fff7e6'
+				c.lineWidth = 9
+				c.stroke()
+				c.fillStyle = '#fff7e6'
+				c.font = '66px Redaction-35-Bold, serif'
+				c.fillText(road.name[0] + number, u * size, v * size + 4)
+			})
+			map.needsUpdate = true
+		},
+		sheet(player) {
+			const sheet = copy()
+			sheet.className = 'jars-world-map'
+			sheet.setAttribute('aria-label', names)
+			const dot = sheet.getContext('2d')
+			const [u, v] = place(player.x, player.y, player.z)
+			dot.translate(u * size, v * size)
+			dot.rotate(-player.yaw)
+			dot.beginPath()
+			dot.moveTo(0, -65)
+			dot.lineTo(32, 26)
+			dot.lineTo(0, 12)
+			dot.lineTo(-32, 26)
+			dot.closePath()
+			dot.fillStyle = '#fff7e6'
+			dot.strokeStyle = INK
+			dot.lineWidth = 10
+			dot.stroke()
+			dot.fill()
+			return sheet
 		},
 	}
 }

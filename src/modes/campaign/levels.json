@@ -38,7 +38,7 @@
 		"buildings": [{ "piece": "gate", "x": -5.5, "z": 3 }]
 	},
 	{
-		"title": "Kiln",
+		"title": "Pif Paf Puf",
 		"seed": 146,
 		"spawn": { "x": -6, "z": 3.75 },
 		"jars": [

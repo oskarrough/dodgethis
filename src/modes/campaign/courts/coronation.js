@@ -5,7 +5,7 @@ import { pigment } from './architecture-view.js'
 // His throne must be short enough to sit on. He has requisitioned
 // two more, one for each of the courtiers he has yet to acquire.
 export function coronation(boxes, { wall }) {
-	for (const seat of boxes) wall(seat, 'umber', { cap: 'porcelain', relief: fringe })
+	for (const seat of boxes) wall(seat, 'jade', { cap: 'porcelain', relief: fringe })
 }
 
 function fringe(parts, { x, z, halfX, halfZ, height }) {
@@ -14,7 +14,10 @@ function fringe(parts, { x, z, halfX, halfZ, height }) {
 	for (let i = 0; i < halfX * 6; i++) {
 		const tassel = new THREE.OctahedronGeometry(1).scale(0.13, 0.2, 0.041)
 		parts.push(
-			pigment(tassel.translate(x - halfX + (i + 0.5) / 3, 0.72, z + halfZ - 0.042), '#efb875'),
+			pigment(
+				tassel.translate(x - halfX + (i + 0.5) / 3, 0.72, z + halfZ - 0.042),
+				i % 2 ? '#efb875' : '#fffbed',
+			),
 		)
 	}
 }
@@ -37,7 +40,7 @@ export const runner = {
 
 // The great crowns copy the little one. The streamers all fly east.
 export function royalStandards(place) {
-	const cream = '#fff0c8'
+	const cream = '#fffbed'
 	const wine = '#a13f52'
 	for (const [x, z, h] of [
 		[-33, -60, 26],
@@ -48,7 +51,7 @@ export function royalStandards(place) {
 		const column = (top, foot, y, height, color) =>
 			place(new THREE.CylinderGeometry(top, foot, height, 16), color, x, y + height / 2, z)
 		column(4.2, 7.8, -18, h + 18, cream)
-		column(5.3, 4.2, h - 4, 2.8, wine)
+		column(5.3, 4.2, h - 4, 2.8, '#3d817c')
 		column(5.5, 5.5, h - 1.2, 1.2, cream)
 		for (let i = 0; i < 7; i++) {
 			const a = (i * Math.PI * 2) / 7

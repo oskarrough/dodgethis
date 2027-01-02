@@ -212,7 +212,13 @@ export function clayGeometry(forms, parts = []) {
 	return geometry
 }
 
-export function addArchitecture(root, { forms, parts, range, approach }, time, island) {
+export function addArchitecture(
+	root,
+	{ forms, parts, range, approach },
+	time,
+	island,
+	surface = island?.surface,
+) {
 	if (island?.towerStone) {
 		root.add(...island.towerStone)
 		return // The World still owns the materials and geometry.
@@ -220,7 +226,7 @@ export function addArchitecture(root, { forms, parts, range, approach }, time, i
 	const geometry = clayGeometry(forms, parts)
 	// Let the ordinary ink pass supply depth, pen lines and its printed half-tone.
 	const biscuit = makeStyleMaterial('courtShade', { flat: !!parts })
-	const coat = glaze(geometry, island?.print, island?.surface)
+	const coat = glaze(geometry, island?.print, surface)
 	const wash = new THREE.Mesh(geometry, coat)
 	wash.layers.set(FORWARD_LAYER)
 	wash.renderOrder = -5

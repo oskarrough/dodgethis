@@ -147,6 +147,13 @@ export function lodger(parent, { x, y: ground, z }) {
 		struck() {
 			hit = true
 		},
+		// Where she is between one leap and the next: `of` is 0 at the top of it.
+		beat: () => ({
+			home: body.home,
+			up: body.up,
+			every: leap.every,
+			of: (clock - leap.crouch - leap.air / 2) / leap.every,
+		}),
 		// How high she is off the wheel.
 		draw(dt, player, home, sim) {
 			figure.root.visible = body.home = home

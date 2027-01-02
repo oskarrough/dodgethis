@@ -29,7 +29,11 @@ if (link) {
 	const { buildArchipelago, nearestIsland, placeName } = await import(
 		`${root}/src/modes/campaign/courts/archipelago.js`
 	)
-	const world = buildArchipelago()
+	const { fourRoads } = await import(`${root}/src/modes/campaign/courts/four-roads.js`)
+	const params = new URLSearchParams(word.slice(word.indexOf('?') + 1))
+	const world = buildArchipelago(
+		params.has('lands') ? fourRoads(new Set(), {}, params.has('arcade')) : null,
+	)
 	const island = nearestIsland(world, { x, y, z })
 	const f = (n) => Number(n.toFixed(2))
 	console.log(`Island: ${placeName(island)} (${island?.name ?? 'none'})`)

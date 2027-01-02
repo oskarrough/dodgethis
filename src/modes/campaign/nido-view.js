@@ -25,7 +25,7 @@ export function addNido(layout, keep, sky, sun, placed, island) {
 
 	// A fluted lintel of dark stone, with just enough room above the shutter for moonlight.
 	const stone = keep(makeStyleMaterial('enamelDusk'))
-	const lip = keep(makeStyleMaterial('sand'))
+	const lip = keep(makeStyleMaterial('cream'))
 	const block = (x, y, z, width, height, depth, material) => {
 		const piece = new THREE.Mesh(keep(sandstone(width, height, depth)), material)
 		piece.position.set(x, y, z)
@@ -33,6 +33,8 @@ export function addNido(layout, keep, sky, sun, placed, island) {
 	}
 	for (const side of [-1, 1]) {
 		const x = gate.x + (gate.halfX + 0.5) * side
+		// Only the two outer folds have silver edges. Leave the luminous trail alone.
+		block(x + side * 0.36, 1.45, gate.z + 0.256, 0.085, 2.8, 0.075, lip)
 		block(x, 2.92, gate.z, 1.18, 0.26, 1.37, lip)
 		block(x, 4.27, gate.z - 0.65, 1.26, 0.22, 1.36, lip)
 		block(x, 4.53, gate.z - 0.65, 0.86, 0.32, 0.92, stone)

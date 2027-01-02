@@ -63,6 +63,7 @@ export function createHud(
 		editKey = true, // false keeps the pencil and drops its key
 		editLabel = 'Edit map',
 		inWorld = false,
+		fromArcade,
 		returnToLevels = false,
 		range,
 		onRange,
@@ -70,12 +71,17 @@ export function createHud(
 		onFly,
 		debugWalk,
 		onPlace,
+		worldMap,
+		arcade,
+		onArcade,
+		returnToAqueduct,
 		onAnswer,
 		sounds,
 	},
 ) {
 	const keys = [
 		...(onPlace ? walkControls(onFly) : controls(onFly, inWorld)), // only the World walk can copy a place
+		...(returnToAqueduct ? [['H', arcade ? 'Arcade entrance' : 'Home to the Aqueduct']] : []),
 		...(onEdit && editKey ? [['E', editLabel]] : []),
 		...(onFly ? [['F', 'Fly / land during play']] : []),
 	]
@@ -116,9 +122,15 @@ export function createHud(
 		</details></div>`
 	document.body.append(el)
 	signal.addEventListener('abort', () => el.remove(), { once: true })
-	const backLabel = inWorld ? 'Return to World' : returnToLevels ? 'Back to Levels' : 'Home'
+	const backLabel = fromArcade
+		? 'Return to Arcade'
+		: inWorld || arcade
+			? 'Return to World'
+			: returnToLevels
+				? 'Back to Levels'
+				: 'Home'
 	const nav = createCornerNav(el, { label: backLabel })
-	if (inWorld) {
+	if (inWorld || returnToAqueduct) {
 		nav.back.classList.add('jars-return')
 		nav.back.append(backLabel)
 	}
@@ -147,6 +159,7 @@ export function createHud(
 	const streak = el.querySelector('.jars-close-call')
 	streak.addEventListener('animationend', () => streak.classList.remove('passing'))
 	const card = el.querySelector('.hud-text')
+	if (arcade) card.classList.add('arcade-pause')
 	const tools = el.querySelector('.jars-tools')
 	function tool(name, label, icon, onclick) {
 		const button = document.createElement('button')
@@ -158,6 +171,26 @@ export function createHud(
 		button.onclick = onclick
 		tools.append(button)
 		return button
+	}
+	if (worldMap) {
+		const atlas = document.createElement('details')
+		atlas.name = 'jars-tools'
+		atlas.className = 'jars-hint'
+		atlas.innerHTML = `<summary class="paper-tile" title="World map" aria-label="World map"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 6 11 3 19 6 28 3V24L19 27 11 24 2 27Z M11 3V24 M19 6V27"/></svg></summary>`
+		atlas.ontoggle = () => {
+			if (atlas.open) atlas.append(worldMap())
+			else atlas.querySelector('canvas')?.remove()
+		}
+		tools.append(atlas)
+	}
+	if (onArcade) {
+		const enter = document.createElement('button')
+		enter.type = 'button'
+		enter.className = 'paper-tile jars-arcade'
+		enter.textContent = 'Arcade'
+		enter.title = 'Play the challenges you’ve reached and return here afterwards.'
+		enter.onclick = onArcade
+		tools.append(enter)
 	}
 	let pencil = null
 	if (onEdit) {
@@ -230,7 +263,6 @@ export function createHud(
 		onToggleCamera,
 		sounds,
 	})
-	const hint = el.querySelector('.jars-hint')
 	const button = card.querySelector('button')
 	button.onclick = (event) => {
 		button.blur()
@@ -355,7 +387,8 @@ export function createHud(
 			set('cameraDragging', cameraDragging, (v) => el.classList.toggle('camera-dragging', v))
 			set('waiting', waiting, (waiting) => {
 				nav.back.hidden = tools.hidden = !waiting
-				if (!waiting) hint.open = false
+				if (!waiting)
+					for (const panel of tools.querySelectorAll('details[open]')) panel.open = false
 			})
 			set('canPause', canPause, (v) => (pauseBtn.hidden = !v))
 			set('hideCross', hideCross, (v) => (cross.hidden = v))

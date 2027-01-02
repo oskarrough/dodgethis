@@ -469,7 +469,7 @@ export function createSounds() {
 			} else if (kind === 'chime') {
 				// A bell that calls for you: the same bronze, soft, from where it hangs.
 				const spatial = heard(fact, listener)
-				if (spatial) playSample(BELL, { spatial, gain: 0.4, rate: 1.25 })
+				if (spatial) playSample(BELL, { spatial, gain: 0.4, rate: fact.rate ?? 1.25 })
 			} else if (kind === 'plate') {
 				blip({ freq: fact.down ? 240 : 300, slideTo: fact.down ? 160 : 360, dur: 0.06, gain: 0.2 })
 			} else if (kind === 'door') sfx.thud(null, fact.open ? 2 : 6, 0.9)

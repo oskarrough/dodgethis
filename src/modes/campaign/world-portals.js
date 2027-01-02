@@ -66,6 +66,8 @@ export function createWorldPortals(app, scene, view, pairs, palette, earned, sig
 		portal.asleep = !!awake
 		if ((powered ?? awake)?.() ?? true) portal.open()
 		mouths.push({
+			near,
+			far,
 			portal,
 			powered,
 			awake,
@@ -82,7 +84,8 @@ export function createWorldPortals(app, scene, view, pairs, palette, earned, sig
 	}
 
 	for (const pair of pairs) {
-		const awake = pair.earned && (() => pair.earned.every(({ flag }) => earned[flag]))
+		const awake =
+			pair.awake ?? (pair.earned && (() => pair.earned.every(({ flag }) => earned[flag])))
 		const inlay = pair.name === 'bay-crossing' && bayCrossing(scene, pair, signal)
 		addMouth(pair.a, pair.b, null, awake, inlay)
 		addMouth(pair.b, pair.a, null, awake, inlay)
@@ -128,6 +131,13 @@ export function createWorldPortals(app, scene, view, pairs, palette, earned, sig
 	function syncAll(player, bob = 0) {
 		eye.set(player.x, player.y + T.eye + bob, player.z)
 		for (const m of mouths) {
+			// On a four-road landing the way Home follows the next numbered arch.
+			if (m.near.mobile || m.far.mobile) {
+				m.centre.x = m.near.at.x
+				m.exitCentre.x = m.far.at.x
+				m.portal.place(m.centre, m.normal)
+				m.plane.setFromNormalAndCoplanarPoint(m.normal, m.centre)
+			}
 			m.previous.copy(eye)
 			const approaching = m.plane.distanceToPoint(eye) > 0
 			m.front = approaching
@@ -201,7 +211,7 @@ export function createWorldPortals(app, scene, view, pairs, palette, earned, sig
 					m.front = approaching
 					faceExit(m, approaching)
 				}
-				m.portal.update(dt, camera, { far: dist < 70 })
+				m.portal.update(dt, camera, { far: dist < (m.near.lookThrough ?? 70) })
 				if (m.inlay) {
 					m.inlay.visible = m.portal.openness > 0
 					m.inlay.opacity = m.portal.openness

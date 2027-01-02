@@ -30,7 +30,10 @@ const radius = 0.36
 const near = 15 // metres at which they start to call
 const call = { apart: 0.55, every: 11, sway: 1.6 } // seconds
 
-export function buildBellGable(local, collision) {
+// Where the Puffers' wall comes down (bell-passage.js), the terrace is open to their court as well.
+export const courtSide = [80.3, 1.05] // centre and half width
+
+export function buildBellGable(local, collision, apart) {
 	addTerrace(local, collision, {
 		cx: -53,
 		cz: 80.75,
@@ -38,9 +41,9 @@ export function buildBellGable(local, collision) {
 		w: 4.4,
 		d: 4.1,
 		clay: 'sand',
-		kerb: 'biscuit',
+		kerb: 'lagoon',
 		plinthDepth: 10,
-		gaps: { north: [[-52.35, 2.7]] },
+		gaps: { north: [[-52.35, 2.7]], ...(apart && { east: [courtSide] }) },
 	})
 	const lights = bells.map((b) => [b.z - door.z, b.y - 0.62, 0.52, b.y + 0.12, 0.52])
 	for (const w of [local, collision]) {
@@ -49,11 +52,11 @@ export function buildBellGable(local, collision) {
 			lights,
 			bevel: 0.07,
 		})
-		w.block('oxide', door.x - 0.52, door.z, 0.26, 2.9, y, y + 3.3, 0.04)
+		w.block('jade', door.x - 0.52, door.z, 0.26, 2.9, y, y + 3.3, 0.04)
 		w.block('celadon', door.x, door.z, 1.06, 4.14, y + 6.1, y + 6.34, 0.06)
-		w.block('biscuit', door.x, door.z, 0.98, 4.12, y + 3.42, y + 3.58, 0.04)
+		w.block('lagoon', door.x, door.z, 0.98, 4.12, y + 3.42, y + 3.58, 0.04)
 	}
-	local.dome('oxide', door.x, door.z, y + 6.34, 0.5)
+	local.dome('lagoon', door.x, door.z, y + 6.34, 0.5)
 	for (const b of bells)
 		collision.block('biscuit', door.x, b.z, radius * 1.5, radius * 1.5, b.y - 0.3, b.y + 0.3)
 }
@@ -151,15 +154,21 @@ export function bellGable(scene, signal, memory, chime) {
 	})
 	signal.addEventListener('abort', () => owned.forEach((o) => o.dispose()), { once: true })
 
-	const ring = (i) => {
+	const ring = (i, rate) => {
 		struck[i] = 0
-		chime({ x: door.x, ...bells[i] })
+		chime({ x: door.x, ...bells[i], rate })
 	}
 
 	return {
 		id,
 		level,
 		way: { x: door.x, y, z: door.z, yaw: Math.PI / 2 }, // facing in
+		// Rung from elsewhere, and quiet for a while after.
+		toll(i, rate) {
+			calling = 0
+			called = bells.length
+			ring(i, rate)
+		},
 		// The bells hang deep in the wall, so from below a good throw often lands on the stone beside one.
 		// Anything that strikes their storey rings the nearest.
 		tell(fact) {

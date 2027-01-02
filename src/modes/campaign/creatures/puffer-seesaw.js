@@ -23,7 +23,6 @@ import { yourBall } from './your-throw.js'
 // and sends you over the wall into High Bastion's gallery. Step off before he lands and nothing happens.
 //
 // `seesaw.step` runs before each small step of the walk, and `seesaw.ball` after it.
-const pivot = { x: 73, y: 2.56, z: 43.57 }
 const arm = 0.66
 const tilt = 0.36
 const small = pufferPose(0)
@@ -74,21 +73,24 @@ const weight = (air) => (air < 0 ? 9 - 0.7 * air : 9 - (5.6 * air) / PLAY.sizes)
 
 // He waits where the next turn can be seen. The gallery runs west towards the
 // wrong door: stay in sight on this side of the jamb until the walker is level with it.
-const corner = new THREE.Vector3(45.05, 6.55, 46.75)
-const road = [
-	new THREE.Vector3(72.38, 2.84, 43.57),
-	new THREE.Vector3(70, 3.46, 45.75),
-	new THREE.Vector3(65.4, 5, 45.75),
-	new THREE.Vector3(61, 6.55, 45.75),
-	new THREE.Vector3(57.2, 6.55, 46),
-	new THREE.Vector3(52.5, 6.55, 46),
-	new THREE.Vector3(48.8, 6.55, 46),
-	corner,
-	new THREE.Vector3(46.25, 6.55, 49.6),
-	new THREE.Vector3(49.45, 6.55, 52.75),
-]
+export function pufferSeesaw(walk, signal, unbeaten, east = 0) {
+	const pivot = { x: 73 + east, y: 2.56, z: 43.57 }
+	const corner = new THREE.Vector3(45.05, 6.55, 46.75)
+	const road = [
+		new THREE.Vector3(72.38, 2.84, 43.57),
+		new THREE.Vector3(70, 3.46, 45.75),
+		new THREE.Vector3(65.4, 5, 45.75),
+		new THREE.Vector3(61, 6.55, 45.75),
+		new THREE.Vector3(57.2, 6.55, 46),
+		new THREE.Vector3(52.5, 6.55, 46),
+		new THREE.Vector3(48.8, 6.55, 46),
+		corner,
+		new THREE.Vector3(46.25, 6.55, 49.6),
+		new THREE.Vector3(49.45, 6.55, 52.75),
+	]
 
-export function pufferSeesaw(walk, signal, unbeaten) {
+	for (const point of road) point.x += east
+
 	const perch = new THREE.Group()
 	perch.position.copy(pivot)
 	walk.add(perch)
@@ -220,7 +222,8 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 				}
 			} else if (goal === corner) {
 				// He mustn't slip behind the wall before you start turning left.
-				if (player.x < 47.3 && (cos(player.yaw) < -0.25 || player.x < 45.7)) trip.next++
+				if (player.x < 47.3 + east && (cos(player.yaw) < -0.25 || player.x < 45.7 + east))
+					trip.next++
 			} else if (d < 1.8 || (seen && d < 3.6)) trip.next++
 		}
 
@@ -244,13 +247,13 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 	// He peeks over the left of the stair, then keeps just ahead on the descent.
 	// As you turn north he ducks under the lintel and races you to his seat.
 	function peek(player) {
-		const down = easeOver(player.x, 65, 8)
+		const down = easeOver(player.x - east, 65, 8)
 		// When you look his way on the shelf, he darts towards the door.
 		const turn =
-			easeOver(player.x, 71, 2) *
+			easeOver(player.x - east, 71, 2) *
 			easeOver(72 - player.z, 0, 2) *
 			easeOver(cos(player.yaw), 0.3, 0.65)
-		const descent = easeOver(70 - player.z, 0, 5) * easeOver(player.x, 67, 4)
+		const descent = easeOver(70 - player.z, 0, 5) * easeOver(player.x - east, 67, 4)
 		const north = descent + 0.58 * turn * (1 - descent)
 		const seat = easeOver(65 - player.z, 0, 4)
 		const bob = sin(age * 4)
@@ -258,9 +261,9 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 		const puff = bump((age - surprised) / 0.65)
 		const x = 70.4 + 5.85 * down
 		// Stay above the treads until the walker can turn without dropping off the side.
-		const z = 69.35 - 1.7 * easeOver(player.x, 70.5, 2.7) - 0.35 * wave
+		const z = 69.35 - 1.7 * easeOver(player.x - east, 70.5, 2.7) - 0.35 * wave
 		place.set(
-			x + (73.6 - x) * north,
+			x + (73.6 - x) * north + east,
 			Math.min(player.y + 1.3, 8.5 - 2.65 * down - 2.72 * north) + 0.34 * bob,
 			z + (61.8 - z) * north,
 		)
@@ -577,7 +580,7 @@ export function pufferSeesaw(walk, signal, unbeaten) {
 			}
 		}
 		if (trip) return guide(dt, player)
-		peeking = !played && player.x > 54 && player.z > 61 && player.z < 84 && unbeaten()
+		peeking = !played && player.x > 54 + east && player.z > 61 && player.z < 84 && unbeaten()
 		if (peeking) return peek(player)
 
 		radius += (girth(air) - radius) * (1 - Math.exp(-14 * dt))

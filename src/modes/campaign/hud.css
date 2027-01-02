@@ -197,6 +197,10 @@
 	top: max(25%, 84px);
 	translate: -50% -50%;
 }
+/* Leave the names above the four doors clear. */
+.jars-hud > .arcade-pause {
+	top: min(74%, 100% - 130px);
+}
 .replaying .jars-cross {
 	display: none;
 }
@@ -265,6 +269,7 @@
 	display: none;
 }
 .jars-tools .paper-tile {
+	position: relative;
 	box-sizing: content-box;
 	padding: 0;
 	color: inherit;
@@ -273,6 +278,11 @@
 	cursor: var(--cursor-point, pointer);
 	width: 46px;
 	height: 44px;
+}
+.jars-tools .jars-arcade {
+	width: auto;
+	padding-inline: 15px 20px;
+	font: 20px / 1 var(--action-font);
 }
 .jars-tools summary::-webkit-details-marker {
 	display: none;
@@ -284,6 +294,14 @@
 .jars-tools .paper-tile svg {
 	width: 27px;
 	height: 27px;
+}
+.jars-world-map {
+	position: absolute;
+	bottom: var(--panel-bottom);
+	left: 50%;
+	transform: translateX(-50%);
+	width: min(100%, var(--panel-room));
+	background: #fff7e6;
 }
 .jars-hint dl {
 	--key-size: 13px;

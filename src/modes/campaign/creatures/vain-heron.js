@@ -945,7 +945,11 @@ export function vainHeron(scene, home, _, { pool, floor: footing, inkBall }, sig
 
 	// Before Heltborg is beaten, a strike for you to hear as you come up from Level 4.
 	function heed(player, dt) {
-		const wanted = cue.step(player, dt, bird.rising())
+		const wanted = cue.step(
+			{ x: player.x - home.x + heronSpot.x, z: player.z - home.z + heronSpot.z },
+			dt,
+			bird.rising(),
+		)
 		const ready = wanted && bird.poise(t, dt * pace)
 		hurrying = !!wanted && !ready
 		if (!ready || wanted !== 'strike') return

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { FORWARD_LAYER, makeStyleMaterial } from '../../core/stylepass.js'
-import { wallGlaze } from './courts/light.js'
+import { makeStyleMaterial } from '../../core/stylepass.js'
+import { paintedClay } from './courts/wheel-pot.js'
 import { wheelAngle, wheelWalls } from './wheel.js'
 
 const rad = Math.PI / 180
@@ -53,20 +53,27 @@ export function addWheel(parent, keep, wheel) {
 			0.034,
 		)
 
-	const wash = coat ? null : keep(wallGlaze(clay.uniforms.uLightDir))
-	const body = coat ? keep(coat) : pale // its own paint, or bare clay
+	const body = keep(coat ?? paintedClay('terracotta', 'cream', 'seaTeal', 'terracotta'))
 	for (const wall of wheelWalls(wheel)) {
 		// A pot with an outline of its own (`bend`) needs rows to bend at.
 		const rows = { curveSegments: 14, steps: Math.ceil((wall.height - wall.bottom) / 0.12) }
 		const geometry = keep(
 			bend ? bend(curvedWall(wall, ring, thick, rows), wall, ring) : curvedWall(wall, ring, thick),
 		)
+		// Carry the potter's sawtooth band round the inside of the unbent wheel.
+		if (!coat) {
+			const { position, uv } = geometry.attributes
+			const middle = ((wall.from + wall.to) * rad) / 2
+			for (let i = 0; i < position.count; i++) {
+				const angle = Math.atan2(position.getX(i), position.getZ(i)) - middle
+				uv.setXY(
+					i,
+					(middle + Math.atan2(Math.sin(angle), Math.cos(angle))) / (2 * Math.PI),
+					position.getY(i),
+				)
+			}
+		}
 		group.add(new THREE.Mesh(geometry, body))
-		if (!wash) continue
-		const glaze = new THREE.Mesh(geometry, wash)
-		glaze.layers.set(FORWARD_LAYER)
-		glaze.renderOrder = -5
-		group.add(glaze)
 	}
 
 	return (t) => {

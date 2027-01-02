@@ -161,3 +161,28 @@ export function drawnBaths(own) {
 		paint,
 	}
 }
+
+// The wave stops below the tall lagoon arch. Leave the towers in plain slip.
+export function kilnWaterline(baths) {
+	return {
+		...baths,
+		paint: /* glsl */ `
+			vec3 plaster = col;
+			${baths.paint}
+			col = mix(col, plaster, smoothstep(1.58, 2.14, p.y));
+		`,
+	}
+}
+
+// On Loggia's dry walk only the feet were dipped, just to jaw height.
+export function loggiaFoot(baths) {
+	return {
+		...baths,
+		paint: /* glsl */ `
+			vec3 plaster = col;
+			${baths.paint}
+			float dipped = 1. - smoothstep(.83, .91, p.y + .05 * drip);
+			col = mix(plaster, col, lipHeight < -1.5 ? 0. : dipped);
+		`,
+	}
+}

@@ -6,25 +6,25 @@ import { clayColors } from './light.js'
 // The two jambs at the entrance, then the three posts leading you round to
 // the east and the great gate beyond. The flower turns the corner with you.
 const flowers = [
-	[4, 'porcelain', 'oxide'],
-	[7, 'oxide', 'biscuit'],
+	[4, 'sand', 'sienna'],
+	[7, 'biscuit', 'umber'],
 	[5, 'sand', 'umber'],
-	[3, 'biscuit', 'oxide'],
+	[3, 'biscuit', 'sienna'],
 	[8, 'sand', 'umber'],
-	[9, 'celadon', 'oxide'],
+	[9, 'biscuit', 'sienna'],
 	[10, 'sand', 'oxide'],
-	[6, 'oxide', 'biscuit'],
+	[6, 'oxide', 'umber'],
 ]
 
 export function highBastion(boxes, { wall }) {
 	for (const [i, box] of boxes.entries()) {
 		// The last two keep watch over a low battlement each, square in the great gate.
 		if (i > 11) {
-			wall(box, 'biscuit', { cap: 'porcelain' })
+			wall(box, 'sienna', { cap: 'sand' })
 			continue
 		}
 		if (i < 4 || !flowers[i - 4]) {
-			wall(box, i === 0 ? 'biscuit' : 'oxide', { cap: 'sand', piers: 4.5 })
+			wall(box, i === 0 ? 'umber' : 'sienna', { cap: 'oxide', piers: 4.5 })
 			continue
 		}
 		const [petals, slip, clay] = flowers[i - 4]
@@ -81,9 +81,9 @@ function blossom(petals, slip) {
 
 export function tiledWalls(boxes, { wall }) {
 	for (const [i, box] of boxes.entries()) {
-		if (i < 2) wall(box, 'celadon', { cap: 'porcelain', piers: 4.5, relief: tiles })
-		else if (i < 4) wall(box, 'biscuit', { cap: 'porcelain', piers: 4.5 })
-		else wall(box, 'sand', { cap: 'porcelain', relief: edging })
+		if (i < 2) wall(box, 'jade', { cap: 'porcelain', piers: 4.5, relief: tiles })
+		else if (i < 4) wall(box, 'oxide', { cap: 'porcelain', piers: 4.5 })
+		else wall(box, 'oxide', { cap: 'porcelain', relief: edging })
 	}
 }
 
@@ -100,7 +100,7 @@ function tiles(parts, { x, z, halfX, halfZ, height }, body) {
 	const n = Math.round(halfX * 1.4)
 	const w = (2 * halfX - 0.45) / n
 	const h = (height - 0.64) / 4
-	const colors = ['#475378', '#485b7b', '#4b6082', '#4a5478']
+	const colors = ['#357471', '#408680', '#44827e', '#3d7878']
 	for (let j = 0; j < 4; j++) {
 		for (let i = 0; i < n; i++) {
 			const tile = new THREE.BoxGeometry(w - 0.04, h - 0.034, halfZ * 2 - 0.04).toNonIndexed()

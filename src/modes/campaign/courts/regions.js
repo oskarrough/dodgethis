@@ -1,3 +1,4 @@
+import { placeIsland } from './land-plan.js'
 // The three approaches from the Aqueduct to Heltborg, and the ways between them. Water lies
 // south-west beyond the ferry, Mirrors in the middle below the Aqueduct's north edge, and
 // Altamesa to the east, a hollow table of red rock past the Sluice. Each first place is small
@@ -13,6 +14,7 @@ import { cutAltamesa, lowSun } from './altamesa.js'
 import { theatreGap } from './after-you-door.js'
 import { gabanGap } from './gaban-door.js'
 import { buildGnomonHint } from './gnomon-hint.js'
+import { porchTurn } from './doorkeeper-lodge.js'
 import { buildMirrorPair } from './mirror-pair.js'
 import { cornerKerb } from './stick-burrows.js'
 
@@ -181,9 +183,9 @@ function glassCheeks(local, stairX, kerbs) {
 	}
 }
 
-function buildMirrors(collision, glassSteps) {
-	return makeSegment('mirrors', (local) => {
-		const { westGlass: west, eastGlass: east } = places
+function buildMirrors(collision, glassSteps, lands, shift) {
+	const { westGlass: west, eastGlass: east } = places
+	function approach(local) {
 		// Home: a long shallow stair off the Aqueduct's north edge.
 		const stairX = -3.4
 		const first = local.geometry.forms.length
@@ -201,6 +203,7 @@ function buildMirrors(collision, glassSteps) {
 			y: 0,
 			w: west.w,
 			d: west.d,
+			...(shift && { clay: 'sand', kerb: 'biscuit' }),
 			gaps: {
 				south: [[stairX, 1.15]],
 				west: [[52.8, 1.7]],
@@ -209,6 +212,27 @@ function buildMirrors(collision, glassSteps) {
 			},
 		})
 		cornerKerb(local, collision)
+		if (shift) stairPosts(local)
+	}
+	function stairPosts(local) {
+		const posts = solid(local, collision)
+		// The posts of the strings beside the stair: two at its head, and two on its kerbs.
+		pennantPosts(posts, { x: -3.4, y: 2.85, z: 58.95, wide: 2.5, turn: Math.PI, posts: 0 })
+		for (const px of [-4.65, -2.15]) {
+			posts.block('biscuit', px, 67.05, 0.24, 0.24, 0.2, 3.44, 0.05)
+			posts.block('celadon', px, 67.05, 0.36, 0.36, 3.4, 3.5, 0.03)
+		}
+	}
+	// In the spread-out World the near bank still belongs to the Aqueduct.
+	// Cross the glass or take the Orchard bridge to enter Mirrors.
+	const islands = []
+	if (shift) {
+		const bank = makeSegment('aqueduct-bank', approach)
+		bank.region = 'aqueduct'
+		islands.push(bank)
+	}
+	const mirrors = makeSegment('mirrors', (local) => {
+		if (!shift) approach(local)
 		addTerrace(local, collision, {
 			cx: east.x,
 			cz: east.z,
@@ -218,27 +242,31 @@ function buildMirrors(collision, glassSteps) {
 			gaps: { west: [[55, 1.6]], east: [[56, 1.7]] },
 		})
 		// West Glass down to the Orchard's east door.
-		addSpan(local, collision, { from: [-8.4, 0, 52.8], to: [-12.55, -1.8, 52.8], width: 2.9 })
-		// East Glass up past the statue room to a landing under the Sluice's north wall.
-		addSpan(local, collision, { from: [8.4, 0, 56], to: [20.8, 3.6, 56], width: 3.2 })
+		if (!shift)
+			addSpan(local, collision, { from: [-8.4, 0, 52.8], to: [-12.55, -1.8, 52.8], width: 2.9 })
+		// East Glass still meets the red stair, even when the Sluice moves west.
+		addSpan(local, collision, { from: [8.4, 0, 56], to: [20.8 + shift, 3.6, 56], width: 3.2 })
 		addTerrace(local, collision, {
-			cx: 23,
+			cx: 23 + shift,
 			cz: 57,
 			y: 3.6,
 			w: 4.4,
 			d: 4.4,
 			clay: 'sand',
 			kerb: 'biscuit',
-			gaps: { west: [[56, 1.7]], south: [[23, 1.7]], east: [gabanGap] },
+			gaps: {
+				west: [[56, 1.7]],
+				south: [[23 + shift, 1.7]],
+				east: shift ? [] : [gabanGap],
+				north: lands ? [[23 + shift, 1.25]] : [],
+			},
 		})
-		addSpan(local, collision, { from: [23, 3.6, 59.2], to: [23, 3.6, 65.05], width: 3 })
-		const posts = solid(local, collision)
-		// The posts of the strings beside the stair: two at its head, and two on its kerbs.
-		pennantPosts(posts, { x: -3.4, y: 2.85, z: 58.95, wide: 2.5, turn: Math.PI, posts: 0 })
-		for (const px of [-4.65, -2.15]) {
-			posts.block('biscuit', px, 67.05, 0.24, 0.24, 0.2, 3.44, 0.05)
-			posts.block('celadon', px, 67.05, 0.36, 0.36, 3.4, 3.5, 0.03)
-		}
+		addSpan(local, collision, {
+			from: [23 + shift, 3.6, 59.2],
+			to: [23 + shift, 3.6, shift ? 67.8 : 65.05],
+			width: 3,
+		})
+		if (!shift) stairPosts(local)
 		// The Glass Steps: stone posts rising toward the forecourt's south kerb.
 		const w = solid(local, glassSteps)
 		for (const { x, z, top } of places.glassSteps) {
@@ -248,6 +276,7 @@ function buildMirrors(collision, glassSteps) {
 			w.block('celadon', x, z, 1.9, 1.9, post.top, top, 0.04)
 		}
 	})
+	return [...islands, mirrors]
 }
 
 // On the climb east the same four pale louvres stand clear of the cliff.
@@ -434,26 +463,50 @@ function buildAltamesa(collision) {
 
 // From the Water landing's north doorway down to level 4's west wall, through a door whose
 // lever stands on the Water side: you open the short way home once you have come by ferry.
-function buildWaterStair(collision) {
+function buildWaterStair(collision, apart) {
 	const { x, y, z } = places.waterGate
+	const head = { y: 0.9, z: 78.35, half: 1.9 }
+	const halfLanding = 2.2
+	// The east road clears the back of the lodge. Keep the Baths turn where it is.
+	const east = porchTurn.z
+	const north = east - head.half
+	const south = head.z + head.half
 	const island = makeSegment('water-stair', (local) => {
-		addSpan(local, collision, { from: [x, 0.9, 80.25], to: [x, y, z + 2.2], width: 3.2 })
+		if (apart)
+			addTerrace(local, collision, {
+				cx: x,
+				cz: (north + south) / 2,
+				y: head.y,
+				w: head.half * 2,
+				d: south - north,
+				gaps: {
+					west: [[head.z, 1.65]],
+					east: [[east, 1.65]],
+					north: [[x, 1.65]],
+					south: [[x, 1.65]],
+				},
+			})
+		addSpan(local, collision, {
+			from: [x, head.y, apart ? north : south],
+			to: [x, y, z + halfLanding],
+			width: 3.2,
+		})
 		addTerrace(local, collision, {
 			cx: x,
 			cz: z,
 			y,
-			w: 4.4,
-			d: 4.4,
+			w: halfLanding * 2,
+			d: halfLanding * 2,
 			clay: 'sand',
 			kerb: 'biscuit',
-			gaps: { south: [[x, 1.7]], east: [[z, 1.7]] },
+			gaps: { south: [[x, 1.7]], east: [[z, 1.7]], north: apart ? [[x, 1.15]] : [] },
 		})
 		// The north kerb stops where the loggia stair leaves the bridge; the south runs on.
 		const end = -57.45,
 			foot = -61.1,
 			face = -59.765
 		addSpan(local, collision, {
-			from: [x + 2.2, y, z],
+			from: [x + halfLanding, y, z],
 			to: [end, y, z],
 			width: 3,
 			kerbTrimEnd: end - foot,
@@ -504,19 +557,25 @@ function buildWaterStair(collision) {
 		{ device: 'door', id: waterDoor, x: x + 2.6, y, z, halfX: 0.25, halfZ: 1.9, height: 2.6 },
 		{ device: 'lever', x: x - 1.4, y, z: z - 1.5, to: [waterDoor] },
 	]
-	return { island, devices }
+	const stair = {
+		head: { x: x - head.half, y: head.y, z: head.z },
+		bridge: { x: x + head.half, y: head.y, z: east },
+		foot: { x, y, z: z - halfLanding },
+	}
+	return { island, devices, stair }
 }
 
-export function buildRegions(collision, glassSteps = collision) {
-	const water = buildWaterStair(collision)
+export function buildRegions(collision, glassSteps = collision, lands, sites = {}) {
+	const water = buildWaterStair(collision, !!sites[5])
 	const glass = buildMirrorPair(collision)
 	return {
 		islands: [
-			buildMirrors(collision, glassSteps),
+			...buildMirrors(collision, glassSteps, lands, sites.altamesa?.x ?? 0),
 			...glass.islands,
-			buildAltamesa(collision),
+			placeIsland(collision, sites.altamesa, () => buildAltamesa(collision)),
 			water.island,
 		],
+		waterStair: water.stair,
 		devices: [...water.devices, ...glass.devices],
 		portals: glass.portals,
 	}

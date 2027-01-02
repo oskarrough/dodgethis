@@ -18,10 +18,10 @@ const spring = at.x + 0.9
 
 // His spare hats, each on a post in the clay of one of the four lands.
 const pegs = [
-	{ clay: 'celadon', x: -52, z: 100.3, top: 2.05 },
-	{ clay: 'slate', x: -53.8, z: 99.9, top: 2.5 },
-	{ clay: 'porcelain', x: -55.6, z: 99.9, top: 2.95 },
-	{ clay: 'oxide', x: -57.4, z: 100.3, top: 2.3 },
+	{ clay: 'lagoon', x: -52, z: 100.3, top: 2.05 },
+	{ clay: 'indigo', x: -53.8, z: 99.9, top: 2.5 },
+	{ clay: 'jade', x: -55.6, z: 99.9, top: 2.95 },
+	{ clay: 'sienna', x: -57.4, z: 100.3, top: 2.3 },
 ]
 const tower = { x: -56.4, z: 107.1, top: 15 }
 export const hatLine = (size) =>

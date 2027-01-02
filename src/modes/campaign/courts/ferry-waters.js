@@ -3,16 +3,16 @@ import { catalogue } from '../catalogue.js'
 // Four lands, four mouths over the dry dock. A land's water runs once you have done a deed there.
 // Any three deeds float the ferry, wherever you did them.
 const lands = [
-	{ name: 'water', clay: 'celadon', x: -15, south: false, levels: [1, 3, 16, 4, 5, 17] },
+	{ name: 'water', clay: 'lagoon', x: -15, south: false, levels: [1, 3, 16, 4, 5, 17] },
 	{
 		name: 'heltborg',
-		clay: 'porcelain',
+		clay: 'jade',
 		x: -12.95,
 		south: false,
 		levels: [25, 18, 10, 20, 26, 11],
 	},
-	{ name: 'mirrors', clay: 'slate', x: -15.05, south: true, levels: [19, 2, 22, 7, 21, 8, 6] },
-	{ name: 'altamesa', clay: 'oxide', x: -12.95, south: true, levels: [23, 14, 12, 24, 9, 13, 15] },
+	{ name: 'mirrors', clay: 'indigo', x: -15.05, south: true, levels: [19, 2, 22, 7, 21, 8, 6] },
+	{ name: 'altamesa', clay: 'sienna', x: -12.95, south: true, levels: [23, 14, 12, 24, 9, 13, 15] },
 ]
 const landOf = new Map(
 	lands.flatMap(({ name, levels }) => levels.map((level) => [catalogue.get(level).island, name])),

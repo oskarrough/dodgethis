@@ -1,14 +1,14 @@
 // The kilns stand beyond the yard. Keep the low piers bare on top: a ball
 // can clear either one on the way back to the pots.
 export function potteryWorks([north, south, west, east, left, right], { wall, on }) {
-	wall(north, 'sand', { cap: 'oxide' })
+	wall(north, 'oxide', { cap: 'sand' })
 	wall(south, 'oxide', { cap: 'sand', piers: 4 })
-	wall(west, 'oxide', { cap: 'biscuit', piers: 3.2 })
-	wall(east, 'biscuit', { cap: 'oxide', piers: 3.2 })
+	wall(west, 'sienna', { cap: 'oxide' })
+	wall(east, 'sienna', { cap: 'oxide' })
 	for (const pier of [left, right]) {
 		wall(pier, 'oxide', { cap: 'sand' })
 		on([pier], ({ block }) => {
-			block('celadon', pier.x, pier.z, 1, 2.2, 1.94, 2.13, 0.06)
+			block('biscuit', pier.x, pier.z, 1, 2.2, 1.94, 2.13, 0.06)
 			block('umber', pier.x, pier.z, 1, 2.2, 0.46, 0.59, 0.04)
 		})
 	}
@@ -44,9 +44,9 @@ export function potteryWorks([north, south, west, east, left, right], { wall, on
 			block('sand', x, -8.7, 0.63, 0.63, 3.74 + h, 4.08 + h, 0.15)
 		}
 
-		// A narrow fillet of the same glaze goes round the yard.
-		for (const { x } of [west, east]) block('celadon', x, 0, 0.5, 16, 0.48, 0.61, 0.04)
-		block('celadon', -6, south.z, 13, 0.5, 0.48, 0.61, 0.04)
+		// A narrow fillet of pale clay goes round the yard.
+		for (const { x } of [west, east]) block('biscuit', x, 0, 0.5, 16, 0.48, 0.61, 0.04)
+		block('biscuit', -6, south.z, 13, 0.5, 0.48, 0.61, 0.04)
 		block('biscuit', -14.8, 1, 3.46, 8.44, -0.1, 3.98)
 		tree(-14.55, -0.8, 3.97, 0.77)
 
@@ -62,41 +62,85 @@ export function potteryWorks([north, south, west, east, left, right], { wall, on
 // A length of channel on the west wall, with the older spans carrying on
 // across the valley. Keep the sky clear above the two Herons.
 export function aqueductTerrace([north, south, west, east], { wall, on }) {
-	for (const end of [north, south]) wall(end, 'celadon', { cap: 'porcelain' })
-	for (const side of [west, east]) wall(side, 'slate', { cap: 'porcelain' })
+	for (const end of [north, south]) wall(end, 'sienna', { cap: 'oxide' })
+	for (const side of [west, east]) wall(side, 'umber', { cap: 'oxide' })
 
 	on([west, north, south, east], ({ block, vault }) => {
 		for (const { x } of [west, east]) {
-			block('celadon', x, 0, 0.49, 16, 0.41, 1.33, 0.04)
+			block('sienna', x, 0, 0.49, 16, 0.41, 1.33, 0.04)
 			for (const z of [-6, -2, 2, 6]) {
-				vault('celadon', x, z, 4, 0.5, 1.28, 3.39, 1.58, 1.98, {
+				vault('sienna', x, z, 4, 0.5, 1.28, 3.39, 1.58, 1.98, {
 					side: true,
 					rise: 1.05,
 					bevel: 0.06,
 				})
 			}
 		}
-		block('slate', -16, 0, 3, 16, -0.1, 3.61)
+		block('umber', -16, 0, 3, 16, -0.1, 3.61)
 		for (const z of [-4, 4]) {
-			vault('porcelain', -15.91, z, 8, 2.44, 3.48, 10.34, 3.28, 6.32, { side: true, flare: 0.25 })
+			vault('oxide', -15.91, z, 8, 2.44, 3.48, 10.34, 3.28, 6.32, { side: true, flare: 0.25 })
 		}
-		block('celadon', -16, 0, 3.05, 16.25, 10.2, 10.96)
-		block('porcelain', -16, 0, 3.26, 16.4, 10.94, 11.16)
-		block('celadon', 4.4, -10.8, 3.6, 4.7, -0.1, 4.26)
-		vault('porcelain', 4.4, -10.8, 3.56, 1.96, 4.12, 9.2, 1.21, 7.12)
-		block('celadon', 4.4, -10.8, 3.85, 2.3, 9.08, 9.61)
+		block('sienna', -16, 0, 3.05, 16.25, 10.2, 10.96)
+		block('biscuit', -16, 0, 3.26, 16.4, 10.94, 11.16)
+		block('sienna', 4.4, -10.8, 3.6, 4.7, -0.1, 4.26)
+		vault('oxide', 4.4, -10.8, 3.56, 1.96, 4.12, 9.2, 1.21, 7.12)
+		block('sienna', 4.4, -10.8, 3.85, 2.3, 9.08, 9.61)
 	})
+}
+
+// The spear rests in a long, shallow cut just below the rim. A single
+// shaft runs down each side wall; its point faces north.
+export function spearfisher([north, south, west, east], { wall, on }) {
+	for (const end of [north, south]) wall(end, 'oxide', { cap: 'sienna' })
+	for (const side of [west, east]) {
+		wall(side, 'sienna', { cap: 'umber' })
+		on([side], ({ block }) => {
+			block('biscuit', side.x, 0.6, 0.48, 11.6, 1.9, 1.96, 0.02)
+			for (let i = 0; i < 5; i++) {
+				const h = 0.16 - 0.03 * i
+				block('sand', side.x, -5.3 - 0.21 * i, 0.48, 0.22, 1.93 - h, 1.93 + h, 0.018)
+			}
+		})
+	}
+}
+
+// The faces of the cliff break at the shutters. The narrow dark courses
+// stop outside each travelling panel, so the opening reads at a glance.
+export function shutters(boxes, { wall, on }) {
+	for (const [i, box] of boxes.entries()) {
+		if (box.stage) wall(box, 'sand')
+		else if (i < 4) wall(box, 'umber', { cap: 'oxide' })
+		else {
+			wall(box, 'sienna', { cap: 'biscuit' })
+			on([box], ({ block }) => {
+				for (const y of [0.65, 2.52, 2.71])
+					block(
+						'umber',
+						box.x,
+						box.z,
+						box.halfX * 2 - 0.04,
+						box.halfZ * 2 - 0.04,
+						y,
+						y + 0.08,
+						0.028,
+					)
+			})
+		}
+	}
 }
 
 // Peaje. The toll collector lives above the gate. The beams beneath his
 // windows keep the same green glaze as the shutter in the opening below.
 export function tollhouse([left, right, back, sill, west, east, rear, wing, south], { wall, on }) {
-	for (const pier of [left, right]) wall(pier, 'oxide', { cap: 'sand', piers: 3 })
+	for (const pier of [left, right]) wall(pier, 'sienna', { cap: 'biscuit', piers: 3 })
 	wall(back, 'umber', { cap: 'biscuit' })
 	wall(sill, 'oxide', { cap: 'celadon' })
 	wall(wing, 'oxide', { cap: 'porcelain' })
-	for (const side of [west, east, rear, south]) wall(side, 'biscuit', { cap: 'sand', piers: 3.1 })
+	for (const side of [west, east, rear, south]) wall(side, 'oxide', { cap: 'sienna' })
 	on([left, right], ({ block, vault, dome }) => {
+		// He keeps his accounts on the lintel.
+		for (const dx of [-2.6, -2.36, -2.12, 2.12, 2.36, 2.6])
+			block('sand', -6 + dx, -6.11, 0.1, 0.34, 3.39, 3.63, 0.036)
 		block('umber', -6, -7, 6.4, 1.74, 3.1, 3.54, 0.08)
 		block('celadon', -6, -6.68, 7.3, 1.38, 3.38, 3.65, 0.07)
 		for (const x of [-8, -6, -4])

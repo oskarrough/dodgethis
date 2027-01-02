@@ -77,10 +77,19 @@ export function homecomings(scene, starts, cleared, signal, yard) {
 
 	const groundOf = (level) => starts.find((s) => s.island.level === level).ground
 	const guests = ARRIVALS.filter((a) => a.lodger !== doorSnapper || yard.kiln).map((arrival) => {
-		const { level, on = 1, home, rest, bulk, habit, lodger, early } = arrival
+		const { level, on = 1, rest, bulk, habit, lodger, early } = arrival
+		const home = { ...arrival.home }
+		const shift = starts.find((s) => s.island.level === on).island.shift
+		if (shift) {
+			home.x += shift.x
+			home.z += shift.z
+		}
+		if (on === 1 && home.y == null)
+			home.x += starts.find((s) => s.island.level === 1).island.offset.x - 6
 		const start = starts.find((s) => s.island.level === level)
 		if (lodger) {
 			const bed = new THREE.Vector3(home.x, home.y ?? groundOf(on), home.z)
+			if (lodger === sundialBotijo) bed.x += yard.east ?? 0
 			return {
 				start,
 				home: bed,

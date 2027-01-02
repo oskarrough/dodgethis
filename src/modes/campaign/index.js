@@ -157,6 +157,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				onEdit: range || island ? null : () => openLevelEditor(),
 				editKey: workshop,
 				inWorld: !!island,
+				fromArcade: island?.fromArcade,
 				range: island ? undefined : range,
 				onRange: toggleRange,
 				onFly: level === 0 && workshop ? toggleFly : null,
@@ -164,10 +165,13 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			})
 			run.signal.addEventListener('abort', () => app.setPalette({}))
 			// The place's song goes on beneath the fight, unless the fight has one of its own.
-			const placeSong = () => (!level || range ? 'lobby' : (island?.song ?? songOfLevel(level)))
+			const placeSong = () =>
+				(!level && !island) || range ? 'lobby' : (island?.song ?? songOfLevel(level))
 			function playMusic() {
 				const own = range ? null : fightSong(level)
-				app.audio.setMusicScene(own ?? placeSong(), { under: !own && !!level && !range })
+				app.audio.setMusicScene(own ?? placeSong(), {
+					under: !own && !!(level || island) && !range,
+				})
 			}
 			let activeLevel, architecture, onFloor, obstacles, view
 			function mountLevel(prepared) {
@@ -206,7 +210,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			loadLevel(
 				island?.encounter ??
 					options.draft ??
-					(level
+					(level || island
 						? null
 						: (keptDraft(slot, { obstacles: mesa.ground().obstacles, bounds: navigation.bounds }) ??
 							(isLock ? lock : null))),
@@ -221,7 +225,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let sim, timeline, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
 			let turn, turnSpeed, whirl, heldFor, flow, heartbeat, dodged, knock, rimHold, stairOffset
 			const closeCall = createCloseCall()
-			const nearMiss = level && !range ? createNearMiss(run.signal) : null
+			const nearMiss = (level || island) && !range ? createNearMiss(run.signal) : null
 			const reins = createReins()
 			let tumble = null // the live fall over an edge, while the court slows for the beat
 			let framing = null // how the replay keeps the fatal throw in view
@@ -1074,7 +1078,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				heldFor = 0
 				// In a level's fight a whirl costs as much time per degree as a full sweep does.
 				whirl =
-					level && !range
+					(level || island) && !range
 						? Math.min(T.sweepSpeed / T.sweep, THREE.MathUtils.damp(whirl, turned, 32, dt))
 						: 0
 				turn = 0
@@ -1091,8 +1095,13 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				const dash = p.dash > 0 || (input.dash && p.dashCooldown <= 0)
 				const hanging = holdingJump && p.jumping && !dash && burst === 0
 				if (hanging) {
-					const { scale: slow, crest, edge } = T.hang
-					const k = THREE.MathUtils.smoothstep(Math.abs(p.vy), crest, edge)
+					const { scale: slow, crest, edge, fallCrest, fallEdge } = T.hang
+					const down = p.vy < 0
+					const k = THREE.MathUtils.smoothstep(
+						Math.abs(p.vy),
+						down ? fallCrest : crest,
+						down ? fallEdge : edge,
+					)
 					target = Math.min(target, slow + (1 - slow) * k)
 				}
 				// It only ever slows the clock: standing still is slower yet, and stays so.
@@ -1258,7 +1267,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					best = recordClear(level, tenths, encounter, island)
 					if (island && (!best || tenths < best)) record = { combatBests: island.combatBests }
 				}
-				const victory = level ? levelName(level) : encounter.title
+				const victory = island?.roadTitle ?? (level ? levelName(level) : encounter.title)
 				const result = !best
 					? time
 					: tenths < best
@@ -1445,7 +1454,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				}
 				let title, action
 				if (!active && phase !== 'done') {
-					title = level ? levelName(level) : encounter.title
+					title = island?.roadTitle ?? (level ? levelName(level) : encounter.title)
 					action = paused ? 'Resume' : 'Play'
 				} else if (
 					(phase === 'done' && frame.t >= replayEnd) ||
@@ -1455,7 +1464,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					// Another go at a failed attempt is a Retry; a cleared level is played again.
 					action = sim.over === 'won' ? 'Play again' : 'Retry'
 				} else if (
-					level &&
+					(level || island) &&
 					!range &&
 					sim.over === 'won' &&
 					(phase === 'beat' || phase === 'replay')

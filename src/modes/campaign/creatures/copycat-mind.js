@@ -15,7 +15,7 @@ import T from '../tune.js'
 
 const { sin, cos, abs, atan2, hypot, min, max, sign, exp, floor, PI } = Math
 
-export const bridge = {
+const course = {
 	x: -34.75, // its east end, at Level 3's west door
 	length: 16.05,
 	z: 76.5,
@@ -23,6 +23,7 @@ export const bridge = {
 	kerb: 78.23, // the middle of the south kerb
 	kerbTop: 1.24,
 }
+export const bridge = course
 const L = bridge.length
 
 export const C = {
@@ -99,7 +100,12 @@ const mixPose = (from, to, k) => {
 // `repertoire()` is whom it can do, the latest win first (copycat-impressions.js).
 // While `minded()` it stays on its kerb for anyone who is not on its bridge.
 // `friend()` says whether you have beaten it and it plays catch with your ball.
-export function copycatMind(repertoire = () => [], minded = () => false, friend = () => false) {
+export function copycatMind(
+	repertoire = () => [],
+	minded = () => false,
+	friend = () => false,
+	bridge = course,
+) {
 	// u runs from Level 3's door to the west landing. `dir` is +1 for a race that way.
 	let u, z, y, v, yaw, dir, side
 	let mode, age, pose, stride, steps

@@ -5,7 +5,9 @@ import { easeOver } from '../creatures/motion.js'
 import { createWheel } from '../wheel.js'
 import { addWheel } from '../wheel-view.js'
 import { addTerrace, makeSegment } from './arch-route.js'
+import { mirrorWorld } from './architecture.js'
 import { potClay } from './wheel-clay.js'
+import { buildWareMast, wareLine } from './ware-line.js'
 import { crown, lodger, paintedClay, tall, throwPot } from './wheel-pot.js'
 
 const level = 18
@@ -52,21 +54,22 @@ export function buildWheelTerrace(collision) {
 			bottom: bottom + y,
 			height: height + y,
 		})
-	return makeSegment('wheel', (local) =>
+	return makeSegment('wheel', (local) => {
 		addTerrace(local, collision, {
 			cx: -47.2,
 			cz: pot.z,
 			y,
 			w: 6.4,
 			d: 6.4,
-			clay: 'sand',
-			kerb: 'biscuit',
+			clay: 'porcelain',
+			kerb: 'jade',
 			gaps: { east: [wheelGap] },
-		}),
-	)
+		})
+		buildWareMast(mirrorWorld(local, collision))
+	})
 }
 
-export function wheelDoor(scene, signal, memory, pots) {
+export function wheelDoor(scene, signal, memory, pots, cleared, chime) {
 	let won = memory[id] ?? false
 	let angle = 0
 	const owned = []
@@ -86,6 +89,8 @@ export function wheelDoor(scene, signal, memory, pots) {
 		addWheel(fired, keep, { ...thrown, coat: paintedClay('seaTeal', 'cream', 'ink', 'seaTeal') }),
 	]
 	const jar = keep(lodger(root, { ...pot, y }))
+	const kilnLit = () => cleared.has('island-level-25')
+	const ware = wareLine(scene, keep, kilnLit, chime)
 	const clay = potClay({ ...thrown, y }, jar.body)
 	pots.push(clay)
 	// A lamp in the middle of it shines out of the doorway and the windows as they go by.
@@ -110,7 +115,7 @@ export function wheelDoor(scene, signal, memory, pots) {
 		tell(fact) {
 			if (fact.kind === 'pot' && fact.pot === jar.body.id) jar.struck()
 		},
-		draw(dt, player, sim) {
+		draw(dt, player, sim, fighting) {
 			const away = Math.hypot(player.x - pot.x, player.y - y, player.z - pot.z)
 			const pace = easeOver(away - heed.near, 0, heed.far - heed.near)
 			const left = (2 * Math.PI - angle) % (2 * Math.PI) // to the doorway's place
@@ -122,9 +127,12 @@ export function wheelDoor(scene, signal, memory, pots) {
 			clay.fired = won
 			raw.visible = !won
 			fired.visible = won
-			// The lamp floats over her head and goes up with her. Once you have won it hangs there alone.
+			// The lamp floats over her head and goes up with her, until there are pots for her to reach.
+			// Once you have won it hangs there alone.
 			const up = jar.draw(dt, player, !won, sim)
-			lamp.position.y = (won ? 1.1 : crown + 0.4 + up) + 0.05 * Math.sin(angle * 2)
+			const lift = kilnLit() ? 0 : up
+			lamp.position.y = (won ? 1.1 : crown + 0.4 + lift) + 0.05 * Math.sin(angle * 2)
+			ware(dt, player, jar.beat(), sim, fighting)
 		},
 		cross(p) {
 			if (Math.abs(p.y - y) < 0.45 && Math.hypot(p.x - pot.x, p.z - pot.z) < 1) return 'enter'

@@ -40,7 +40,6 @@ const LEG = { x: 1.2, z: 78.5 } // he can still change his mind before the one a
 const LOOK = 0.3 // seconds between his looks at what you can see
 const AHEAD = 3 // metres of his road he looks along, more than he runs between two looks
 const GAP = 2.4 // metres he will run out of your sight. Before a longer stretch he waits for you
-const HEAD = { x: 20.6, y: 3.6, z: 76.6 } // of the stair, where he waits for you to come up
 // Where he can come from, if his flagstone is before your eyes: the corners of his court.
 const WINGS = [
 	[22.5, 69.5],
@@ -64,11 +63,21 @@ const GONE = 6 // seconds you have been off his paving, or out of his reach, whe
 const CALL = 1 // seconds a call and its wave last
 const REACH = { wide: 0.9, high: 0.8 } // metres beyond his body from which his arms fetch a ball down here
 
-export function channelGaban(host, guest, ground) {
+export function channelGaban(host, guest, ground, foot) {
+	const { x: dx, z: dz } = host.island.shift ?? { x: 0, z: 0 }
+	const HEAD = { x: 20.6 + dx, y: 3.6, z: 76.6 + dz }
+	const wings = WINGS.map(([x, z]) => [x + dx, z + dz])
 	const { floor, lineClear, say, callHome } = ground
 	const home = { at: host.at.clone(), ground: host.ground, rest: host.rest }
-	const below = { at: guest.at.clone(), ground: guest.ground, rest: guest.rest }
-	const paths = channelPaths({ x: below.at.x, y: below.ground, z: below.at.z }, ground)
+	// On the outer bend there is just one way up, with the turn to the den behind you.
+	const below = foot
+		? { at: foot, ground: foot.y, rest: Math.PI }
+		: { at: guest.at.clone(), ground: guest.ground, rest: guest.rest }
+	const paths = channelPaths(
+		{ x: below.at.x, y: below.ground, z: below.at.z },
+		ground,
+		foot ? { x: foot.x - 3, z: foot.z - 23, wide: 73, deep: 65 } : undefined,
+	)
 	const lift = home.at.y - home.ground
 	let on = false
 	let up = true // on his own flagstone, or coming in to it from the side
@@ -122,7 +131,8 @@ export function channelGaban(host, guest, ground) {
 		const { x, z } = player
 		say({ kind: 'gaban', act: 'taunt', x: x + dx * k, y: host.ground, z: z + dz * k, loud }, player)
 	}
-	const upstairs = ({ x, y, z }) => x > 10.9 && x < 34 && z > 64 && z < 83 && y > 1.2
+	const upstairs = ({ x, y, z }) =>
+		x > 10.9 + dx && x < 34 + dx && z > 64 + dz && z < 83 + dz && y > 1.2
 
 	const crowds = (player) =>
 		hypot(player.x - home.at.x, player.z - home.at.z) < BERTH + 0.3 && upstairs(player)
@@ -153,7 +163,8 @@ export function channelGaban(host, guest, ground) {
 		} else if (near > BERTH + 0.5) side = 0
 		let x = at.x + ux * step
 		let z = at.z + uz * step
-		if (x > 11 && x < 20 && z > 74.5 && z < 78.7) z = Math.max(75.6, min(77.6, z))
+		if (x > (foot ? foot.x + 1.9 : 11) && x < 20 + dx && z > 74.5 + dz && z < 78.7 + dz)
+			z = Math.max(75.6 + dz, min(77.6 + dz, z))
 		let y = floor(x, host.ground + 0.6, z)
 		if (side && !(abs(y - host.ground) < 0.6)) {
 			// No floor there to go round you on.
@@ -206,6 +217,11 @@ export function channelGaban(host, guest, ground) {
 		return { all, next }
 	}
 	function bestRoad(player) {
+		if (foot)
+			return [
+				[HEAD.x, HEAD.z],
+				[home.at.x, home.at.z],
+			]
 		const [behind, before] = ROADS.map((road) => hidden(road, player).all)
 		return [...ROADS[before < behind ? 1 : 0], [home.at.x, home.at.z]]
 	}
@@ -260,7 +276,7 @@ export function channelGaban(host, guest, ground) {
 		const close = far < NEAR && !stays
 		if ((sinceLook += dt) > LOOK) {
 			sinceLook = 0
-			if (at.x < LEG.x && at.x > -3 && at.z > LEG.z && at.z < 86) path = bestRoad(player)
+			if (!foot && at.x < LEG.x && at.x > -3 && at.z > LEG.z && at.z < 86) path = bestRoad(player)
 			leaves = at.x < HEAD.x - 3 && visible && hidden(path.slice(0, -1), player).next > GAP
 		}
 		if (
@@ -310,12 +326,12 @@ export function channelGaban(host, guest, ground) {
 			had = asked = host.keeps = false
 			rest(!on || top)
 			// He is nowhere to be met meanwhile.
-			guest.at.copy(below.at)
-			if (on) {
-				guest.at.x += 1000
-				paths.measure()
+			if (!foot) {
+				guest.at.copy(below.at)
+				if (on) guest.at.x += 1000
+				guest.figure.root.position.copy(guest.at)
 			}
-			guest.figure.root.position.copy(guest.at)
+			if (on) paths.measure()
 		},
 		reset() {
 			had = asked = host.keeps = false
@@ -364,7 +380,7 @@ export function channelGaban(host, guest, ground) {
 			if (!up && upstairs(player) && host.at.x < player.x) {
 				// You went up without him. He is there before you, by a way of his own.
 				if (!visible) {
-					const from = [[home.at.x, home.at.z], ...WINGS].find(
+					const from = [[home.at.x, home.at.z], ...wings].find(
 						([x, z]) => !seen(player, { x, z }, home.ground),
 					)
 					if (from) {
@@ -413,7 +429,7 @@ export function channelGaban(host, guest, ground) {
 			if (on && upstairs(player)) {
 				rest(true)
 				if (!crowds(player)) return null
-				const [x, z] = [21.5, 76.7]
+				const [x, z] = [21.5 + dx, 76.7 + dz]
 				return { x, y: home.ground, z, yaw: atan2(x - home.at.x, z - home.at.z), pitch: 0 }
 			}
 			if (!on || up || hypot(player.x - below.at.x, player.z - below.at.z) > 2.5) return null

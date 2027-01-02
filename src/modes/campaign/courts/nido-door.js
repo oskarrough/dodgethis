@@ -51,10 +51,10 @@ export function buildNido(local, collision) {
 		const dir = door === back ? -1 : 1
 		for (const w of [local, collision]) {
 			w.block('umber', x, z - dir * 0.36, 4.1, 0.72, y, y + 4.35)
-			w.vault('oxide', x, z + dir * 0.42, 4.1, 0.92, y, y + 4.5, 1.44, y + 2.5)
-			w.block('biscuit', x, z, 4.14, 1.92, y + 4.48, y + 4.78, 0.07)
+			w.vault('indigo', x, z + dir * 0.42, 4.1, 0.92, y, y + 4.5, 1.44, y + 2.5)
+			w.block('slate', x, z, 4.14, 1.92, y + 4.48, y + 4.78, 0.07)
 			for (const side of [-1, 1])
-				w.block('sand', x + side * 1.74, z + dir * 0.86, 0.58, 0.38, y, y + 2.53, 0.06)
+				w.block('porcelain', x + side * 1.74, z + dir * 0.86, 0.58, 0.38, y, y + 2.53, 0.06)
 		}
 		if (door !== moon) local.dome('porcelain', x, z, y + 4.76, 0.94)
 	}

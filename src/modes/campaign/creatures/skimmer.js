@@ -17,8 +17,6 @@ import { still, throwOf, yourBall } from './your-throw.js'
 //
 // `taken` is true while a creature answers a challenge or the ferry sails.
 
-const home = { x: 74.93, y: 2.14, z: 53.4 }
-const grip = [home.x, home.y, home.z - 0.62]
 const FACING = 0 // into the wind, which blows from the south here
 const SEES = 15 // metres off that it takes an interest in you
 const CLOSE = 1.15 // and at which it would rather be in the air
@@ -29,7 +27,10 @@ const COMB = 2.6
 const { sin, cos, hypot, atan2, PI } = Math
 const { lerp } = THREE.MathUtils
 
-export function skimmer(scene, signal) {
+export function skimmer(scene, signal, east = 0) {
+	const home = { x: 74.93 + east, y: 2.14, z: 53.4 }
+	const grip = [home.x, home.y, home.z - 0.62]
+
 	const figure = skimmerFigure()
 	scene.add(figure.root)
 	signal.addEventListener('abort', () => (figure.root.removeFromParent(), figure.dispose()), {

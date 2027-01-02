@@ -37,7 +37,7 @@ export function recordClear(level, tenths, encounter, island) {
 
 // Open once per walk, never in a preview. Both the tally and the rescued bell
 // belong to this particular game, not to the browser or a previous walk.
-export function worldMemory(gameId, onFailure) {
+export function worldMemory(gameId, onFailure, arcade = false) {
 	let shelf = savedGames()
 	const slot = shelf?.games.findIndex((game) => game?.gameId === gameId) ?? -1
 	if (slot === -1) {
@@ -59,8 +59,11 @@ export function worldMemory(gameId, onFailure) {
 		stopSaving() {
 			shelf = null
 		},
-		remember(changes) {
+		remember({ at, ...changes }) {
 			if (!shelf) return false
+			// Every door records its own landing before the replay. None of the
+			// Arcade landings belong in the World, even if the tab closes mid-replay.
+			if (at && !arcade) changes.at = { ...at, lands: true }
 			const failure = shelf.remember(changes, slot)
 			if (!failure) return true
 			shelf = null
@@ -71,7 +74,7 @@ export function worldMemory(gameId, onFailure) {
 		reunited: world?.reunited === true,
 		// The ferry's lanterns you have seen open. Games from before this was kept have seen all they earned.
 		lanterns: world?.lanterns,
-		at: valid ? { x, y, z, yaw: yaw % (Math.PI * 2), pitch } : null,
+		at: valid ? { x, y, z, yaw: yaw % (Math.PI * 2), pitch, lands: world.at.lands } : null,
 		cleared,
 		combatBests: world.combatBests?.constructor === Object ? world.combatBests : {},
 		bell: world?.bell === true,

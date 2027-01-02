@@ -57,6 +57,10 @@ export function addSpan(local, collision, spec) {
 	buildSpan(local, collision, route, spec)
 }
 
+export function bridgeSteps(dy, stepHeight = 0.225) {
+	return Math.abs(dy) < 1e-4 ? 0 : Math.max(1, Math.ceil(Math.abs(dy) / stepHeight))
+}
+
 // Stone bridge or stepped flight with side kerbs and oxide viaduct arches underneath.
 function buildSpan(
 	local,
@@ -70,7 +74,9 @@ function buildSpan(
 		kerb = style.kerb,
 		kerbTrimStart = 0,
 		kerbTrimEnd = 0,
-		stepHeight = 0.225,
+		southOpening,
+		westOpening,
+		stepHeight,
 		arches = true,
 		retreat,
 	},
@@ -80,7 +86,7 @@ function buildSpan(
 	const alongZ = Math.abs(z1 - z0) >= Math.abs(x1 - x0)
 	const len = alongZ ? Math.abs(z1 - z0) : Math.abs(x1 - x0)
 	const dy = y1 - y0
-	const steps = Math.abs(dy) < 1e-4 ? 0 : Math.max(1, Math.ceil(Math.abs(dy) / stepHeight))
+	const steps = bridgeSteps(dy, stepHeight)
 	const w = mirrorWorld(local, collision)
 	const kerbW = 0.26
 	const kerbOff = width / 2 + kerbW / 2
@@ -105,6 +111,10 @@ function buildSpan(
 		const kcx = alongZ ? cx : cx + dir * shift
 		const kcz = alongZ ? cz + dir * shift : cz
 		for (const s of [-1, 1]) {
+			if (alongZ && s === -1 && westOpening) {
+				kerbEdge(w, kerb, y0, 'z', kcx - kerbOff, kcz - kLen / 2, kcz + kLen / 2, [westOpening])
+				continue
+			}
 			w.block(
 				kerb,
 				alongZ ? kcx + s * kerbOff : kcx,
@@ -131,6 +141,7 @@ function buildSpan(
 			if (i === 0 && kerbTrimStart >= tread) continue
 			if (i === steps - 1 && kerbTrimEnd >= tread) continue
 			for (const s of [-1, 1]) {
+				if (s === 1 && southOpening && Math.abs(cx - southOpening) < 1.25 + tread / 2) continue
 				stone.block(
 					kerb,
 					alongZ ? cx + s * kerbOff : cx,
@@ -228,7 +239,7 @@ export function makeSegment(name, build, joins) {
 // Walkable route from L8's north door, sweeping past Heltborg's west flank, passing through
 // the real skyline Great Gate (x = -30, z = -36..-45), and rising to a far Belvedere looking
 // back through the arch at Heltborg.
-export function buildArchRoute(collision) {
+export function buildArchRoute(collision, apart, tinaja) {
 	addGreatGateCollision(collision)
 
 	const approach = makeSegment('arch-route-approach', (local) => {
@@ -236,7 +247,7 @@ export function buildArchRoute(collision) {
 
 		// 1A. Descent out of L8's north doorway (y: 0.9 -> -0.9) into open air beside Heltborg.
 		addSpan(local, collision, {
-			from: [-29.5, 0.9, 26.75],
+			from: [-29.5, 0.9, apart ? 24.85 : 26.75],
 			to: [-29.5, -0.9, 17.4],
 			width: 3.4,
 			clay: 'sand',
@@ -324,10 +335,19 @@ export function buildArchRoute(collision) {
 		addSpan(local, collision, {
 			from: [-41.4, 1.8, -8.8],
 			to: [-41.4, 1.8, -17.6],
+			westOpening: tinaja && [tinaja.z, tinaja.width / 2],
 			width: 3.4,
 			clay: 'sand',
 			kerb: 'biscuit',
 		})
+
+		if (tinaja)
+			addBridge(local, collision, {
+				from: [tinaja.x, tinaja.y, tinaja.z],
+				to: [-43.1, 1.8, tinaja.z],
+				clay: 'porcelain',
+				kerb: 'jade',
+			})
 
 		// 2C. Turn-in landing facing back east across Heltborg's north cliff.
 		addTerrace(local, collision, {

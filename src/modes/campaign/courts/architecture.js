@@ -365,12 +365,12 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 	block('slate', 0, 0, 24, 24, -11, 0, 0.22)
 	block('slate', 0, 25, 7.2, 26, -6, 0, 0.1).carving = 'causeway'
 	for (const s of [-1, 1]) {
-		seatKerbs(0, [block(celadon, s * 3.48, 25, 0.24, 26, -0.5, 0.35, 0.055)])
+		seatKerbs(0, [block('jade', s * 3.48, 25, 0.24, 26, -0.5, 0.35, 0.055)])
 		block(red, s * 11.2, 0, 0.8, 23.2, -0.5, 0.7)
 	}
 
 	// The gate, set back between unequal towers. The stair passes above its inner arch.
-	vault(celadon, 0, 10.1, 9.6, 1.65, 0, 11.6, 3.05, 6.35, { flare: 0.65, bevel: 0.19 })
+	vault('jade', 0, 10.1, 9.6, 1.65, 0, 11.6, 3.05, 6.35, { flare: 0.65, bevel: 0.19 })
 	geometry.forms.at(-1).carving = 'fan'
 	vault(red, 0, 8.95, 8, 0.95, 0, 7, 2.45, 3.9, { bevel: 0.13 })
 	vault(white, 6.95, 10.35, 5.4, 2.1, 0, 27.8, 1.55, 16.9, {
@@ -409,9 +409,11 @@ export function buildHeltborg(buildings = heltborgBuildings) {
 	for (let i = 0; i < 15; i++) {
 		const h = ((i + 1) * tier) / 15
 		const low = i > 7 && i < 13 ? 2 : -0.05 // the west passage runs under these treads
-		block(pale, -7, 4.75 - i / 2, 4, 0.5, low, h, 0.035)
-		block(pale, 7, -2.25 + i / 2, 4, 0.5, tier - 0.3, tier + h, 0.035)
-		block(pale, 4.2 - i * 0.6, 7.12, 0.6, 2.7, 2 * tier + h - 1.05, 2 * tier + h, 0.045)
+		// The jade treads mark each third of the winding stair.
+		const tread = i % 5 === 4 ? 'jade' : white
+		block(tread, -7, 4.75 - i / 2, 4, 0.5, low, h, 0.035)
+		block(tread, 7, -2.25 + i / 2, 4, 0.5, tier - 0.3, tier + h, 0.035)
+		block(tread, 4.2 - i * 0.6, 7.12, 0.6, 2.7, 2 * tier + h - 1.05, 2 * tier + h, 0.045)
 	}
 	// Fall off the outside of either flight and a low passage leads back under it to the court.
 	block(red, 7, -0.85, 4, 3.3, 0, tier - 0.3)
@@ -659,11 +661,16 @@ export function pottersYard(world, buildings, { northGaps = [], eastGaps = [] } 
 	const { block } = world
 	block(ochre, -6, 4, 14, 17, -10, 0, 0.18)
 	placePieces(world, buildings)
+	// The potter keeps her warm kiln; the front of her gate takes the ferry's carp.
+	for (const form of world.geometry.forms) {
+		if (form.piece === 'gate' && form.clay === red) form.clay = white
+		if (form.piece === 'arcade') form.clay = 'lagoon'
+	}
 	for (const [x, gaps] of [
 		[-12.48, []],
 		[0.48, eastGaps],
 	])
-		kerbSpan((z, d) => block(ochre, x, z, 0.42, d, -0.4, 0.65, 0.08), -4, 12, gaps)
+		kerbSpan((z, d) => block(celadon, x, z, 0.42, d, -0.4, 0.65, 0.08), -4, 12, gaps)
 	kerbSpan((x, w) => block(red, x, -3.95, w, 0.46, -0.4, 0.48, 0.09), -12.3, 0.3, northGaps)
 	block(red, -6, 11.95, 12.6, 0.46, -0.4, 0.48, 0.09)
 }
@@ -734,13 +741,18 @@ export function aqueduct(
 		vault(ochre, x, z + 4.5, 7.5, 16.6, y - 22, y - 0.82, 2.85, y - 5, { rise: 3.35, bevel: 0.16 })
 	}
 	placePieces(world, buildings)
+	for (const form of world.geometry.forms) {
+		if (form.piece !== 'gate') continue
+		if (form.clay === red) form.clay = 'indigo'
+		else if (form.clay === celadon) form.clay = white
+	}
 
 	backdrop()
 	// The high channel continues behind the two spouts. Three little lights
 	// and the crooked crown pick out the same tower from down in the yard.
 	if (!skipChannel) {
 		for (const x of [-20, -12.5, -5, 2.5, 10]) {
-			vault(red, x, z - 11.8, 7.5, 2.5, y - 22, y + 3.3, 3, y - 1.05, { rise: 3.5 })
+			vault('indigo', x, z - 11.8, 7.5, 2.5, y - 22, y + 3.3, 3, y - 1.05, { rise: 3.5 })
 		}
 		block(celadon, -5, z - 11.8, 37.5, 2.7, y + 3.24, y + 3.7, 0.1)
 	}

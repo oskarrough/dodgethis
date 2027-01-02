@@ -16,7 +16,7 @@ import { levelRound } from './level-door.js'
 // Straight on from the Sluice landing, six arches with a keeper in each.
 const y = 3.6
 const z = 86
-const doors = [
+export const chaseArches = [
 	{ x: 49, level: 12 },
 	{ x: 44, level: 13 },
 	{ x: 39, level: 14 },
@@ -25,12 +25,17 @@ const doors = [
 	{ x: 34, level: 24 },
 ]
 const centre = 46.5
-const width = 5 * doors.length
+const width = 5 * chaseArches.length
 const strike = { every: 3.6, reach: 1.1 } // the Spearfisher at his practice: seconds, metres
 const shutter = { slats: 8, tall: 0.6, head: 4.15, near: 9 } // metres
 
-export function buildChaseTerrace(local, collision) {
-	addSpan(local, collision, { from: [49, y, 72.2], to: [49, y, 79], width: 3.88, kerb: 'oxide' })
+export function buildChaseTerrace(local, collision, bridge = 0) {
+	addSpan(local, collision, {
+		from: [49, y, 72.2 + bridge],
+		to: [49, y, 79],
+		width: 3.88,
+		kerb: 'oxide',
+	})
 	addTerrace(local, collision, {
 		cx: centre,
 		cz: 83.5,
@@ -62,10 +67,58 @@ export function buildChaseTerrace(local, collision) {
 		w.block('oxide', 61.08, 82.625, 0.76, 5.25, y, y + 6.3)
 		w.block('sand', 59.25, 79.5, 4.5, 1.1, y + 6.3, y + 6.55, 0.06)
 		w.block('sand', 61.08, 82.65, 0.86, 5.2, y + 6.3, y + 6.55, 0.06)
-		for (const { x } of doors) {
+		for (const { x, level } of chaseArches) {
 			w.vault('oxide', x, z, 5, 1.5, y, y + 5.6, 1.8, y + 3)
-			w.vault('porcelain', x, z - 0.8, 4.25, 0.35, y, y + 5.1, 1.64, y + 3)
-			w.block('celadon', x, z + 0.3, 5, 2.9, y + 5.6, y + 5.95, 0.06)
+			w.vault(
+				level === 24 ? 'umber' : level === 13 ? 'sienna' : 'sand',
+				x,
+				z - 0.8,
+				4.25,
+				0.35,
+				y,
+				y + 5.1,
+				1.64,
+				y + 3,
+			)
+			w.block(level === 13 ? 'biscuit' : 'celadon', x, z + 0.3, 5, 2.9, y + 5.6, y + 5.95, 0.06)
+		}
+	}
+	// All six rooms were cut from the same shelf. The slats of the shutter,
+	// the tollman's accounts and the bands on the lamp posts carry through.
+	for (const { x, level } of chaseArches) {
+		if (level === 13) continue
+		for (const sign of [-1, 1]) {
+			const post = x + sign * 1.9
+			const bands =
+				level === 24 ? [0.44, 0.69, 0.84, 2.62] : level === 15 ? [0.65, 2.52, 2.71] : [0.55, 1.94]
+			for (const h of bands)
+				local.block(
+					level === 24 ? 'sand' : 'umber',
+					post,
+					z - 0.99,
+					0.43,
+					0.09,
+					y + h,
+					y + h + 0.09,
+					0.03,
+				)
+		}
+		if (level === 23)
+			for (const dx of [-0.7, -0.42, -0.14, 0.14, 0.42, 0.7])
+				local.block('sand', x + dx, z - 0.82, 0.13, 0.23, y + 5.23, y + 5.53, 0.036)
+		if (level === 14) {
+			local.block('sand', x + 0.2, z - 0.8, 3.2, 0.23, y + 5.32, y + 5.4, 0.025)
+			for (let i = 0; i < 4; i++)
+				local.block(
+					'sand',
+					x - 1.42 - 0.14 * i,
+					z - 0.8,
+					0.15,
+					0.23,
+					y + 5.17 + 0.04 * i,
+					y + 5.55 - 0.04 * i,
+					0.025,
+				)
 		}
 	}
 }
@@ -187,12 +240,13 @@ const keepers = {
 
 // The bars on the second arch go up when you beat the Snapper. The other five stand open from the
 // start, and every keeper stays for a rematch.
-export function chaseDoors(scene, signal, memory, cleared) {
+export function chaseDoors(scene, signal, memory, cleared, dx = 0) {
+	const mouths = chaseArches.map((d) => ({ ...d, x: d.x + dx }))
 	const gold = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.05, 0.32) })
 	const iron = new THREE.MeshBasicMaterial({ color: '#362d47' })
 	const globe = new THREE.SphereGeometry(0.44, 16, 12)
 	const bar = new THREE.CylinderGeometry(0.075, 0.075, 4.7, 8)
-	const barred = doors.find((d) => d.level === 13)
+	const barred = mouths.find((d) => d.level === 13)
 	const bars = new THREE.Group()
 	for (let i = -2; i <= 2; i++) {
 		const rod = new THREE.Mesh(bar, iron)
@@ -208,7 +262,7 @@ export function chaseDoors(scene, signal, memory, cleared) {
 		},
 		{ once: true },
 	)
-	return doors.map(({ level, x }) => {
+	return mouths.map(({ level, x }) => {
 		const id = `island-level-${level}`
 		const outside = { x, y, z: z - 3.5, yaw: level === 23 ? Math.PI / 2 : 0, pitch: 0 }
 		const next = { ...outside, x: barred.x, z: z - 5, yaw: Math.PI, pitch: 0.1 }

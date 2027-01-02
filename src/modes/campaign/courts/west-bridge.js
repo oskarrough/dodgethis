@@ -34,11 +34,14 @@ export function rail({ block }, [x0, z0], [x1, z1]) {
 	}
 }
 
-export function buildWestRails(world) {
+export function buildWestRails(world, gap) {
 	rail(world, [far, north], [bank, north])
 	rail(world, [far, south], [bank, south])
 	// North to the court's corner, and south past the orange tree to the open mouth of the ferryman's quay.
-	rail(world, [bank, 69.85], [bank, north])
+	if (gap) {
+		rail(world, [bank, 69.85], [bank, gap.z - gap.half])
+		rail(world, [bank, gap.z + gap.half], [bank, north])
+	} else rail(world, [bank, 69.85], [bank, north])
 	rail(world, [bank, south], [bank, 83.95])
 }
 
@@ -47,9 +50,9 @@ export function buildWestRails(world) {
 // The course between the kerbs is as it was.
 const race = { from: -50.8, to: -34.75, north: 74.38, south: 78.62 }
 
-export function buildRaceRails({ block }) {
+export function buildRaceRails({ block }, dx = 0) {
 	const long = race.to - race.from
-	const x = (race.from + race.to) / 2
+	const x = (race.from + race.to) / 2 + dx
 	for (const z of [race.north, race.south]) {
 		const inward = z < 76.5 ? 0.1 : -0.1
 		block('biscuit', x, z + inward, long, 0.4, deck - 0.4, deck - 0.04, 0.05)
@@ -60,7 +63,7 @@ export function buildRaceRails({ block }) {
 		for (let i = 0; i <= 4; i++)
 			block(
 				'biscuit',
-				race.from + 0.1 + ((long - 0.2) * i) / 4,
+				race.from + dx + 0.1 + ((long - 0.2) * i) / 4,
 				z,
 				0.14,
 				0.14,
@@ -75,13 +78,18 @@ export function buildRaceRails({ block }) {
 export function buildCopycatLedge() {}
 
 // Over the side all the same, and you stand where you left the course, facing the way you were heading.
-export function backOnRaceBridge(last, at) {
-	const ran = { x0: race.from + 0.2, x1: race.to + 0.4, z0: race.north - 0.4, z1: race.south + 0.4 }
-	const beside = { x0: race.from - 6, x1: race.to + 6, z0: 66, z1: 87 }
+export function backOnRaceBridge(last, at, dx = 0) {
+	const ran = {
+		x0: race.from + dx + 0.2,
+		x1: race.to + dx + 0.4,
+		z0: race.north - 0.4,
+		z1: race.south + 0.4,
+	}
+	const beside = { x0: race.from + dx - 6, x1: race.to + dx + 6, z0: 66, z1: 87 }
 	// From the Copycat's wall as well, or from the rail, which a hop off that wall can reach.
 	if (last.y < deck - 0.6 || last.y > deck + 2.6 || !inside(ran, last) || !inside(beside, at))
 		return null
-	const x = Math.max(race.from + 1, Math.min(race.to - 1, last.x))
+	const x = Math.max(race.from + dx + 1, Math.min(race.to + dx - 1, last.x))
 	return { x, y: deck, z: 76.5, yaw: (Math.sin(last.yaw) >= 0 ? 1 : -1) * (Math.PI / 2), pitch: 0 }
 }
 

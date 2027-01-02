@@ -59,7 +59,7 @@ export function campaignLevel(value) {
 
 // Count each fight once, without changing either record or what opens on the walk.
 export function winCount(cleared, flags) {
-	let won = 0
+	let won = Number(cleared.has('spillway'))
 	for (const { island, flag } of catalogue.values())
 		if (cleared.has(island) || (flag && flags[flag] === true)) won++
 	return won

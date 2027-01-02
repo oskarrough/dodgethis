@@ -32,6 +32,7 @@ const byLevel = { 1: 'yard', 2: 'aqueduct', 5: 'water', 6: 'water' }
 // The region an island belongs to, null for the bridges and landings between (keep the tune).
 export function regionOf(island) {
 	if (!island) return null
+	if (island.region) return island.region
 	if (island.heltborg) return 'heltborg'
 	if (byName[island.name]) return byName[island.name]
 	if (island.level) return byLevel[island.level] ?? 'aqueduct' // other courts share the home score

@@ -59,7 +59,7 @@ function dizzyPose(s, t) {
 }
 
 export function teeth(s, pose) {
-	return { ...ahead(s, s.yaw, 0.35 + 0.4 * pose.chomp), y: pose.center }
+	return { ...ahead(s, s.yaw, 0.35 + 0.4 * pose.chomp), y: (s.y ?? 0) + pose.center }
 }
 
 // Distance along the locked bearing. After the teeth shut, only momentum remains.
@@ -146,9 +146,10 @@ export function createSnappers(
 		return Math.min(stone, Math.min(far, corner) + 0.75)
 	}
 
-	function add({ x, z }) {
+	function add({ x, y = 0, z }) {
 		const s = {
 			x,
+			y,
 			z,
 			yaw: Math.atan2(player.x - x, player.z - z),
 			stride: snappers.length * Math.PI,
@@ -178,7 +179,11 @@ export function createSnappers(
 		const side = Math.sin(Math.atan2(s.x - player.x, s.z - player.z) - away) < 0 ? -1 : 1
 		for (const turn of [0, 0.6 * side, -0.6 * side, 1.2 * side, -1.2 * side]) {
 			const at = ahead(player, away + turn, 2.1)
-			if (supported(at) && sweepObstacles(player, at, snapperRadius, obstacles) === null) return at
+			if (
+				supported({ ...at, y: s.y ?? 0 }) &&
+				sweepObstacles(player, at, snapperRadius, obstacles) === null
+			)
+				return at
 		}
 		return player
 	}
@@ -192,13 +197,16 @@ export function createSnappers(
 		// Skirt a live pot or a partner on the turn; never shove the player into cover.
 		for (const angle of [heading, heading + Math.PI / 2, heading - Math.PI / 2]) {
 			const next = ahead(s, angle, step)
-			if (!supported(next) || sweepObstacles(s, next, snapperRadius - 1e-5, obstacles) !== null)
+			if (
+				!supported({ ...next, y: s.y ?? 0 }) ||
+				sweepObstacles(s, next, snapperRadius - 1e-5, obstacles) !== null
+			)
 				continue
 			const closer = (o, r) => gap(next, o) < Math.min(r + snapperRadius, gap(s, o))
 			if (
 				// Going round to the front he gives you a wide berth, never through you.
 				(target !== player && closer(player, 0.25)) ||
-				jars.some((j) => j.alive && j.y < snapperHeight && closer(j, j.r)) ||
+				jars.some((j) => j.alive && Math.abs(j.y - (s.y ?? 0)) < snapperHeight && closer(j, j.r)) ||
 				snappers.some((b) => b !== s && b.downAt === null && closer(b, snapperRadius))
 			)
 				continue
@@ -235,7 +243,13 @@ export function createSnappers(
 			}
 			if (s.attackAt === null) {
 				const distance = gap(s, player)
-				if (distance > 3.55 || sweepObstacles(s, player, toothRadius, obstacles) !== null) {
+				const sy = s.y ?? 0
+				const sameLevel = !sy || (player.y >= sy - 0.8 && player.y <= sy + 2.4)
+				if (
+					distance > 3.55 ||
+					!sameLevel ||
+					sweepObstacles(s, player, toothRadius, obstacles) !== null
+				) {
 					chase(s, dt)
 					continue
 				}
@@ -271,8 +285,8 @@ export function createSnappers(
 			const next = ahead(s, s.yaw, distance)
 			const from = teeth(s, snapperPose(s, t - dt))
 			const pose = snapperPose(s, t)
-			const to = teeth({ ...next, yaw: s.yaw }, pose)
-			const rim = !supported(next)
+			const to = teeth({ ...next, y: s.y ?? 0, yaw: s.yaw }, pose)
+			const rim = !supported({ ...next, y: s.y ?? 0 })
 			const wall = Math.min(
 				rim ? 0 : Infinity,
 				sweepObstacles(s, next, snapperRadius, obstacles) ?? Infinity,
@@ -300,7 +314,7 @@ export function createSnappers(
 			}
 			if (bite !== null && bite < Math.min(wall, caught)) {
 				Object.assign(s, ahead(s, s.yaw, distance * bite))
-				return { ...teeth(s, pose), shooter: { x: s.x, y: pose.center, z: s.z } }
+				return { ...teeth(s, pose), shooter: { x: s.x, y: (s.y ?? 0) + pose.center, z: s.z } }
 			}
 			Object.assign(s, ahead(s, s.yaw, distance * Math.min(1, wall, caught)))
 			if (Math.min(wall, caught) <= 1) {

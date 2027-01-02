@@ -1,3 +1,5 @@
+import { courtOverhang, districtRoads, moves, moved, placeIsland, sluiceFoot } from './land-plan.js'
+import { fourLands, outlook } from './lands.js'
 import * as THREE from 'three'
 import levels from '../levels.json'
 import { heltborgLevel, levelName } from '../catalogue.js'
@@ -6,7 +8,7 @@ import { buildStatueRoom, statuePortal, statueRoomDevices } from './statue-room.
 import { buildDrainPool, drainDevices } from './aqueduct-drain.js'
 import { buildChairTerrace, chairDevices } from './chair-terrace.js'
 import { buildDoorkeeperLodge, doorkeeperDevices } from './doorkeeper-lodge.js'
-import { buildBasin, buildWaterLanding, ferryGap } from './aqueduct-ferry.js'
+import { buildBasin, buildWaterLanding, ferryGap, landingX } from './aqueduct-ferry.js'
 import { buildRemanso } from './remanso.js'
 import { channelOutletGap } from './aqueduct-current.js'
 import {
@@ -27,7 +29,7 @@ import {
 	seatKerbs,
 } from './architecture.js'
 import { pigment } from './architecture-view.js'
-import { courtyardTree, courtyardWall } from './courtyard.js'
+import { courtyardPaving, courtyardTree, courtyardWall } from './courtyard.js'
 import { buildLoggiaStair, lowerCourts } from './lower-courts.js'
 import {
 	buildOrchardStair,
@@ -37,9 +39,10 @@ import {
 	sluiceLookoutDevices,
 	upperCourts,
 } from './upper-courts.js'
-import { bathsBell } from './still-water.js'
+import { bathsBell, bathsPool } from './still-water.js'
 import { buildAfterYouTheatre } from './after-you-door.js'
-import { buildGabanDen } from './gaban-door.js'
+import { buildGabanDen, westGlassGap } from './gaban-door.js'
+import { porchGap } from './still-silver.js'
 import { buildChaseTerrace } from './chase-doors.js'
 import { buildGlazierPorch, glazierGap } from './glazier-door.js'
 import { buildCrackedKiln, crackedKilnSpots, shaftMouth } from './cracked-kiln.js'
@@ -47,6 +50,7 @@ import { clayColors } from './light.js'
 import { addBridge, buildArchRoute, localPrint, makeSegment } from './arch-route.js'
 import { buildOrchardLoft, loftDevices } from './orchard-loft.js'
 import { buildBellGable } from './bell-gable.js'
+import { bellGap } from './bell-passage.js'
 import { buildWorkshop } from './workshop.js'
 import { buildKilnYard } from './kiln-door.js'
 import { buildWheelTerrace } from './wheel-door.js'
@@ -189,7 +193,8 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 	// and the paving so the two stones never fight for depth. Footing stays at y = 0.
 	const pavingY = 0.018
 	const deckClay = level === 5 ? 'celadon' : level >= 9 ? 'slate' : 'biscuit'
-	const plinth = w.block(deckClay, midX, midZ, sizeX + 0.9, sizeZ + 0.9, -11, 0, 0.18)
+	const apron = 2 * courtOverhang
+	const plinth = w.block(deckClay, midX, midZ, sizeX + apron, sizeZ + apron, -11, 0, 0.18)
 	if (collision && doors.length) plinth.top = pavingY / 2
 
 	// Convert doorway specs (given in world XZ) into local court coordinates with generous depth.
@@ -243,11 +248,30 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 					height: Math.min(box.height, lintelLow),
 				})
 		if (box.height > lintelLow + 0.35) {
-			const cap = options.cap ?? clay
+			const cap = level === 10 ? 'jade' : (options.cap ?? clay)
 			for (const [lo, hi] of gaps) {
 				const a = Math.max(along ? z0 : x0, lo)
 				const b = Math.min(along ? z1 : x1, hi)
 				if (b - a < 0.2) continue
+				// Tinaja's porcelain surround laps the square lintel. The recessed teal
+				// stone still shows exactly how much room there is to throw through.
+				if (level === 10 && along && box.height > 4) {
+					const x = box.x,
+						z = (a + b) / 2,
+						r = (b - a) / 2
+					local.backdrop()
+					local.vault('porcelain', x, z, 2 * r + 0.86, 0.74, 0, 4.26, r, lintelLow, {
+						side: true,
+						rise: 1.18,
+						flare: 0.36,
+						bevel: 0.09,
+					})
+					for (const side of [-1, 1]) {
+						const post = z + side * (r + 0.24)
+						for (const h of [2.41, 2.64]) local.block('jade', x, post, 0.8, 0.48, h, h + 0.1, 0.036)
+					}
+					local.backdrop(false)
+				}
 				w.block(
 					cap,
 					along ? box.x : (a + b) / 2,
@@ -326,7 +350,7 @@ function buildCourtIsland(collision, spec, obstacles = []) {
 	// Staggered paving sheet on the courtyard floor, matching courtyard.js.
 	const floor = new THREE.PlaneGeometry(sizeX, sizeZ).toNonIndexed()
 	floor.rotateX(-Math.PI / 2).translate(midX, pavingY, midZ)
-	parts.push(pigment(floor, level === 5 ? '#eddcc8' : level >= 9 ? '#e7d5bc' : '#f1cc9e', -2))
+	parts.push(pigment(floor, courtyardPaving(level), -2))
 
 	// The four council pillars are part of the mesa beneath level 10, not editable walls.
 	for (const { x, z, r, height } of obstacles) {
@@ -390,6 +414,7 @@ const BETWEEN = {
 	'gaban-den': 'Gabán’s porch',
 	'orchard-loft': 'The Orchard’s loft',
 	'bridges-east': 'East bridges',
+	'sluice-lookout': 'Sluice lookout',
 }
 
 export function placeName(island) {
@@ -428,7 +453,12 @@ export const earns = (earned, p) =>
 	Math.abs(p.x - earned.x) <= earned.halfX &&
 	Math.abs(p.z - earned.z) <= earned.halfZ
 
-export function buildArchipelago() {
+export function buildArchipelago(roads) {
+	const lands = !!roads?.waterfront
+	const sites = lands ? moves : {}
+	const east = sites.altamesa?.x ?? 0
+	const race = sites.race?.x ?? 0
+	const pennants = pennantSpots.map((p) => (p.x > 0 ? moved(p, sites.altamesa) : p))
 	const collision = clayWorld()
 	const islands = []
 	let crackedKiln = null
@@ -491,7 +521,7 @@ export function buildArchipelago() {
 
 	// 2. Level 1 — Potter's Yard (Start, south looking north through the gate toward L2 and Heltborg).
 	{
-		const offset = { x: 6, y: -3.6, z: 102 }
+		const offset = lands ? { x: landingX + 6, y: 0.9, z: 102 } : { x: 6, y: -3.6, z: 102 }
 		const local = clayWorld()
 		const parts = []
 		const { buildings } = levels[0]
@@ -539,6 +569,7 @@ export function buildArchipelago() {
 		islands.push({
 			name: 'island-level-1',
 			level: 1,
+			...(lands && { region: 'water' }),
 			offset,
 			forms: local.geometry.forms,
 			parts,
@@ -552,10 +583,20 @@ export function buildArchipelago() {
 		const local = clayWorld()
 		const parts = []
 		aqueduct(mirrorWorld(local, collision, offset), 0, 0, levels[1].buildings, {
-			southGaps: [[-5, 1.9]],
-			westGaps: [[3, 1.9], ferryGap],
+			southGaps: lands ? [] : [[-5, 1.9]],
+			westGaps: [
+				[3, 1.9],
+				ferryGap,
+				...(lands ? [[westGlassGap.z - offset.z, westGlassGap.half]] : []),
+			],
 			eastGaps: [[3, 1.9], lasagnaGap],
-			northGaps: [channelOutletGap, towerGap, kerbGap, ...regionGaps.aqueductNorth],
+			northGaps: [
+				channelOutletGap,
+				towerGap,
+				kerbGap,
+				...regionGaps.aqueductNorth,
+				...(lands ? [[-14.35, 1.26]] : []),
+			],
 			skipChannel: true,
 			footedTower: true,
 		})
@@ -580,7 +621,7 @@ export function buildArchipelago() {
 
 	for (const [name, build] of [
 		['basin', buildBasin],
-		['water', buildWaterLanding],
+		['water', (world, parts) => buildWaterLanding(world, parts, lands)],
 		['remanso', buildRemanso],
 		[
 			'drain',
@@ -606,9 +647,13 @@ export function buildArchipelago() {
 	}
 
 	// 4. Levels 3–10 — West low-town/garden arc and East high waterworks/bastion arc.
+	const tinajaEast = { axis: 'z', x: 32.5, z: 45.5, width: 3.4 }
+	const tinajaWest = { axis: 'z', x: 13.5, z: 41.5, width: 3.4 }
 	// At the Baths a length of the basin edge sinks in line with the south bridge.
 	// In the Challenge the fish keep the whole parapet, as on the numbered level.
-	const basinGate = { axis: 'x', x: -52.5, z: 29.5, width: 2 }
+	const bathsSouth = { axis: 'x', x: -52.5, z: 39.5, width: 3.4 }
+	const bathsEast = { axis: 'z', x: -41.5, z: 32.5, width: 3.4 }
+	const basinGate = { axis: 'x', x: bathsSouth.x, z: bathsPool.lip.z, width: 2 }
 	const courtSpecs = [
 		puffersCourt,
 		{
@@ -627,12 +672,7 @@ export function buildArchipelago() {
 			cx: -50,
 			cz: 32,
 			y: 1.8,
-			doors: [
-				{ axis: 'x', x: -52.5, z: 39.5, width: 3.4 },
-				{ axis: 'z', x: -41.5, z: 32.5, width: 3.4 },
-				basinGate,
-				glazierGap,
-			],
+			doors: [bathsSouth, bathsEast, basinGate, glazierGap],
 		},
 		{
 			level: 7,
@@ -688,32 +728,42 @@ export function buildArchipelago() {
 			cx: 23,
 			cz: 40,
 			y: 1.8,
-			doors: [
-				{ axis: 'z', x: 32.5, z: 45.5, width: 3.4 },
-				{ axis: 'z', x: 13.5, z: 41.5, width: 3.4 },
-			],
+			doors: [tinajaEast, tinajaWest],
 		},
 	]
 	for (const spec of courtSpecs) {
 		const doors = [...spec.doors, ...(regionGaps.courts[spec.level] ?? [])]
-		islands.push(buildCourtIsland(collision, { ...spec, doors }))
+		if (spec === puffersCourt && sites[3]) doors.push(bellGap(sites[3]))
+		islands.push(
+			placeIsland(collision, sites[spec.level], () =>
+				buildCourtIsland(collision, { ...spec, doors }),
+			),
+		)
 	}
 	devices.push(...sluiceLookoutDevices(islands.find((i) => i.level === 6).offset))
 	// Jump for a sight of the bell, or bank a throw off the north wall from the east end.
-	const baths = islands.find((i) => i.level === 5).deck
+	const baths = islands.find((i) => i.level === 5)
+	const atBaths = ({ x, z }) => moved({ x, z, y: baths.deck.y }, baths.shift)
+	const { x: dx, z: dz } = baths.shift ?? { x: 0, z: 0 }
+	const bathsExits = { south: atBaths(bathsSouth), east: atBaths(bathsEast) }
+	baths.pool = {
+		west: bathsPool.west + dx,
+		east: bathsPool.east + dx,
+		north: bathsPool.north + dz,
+		south: bathsPool.south + dz,
+		lip: moved(bathsPool.lip, baths.shift),
+	}
 	const lip = levels[4].boxes.find((b) => b.id === 'lip')
 	devices.push(
 		{
 			device: 'door',
 			id: 'baths:basin',
-			x: basinGate.x,
-			y: baths.y,
-			z: basinGate.z,
+			...atBaths(basinGate),
 			halfX: basinGate.width / 2,
 			halfZ: lip.halfZ,
 			height: lip.height,
 		},
-		{ device: 'target', ...bathsBell, y: baths.y, to: ['baths:basin'] },
+		{ device: 'target', ...atBaths(bathsBell), to: ['baths:basin'] },
 	)
 
 	devices.push(...drainDevices())
@@ -722,11 +772,11 @@ export function buildArchipelago() {
 	const bridgeGroups = [
 		{
 			name: 'bridge-approach',
-			joins: [1, 2],
+			joins: lands ? [1] : [1, 2],
 			build(local) {
 				addBridge(local, collision, {
-					from: [0, -3.6, 97.5],
-					to: [0, 0.9, 86.5],
+					from: lands ? [landingX, 0.9, 97.5] : [0, -3.6, 97.5],
+					to: lands ? [landingX, 0.9, 90.25] : [0, 0.9, 86.5],
 					width: 3.6,
 					clay: 'sand',
 					kerb: 'oxide',
@@ -756,22 +806,22 @@ export function buildArchipelago() {
 					from: [-11.25, 0.9, 76.5],
 					to: [-19.25, 0.9, 76.5],
 				})
-				buildWestRails(mirrorWorld(local, collision))
+				buildWestRails(mirrorWorld(local, collision), lands && westGlassGap)
 				addBridge(local, collision, {
 					from: [11.25, 0.9, 76.5],
-					to: [20, 3.6, 76.5],
+					to: [lands ? 20.8 + east : 20, 3.6, 76.5],
 				})
-				sunLouvres(local, 16, 81.75, 7.8)
+				sunLouvres(local, 16 + east / 2, 81.75, 7.8)
 			},
 		},
 		{
 			name: 'bridges-west',
 			build(local) {
 				addBridge(local, collision, {
-					from: [-34.75, 0.9, 76.5],
-					to: [-50.8, 0.9, 76.5],
+					from: [-34.75 + race, 0.9, 76.5],
+					to: [-50.8 + race, 0.9, 76.5],
 				})
-				buildRaceRails(mirrorWorld(local, collision))
+				buildRaceRails(mirrorWorld(local, collision), race)
 				buildCopycatLedge(mirrorWorld(local, collision))
 				addLanding(local, collision, {
 					cx: -53,
@@ -783,28 +833,39 @@ export function buildArchipelago() {
 					kerb: 'biscuit',
 					open: ['east', 'north', 'west', 'south'],
 				})
-				buildBellGable(local, collision)
-				buildGableRails(mirrorWorld(local, collision))
+				buildBellGable(local, collision, lands)
+				buildGableRails(mirrorWorld(local, collision), lands)
 				addBridge(local, collision, {
 					from: [-53, 0.9, 74.3],
 					to: [-53, -1.8, 63],
 				})
-				addBridge(local, collision, {
-					from: [-39, -1.8, 54.8],
-					to: [-29, -1.8, 54.8],
-				})
-				addBridge(local, collision, {
-					from: [-52.5, -1.8, 51],
-					to: [-52.5, 1.8, 39.5],
-				})
-				addBridge(local, collision, {
-					from: [-24.5, -1.8, 50.5],
-					to: [-24.5, 0.9, 41.25],
-				})
-				addBridge(local, collision, {
-					from: [-41.5, 1.8, 32.5],
-					to: [-34.5, 0.9, 32.5],
-				})
+				if (!lands) {
+					addBridge(local, collision, {
+						from: [-39, -1.8, 54.8],
+						to: [-29, -1.8, 54.8],
+					})
+					addBridge(local, collision, {
+						from: [-52.5, -1.8, 51],
+						to: [-52.5, 1.8, 39.5],
+					})
+					addBridge(local, collision, {
+						from: [-24.5, -1.8, 50.5],
+						to: [-24.5, 0.9, 41.25],
+					})
+					addBridge(local, collision, {
+						from: [-41.5, 1.8, 32.5],
+						to: [-34.5, 0.9, 32.5],
+					})
+				} else {
+					addLanding(local, collision, {
+						cx: -19,
+						cz: 53.8,
+						w: 3.8,
+						d: 5.6,
+						y: -1.8,
+						open: ['east', 'west'],
+					})
+				}
 				addBridge(local, approaches, {
 					from: [-13.5, 0.9, 39.2],
 					to: [-6, 0, 39.2],
@@ -815,7 +876,7 @@ export function buildArchipelago() {
 		{
 			name: 'doorkeeper',
 			build(local) {
-				buildDoorkeeperLodge(mirrorWorld(local, collision))
+				buildDoorkeeperLodge(mirrorWorld(local, collision), lands)
 			},
 		},
 		{
@@ -833,7 +894,7 @@ export function buildArchipelago() {
 		{
 			name: 'theatre',
 			build(local) {
-				buildAfterYouTheatre(local, collision)
+				buildAfterYouTheatre(local, collision, lands)
 			},
 		},
 		{
@@ -845,11 +906,11 @@ export function buildArchipelago() {
 		{
 			name: 'gaban-den',
 			build(local) {
-				buildGabanDen(local, collision)
+				buildGabanDen(local, collision, lands && porchGap(sites['gaban-den']))
 			},
 		},
 		{
-			name: 'bridges-east',
+			name: 'sluice-lookout',
 			build(local) {
 				// The Sluice's lookout, behind its door in the south wall, and the little cage on it.
 				const sluice = islands.find((i) => i.level === 6).offset
@@ -867,13 +928,27 @@ export function buildArchipelago() {
 				buildSluiceCage((clay, x, z, w, d, low, top, bevel) =>
 					cage.block(clay, x + sluice.x, z + sluice.z, w, d, low + sluice.y, top + sluice.y, bevel),
 				)
+			},
+		},
+		{
+			name: 'bridges-east',
+			build(local) {
+				// The Aqueduct bridge turns north to meet the red stair and the
+				// flags to High Bastion. The chase terrace is straight on from there.
+				if (lands) {
+					const x = 23 + east
+					const bend = { cx: x, y: 3.6, w: 4.4, d: 4.4, clay: 'sand', kerb: 'biscuit' }
+					addLanding(local, collision, { ...bend, cz: 76.5, open: ['west', 'north'] })
+					addBridge(local, collision, { from: [x, 3.6, 74.3], to: [x, 3.6, 72.2] })
+					addLanding(local, collision, { ...bend, cz: 70, open: ['north', 'south', 'east'] })
+				}
 				addBridge(local, collision, {
-					from: [34, 3.6, 70],
-					to: [46.8, 3.6, 70],
+					from: [lands ? 25.2 + east : 34, 3.6, 70],
+					to: [46.8 + east, 3.6, 70],
 				})
-				sunLouvres(local, 41, 76, 9.5)
+				sunLouvres(local, 41 + east, 76, 9.5)
 				addLanding(local, collision, {
-					cx: 49,
+					cx: 49 + east,
 					cz: 70,
 					y: 3.6,
 					w: 4.4,
@@ -883,33 +958,56 @@ export function buildArchipelago() {
 					open: ['west', 'north', 'south', ...regionGaps.eastLanding],
 				})
 				addBridge(local, collision, {
-					from: [49, 3.6, 67.8],
-					to: [49, 5.4, 59.5],
+					from: [49 + east, 3.6, 67.8],
+					to: [49 + east, 5.4, 59.5],
 				})
-				pennantPosts(mirrorWorld(local, collision), pennantSpots[0])
-				addBridge(local, collision, {
-					from: [42.5, 5.4, 45.5],
-					to: [32.5, 1.8, 45.5],
-				})
+				pennantPosts(mirrorWorld(local, collision), pennants[0])
+				if (lands) {
+					addBridge(local, collision, {
+						from: [42.5 + east, 5.4, 45.5],
+						to: [18.5, 1.8, 45.5],
+						southOpening: 23 + east,
+					})
+					addLanding(local, collision, {
+						cx: 16,
+						cz: 43.5,
+						y: 1.8,
+						w: 5,
+						d: 7.6,
+						clay: 'oxide',
+						open: ['west', 'east'],
+					})
+				} else
+					addBridge(local, collision, {
+						from: [42.5, 5.4, 45.5],
+						to: [32.5, 1.8, 45.5],
+					})
 				addBridge(local, approaches, {
 					from: [13.5, 1.8, 41.5],
+					southOpening: lands && 11.4,
 					to: [6, 0, 41.5],
 					retreat,
 				})
 			},
 		},
 	]
-	for (const { name, build, joins } of bridgeGroups) islands.push(makeSegment(name, build, joins))
-	islands.push(...buildArchRoute(collision), ...buildLasagnaTower(collision))
+	for (const { name, build, joins } of bridgeGroups)
+		islands.push(placeIsland(collision, sites[name], () => makeSegment(name, build, joins)))
+	const tinaja = islands.find((i) => i.level === 10)
+	const atTinaja = (door) => moved({ ...door, y: tinaja.deck.y }, tinaja.shift)
+	islands.push(
+		...buildArchRoute(collision, lands, lands && atTinaja(tinajaEast)),
+		...buildLasagnaTower(collision),
+	)
 	const workshop = buildWorkshop(collision)
 	islands.push(workshop, buildWheelTerrace(collision))
-	const regions = buildRegions(collision, retreat)
+	const regions = buildRegions(collision, retreat, lands, sites)
 	islands.push(...regions.islands)
 	devices.push(...regions.devices)
 	devices.push(...chairDevices())
 	devices.push(...doorkeeperDevices())
-	islands.push(buildOrchardLoft(collision))
-	devices.push(...loftDevices())
+	islands.push(placeIsland(collision, sites[7], () => buildOrchardLoft(collision)))
+	devices.push(...loftDevices().map((d) => moved(d, sites[7])))
 
 	// Two-way same-scene portal pairs:
 	// 1) Heltborg's summit roof arch ↔ L2 Aqueduct north overlook (closes the grand loop)
@@ -917,8 +1015,8 @@ export function buildArchipelago() {
 	// 3) The statue room's porch, behind its door ↔ the forecourt at Heltborg's foot
 	// A pair sleeps until you have stood in each of its `earned` boxes, then stays open. The roof's box
 	// starts where you turn off the stair's landing, with the arch ahead of you.
-	const orchard = { x: -15.5, y: -1.8, z: 57 }
-	const bastion = { x: 56, y: 5.4, z: 40.5 }
+	const orchard = moved({ x: -15.5, y: -1.8, z: 57 }, sites[7])
+	const bastion = { x: 56 + east, y: 5.4, z: 40.5 }
 	const portals = [
 		{
 			name: 'summit-loop',
@@ -983,10 +1081,18 @@ export function buildArchipelago() {
 		},
 	]
 
+	if (lands)
+		islands.push(...districtRoads(collision, bathsExits, regions.waterStair, atTinaja(tinajaWest)))
+	if (lands) fourLands(islands, collision, sites)
+	roads?.build(collision, islands, portals, lands && regions.waterStair.bridge)
 	collision.freezeStatic([crackedKiln?.pot.solid, ...Object.values(workshop.chairSolids)])
 
 	return {
-		spawn: { x: 0, y: -3.6, z: 110, yaw: 0, pitch: 0.08 },
+		lands,
+		moves: sites,
+		sluiceFoot: lands ? sluiceFoot : null,
+		pennants,
+		spawn: lands ? outlook : (roads?.spawn ?? { x: 0, y: -3.6, z: 110, yaw: 0, pitch: 0.08 }),
 		fallY: -12,
 		islands,
 		editable,
@@ -998,7 +1104,7 @@ export function buildArchipelago() {
 			pots: crackedKiln ? [crackedKiln.pot] : [],
 			floors: [-3.6, -1.8, 0, 0.9, 1.8, 3.6, 5.4, 7.2, 10.8, 14.4, 18, 21.6],
 			...collision.geometry,
-			walk: holdOnFirstRoad(collision.geometry.walk),
+			walk: holdOnFirstRoad(collision.geometry.walk, lands ? landingX : 0),
 		},
 	}
 }

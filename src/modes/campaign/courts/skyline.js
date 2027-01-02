@@ -181,13 +181,14 @@ function city(gateOnly) {
 	return { city: geometry, lights }
 }
 
-export function addSkyline(root, { gateOnly = false } = {}) {
+export function addSkyline(root, { gateOnly = false, distant = false } = {}) {
 	const mist = { value: new THREE.Color('#becdd8') }
 	const { city: towers, lights } = city(gateOnly)
 	const stone = new THREE.Mesh(
 		towers,
 		new THREE.ShaderMaterial({
 			uniforms: { mist },
+			transparent: distant,
 			vertexShader: /* glsl */ `
 				attribute vec4 pigment;
 				varying vec4 clay;
@@ -203,8 +204,9 @@ export function addSkyline(root, { gateOnly = false } = {}) {
 				varying vec3 at;
 				void main() {
 					float air = smoothstep(20., 136., distance(cameraPosition.xz, at.xz)) * clay.a;
+					float alpha = ${distant ? '1. - smoothstep(13., 49., cameraPosition.z)' : '1.'};
 					float fog = smoothstep(-7., 15., -at.y);
-					gl_FragColor = vec4(mix(clay.rgb, mist, air + (1.-air)*fog), 1.);
+					gl_FragColor = vec4(mix(clay.rgb, mist, air + (1.-air)*fog), alpha);
 				}`,
 		}),
 	)
@@ -300,7 +302,8 @@ export function addSkyline(root, { gateOnly = false } = {}) {
 		sea.position.z = pos.z
 		// Fall off the World and the clouds sink before you, so there is always a sea to swoop over.
 		sea.position.y = seaBelow(pos.y)
-		windows.visible = dark.value > 0
+		stone.visible = !distant || pos.z < 49
+		windows.visible = dark.value > 0 && (!distant || pos.z < 23)
 	}
 	return clear
 }

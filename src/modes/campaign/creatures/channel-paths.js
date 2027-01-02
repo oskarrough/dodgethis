@@ -4,7 +4,6 @@
 const { hypot, atan2, sin, cos, abs, round, floor: down } = Math
 
 const CELL = 0.5
-const BOX = { x: -30, z: 64, wide: 133, deep: 85 }
 const STEP = 0.36 // metres he climbs from one cell to the next
 const AROUND = [-1, 0, 1].flatMap((c) => [-1, 0, 1].map((r) => [c, r])).filter(([c, r]) => c || r)
 const PLACE = { near: 4, far: 9.5, best: 6, off: 0.42 } // metres from you, and radians off the middle of your view
@@ -13,7 +12,11 @@ const PLACE = { near: 4, far: 9.5, best: 6, off: 0.42 } // metres from you, and 
 // far he will run, and the seconds you have to see him there before you are by.
 const BESIDE = { near: 3.5, far: 9, best: 5, clear: 1.9, off: 0.55, run: 16, look: 0.3 }
 
-export function channelPaths(start, { floor, lineClear }) {
+export function channelPaths(
+	start,
+	{ floor, lineClear },
+	BOX = { x: -30, z: 64, wide: 133, deep: 85 },
+) {
 	const heights = new Float32Array(BOX.wide * BOX.deep).fill(NaN)
 	const tight = new Uint8Array(heights.length)
 	const at = (i) => ({ x: BOX.x + (i % BOX.wide) * CELL, z: BOX.z + down(i / BOX.wide) * CELL })

@@ -1,12 +1,13 @@
+import { flowingSteps } from './lands.js'
 import * as THREE from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass.js'
 import { sandstone } from '../../../core/sandstone.js'
 import { clayGeometry } from './architecture-view.js'
 import { glaze } from './light.js'
-import { drawnBaths } from './drawn-baths.js'
-import { drawnSun } from './altamesa-sun.js'
-import { waterGate, waterQuay } from './water-gate.js'
+import { drawnBaths, kilnWaterline, loggiaFoot } from './drawn-baths.js'
+import { crossfireSun, drawnSun, strata } from './altamesa-sun.js'
+import { potterCarp, waterGate, waterQuay } from './water-gate.js'
 import { addNightSky, dark } from './night.js'
 import { addCrayonSky } from './crayon-sky.js'
 import { addFarCities } from './far-cities.js'
@@ -27,8 +28,8 @@ import { addDrainWater, drainDoorIndex } from './aqueduct-drain.js'
 import { addAqueductWater } from './aqueduct-water.js'
 import { addCrownLamp, heltborgCrown } from './heltborg-crown.js'
 import { addCrownSwifts } from './crown-swifts.js'
-import { bathsPool, stillWater } from './still-water.js'
-import { mirrorTiles } from './mirror-tiles.js'
+import { stillWater } from './still-water.js'
+import { lockTiles, mirrorTiles, theatreTiles } from './mirror-tiles.js'
 import { addMirrorGlass } from './mirror-glass.js'
 import { addLitWindow } from './lit-window.js'
 import { towerRoom } from './aqueduct-tower.js'
@@ -65,7 +66,15 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 	const wave = waterGate(archipelago.devices, own, baths)
 	const quay = waterQuay(own, baths)
 	const surfaceFor = (island) => {
+		if (island.level === 1) return potterCarp(quay.uniforms.carp)
+		if (island.level === 2) return lockTiles(tiles, true)
+		if (island.level === 3) return kilnWaterline(baths)
+		if (island.level === 4) return loggiaFoot(baths)
 		if (island.level === 5) return baths
+		if (island.level === 6) return lockTiles(tiles)
+		if (island.level === 9) return strata
+		if (island.name === 'theatre') return theatreTiles(tiles, true)
+		if (island.name === 'chases') return crossfireSun(sun, true)
 		if (island.name === 'mirrors') return tiles
 		if (island.name === 'altamesa') return sun
 		if (island.name === 'water-stair') return wave
@@ -138,11 +147,12 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 	clearers.push(nightSky.dispose)
 	root.add(sky)
 
-	const clearSkyline = addSkyline(root, { gateOnly: true })
+	const clearSkyline = addSkyline(root, { gateOnly: true, distant: archipelago.lands })
 	const crayonSky = addCrayonSky(sky, sunDisc, renderer, clearSkyline.paint)
 	if (crayonSky) clearers.push(crayonSky.dispose)
-	const farCities = addFarCities(root)
-	clearers.push(clearSkyline, farCities.dispose)
+	const farCities = archipelago.lands ? null : addFarCities(root)
+	clearers.push(clearSkyline)
+	if (farCities) clearers.push(farCities.dispose)
 
 	// One style ink material per shade mode, reused across islands.
 	const curvedShade = own(makeStyleMaterial('courtShade'))
@@ -199,6 +209,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 				clearers.push(addInkCaps(group, island.forms, coat.uniforms, wetSeam))
 			}
 		}
+		if (island.name === 'cascades') flowingSteps(group, coat.uniforms, time, own)
 		if (island.name === 'drain') {
 			drain = addDrainWater(group, coat.uniforms, time, drainDoorIndex(archipelago.devices))
 			clearers.push(drain.dispose)
@@ -211,13 +222,14 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 		const plant = island.mirrorArches ? null : wildPlants[island.name]
 		if (plant) {
 			const { group: pocket, dispose } = plant(coat.uniforms)
+			if (island.name === 'bridges-east') pocket.position.x += archipelago.moves.altamesa?.x ?? 0
 			group.add(pocket)
 			stone.get(island).push(pocket)
 			clearers.push(dispose)
 		}
 		// The Baths' water hides for the Challenge too: the fish fight on dry paving.
-		if (island.level === 5) {
-			basin = stillWater(coat.uniforms, time, bathsPool, island.offset.y, island.offset)
+		if (island.pool) {
+			basin = stillWater(coat.uniforms, time, island.pool, island.offset.y, island.offset)
 			group.add(basin.mesh)
 			stone.get(island).push(basin.mesh)
 			clearers.push(basin.dispose)
@@ -308,7 +320,7 @@ export function createArchipelagoView(scene, archipelago, renderer) {
 			nightSky.draw()
 			crayonSky?.draw()
 			clearSkyline.follow?.(sky.position)
-			farCities.follow(sky.position)
+			farCities?.follow(sky.position)
 		},
 		dispose() {
 			for (const clear of clearers) clear()

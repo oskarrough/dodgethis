@@ -34,9 +34,12 @@ import {
 import { createHand } from './hand.js'
 import { shardPoseAt } from './replay/timeline.js'
 import T from './tune.js'
-import { addArchitecture } from './courts/architecture-view.js'
+import { addArchitecture, pigment } from './courts/architecture-view.js'
 import { addCourtyard, hasCourtyard } from './courts/courtyard.js'
-import { wallGlaze } from './courts/light.js'
+import { lockTiles, mirrorTiles } from './courts/mirror-tiles.js'
+import { carp, potterCarp, transfer } from './courts/water-gate.js'
+import { carveGate } from './courts/heltborg-gate.js'
+import { clayColors, wallGlaze } from './courts/light.js'
 import { createShotMarks } from './range-view.js'
 import { createRisingClay } from './rising-clay.js'
 import { createStoneMarks } from './stone-marks.js'
@@ -426,7 +429,11 @@ export function createLevelView(
 	scene.add(root)
 	const architectureTime = { value: 0 }
 	const stone = architecture ?? court
-	const clearArchitecture = stone && addArchitecture(root, stone, architectureTime, island)
+	let surface = island?.surface
+	if (stone && !surface && level === 1)
+		surface = potterCarp({ value: own(transfer(300, 810, carp)) })
+	if (stone && !surface && level === 2) surface = lockTiles(mirrorTiles(own), true)
+	const clearArchitecture = stone && addArchitecture(root, stone, architectureTime, island, surface)
 	const shots = range ? createShotMarks(root, own) : null
 	const snappers = []
 	const creatures = new Map()
@@ -703,18 +710,32 @@ export function createLevelView(
 		scarfWalls = architecture ? [...architecture.stonework, ...boxes] : boxes
 		lips = boxes.filter((o) => o.height > 1.2 && o.height < 1.7)
 		seatBench(zones)
-		const dressed = footing ? 17 : loan ? 16 : hasCourtyard(level) && level
+		const dressed = hasCourtyard(level) ? level : footing ? 17 : loan && 16
 		if (!court && boxes.length && dressed) {
 			addCourtyard(layout, keep, dressed, boxes, light)
 		} else if (!court && boxes.length) {
 			const walls = boxes.map(({ x, z, halfX, halfZ, height, bottom = 0 }) =>
 				sandstone(2 * halfX, height - bottom, 2 * halfZ).translate(x, (height + bottom) / 2, z),
 			)
+			if (level === 25) {
+				const finish = { lintel: 'porcelain', sill: 'jade', jamb: 'jade', panel: 'jade' }
+				for (const [i, { id, height }] of boxes.entries()) {
+					pigment(walls[i], clayColors[finish[id] ?? 'oxide'], height)
+				}
+				// A small casting of the king's Heron, clear of the throwing window.
+				const panel = boxes.find((b) => b.id === 'panel')
+				if (panel && !panel.bottom && panel.halfX >= 1.53 && panel.height >= 3.2) {
+					carveGate({ carving: 'heron', x: 0, z: 0, d: 0 }, (cut, tint) => {
+						cut.scale(0.2, 0.2, 0.17).translate(panel.x - 0.5, 0.12, panel.z + panel.halfZ)
+						walls.push(pigment(cut, tint))
+					})
+				}
+			}
 			const geometry = keep(mergeGeometries(walls))
 			for (const wall of walls) wall.dispose()
 			// Flat underpainting keeps cover edges inked without printing the cast's dots.
 			const pale = keep(makeStyleMaterial(nido ? 'enamelDusk' : 'cream', { flat: true }))
-			const wash = new THREE.Mesh(geometry, keep(wallGlaze(pale.uniforms.uLightDir)))
+			const wash = new THREE.Mesh(geometry, keep(wallGlaze(pale.uniforms.uLightDir, level === 25)))
 			wash.layers.set(FORWARD_LAYER)
 			wash.renderOrder = -5
 			layout.add(new THREE.Mesh(geometry, pale), wash)
@@ -1002,7 +1023,8 @@ export function createLevelView(
 			if (other && other !== jar.spec) fell(row[8], row[3], row[4] + 0.8 * other.scale, other.z)
 		})
 		for (const actors of [slice.snappers, slice.herons])
-			for (const { downAt, x, z } of actors ?? []) if (downAt !== null) fell(downAt, x, 0.8, z)
+			for (const { downAt, x, y = 0, z } of actors ?? [])
+				if (downAt !== null) fell(downAt, x, y + 0.8, z)
 		const at = (p) => toward(p.x, p.y, p.z)
 		const news = realised && { at: realised.t, bell: at(realised), gate: at(realised.gate) }
 		return jarActs[jar.spec.id]({
@@ -1072,7 +1094,7 @@ export function createLevelView(
 			const s = slice.snappers?.[i]
 			figure.root.visible = !!s
 			if (!s) continue
-			figure.root.position.set(s.x, 0, s.z)
+			figure.root.position.set(s.x, s.y ?? 0, s.z)
 			figure.root.rotation.y = facing(s)
 			const pose = weighed(recoil(snapperPose(s, slice.t), s, slice.t), s, slice.t)
 			if (s.dizzyAt != null)

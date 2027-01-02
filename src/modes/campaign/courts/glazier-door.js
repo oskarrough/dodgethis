@@ -1,8 +1,10 @@
+import { moved } from './land-plan.js'
 import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
 import { createFloorsView } from '../floors-view.js'
 import { catalogue } from '../catalogue.js'
 import { addTerrace } from './arch-route.js'
+import { buildShelf, shelfPlay } from './glazier-shelf.js'
 
 const level = 17
 const { encounter, island: id } = catalogue.get(level)
@@ -13,7 +15,7 @@ const { encounter, island: id } = catalogue.get(level)
 // lamp on top can be seen over the wall from the Baths, and burns once you have beaten him.
 const y = 1.8
 const middle = 36.45
-const gate = { x: -66.4, z: middle }
+const doorway = { x: -66.4, z: middle }
 const porch = { x0: -67.4, x1: -58.95, z0: 32.6, z1: 40.3 }
 const lamp = { x: -65.98, y: y + 5.2, z: middle }
 
@@ -53,10 +55,11 @@ export function buildGlazierPorch(local, collision) {
 		kerb: 'biscuit',
 		gaps: { east: [[middle, (z1 - z0) / 2]] },
 	})
+	buildShelf(local, collision, y)
 	for (const w of [local, collision]) {
 		// As high as the walls inside: no leap off the glaze clears them.
 		const wall = (x, z, wide, deep) => {
-			w.block('porcelain', x, z, wide, deep, y - 0.3, y + 2.5, 0.05)
+			w.block(z > middle ? 'lagoon' : 'biscuit', x, z, wide, deep, y - 0.3, y + 2.5, 0.05)
 			w.block('celadon', x, z, wide + 0.12, deep + 0.12, y + 2.5, y + 2.66, 0.05)
 		}
 		// Let the porcelain project past the kerbs and deck on all three outer faces.
@@ -64,16 +67,17 @@ export function buildGlazierPorch(local, collision) {
 		const lip = w === local ? 0.03 : 0
 		const west = x0 - lip
 		const long = -58.5 - west
-		for (const z of [z0 + 0.2 - lip / 2, z1 - 0.2 + lip / 2])
-			wall(west + long / 2, z, long, 0.4 + lip)
+		wall(west + long / 2, z0 + 0.2 - lip / 2, long, 0.4 + lip)
 		for (const s of [-1, 1]) {
 			const from = 2.05
 			const to = (z1 - z0) / 2 - 0.4
 			wall(x0 + 0.2 - lip / 2, middle + (s * (from + to)) / 2, 0.4 + lip, to - from)
 		}
-		w.block('umber', gate.x - 0.36, gate.z, 0.72, 4.1, y, y + 4.35)
-		w.vault('celadon', gate.x + 0.42, gate.z, 4.1, 0.92, y, y + 4.5, 1.44, y + 2.5, { side: true })
-		w.block('porcelain', gate.x + 0.1, gate.z, 1.72, 4.14, y + 4.48, y + 4.78, 0.07)
+		w.block('umber', doorway.x - 0.36, doorway.z, 0.72, 4.1, y, y + 4.35)
+		w.vault('celadon', doorway.x + 0.42, doorway.z, 4.1, 0.92, y, y + 4.5, 1.44, y + 2.5, {
+			side: true,
+		})
+		w.block('porcelain', doorway.x + 0.1, doorway.z, 1.72, 4.14, y + 4.48, y + 4.78, 0.07)
 	}
 }
 
@@ -124,7 +128,9 @@ function paintTile(parent, keep, mark) {
 	mesh(new THREE.TorusGeometry(r, 0.07, 8, 48), mark, 0.04)
 }
 
-export function glazierDoor(scene, signal, memory, light) {
+export function glazierDoor(scene, signal, memory, navigation, shift) {
+	const gate = moved(doorway, shift)
+	const leaveAt = moved(outside, shift)
 	let won = memory[id] ?? false
 	const owned = []
 	const keep = (o) => (owned.push(o), o)
@@ -139,9 +145,10 @@ export function glazierDoor(scene, signal, memory, light) {
 	paintTile(tile, keep, mark)
 	const globe = new THREE.Mesh(keep(new THREE.SphereGeometry(0.42, 20, 14)), flame)
 	globe.layers.set(FORWARD_LAYER)
-	globe.position.copy(lamp)
+	globe.position.copy(moved(lamp, shift))
 	scene.add(tile, globe)
-	createFloorsView(scene, keep, [pouredGlaze], light)
+	createFloorsView(scene, keep, [moved(pouredGlaze, shift)])
+	const draw = shelfPlay(scene, keep, y, shift, navigation)
 	signal.addEventListener('abort', () => owned.forEach((o) => o.dispose()), { once: true })
 
 	function show() {
@@ -155,7 +162,7 @@ export function glazierDoor(scene, signal, memory, light) {
 		level,
 		way: { x: gate.x, y, z: gate.z, yaw: Math.PI / 2 }, // facing in
 		tell() {},
-		draw() {},
+		draw,
 		cross(p) {
 			const under =
 				p.grounded &&
@@ -204,11 +211,11 @@ export function glazierDoor(scene, signal, memory, light) {
 					passed = outcome === 'won'
 					if (!passed) return
 					won = memory[id] = true
-					memory.remember?.({ ...record, [id]: true, at: outside })
+					memory.remember?.({ ...record, [id]: true, at: leaveAt })
 				},
 				leave() {
 					show()
-					leave(outside, passed)
+					leave(leaveAt, passed)
 				},
 			}
 		},

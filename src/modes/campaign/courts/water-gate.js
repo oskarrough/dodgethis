@@ -241,7 +241,7 @@ function wings(c, roll, brush) {
 }
 
 // A pair of carp swim up the end stones of the ferry arches.
-function carp(c, roll, brush) {
+export function carp(c, roll, brush) {
 	c.scale(0.75, 0.75)
 	brush(wash, 'M238 71 Q53 361 226 570 T127 1090 Q397 815 265 568 T238 71', 0.65)
 	brush(
@@ -277,6 +277,21 @@ function carp(c, roll, brush) {
 		c.lineWidth = 5
 		c.strokeStyle = wash
 		c.stroke()
+	}
+}
+
+// The two ferry carp turn towards one another on the potter's gate.
+export function potterCarp(fish) {
+	return {
+		uniforms: { carp: fish },
+		declarations: 'uniform sampler2D carp;\n',
+		paint: /* glsl */ `
+			if (porcelain > .9 && p.z > -1.5 && p.z < -1.2 && N.z > .8) {
+				vec2 uv = vec2(.5 - (abs(p.x + 6.) - 4.9) / 1.44, (p.y - .16) / 3.88);
+				vec4 fish = texture2D(carp, uv);
+				col = mix(col, fish.rgb * (.35 + sunlight) * (.8 + .4 * pore), fish.a);
+			}
+		`,
 	}
 }
 

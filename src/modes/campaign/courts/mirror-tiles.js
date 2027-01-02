@@ -32,27 +32,13 @@ function silverLeaf() {
 	return new THREE.CanvasTexture(canvas)
 }
 
-// Both terraces and the arches use this wash. Keep the low run against the glass,
-// including the first course below the kerb.
-const paint = /* glsl */ `
-	float across = (p.z - 55.) * -sign(p.x);
-	float span = abs(across);
-	bool frameTile = porcelain > .9 && p.y < 3.73 && span < 1.8 && abs(p.x) < 2.8;
-	bool cornice = abs(lipHeight - 3.94) < .001;
-	bool kerb = abs(lipHeight - .362) < .001 && abs(p.x) > 2.51;
-	bool plinth = p.y < 0. && p.y > -.54 && clay.b > .43 && up < .8;
-	// The foot of the west post shares its face with the sill.
-	bool post = p.x < 0. && p.y <= .161 && clay.g < .2 && span > 1.9;
-	bool sill = abs(p.x) < 2.69 && span < 4.01 && (kerb || plinth || post);
+const tileWash = /* glsl */ `
 	float pixel = max(.0025, length(fwidth(p)) * .42);
-	// Fold one half of the arch onto both edges of each tread on the Aqueduct stair.
-	float edge = abs(p.x + 3.4);
-	bool border = p.z > 59. && p.z < 69.5 && edge > .56 && edge < 1.1 && up > .8 && lipHeight < .7;
 	if (frameTile || cornice || sill || border) {
 		glazed = true;
 		float grain = .53 * tuft + .88 * fleck + .78 * pore - 1.095;
 		float chip = smoothstep(.27, .65, grain);
-		vec2 uv = border ? vec2(edge, p.z - 59.) : vec2(across, p.y);
+		vec2 uv = border ? vec2(edge, p.z - 59.) : vec2(across, height);
 		vec2 tile = uv + .005 * (vec2(tuft, fleck) - .5);
 		tile.y += sill ? -.012 : .245;
 		float row = floor(tile.y / .42);
@@ -66,7 +52,7 @@ const paint = /* glsl */ `
 		float scrape = max(rim, (1. - smoothstep(.005, .020, seam)) * fade);
 		if (cornice || kerb) scrape = max(scrape, 1. - smoothstep(.0,.06,lipHeight - p.y));
 		float arch = length(vec2(across, max(0., p.y - 1.98))) - 1.16;
-		if (frameTile && abs(p.x) > 2.66) scrape = max(scrape, 1. - smoothstep(.03, .06, arch));
+		if (reveal) scrape = max(scrape, 1. - smoothstep(.03, .06, arch));
 		if (cornice) scrape = max(scrape, .79);
 		vec3 indigo = vec3(.045,.04,.1) + vec3(.049,.036,.059) * grain;
 		indigo *= 1. + .38 * grit(vec3(floor(tile / .42), 1.));
@@ -84,7 +70,7 @@ const paint = /* glsl */ `
 			metal += vec3(.23,.044,-.074) * (tuft - .5) + vec3(.14,.08,.008) * (drip - .5);
 			float flake = .13 * joint + .46 * smoothstep(.51,.77,-grain);
 			indigo = mix(indigo * (1. - leaf.g * .76), metal, leaf.r * (1. - flake));
-			if (frameTile && abs(p.x) > 2.66) {
+			if (reveal) {
 				indigo *= .32 + .68 * smoothstep(.013, .033, arch);
 				indigo += vec3(.37,.18,.079) * (1. - smoothstep(.0,.015,abs(arch - .03))) * (.63 + grain);
 			}
@@ -98,6 +84,66 @@ const paint = /* glsl */ `
 		col += vec3(.95,.68,.44) * crest * sunlight * (.25 + tips);
 	}
 `
+
+// Both terraces and the arches use this wash. Keep the low run against the glass,
+// including the first course below the kerb.
+const paint = /* glsl */ `
+	float across = (p.z - 55.) * -sign(p.x);
+	float span = abs(across);
+	bool frameTile = porcelain > .9 && p.y < 3.73 && span < 1.8 && abs(p.x) < 2.8;
+	bool cornice = abs(lipHeight - 3.94) < .001;
+	bool kerb = abs(lipHeight - .362) < .001 && abs(p.x) > 2.51;
+	bool plinth = p.y < 0. && p.y > -.54 && clay.b > .43 && up < .8;
+	// The foot of the west post shares its face with the sill.
+	bool post = p.x < 0. && p.y <= .161 && clay.g < .2 && span > 1.9;
+	bool sill = abs(p.x) < 2.69 && span < 4.01 && (kerb || plinth || post);
+	// Fold one half of the arch onto both edges of each tread on the Aqueduct stair.
+	float edge = abs(p.x + 3.4);
+	bool border = p.z > 59. && p.z < 69.5 && edge > .56 && edge < 1.1 && up > .8 && lipHeight < .7;
+	float height = p.y;
+	bool reveal = frameTile && abs(p.x) > 2.66;
+	${tileWash}
+`
+
+// Run the two halves of the silver stair up the fluted posts, not the shutter.
+// Approaching from the west, the stage runs along Z instead of X.
+export function theatreTiles(tiles, outside = false) {
+	return {
+		...tiles,
+		paint: /* glsl */ `
+			float wing = ${outside ? 'p.z - 45.75' : 'p.x + 5.75'};
+			float height = ${outside ? 'p.y - 1.8' : 'p.y'};
+			float across = sign(wing) * (abs(wing) - ${outside ? '1.29' : '1.49'});
+			bool indigoClay = clay.b > .21 && clay.r < .11;
+			bool frameTile = indigoClay && height >= 0. && height < 4.1 && abs(across) < 1.91
+				&& ${outside ? 'p.x < 84.6 && p.x > 83.7' : 'p.z > -1. && p.z < 0.'};
+			bool sill = indigoClay && !frameTile;
+			bool border = false, cornice = false, kerb = false, reveal = false;
+			float edge = 0.;
+			${tileWash}
+		`,
+	}
+}
+
+// The two strokes climb the faces of the sluice gates. Up at the Aqueduct
+// they spread apart over the channel and lose their tips among the high lights.
+export function lockTiles(tiles, aqueduct = false) {
+	return {
+		...tiles,
+		paint: /* glsl */ `
+			float wing = ${aqueduct ? 'p.x + 5.5' : 'p.x - 27.5'};
+			float across = sign(wing) * (abs(wing) - ${aqueduct ? '3.2' : '1.'});
+			float height = p.y * ${aqueduct ? '.67' : '1.29'};
+			bool frameTile = ${aqueduct ? 'abs(p.z - 3.) < .75' : 'abs(p.z + 16.) < .52'}
+				&& clay.b > .21 && clay.r < .11 && height >= 0. && abs(across) < 1.94;
+			bool sill = false, border = false, cornice = false, kerb = false, reveal = false;
+			float edge = 0.;
+			vec3 stone = col;
+			${tileWash}
+			${aqueduct ? '' : 'col = mix(stone, col, .52);'}
+		`,
+	}
+}
 
 export function mirrorTiles(own) {
 	return {

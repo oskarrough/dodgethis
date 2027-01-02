@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
-import { bridge, C } from './copycat-mind.js'
+import { bridge as course, C } from './copycat-mind.js'
 import { bump, easeOver } from './motion.js'
 
 // Both ends are starts. The chequers run under your feet and hang from the kerbs overhead.
-export function raceBanners(walk, signal, won) {
+export function raceBanners(walk, signal, won, bridge = course) {
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
 	const mesh = (parts, role) => {

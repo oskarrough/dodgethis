@@ -54,7 +54,7 @@ export function addressFor({ mode, screen, others, setup, room, world, level, ed
 		keep(['unit', 'action', 'take', 't', 'view'])
 	} else if (mode === 'campaign') {
 		url.pathname = '/play'
-		if (world) keep(guestOptions)
+		if (world) keep([...guestOptions, 'lands', 'arcade'])
 		else {
 			if (level) url.searchParams.set('level', String(level))
 			else if (level === 0)

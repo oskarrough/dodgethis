@@ -4,9 +4,9 @@ import { stairPennants } from './stair-pennants.js'
 
 // The doorkeeper's little flags again, wherever the road from the Sluice turns off to High Bastion. A
 // stair straight ahead draws the eye past each of these turns, so something has to flutter beside it.
-export function roadPennants(walk, signal) {
+export function roadPennants(walk, signal, spots = pennantSpots) {
 	const owned = []
-	const strings = pennantSpots.map(({ x, y, z, wide, turn, tilt = 0, count }) => {
+	const strings = spots.map(({ x, y, z, wide, turn, tilt = 0, count }) => {
 		const place = new THREE.Group()
 		place.position.set(x, y, z)
 		place.rotation.set(0, turn, tilt, 'YXZ')

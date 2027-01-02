@@ -6,12 +6,15 @@ import T from './tune.js'
 
 function dressPiers(layout, keep, boxes) {
 	const lip = keep(makeStyleMaterial('sand'))
-	const band = keep(makeStyleMaterial('seaTeal'))
+	const band = keep(makeStyleMaterial('terracotta'))
 	for (const pillar of boxes.filter((box) => box.id?.startsWith('pier'))) {
 		for (const [y, h, width, material] of [
 			[0.11, 0.22, 1.49, lip],
 			[0.33, 0.22, 1.35, band],
 			[0.48, 0.08, 1.38, lip],
+			// The two narrow courses above the base catch the lamp as it goes past.
+			[0.69, 0.13, 1.3, band],
+			[0.84, 0.045, 1.29, lip],
 			[2.62, 0.08, 1.31, lip],
 			[2.83, 0.34, 1.34, band],
 			[3.15, 0.3, 1.57, lip],
