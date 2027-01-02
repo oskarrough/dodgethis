@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
 import { hex } from '../../../core/style.js'
@@ -40,8 +39,9 @@ function bloom(light, face = false) {
 				vec3 N=normalize(n), V=normalize(eye);
 				float warm=smoothstep(-.4,.75,dot(N,sun));
 				vec3 color=dye*mix(vec3(.64,.48,.54),vec3(1.,.98,.93),warm);
-				float glint=smoothstep(.954,.967,dot(reflect(-V,N),sun));
-				color+=glint*vec3(.16,.095,.06);
+				float shine=dot(reflect(-V,N),sun);
+                float glint=.42*smoothstep(.72,1.,shine)+smoothstep(.965,.99,shine);
+                color+=glint*vec3(.22,.15,.095)+vec3(.075,.049,.048)*pow(1.-max(0.,dot(N,V)),3.);
 				float alpha=.92*smoothstep(.04,.31,dot(N,V));
 				#ifdef FACE
 					if (hurt) {
@@ -80,26 +80,56 @@ function rim(a, top) {
 	const fold = cos((top ? 8 : 7) * a + (top ? 0.45 : 1.6))
 	const edge = 1 + 0.061 * fold + 0.028 * sin(3 * a)
 	const y = 0.021 + front * (top ? 0.214 : 0.163) + (0.016 + 0.023 * front) * fold + 0.021 * s
-	return { x: 0.647 * s * edge, z: 0.048 + 0.578 * c * edge, y: top ? y : -y }
+	return { fold, x: 0.647 * s * edge, z: 0.048 + 0.578 * c * edge, y: top ? y : -y }
+}
+
+// Close each end with a single vertex so the glaze flows across the poles.
+function sculpt(rings, count, point, reverse = false) {
+	const points = [],
+		colors = [],
+		faces = []
+	const tint = new THREE.Color()
+	let previous = 0
+	for (const [row, ring] of rings.entries()) {
+		const start = points.length / 3
+		const last = row === rings.length - 1
+		for (let i = 0; i < count; i++) {
+			if (i === 0 || (row && !last)) {
+				points.push(...point(ring, (2 * PI * i) / count, tint.set(ring[2])))
+				colors.push(tint.r, tint.g, tint.b)
+			}
+			if (!row) continue
+			const next = (i + 1) % count
+			const a = row === 1 ? previous : previous + i,
+				b = last ? start : start + i
+			if (row > 1) faces.push(a, previous + next, b)
+			if (!last) faces.push(b, row === 1 ? previous : previous + next, start + next)
+		}
+		previous = start
+	}
+	const geo = new THREE.BufferGeometry()
+	geo.setIndex(reverse ? faces.reverse() : faces)
+	geo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
+	geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+	geo.computeVertexNormals()
+	return geo
 }
 
 // The upper leaf has a pronounced midrib, the lower one is a shallow scoop.
 // Turn both inside out at the lip, from burnt red in the throat to apricot.
 function blade(top) {
-	const points = [],
-		colors = [],
-		faces = []
 	const rings = top
 		? [
 				[0, 0.17, '#42132d'],
 				[0.61, 0.14, '#74203a'],
 				[0.9, 0.015, '#bc3a32'],
-				[0.985, -0.015, '#ffb35a'],
+				[0.962, -0.012, '#fa7633'],
+				[0.99, -0.007, '#ffcb78'],
 				[1, 0.021, '#ff9329'],
-				[0.93, 0.106, '#ed5c1e'],
-				[0.82, 0.24, '#fa781d'],
-				[0.62, 0.39, '#ff9830'],
-				[0.37, 0.526, '#ffb444'],
+				[0.954, 0.106, '#ed5c1e'],
+				[0.85, 0.24, '#fa781d'],
+				[0.66, 0.39, '#ff9830'],
+				[0.42, 0.526, '#ffb444'],
 				[0.16, 0.612, '#d95129'],
 				[0, 0.585, '#af3b22'],
 			]
@@ -107,38 +137,38 @@ function blade(top) {
 				[0, 0.19, '#47172d'],
 				[0.62, 0.128, '#932539'],
 				[0.87, 0.024, '#cb4733'],
-				[0.982, -0.019, '#ffbe77'],
+				[0.955, -0.016, '#f77c38'],
+				[0.989, -0.01, '#ffce87'],
 				[1, 0.023, '#ff8b21'],
-				[0.88, 0.128, '#ed6120'],
-				[0.62, 0.254, '#ff9953'],
+				[0.925, 0.128, '#ed6120'],
+				[0.69, 0.254, '#ff9953'],
 				[0.3, 0.383, '#ffbc7b'],
 				[0, 0.432, '#ffca90'],
 			]
-	const count = 48
-	for (const [r, h, hex] of rings) {
-		const start = points.length / 3,
-			tint = new THREE.Color(hex)
-		for (let i = 0; i < count; i++) {
-			const a = (2 * PI * i) / count
+	return sculpt(
+		rings,
+		56,
+		([r, h], a, tint) => {
 			const lip = rim(a, top)
 			const ridge = cos(a * 3 + 0.4) * 0.042 * sin(PI * r)
+			tint.multiplyScalar(1 + 0.12 * lip.fold * sin(PI * r))
 			const y = lip.y * r + (top ? 1 : -1) * (h + ridge)
-			points.push(lip.x * r, y, lip.z * r - (top ? 0.09 : 0.015) * (1 - r))
-			colors.push(tint.r, tint.g, tint.b)
-			if (start) {
-				const j = start + i,
-					k = start + ((i + 1) % count)
-				faces.push(j - count, k - count, j, j, k - count, k)
-			}
-		}
-	}
-	const geo = new THREE.BufferGeometry()
-	geo.setIndex(top ? faces : faces.reverse())
-	geo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
-	geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
-	geo.computeVertexNormals()
-	return geo
+			return [lip.x * r, y, lip.z * r - (top ? 0.09 : 0.015) * (1 - r)]
+		},
+		!top,
+	)
 }
+
+// Each incisor bows out from a warm root, with two shoulders to the biting edge.
+const enamel = [
+	[0, 0, '#b57652'],
+	[0.12, 0.82, '#e1ba91'],
+	[0.32, 1, '#fff0cb'],
+	[0.68, 0.98, '#fffae7'],
+	[0.9, 0.88, '#fffdf4'],
+	[0.98, 0.64, '#fff7dd'],
+	[1, 0, '#ffefd2'],
+]
 
 function teeth(top, lost = []) {
 	// The two broad front teeth close between smaller, offset ones below.
@@ -152,13 +182,22 @@ function teeth(top, lost = []) {
 				const size = 1 - (0.45 * Math.abs(a)) / 1.6
 				const w = (top ? 0.247 : 0.216) * size
 				const h = Math.abs(y) + 0.026 + 0.03 * sin(i * 2.7)
-				const g = new RoundedBoxGeometry(w, h, 0.116, 1, 0.028)
-				const p = g.attributes.position
-				for (let j = 0; j < p.count; j++) {
-					const tip = 0.5 - ((top ? 1 : -1) * p.getY(j)) / h
-					p.setX(j, p.getX(j) * (1 - tip * (0.43 - 0.29 * size)))
-				}
-				return g
+				return sculpt(
+					enamel,
+					10,
+					([t, r], angle) => {
+						const u = sin(angle),
+							v = cos(angle)
+						const across = r * u * (1 + 0.33 * v * v)
+						const tip = t - 0.021 * t ** 4 * cos(2 * PI * across)
+						return [
+							w * 0.5 * across * (1 - t * (0.43 - 0.29 * size)),
+							(top ? 1 : -1) * h * (0.5 - tip),
+							0.058 * r * v * (1 + 0.25 * u * u) + 0.014 * sin(PI * t),
+						]
+					},
+					top,
+				)
 					.rotateZ(0.123 * sin(i * 2 + 0.3))
 					.rotateY(a)
 					.translate(0.943 * x, y + (top ? 1 : -1) * (0.055 - h / 2), 0.966 * z)
@@ -185,11 +224,11 @@ function throat(painted, parent, dark) {
 	return (crown, chin) => {
 		for (let i = 0; i <= 16; i++) {
 			const x = (i - 8) / 8,
-				z = -0.36 + 0.56 * x * x
-			v.set(x * 0.498, 0.242, z).applyMatrix4(crown.matrix)
+				z = -0.29 + 0.49 * x * x
+			v.set(x * 0.498, 0.277, z).applyMatrix4(crown.matrix)
 			p.setXYZ(i, v.x, v.y, v.z)
 			p.setXYZ(i + 17, x * 0.495, 0, z - 0.045)
-			v.set(x * 0.498, -0.216, z).applyMatrix4(chin.matrix)
+			v.set(x * 0.498, -0.25, z).applyMatrix4(chin.matrix)
 			p.setXYZ(i + 34, v.x, v.y, v.z)
 		}
 		web.computeVertexNormals()
@@ -197,36 +236,27 @@ function throat(painted, parent, dark) {
 	}
 }
 
-// A folded plum leaf. The two planes meet at a light ridge and taper back
-// to the same point, so the tuft still has weight when seen edge on.
+// The plum leaves curl back along a raised pink midrib.
 function leaf() {
-	const blade = new THREE.LatheGeometry(
-		[
-			[0, 0],
-			[0.045, 0.074],
-			[0.17, 0.23],
-			[0.151, 0.36],
-			[0.076, 0.465],
-			[0, 0.55],
-		].map(([r, y]) => new THREE.Vector2(r, y)),
-		6,
-	)
-	const p = blade.attributes.position,
-		colors = []
-	const dark = new THREE.Color('#492439'),
-		plum = new THREE.Color('#b75274')
-	const tint = dark.clone()
-	for (let i = 0; i < p.count; i++) {
-		const x = p.getX(i),
-			y = p.getY(i),
-			z = p.getZ(i)
-		p.setXYZ(i, x, y, z * 0.36 - y * y * 0.85)
-		tint.copy(dark).lerp(plum, ease(y, 0.05, 0.54) * (0.62 + 0.38 * Number(x > 0)))
-		colors.push(tint.r, tint.g, tint.b)
-	}
-	blade.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
-	blade.computeVertexNormals()
-	return blade
+	const rings = [
+		[0, 0, '#482337'],
+		[0.045, 0.074, '#572238'],
+		[0.12, 0.16, '#732747'],
+		[0.154, 0.23, '#8e3453'],
+		[0.16, 0.3, '#9b3c58'],
+		[0.142, 0.37, '#a84360'],
+		[0.088, 0.46, '#b55369'],
+		[0.03, 0.525, '#cf6775'],
+		[0, 0.55, '#e6927f'],
+	]
+	const vein = new THREE.Color('#f49c7a')
+	return sculpt(rings, 16, ([r, y], a, tint) => {
+		const x = sin(a),
+			z = cos(a)
+		const rib = z ** 24
+		tint.lerp(vein, 0.55 * rib).multiplyScalar(0.94 + 0.22 * x)
+		return [r * x, y, r * (z * (0.25 + 0.13 * rib) - 0.25 * x * x) - y * y * 0.85]
+	})
 }
 
 // Two folded legs, with the shins and six curling toes swept into one skin.
@@ -243,7 +273,7 @@ function roots(runner, painted, orange) {
 	apron.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
 	const belly = painted(runner, apron, orange)
 	const steps = 8,
-		facets = 7,
+		facets = 8,
 		count = 8 * (steps + 1) * facets
 	const skin = new THREE.BufferGeometry()
 	const positions = new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(
@@ -257,6 +287,13 @@ function roots(runner, painted, orange) {
 			const a = i + j,
 				b = i + ((j + 1) % facets)
 			faces.push(a - facets, b - facets, a, a, b - facets, b)
+		}
+	}
+	// The toes spread away from each other as he runs. Close their roots and the ankles.
+	for (let i = 0; i < count; i += (steps + 1) * facets) {
+		const end = i + steps * facets
+		for (let j = 1; j < facets - 1; j++) {
+			faces.push(i, i + j + 1, i + j, end, end + j, end + j + 1)
 		}
 	}
 	skin.setIndex(faces)
@@ -277,7 +314,7 @@ function roots(runner, painted, orange) {
 	legs.frustumCulled = legs.children[0].frustumCulled = false
 	const vec = () => new THREE.Vector3()
 	const path = Array.from({ length: steps + 1 }, vec)
-	const widths = [0.125, 0.14, 0.126, 0.115, 0.094, 0.078, 0.084, 0.07, 0.074]
+	const widths = [0.125, 0.14, 0.136, 0.126, 0.105, 0.078, 0.084, 0.07, 0.074]
 	const tangent = vec(),
 		across = vec(),
 		front = vec(),
@@ -334,12 +371,12 @@ function roots(runner, painted, orange) {
 			path[6].set(s * 0.46, y + height * 0.16, z - 0.32)
 			path[8].copy(ankle)
 			for (const j of [0, 3]) {
-				path[j + 1].lerpVectors(path[j], path[j + 3], 0.45)
-				path[j + 2].lerpVectors(path[j], path[j + 3], 0.81)
+				path[j + 1].lerpVectors(path[j], path[j + 3], 0.24)
+				path[j + 2].lerpVectors(path[j], path[j + 3], 0.78)
 			}
 			path[7].lerpVectors(path[6], ankle, 0.52)
-			path[3].lerp(path[2], 0.12).lerp(path[4], 0.08)
-			path[6].lerp(path[5], 0.15).lerp(path[7], 0.1)
+			path[3].lerp(path[2], 0.29).lerp(path[4], 0.22)
+			path[6].lerp(path[5], 0.27).lerp(path[7], 0.22)
 			sweep(i * 4, 0, true)
 			// The trailing foot folds almost shut. Throw it out in front, then
 			// unroll the three ends in succession and spread them over the stone.
@@ -447,15 +484,15 @@ export function snapperFigure(index = 0) {
 		const jaw = new THREE.Group()
 		head.add(jaw)
 		painted(jaw, blade(top), orange, top ? face : wash)
-		const row = add(jaw, teeth(top), ivory)
+		const row = painted(jaw, teeth(top), ivory)
 		// The first blow that does not finish him costs him his two front teeth, so that he is
 		// plainly the same Snapper, hurt, and not yet beaten.
 		if (top) {
 			whole = row
-			gapped = add(jaw, teeth(true, [4, 5]), ivory)
+			gapped = painted(jaw, teeth(true, [4, 5]), ivory)
 			gapped.visible = false
 			// Beaten at the wall, he has lost five.
-			bare = add(jaw, teeth(true, [2, 3, 4, 5, 6]), ivory)
+			bare = painted(jaw, teeth(true, [2, 3, 4, 5, 6]), ivory)
 			bare.visible = false
 		}
 		return jaw
@@ -471,9 +508,23 @@ export function snapperFigure(index = 0) {
 	const hingeBud = add(head, new THREE.SphereGeometry(1, 12, 8), makeStyleMaterial('leafDeep'))
 	hingeBud.scale.set(0.286, 0.162, 0.126)
 	hingeBud.position.set(0, 0, -hinge)
-	const tongue = add(
+	const pad = new THREE.SphereGeometry(1, 16, 10)
+	const surface = pad.attributes.position,
+		pigment = []
+	const rose = new THREE.Color('#f37b69'),
+		tint = new THREE.Color()
+	for (let i = 0; i < surface.count; i++) {
+		const x = surface.getX(i),
+			z = surface.getZ(i)
+		surface.setY(i, surface.getY(i) * (1 - 0.25 * Math.exp(-32 * x * x)))
+		tint.set('#902d41').lerp(rose, ease(z, -0.8, 0.9))
+		pigment.push(tint.r, tint.g, tint.b)
+	}
+	pad.setAttribute('color', new THREE.Float32BufferAttribute(pigment, 3))
+	pad.computeVertexNormals()
+	const tongue = painted(
 		chin,
-		new THREE.SphereGeometry(1, 16, 10).scale(0.142, 0.066, 0.235).translate(0, 0, 0.18),
+		pad.scale(0.142, 0.066, 0.235).translate(0, 0, 0.18),
 		makeStyleMaterial('terracotta'),
 	)
 	tongue.position.set(-0.094, -0.166, 0.164)
@@ -553,7 +604,7 @@ export function snapperFigure(index = 0) {
 			whole.visible = !hurt && !gummy && !gone
 			gapped.visible = hurt && !gummy && !gone
 			if (gone && !poorer[gone])
-				poorer[gone] = add(crown, teeth(true, KNOCKED.slice(0, gone)), ivory)
+				poorer[gone] = painted(crown, teeth(true, KNOCKED.slice(0, gone)), ivory)
 			for (const [i, row] of poorer.entries()) if (row) row.visible = !gummy && i === gone
 			face.uniforms.hurt.value = hurt
 			// A plucked fruit folds, rebounds once and tumbles out of the court.
