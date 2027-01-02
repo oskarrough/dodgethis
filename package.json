@@ -11,7 +11,7 @@
 		"preview": "vite preview",
 		"precheck": "bun install --frozen-lockfile --silent",
 		"motion": "bun scripts/check-motion.js",
-		"check": "bun run collect-mods && bun scripts/check-tune-units.js && bun scripts/check-unread.js && bun scripts/check-moba-effects.js && bun scripts/check-filenames.js && bun scripts/check-kept-sounds.js && bun scripts/check-creatures.js && bun scripts/check-motion.js && bun scripts/check-creature-sounds.js && bun scripts/check-studio-roundtrip.js && oxlint --quiet && oxfmt --check",
+		"check": "bun run collect-mods && bun scripts/check-tune-units.js && bun scripts/check-unread.js && bun scripts/check-moba-effects.js && bun scripts/check-filenames.js && bun scripts/check-browser-launches.js && bun scripts/check-kept-sounds.js && bun scripts/check-creatures.js && bun scripts/check-motion.js && bun scripts/check-creature-sounds.js && bun scripts/check-studio-roundtrip.js && oxlint --quiet && oxfmt --check",
 		"pretest": "bun install --frozen-lockfile --silent",
 		"test": "bun test --parallel --only-failures",
 		"prepare": "git config core.hooksPath .githooks || true",
