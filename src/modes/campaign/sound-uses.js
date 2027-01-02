@@ -143,6 +143,12 @@ export const sounds = {
 	'ball.throw': sound('Thrown ball', 'You throw, or gently toss, a ball', (a, point, gain) =>
 		a.playSample(THROW, { gain: 0.8 * gain, rateJitter: 0.06 }),
 	),
+	'glove.return': sound('Glove', 'You fire a hard catch straight back', (a, point, gain) =>
+		a.playSample(kept('glove.catch--loud-baseball-caught-hard-in-a-leather-c-002'), {
+			gain: 0.48 * gain,
+			rate: 1.65,
+		}),
+	),
 	'glove.catch': sound(
 		'Glove',
 		'You catch a ball: soft when you scoop it, a full smack when it was coming at you',

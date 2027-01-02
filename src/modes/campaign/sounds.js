@@ -212,6 +212,7 @@ function bodyHit(fact, listener, source) {
 }
 
 export function createSounds() {
+	let caught = null
 	let lastTickAt = 0
 	let lastScrubCueAt = 0
 	let tickParity = 0
@@ -379,6 +380,7 @@ export function createSounds() {
 		},
 		play(fact, listener, source) {
 			const { kind } = fact
+			if (kind === 'call' || kind === 'drop' || kind === 'lost' || kind === 'won') caught = null
 			if (kind === 'tick' || kind === 'ratchet' || kind === 'clack')
 				return onBus('world', () => creatureCue(kind, listener, source))
 			const creature = voices.get(kind)
@@ -446,6 +448,10 @@ export function createSounds() {
 				// A jar's flat shot met standing (about 0.65) already knocks as hard as it ever did.
 				// A catch with no flight to judge (the sound board) is the ordinary hard one.
 				const f = fact.relativeVelocity ? Math.min(1, catchForce(fact.relativeVelocity) / 0.65) : 1
+				caught =
+					fact.relativeVelocity && f > 0.5
+						? { ball: fact.ball, at: performance.now(), strength: 2 * f - 1 }
+						: null
 				playSound('glove.catch', {
 					gain: (0.35 + 0.55 * f) / 0.9,
 					rate: 0.9 + 0.1 * f,
@@ -461,9 +467,16 @@ export function createSounds() {
 			else if (kind === 'footing') {
 				const spatial = fact.foe ? heard(fact, listener) : undefined
 				if (!fact.foe || spatial) playSound(`floor.${fact.floor}`, { spatial, rateJitter: 0.05 })
-			} else if (kind === 'throw')
+			} else if (kind === 'throw') {
 				playSound('ball.throw', { gain: fact.toss ? 0.35 : 1, rateJitter: 0.06 })
-			else if (kind === 'knock') sfx.hit()
+				// Use real time: standing still slows the fight, not the rhythm of the two clicks.
+				if (caught && caught.ball === fact.ball && !fact.toss) {
+					const age = performance.now() - caught.at
+					if (age < 500)
+						playSound('glove.return', { gain: caught.strength * Math.min(1, (500 - age) / 250) })
+				}
+				caught = null
+			} else if (kind === 'knock') sfx.hit()
 			else if (kind === 'bump') playSound('snapper.bump', { rateJitter: 0.05 })
 			else if (kind === 'pot') onBus('world', () => clayPot(fact, listener))
 			else if (kind === 'bounce' || kind === 'wall') {
