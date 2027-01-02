@@ -362,7 +362,7 @@ export function startArchipelago(
 				: ferryDeeds(cleared, { bell: bellOpened, rescue: reunited, little: littleUp }),
 		aboard ? waterBerth : (bookmark ?? spawn),
 		{
-			goal: (from) => nearestUnbeaten(from),
+			lead: ferryLead,
 			lanterns: memory?.lanterns,
 			onLantern: (lanterns) => memory?.remember({ lanterns }),
 		},
@@ -1855,11 +1855,13 @@ export function startArchipelago(
 		return true
 	}
 
-	// Whom the ferryman sends you to.
-	function nearestUnbeaten({ x, z }) {
-		const left = starts.filter((s) => allowed(s.island.level) && !cleared.has(s.island.name))
-		const far = ({ at }) => Math.hypot(at.x - x, at.z - z)
-		return left.length ? left.reduce((a, b) => (far(b) < far(a) ? b : a)).at : null
+	// A folded lantern always has at least one peaceful way to open it.
+	function ferryLead() {
+		if (!bellOpened)
+			return { at: authored.targets[bellTarget], hint: 'the bell by the ivory tower' }
+		if (!littleUp) return { at: lodgeSpots.keeper, hint: 'the sleepers past the west bridge' }
+		if (!reunited) return { at: authored.plates[cagePlate], hint: 'the captive at the Sluice' }
+		return null
 	}
 
 	function paving() {
@@ -2338,6 +2340,8 @@ export function startArchipelago(
 		if (mountable()) hud.invite('Climb on', keys)
 		else if (mark && allowed(mark.level)) hud.invite(fightName(mark.level), keys)
 		else if (passage) hud.invite(passage, keys)
+		else if (active && !flying && !swoop.active && !challenging && ferry.hint)
+			hud.invite(`A new victory can light a lantern. So can ${ferry.hint}.`)
 		else if (challenging?.nod != null) hud.invite('Challenge accepted')
 		else if (doorway)
 			hud.invite(doorway === roads?.below ? 'World below' : fightName(doorway.level))

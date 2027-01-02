@@ -264,7 +264,7 @@ function ferryGeometry() {
 }
 
 // `deeds()` names a land for each deed done (ferry-waters.js).
-// `goal(from)` is where the nearest creature you have yet to beat stands, or null.
+// `lead()` gives the clue and where Barquero points when the ferry needs more water.
 // `lanterns` is how many this game has already seen open, if it was ever written down, and `onLantern`
 // is told each time another does.
 export function createFerry(
@@ -273,7 +273,7 @@ export function createFerry(
 	signal,
 	deeds,
 	at,
-	{ goal = () => null, lanterns, onLantern = () => {} } = {},
+	{ lead = () => null, lanterns, onLantern = () => {} } = {},
 ) {
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
@@ -467,6 +467,7 @@ export function createFerry(
 	let next = 0.6 // seconds until a floating ferry opens the next lantern she owes you
 	let owed = null
 	let voyage = null
+	let hint = null
 	let leap = level === 1 ? 1 : 0 // from the post to the rail
 	lamps.set(rung)
 	let berth = home
@@ -614,6 +615,7 @@ export function createFerry(
 	}
 	function reset(point) {
 		voyage = null
+		hint = null
 		homecoming = false
 		skips.clear()
 		if (kept) Object.assign(kept.ball, { gravity: T.ballGravity, bounced: true })
@@ -662,6 +664,9 @@ export function createFerry(
 	}
 	return {
 		reset,
+		get hint() {
+			return hint
+		},
 		get lanterns() {
 			return rung
 		},
@@ -765,13 +770,15 @@ export function createFerry(
 			if (!leap && push?.x < -0.5 && p.y === quay && Math.abs(p.z - lane) < 1.2)
 				if (p.x > quayEdge && p.x - quayEdge < 0.6) barquero.refuse()
 			const from = (to) => ({ x: to.x - him.x, z: to.z - him.z })
+			const clue = !leap && earned() < 1 ? lead() : null
 			const ashore = !leap && {
 				near: distance < T.ferry.approach && level === earned(),
 				watched,
 				boat: from(deck),
 				lamps: from({ x: deck.x + yard.x, z: deck.z + yard.z }),
-				goal: from(goal(him) ?? deck),
+				goal: from(clue?.at ?? deck),
 			}
+			hint = ashore && ashore.near && watched ? clue?.hint : null
 			// The pole finds the water once he is on his rail.
 			barquero.update(dt, leap, leap === 1, !!voyage, you, eyed, ashore || null)
 			for (const cue of barquero.cues()) {
