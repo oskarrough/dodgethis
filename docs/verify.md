@@ -75,6 +75,12 @@ key:Enter "until:dt.game.jars?.phase==='play'" eval:dt.game.jars.win()
 
 Report the win as forced. It checks the tally, save, replay and return, not whether you can beat the fight.
 
+To walk through a World door, hold the key until the fight starts. At a low frame rate a fixed hold stops short. Don't wait for `dt.game.jars.win`, which the World walk has too:
+
+```sh
+down:KeyW "until:dt.game.jars?.phase==='play'" up:KeyW
+```
+
 `bun run play --help` lists the steps. Browsers opened from the checkout close after ten idle minutes. `shot`, `cast` and a local `play` share three browser slots. `shot` and `cast` wait up to a minute. `play` waits at most ten seconds for a slot, then exits 200 and names the holders. Nothing ran. `--wsl` draws on the `home-wsl` machine, which needs no slot. Wrap other browser work in `bun run capture -- <command>`, which draws on the GPU, waits a minute at most for a slot and stops the command after three; `bun run capture --status` shows the owners.
 
 When scripting, check `play`'s exit status before using its pictures; a later shell command can mask a failure. Show the result by attaching it in your reply as `![](<absolute path under runs/screenshots/>)`, never as a bare path.
@@ -94,7 +100,7 @@ The [browser smoke](../scripts/verify-moba.mjs) (`bun run verify:moba <preview U
 
 ## Check and headless tools
 
-- `bun run timeline 14` prints enemy attacks on the actual level with no browser. Times are game seconds with the player idle, up to the end of the fight or ten seconds. Before editing, run `bun run timeline 14 > /tmp/level14.txt`; afterwards run `bun run timeline 14 | diff -u /tmp/level14.txt -`.
+- `bun run timeline 14` prints enemy attacks on the actual level with no browser. Times are game seconds with the player idle, up to the end of the fight or ten seconds. Add `left`, `right`, `forward` or `back` for a player who holds that key, or `click` for one who stands at the spawn, faces whoever is in front and keeps clicking for up to a minute. `bun run timeline 18 probe` runs them all and prints one line each: look for a first attack that comes late in one direction, and for a `click` that wins ([the lazy plan](../game-design.md#the-second-attempt)). Nobody dodges or plans, so a loss here doesn't prove the level is safe from a lazy player. Before editing, run `bun run timeline 14 > /tmp/level14.txt`; afterwards run `bun run timeline 14 | diff -u /tmp/level14.txt -`.
 
 - Before tuning the World or chasing a live error, run `bun run how-it-plays` for the last seven days of [How it plays](https://oskarrough.sentry.io/dashboard/11160787/). The tables count players only; a frame sample covers at least 60 frames in one place, not one person.
 
