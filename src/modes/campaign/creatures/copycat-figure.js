@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { figureParts } from './figure-parts.js'
 import { clamp } from './motion.js'
 
@@ -39,24 +41,61 @@ export const standing = {
 	],
 }
 
+// Carve from both faces, leaving a narrow strip of the original edge between the bevels.
+function carve(shape, thick, bevel) {
+	const depth = thick - 2 * bevel
+	const blank = new THREE.ExtrudeGeometry(shape, {
+		depth,
+		curveSegments: 5,
+		bevelThickness: bevel,
+		bevelSize: bevel,
+		bevelSegments: 4,
+	}).translate(0, 0, -depth / 2)
+	blank.deleteAttribute('uv')
+	blank.deleteAttribute('normal')
+	const wood = mergeVertices(blank, 0.00001)
+	blank.dispose()
+	wood.computeVertexNormals()
+	return wood
+}
+
+function bark(wide, narrow, length, thick) {
+	const shape = new THREE.Shape()
+		.moveTo(-wide / 2, 0)
+		.lineTo(wide / 2, 0)
+		.quadraticCurveTo(wide * 0.52, length * 0.42, narrow / 2, length * 0.8)
+		.lineTo(narrow * 0.12, length)
+		.lineTo(-narrow / 2, length * 0.87)
+		.quadraticCurveTo(-wide * 0.43, length * 0.44, -wide / 2, 0)
+	return carve(shape, thick, 0.008)
+}
+
+function paddle() {
+	const shape = new THREE.Shape()
+		.moveTo(-0.02, 0)
+		.lineTo(0.02, 0)
+		.bezierCurveTo(0.02, -0.09, 0.052, -0.153, 0.045, -0.201)
+		.quadraticCurveTo(0.043, -0.221, 0.012, -0.232)
+		.quadraticCurveTo(-0.04, -0.226, -0.045, -0.209)
+		.bezierCurveTo(-0.049, -0.176, -0.02, -0.071, -0.02, 0)
+	return carve(shape, 0.05, 0.017)
+}
+
+// A shallow rolled rim keeps the pupil and the white flat where they slide past each other.
+function button(radius, depth) {
+	const rim = depth * 0.42
+	const half = depth / 2
+	const profile = new THREE.Path()
+		.moveTo(0, -half)
+		.lineTo(radius - rim, -half)
+		.quadraticCurveTo(radius, -half, radius, 0)
+		.quadraticCurveTo(radius, half, radius - rim, half)
+		.lineTo(0, half)
+	return new THREE.LatheGeometry(profile.getPoints(3), 40).rotateX(PI / 2)
+}
+
 export function copycatFigure() {
 	const { part, dispose } = figureParts()
-	// A slab with its corners struck off, wider at one end than the other.
-	const slab = (wide, narrow, length, thick) => {
-		const shape = new THREE.Shape()
-			.moveTo(-wide / 2, 0)
-			.lineTo(wide / 2, 0)
-			.lineTo(narrow / 2, length * 0.82)
-			.lineTo(narrow * 0.12, length)
-			.lineTo(-narrow / 2, length * 0.88)
-			.closePath()
-		return new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false }).translate(
-			0,
-			0,
-			-thick / 2,
-		)
-	}
-
 	const root = new THREE.Group()
 	root.name = 'copycat'
 	const body = new THREE.Group()
@@ -72,10 +111,23 @@ export function copycatFigure() {
 		[0.15, 0.28],
 		[0, 0.31],
 	].map(([r, y]) => new THREE.Vector2(r, y))
-	part(new THREE.LatheGeometry(hide, 12), 'driftwood', body)
-	// The belly is worn pale, which tells its front from its back. It lies on the hide's own facets.
-	const worn = hide.slice(1, 5).map(({ x, y }) => new THREE.Vector2(x + 0.006, y - 0.004))
-	part(new THREE.LatheGeometry(worn, 4, -PI / 3, (2 * PI) / 3), 'sand', body)
+	const profile = new THREE.SplineCurve(hide).getPoints(40)
+	part(new THREE.LatheGeometry(profile, 64, PI), 'driftwood', body)
+	// The worn patch follows the hide and rolls back into it along the hem.
+	const worn = profile.slice(4, 21)
+	const belly = new THREE.LatheGeometry(worn, 24)
+	const { position, uv } = belly.attributes
+	for (let i = 0; i < position.count; i++) {
+		const across = 2 * uv.getX(i) - 1
+		const vertical = 2 * uv.getY(i) - 1
+		const edge = Math.abs(across) === 1 || Math.abs(vertical) === 1
+		const angle = ((across * PI) / 3) * (1 - 0.18 * vertical ** 6)
+		const { x, y } = worn[i % worn.length]
+		const radius = x + (edge ? -0.003 : 0.006)
+		position.setXYZ(i, radius * sin(angle), y, radius * cos(angle))
+	}
+	belly.computeVertexNormals()
+	part(belly, 'sand', body)
 
 	const face = new THREE.Group()
 	body.add(face)
@@ -85,17 +137,20 @@ export function copycatFigure() {
 		eye.position.set(sin(turn) * 0.288, 0.075, cos(turn) * 0.288)
 		eye.rotation.set(-0.16, turn, 0, 'YXZ')
 		face.add(eye)
-		const disc = (radius, depth) =>
-			new THREE.CylinderGeometry(radius, radius, depth, 14).rotateX(PI / 2)
-		part(disc(0.088, 0.03), 'ink', eye, 0, 0, 0, true)
-		part(disc(0.073, 0.036), 'cream', eye, 0, 0, 0.004, true)
-		return { side, eye, pupil: part(disc(0.036, 0.02), 'ink', eye, 0, 0, 0.02, true) }
+		part(button(0.088, 0.03), 'ink', eye, 0, 0, 0, true)
+		part(button(0.073, 0.036), 'cream', eye, 0, 0, 0.004, true)
+		return { side, eye, pupil: part(button(0.036, 0.02), 'ink', eye, 0, 0, 0.02, true) }
 	})
 	const brows = sides.map((side) => {
 		const hinge = new THREE.Group()
 		face.add(hinge)
 		// The halves overlap in the middle, so a bent brow stays one stroke.
-		const stroke = part(new THREE.BoxGeometry(0.2, 0.058, 0.075), 'ink', hinge, side * 0.085)
+		const stroke = part(
+			new RoundedBoxGeometry(0.2, 0.058, 0.075, 3, 0.018),
+			'ink',
+			hinge,
+			side * 0.085,
+		)
 		stroke.rotation.y = side * 0.3
 		return { side, hinge }
 	})
@@ -106,11 +161,11 @@ export function copycatFigure() {
 	const tip = new THREE.Group()
 	tip.position.y = 0.13
 	crest.add(tip)
-	part(slab(0.13, 0.17, 0.16, 0.045), 'terracotta', crest)
-	part(slab(0.17, 0.08, 0.2, 0.04), 'terracotta', tip, 0, -0.012)
+	part(bark(0.114, 0.154, 0.15, 0.045), 'terracotta', crest)
+	part(bark(0.154, 0.064, 0.19, 0.04), 'terracotta', tip, 0, -0.012)
 	for (const side of sides) {
 		const splinter = part(
-			slab(0.08, 0.05, 0.21, 0.035),
+			bark(0.064, 0.034, 0.2, 0.035),
 			'terracotta',
 			crest,
 			side * 0.05,
@@ -125,19 +180,19 @@ export function copycatFigure() {
 		shoulder.position.set(side * 0.265, 0.03, 0)
 		shoulder.rotation.order = 'XZY'
 		body.add(shoulder)
-		part(slab(0.075, 0.125, 0.25, 0.05).rotateX(PI), 'driftwood', shoulder)
+		part(paddle(), 'driftwood', shoulder)
 		return shoulder
 	})
 
 	const feet = sides.map((side) => {
 		const foot = new THREE.Group()
 		root.add(foot)
-		part(new THREE.BoxGeometry(0.13, FOOT, 0.2), 'terracotta', foot, 0, FOOT / 2, 0.035)
-		const leg = part(new THREE.CylinderGeometry(0.04, 0.045, 1, 7), 'driftwood', root)
+		part(new RoundedBoxGeometry(0.13, FOOT, 0.2, 4, 0.031), 'terracotta', foot, 0, FOOT / 2, 0.035)
+		const leg = part(new THREE.CylinderGeometry(0.04, 0.045, 1, 24), 'driftwood', root)
 		return { side, foot, leg }
 	})
 
-	const shadow = part(new THREE.CircleGeometry(0.29, 18), 'courtShade', root, 0, 0.02, 0, true)
+	const shadow = part(new THREE.CircleGeometry(0.29, 48), 'courtShade', root, 0, 0.02, 0, true)
 	shadow.rotation.x = -PI / 2
 
 	const planted = new THREE.Vector3()
