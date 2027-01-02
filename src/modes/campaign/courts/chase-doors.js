@@ -306,7 +306,12 @@ export function chaseDoors(scene, signal, memory, cleared, dx = 0) {
 			round: levelRound(level, {
 				cleared,
 				memory,
-				back: (won) => (won && level === 12 ? next : outside),
+				back(won) {
+					if (won && level === 12) return next
+					// From the shutters, look along the arches towards Verónica, not out over the kerb.
+					if (won && level === 15) return { ...outside, yaw: Math.PI / 2 }
+					return outside
+				},
 			}),
 		}
 	})
