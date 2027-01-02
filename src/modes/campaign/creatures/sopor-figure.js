@@ -800,7 +800,19 @@ export function soporFigure() {
 		const mantle = put(shapes.mantle, body)
 		const peek = drowned && put(shapes.eye, body)
 		const tentacle = put(shapes.arm, body)
-		return (time, pull, stir = 0, hiding = false, grasp = 0, wave = 0) => {
+		let hidden
+		return (time, pull, stir = 0, hiding = false, grasp = 0, wave = 0, remaining = 0) => {
+			// The sleeping reflection is flattened by its parents. Keep that pose in pool
+			// coordinates while the arm comes out of the water to meet another ball.
+			if (drowned && !hiding && tentacle.parent === body && remaining) {
+				root.updateMatrix()
+				body.updateMatrix()
+				tentacle.updateMatrix()
+				hidden = new THREE.Matrix4()
+					.multiplyMatrices(root.matrix, body.matrix)
+					.multiply(tentacle.matrix)
+			} else if (!remaining) hidden = null
+			tentacle.matrixAutoUpdate = true
 			body.scale.y = 1 + (hiding ? 0 : 0.025 * sin(time * 2.35)) + 0.14 * stir
 			if (drowned) {
 				peek.visible = !hiding
@@ -814,6 +826,12 @@ export function soporFigure() {
 				tentacle.position.set(0.32, 0.035, 0.286)
 				tentacle.rotation.set(PI / 2 - lift, 0, 0.36 * wave + 0.25 * grasp)
 				tentacle.scale.set(0.78 + 0.3 * wave + 0.18 * grasp, 1.52 - 0.19 * grasp, -0.058 - lift)
+				if (hidden) {
+					tentacle.matrixAutoUpdate = false
+					tentacle.updateMatrix()
+					const m = tentacle.matrix.elements
+					for (let i = 0; i < 16; i++) m[i] += (hidden.elements[i] - m[i]) * remaining
+				}
 				return
 			}
 			tentacle.position.set(0.416, 0.161, 0.143)

@@ -12,17 +12,17 @@ const grip = { x: 0.68, y: 0.764 }
 const release = 1.05
 const { PI, hypot } = Math
 
-export function sopor(walk, signal) {
+export function sopor(walk, signal, version = 'now') {
 	const { pool, ripple, above, below, dispose } = soporFigure()
 	pool.position.set(bank, 0, mid)
 	pool.rotation.y = PI / 2
 	walk.add(pool)
 	signal.addEventListener('abort', dispose)
-	let caught, age, time, rally, tug, wave, beat
+	let caught, age, time, rally, tug, wave, beat, stir, interrupted, settling
 	function reset() {
 		caught = null
 		age = rally = tug = beat = 10
-		time = wave = 0
+		time = wave = stir = interrupted = settling = 0
 		ripple.visible = false
 		above(0, 0)
 		below(0, 0)
@@ -37,6 +37,7 @@ export function sopor(walk, signal) {
 		rally += dt
 		tug += dt
 		beat += dt
+		settling += dt
 		const ball = yourBall(sim.balls)
 		if (caught && !still(caught, ball)) caught = null
 		if (ball && !ball.bounced && !ball.lies) {
@@ -52,6 +53,9 @@ export function sopor(walk, signal) {
 				caught = { ...throwOf(ball), x: ball.x, z: ball.z, y: ball.y, start: shell ? -0.22 : 0 }
 				if (waterHit && rally < 10 && hypot(x - bank - STRETCH * grip.y, z - mid + grip.x) < 0.39)
 					tug = 0
+				// The catch starts at once, but both arms finish leaving their last pose.
+				interrupted = stir
+				settling = version === 'before' ? 10 : 0
 				beat = 10
 				age = caught.start
 				Object.assign(ball, { vx: 0, vy: 0, vz: 0, bounced: true, turnedAt: sim.t })
@@ -61,7 +65,8 @@ export function sopor(walk, signal) {
 		const pull = easeOver(tug, 0.16, 0.46) * (1 - easeOver(tug, 1.65, 0.52))
 		// A moment after the return the sleeper stirs. The culprit snaps back
 		// into his pose, holds its breath, then risks another look.
-		const stir = easeOver(beat, 0.61, 0.33) * (1 - easeOver(beat, 1.14, 0.44))
+		const remaining = 1 - easeOver(settling, 0, 0.2)
+		stir = interrupted * remaining + easeOver(beat, 0.61, 0.33) * (1 - easeOver(beat, 1.14, 0.44))
 		const hiding = beat > 0.85 && beat < 2.32
 		const offer =
 			hypot(p.x - bank, p.z - mid) < 7
@@ -71,7 +76,7 @@ export function sopor(walk, signal) {
 				: 0
 		wave += (offer - wave) * Math.min(1, dt * 13)
 		above(time, pull, stir, hiding)
-		below(time, 0, hiding ? stir : 0, hiding, grasp, wave)
+		below(time, 0, hiding ? stir : 0, hiding, grasp, wave, remaining)
 		ripple.visible = age >= 0 && age < release
 		if (ripple.visible) {
 			ripple.scale.setScalar(0.26 + 0.77 * age)

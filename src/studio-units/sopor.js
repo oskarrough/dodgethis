@@ -9,6 +9,7 @@ const scenes = [
 	{ id: 'sleep', name: 'Asleep, and waving at you', from: 0, end: 6, throws: [] },
 	{ id: 'catch', name: 'A game of catch', from: 0, end: 2.6, throws: [0.4] },
 	{ id: 'stir', name: 'He stirs, and it plays asleep', from: 1.9, end: 3.4, throws: [0.4] },
+	{ id: 'again', name: 'Another throw as he stirs', from: 2.4, end: 2.4, throws: [0.4, 2.5] },
 	{ id: 'tug', name: 'The plates pulled over his eye', from: 4.1, end: 3, throws: [0.4, 4.3] },
 ]
 const FRAME = 1 / 100 // the World's own step
@@ -21,6 +22,10 @@ export function studioSopor() {
 		id: 'sopor',
 		name: 'Sopor',
 		group: 'world',
+		takes: [
+			{ id: 'before', name: 'Before' },
+			{ id: 'now', name: 'Now' },
+		],
 		actions: scenes.map(({ id, name, end, from, throws }) => ({
 			id,
 			name,
@@ -38,16 +43,17 @@ export function studioSopor() {
 				makeStyleMaterial('ammo'),
 			)
 			holder.add(ball)
-			let scene, frame, leaving, dream, sim, place
+			let scene, version, frame, leaving, dream, sim, place
 			const there = new THREE.Matrix4() // where he lies on West Glass
 			const back = new THREE.Matrix4()
 			const inWorld = ({ x, y, z }) => new THREE.Vector3(x, y, z).applyMatrix4(there)
-			function begin(next) {
+			function begin(next, take) {
+				version = take
 				leaving?.abort()
 				place?.removeFromParent()
 				leaving = new AbortController()
 				const walk = new THREE.Group()
-				dream = sopor(walk, leaving.signal)
+				dream = sopor(walk, leaving.signal, take)
 				place = dream.berth.figure.root
 				place.updateMatrix()
 				there.copy(place.matrix)
@@ -95,10 +101,10 @@ export function studioSopor() {
 			return {
 				follow: () => seen,
 				// What he does follows from what he did, so going back plays it again from the start.
-				draw(t, action) {
+				draw(t, action, take) {
 					const next = scenes.find(({ id }) => id === action)
 					const at = Math.round((next.from + t) / FRAME)
-					if (next !== scene || at < frame) begin(next)
+					if (next !== scene || version !== take || at < frame) begin(next, take)
 					while (frame < at) step()
 				},
 				dispose() {
