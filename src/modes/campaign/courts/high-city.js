@@ -260,6 +260,23 @@ export function addHighCity(root, level, spawn, sun) {
 			arcade(-37, 61, 29, 7, 0.71)
 			lantern(17, 83, 34, 7)
 			break
+		case 14:
+			// You start turned to the north-east, so the gate stands over that corner.
+			arcade(58, -74, 50, 1, -0.62)
+			arcade(8, -84, 24, 6, 0.12)
+			lantern(31, -66, 33, 4.5)
+			lantern(-46, -58, 36, 6)
+			hillside(-34, 62, 20, -1)
+			lantern(66, 40, 31, 6)
+			break
+		case 15:
+			lantern(-22, -72, 41, 6)
+			arcade(26, -82, 27, 7, 0.24)
+			lantern(37, -62, 31, 4.5)
+			hillside(-40, -66, 14, -1)
+			arcade(78, 22, 28, 6, 1.3)
+			lantern(14, 78, 34, 7)
+			break
 	}
 
 	const geometry = mergeGeometries(parts)

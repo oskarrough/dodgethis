@@ -63,6 +63,9 @@ const courtSun = new Map([
 	[10, clayPalette.light.dir],
 	[12, [-1.1, 1, 0.72]],
 	[13, [-0.86, 1, 0.41]],
+	// Low over your left shoulder: the Heron behind you throws his shadow onto the pot ahead.
+	[14, [-1.5, 1, 0.9]],
+	[15, [-1, 1, 0.38]],
 	[20, [-1.22, 1, 0.54]],
 	[23, [-0.96, 1, 0.28]],
 	[28, [0.6, 1, 2.05]],

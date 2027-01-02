@@ -2,6 +2,7 @@
 	"title": "The spearfisher",
 	"seed": 4876,
 	"shadows": true,
+	"lowSun": true,
 	"aloft": 0.55,
 	"spawn": { "x": -6, "z": 3, "yaw": -0.64, "pitch": -0.23 },
 	"jars": [

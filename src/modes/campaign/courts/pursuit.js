@@ -102,6 +102,30 @@ export function spearfisher([north, south, west, east], { wall, on }) {
 			}
 		})
 	}
+	// Two needles of rock stand behind the corner you start out facing, each pierced near the top
+	// like the nostril in his bill. The ledge below them carries a tree and a row of old pots.
+	on([north, east], ({ block, vault, tree }) => {
+		function needle(x, z, w, top) {
+			vault('oxide', x, z, w, 1.7, 2, top, w * 0.17, top - 1.5, { flare: 0.5, bevel: 0.1 })
+			block('biscuit', x, z, w * 0.9, 1.5, top - 0.1, top + 0.24, 0.06)
+			block('sienna', x, z, w * 0.5, 0.9, top + 0.2, top + 1.9, 0.18)
+		}
+		block('umber', 2, -9.6, 11, 3.6, -0.1, 3.1)
+		block('biscuit', 2, -9.6, 11.2, 3.8, 3.05, 3.3, 0.05)
+		needle(-0.6, -10.2, 2.1, 8.6)
+		needle(2.5, -10.6, 2.7, 11.4)
+		for (const [x, h] of [
+			[-3.1, 0.9],
+			[-2.2, 1.25],
+		]) {
+			block('sand', x, -9, 0.8, 0.8, 3.25, 3.3 + h, 0.38)
+			block('biscuit', x, -9, 0.5, 0.5, 3.15 + h, 3.44 + h, 0.12)
+		}
+		tree(5.6, -8.9, 3.28, 0.9)
+		block('umber', 3.5, 1, 3.4, 11, -0.1, 2.9)
+		block('biscuit', 3.5, 1, 3.6, 11.2, 2.85, 3.06, 0.05)
+		tree(3.1, -2.4, 3.04, 0.75)
+	})
 }
 
 // Verónica. A small plaza for one bird and somebody on foot, with the low sun at your back. The boards
@@ -147,6 +171,21 @@ export function shutters(boxes, { wall, on }) {
 			})
 		}
 	}
+	// The house that works them. Every window has a glazed shutter of its own, and no two hang level.
+	on(boxes.slice(4, 6), ({ block, vault, dome, tree }) => {
+		block('oxide', -5.75, -8.9, 15, 3.6, -0.1, 3.9)
+		block('biscuit', -5.75, -8.9, 15.2, 3.8, 3.85, 4.1, 0.05)
+		for (const [i, drop] of [0.5, 1.5, 0.15, 1.05].entries()) {
+			const x = -10.6 + 2.6 * i
+			vault('sienna', x, -9.3, 2.6, 1.8, 4.05, 7.5, 0.82, 5.9, { rise: 0.82, bevel: 0.06 })
+			block('celadon', x, -8.9, 1.5, 0.16, 6.75 - drop, 8.2 - drop, 0.03)
+		}
+		block('oxide', -6.7, -9.3, 10.6, 2, 7.45, 7.75)
+		block('sienna', 0.2, -9.5, 3, 3, 4, 9.2)
+		block('biscuit', 0.2, -9.5, 3.3, 3.3, 9.1, 9.45)
+		dome('oxide', 0.2, -9.5, 9.4, 1.35)
+		tree(-13.6, -8.6, 4.08, 0.95)
+	})
 }
 
 // Peaje. The toll collector lives above the gate. The beams beneath his
