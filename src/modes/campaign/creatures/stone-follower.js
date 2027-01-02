@@ -1,8 +1,7 @@
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { playSound } from '../sound-uses.js'
-import { makeStyleMaterial } from '../../../core/stylepass.js'
 import { plateHalf } from '../devices.js'
+import { followerFigure } from './stone-follower-figure.js'
 
 // The statue in the statue room (courts/statue-room.js): a small stone figure that comes after you,
 // but only while nothing of it is on your screen. It is still before any of it can show, never steps
@@ -25,85 +24,6 @@ const S = {
 	near: 0.6, // you count as in its room this far past the walls
 	far: 30, // metres; past this it goes home
 	scuff: 0.45, // metres between grinds
-}
-
-function carveGuardian() {
-	const root = new THREE.Group()
-	const owned = []
-	function part(parent, geometry, role, flat = false) {
-		const material = makeStyleMaterial(role, { flat })
-		owned.push(geometry, material)
-		parent.add(new THREE.Mesh(geometry, material))
-	}
-	part(root, new THREE.BoxGeometry(0.56, 0.12, 0.56).translate(0, 0.06, 0), 'sand')
-
-	// The carving is in millimetres. Cut each relief from the front (+Z), taking
-	// the sharp edges off with one stroke of the chisel.
-	const carving = new THREE.Group()
-	carving.scale.setScalar(0.001)
-	root.add(carving)
-	function outline(xy, side = 1) {
-		const points = []
-		for (let i = 0; i < xy.length; i += 2) points.push(new THREE.Vector2(side * xy[i], xy[i + 1]))
-		return points
-	}
-	function relief(xy, back, front, bevel = 0, side = 1) {
-		const shape = new THREE.Shape(outline(xy, side))
-		return new THREE.ExtrudeGeometry(shape, {
-			depth: front - back,
-			bevelSegments: 1,
-			bevelSize: bevel,
-			bevelThickness: bevel,
-			bevelEnabled: bevel > 0,
-		}).translate(0, 0, back)
-	}
-
-	const profile = outline([
-		270, 120, 283, 139, 280, 172, 260, 182, 185, 516, 187, 574, 125, 643, 0, 653,
-	])
-	const robe = new THREE.LatheGeometry(profile, 8, Math.PI / 8).toNonIndexed()
-	robe.computeVertexNormals()
-	robe.scale(1, 1, 0.84)
-	const cloak = [robe]
-	const hands = []
-	const head = new THREE.Group()
-	carving.add(head)
-	const stone = [
-		relief(
-			[-106, -139, -165, -70, -169, 72, -91, 147, 57, 147, 126, 112, 168, 50, 155, -86, 98, -138],
-			-124,
-			101,
-			22,
-		),
-	]
-	const shadow = []
-	const eyes = []
-	for (const side of [-1, 1]) {
-		// Both sleeves turn in. The hands meet just beneath the chin.
-		cloak.push(
-			relief([109, 405, 178, 348, 225, 366, 208, 537, 151, 576, 95, 552], -89, 113, 28, side),
-		)
-		cloak.push(relief([63, 416, 170, 348, 210, 373, 186, 416, 99, 481], 82, 180, 17, side))
-		hands.push(relief([12, 529, 12, 472, 52, 439, 83, 480, 40, 535], 136, 214, 12, side))
-		shadow.push(relief([14, 53, 136, 12, 118, -31, 49, -42, 14, -25], 119, 126, 0, side))
-		eyes.push(relief([53, 12, 76, 8, 75, -19, 55, -22], 125, 129, 0, side))
-	}
-	// A heavy brow, the bridge of the nose and one cut for the mouth.
-	stone.push(
-		relief([-144, 14, -115, 44, 0, 62, 115, 44, 144, 14, 139, 5, 0, 38, -139, 5], 112, 149, 6),
-	)
-	stone.push(relief([-12, 54, 12, 54, 24, -45, -23, -45], 116, 161, 5))
-	shadow.push(relief([-32, -86, -13, -77, 25, -77, 33, -85], 119, 125))
-	// The crack runs down from the chipped temple to the brow.
-	shadow.push(relief([95, 128, 105, 123, 83, 109, 77, 83, 46, 57, 74, 85, 78, 111], 119, 124))
-	shadow.push(relief([82, 108, 62, 110, 45, 103, 63, 113, 83, 112], 119, 125))
-	part(carving, mergeGeometries(cloak), 'scenery', true)
-	part(carving, mergeGeometries(hands), 'scenery')
-	part(head, mergeGeometries(stone), 'scenery')
-	part(head, mergeGeometries(shadow), 'ink', true)
-	part(head, mergeGeometries(eyes), 'cream', true)
-
-	return { root, head, owned }
 }
 
 export function stoneFollower(scene, offset, room, stonework) {
@@ -137,7 +57,8 @@ export function stoneFollower(scene, offset, room, stonework) {
 			o.bottom < floorY + 8,
 	)
 
-	const { root, head, owned } = carveGuardian()
+	const figure = followerFigure()
+	const { root } = figure
 	scene.add(root)
 
 	const eye = new THREE.Vector3()
@@ -204,8 +125,7 @@ export function stoneFollower(scene, offset, room, stonework) {
 
 	function place(following) {
 		// Only a step wholly out of sight can change the set of its head.
-		head.position.set(following ? 44 : 0, following ? 742 : 775, following ? 48 : 0)
-		head.rotation.set(following ? -0.17 : -0.05, 0, following ? -0.32 : 0)
+		figure.pose(following)
 		root.position.set(body.x, body.y, body.z)
 		root.rotation.y = body.yaw
 		solid.x = body.x
@@ -308,7 +228,7 @@ export function stoneFollower(scene, offset, room, stonework) {
 		},
 		dispose() {
 			root.removeFromParent()
-			for (const o of owned) o.dispose()
+			figure.dispose()
 		},
 	}
 }

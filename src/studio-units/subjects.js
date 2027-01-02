@@ -52,6 +52,7 @@ import {
 import { createBarquero } from '../core/creatures/barquero.js'
 import { momoFigure } from '../modes/campaign/creatures/momo-figure.js'
 import { momoPose, YAWN } from '../modes/campaign/creatures/momo-acting.js'
+import { followerFigure } from '../modes/campaign/creatures/stone-follower-figure.js'
 import { guacharoFigure } from '../modes/campaign/creatures/guacharo-figure.js'
 import {
 	lizardAt,
@@ -1398,6 +1399,25 @@ function skimmer() {
 }
 
 // The sun lizard on its stone, and what becomes of its tail.
+// A statue, and it stands still while you look (stone-follower.js).
+function stoneFollower() {
+	const still = (id, name) => ({ ...clip(id, name, 2), poses: true })
+	return {
+		id: 'stone-follower',
+		name: 'Stone Follower',
+		group: 'world',
+		actions: [still('home', 'In its corner'), still('follow', 'Behind you')],
+		build(holder) {
+			const figure = followerFigure()
+			holder.add(figure.root)
+			return {
+				draw: (_, action) => figure.pose(action === 'follow'),
+				dispose: () => figure.dispose(),
+			}
+		},
+	}
+}
+
 function sunLizard() {
 	return {
 		id: 'sun-lizard',
@@ -1582,6 +1602,7 @@ export const subjects = [
 	studioOwl(),
 	studioBell(),
 	studioTwins(),
+	stoneFollower(),
 	traveller(),
 	...heroes.filter((h) => h.id !== 'salvia').map(hero),
 	warden('manos', 'Manos'),
