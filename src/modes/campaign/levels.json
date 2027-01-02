@@ -118,10 +118,10 @@
 		"aloft": 0.48,
 		"spawn": { "x": 27, "z": -8.95, "pitch": 0.12 },
 		"jars": [
-			{ "preset": "gaban", "x": 23.7, "z": -13.7, "fireAt": 1.35 },
-			{ "preset": "gaban", "x": 29.7, "z": -13.7, "fireAt": 1.35 },
-			{ "preset": "gaban", "x": 23.7, "z": -20.3, "fireAt": 1.35 },
-			{ "preset": "gaban", "x": 32.9, "z": -19.05, "fireAt": 1.35 }
+			{ "preset": "gaban", "x": 23.7, "z": -13.7, "fireAt": 0.8 },
+			{ "preset": "gaban", "x": 29.7, "z": -13.7, "fireAt": 0.8 },
+			{ "preset": "gaban", "x": 23.7, "z": -20.3, "fireAt": 0.8 },
+			{ "preset": "gaban", "x": 32.9, "z": -19.05, "fireAt": 0.8 }
 		],
 		"boxes": [
 			{ "id": "north", "x": 28.5, "z": -24.25, "halfX": 7, "halfZ": 0.25, "height": 3.6 },
@@ -264,8 +264,11 @@
 	{
 		"title": "Tinaja",
 		"seed": 23,
-		"spawn": { "x": -6, "z": 1.5 },
-		"jars": [{ "preset": "big", "x": -7.5, "z": -7.25, "fireAt": 0.05 }],
+		"spawn": { "x": -6, "z": 1.5, "yaw": 0.42 },
+		"jars": [
+			{ "preset": "big", "x": -7.5, "z": -7.25, "fireAt": 0.05 },
+			{ "preset": "tall", "x": -12.1, "z": -0.9, "fireAt": 0.85 }
+		],
 		"boxes": [
 			{ "x": -6, "z": -9.25, "halfX": 9.5, "halfZ": 0.25, "height": 4.5 },
 			{ "x": -6, "z": 9.25, "halfX": 9.5, "halfZ": 0.25, "height": 4.5 },
@@ -277,17 +280,6 @@
 			{ "x": -9, "z": 5.5, "halfX": 0.5, "halfZ": 3.5, "height": 3 }
 		],
 		"zones": [
-			{
-				"x": -13,
-				"z": 0,
-				"r": 1.5,
-				"preset": "tall",
-				"firstAt": 0.2,
-				"shotDelay": 0.65,
-				"interval": 0.5,
-				"count": 1,
-				"waitForDefeat": true
-			},
 			{
 				"x": -6,
 				"z": 6.5,

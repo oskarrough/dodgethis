@@ -57,6 +57,8 @@ export function portalExit(destination, radius) {
 
 const courtSun = new Map([
 	[3, clayPalette.light.dir],
+	[6, clayPalette.light.dir],
+	[7, clayPalette.light.dir],
 	[9, clayPalette.light.dir],
 	[10, clayPalette.light.dir],
 	[12, [-1.1, 1, 0.72]],
