@@ -28,6 +28,7 @@
 		"land": "bun scripts/land.js",
 		"live": "bun scripts/live.js",
 		"play": "bun scripts/play-link.js",
+		"leap": "bun scripts/leap.js",
 		"new:level": "bun scripts/new-level.js",
 		"decal-sheet": "bun scripts/decal-sheet.js",
 		"sound:check": "bun scripts/sound-check.js",

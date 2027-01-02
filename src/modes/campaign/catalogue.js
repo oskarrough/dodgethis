@@ -1,5 +1,9 @@
+import bajada from './level-bajada.json'
 import level26 from './level-colonnade.json'
 import level25 from './level-hot-clay.json'
+import spillway from './level-spillway.json'
+import stepBack from './level-step-back.json'
+import veronica from './level-veronica.json'
 import lantern from './level-lantern.json'
 import peaje from './level-peaje.json'
 import levels from './levels.json'
@@ -19,6 +23,9 @@ import wheel from './playground-wheel.json'
 // encounter is cut from its architecture. Five victories have flags of their own
 // in the World save; the others go in `cleared` under the name of their island.
 export const heltborgLevel = 11
+// Two with a court of their own: courts/spillway.js and courts/bajada.js.
+export const spillwayLevel = 27
+export const bajadaLevel = 29
 export const catalogue = new Map([
 	...levels.map((encounter, i) => [i + 1, { encounter }]),
 	// Both rebuilt, so their times are kept apart from those of the old fights.
@@ -42,6 +49,11 @@ export const catalogue = new Map([
 	[24, { encounter: lantern, lamplit: true }],
 	[25, { encounter: level25 }],
 	[26, { encounter: level26 }],
+	// Its wins were saved under this name before it had a number.
+	[spillwayLevel, { encounter: spillway, island: 'spillway' }],
+	[28, { encounter: veronica }],
+	[bajadaLevel, { encounter: bajada }],
+	[30, { encounter: stepBack }],
 ])
 for (const [level, entry] of catalogue) {
 	entry.island ??= entry.flag ?? `island-level-${level}`
@@ -59,7 +71,7 @@ export function campaignLevel(value) {
 
 // Count each fight once, without changing either record or what opens on the walk.
 export function winCount(cleared, flags) {
-	let won = Number(cleared.has('spillway'))
+	let won = 0
 	for (const { island, flag } of catalogue.values())
 		if (cleared.has(island) || (flag && flags[flag] === true)) won++
 	return won

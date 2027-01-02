@@ -49,6 +49,6 @@ writeFileSync(
 )
 
 console.log(`Wrote ${file}
-Registered it and added a feature-map line.
+Registered it in Studio → Levels and added a feature-map line.
   bun run play "/play?level=${level}"
 How to shape it: docs/verify.md, "A new level".`)

@@ -420,7 +420,7 @@ export function createLevelView(
 	scene,
 	architecture = null,
 	range = false,
-	{ level, light, world, island, court, inkBall, lamplit } = {},
+	{ level, light, lowSun, world, island, court, inkBall, lamplit } = {},
 ) {
 	const owned = []
 	const own = (thing) => (owned.push(thing), thing)
@@ -877,7 +877,11 @@ export function createLevelView(
 	sunDisc.renderOrder = -9
 	glows(sunDisc, '#fff0cc')
 	const sunAt = (
-		architecture ? new THREE.Vector3(-0.78, 1, 0.29) : new THREE.Vector3(T.sun.x, T.sun.y, T.sun.z)
+		lowSun
+			? new THREE.Vector3(...light)
+			: architecture
+				? new THREE.Vector3(-0.78, 1, 0.29)
+				: new THREE.Vector3(T.sun.x, T.sun.y, T.sun.z)
 	)
 		.normalize()
 		.multiplyScalar(140)
@@ -1076,7 +1080,7 @@ export function createLevelView(
 			traveller.draw(slice, fallen, scarfWalls)
 			traveller.held.userData.ballId = slice.held
 		}
-		if (slice.herons?.length) flock ??= createFlock(root, own, shots)
+		if (slice.herons?.length) flock ??= createFlock(root, own, shots, light)
 		flock?.draw(slice)
 		for (const [name, { view }] of Object.entries(roster)) {
 			if (view && slice[name] && !creatures.has(name))

@@ -1,4 +1,4 @@
-// Zero is the Spillway, a World fight without a numbered level.
+// The fights each land holds, in order. A level in none of them has no way in from the World.
 export const districts = [
 	{
 		name: 'Water',
@@ -7,7 +7,7 @@ export const districts = [
 		x: -72,
 		y: 16,
 		z: 79,
-		levels: [1, 3, 16, 4, 5, 0, 17],
+		levels: [1, 3, 16, 4, 5, 27, 17],
 	},
 	{
 		name: 'Mirrors',
@@ -38,7 +38,10 @@ export const districts = [
 	},
 ]
 
+// How many fights the World has to win.
+export const fightCount = districts.flatMap(({ levels }) => levels).length
+
 export const marks = [
-	{ level: 0, x: -75.9, y: 0.9, z: 88.4 },
+	{ level: 27, x: -75.9, y: 0.9, z: 88.4 },
 	{ level: 20, x: 4, y: 0, z: 42.6 },
 ]

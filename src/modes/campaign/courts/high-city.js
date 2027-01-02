@@ -244,6 +244,7 @@ export function addHighCity(root, level, spawn, sun) {
 			break
 		case 12:
 		case 23:
+		case 28:
 			hillside(-21, -64, 15, -1)
 			lantern(-4, -93, 34, 4)
 			arcade(27, -78, 20, 5, 0.31)

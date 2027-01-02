@@ -393,6 +393,18 @@ export function createSounds() {
 				const spatial = { pan: heard(source ?? fact, listener)?.pan ?? 0, gain: 1 }
 				return onBus('world', () => playSound('tinaja.gulp', { spatial }))
 			}
+			// He has looked at what he did, and now he looks at you.
+			if (kind === 'huff') {
+				const spatial = { pan: heard(fact, listener)?.pan ?? 0, gain: 1 }
+				return onBus('world', () =>
+					playSound('heron.squawk', {
+						spatial,
+						gain: fact.left ? 0.85 : 0.5,
+						rate: fact.left ? 1.12 : 0.72,
+						rateJitter: 0.03,
+					}),
+				)
+			}
 			if (kind === 'coil') return creatureCue('windup', listener, { ...source, creature: 'heron' })
 			// The knock of her foot comes from her side, for someone looking elsewhere.
 			if (kind === 'leap' || kind === 'dizzied')

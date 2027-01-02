@@ -2,7 +2,8 @@ import { rim } from '../../core/creatures/measures.js'
 import T from './tune.js'
 import { blockedArrival, supported, zoneSpot } from './zone.js'
 import { ALFIL, alfilHit, createAlfils, stepAlfils } from './creatures/alfil.js'
-import { createHeron, createHerons, heronHit, rift, stepHerons } from './creatures/heron.js'
+import { braved, createHeron, createHerons, heronHit, rift, stepHerons } from './creatures/heron.js'
+import { SULK } from './creatures/heron-sulk.js'
 import {
 	createSnappers,
 	pursuit,
@@ -124,7 +125,8 @@ function rng(seed) {
 export function fitsArchitecture(architecture, point) {
 	const { x, y = 0, z, preset } = point
 	const spec = T.shooters.find((j) => j.preset === preset)
-	if (walkers[preset] && y !== 0) return false
+	const raised = preset === 'snapper' && architecture.raisedSnappers
+	if (walkers[preset] && y !== 0 && !raised) return false
 	const radius = walkers[preset]?.r ?? (spec ? footprint(spec) : T.radius)
 	const profile = spec && T.profiles[spec.id]
 	const foot = profile ? profile[1][0] * spec.scale : radius
@@ -723,6 +725,11 @@ export function createSimulation(
 		)
 			? 1
 			: 0
+	// Before a Heron who `tracks` you, standing your ground brings him on.
+	const matador = () =>
+		zones.some((z) => z.remaining && z.hunter?.tracks)
+			? 1
+			: Math.max(0, ...(herons ?? []).map((bird) => braved(bird, sim.t)))
 	sim.pace = (still = 0, idle = still) =>
 		sim.over
 			? 0
@@ -731,6 +738,7 @@ export function createSimulation(
 					impatience(still),
 					prowl(idle),
 					keepaway ? keepaway.pace() : 0,
+					matador(),
 				)
 	if (keepaway) {
 		// He won't pass through someone waiting in the gap. If your hand rests, turn just far
@@ -1592,6 +1600,10 @@ export function createSimulation(
 			slideJars(p)
 			slideResting(p)
 			const rising = p.vy > 0
+			// The World's own collider knows its doors. A court that stands alone asks for it here.
+			if (architecture.doorsHold)
+				for (const o of devices.solids)
+					if (p.y < o.height - 0.05 && p.y + T.height > o.bottom) slide(p, o)
 			if (architecture.walk(p, beforeY, slide)) emit?.('land', { x: p.x, y: p.y, z: p.z })
 			if (rising && p.vy === 0) p.jumping = false // A ceiling cut the climb short.
 			if (p.grounded) feelFloor(p, emit)
@@ -1997,11 +2009,13 @@ export function createSimulation(
 			actor = groups[preset].add({ x, y, z })
 			actor.readyAt = readyAt
 			// `hunter`, on a Heron's zone: his `pace` in m/s, the seconds his bill stays `pinned`, and his
-			// miss chips no ball loose while a pot still throws.
+			// miss chips no ball loose while a pot still throws. `tracks`: see `hunt` in heron.js.
 			if (hunter) Object.assign(actor, hunter, { hunter: true })
 			if (pace) actor.pace = pace // m/s, for a Heron in more of a hurry than the causeway flock
 			// `shadows`: his shadow runs ahead of every strike, into the view of someone he is behind.
 			if (encounter.shadows) actor.shadow = true
+			// `lowSun`: so does the whole of him, drawn out by a sun at your back.
+			if (encounter.lowSun) actor.casts = true
 			if (encounter.gapes) actor.cameAt = sim.t
 		} else {
 			actor = makeShooter({ preset, x, y, z, fireAt: readyAt, opening, holds, put }, jars.length)
@@ -3051,6 +3065,12 @@ export function createSimulation(
 		fact('catch', { ball: player.held, ...sim.hand(), relativeVelocity: { x: 0, y: 0, z: 0 } })
 	}
 
+	const offLine = (p, a, b) => {
+		const [dx, dz] = [b.x - a.x, b.z - a.z]
+		const k = ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)
+		const u = Math.max(0, Math.min(1, k))
+		return Math.hypot(a.x + u * dx - p.x, a.z + u * dz - p.z)
+	}
 	const birdWalls = hasZone('heron') && walls('heron')
 	const causeway = herons && {
 		chase: birdWalls && pursuit(player, birdWalls, walkers.heron.r, navigation),
@@ -3060,14 +3080,23 @@ export function createSimulation(
 		touches: (a, b) => playerContact(a, b, 0.07) !== null,
 		// Only the sweeping point can pierce clay, not the shadow or the pinned bill.
 		spear(from, tip, radius) {
+			let broke = null
 			for (const jar of jars) {
 				if (!jar.alive || (jar.id !== 'tinaja' && jar.id !== 'botijo')) continue
 				const hit = jarHit(from, tip, jar, radius)
 				if (!hit) continue
 				const { x, y, z } = delta(from, tip)
 				strikeJar(jar, hit.point, impact(hit.normal, x, y, z), true)
+				broke = { x: jar.x, z: jar.z }
 			}
+			return broke
 		},
+		// A straight walk with no wall or standing pot in it.
+		clear(a, b) {
+			if (!causeway.supported(b) || causeway.walkBlocked(a, b)) return false
+			return !jars.some((jar) => jar.alive && offLine(jar, a, b) < jar.r + 0.6)
+		},
+		over: () => !!sim.over,
 		emit: fact,
 		miss: (bird) => (bird.hunter && jars.some((j) => j.alive) ? undefined : catchOnMiss()),
 	}
@@ -3214,6 +3243,13 @@ export function createSimulation(
 					endRound('lost')
 				}
 			}
+		}
+		// He who broke the last pot for you is not beaten, only insulted. The win is yours as it breaks,
+		// and what he thinks of it is an encore: nothing in it can hurt you or change the time.
+		if (sim.encore) stepHerons(herons, sim.t, dt, player, causeway)
+		else if (!sim.over && herons?.some((b) => b.broke) && !jars.some((j) => j.alive)) {
+			sim.encore = SULK.encore
+			endRound('won')
 		}
 		if (sim.over === 'won') for (const jar of jars) if (jar.aside) stepHop(jar)
 		stepBalls(dt)

@@ -7,7 +7,14 @@ import { lowerCourts } from './lower-courts.js'
 import { gabanPosts, upperCourts } from './upper-courts.js'
 import { glazierYard, yardPaving } from './glazier-yard.js'
 import { bellRoom, roomPaving } from './bell-room.js'
-import { potteryWorks, aqueductTerrace, spearfisher, shutters, tollhouse } from './pursuit.js'
+import {
+	potteryWorks,
+	aqueductTerrace,
+	bullring,
+	spearfisher,
+	shutters,
+	tollhouse,
+} from './pursuit.js'
 import { coronation, runner } from './coronation.js'
 import { drawnBaths, kilnWaterline, loggiaFoot } from './drawn-baths.js'
 import { crossfireSun, drawnSun, strata } from './altamesa-sun.js'
@@ -29,6 +36,7 @@ const paving = {
 	20: '#e3bda1',
 	21: '#d1c9c8',
 	23: '#e7ba95',
+	28: '#f2cf97',
 	26: '#e3bda1',
 }
 
@@ -79,6 +87,7 @@ for (const [level, build] of [
 	[22, gabanPosts],
 	[23, tollhouse],
 	[26, colonnade],
+	[28, bullring],
 ])
 	courts.set(level, registerCourt(catalogue.get(level).encounter.boxes, build))
 
@@ -283,7 +292,7 @@ export function addCourtyard(layout, keep, level, boxes, light) {
 	if (level === 4) surface = loggiaFoot(drawnBaths(keep))
 	if (level === 5) surface = drawnBaths(keep)
 	if (level === 6) surface = lockTiles(mirrorTiles(keep))
-	if ([9, 12, 14, 15, 23].includes(level)) surface = strata
+	if ([9, 12, 14, 15, 23, 28].includes(level)) surface = strata
 	if (level === 13) surface = crossfireSun(drawnSun(keep))
 	if (level === 20) surface = runner
 	if (level === 21) surface = theatreTiles(mirrorTiles(keep))

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
-import { catalogue } from '../catalogue.js'
+import { catalogue, spillwayLevel } from '../catalogue.js'
 import { districts, marks } from '../districts.js'
 import { portalLabel } from '../portal-label.js'
 import { makeSegment } from './arch-route.js'
@@ -18,7 +18,7 @@ const directions = {
 	3: 'Follow the fish through the arch above the Water stair.',
 	16: 'Look for three bells behind the Puffers’ south wall.',
 	4: 'Go down the stair beside the bells to the Snapper.',
-	0: 'Take the Water stair back to the ferry. Stand in the ring by the falls.',
+	27: 'Take the Water stair back to the ferry. Stand in the ring by the falls.',
 	5: 'Follow the Water stair to the Baths.',
 	17: 'Look for the glazier’s lamp beyond the west wall of the Baths.',
 	22: 'Look through the silver arch on the west bank of the Aqueduct.',
@@ -46,7 +46,7 @@ const mouth = 70
 const stride = 4.5
 const home = { x: 0, y: roof, z: mouth + 10.8, yaw: 0, pitch: 0.045 }
 const below = { x: 0, y: roof, z: 85, yaw: Math.PI }
-const nameOf = (level) => (level ? catalogue.get(level).title : 'The Spillway')
+const nameOf = (level) => catalogue.get(level).title
 
 // Four open windows above the Aqueduct. The view through a window is live only
 // on its own strip of paving. Each strip has its district's colour and skyline.
@@ -144,7 +144,6 @@ export function fourRoads(cleared, flags, arcade) {
 	})
 	const thresholds = arcade ? [below, ...byLevel.values()] : []
 	const won = ({ level }) => {
-		if (!level) return cleared.has('spillway')
 		const { island, flag } = catalogue.get(level)
 		return flag ? flags[flag] : cleared.has(island)
 	}
@@ -383,29 +382,30 @@ function waymarks({ bar, byLevel, open, starts, rooms }) {
 export function roadRoom(gate, cleared, flags, back) {
 	const { level } = gate
 	return {
-		id: level ? 'king' : 'spillway',
+		id: level === spillwayLevel ? 'spillway' : 'king',
 		way: gate,
 		level,
 		round(touch, leave) {
-			const king = catalogue.get(20).encounter
-			const fight = level
-				? { encounter: { ...king, king: { ...king.king, world: true } } }
-				: buildSpillway()
+			const spillway = level === spillwayLevel
+			const { encounter } = catalogue.get(level)
+			const fight = spillway
+				? { encounter, architecture: buildSpillway() }
+				: { encounter: { ...encounter, king: { ...encounter.king, world: true } } }
 			let passed = false
 			return {
 				...fight,
 				level,
 				touch,
 				ownSky: true,
-				tally(outcome) {
+				tally(outcome, record) {
 					if (outcome !== 'won') return
 					passed = true
-					if (level) {
+					if (spillway) {
+						cleared.add('spillway')
+						flags.remember?.({ cleared: [...cleared], ...record })
+					} else {
 						flags.king = true
 						flags.remember?.({ king: true })
-					} else {
-						cleared.add('spillway')
-						flags.remember?.({ cleared: [...cleared] })
 					}
 				},
 				leave() {

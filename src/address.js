@@ -62,7 +62,7 @@ export function addressFor({ mode, screen, others, setup, room, world, level, ed
 					'playground',
 					from.searchParams.get('playground') === 'lock' ? 'lock' : '',
 				)
-			keep(['range', 'pause', 'trial'])
+			keep(['range', 'pause', 'trial', 'high', 'lantern'])
 		}
 		if (editing) url.searchParams.set('editor', '')
 		if (from.searchParams.get('from') === 'studio') keep(['from'])

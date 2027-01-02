@@ -22,6 +22,9 @@ import { snapperPose } from '../modes/campaign/creatures/snapper.js'
 import { rooms } from '../modes/campaign/creatures/fetching-snapper.js'
 import { snapperFigure } from '../modes/campaign/creatures/snapper-figure.js'
 import { createHeron, heronPose } from '../modes/campaign/creatures/heron.js'
+import { affronted } from '../modes/campaign/creatures/blow.js'
+import { SULK } from '../modes/campaign/creatures/heron-sulk.js'
+import { sulking } from '../modes/campaign/creatures/heron-sulk-pose.js'
 import { fetchScenes, playFetch } from '../modes/campaign/creatures/snapper-scenes.js'
 import { pipeScenes, playPipe } from '../modes/campaign/creatures/jar-pipe-scenes.js'
 import { hunting } from './hunts.js'
@@ -829,6 +832,7 @@ function heronBasin() {
 function heron() {
 	const pace = (1.2 * Math.PI) / 1.05
 	const strikeAt = lead
+	const sulkAt = strikeAt + 0.84
 	const movements = [
 		clip('stalk', 'Stalk', 2.6),
 		{
@@ -837,6 +841,10 @@ function heron() {
 			]),
 			warns: [strikeAt, strikeAt + 0.62],
 		},
+		clip('sulk', 'A pot had it', sulkAt + SULK.end + 0.6, [
+			{ t: sulkAt, kind: 'pin' },
+			{ t: sulkAt + SULK.turn, kind: 'crack' },
+		]),
 		clip('fall', 'Fall', lead + 1.6, [{ t: lead, kind: 'crack' }]),
 	]
 	return {
@@ -871,6 +879,15 @@ function heron() {
 					bird.stride = action === 'stalk' ? t * pace : 0
 					bird.attackAt = action === 'strike' ? strikeAt : null
 					bird.downAt = action === 'fall' && t >= lead ? lead : null
+					if (action === 'sulk') {
+						// Shown where he ends up, over the pieces, with you across from him.
+						const gone = t >= sulkAt + 0.5 + 0.48
+						Object.assign(bird, { pinned: 0.5, reach: 3, gaze: 0.3 })
+						bird.attackAt = gone ? null : strikeAt
+						bird.sulk = t >= sulkAt ? { at: sulkAt } : null
+						return figure.draw(affronted(sulking(heronPose(bird, t), bird, t), bird, t), t)
+					}
+					Object.assign(bird, { pinned: undefined, reach: 3, sulk: null })
 					figure.draw(heronPose(bird, t), t)
 				},
 				dispose() {

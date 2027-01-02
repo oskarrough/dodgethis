@@ -1,6 +1,6 @@
 import { heltborg } from '../../src/home/heltborg.js'
 import { catalogue, heltborgLevel, levelName } from '../../src/modes/campaign/catalogue.js'
-import { districts, marks } from '../../src/modes/campaign/districts.js'
+import { districts } from '../../src/modes/campaign/districts.js'
 import { creatureStamp } from '../../src/modes/campaign/stamps.js'
 
 // The opening cast, followed by the creatures due to arrive from the rings.
@@ -14,29 +14,45 @@ function cast({ jars, snappers = [], alfils = [], zones = [] }) {
 		.join('')
 }
 
+function rowOf(level, place = '') {
+	const { encounter, title } = catalogue.get(level)
+	const row = document.createElement('section')
+	const name = levelName(level)
+	const url = `/play?level=${level}&from=studio`
+	const picture = level === heltborgLevel ? heltborg : cast(encounter)
+	const extra = [
+		encounter?.balcony && ['trial=leap', 'Time your leaps'],
+		// Nido and Lantern shot keep their own light.
+		!encounter?.nido && ['lantern', 'By lantern'],
+		['editor', 'Edit'],
+	].filter(Boolean)
+	row.innerHTML = `
+		<a href="${url}" aria-label="Play ${name}"><span>${place}${title} <small>Level ${level}</small></span><div aria-hidden="true">${picture}</div></a>
+		${extra.map(([param, text]) => `<a href="${url}&${param}" aria-label="${text}: ${name}">${text}</a>`).join('')}`
+	return row
+}
+
 const campaign = document.querySelector('.level-list')
-for (const { name, levels } of districts) {
+function addGroup(name, rows) {
 	const group = document.createElement('article')
 	group.innerHTML = `<h2>${name}</h2>`
+	group.append(...rows)
 	campaign.append(group)
-	for (const [index, level] of levels.entries()) {
-		const row = document.createElement('section')
-		group.append(row)
-		if (!level) {
-			// Stand on the ring with the preceding fights won in a guest walk.
-			const { x, y, z } = marks.find((mark) => mark.level === level)
-			const friends = levels.slice(0, index).join(',')
-			row.innerHTML = `<a href="/play?lands&at=${x},${y},${z},0,0&friends=${friends}"><span>${index + 1}. The Spillway</span><small>Press Enter in the ring</small></a>`
-			continue
-		}
-		const { encounter, title } = catalogue.get(level)
-		const url = `/play?level=${level}&from=studio`
-		const picture = level === heltborgLevel ? heltborg : cast(encounter)
-		row.innerHTML = `
-			<a href="${url}" aria-label="Play ${levelName(level)}"><span>${index + 1}. ${title} <small>Level ${level}</small></span><div aria-hidden="true">${picture}</div></a>
-			<a href="${url}&editor" aria-label="Edit ${levelName(level)}">Edit</a>`
-	}
 }
+
+// First the levels no land has yet, so that a new one is easy to find and can't go missing.
+const placed = new Set(districts.flatMap(({ levels }) => levels))
+const latest = [...catalogue.keys()].filter((level) => !placed.has(level))
+if (latest.length)
+	addGroup(
+		'Latest',
+		latest.map((level) => rowOf(level)),
+	)
+for (const { name, levels } of districts)
+	addGroup(
+		name,
+		levels.map((level, i) => rowOf(level, `${i + 1}. `)),
+	)
 
 // World starts, for authored levels only; saved drafts of one island are not included.
 const starts = document.querySelector('select[name="start"]')

@@ -1,5 +1,6 @@
 import { ease } from './motion.js'
 import { settle, stood } from './weight.js'
+import { gazed, SULK } from './heron-sulk.js'
 
 // The causeway flock. Only feet, stride and the instant of commitment need recording.
 // Local +Z points at the frog's last position; the head and bill never track mid-strike.
@@ -19,6 +20,7 @@ const coilTime = 0.62,
 	recovery = 0.48
 const impact = coilTime + strikeTime
 const billLength = 1.65
+const SHAVE = 1.05 // metres from his line within which the bill went by your ear
 // She is slower to come round than a Snapper, and rocks longer on her two reeds.
 const gait = { pace: 2.15, turn: 10, look: 20, quick: 8, shove: 6, pull: 70, drag: 7, tread: 1.5 }
 
@@ -156,7 +158,7 @@ function hunt(
 	t,
 	dt,
 	player,
-	{ blocked, supported, touches, emit, miss, chase, walkBlocked, spear },
+	{ blocked, supported, touches, emit, miss, chase, walkBlocked, spear, clear, over },
 ) {
 	if (birds[flockSize - 1]?.enterAt === Infinity) reinforce(birds, t, player, emit)
 	const ready = !birds.some((b) => b.attackAt !== null && t - b.attackAt < 1.05)
@@ -174,8 +176,22 @@ function hunt(
 			bird.yaw = Math.atan2(bird.glare.x - bird.x, bird.glare.z - bird.z)
 			continue
 		}
+		if (bird.sulk) {
+			sulk(bird, t, dt, player, { clear, emit, over })
+			continue
+		}
 		if (bird.attackAt !== null) {
 			const age = t - bird.attackAt
+			// `tracks`: for so many seconds of his wind-up he goes on turning with you, and then he has
+			// made up his mind. Step aside before that and he only takes better aim.
+			if (age < bird.tracks) {
+				const d = Math.hypot(player.x - bird.x, player.z - bird.z)
+				const was = bird.yaw
+				bird.yaw = Math.atan2(player.x - bird.x, player.z - bird.z)
+				const reach = d > 0.001 && d < 4.6 ? plunge(bird, d, blocked, supported) : null
+				if (reach === null) bird.yaw = was
+				else bird.reach = reach
+			}
 			if (age >= impact + (bird.pinned ?? pinned) + recovery) bird.attackAt = null
 			if (age < coilTime || age - dt >= impact) continue
 			const pose = heronPose(bird, t)
@@ -184,10 +200,13 @@ function hunt(
 			const from = world(bird, heronPose(bird, t - dt).tip)
 			if (blocked(head, tip, 0.07) || blocked(from, tip, 0.07)) continue
 			if (touches(from, tip) && !blocked(tip, player, 0.04)) return { ...tip, shooter: head }
-			if (bird.followThrough) spear(from, tip, 0.07)
+			const broke = bird.followThrough ? spear(from, tip, 0.07) : null
+			if (bird.tracks && broke) bird.broke = broke
+			if (bird.tracks) graze(bird, tip, player, emit)
 			if (age >= impact) {
 				emit('pin', tip)
-				miss(bird)
+				if (bird.broke) bird.sulk = { at: t, ...bird.broke }
+				else miss(bird)
 			}
 			continue
 		}
@@ -200,6 +219,8 @@ function hunt(
 		// but only the bill, not the whole bird, has to fit to strike.
 		const free = bird.lane === null
 		if (d > 3.8 || (free && blocked(bird, { ...player, y: 0 }, 0.12))) {
+			// `waits`, on a zone's `hunter`: he stays where he is and watches you until you come down to him.
+			if (bird.waits && player.y > 1) continue
 			const goal = free ? chase(bird, player) : player
 			if (goal) stalk(bird, birds, t, dt, goal, free ? walkBlocked : blocked, supported)
 			continue
@@ -214,24 +235,113 @@ function hunt(
 			(attacker && attacker.lastAttack <= bird.lastAttack)
 		)
 			continue
-		const reach = Math.max(1.15, d)
-		const target = world(bird, { x: 0, y: 0.03, z: reach })
-		if (!supported(target) || blocked({ ...bird, y: 0.15 }, target, 0.12)) continue
+		const reach = plunge(bird, d, blocked, supported)
+		if (reach === null) continue
 		attacker = bird
 		bird.reach = reach
-		// He drives the bill through your place. Inside a bill's length, or up against
-		// a wall, he must stab down as usual or the point would pass over your head.
-		if (bird.followThrough && d > billLength) {
-			const far = reach + Math.min(bird.followThrough, d - billLength)
-			const end = world(bird, { x: 0, y: 0.03, z: far })
-			if (supported(end) && !blocked(target, end, 0.12)) bird.reach = far
-		}
 	}
 	if (attacker) {
 		attacker.attackAt = attacker.lastAttack = t
+		if (attacker.tracks) Object.assign(attacker, { broke: null, grazed: false })
 		// Heard from the bird herself, not the paving she means to strike.
 		emit('coil', { x: attacker.x, y: attacker.y, z: attacker.z })
 	}
+}
+
+// How far along his line the bill comes down, or null where there is no stone for it.
+function plunge(bird, d, blocked, supported) {
+	const reach = Math.max(1.15, d)
+	const target = world(bird, { x: 0, y: 0.03, z: reach })
+	if (!supported(target) || blocked({ ...bird, y: 0.15 }, target, 0.12)) return null
+	// He drives the bill through your place. Inside a bill's length, or up against
+	// a wall, he must stab down as usual or the point would pass over your head.
+	if (bird.followThrough && d > billLength) {
+		const far = reach + Math.min(bird.followThrough, d - billLength)
+		const end = world(bird, { x: 0, y: 0.03, z: far })
+		if (supported(end) && !blocked(target, end, 0.12)) return far
+	}
+	return reach
+}
+
+// Told once, as the point of the bill draws level with somebody who has only just stepped off its line.
+function graze(bird, tip, player, emit) {
+	const s = Math.sin(bird.yaw),
+		c = Math.cos(bird.yaw)
+	const along = (p) => (p.x - bird.x) * s + (p.z - bird.z) * c
+	if (bird.grazed || along(player) <= 0 || along(tip) < along(player)) return
+	bird.grazed = true
+	const off = Math.abs((player.x - bird.x) * c - (player.z - bird.z) * s)
+	if (off < SHAVE) emit('shave', { ...tip, closeness: 1 - off / SHAVE })
+}
+
+// He has broken a pot instead of you. Once his bill is free he strides past your shoulder and round to
+// the far side of the pieces, where you can see what he thinks of them.
+// Linger and you get all of it. Walk out on him and he is after you at once, and much more put out.
+function sulk(bird, t, dt, player, { clear, emit, over }) {
+	const age = t - bird.sulk.at
+	const { x, z } = bird.sulk
+	if (bird.attackAt !== null && age >= (bird.pinned ?? pinned) + recovery) bird.attackAt = null
+	bird.gaze = gazed(bird, player, dt)
+	// Each change makes a new record, for the sake of the replay.
+	const off = Math.hypot(player.x - x, player.z - z)
+	const nearest = Math.min(off, bird.sulk.nearest ?? Infinity)
+	if (nearest !== bird.sulk.nearest) bird.sulk = { ...bird.sulk, nearest }
+	const walkedOut = !over() && off > nearest + SULK.away
+	if (age >= SULK.step && age < SULK.said && walkedOut && bird.sulk.left === undefined) {
+		bird.sulk = { ...bird.sulk, left: t }
+		emit('huff', { x: bird.x, y: 1.7, z: bird.z, left: true })
+	}
+	const { left } = bird.sulk
+	if (left !== undefined) {
+		bird.yaw = Math.atan2(player.x - bird.x, player.z - bird.z)
+		if (t - left >= SULK.snub) resume(bird, t, SULK.slight)
+		return
+	}
+	if (age >= SULK.step) {
+		if (!bird.sulk.stand) bird.sulk = { ...bird.sulk, stand: standOver(bird, player, clear) }
+		const { stand } = bird.sulk
+		const far = Math.hypot(stand.x - bird.x, stand.z - bird.z)
+		if (far > 0.01) {
+			const step = Math.min(SULK.pace * dt, far)
+			bird.yaw = Math.atan2(stand.x - bird.x, stand.z - bird.z)
+			bird.x += Math.sin(bird.yaw) * step
+			bird.z += Math.cos(bird.yaw) * step
+			bird.stride += (step * Math.PI) / 1.7
+		} else bird.yaw = Math.atan2(x - bird.x, z - bird.z)
+	}
+	if (age >= SULK.turn && age - dt < SULK.turn) emit('huff', { x: bird.x, y: 1.7, z: bird.z })
+	// After the last pot there is nobody left to go after.
+	if (age >= SULK.end && !over()) resume(bird, t, SULK.hurry)
+}
+
+function resume(bird, t, hurry) {
+	bird.sulk = null
+	bird.attackAt = null
+	bird.readyAt = t + 0.2
+	bird.pace += hurry
+}
+
+// Straight across from you if he can get there, or else as near to it as the walls and the pots allow.
+function standOver(bird, player, clear) {
+	const { x, z } = bird.sulk
+	const across = Math.atan2(x - player.x, z - player.z)
+	for (const turn of [0.25, -0.25, 0.7, -0.7, 1.2, -1.2, 1.7, -1.7]) {
+		const stand = {
+			x: x + Math.sin(across + turn) * SULK.near,
+			y: 0,
+			z: z + Math.cos(across + turn) * SULK.near,
+		}
+		if (clear(bird, stand)) return stand
+	}
+	return { x: bird.x, y: 0, z: bird.z }
+}
+
+// How fast time runs, at the least, for somebody who stands still before one who `tracks`: he comes at
+// full speed, winds up in half of it, and once he has made up his mind the moment is yours.
+export function braved(bird, t) {
+	if (!bird.tracks || bird.downAt !== null) return 0
+	const age = bird.attackAt === null ? Infinity : t - bird.attackAt
+	return age < bird.tracks ? 0.4 : age < impact ? 0 : 1
 }
 
 // The sight line and flight use the same oriented head and breast. Transform the

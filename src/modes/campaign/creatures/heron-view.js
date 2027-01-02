@@ -7,6 +7,8 @@ import { heronFigure } from './heron-figure.js'
 import { weighed } from './heron-weight.js'
 import { heronPose, rift } from './heron.js'
 import { facing } from './weight.js'
+import { longShadow } from './heron-shadow.js'
+import { sulking } from './heron-sulk-pose.js'
 
 // A narrow amber slit, distinct from the round, traversable campaign gate.
 // It stands on ground at 0, 3.3 metres high when fully open.
@@ -35,7 +37,7 @@ export function riftSeam(own) {
 	}
 }
 
-export function createFlock(root, own, shots) {
+export function createFlock(root, own, shots, light) {
 	const seam = riftSeam(own)
 	seam.place(rift.x, rift.z - 0.18)
 	root.add(seam.root)
@@ -66,6 +68,7 @@ export function createFlock(root, own, shots) {
 			flock.forEach(({ figure, path, highlight }, i) => {
 				const bird = herons?.[i]
 				figure.root.visible = !!bird && t >= bird.enterAt
+				if (flock[i].cast) flock[i].cast.root.visible = figure.root.visible
 				if (!figure.root.visible) return
 				figure.root.position.copy(bird)
 				const pose = heronPose(bird, t)
@@ -74,12 +77,20 @@ export function createFlock(root, own, shots) {
 				path.rotation.y = bird.yaw - figure.root.rotation.y
 				path.visible = !!bird.shadow && bird.downAt === null && pose.coil > 0 && pose.stuckAge === 0
 				if (path.visible) path.scale.set(0.5, 1, (bird.reach + 3.5) * Math.min(1, pose.coil * 2.5))
-				figure.draw(weighed(affronted(pose, bird, t), bird, t), t, bird.hurt)
+				const worn = weighed(affronted(sulking(pose, bird, t), bird, t), bird, t)
+				figure.draw(worn, t, bird.hurt)
+				if (bird.casts) {
+					flock[i].cast ??= longShadow(root, light, i)
+					flock[i].cast.draw(figure.root, worn, t)
+				}
 				highlight?.(pose)
 			})
 		},
 		dispose() {
-			for (const { figure } of flock) figure.dispose()
+			for (const { figure, cast } of flock) {
+				figure.dispose()
+				cast?.dispose()
+			}
 			seam.root.removeFromParent()
 		},
 	}

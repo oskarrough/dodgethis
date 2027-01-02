@@ -1,9 +1,12 @@
 import * as THREE from 'three'
-import { catalogue, heltborgLevel } from './catalogue.js'
+import { bajadaLevel, catalogue, heltborgLevel, spillwayLevel } from './catalogue.js'
 import { createSimulation } from './sim.js'
 import playground from './playground.json'
 import { createLevelView } from './view.js'
 import { buildApproachCourt, buildHeltborg, heltborgBuildings } from './courts/architecture.js'
+import { buildBajada } from './courts/bajada.js'
+import { buildSpillway } from './courts/spillway.js'
+import { buildStepBack } from './courts/step-back.js'
 import { closedCourt } from './courts/archipelago.js'
 import { moonlight } from './courts/night.js'
 import { clayPalette } from './courts/light.js'
@@ -31,9 +34,17 @@ function levelBuildings(level, draft) {
 // Cut the fixed courts with a draft's buildings. Placed architecture is solid, so it
 // belongs to the clay world that walks the player, not to the editable boxes.
 export function buildArchitecture(level, draft, range) {
+	const { balcony } = draft ?? catalogue.get(level)?.encounter ?? {}
+	if (balcony) return Object.assign(buildStepBack(balcony), { range })
 	const buildings = levelBuildings(level, draft)
 	const architecture =
-		level === heltborgLevel ? buildHeltborg(buildings) : buildApproachCourt(level, buildings)
+		level === heltborgLevel
+			? buildHeltborg(buildings)
+			: level === bajadaLevel
+				? buildBajada()
+				: level === spillwayLevel
+					? buildSpillway()
+					: buildApproachCourt(level, buildings)
 	if (architecture) architecture.range = range
 	return architecture
 }
@@ -60,6 +71,7 @@ const courtSun = new Map([
 	[13, [-0.86, 1, 0.41]],
 	[20, [-1.22, 1, 0.54]],
 	[23, [-0.96, 1, 0.28]],
+	[28, [0.6, 1, 2.05]],
 ])
 
 // Build a playable level (terrain, view, opening sim at t = 0) once so it can be previewed through
@@ -100,6 +112,7 @@ export function buildLevel(
 		level: court,
 		lamplit,
 		light: palette.light.dir,
+		lowSun: encounter.lowSun,
 		island,
 		court: island && !showMesa && !architecture ? closedCourt(court, obstacles) : null,
 	})

@@ -1,0 +1,32 @@
+{
+	"title": "Verónica",
+	"seed": 2817,
+	"shadows": true,
+	"lowSun": true,
+	"spawn": { "x": -6, "z": 3.2, "yaw": 0.28, "pitch": -0.12 },
+	"jars": [
+		{ "preset": "big", "x": -6.62, "z": 1.0, "put": true, "fireAt": 9999 },
+		{ "preset": "big", "x": -9.3, "z": -2.9, "put": true, "fireAt": 9999 },
+		{ "preset": "tall", "x": -9.95, "z": -3.75, "put": true, "fireAt": 9999 },
+		{ "preset": "tall", "x": -2, "z": -3.9, "put": true, "fireAt": 9999 }
+	],
+	"boxes": [
+		{ "id": "north", "x": -6, "z": -7.25, "halfX": 7, "halfZ": 0.25, "height": 2.2 },
+		{ "id": "south", "x": -6, "z": 10.25, "halfX": 7, "halfZ": 0.25, "height": 1.2 },
+		{ "id": "west", "x": -13.25, "z": 1.5, "halfX": 0.25, "halfZ": 9, "height": 2.2 },
+		{ "id": "east", "x": 1.25, "z": 1.5, "halfX": 0.25, "halfZ": 9, "height": 2.2 }
+	],
+	"zones": [
+		{
+			"preset": "heron",
+			"hunter": { "pace": 3.1, "pinned": 0.5, "followThrough": 2.4, "tracks": 0.45 },
+			"x": -4.3,
+			"z": 9.1,
+			"r": 0.8,
+			"put": true,
+			"count": 1,
+			"firstAt": 0.7,
+			"shotDelay": 0.3
+		}
+	]
+}

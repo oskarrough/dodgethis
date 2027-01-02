@@ -1,0 +1,27 @@
+{
+	"title": "The step back",
+	"seed": 4127,
+	"shadows": true,
+	"aloft": 0.5,
+	"balcony": { "high": 3.2 },
+	"spawn": { "x": 0, "y": 3.2, "z": -1.6, "pitch": -0.02 },
+	"jars": [
+		{ "preset": "big", "x": 0, "y": 3.2, "z": -6, "put": true, "fireAt": 1.1, "loft": [0.5] },
+		{ "preset": "big", "x": 0, "z": 12.6, "put": true, "fireAt": 5 },
+		{ "preset": "tall", "x": 1.5, "z": 1.2, "put": true, "fireAt": 6.5 }
+	],
+	"boxes": [],
+	"zones": [
+		{
+			"preset": "heron",
+			"hunter": { "pace": 3.4, "pinned": 1.1, "followThrough": 2.2, "waits": true },
+			"x": -1.5,
+			"z": 5,
+			"r": 0.8,
+			"put": true,
+			"firstAt": 0,
+			"count": 1,
+			"shotDelay": 0.5
+		}
+	]
+}

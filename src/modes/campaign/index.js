@@ -1,6 +1,7 @@
 import { count, registerLevels, setPlace } from '../../core/telemetry.js'
 import * as THREE from 'three'
 import { K, createReins, swept } from './creatures/king.js'
+import { raised } from './courts/step-back.js'
 import { createSimulation, forwardOf, previewEncounter } from './sim.js'
 import { buildLevel, levelEncounter } from './level.js'
 import { createLevelPortal } from './portal.js'
@@ -32,6 +33,13 @@ const lastExchange = {
 	beforeThrow: T.windup + 0.75, // time to find the jar before she draws breath
 	noThrow: 4, // a fall or a Heron
 	turn: 1, // scrubbing in from the climb, the lens comes round to the shot over this long
+}
+
+// `high=2.4` tries a level with its balcony at another height, in metres. It sets no best.
+function trialHeight(level, params) {
+	const { encounter } = catalogue.get(level)
+	const high = Number(params.get('high'))
+	return high > 0 && encounter?.balcony ? raised(encounter, high) : null
 }
 
 // Keep the opening sight line when possible. A draft can put a wall in it, or move
@@ -210,10 +218,14 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			loadLevel(
 				island?.encounter ??
 					options.draft ??
-					(level || island
-						? null
-						: (keptDraft(slot, { obstacles: mesa.ground().obstacles, bounds: navigation.bounds }) ??
-							(isLock ? lock : null))),
+					(level
+						? trialHeight(level, params)
+						: island
+							? null
+							: (keptDraft(slot, {
+									obstacles: mesa.ground().obstacles,
+									bounds: navigation.bounds,
+								}) ?? (isLock ? lock : null))),
 			)
 			// The World's fingers come along to the fight. A level opened by its own link brings its own.
 			const touch = island?.touch ?? createTouchControls(canvas, run)
@@ -645,6 +657,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			if (openingEditor) openLevelEditor(level ? null : back)
 			function clickAction() {
 				if (closeEditor || portal || flying) return
+				if (phase === 'beat') return cutEncore()
 				if (phase === 'replay') return skipReplay()
 				if (phase === 'done') return retryRound()
 				if (!active || phase !== 'play') return
@@ -659,6 +672,11 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				}
 				tellFactsUpTo(sim.t)
 				recordLive(0)
+			}
+			// After a win you watch the beaten one, or the encore of one who isn't.
+			const wonBeat = () => sim.encore ?? T.won.beat
+			function cutEncore() {
+				if (phase === 'beat' && sim.encore) beat = Math.min(beat, T.won.iris + 0.15)
 			}
 			function skipReplay() {
 				if (phase !== 'replay') return
@@ -939,6 +957,13 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						continue
 					}
 					if (phase === 'play' && fact.kind === 'catch' && fact.closing) burst = T.burst
+					// The bill went by your ear: what comes next is ahead of you, and worth the time.
+					if (phase === 'play' && fact.kind === 'shave') {
+						const { x, z } = sim.player
+						const right = (fact.x - x) * Math.cos(yaw) - (fact.z - z) * Math.sin(yaw)
+						heartbeat = T.heartbeat.time
+						sounds.closeCall({ side: Math.sign(right), closeness: fact.closeness }, scale)
+					}
 					if (phase === 'play' && fact.kind === 'catch' && dodged !== null) {
 						if (fact.ball !== dodged.ball && fact.t <= dodged.until) {
 							heartbeat = T.heartbeat.time
@@ -1304,7 +1329,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						if (flying) endFlight()
 						phase = 'beat'
 						beckoning = false
-						beat = result === 'won' ? T.won.beat : T.beat
+						beat = result === 'won' ? wonBeat() : T.beat
 						// The winning blow and the one who falls to it have the silence to themselves. A loss
 						// leaves the song alone, so that another go is only another go.
 						if (result === 'won') app.audio.setMusicScene('paused')
@@ -1319,7 +1344,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					let seconds = dt * 0.35
 					if (sim.over === 'won') {
 						// Slow at first, as ever, then at full speed, so whoever you beat has time to go down.
-						const age = T.won.beat - beat
+						const age = wonBeat() - beat
 						if (age >= T.beat) wonAt ??= { ...sim.player }
 						// The winning throw swings out first. A hand still busy after that lets it be.
 						if (cheer === 'due' && age >= T.won.cheer[0])
@@ -1535,6 +1560,22 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						gauge({ dt, sim, playing: active && phase === 'play', still: idleFor > 0, heartbeat }),
 					)
 				})
+			// And what each leap left you time for at `trial=leap`.
+			let leaps
+			if (!island && params.get('trial') === 'leap')
+				import('./leap-reading.js').then(({ createLeapReading }) => {
+					if (run.signal.aborted) return
+					const reading = createLeapReading(run.signal)
+					leaps = reading.leaps
+					run.system('present', ({ dt }) =>
+						reading.frame({
+							dt,
+							sim,
+							playing: active && !inspecting && phase === 'play',
+							catchable: sim.catchable(bob()),
+						}),
+					)
+				})
 			run.camera.frame(() => camera)
 
 			run.debug.expose({
@@ -1574,6 +1615,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					...(new URLSearchParams(location.search).has('debug') && {
 						win: () => phase === 'play' && sim.forceWin(),
 					}),
+					// The newest leap first, at `trial=leap`.
+					get leaps() {
+						return leaps
+					},
 					skip: skipReplay,
 					pause,
 					fly: toggleFly,

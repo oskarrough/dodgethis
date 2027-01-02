@@ -104,6 +104,26 @@ export function spearfisher([north, south, west, east], { wall, on }) {
 	}
 }
 
+// Verónica. A small plaza for one bird and somebody on foot, with the low sun at your back. The boards
+// are red with a pale rail. The south side is low, so that his shadow comes in over it before he does.
+export function bullring([north, south, west, east], { wall, on }) {
+	for (const side of [north, west, east]) wall(side, 'sienna', { cap: 'porcelain' })
+	wall(south, 'sienna', { cap: 'porcelain' })
+	on([north], ({ block, vault }) => {
+		for (const dx of [-5.2, -2.6, 0, 2.6, 5.2])
+			vault('oxide', north.x + dx, north.z - 2.2, 2.6, 1.6, 2.1, 5.1, 0.95, 3.3, {
+				rise: 0.95,
+				bevel: 0.06,
+			})
+		block('oxide', north.x, north.z - 2.2, 13.4, 2.4, -0.1, 2.2)
+		block('porcelain', north.x, north.z - 2.2, 13.6, 2, 5.05, 5.35, 0.05)
+	})
+	on([north, west, east], ({ block }) => {
+		for (const { x, z, halfX, halfZ } of [north, west, east])
+			block('porcelain', x, z, halfX * 2 + 0.05, halfZ * 2 + 0.05, 0.95, 1.07, 0.03)
+	})
+}
+
 // The faces of the cliff break at the shutters. The narrow dark courses
 // stop outside each travelling panel, so the opening reads at a glance.
 export function shutters(boxes, { wall, on }) {

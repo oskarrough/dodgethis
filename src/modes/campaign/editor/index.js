@@ -288,7 +288,8 @@ function placement(p, all, architecture, bounds) {
 	if (p.device !== 'chair') all = all.filter((o) => !o.post)
 	const plan = footprint(p)
 	const others = neighbours(p, all)
-	if (walkers[p.preset] && (p.y ?? 0) !== 0)
+	const raised = p.preset === 'snapper' && architecture?.raisedSnappers
+	if (walkers[p.preset] && (p.y ?? 0) !== 0 && !raised)
 		return 'Snappers and herons need level ground on the lowest floor.'
 	if (architecture) {
 		const onFloor = architecture.floors.some((y) => atHeight(p, y))
@@ -414,6 +415,7 @@ export function readDraft(
 		title,
 		seed,
 		aloft,
+		balcony,
 		patience,
 		hot,
 		pocketPuffer,
@@ -422,6 +424,7 @@ export function readDraft(
 		haste,
 		wheel,
 		shadows,
+		lowSun,
 		crossfire,
 		oneBall,
 		nido,
@@ -465,11 +468,13 @@ export function readDraft(
 			devices.some((d) => !islandTools.includes(d.device)))
 	)
 		throw Error('Only devices belong on the island.')
-	if (architecture && devices.length) throw Error('Place devices on the mesa.')
+	if (architecture && !architecture.doorsHold && devices.length)
+		throw Error('Place devices on the mesa.')
 	if (architecture && boxes.length) throw Error('The tower walls are fixed.')
 	if (buildings !== undefined && (!architecture || !Array.isArray(buildings)))
 		throw Error('Only the ceramic courts take buildings.')
-	if (architecture && snappers.length) throw Error('Place Snappers on the mesa.')
+	if (architecture && !architecture.raisedSnappers && snappers.length)
+		throw Error('Place Snappers on the mesa.')
 	const point = ({ x, z, y }) => {
 		if (![x, z].every(Number.isFinite)) throw Error('Each piece needs an x and z position.')
 		if (y === undefined) return { x, z }
@@ -480,6 +485,7 @@ export function readDraft(
 		title,
 		seed,
 		...(aloft > 0 && Number.isFinite(aloft) && { aloft }),
+		...(balcony?.high > 0 && Number.isFinite(balcony.high) && { balcony: { high: balcony.high } }),
 		...(patience > 0 && Number.isFinite(patience) && { patience }),
 		...(hot && {
 			hot: { ...positive(hot, 'steps', 'stride') },
@@ -490,6 +496,7 @@ export function readDraft(
 		...(haste !== undefined && positive({ haste }, 'haste')),
 		...(wheel && !architecture && { wheel: readWheel(wheel) }),
 		...(shadows === true && { shadows }),
+		...(lowSun === true && { lowSun }),
 		...(crossfire === true && { crossfire }),
 		...(crossfire?.stops === true && {
 			crossfire: { stops: true, ...(crossfire.bites === true && { bites: true }) },
@@ -537,8 +544,9 @@ export function readDraft(
 				}
 			}
 			if (floats && p.opening !== undefined) {
-				const { flight, loft: float, gentle, soft, lesson } = p.opening
+				const { range, flight, loft: float, gentle, soft, lesson } = p.opening
 				jar.opening = {
+					...(range > 0 && Number.isFinite(range) && { range }),
 					...(flight !== undefined && positive({ flight }, 'flight')),
 					...positive({ loft: float }, 'loft'),
 					...(gentle === true && { gentle }),
@@ -697,10 +705,13 @@ export function readDraft(
 					...(waitForDefeat !== undefined && { waitForDefeat }),
 					...(pace !== undefined && positive({ pace }, 'pace')),
 					...(hunter && {
-						hunter: positive(
-							hunter,
-							...['pace', 'pinned', 'followThrough'].filter((key) => key in hunter),
-						),
+						hunter: {
+							...positive(
+								hunter,
+								...['pace', 'pinned', 'followThrough', 'tracks'].filter((key) => key in hunter),
+							),
+							...(hunter.waits === true && { waits: true }),
+						},
 					}),
 					...(clear !== undefined && positive({ clear }, 'clear')),
 					...(leap && { leap: positive(leap, 'lift', 'time') }),

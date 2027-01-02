@@ -1,0 +1,49 @@
+{
+	"title": "The Spillway",
+	"seed": 6412,
+	"shadows": true,
+	"aloft": 0.55,
+	"spawn": {
+		"x": 0,
+		"y": 3.6,
+		"z": 8.2,
+		"yaw": 0,
+		"pitch": -0.15
+	},
+	"snappers": [
+		{
+			"preset": "snapper",
+			"x": -2.8,
+			"y": 3.6,
+			"z": 5.5
+		}
+	],
+	"jars": [
+		{
+			"preset": "big",
+			"x": 0.5,
+			"y": 0.48,
+			"z": -5.8,
+			"put": true,
+			"fireAt": 0.9,
+			"loft": [0.88, 0.68, 0.84],
+			"opening": {
+				"range": 24,
+				"loft": 0.88
+			}
+		},
+		{
+			"preset": "tall",
+			"x": -2.55,
+			"y": 1.68,
+			"z": -2.0,
+			"put": true,
+			"fireAt": 2.35,
+			"opening": {
+				"range": 22
+			}
+		}
+	],
+	"boxes": [],
+	"zones": []
+}
