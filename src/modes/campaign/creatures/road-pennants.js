@@ -19,8 +19,13 @@ export function roadPennants(walk, signal, spots = pennantSpots) {
 		for (const o of owned) o.dispose()
 	})
 	let age = 0
-	return (dt) => {
-		age += dt
-		for (const { flags } of strings) flags.flutter(age)
+	return {
+		clip(ball, flight) {
+			for (const { flags } of strings) flags.clip(ball, flight)
+		},
+		flutter(dt) {
+			age += dt
+			for (const { flags } of strings) flags.flutter(age)
+		},
 	}
 }

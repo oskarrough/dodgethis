@@ -1113,6 +1113,7 @@ export function doorkeeper(
 		spark(small, camera, sim.player, met)
 	}
 	return Object.assign(update, {
+		pennants,
 		solid,
 		ball,
 		tell,

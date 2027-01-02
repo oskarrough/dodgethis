@@ -1507,6 +1507,9 @@ export function startArchipelago(
 	function feelThrow() {
 		const ball = flung && yourBall(sim.balls)
 		if (!still(flung, ball) || ball.bounced) return (flung = null)
+		pennants.clip(ball, flung)
+		keeper.pennants.clip(ball, flung)
+		roads?.pennants?.clip(ball, flung)
 		const start = starts.find((s) => s.island.level === 1)
 		if (cleared.has(start.island.name) || challenging) return
 		const { at, ground, bodies } = start
@@ -2693,7 +2696,7 @@ export function startArchipelago(
 		skim(walking ? dt : 0, sim, !!challenging || ferry.sailing || swoop.active)
 		ippo.update(walking ? dt : 0, sim.player)
 		lizard?.(walking ? dt : 0, sim.player, !!challenging)
-		pennants(walking ? dt : 0)
+		pennants.flutter(walking ? dt : 0)
 		owl(walking ? dt : 0, sim, !!challenging || ferry.sailing || swoop.active)
 		eachChair((c) =>
 			c(

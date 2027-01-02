@@ -159,7 +159,7 @@ export function fourRoads(cleared, flags, arcade) {
 		// A win still earns its replay if the level changes roads.
 		return won(gate) || gate === next(gate.road)
 	}
-	let bridge, west, bells, silver, markLanding
+	let bridge, west, bells, silver, markLanding, pennants
 	function refresh() {
 		markLanding?.()
 		for (const road of roads) {
@@ -171,6 +171,9 @@ export function fourRoads(cleared, flags, arcade) {
 	refresh()
 	return {
 		spawn: home,
+		get pennants() {
+			return pennants
+		},
 		waterfront: !arcade,
 		get westWalk() {
 			return west
@@ -293,7 +296,7 @@ export function fourRoads(cleared, flags, arcade) {
 				const parade = bells && bellPassage(scene, keep, bells, byLevel.get(3), won, gable.toll)
 				const arches = silver && stillSilver(scene, keep, silver, byLevel.get(22), won, chime)
 				waymarks({ bar, byLevel, open, starts, rooms })
-				const pennants = landingPennants(scene, owned, roads)
+				pennants = landingPennants(scene, owned, roads)
 				markLanding = () => {
 					mural.mark(roads.map(next), won)
 					pennants.mark(won)
@@ -460,6 +463,7 @@ function landingPennants(scene, owned, roads) {
 	flags.root.scale.setScalar(scale)
 	let age = 0
 	return {
+		clip: flags.clip,
 		mark(won) {
 			const colours = gates.filter(won).map((gate) => dye[gate.road.name])
 			root.visible = colours.length > 0
