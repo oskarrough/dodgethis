@@ -1,49 +1,252 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { FORWARD_LAYER, instanceStyle, makeStyleMaterial } from '../../../core/stylepass.js'
+import { FORWARD_LAYER, makeStyleMaterial, styleId } from '../../../core/stylepass.js'
 import { hex } from '../../../core/style.js'
 import { featherAt } from './blow.js'
 import { glowMaterial } from '../../../core/marks.js'
+import { skin, through } from './skin.js'
 
 const sides = [-1, 1]
 const upright = new THREE.Vector3(0, 1, 0)
 const swivel = new THREE.Quaternion()
-const { sin, cos, PI } = Math
+const { sin, cos, max, PI } = Math
 const { smoothstep: ease, lerp } = THREE.MathUtils
 
-// Rings from the tail towards +Z: station, sheer, half breadth, half depth.
-// Vary the centreline of each feather so the tips turn up behind the bird.
-function quill(rings, facets = 10) {
-	const points = [],
-		faces = []
-	for (const [z, y, w, h] of rings) {
-		const start = points.length / 3
-		for (let j = 0; j < facets; j++) {
-			const a = (2 * PI * j) / facets
-			points.push(w * cos(a), y + h * sin(a), z)
-			if (start) {
-				const i = start + j,
-					k = start + ((j + 1) % facets)
-				faces.push(i - facets, k - facets, i, i, k - facets, k)
-			}
-		}
-	}
-	const geometry = new THREE.BufferGeometry()
-	geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
-	geometry.setIndex(faces)
-	geometry.computeVertexNormals()
-	return geometry
+const id = (role) => `${styleId(role)}.`
+
+// Glazed ink catches the sun in one small cream spot, which slides over the form as it turns.
+const WET = {
+	glsl: /* glsl */ `
+float printId(vec2 uv) { return reflect(-uLightDir, normalize(vNormalV)).z > .972 ? ${id('cream')} : ${id('ink')}; }`,
 }
+// Each flight feather has a slate quill painted down its back.
+const QUILL = {
+	glsl: /* glsl */ `
+float printId(vec2 uv) { return abs(uv.x - .5) < .035 * (1. - uv.y) ? ${id('scenery')} : ${id('ink')}; }`,
+}
+// A slit of a nostril on each side of the ridge.
+const NOSTRIL = {
+	glsl: /* glsl */ `
+float printId(vec2 uv) {
+	float side = abs(uv.x - .5);
+	return length(vec2((side - .15) * 2.4, uv.y - .42)) < .042 ? ${id('ink')} : ${id('portalSpicy')};
+}`,
+}
+// The last joint of each toe is a claw.
+const CLAW = {
+	glsl: /* glsl */ `
+float printId(vec2 uv) { return uv.y > .8 ? ${id('ink')} : ${id('portalSpicy')}; }`,
+}
+
+// One smooth form through a few measured rings, from the tail towards +Z:
+// station, sheer, half breadth, half depth.
+const form = (rings, rows, around) =>
+	skin(
+		through(
+			rings.map(([z, y, w, up]) => ({ z, y, w: max(w, 0.0004), up: max(up, 0.0004) })),
+			rows,
+		).map((s) => ({ ...s, w: max(s.w, 0.0004), up: max(s.up, 0.0004), down: max(s.down, 0.0004) })),
+		around,
+	)
+
+// One feather along +z with its back to +y: a round end for a covert, a long point for a plume.
+// The tip lifts off whatever it lies on.
+const ends = {
+	round: [0.45, 0.82, 1, 0.97, 0.72, 0.03],
+	point: [0.5, 0.9, 1, 0.78, 0.42, 0.02],
+}
+const stations = [0, 0.24, 0.52, 0.78, 0.93, 1]
+const feather = (long, wide, thick, end, lift = 0) =>
+	skin(
+		stations.map((k, i) => ({
+			z: long * k,
+			y: lift * k * k,
+			w: (wide / 2) * ends[end][i],
+			up: thick * (k === 1 ? 0.06 : 0.45 + 0.55 * ends[end][i]),
+			down: thick * 0.4 * (k === 1 ? 0.06 : 1),
+		})),
+		8,
+	)
+
+// Lay a feather from one point towards another, its back turned to `out`.
+const basis = new THREE.Matrix4()
+function lay(geometry, [x, y, z], to, out) {
+	const along = new THREE.Vector3(to[0] - x, to[1] - y, to[2] - z).normalize()
+	const across = new THREE.Vector3(...out).cross(along).normalize()
+	basis.makeBasis(across, new THREE.Vector3().crossVectors(along, across), along)
+	return geometry.applyMatrix4(basis.setPosition(x, y, z))
+}
+const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+const merged = (parts) => {
+	const whole = mergeGeometries(parts)
+	for (const g of parts) g.dispose()
+	return whole
+}
+
+// A folded wing in three firings, each lapped over the one behind: ink flight feathers,
+// two rows of slate coverts, and the long ivory plumes off the shoulder.
+const flight = () => {
+	const heart = form(
+		[
+			[-0.86, 0.12, 0, 0],
+			[-0.62, 0.075, 0.07, 0.12],
+			[-0.34, 0.03, 0.1, 0.205],
+			[0.02, 0, 0.09, 0.16],
+			[0.2, 0, 0.05, 0.08],
+			[0.27, 0, 0, 0],
+		],
+		10,
+		12,
+	)
+	heart.attributes.uv.array.fill(0)
+	return merged([
+		heart,
+		...[
+			[-1.22, 0.25],
+			[-1.16, 0.13],
+			[-1.05, 0.02],
+			[-0.9, -0.08],
+			[-0.72, -0.16],
+		].map(([z, y], i) => {
+			const from = [0.1 - 0.008 * i, 0.06 - 0.05 * i, -0.24]
+			const to = [0.05 - 0.008 * i, y - 0.05, z]
+			// The tips turn up behind the bird.
+			return lay(feather(far(from, to), 0.17, 0.026, 'point'), from, to, [1, 0.3, 0]).translate(
+				0,
+				0.05 * (1 - i / 5),
+				0,
+			)
+		}),
+	])
+}
+
+// The round of the folded wing, which the coverts lie on.
+const round = [
+	[-0.87, 0.19, 0, 0],
+	[-0.66, 0.15, 0.07, 0.115],
+	[-0.45, 0.12, 0.112, 0.195],
+	[-0.13, 0.08, 0.148, 0.27],
+	[0.1, 0.07, 0.116, 0.23],
+	[0.24, 0.04, 0.06, 0.11],
+	[0.3, 0.03, 0, 0],
+]
+function onRound(z, a, off = 0) {
+	const i = Math.min(round.length - 2, max(0, round.findIndex((r) => r[0] > z) - 1))
+	const k = (z - round[i][0]) / (round[i + 1][0] - round[i][0])
+	const [y, w, h] = [1, 2, 3].map((c) => lerp(round[i][c], round[i + 1][c], k))
+	return [(w + off) * cos(a), y + (h + off) * sin(a), z]
+}
+const coverts = () =>
+	merged([
+		form(round, 11, 12),
+		// Each feather grows out of the round, covers the roots of the row behind, and laps the one below it.
+		...[
+			[-0.26, -0.8, [-0.8, -0.34, 0.12, 0.58, 1.04], 0.15],
+			[0.1, -0.5, [-1, -0.48, 0.04, 0.56, 1.08], 0.19],
+		].flatMap(([z, tip, angles, wide], row) =>
+			angles.map((a) => {
+				const from = onRound(z, a, -0.025)
+				const to = onRound(tip, a * 0.9, 0.03 + 0.008 * row)
+				const roll = a + 0.28
+				return lay(feather(far(from, to), wide, 0.022, 'round', 0.012), from, to, [
+					cos(roll),
+					sin(roll),
+					0,
+				])
+			}),
+		),
+	])
+// These hang clear of the coverts, out of a smooth ivory shoulder.
+const plumes = () =>
+	merged([
+		form(
+			[
+				[-0.34, 0.14, 0, 0],
+				[-0.2, 0.135, 0.07, 0.1],
+				[-0.02, 0.11, 0.086, 0.15],
+				[0.14, 0.09, 0.066, 0.11],
+				[0.22, 0.083, 0.035, 0.05],
+				[0.24, 0.08, 0, 0],
+			],
+			12,
+			16,
+		),
+		...[
+			[0, -0.56],
+			[0.78, -0.68],
+			[0.4, -0.78],
+		].map(([a, z], i) => {
+			const from = [0.05, 0.11 + 0.09 * a, -0.06]
+			const [x, y] = onRound(z, a, 0.052 + 0.012 * (i === 2))
+			const to = [x - 0.081, y, z]
+			return lay(feather(far(from, to), 0.135, 0.032, 'point', 0.02), from, to, [cos(a), sin(a), 0])
+		}),
+	])
+
+// A bone stands from y = -0.5 to 0.5 and is as thick as its joint is round: [radius, height].
+const turned = (profile, around) =>
+	new THREE.LatheGeometry(
+		profile.map(([r, y]) => new THREE.Vector2(r, y)),
+		around,
+	)
+const shank = () =>
+	turned(
+		[
+			[0, -0.52],
+			[0.85, -0.5],
+			[1.08, -0.45],
+			[0.9, -0.36],
+			[0.76, -0.2],
+			[0.72, 0.1],
+			[0.76, 0.32],
+			[0.98, 0.45],
+			[0.8, 0.5],
+			[0, 0.52],
+		],
+		9,
+	)
+const knuckle = () => new THREE.SphereGeometry(1, 14, 10).scale(1, 0.72, 1)
+const toeBone = () =>
+	turned(
+		[
+			[0, -0.53],
+			[0.95, -0.48],
+			[1.05, -0.38],
+			[0.78, -0.22],
+			[0.95, -0.08],
+			[0.66, 0.08],
+			[0.8, 0.2],
+			[0.56, 0.31],
+			[0.5, 0.35],
+			[0.3, 0.44],
+			[0, 0.5],
+		],
+		7,
+	)
+
+// An eye is a shallow lens, flat enough in the middle for the pupil to slide across it.
+const lens = (depth) =>
+	skin(
+		[
+			[-0.5, 0.7],
+			[0, 1],
+			[0.55, 0.96],
+			[0.88, 0.8],
+			[1, 0.45],
+		].map(([z, k]) => ({ z: z * depth, w: k, up: k, y: 0 })),
+		24,
+	)
 
 // Bend one continuous, tapered neck between the two contact centres. The
 // sideways return of the S matters most when looking straight down the bill.
 function throat(add, ivory) {
-	const rings = 22,
-		facets = 10
-	const skin = new THREE.CylinderGeometry(1, 1, 1, facets, rings, true)
-	const { position, normal } = skin.attributes
+	const rings = 30,
+		facets = 16
+	const hide = new THREE.CylinderGeometry(1, 1, 1, facets, rings, true)
+	const { position, normal } = hide.attributes
 	for (const field of [position, normal]) field.setUsage(THREE.DynamicDrawUsage)
-	add(skin, ivory).frustumCulled = false
+	add(hide, ivory).frustumCulled = false
 	const knots = Array.from({ length: 5 }, () => new THREE.Vector3())
 	const arc = new THREE.CatmullRomCurve3(knots)
 	const p = new THREE.Vector3(),
@@ -87,16 +290,22 @@ function throat(add, ivory) {
 	}
 }
 
-// Two reed legs, two knuckles and eight independently posed toes in one draw.
-function waders(parent, own, contact) {
-	const reed = own(new THREE.CylinderGeometry(0.72, 1, 1, 7))
-	const sticks = own(new THREE.InstancedMesh(reed, own(makeStyleMaterial('ink')), 14))
-	parent.add(sticks)
-	sticks.frustumCulled = false
-	sticks.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-	const ink = instanceStyle('ink'),
-		ochre = instanceStyle('portalSpicy')
-	for (let i = 0; i < 14; i++) sticks.setColorAt(i, i % 7 < 2 ? ink : ochre)
+// Two reed legs, two knuckles and eight independently posed toes, in a draw for each kind.
+function waders(parent, own, contact, navy) {
+	const bones = (geometry, material, count) => {
+		const mesh = own(new THREE.InstancedMesh(own(geometry), material, count))
+		parent.add(mesh)
+		mesh.frustumCulled = false
+		mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+		return mesh
+	}
+	const shanks = bones(shank(), navy, 4)
+	const knuckles = bones(knuckle(), own(makeStyleMaterial('portalSpicy', { flat: true })), 2)
+	const toes = bones(
+		toeBone(),
+		own(makeStyleMaterial('portalSpicy', { flat: true, print: CLAW })),
+		8,
+	)
 	const joint = new THREE.Object3D(),
 		up = new THREE.Vector3(0, 1, 0)
 	const d = new THREE.Vector3(),
@@ -105,16 +314,15 @@ function waders(parent, own, contact) {
 		hock = d.clone(),
 		toe = d.clone()
 	const marks = sides.map(() => contact())
-	function bone(a, b, r) {
+	function bone(mesh, i, a, b, r) {
 		d.subVectors(b, a)
 		joint.position.lerpVectors(a, b, 0.5)
 		joint.scale.set(r, d.length() + 0.017, r)
 		joint.quaternion.setFromUnitVectors(up, d.normalize())
 		joint.updateMatrix()
-		sticks.setMatrixAt(sticks.count++, joint.matrix)
+		mesh.setMatrixAt(i, joint.matrix)
 	}
 	return ({ body, stride, coil, lunge }, flee) => {
-		sticks.count = 0
 		for (const [i, s] of sides.entries()) {
 			// One half-cycle off the ground. Lift, wait, unfold, put the foot down.
 			const q = (((stride / PI + i + 1) % 2) + 2) % 2
@@ -136,11 +344,11 @@ function waders(parent, own, contact) {
 			const fold = Math.sqrt(Math.max(0.022, 0.79 ** 2 - hip.distanceToSquared(heel) * 0.25))
 			hock.z -= fold * 0.79
 			hock.x += s * (0.035 + 0.22 * lift + 0.09 * lunge)
-			bone(hip, hock, 0.059)
-			bone(hock, heel, 0.044)
+			bone(shanks, 2 * i, hip, hock, 0.059)
+			bone(shanks, 2 * i + 1, hock, heel, 0.044)
 			toe.copy(hock)
 			toe.y += 0.091
-			bone(hock, toe, 0.071)
+			bone(knuckles, i, hock, toe, 0.071)
 			for (let j = 0; j < 4; j++) {
 				const open = 1 - lift * (1 - ease(q, 0.28 + 0.09 * j, 0.43 + 0.09 * j))
 				const a = j === 3 ? PI : (j - 1) * (0.13 + 0.56 * open) + s * 0.12
@@ -151,10 +359,10 @@ function waders(parent, own, contact) {
 					.multiplyScalar(length)
 					.add(heel)
 				toe.y = Math.max(0.033, toe.y)
-				bone(heel, toe, 0.036)
+				bone(toes, 4 * i + j, heel, toe, 0.036)
 			}
 		}
-		sticks.instanceMatrix.needsUpdate = true
+		for (const mesh of [shanks, knuckles, toes]) mesh.instanceMatrix.needsUpdate = true
 	}
 }
 
@@ -180,9 +388,11 @@ export function heronFigure(index = 0) {
 	}
 	const ivory = makeStyleMaterial('cream'),
 		slate = makeStyleMaterial('scenery'),
-		navy = makeStyleMaterial('ink', { flat: true })
-	const orange = makeStyleMaterial('portalSpicy', { flat: true }),
-		bone = makeStyleMaterial('yours', { flat: true })
+		navy = makeStyleMaterial('ink', { flat: true, print: WET })
+	const jet = makeStyleMaterial('ink', { flat: true }),
+		bone = makeStyleMaterial('yours', { flat: true }),
+		quilled = makeStyleMaterial('ink', { flat: true, print: QUILL }),
+		white = makeStyleMaterial('cream', { flat: true })
 	const disc = new THREE.CircleGeometry(1, 18).rotateX(-PI / 2)
 	const shade = glowMaterial(hex('ink'), 0.23)
 	const shadows = new THREE.Group()
@@ -193,58 +403,35 @@ export function heronFigure(index = 0) {
 		return mark
 	}
 	const cast = shadow()
-	const step = waders(bird, own, shadow)
+	const step = waders(bird, own, shadow, own(jet))
 	const stretch = throat(add, ivory)
 	add(
-		quill(
+		form(
 			[
 				[-0.84, 0.13, 0, 0],
-				[-0.47, 0.07, 0.35, 0.27],
+				[-0.7, 0.108, 0.15, 0.12],
+				[-0.47, 0.07, 0.345, 0.265],
 				[-0.09, 0, 0.49, 0.39],
 				[0.24, 0, 0.46, 0.42],
-				[0.5, 0.04, 0.32, 0.32],
+				[0.47, 0.035, 0.335, 0.335],
+				[0.59, 0.055, 0.19, 0.19],
 				[0.64, 0.06, 0, 0],
 			],
-			14,
+			24,
+			24,
 		),
 		ivory,
 		torso,
 	)
-	const primary = quill([
-		[-1.22, 0.25, 0, 0],
-		[-0.87, 0.15, 0.105, 0.115],
-		[-0.38, 0.05, 0.13, 0.245],
-		[0.02, 0, 0.09, 0.16],
-		[0.27, 0, 0, 0],
-	])
-	const covert = quill([
-		[-0.87, 0.19, 0, 0],
-		[-0.45, 0.12, 0.12, 0.21],
-		[-0.13, 0.08, 0.166, 0.29],
-		[0.1, 0.07, 0.13, 0.25],
-		[0.3, 0.03, 0, 0],
-	])
+	const [blades, slates, ivories] = [flight(), coverts(), plumes()]
 	const wings = sides.map((s) => {
 		const wing = new THREE.Group()
 		torso.add(wing)
 		wing.position.set(s * 0.388, 0.015, 0.19)
 		wing.scale.x = s
-		add(
-			mergeGeometries([primary, primary.clone().scale(0.8, 0.7, 0.89).translate(0.028, -0.145, 0)]),
-			navy,
-			wing,
-		)
-		add(covert, slate, wing).position.x = 0.079
-		add(
-			quill([
-				[-0.72, 0.23, 0, 0],
-				[-0.33, 0.16, 0.062, 0.1],
-				[0, 0.1, 0.082, 0.14],
-				[0.24, 0.08, 0, 0],
-			]),
-			ivory,
-			wing,
-		).position.x = 0.16
+		add(blades, quilled, wing)
+		add(slates, slate, wing).position.x = 0.079
+		add(ivories, ivory, wing).position.x = 0.16
 		return wing
 	})
 
@@ -252,77 +439,96 @@ export function heronFigure(index = 0) {
 	// actual spear. Its ridge, ink split and orange lower blade meet at +Z=1.65.
 	const bill = new THREE.Group()
 	bird.add(bill)
-	add(
-		quill(
+	// Full at the root, then a straight taper to the point.
+	const blade = ([z0, y0], [z1, y1, w1, h1], [z2, y2, w2, h2], end) =>
+		form(
 			[
-				[0.08, 0, 0, 0],
-				[0.24, 0.01, 0.174, 0.11],
-				[0.44, 0.026, 0.13, 0.086],
-				[1.65, 0, 0, 0],
+				[z0, y0, 0, 0],
+				[lerp(z0, z1, 0.4), lerp(y0, y1, 0.6), w1 * 0.75, h1 * 0.75],
+				[z1, y1, w1, h1],
+				[z2, y2, w2, h2],
+				...[0.35, 0.7, 0.93, 1].map((k) => [
+					lerp(z2, end, k),
+					y2 * (1 - k),
+					w2 * (1 - k),
+					h2 * (1 - k),
+				]),
 			],
-			6,
-		),
-		orange,
+			16,
+			14,
+		)
+	add(
+		blade([0.08, 0], [0.24, 0.01, 0.17, 0.103], [0.44, 0.026, 0.126, 0.079], 1.65),
+		makeStyleMaterial('portalSpicy', { flat: true, print: NOSTRIL }),
 		bill,
 	)
 	add(
-		quill(
-			[
-				[0.11, 0, 0, 0],
-				[0.26, -0.048, 0.153, 0.092],
-				[0.46, -0.047, 0.113, 0.067],
-				[1.63, 0, 0, 0],
-			],
-			6,
-		),
+		blade([0.11, 0], [0.26, -0.048, 0.15, 0.086], [0.46, -0.047, 0.11, 0.062], 1.63),
 		makeStyleMaterial('terracotta'),
 		bill,
 	)
+	add(blade([0.13, 0], [0.28, -0.022, 0.178, 0.018], [0.54, -0.018, 0.125, 0.014], 1.6), jet, bill)
 	add(
-		quill(
-			[
-				[0.13, 0, 0, 0],
-				[0.28, -0.022, 0.178, 0.018],
-				[0.54, -0.018, 0.125, 0.014],
-				[1.6, 0, 0, 0],
-			],
-			6,
-		),
-		navy,
-		bill,
-	)
-	add(
-		quill(
+		form(
 			[
 				[-0.42, 0.015, 0, 0],
+				[-0.36, 0.019, 0.13, 0.115],
 				[-0.22, 0.025, 0.253, 0.227],
 				[-0.02, 0, 0.327, 0.313],
-				[0.19, -0.01, 0.285, 0.255],
+				[0.19, -0.01, 0.278, 0.25],
+				[0.285, -0.032, 0.13, 0.115],
 				[0.315, -0.04, 0, 0],
 			],
-			16,
+			20,
+			22,
 		),
 		ivory,
 		skull,
 	)
-	const crest = quill(
-		[
-			[-0.94, 0.075, 0, 0],
-			[-0.6, 0.105, 0.055, 0.048],
-			[-0.26, 0.084, 0.085, 0.081],
-			[0.02, 0, 0.096, 0.091],
-			[0.24, -0.035, 0, 0],
-		],
-		7,
-	)
-	const mask = quill([
-		[-0.49, 0.14, 0, 0],
-		[-0.21, 0.096, 0.089, 0.07],
-		[0.08, 0.032, 0.122, 0.115],
-		[0.23, 0, 0.124, 0.14],
-		[0.292, -0.008, 0, 0],
+	// Two blades to a plume, the lower one shorter and hanging away from the first.
+	const crest = merged([
+		form(
+			[
+				[-0.94, 0.095, 0, 0],
+				[-0.8, 0.112, 0.022, 0.018],
+				[-0.56, 0.112, 0.055, 0.046],
+				[-0.26, 0.084, 0.083, 0.078],
+				[0.02, 0, 0.096, 0.091],
+				[0.17, -0.025, 0.05, 0.048],
+				[0.24, -0.035, 0, 0],
+			],
+			14,
+			10,
+		),
+		form(
+			[
+				[-0.72, -0.012, 0, 0],
+				[-0.58, 0.012, 0.022, 0.018],
+				[-0.38, 0.03, 0.044, 0.036],
+				[-0.14, 0.015, 0.06, 0.052],
+				[0.06, -0.02, 0, 0],
+			],
+			10,
+			8,
+		),
 	])
-	const oculus = new THREE.CircleGeometry(1, 20)
+	const mask = form(
+		[
+			[-0.49, 0.14, 0, 0],
+			[-0.37, 0.12, 0.045, 0.032],
+			[-0.21, 0.096, 0.086, 0.068],
+			[0.08, 0.032, 0.122, 0.115],
+			[0.21, 0.004, 0.122, 0.136],
+			[0.27, -0.005, 0.07, 0.08],
+			[0.292, -0.008, 0, 0],
+		],
+		15,
+		14,
+	)
+	const rim = lens(0.03),
+		ball = lens(0.022),
+		dot = lens(0.16),
+		spark = lens(0.1)
 	const eyes = sides.map((s) => {
 		const plume = add(crest, navy, skull)
 		plume.position.set(0.13 * s, 0.202, -0.093)
@@ -334,27 +540,22 @@ export function heronFigure(index = 0) {
 		skull.add(lid)
 		lid.position.set(0.201 * s, 0.06, 0.298)
 		lid.rotation.y = s * 0.36
-		const ring = add(oculus, navy, lid)
+		const ring = add(rim, navy, lid)
 		ring.scale.set(0.163, 0.151, 1)
-		const eye = add(oculus, bone, lid)
+		const eye = add(ball, bone, lid)
 		eye.scale.set(0.133, 0.118, 1)
-		eye.position.z = 0.006
-		const pupil = add(oculus, navy, lid)
-		pupil.position.z = 0.012
+		eye.position.z = 0.02
+		const pupil = add(dot, jet, lid)
+		pupil.position.z = 0.04
+		const glint = add(spark, white, pupil)
+		glint.scale.set(0.3, 0.3, 1)
+		glint.position.set(0.34, 0.38, 0.14)
 		return { plume, lid, pupil }
 	})
 	const phase = index * 2.39
 	const opened = new THREE.Quaternion()
 	const aim = new THREE.Euler(0, 0, 0, 'YXZ')
-	const down = quill(
-		[
-			[-0.19, 0.05, 0, 0],
-			[-0.08, 0.01, 0.062, 0.012],
-			[0.08, 0, 0.07, 0.014],
-			[0.19, 0.03, 0, 0],
-		],
-		6,
-	)
+	const down = feather(0.38, 0.14, 0.014, 'point', 0.05).translate(0, 0, -0.19)
 	const loose = [ivory, slate, ivory].map((plumage) => add(down, plumage, root))
 	return {
 		root,
