@@ -10,20 +10,15 @@ What we would like to try next is in [Ideas](ideas.md), sorted by Oskar's vote. 
 
 > the game feels alive, in sackboy the menu IS the game. i love that.
 
-Oskar’s idea for the menu has taken hold. The World is free to walk now, and you pick the next Challenge by walking towards something that caught your eye. The numbered campaign stays intact.
+From the Aqueduct you can set off for Water, Mirrors, Altamesa or Heltborg. Explore freely. A win opens the next Challenge in that land, not the road to it. You can go back for a rematch or take another road whenever you like. Arcade puts the same Challenges side by side and shares your wins. See the [order in each land](../src/modes/campaign/districts.js) and the [feature map](feature-map.md).
 
-The [feature map](feature-map.md) lists everything that stands there. These rules hold across all of it:
+On the walk, time passes freely. You carry one ball and can call it back with an empty hand. A spent or lost ball returns on its own. In most fights you begin empty-handed, movement spends time and you have to catch your next ball.
 
-- On the walk you carry one ball, and it comes back to your hand when it is spent or lost. In a Challenge you begin empty-handed, and a throw does not hand you another ball.
-- The way onward is shown rather than told, and discoveries never go into a catalogue.
-- Climbing either side bridge or jumping onto the Glass Steps leaves Heltborg's Challenge unfinished. Other islands close their doors.
-- Sentry gets errors from the deployed game, with no addresses, names or breadcrumbs, and four milestones of a new World save, each once.
+Keep addresses, names and breadcrumbs out of Sentry. Count each [World milestone](../src/modes/campaign/progress.js) only once per new save.
 
 ## Where the walk goes
 
-This is the plan, and it isn't in the game yet. The Aqueduct sits in the middle of four distinct lands: Water, Mirrors, Altamesa and Heltborg. Choose whichever you like. Inside a land the levels come in order, and each victory physically opens the next stretch. You can always walk back and explore.
-
-Shape the geography first, then share the existing levels roughly equally between the four, each with a number in its region alongside its name. An optional Arcade skips the walking for people who just want to play through, and shares your progress.
+Show the way onward in the World itself. Leave discoveries out of the catalogue. Let someone earn ferry passage without having to fight.
 
 The neighbourhood changes as you go, so returning to the Aqueduct should feel like coming home. There's no checklist to tick off. Each region owes us a new verb. Let us meet a lone Heron before the flock.
 
@@ -31,17 +26,25 @@ The neighbourhood changes as you go, so returning to the Aqueduct should feel li
 
 > combination of ranged and melee chasers is best, ala superhot i have to admit. it just feels like your every move makes a difference.
 
-Oskar asked for a place in the World where Levels 12 to 15 are much more competitive than the rest. The two chases south of the Sluice have made a start, and Levels 14 and 15 carry it on. The next ones should send somebody running at you while somebody else throws, so that every step you take changes what both of them do. See [The pursuit](../game-design.md#the-pursuit).
+Keep Levels 12 to 15 much more competitive than the rest, as Oskar asked. They’re on Altamesa’s red terrace. Send somebody running at you while somebody else throws, so that every step you take changes what both of them do. See [The pursuit](../game-design.md#the-pursuit).
 
-Ice and slowing sand are an experiment, laid so far only in the glazier's yard, where a Snapper hunts you over them while Botijo throws. Most fights are halfway puzzles with delicate timings, so try a floor in one fight and see whether it gives the player a new decision before laying it anywhere else.
+On Bajada, where you fight your way down from one landing to the next, Oskar said:
+
+> super nice!! it has a very clear idea
+
+Aim for that clarity and for the surprise of The step back, where the way to catch a ball is to leap backwards off the balcony.
+
+Most fights are halfway puzzles with delicate timings. Try a new floor in one fight and see whether it gives the player a new decision before laying it anywhere else.
 
 ## Open questions
 
-On the walk, time passes freely and your one ball always finds its way back. In a fight, movement spends time and you begin empty-handed. Whether the walk should keep its single ball is still unsettled.
+Let Oskar judge these in play:
 
-Let Oskar walk each step himself:
-
-- What can you see from the Yard without being told where to look?
+- Does Peaje work as someone’s very first fight? It opens Altamesa.
+- In The step back, how soon should the jars below the balcony throw?
+- In the glazier’s yard, do you aim for the sand to slow down, then want the ice again?
+- Should the walk keep its single ball? When should it come back on its own?
+- What can you see from the Aqueduct without being told where to look?
 - What has changed when you return to the quay?
 - Where did Oskar actually look?
 
@@ -49,7 +52,7 @@ Let Oskar walk each step himself:
 
 Some levels need no enemies. Give each thing in them a rule we can use again somewhere else.
 
-A plate responds to weight, a lever remembers its position, a target feels a blow and a socket holds a ball. Try connecting them to doors, moving platforms, deflectors, launchers and portals. Would a Snapper’s weight do? Would a shot from a Tinaja do? Favour yes.
+The editor already lets you wire plates, levers, targets and sockets to doors and portals. In Peaje a Snapper can hold a plate down for you. In The borrowed shot you can make Tinaja ring the bells for you. Try moving platforms, deflectors and launchers when a puzzle calls for them.
 
 Stand on a plate to open a portal. Can you throw a ball through it to hit the switch that keeps it open when you step off?
 
