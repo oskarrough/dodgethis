@@ -81,7 +81,16 @@ const courtSun = new Map([
 export function buildLevel(
 	scene,
 	mesa,
-	{ level, range = false, draft = null, sharedTerrain = null, visible = true, island, lanterns },
+	{
+		level,
+		range = false,
+		draft = null,
+		sharedTerrain = null,
+		visible = true,
+		island,
+		lanterns,
+		hop,
+	},
 ) {
 	const architecture = island ? island.architecture : buildArchitecture(level, draft, range)
 	// World keeps its own paving and skyline, unless a room brings its own (`ownSky`). The flat encounters still walk
@@ -123,6 +132,7 @@ export function buildLevel(
 		obstacles,
 		onFloor,
 		mesa.navigation,
+		{ hop },
 	)
 	view.setLayout(encounter)
 	view.reset(sim.jars)

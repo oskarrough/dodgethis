@@ -29,26 +29,27 @@ export function createFloors(list) {
 		p.pushX = mx
 		p.pushZ = mz
 		const { glaze, sand } = T.floors
+		const run = T.speed + (p.hop ?? 0)
 		if (p.dash > 0) {
 			const speed =
-				p.footing === 'glaze' ? T.speed : T.dash.speed * (p.footing === 'sand' ? sand.dash : 1)
+				p.footing === 'glaze' ? run : T.dash.speed * (p.footing === 'sand' ? sand.dash : 1)
 			p.vx = p.dashX * speed
 			p.vz = p.dashZ * speed
 			return
 		}
 		if (p.footing !== 'glaze') {
-			const speed = T.speed * (p.footing === 'sand' ? sand.speed : 1)
+			const speed = p.footing === 'sand' ? T.speed * sand.speed : run
 			const k = Math.min(1, T.accel * dt)
 			p.vx += (mx * speed - p.vx) * k
 			p.vz += (mz * speed - p.vz) * k
 			return
 		}
 		// Feet push but never brake. A dash only turns you: there is nothing to kick against.
-		const before = Math.min(T.speed, Math.hypot(p.vx, p.vz))
+		const before = Math.min(run, Math.hypot(p.vx, p.vz))
 		p.vx += mx * glaze.push * dt
 		p.vz += mz * glaze.push * dt
 		const coasting = Math.hypot(mx, mz) < 0.01
-		const limit = coasting ? Math.max(0, before - glaze.friction * dt) : T.speed
+		const limit = coasting ? Math.max(0, before - glaze.friction * dt) : run
 		const speed = Math.hypot(p.vx, p.vz)
 		if (speed > limit) {
 			p.vx *= limit / speed

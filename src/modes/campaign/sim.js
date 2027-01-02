@@ -30,6 +30,7 @@ import { createKeepaway } from './keepaway.js'
 import { createNido } from './nido.js'
 import { createWheel } from './wheel.js'
 import { createFloors } from './floors.js'
+import { createHop } from './hop.js'
 import { createDevices, lever, socket } from './devices.js'
 import { createBorrowed, createBorrowedRules, step as borrowedStep } from './borrowed.js'
 
@@ -259,7 +260,7 @@ export function createSimulation(
 	stonework,
 	onFloor,
 	navigation,
-	{ previewWaves = false } = {},
+	{ previewWaves = false, hop = null } = {},
 ) {
 	const { sweepObstacles } = navigation
 	const { devices, wheel, obstacles } = encounterSolids(encounter, stonework)
@@ -298,6 +299,8 @@ export function createSimulation(
 		held: null,
 	}
 	if (floors) player.footing = floors.at(player)
+	const hopping = hop && createHop(hop)
+	if (hopping) Object.assign(player, hopping.start)
 	// Tinaja's first fight, until you have won it once. The round keeps the terms it began with: the
 	// World counts your losses in the encounter, and this copy never changes (see `firstFight` in tune.js).
 	const earnest = encounter.firstFight?.earnest // a first fight with none of that (Level 2)
@@ -1422,7 +1425,7 @@ export function createSimulation(
 	// Only commit to a lead after a steady run. Coasting and pushing into a wall don't count.
 	const track = { x: player.x, z: player.z, vx: 0, vz: 0, turned: -Infinity, steady: 0 }
 	function trackPlayerMotion(dt, dx, dz, mx, mz) {
-		const cap = Math.max(dt, Math.hypot(dx, dz) / T.speed)
+		const cap = Math.max(dt, Math.hypot(dx, dz) / (T.speed + (player.hop ?? 0)))
 		const vx = dx / cap,
 			vz = dz / cap
 		if (mx === 0 && mz === 0) {
@@ -1577,6 +1580,7 @@ export function createSimulation(
 			emit?.('dash', { x: p.x, y: p.y, z: p.z })
 		}
 		p.dashCooldown -= dt
+		const leap = hopping ? hopping.step(p, mx, mz, input.jump, dt) : input.jump && p.grounded
 		if (floors) {
 			if (p.dash > 0) p.dash -= dt
 			floors.step(p, mx, mz, dt)
@@ -1585,11 +1589,12 @@ export function createSimulation(
 			p.vx = p.dashX * T.dash.speed
 			p.vz = p.dashZ * T.dash.speed
 		} else {
+			const speed = T.speed + (p.hop ?? 0)
 			const k = Math.min(1, T.accel * dt)
-			p.vx += (mx * T.speed - p.vx) * k
-			p.vz += (mz * T.speed - p.vz) * k
+			p.vx += (mx * speed - p.vx) * k
+			p.vz += (mz * speed - p.vz) * k
 		}
-		if (input.jump && p.grounded) {
+		if (leap) {
 			p.vy = floors ? floors.jump(p) : T.jump
 			p.jumping = true
 			p.grounded = false

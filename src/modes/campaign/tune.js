@@ -272,6 +272,16 @@ export default {
 	jump: 8.2,
 	hang: { scale: 0.22, crest: 3.0, edge: 7.4, fallCrest: 2.6, fallEdge: 6.4 }, // world speed at the crest; rising and falling vertical speed thresholds in m/s
 	gravity: 18,
+	// On trial at `&hop` and `&hop=2` (hop.js). m/s each jump taken as you land adds to your run, and the
+	// most they add up to; then the seconds you have on your feet to jump again, the seconds before landing
+	// that a press already counts, and the m/s² the extra sheds once you walk on.
+	hop: {
+		subtle: { nudge: 0.25, cap: 0.75 },
+		lively: { nudge: 0.4, cap: 1.4 },
+		rhythm: 0.16,
+		early: 0.12,
+		bleed: 2.5,
+	},
 	dash: { speed: 19, time: 0.16, cooldown: 0.55 },
 	radius: 0.45,
 	height: 1.15,
