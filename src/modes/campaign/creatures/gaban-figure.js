@@ -1,10 +1,19 @@
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
 import { jarPose } from '../sim.js'
 import T from '../tune.js'
 import { G } from './gaban.js'
 import { HUG_TAKES, hugActs } from './gaban-hug.js'
+import {
+	bodyShape,
+	handShape,
+	LEGS,
+	legShape,
+	outline,
+	PELT,
+	radiusAt,
+	sleeveShapes,
+} from './gaban-shapes.js'
 import { TURN, turnAt, WAIT } from './gaban-juggle.js'
 import { jarFace } from '../../../core/creatures/jar-face.js'
 import { bump, clamp, ease, easeOver } from './motion.js'
@@ -15,110 +24,10 @@ import { bump, clamp, ease, easeOver } from './motion.js'
 // body and head, and a ball meets just that; his arms and hair stand outside it.
 // Everything he does follows from `jar.coat` and the clock, so a replay can show him at any moment.
 
-const { sin, cos, PI, max, abs, sqrt } = Math
-const { lerp, mapLinear } = THREE.MathUtils
-const SIDES = 15
-const FACET = (2 * PI) / SIDES
+const { sin, cos, PI, max, min, abs, sqrt } = Math
+const { lerp } = THREE.MathUtils
 const sides = [1, -1]
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
-
-const LEGS = 0.2 // the coat ends here; under it are his legs
-const outline = [[0.01, LEGS], ...T.profiles.gaban.filter(([, y]) => y > LEGS)].map(
-	([r, y]) => new THREE.Vector2(r, y),
-)
-function radiusAt(y) {
-	const i = max(
-		1,
-		outline.findIndex((p) => p.y >= y),
-	)
-	return mapLinear(y, outline[i - 1].y, outline[i].y, outline[i - 1].x, outline[i].x)
-}
-
-// A tier of his coat: a skirt of hair round his back and sides, from `y` down to a ragged hem that
-// stands `out` from the hide. `from` is the angle at which it stops short of his front.
-function tier(y, drop, out, from, teeth, shift = 0) {
-	const points = []
-	const STEP = (2 * PI - 2 * from) / teeth
-	const at = (a, h, r) => [sin(a) * r, h, cos(a) * r]
-	const top = (a) => at(a, y, radiusAt(y) + 0.02)
-	const hem = (a, long) => {
-		const h = y - drop * long
-		// It thins out towards the front, and there it lies flat.
-		const side = THREE.MathUtils.smoothstep(PI - abs(a - PI), from - 0.1, from + 0.6)
-		return at(a, h, radiusAt(max(0.14, h)) + 0.04 + out * long * side)
-	}
-	for (let i = 0; i < teeth; i++) {
-		const a = from + i * STEP
-		const b = a + STEP
-		const tip = a + STEP * (0.5 + shift)
-		const long = 1 + 0.18 * sin(i * 2.7 + y * 9)
-		const [ta, tm, tb] = [top(a), top((a + b) / 2), top(b)]
-		const [ha, ht, hb] = [hem(a, 0.55), hem(tip, long), hem(b, 0.55)]
-		for (const corner of [ta, ha, tm, tm, ha, ht, tm, ht, hb, tm, hb, tb]) points.push(...corner)
-	}
-	const geometry = new THREE.BufferGeometry()
-	geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
-	geometry.setAttribute(
-		'uv',
-		new THREE.BufferAttribute(new Float32Array((points.length / 3) * 2), 2),
-	)
-	geometry.computeVertexNormals()
-	return geometry
-}
-const merged = (parts) => {
-	const whole = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))
-	for (const g of parts) g.dispose()
-	return whole
-}
-
-// A bare patch on his front. `edge(u)` gives [angle, bottom, top] for u from -1 to 1, and it swells by
-// `proud` in the middle.
-function patch(edge, proud) {
-	const COLUMNS = 20
-	const ROWS = 9
-	const geometry = new THREE.PlaneGeometry(1, 1, COLUMNS, ROWS)
-	const { position } = geometry.attributes
-	for (let i = 0; i <= COLUMNS; i++) {
-		const u = (2 * i) / COLUMNS - 1
-		const [angle, bottom, top] = edge(u)
-		for (let j = 0; j <= ROWS; j++) {
-			const w = 1 - (2 * j) / ROWS
-			const y = lerp(bottom, top, (w + 1) / 2)
-			const swell = proud * sqrt(max(0, (1 - u * u) * (1 - w * w)))
-			const r = radiusAt(y) + 0.015 + swell
-			position.setXYZ(j * (COLUMNS + 1) + i, sin(angle) * r, y, cos(angle) * r)
-		}
-	}
-	geometry.computeVertexNormals()
-	return geometry
-}
-
-// Half an arm, from 0 to 1 along +y, as thick at the wrist as at the shoulder. It is stretched to length.
-const THICK = 0.235
-const limb = (r) =>
-	new THREE.LatheGeometry(
-		[
-			[0.01, -0.12],
-			[r * 0.8, -0.08],
-			[r, 0.08],
-			[r * 1.06, 0.5],
-			[r, 0.94],
-			[r * 0.8, 1.06],
-			[0.01, 1.1],
-		].map(([x, y]) => new THREE.Vector2(x, y)),
-		10,
-	)
-// Hair hanging off the underside of it. `limb` is turned so that this is +z.
-const tufts = (r) =>
-	merged(
-		[0.24, 0.52, 0.8].map((y, i) =>
-			new THREE.ConeGeometry(0.17, 0.26, 4, 1)
-				.toNonIndexed()
-				.scale(1.1, 1, 0.55)
-				.rotateX(PI / 2 + 0.5)
-				.translate(0.05 * (i - 1), y, r),
-		),
-	)
 
 // Where each pair hangs from, topmost first, and how long the halves of an arm are.
 const pairs = [
@@ -624,138 +533,15 @@ function pointing(pose, { t, side, noAt = -9 }) {
 	}
 }
 
-// A flattened lock of fur follows a bend from its buried root to a fine point.
-function lock(root, bend, tip, width, depth) {
-	const path = new THREE.QuadraticBezierCurve3(root, bend, tip)
-	const taper = [0.54, 0.95, 1, 0.78, 0.42, 0.015]
-	const points = [],
-		indices = []
-	const count = 8
-	for (const [i, scale] of taper.entries()) {
-		const t = i / (taper.length - 1)
-		const center = path.getPoint(t)
-		const along = path.getTangent(t)
-		const across = v(0, 0, 1).cross(along).normalize()
-		const out = v().crossVectors(along, across)
-		for (let j = 0; j < count; j++) {
-			const angle = (j * 2 * PI) / count
-			const point = center
-				.clone()
-				.addScaledVector(across, scale * width * cos(angle))
-				.addScaledVector(out, scale * depth * sin(angle))
-			points.push(point.x, point.y, point.z)
-			const a = i * count + j,
-				b = i * count + ((j + 1) % count)
-			if (i) indices.push(a - count, b - count, a, b - count, b, a)
-		}
-	}
-	const geometry = new THREE.BufferGeometry()
-	geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
-	geometry.setAttribute(
-		'uv',
-		new THREE.BufferAttribute(new Float32Array(taper.length * count * 2), 2),
-	)
-	geometry.setIndex(indices)
-	geometry.computeVertexNormals()
-	return geometry
-}
-
+// Every Gabán is cut from the same cloth.
 let sharedParts = null
-function gabanParts() {
-	if (sharedParts) return sharedParts
-	const first = -FACET / 2
-	const coat = [
-		[1.82, 0.5, 0.2, 0.95, 9],
-		[1.42, 0.55, 0.26, 1.05, 11],
-		[0.92, 0.6, 0.24, 1.0, 12],
-	]
-	const hideParts = [
-		new THREE.LatheGeometry(outline, SIDES, first),
-		...sides.map((side) =>
-			new THREE.SphereGeometry(0.17, 9, 7).scale(1, 1.05, 0.6).translate(side * 0.58, 2.16, -0.02),
-		),
-		...pairs.flatMap((pair) =>
-			sides.map((side) =>
-				new THREE.IcosahedronGeometry(THICK * 1.35, 1).translate(
-					pair.shoulder[0] * side,
-					pair.shoulder[1],
-					pair.shoulder[2],
-				),
-			),
-		),
-	]
-	// Two short locks on the crown, and a dark undercoat beneath each cheek ruff.
-	const deepParts = [
-		lock(v(-0.22, 2.31, 0.14), v(0.02, 2.42, 0.33), v(0.27, 2.3, 0.35), 0.069, 0.074),
-	]
-	hideParts.push(
-		lock(v(-0.1, 2.33, 0.18), v(-0.2, 2.39, 0.33), v(-0.37, 2.245, 0.32), 0.048, 0.075),
-	)
-	for (const s of sides) {
-		deepParts.push(
-			lock(v(s * 0.47, 2, 0.24), v(s * 0.61, 1.8, 0.33), v(s * 0.78, 1.68, 0.35), 0.132, 0.125),
-		)
-		hideParts.push(
-			lock(
-				v(s * 0.46, 2.06, 0.19),
-				v(s * 0.64, 1.94, 0.27),
-				v(s * 0.85, 1.86 + s * 0.025, 0.23),
-				0.107,
-				0.11,
-			),
-			lock(v(s * 0.42, 1.99, 0.29), v(s * 0.51, 1.81, 0.44), v(s * 0.6, 1.57, 0.45), 0.109, 0.09),
-			lock(
-				v(s * 0.43, 2.02, 0.29),
-				v(s * 0.54, 1.88, 0.435),
-				v(s * 0.72, 1.81, 0.39),
-				0.079,
-				0.077,
-			),
-		)
-	}
-	const bareParts = [
-		patch((u) => {
-			const round = sqrt(max(0, 1 - u ** 4))
-			return [0.78 * u, 0.84 - 0.5 * round, 0.84 + 0.52 * round]
-		}, 0.07),
-		patch((u) => {
-			const round = sqrt(max(0, 1 - abs(u) ** 4))
-			return [0.62 * u, 1.72 - 0.1 * round, 1.76 + 0.13 * round]
-		}, 0.13),
-	]
-	const innerEars = merged(
-		sides.map((side) =>
-			new THREE.SphereGeometry(0.1, 8, 6).scale(1, 1.05, 0.5).translate(side * 0.58, 2.16, 0.05),
-		),
-	)
-	const handGeo = (side) =>
-		merged([
-			new THREE.SphereGeometry(0.25, 11, 9).scale(1, 1.1, 0.62).translate(0, 0.2, 0),
-			new THREE.SphereGeometry(0.1, 8, 6)
-				.scale(1, 1.6, 0.9)
-				.rotateZ(0.6 * side)
-				.translate(-0.23 * side, 0.16, 0.07),
-		])
-	sharedParts = {
-		bodyHide: merged(hideParts),
-		coatHair: merged(coat.map((t) => tier(...t))),
-		coatShaded: merged(
-			coat.map(([y, drop, out, from, n]) => tier(y - 0.03, drop * 1.25, out, from, n, 0.45)),
-		),
-		bodyBare: merged(bareParts),
-		innerEars,
-		nose: new THREE.SphereGeometry(0.085, 8, 6).scale(1.35, 0.8, 0.7).translate(0, 1.86, 0.71),
-		deepFur: merged(deepParts),
-		legCyl: new THREE.CylinderGeometry(0.36, 0.34, 0.34, 10),
-		foot: new THREE.SphereGeometry(0.3, 10, 7).scale(1, 0.55, 1.4).translate(0, -0.06, 0.3),
-		limb: limb(THICK),
-		tufts: tufts(THICK),
-		elbow: new THREE.IcosahedronGeometry(THICK * 1.05, 1),
-		hands: [handGeo(1), handGeo(-1)],
-		band: new THREE.CylinderGeometry(0.265, 0.265, 0.15, 12).translate(0, -0.08, 0),
-	}
-	return sharedParts
-}
+const gabanParts = () =>
+	(sharedParts ??= {
+		body: bodyShape(),
+		legs: sides.map(legShape),
+		hands: pairs.map((_, p) => sides.map((side) => handShape(side, p === 2))),
+		sleeves: sleeveShapes(pairs),
+	})
 
 export function gabanFigure() {
 	const root = new THREE.Group()
@@ -776,27 +562,15 @@ export function gabanFigure() {
 		parent.add(mesh)
 		return mesh
 	}
-	const hide = material('gabanHide')
-	const deep = material('gabanDeep')
-	const bare = material('gabanBelly')
-	const paw = material('gabanPaw')
+	const pelt = own(makeStyleMaterial('gabanHide', { print: PELT }))
 	const ink = material('ink', true)
 	const parts = gabanParts()
 
-	const first = -FACET / 2
-	addShared(parts.bodyHide, hide)
-	const hair = own(makeStyleMaterial('gabanHide', { side: THREE.DoubleSide }))
-	const shaded = own(makeStyleMaterial('gabanDeep', { side: THREE.DoubleSide }))
-	addShared(parts.coatHair, hair)
-	addShared(parts.coatShaded, shaded)
-	addShared(parts.bodyBare, bare)
-	addShared(parts.nose, ink)
-	addShared(parts.innerEars, paw)
-	addShared(parts.deepFur, deep)
+	addShared(parts.body, pelt)
 	const look = jarFace(body, {
 		body: outline,
-		first,
-		facet: FACET,
+		first: 0,
+		facet: PI / 60,
 		y: 2.03,
 		size: 0.92,
 		add,
@@ -805,30 +579,30 @@ export function gabanFigure() {
 		browed: false,
 	})
 
-	// Legs like bolsters. They stay on the floor whatever the rest of him does.
-	const legs = sides.map((side) => {
-		const leg = new THREE.Group()
+	// They stay on the floor whatever the rest of him does.
+	const legs = sides.map((side, i) => {
+		const leg = addShared(parts.legs[i], pelt, root)
 		leg.position.set(side * 0.46, 0.2, 0.12)
-		root.add(leg)
-		addShared(parts.legCyl, hide, leg)
-		addShared(parts.foot, paw, leg)
 		return leg
 	})
 
+	// The sleeves are his own, since they are bent afresh every frame.
+	const { straight, spans } = parts.sleeves
+	const sleeves = own(new THREE.BufferGeometry())
+	sleeves.setIndex(straight.index)
+	sleeves.setAttribute('uv', straight.attributes.uv)
+	for (const name of ['position', 'normal'])
+		sleeves.setAttribute(name, straight.attributes[name].clone().setUsage(THREE.DynamicDrawUsage))
+	sleeves.boundingSphere = new THREE.Sphere(v(0, 1.5, 0.3), 3.4) // as far as he can reach
+	addShared(sleeves, pelt)
 	const arms = pairs.flatMap((pair, p) =>
-		sides.map((side, si) => {
-			const upper = addShared(parts.limb, hide)
-			addShared(parts.tufts, deep, upper)
-			const elbow = addShared(parts.elbow, hide)
-			const fore = addShared(parts.limb, hide)
-			addShared(parts.tufts, deep, fore)
-			// A mitten: one soft lump and a thumb.
-			const hand = new THREE.Group()
-			body.add(hand)
-			addShared(parts.hands[si], paw, hand)
-			if (p === 2) addShared(parts.band, material('gabanBand'), hand)
-			return { pair, side, upper, elbow, fore, hand }
-		}),
+		sides.map((side, si) => ({
+			pair,
+			side,
+			...spans[2 * p + si],
+			lies: { joint: v(), wrist: v() }, // as last drawn
+			hand: addShared(parts.hands[p][si], pelt),
+		})),
 	)
 
 	const from = v(),
@@ -838,20 +612,60 @@ export function gabanFigure() {
 		along = v(),
 		x = v(),
 		y = v(),
-		z = v()
+		z = v(),
+		before = v(),
+		after = v()
 	const basis = new THREE.Matrix4()
-	const stretch = (mesh, a, b) => {
-		along.copy(b).sub(a)
-		mesh.position.copy(a)
-		mesh.scale.y = along.length()
-		// Turned about its own length so that the hair hangs down.
-		y.copy(along).normalize()
-		z.set(0, -1, 0).addScaledVector(y, y.y)
-		if (z.lengthSq() < 0.01) z.set(0, 0, -1).addScaledVector(y, y.z)
-		x.crossVectors(y, z.normalize())
-		mesh.quaternion.setFromRotationMatrix(basis.makeBasis(x, y, z))
+	// Lays the sleeve from `from` by way of `joint` to `wrist`, with the elbow rounded off. Hair keeps to the
+	// side the elbow points.
+	function bendSleeve({ first, last, long, lies }, a, b) {
+		// At rest he leaves his arms where they are.
+		if (lies.joint.equals(joint) && lies.wrist.equals(wrist)) return
+		lies.joint.copy(joint)
+		lies.wrist.copy(wrist)
+		before.subVectors(joint, from).normalize()
+		after.subVectors(wrist, joint).normalize()
+		x.crossVectors(along, bend)
+		const soft = 0.5 * min(a, b)
+		const corner = a - soft
+		const { position, normal } = sleeves.attributes
+		const [p, n] = [position.array, normal.array]
+		const [p0, n0] = [straight.attributes.position.array, straight.attributes.normal.array]
+		const stretch = (a + b) / long
+		// Plain numbers, because there are thousands of corners and it runs every frame he moves.
+		const { x: fx, y: fy, z: fz } = from
+		const { x: bx, y: by, z: bz } = before
+		const { x: ax, y: ay, z: az } = after
+		const { x: xx, y: xy, z: xz } = x
+		for (let i = 3 * first; i < 3 * last; i += 3) {
+			const s = p0[i + 1] * stretch
+			const k = clamp((s - corner) / (2 * soft))
+			// The corner is a curve from one half of the arm to the other, and both run on straight from it.
+			const near = min(s, corner) + soft * k * (2 - k)
+			const far = soft * k * k + max(0, s - a - soft)
+			let dx = bx + (ax - bx) * k
+			let dy = by + (ay - by) * k
+			let dz = bz + (az - bz) * k
+			const d = 1 / (sqrt(dx * dx + dy * dy + dz * dz) || 1)
+			dx *= d
+			dy *= d
+			dz *= d
+			const ox = xy * dz - xz * dy
+			const oy = xz * dx - xx * dz
+			const oz = xx * dy - xy * dx
+			const [px, pz] = [p0[i], p0[i + 2]]
+			p[i] = fx + bx * near + ax * far + xx * px + ox * pz
+			p[i + 1] = fy + by * near + ay * far + xy * px + oy * pz
+			p[i + 2] = fz + bz * near + az * far + xz * px + oz * pz
+			const [nx, ny, nz] = [n0[i], n0[i + 1], n0[i + 2]]
+			n[i] = xx * nx + dx * ny + ox * nz
+			n[i + 1] = xy * nx + dy * ny + oy * nz
+			n[i + 2] = xz * nx + dz * ny + oz * nz
+		}
+		position.needsUpdate = normal.needsUpdate = true
 	}
-	function reach({ pair, side, upper, elbow, fore, hand }, pose) {
+	function reach(one, pose) {
+		const { pair, side, hand } = one
 		const set = (to, [a, b, c]) => to.set(a * side, b, c)
 		set(from, pair.shoulder)
 		set(wrist, pose.wrist)
@@ -869,9 +683,7 @@ export function gabanFigure() {
 			.copy(from)
 			.addScaledVector(along, down)
 			.addScaledVector(bend, sqrt(max(0, a * a - down * down)))
-		stretch(upper, from, joint)
-		stretch(fore, joint, wrist)
-		elbow.position.copy(joint)
+		bendSleeve(one, a, b)
 		set(y, pose.fingers).normalize()
 		set(z, pose.palm)
 		z.addScaledVector(y, -z.dot(y)).normalize()
