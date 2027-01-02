@@ -4,6 +4,9 @@
 import { readFileSync } from 'node:fs'
 import { OggVorbisDecoder } from '@wasm-audio-decoders/ogg-vorbis'
 
+// Only the music bus schedules a lower target during a sound effect.
+export let ducks = 0
+
 class Param {
 	constructor(value) {
 		this.value = value
@@ -16,7 +19,9 @@ class Param {
 		this.events.push({ value, t, ramp: true })
 	}
 	// The game uses these two on the music alone, which nobody plays here.
-	setTargetAtTime() {}
+	setTargetAtTime(value) {
+		if (value < this.value) ducks++
+	}
 	cancelScheduledValues() {}
 	// Its value at sample `i` onwards, asked in order.
 	reader(rate) {

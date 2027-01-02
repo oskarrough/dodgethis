@@ -1,6 +1,6 @@
 // Ears for a terminal: renders any sound on the board as the game plays it, sorts it the way an ear does, and
 // judges the creatures that attack. scripts/check-creature-sounds.js and scripts/sound-check.js listen with it.
-import './web-audio.js'
+import { ducks } from './web-audio.js'
 import { measure } from '../studio/sound/numbers.js'
 
 const audio = await import('../src/core/audio.js')
@@ -14,16 +14,42 @@ export function listen(id) {
 	if (!rendered.has(id)) rendered.set(id, render(id))
 	return rendered.get(id)
 }
-async function render(id) {
+async function render(id, play = () => playUse(audio, id)) {
 	const swap = kept[id]
 	const takes = []
 	for (const take of swap?.shuffle ?? [swap]) {
 		if (take) kept[id] = take
 		const url = swapUrl(take)
-		takes.push(await audio.render(() => playUse(audio, id), { warm: url ? [url] : [] }))
+		takes.push(await audio.render(play, { warm: url ? [url] : [] }))
 	}
 	if (swap) kept[id] = swap
 	return takes
+}
+
+// Exercise the live fact dispatcher, not the board (which plays the recipe directly).
+export async function checkDucking() {
+	const { createSounds } = await import('../src/modes/campaign/sounds.js')
+	const campaign = createSounds()
+	const facts = {
+		heron: { kind: 'coil' },
+		snapper: { kind: 'ratchet' },
+		king: { kind: 'king', act: 'wiggle' },
+	}
+	const missing = []
+	for (const [creature, { warning }] of Object.entries({
+		...attacks,
+		creature: { warning: 'creature.windup' },
+	})) {
+		const fact = facts[creature] ?? { kind: 'windup' }
+		let take = 0
+		await render(warning, () => {
+			const before = ducks
+			campaign.play(fact, null, { creature })
+			take++
+			if (ducks === before) missing.push(`${warning} take ${take} (${fact.kind})`)
+		})
+	}
+	return missing
 }
 
 // A sound as the ear sorts it: how loud each half octave from 90 Hz up is, every 25 ms from its first moment, in dB.

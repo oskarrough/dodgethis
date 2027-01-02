@@ -4,7 +4,7 @@
 // `--files` measures Oskar's library (sounds/osk-sfx/) instead; `--shortlist [words]` ranks library files for each
 // use the words pick (every use without words) and writes the top five to sounds/shortlists.json for the board.
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { attacks, hear, judge, listen } from './ear.js'
+import { attacks, checkDucking, hear, judge, listen } from './ear.js'
 import { libraryNumbers, writeShortlists } from './sound-library.js'
 import { check, measure } from '../studio/sound/numbers.js'
 import { uses } from '../studio/sound/uses.js'
@@ -25,12 +25,29 @@ if (args.includes('--files')) {
 	process.exit(0)
 }
 
+const missing = await checkDucking()
+for (const cue of missing) console.error(`${cue} did not duck the music`)
+if (!missing.length) console.log('All attack warnings duck the music.')
+
 const rows = []
-for (const [id, { source, music }] of Object.entries(uses))
-	if (!music) rows.push({ id, source, numbers: measure((await listen(id))[0]) })
+const builtins = []
+for (const [id, { source, music }] of Object.entries(uses)) {
+	if (music) continue
+	const takes = await listen(id)
+	for (const [index, take] of takes.entries()) {
+		const numbers = measure(take)
+		// Shortlists still need one reference level per real id. Keep .windup at the end for check().
+		if (!index) builtins.push({ id, source, numbers })
+		rows.push({
+			id: takes.length === 1 ? id : `${index + 1}/${takes.length} ${id}`,
+			source,
+			numbers,
+		})
+	}
+}
 const flags = check(rows)
 mkdirSync('sounds', { recursive: true })
-writeFileSync('sounds/builtins.json', JSON.stringify(rows)) // the built-in levels shortlists match, for sound:sync
+writeFileSync('sounds/builtins.json', JSON.stringify(builtins)) // the built-in levels shortlists match, for sound:sync
 const shown = rows.filter((row) =>
 	words.length
 		? words.some((word) => row.id.includes(word))
@@ -57,9 +74,13 @@ for (const { id, numbers } of shown)
 			? `${id.padEnd(22)} ${pad(numbers.length, 5)} ${pad(numbers.attack, 4)} ${pad(numbers.tail, 5)} ${pad(numbers.peak, 6)} ${pad(numbers.rms, 6)} ${pad(numbers.centroid, 6)}  ${(flags[id] ?? []).join('; ')}`
 			: `${id.padEnd(22)} silent`,
 	)
-console.log(`${Object.keys(flags).length} of ${rows.length} uses flagged.`)
-for (const id of words.filter((word) => uses[word] && !uses[word].music))
-	console.log(`\n${id}\n${picture((await listen(id))[0])}`)
+console.log(`${Object.keys(flags).length} of ${rows.length} takes flagged.`)
+async function pictures(id) {
+	const takes = await listen(id)
+	for (const [i, take] of takes.entries())
+		console.log(`\n${id}${takes.length > 1 ? ` take ${i + 1}` : ''}\n${picture(take)}`)
+}
+for (const id of words.filter((word) => uses[word] && !uses[word].music)) await pictures(id)
 for (const who of Object.keys(attacks).filter((name) => words.includes(name))) {
 	const { faults, ...heard } = await judge(who)
 	for (const [what, { id, name, far, under }] of Object.entries(heard)) {
@@ -67,19 +88,20 @@ for (const who of Object.keys(attacks).filter((name) => words.includes(name))) {
 		console.log(
 			`\n${who}'s ${what}, ${id}: ${level} your own catch, ${far.toFixed(2)} from ${name}'s, the nearest (0.25 at least)`,
 		)
-		console.log(picture((await listen(id))[0]))
+		await pictures(id)
 	}
 	for (const [fault, how] of faults) console.log(`  ${fault}: ${how}`)
 }
 
 if (args.includes('--shortlist')) {
-	const lists = await writeShortlists(words.length ? shown : rows)
-	for (const id of Object.keys(lists).filter((id) => shown.some((row) => row.id === id)))
+	const selected = builtins.filter(
+		({ id }) => !words.length || words.some((word) => id.includes(word)),
+	)
+	const lists = await writeShortlists(selected)
+	for (const id of Object.keys(lists).filter((id) => selected.some((row) => row.id === id)))
 		console.log(
 			`${id}: ${lists[id].map((candidate) => `${candidate.file} ×${candidate.gain}`).join(', ')}`,
 		)
-	console.log(
-		`Shortlists for ${words.length ? shown.length : rows.length} uses in sounds/shortlists.json.`,
-	)
+	console.log(`Shortlists for ${selected.length} uses in sounds/shortlists.json.`)
 }
-process.exit()
+process.exit(missing.length ? 1 : 0)
