@@ -157,7 +157,10 @@ async function readEnv() {
 	})()`)
 	if (new RegExp(job.softwareRenderer, 'i').test(env.renderer))
 		console.warn(
-			`play: drawing in software (${env.renderer}). Frame times and timed inputs are unreliable.`,
+			`play: drawing in software (${env.renderer}). Frame times and timed inputs are unreliable.` +
+				(env.viewport.width * env.viewport.height > 480 * 300
+					? ' For faster checks, try --size 480x300.'
+					: ''),
 		)
 	return env
 }

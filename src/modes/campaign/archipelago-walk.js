@@ -25,7 +25,7 @@ import { snapperPose } from './creatures/snapper.js'
 import { levelEncounter } from './level.js'
 import { createWorldPortals } from './world-portals.js'
 import { safeFooting } from './safe-footing.js'
-import { guestOptions, worldOptions, worldViews } from './world-views.js'
+import { guestOptions, viewPosition, worldOptions, worldViews } from './world-views.js'
 import { discoveries, worldJourney, worldMemory } from './progress.js'
 import { catalogue, levelName, winCount } from './catalogue.js'
 import { fightCount, ringOnlyCount } from './districts.js'
@@ -185,10 +185,8 @@ export function startArchipelago(
 	const fromStudio = params.get('from') === 'studio'
 	const plan = deckPlans.get(params.get('deck'))
 	const viewAt = worldViews.get(params.get('at'))
-	if (viewAt) {
-		for (const [key, value] of Object.entries(viewAt))
-			if (key === 'at' || !params.has(key)) params.set(key, value)
-	}
+	for (const [key, value] of Object.entries(viewAt?.defaults ?? {}))
+		if (!params.has(key)) params.set(key, value)
 	// Only a plain walk launched from Home may touch a save, even on Reload or Forward.
 	const guest = fromStudio || params.has('editor') || guestOptions.some((key) => params.has(key))
 	const gameId = guest ? null : history.state?.gameId
@@ -3968,7 +3966,9 @@ export function startArchipelago(
 		}
 	}
 	// ?at=x,y,z,yaw,pitch stands where a copied location was, on the ground below it.
-	const view5 = (params.get('at') ?? '').split(',').map(Number)
+	const view5 = viewAt
+		? viewPosition(archipelago, viewAt)
+		: (params.get('at') ?? '').split(',').map(Number)
 	if (wanted === null && view5.length === 5 && view5.every(Number.isFinite)) {
 		const [x, y, z, ny, np] = view5
 		const spot = sim.landing({ x, y: y + 0.05, z })

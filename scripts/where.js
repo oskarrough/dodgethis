@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { worldViews } from '../src/modes/campaign/world-views.js'
+import { viewPosition, worldViews } from '../src/modes/campaign/world-views.js'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const args = process.argv.slice(2)
@@ -13,19 +13,13 @@ const word = args
 	.trim()
 if (!word || word === '--help') {
 	console.log(
-		'Usage: bun run where <word or phrase | World location link> [--all]\nImplementation locations, feature-map entries, commands and scripts; --all shows every match.\nA pasted World link (/play?at=x,y,z,yaw,pitch) names the island, level-local and editor-plan coordinates and build source.',
+		'Usage: bun run where <word or phrase | World location link> [--all]\nImplementation locations, feature-map entries, commands and scripts; --all shows every match.\nA pasted World link (/play?at=x,y,z,yaw,pitch) names nearby views, the island, level-local and editor-plan coordinates and build source.',
 	)
 	process.exit(word ? 0 : 1)
 }
 const link = word.match(/(?:^|[?&])at=([^&#\s]+)/)
 if (link) {
 	const name = decodeURIComponent(link[1])
-	const at = (worldViews.get(name)?.at ?? name).split(',').map(Number)
-	if (at.length < 3 || at.slice(0, 3).some((n) => !Number.isFinite(n))) {
-		console.error('Link needs at=x,y,z,yaw,pitch with numeric x, y and z.')
-		process.exit(1)
-	}
-	const [x, y, z] = at
 	const { buildArchipelago, nearestIsland, placeName } = await import(
 		`${root}/src/modes/campaign/courts/archipelago.js`
 	)
@@ -34,9 +28,37 @@ if (link) {
 	const world = buildArchipelago(
 		params.has('lands') ? fourRoads(new Set(), {}, params.has('arcade')) : null,
 	)
+	const view = worldViews.get(name)
+	const at = view ? viewPosition(world, view) : name.split(',').map(Number)
+	if (at.length < 3 || at.slice(0, 3).some((n) => !Number.isFinite(n))) {
+		console.error('Link needs at=x,y,z,yaw,pitch with numeric x, y and z.')
+		process.exit(1)
+	}
+	const [x, y, z] = at
 	const island = nearestIsland(world, { x, y, z })
 	const f = (n) => Number(n.toFixed(2))
 	console.log(`Island: ${placeName(island)} (${island?.name ?? 'none'})`)
+	function nearbyViews(layout) {
+		const nearby = []
+		for (const [key, camera] of worldViews) {
+			const [vx, vy, vz] = viewPosition(layout, camera)
+			const distance = Math.hypot(x - vx, y - vy, z - vz)
+			if (distance <= 10) nearby.push({ key, distance })
+		}
+		return nearby.sort((a, b) => a.distance - b.distance)
+	}
+	const nearby = nearbyViews(world)
+	const flags = ['lands', 'arcade']
+		.filter((flag) => params.has(flag))
+		.map((flag) => `&${flag}`)
+		.join('')
+	for (const { key, distance } of nearby)
+		console.log(`Nearby view: /play?at=${key}${flags} (${f(distance)} m)`)
+	// A subject left behind when its level moved can still be found on the old plan.
+	if (!nearby.length && params.has('lands') && !params.has('arcade')) {
+		for (const { key, distance } of nearbyViews(buildArchipelago()))
+			console.log(`Nearby on the original map only: /play?at=${key} (${f(distance)} m)`)
+	}
 	if (island) {
 		const { x: ox, y: oy, z: oz } = island.offset
 		console.log(
@@ -59,6 +81,8 @@ if (link) {
 			return line < 0 ? null : `src/modes/campaign/courts/${file}:${line + 1} (${key})`
 		}
 		const named = {
+			'bridges-east': [['archipelago.js', "name: 'bridges-east'"]],
+			'bridges-west': [['archipelago.js', "name: 'bridges-west'"]],
 			mirrors: [
 				['regions.js', 'function buildMirrors('],
 				['mirror-pair.js', 'buildMirrorPair'],
