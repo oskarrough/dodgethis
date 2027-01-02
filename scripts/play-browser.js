@@ -71,7 +71,8 @@ async function waitForBoot() {
 			return Boolean(${pageReady})
 		})()`).catch(() => false)
 		if (state === true) return
-		if (state) throw new Error(state)
+		// Keep the reason beside the marker, so a grep for either finds both.
+		if (state) throw new Error(state.replace(/\s*\n\s*/g, ': '))
 		await sleep(0.2)
 	}
 }
