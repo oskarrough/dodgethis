@@ -203,7 +203,8 @@ export function clayGeometry(forms, parts = []) {
 	for (const form of forms) {
 		const g = shape(form)
 		if ((form.low ?? form.feet?.[0][1]) === 0 && !form.radius) pressIntoFloor(g, form.bevel)
-		const glazeTop = form.clay === 'celadon' ? (form.top ?? form.feet.at(-1)[1]) : -1
+		const top = form.top ?? form.feet?.at(-1)[1] ?? form.low + form.radius
+		const glazeTop = form.clay === 'celadon' ? top : -1
 		parts.push(pigment(g, clayColors[form.clay], glazeTop))
 		if (form.carving) carveGate(form, (cut, tint) => parts.push(pigment(cut, tint)))
 	}

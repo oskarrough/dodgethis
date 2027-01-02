@@ -57,7 +57,7 @@ export const catalogue = new Map([
 	[25, { encounter: level25 }],
 	[26, { encounter: level26 }],
 	// Its wins were saved under this name before it had a number.
-	[spillwayLevel, { encounter: spillway, island: 'spillway' }],
+	[spillwayLevel, { encounter: spillway, island: 'spillway', timeBySeed: true }],
 	[28, { encounter: veronica }],
 	[bajadaLevel, { encounter: bajada }],
 	[30, { encounter: stepBack }],

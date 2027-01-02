@@ -277,6 +277,14 @@ export function addHighCity(root, level, spawn, sun) {
 			arcade(78, 22, 28, 6, 1.3)
 			lantern(14, 78, 34, 7)
 			break
+		case 31:
+			lantern(-40, -74, 38, 6)
+			arcade(28, -80, 30, 5, 0.3)
+			hillside(-34, -58, 17, -1)
+			lantern(16, -66, 30, 4.5)
+			arcade(80, 10, 30, 6, 1.4)
+			hillside(12, 70, 19, 1)
+			break
 	}
 
 	const geometry = mergeGeometries(parts)

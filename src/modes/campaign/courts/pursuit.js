@@ -216,3 +216,35 @@ export function tollhouse([left, right, back, sill, west, east, rear, wing, sout
 		tree(-13, -1.6, 3.18, 0.85)
 	})
 }
+
+// Relevo. A guardhouse where Botijo minds the door. The wall around it is red, so that the glazed door
+// and the pot on its plate stand out from across the room, and the watch tower rises behind them.
+export function guardhouse(
+	[west, east, south, left, right, nookWest, nookEast, nookBack, pier],
+	{ wall, on },
+) {
+	for (const side of [west, east]) wall(side, 'biscuit', { cap: 'oxide', piers: 3.6 })
+	wall(south, 'biscuit', { cap: 'oxide' })
+	for (const jamb of [left, right]) wall(jamb, 'oxide', { cap: 'porcelain' })
+	for (const side of [nookWest, nookEast, nookBack]) wall(side, 'sand', { cap: 'oxide' })
+	wall(pier, 'porcelain', { cap: 'celadon' })
+	on([nookBack], ({ block, vault, dome, tree }) => {
+		const { x } = nookBack
+		block('biscuit', x, -10.6, 11.4, 3.8, -0.1, 4.9)
+		block('oxide', x, -10.6, 11.7, 4.1, 4.8, 5.1, 0.05)
+		for (const dx of [-4.2, 4.2])
+			vault('oxide', x + dx, -10.8, 2.7, 2.2, 5, 8.1, 0.8, 6.6, { rise: 0.8, bevel: 0.06 })
+		// One bell for the change of the guard, hung over the door.
+		vault('biscuit', x + 0.65, -10.8, 4.6, 2.4, 5, 12.6, 1.35, 9.4, {
+			rise: 1.35,
+			flare: 0.25,
+			bevel: 0.1,
+		})
+		block('celadon', x + 0.65, -10.8, 1.64, 1.64, 8.2, 8.5, 0.14)
+		dome('celadon', x + 0.65, -10.8, 8.45, 0.78)
+		block('umber', x + 0.65, -10.8, 0.16, 0.16, 9.1, 10.8, 0.03)
+		block('porcelain', x + 0.65, -10.8, 5, 2.8, 12.5, 12.9, 0.06)
+		dome('oxide', x + 0.65, -10.8, 12.85, 1.4)
+		tree(x - 2.2, -9.7, 5.08, 0.85)
+	})
+}

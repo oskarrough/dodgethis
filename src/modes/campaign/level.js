@@ -69,6 +69,8 @@ const courtSun = new Map([
 	[20, [-1.22, 1, 0.54]],
 	[23, [-0.96, 1, 0.28]],
 	[28, [0.6, 1, 2.05]],
+	// Over your left shoulder: the door, its keeper and the tower behind them all stand in the sun.
+	[31, [-0.72, 1, 0.8]],
 ])
 
 // Build a playable level (terrain, view, opening sim at t = 0) once so it can be previewed through

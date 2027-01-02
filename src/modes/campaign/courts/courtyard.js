@@ -11,6 +11,7 @@ import {
 	potteryWorks,
 	aqueductTerrace,
 	bullring,
+	guardhouse,
 	spearfisher,
 	shutters,
 	tollhouse,
@@ -38,6 +39,7 @@ const paving = {
 	23: '#e7ba95',
 	28: '#f2cf97',
 	26: '#e3bda1',
+	31: '#ebc59c',
 }
 
 export const courtyardPaving = (level) => paving[level] ?? '#f1cc9e'
@@ -88,6 +90,7 @@ for (const [level, build] of [
 	[23, tollhouse],
 	[26, colonnade],
 	[28, bullring],
+	[31, guardhouse],
 ])
 	courts.set(level, registerCourt(catalogue.get(level).encounter.boxes, build))
 
