@@ -157,7 +157,7 @@ export function softPot(scene, spot, signal, saved) {
 	// from the player's marks, never from the momentary hollow around the blow.
 	const { smoothstep } = THREE.MathUtils
 	const vertex = new THREE.Vector3()
-	let blow
+	let blow, imprint
 	function give(k) {
 		const position = body.geometry.attributes.position
 		function bend(p) {
@@ -232,6 +232,7 @@ export function softPot(scene, spot, signal, saved) {
 		blow = { point, normal, age: 0, force: Math.min(1, fact.speed / T.throwSpeed) }
 		if (dents.length === 2) {
 			age = 0
+			imprint = !fired && fact.part === 'belly' ? point : null
 			if (awake) return false
 			awake = true
 			wake()
@@ -256,7 +257,7 @@ export function softPot(scene, spot, signal, saved) {
 	const target = new THREE.Vector3()
 	const look = new THREE.Vector3()
 	let glance
-	function draw(dt, eye) {
+	function draw(dt, eye, take) {
 		if (!dt || (!dents.length && !blow)) return
 		if (awake) age += dt
 		const distance2 = root.position.distanceToSquared(eye)
@@ -293,13 +294,23 @@ export function softPot(scene, spot, signal, saved) {
 		const beat = age % 4.7
 		const blink = smoothstep(beat, 0.24, 0.34) - smoothstep(beat, 0.43, 0.65)
 		const open = smoothstep(age, 0.04, 0.19) * (1 - blink)
-		const notice = smoothstep(age, 0.5, 0.92)
+		// The two permanent hollows are its eyes. Remember the fresh one even
+		// after the clay springs back, then narrow the eyes at the culprit.
+		const inspect = imprint && !fired && take !== 'before'
+		const notice = inspect ? smoothstep(age, 0.62, 0.84) : smoothstep(age, 0.5, 0.92)
+		const squint = inspect ? smoothstep(age, 0.78, 0.96) - smoothstep(age, 1.22, 1.55) : 0
 		vessel.worldToLocal(target.copy(eye))
 		for (const { socket, pupil, inverse } of eyes) {
-			socket.scale.y = 0.07 + 0.93 * open
+			socket.scale.y = 0.07 + 0.93 * open * (1 - 0.32 * squint)
 			look.subVectors(target, socket.position).normalize().applyQuaternion(inverse)
 			pupil.position.x = 0.034 * look.x * notice
-			pupil.position.y = 0.032 * look.y * notice - 0.018 * (1 - notice)
+			pupil.position.y = 0.032 * look.y * notice
+			if (inspect && notice < 1) {
+				look.subVectors(imprint, socket.position).applyQuaternion(inverse)
+				const reach = (1 - notice) / Math.max(0.1, Math.hypot(look.x, look.y))
+				pupil.position.x += 0.034 * look.x * reach
+				pupil.position.y += 0.032 * look.y * reach
+			} else pupil.position.y -= 0.018 * (1 - notice)
 		}
 	}
 	const memory = () =>
