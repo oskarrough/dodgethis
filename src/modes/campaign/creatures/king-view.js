@@ -104,7 +104,9 @@ function kingPose(king, t) {
 				tilt: 0.2 * Math.sin(age * 25) * (1 - clamp(age / K.rise)),
 				turn: 0.25 * Math.sin(age * 22) * bump(age / K.rise),
 			}
-		case 'bare':
+		case 'bare': {
+			// He stops swinging and spreads out to lie down, as the sulk finds him.
+			const lying = ease((age - K.slink + 0.4) / 0.4)
 			return {
 				...base,
 				bare: true,
@@ -114,10 +116,11 @@ function kingPose(king, t) {
 				nod: 0.4 * ease((age - 0.7) / 0.5),
 				// One look back for the crown.
 				turn: 0.9 * bump((age - 1.3) / 0.9),
-				sway: 0.5 * Math.sin(age * 9),
-				splay: 0.25,
+				sway: 0.5 * Math.sin(age * 9) * (1 - lying),
+				splay: 0.25 + lying,
 				kick: age < 0.6 ? 1 : 0,
 			}
+		}
 		case 'sulk':
 			// Flat out, with a sigh now and then. Once you have stood back, the tail pats his own back.
 			return {

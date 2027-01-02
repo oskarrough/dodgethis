@@ -60,8 +60,15 @@ const D = {
 }
 const { clamp, damp, smoothstep } = THREE.MathUtils
 
-export function lasagnaAsleep(scene, sun, signal, solids = [], stonework = []) {
-	const figure = lasagnaFigure(sun)
+// Studio hands her the same `figure` each time it plays a scene from the start.
+export function lasagnaAsleep(
+	scene,
+	sun,
+	signal,
+	solids = [],
+	stonework = [],
+	figure = lasagnaFigure(sun),
+) {
 	scene.add(figure.root)
 	signal.addEventListener('abort', () => figure.dispose(), { once: true })
 

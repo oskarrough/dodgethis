@@ -28,6 +28,8 @@ import { sulking } from '../modes/campaign/creatures/heron-sulk-pose.js'
 import { fetchScenes, playFetch } from '../modes/campaign/creatures/snapper-scenes.js'
 import { pipeScenes, playPipe } from '../modes/campaign/creatures/jar-pipe-scenes.js'
 import { hunting } from './hunts.js'
+import { studioKing } from './king.js'
+import { studioLasagna, studioLasagnaHead } from './lasagna.js'
 import { pocketPuffer } from './pocket.js'
 import { studioOwl } from './stick-owl.js'
 import { weighed } from '../modes/campaign/creatures/snapper-weight.js'
@@ -1535,6 +1537,9 @@ export const subjects = [
 	heron(),
 	hunting('heron', 'Heron hunting'),
 	alfil(),
+	studioKing(),
+	studioLasagna(),
+	studioLasagnaHead(),
 	ferryman(),
 	copycat(),
 	copycatBridge(),
