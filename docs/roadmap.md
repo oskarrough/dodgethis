@@ -21,7 +21,11 @@ The [feature map](feature-map.md) lists everything that stands there. These rule
 
 ## Where the walk goes
 
-Within each region you keep a free order, with more than one way to contribute and no checklist to tick off. The neighbourhood changes as you go, so returning to the Aqueduct should feel like coming home. Each region owes us a new verb rather than a prescribed number of levels. Let us meet a lone Heron before the flock.
+This is the plan, and it isn't in the game yet. The Aqueduct sits in the middle of four distinct lands: Water, Mirrors, Altamesa and Heltborg. Choose whichever you like. Inside a land the levels come in order, and each victory physically opens the next stretch. You can always walk back and explore.
+
+Shape the geography first, then share the existing levels roughly equally between the four, each with a number in its region alongside its name. An optional Arcade skips the walking for people who just want to play through, and shares your progress.
+
+The neighbourhood changes as you go, so returning to the Aqueduct should feel like coming home. There's no checklist to tick off. Each region owes us a new verb. Let us meet a lone Heron before the flock.
 
 ## Where the fights go
 
