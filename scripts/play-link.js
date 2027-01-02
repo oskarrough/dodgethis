@@ -63,7 +63,7 @@ const HELP = `bun run play [options] <link> [step…]
   --size 1280x720  viewport, under 2000 px a side
   --settle 2       seconds to wait after the page loads
 Two or more shots also make one sheet, HHMMSS-sheet.jpg, at most 2000 px a side, each labelled with its name.
-Prints pictures, script errors and frame times. Exit 200: no browser slot came free in time; nothing ran.`
+Prints pictures, pointer lock at button and key events since the last load, script errors and frame times. Exit 200: no browser slot came free in time; nothing ran.`
 
 const root = join(import.meta.dir, '..')
 
@@ -480,6 +480,7 @@ if (taken.length >= 2 && deadline - Date.now() > 1000) {
 		console.error(`play: no contact sheet: ${error.message.split('\n')[0]}`)
 	}
 }
+if (report.pointerLock?.length) console.log(`pointer lock: ${report.pointerLock.join(' → ')}`)
 for (const [js, result] of report.evals)
 	console.log(`${js.split('\n')[0].slice(0, 60)} → ${JSON.stringify(result)}`)
 console.log(

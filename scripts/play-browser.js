@@ -427,6 +427,18 @@ async function installPlay() {
 		let left = ${Math.max(0, Math.round(warmup))}
 		const start = () => {
 			window.__play = { on: true, last: 0, startAt: performance.now(), ms: [], calls: [], tris: [] }
+			const canvas = document.querySelector('canvas.app')
+			__play.pointerLock = []
+			const record = (event) => {
+				if (event.repeat) return
+				const target = document.pointerLockElement
+				const lock = !target ? 'free' : target === canvas ? 'canvas' : 'other'
+				const input = event.code ?? ['left', 'middle', 'right'][event.button]
+				const ms = Math.round(performance.now() - __play.startAt)
+				__play.pointerLock.push(ms + 'ms ' + event.type + (input ? ' ' + input : '') + '=' + lock)
+			}
+			for (const type of ['mousedown', 'mouseup', 'keydown', 'keyup', 'pointerlockchange', 'pointerlockerror'])
+				window.addEventListener(type, record, true)
 			const perf = ${trackPerf ? 'window.game?.perf' : 'null'}
 			if (perf) { perf.enabled = true; perf.reset() }
 			const tick = (now) => {
@@ -550,6 +562,7 @@ async function finish() {
 						const perfReport = ${Boolean(job.fps)} && perf ? perf.report() : null
 						if (${Boolean(job.fps)} && perf) perf.enabled = false
 						return {
+							pointerLock: p?.pointerLock,
 							ms: p?.ms ?? [],
 							calls: p?.calls ?? [],
 							tris: p?.tris ?? [],
@@ -561,6 +574,7 @@ async function finish() {
 				last,
 			),
 		).data?.result
+		report.pointerLock = raw?.pointerLock
 		const ms = [...(raw?.ms ?? [])].sort((a, b) => a - b)
 		const at = (q) => Math.round(ms[Math.floor((ms.length - 1) * q)] * 10) / 10
 		if (ms.length) report.frames = { count: ms.length, median: at(0.5), p95: at(0.95), max: at(1) }
