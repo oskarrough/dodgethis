@@ -823,7 +823,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					turnAge = 0
 					if (arrows.size === 1) turnBy(e.code === 'ArrowLeft' ? T.arrow.tap : -T.arrow.tap)
 				} else if (e.code === 'KeyE' && workshop) return openLevelEditor()
-				if (e.key === 'Enter' && !active) confirmCard(false)
+				if (e.key === 'Enter') confirmCard(false)
 				else if (e.code === 'KeyC' && (phase === 'replay' || (phase === 'play' && active)))
 					clickAction()
 				else if (e.code === 'KeyR') {
