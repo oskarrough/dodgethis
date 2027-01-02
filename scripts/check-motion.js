@@ -5,6 +5,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { crc32, deflateSync } from 'node:zlib'
 import * as THREE from 'three'
+import { FORWARD_LAYER } from '../src/core/stylepass.js'
 
 // What was wrong when the check was made. Only ever take lines away: mend the creature and the check
 // asks you to delete its line. A new creature gets none.
@@ -54,21 +55,25 @@ const everyday = new THREE.Layers()
 // The creature's own solid parts. What lies loose on the stage is the floor or the ball.
 function parts(stage) {
 	const found = []
+	const painted = []
 	function walk(o) {
 		if (!o.visible) return
 		const material = [o.material].flat()[0]
 		if (
 			o.isMesh &&
 			o.parent !== stage &&
-			o.layers.test(everyday) &&
-			material.side !== THREE.BackSide
-		)
-			if (!material.transparent) found.push(o)
+			material.side !== THREE.BackSide &&
+			!material.transparent
+		) {
+			if (o.layers.test(everyday)) found.push(o)
+			else if (o.layers.isEnabled(FORWARD_LAYER)) painted.push(o)
+		}
 		o.children.forEach(walk)
 	}
 	stage.updateMatrixWorld(true)
 	walk(stage)
-	return found
+	// A figure painted entirely in vertex colours, like the Lamp Moth, has no opaque pass.
+	return found.length ? found : painted
 }
 
 function points(mesh, few = Infinity) {

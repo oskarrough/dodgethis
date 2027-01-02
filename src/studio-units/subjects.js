@@ -38,6 +38,7 @@ import { studioBell } from './little-bell.js'
 import { studioChair } from './chair.js'
 import { studioDoorkeeper } from './doorkeeper.js'
 import { studioSopor } from './sopor.js'
+import { studioLampMoth } from './lamp-moth.js'
 import { weighed } from '../modes/campaign/creatures/snapper-weight.js'
 import { alfilFigure } from '../modes/campaign/creatures/alfil-figure.js'
 import { ALFIL, alfilPose, createAlfil } from '../modes/campaign/creatures/alfil.js'
@@ -1607,6 +1608,7 @@ export const subjects = [
 	studioChair(),
 	studioDoorkeeper(),
 	studioSopor(),
+	studioLampMoth(),
 	studioTwins(),
 	stoneFollower(),
 	traveller(),

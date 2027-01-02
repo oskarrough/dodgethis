@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
 import { bump, clamp, ease, easeOver, wrap } from '../creatures/motion.js'
 
@@ -8,90 +7,256 @@ const cream = '#fff0bd'
 const copper = '#e87745'
 const { sin, cos } = Math
 
-// Millimetres from the feet, facing +z. The pale stripe runs all the way
-// round the collar. You see the back as often as the front on this ride.
-function mothParts() {
-	function paint(geometry, tint, shade = tint) {
-		const colors = []
-		const normal = geometry.attributes.normal
-		const dark = new THREE.Color(shade)
-		const light = new THREE.Color(tint)
-		for (let i = 0; i < normal.count; i++) {
-			const k = clamp(0.52 + normal.getY(i) * 0.6 - normal.getX(i) * 0.25)
-			colors.push(...dark.clone().lerp(light, k).toArray())
+// Join successive rings of painted clay. A single point closes each end.
+function ceramic() {
+	const positions = [],
+		colors = [],
+		indices = []
+	function loft(count, sections, sample) {
+		let prev
+		for (const section of sections) {
+			const ring = []
+			for (let i = 0; i < count; i++) {
+				const angle = (i * 2 * Math.PI) / count
+				const [x, y, z, tint, value = 1, tip] = sample(section, sin(angle), cos(angle), i)
+				ring.push(positions.length / 3)
+				positions.push(x, y, z)
+				colors.push(...new THREE.Color(tint).multiplyScalar(value).toArray())
+				if (tip) break
+			}
+			if (prev)
+				for (let i = 0; i < count; i++) {
+					const j = (i + 1) % count
+					if (prev.length > 1) indices.push(prev[i], prev[j], ring[i] ?? ring[0])
+					if (ring.length > 1) indices.push(prev[j] ?? prev[0], ring[j], ring[i])
+				}
+			prev = ring
 		}
-		geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
-		return geometry
 	}
-	const oval = (x, y, z, w, h, d, tint, shade) =>
-		paint(new THREE.SphereGeometry(1, 16, 10).scale(w, h, d).translate(x, y, z), tint, shade)
-	const sides = [-1, 1]
-	const body = [
-		oval(0, 64, -8, 74, 65, 66, '#765068', ink),
-		oval(0, 100, 0, 84, 36, 76, '#ffcb78', '#bd593c'),
-		oval(0, 119, 0, 102, 29, 82, cream, '#da8d59'),
-		oval(0, 170, 0, 113, 81, 93, '#514067', '#201c39'),
-	]
-	const feelers = []
-	const eyes = []
-	for (const s of sides) {
-		body.push(oval(s * 44, 17, 61, 29, 19, 40, '#503750', ink))
-		eyes.push(oval(s * 44, 0, 86, 10, 15, 5, cream))
-		const stem = new THREE.QuadraticBezierCurve3(
-			new THREE.Vector3(s * 41, 0, 0),
-			new THREE.Vector3(s * 55, 74, 8),
-			new THREE.Vector3(s * 116, 88, 16),
-		)
-		feelers.push(
-			paint(new THREE.TubeGeometry(stem, 8, 5, 6), ink),
-			oval(0, 0, 0, 28, 12, 12, '#ffc77f', copper)
-				.rotateZ(s * 0.28)
-				.translate(s * 115, 88, 16),
-		)
+	function finish() {
+		const g = new THREE.BufferGeometry()
+		g.setIndex(indices)
+		g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+		g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+		return g
 	}
+	return { loft, finish }
+}
 
-	// A pair of clipped points, with the same moon on both faces of each wing.
-	const feather = (outline, tint, scale = 1) => {
-		const shape = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)))
-		const g = new THREE.ShapeGeometry(shape)
-		g.translate(-96, -30, 0).scale(scale, scale, 1).translate(96, 30, 0)
-		return paint(g, tint)
-	}
-	const fore = [
-		[0, 0],
-		[52, 72],
-		[149, 109],
-		[198, 104],
-		[179, 46],
-		[145, 9],
-		[84, -15],
-	]
-	const aft = [
-		[0, 2],
-		[92, 33],
-		[130, -20],
-		[98, -65],
-		[49, -55],
-	]
-	const wing = [feather(aft, ink), feather(fore, ink)]
-	for (const s of sides) {
-		wing.push(
-			feather(aft, '#ba5261', 0.85).translate(0, 0, s),
-			feather(fore, copper, 0.87).translate(0, 0, s * 2),
-			feather(
-				[
-					[58, 1],
-					[92, 74],
-					[113, 80],
-					[95, 4],
-				],
-				cream,
-			).translate(0, 0, s * 3),
-			paint(new THREE.CircleGeometry(20, 12).translate(143, 57, s * 3), ink),
-			paint(new THREE.CircleGeometry(11, 12).translate(143, 57, s * 4), cream),
+// Millimetres from the feet, facing +z. A turned belly, a fluted ruff of
+// porcelain and a dark hood pinched down between the eyes.
+function mothParts() {
+	const body = ceramic(),
+		eyes = ceramic(),
+		feelers = ceramic(),
+		wing = ceramic()
+	const plum = '#5e4059',
+		honey = '#ffba6b',
+		rust = '#aa4940'
+	body.loft(
+		24,
+		[
+			[8, 0, 0, ink],
+			[16, 47, 44, ink],
+			[36, 65, 56, plum],
+			[44, 67, 60, ink],
+			[47, 68, 61, copper],
+			[51, 70, 62, honey],
+			[54, 71, 63, ink],
+			[70, 76, 67, plum],
+			[85, 74, 68, ink],
+			[90, 83, 74, rust, 4],
+			[101, 98, 86, honey, 9],
+			[106, 102, 90, cream, 10],
+			[118, 104, 89, cream, 6],
+			[130, 91, 78, '#d48053'],
+			[126, 72, 69, ink],
+			[140, 96, 85, ink],
+			[163, 106, 94, '#352844'],
+			[183, 107, 93, ink],
+			[198, 112, 97, '#211934', 13],
+			[202, 111, 97, '#805672', 13],
+			[221, 96, 85, '#60486c', 9],
+			[243, 62, 54, '#856078', 3],
+			[250, 29, 25, '#a37b86'],
+			[251, 0, 0, '#a37b86'],
+		],
+		([y, w, d, tint, dip = 0], x, z, i) => {
+			const pleat = y < 125 && i % 3 === 0
+			const drop = dip * (y < 125 ? Number(pleat) : Math.max(0, z) ** 24)
+			return [
+				x * w,
+				y - drop,
+				z * d + (y < 90 ? -13 : 0),
+				tint,
+				(0.85 - 0.26 * x + 0.1 * z) * (pleat ? 0.86 : 1),
+				!w,
+			]
+		},
+	)
+	for (const s of [-1, 1]) {
+		// Crooked feet tucked under the lip, toes splayed.
+		body.loft(
+			10,
+			[
+				[5, 0, 29, ink],
+				[36, 23, 26, ink],
+				[65, 26, 18, plum],
+				[83, 22, 12, copper],
+				[98, 13, 10, honey],
+				[104, 0, 9, honey],
+			],
+			([z, r, y, tint], x, h) => [
+				s * (32 + z * 0.2) + r * x,
+				y + h * r * 0.62,
+				z,
+				tint,
+				0.76 + 0.32 * h,
+				!r,
+			],
 		)
+		eyes.loft(
+			12,
+			[
+				[0, -15],
+				[8, -10],
+				[10, 2],
+				[9, 11],
+				[6, 14],
+				[0, 15],
+			],
+			([r, y], x, z) => [
+				s * (42 + x * r),
+				y,
+				89 + z * r * 0.68 - x * r * 0.38,
+				cream,
+				0.95 + 0.16 * z,
+				!r,
+			],
+		)
+		// The comb of each antenna grows into a curled flame.
+		feelers.loft(
+			8,
+			[
+				[37, 0, 8, ink],
+				[42, 37, 5, ink],
+				[55, 60, 4, plum],
+				[73, 76, 5, ink],
+				[86, 85, 10, rust],
+				[103, 91, 14, copper],
+				[120, 98, 10, honey],
+				[129, 107, 5, cream],
+				[134, 120, 0, cream],
+			],
+			([x, y, r, tint], u, v) => [
+				s * (x - u * r * 0.55),
+				y + u * r,
+				y * 0.14 + v * r * 0.74,
+				tint,
+				0.82 + 0.28 * u + 0.1 * v,
+				!r,
+			],
+		)
+		for (let i = 0; i < 3; i++)
+			feelers.loft(
+				6,
+				[
+					[0, 4],
+					[0.45, 5],
+					[1, 0],
+				],
+				([t, r], u, v) => [
+					s * (62 + i * 13 + t * (8 + i * 4) + u * r),
+					67 + i * 10 - t * (19 - i * 2),
+					10 + v * r,
+					copper,
+					0.78 + 0.24 * v,
+					!r,
+				],
+			)
 	}
-	return [body, eyes, feelers, wing].map((parts) => mergeGeometries(parts))
+	// Two cupped lobes. Each painted moon is the centre of its own fan;
+	// the bands run out to a scalloped, ink-dipped edge on both faces.
+	function fan(outline, cx, cy, depth, base) {
+		for (const side of [-1, 1])
+			wing.loft(
+				outline.length,
+				[
+					[0, cream],
+					[0.14, cream],
+					[0.16, ink],
+					[0.28, ink],
+					[0.31, honey],
+					[0.34, base],
+					[0.59, base],
+					[0.61, cream],
+					[0.68, cream],
+					[0.71, base],
+					[0.84, rust],
+					[0.86, ink],
+					[1, ink],
+				],
+				([r, tint], u, v, i) => {
+					const [x, y] = outline[i]
+					// Keep the pupil round, then follow the contour out to the edge.
+					const moon = Math.min(0.46, 22 / Math.hypot(x - cx, y - cy))
+					const t = r <= 0.34 ? (moon * r) / 0.34 : moon + ((1 - moon) * (r - 0.34)) / 0.66
+					return [
+						cx + (x - cx) * t,
+						cy + (y - cy) * t,
+						depth - 22 * t * t + side * 12 * (1 - t * t),
+						tint,
+						0.86 + (0.22 * (y - cy) * t) / 70 + 0.09 * side,
+						!r,
+					]
+				},
+			)
+	}
+	fan(
+		[
+			[0, 2],
+			[75, 30],
+			[128, 13],
+			[140, -17],
+			[130, -39],
+			[118, -41],
+			[111, -58],
+			[90, -68],
+			[78, -63],
+			[64, -72],
+			[43, -65],
+			[23, -40],
+		],
+		86,
+		-29,
+		-14,
+		'#bf5162',
+	)
+	fan(
+		[
+			[0, 0],
+			[32, 50],
+			[65, 82],
+			[109, 103],
+			[166, 116],
+			[207, 112],
+			[195, 84],
+			[196, 65],
+			[181, 42],
+			[170, 39],
+			[166, 24],
+			[145, 10],
+			[135, 12],
+			[113, -5],
+			[72, -14],
+			[30, -10],
+		],
+		136,
+		56,
+		13,
+		copper,
+	)
+	return [body, eyes, feelers, wing].map((part) => part.finish())
 }
 
 export function addLampMoths(head, cup, wick, wall) {
@@ -210,6 +375,7 @@ export function addLampMoths(head, cup, wick, wall) {
 		right.rotation.copy(small.right.rotation)
 	}
 	return {
+		lead: riders[0].body,
 		draw,
 		hitsShadow(x, y, z) {
 			return (
