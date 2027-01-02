@@ -3,7 +3,7 @@
 // and then says so, rather than leaving an agent stuck in a queue. Wrap other browser work the same way:
 //   bun run capture -- <command…>     bun run capture --status
 // A wrapped command draws on the GPU, gets a session of its own if it names none, and is stopped after three minutes.
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const SLOTS = [1, 2, 3].map((n) => `/tmp/dodgethis-capture-${n}`)
@@ -116,20 +116,10 @@ export function run(cmd, args, { quiet = false, env } = {}) {
 	return text
 }
 
-// WSLg exposes the Windows GPU through GL. Asking for Vulkan there can silently pick SwiftShader.
-export function chromeArgs({ remoteWsl = false, checkout = false, uncapped = false } = {}) {
-	const wsl = remoteWsl || existsSync('/dev/dxg')
-	let args = `--enable-gpu,--use-angle=${wsl ? 'gl' : 'vulkan'},--ignore-gpu-blocklist`
-	if (wsl) {
-		// Keep the WSL play workaround confined to the server we start, never arbitrary URLs.
-		if (checkout) args += ',--disable-gpu-sandbox,--disable-gpu-watchdog'
-		args += ',--disable-gpu-compositing'
-	}
-	if (uncapped) args += ',--disable-gpu-vsync,--disable-frame-rate-limit'
-	return args
-}
-export const GPU_ARGS = chromeArgs()
-export const UNCAPPED_ARGS = chromeArgs({ uncapped: true })
+// On WSL, Vulkan can fall back to software, but forcing GL alone failed to create a WebGL context.
+// Keep Chrome's GPU sandbox and watchdog on. Play warns before timed inputs run in software.
+export const GPU_ARGS = '--enable-gpu,--use-angle=vulkan,--ignore-gpu-blocklist'
+export const UNCAPPED_ARGS = `${GPU_ARGS},--disable-gpu-vsync,--disable-frame-rate-limit`
 
 // Mute the device, not the page: Web Audio analysers must still see the mix.
 // agent-browser splits on newlines or commas before flags, not commas inside a value.

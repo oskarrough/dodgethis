@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util'
 import { guestOptions } from '../src/modes/campaign/world-views.js'
 import { catalogue } from '../src/modes/campaign/catalogue.js'
 import { savedGames } from '../src/modes/campaign/saved-games.js'
-import { chromeArgs, runLocked, safeChromeArgs } from './capture.js'
+import { GPU_ARGS, runLocked, safeChromeArgs, UNCAPPED_ARGS } from './capture.js'
 import { lanHost } from './dev-agent-lan.js'
 import {
 	buildPerfRun,
@@ -425,9 +425,7 @@ const job = {
 				challengeSeconds: sampling.challengeSeconds,
 			}
 		: null,
-	args: safeChromeArgs(
-		chromeArgs({ remoteWsl: values.wsl, checkout: usesCheckoutServer, uncapped }),
-	),
+	args: safeChromeArgs(uncapped ? UNCAPPED_ARGS : GPU_ARGS),
 	softwareRenderer: SOFTWARE_RENDERER.source,
 }
 const encoded = Buffer.from(JSON.stringify(job)).toString('base64')
