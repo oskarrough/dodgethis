@@ -39,6 +39,12 @@ async function liveCommit() {
 }
 
 const wanted = Bun.argv[2] ?? '@-'
+if (wanted === '--help' || wanted === '-h') {
+	console.log(`Usage: bun run live [change]
+Wait up to ${WAIT} seconds for ${SITE} to include a jj change (default @-).
+Exit 0 when live, 1 otherwise.`)
+	process.exit(0)
+}
 const target = jj('log', '--no-graph', '-r', wanted, '-T', 'commit_id ++ "\\n"')
 if (!target.ok || !/^[0-9a-f]{40}$/.test(target.out)) {
 	console.error(`live: "${wanted}" is not one change${target.error ? `: ${target.error}` : ''}`)

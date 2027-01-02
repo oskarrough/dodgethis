@@ -48,6 +48,7 @@ const HELP = `bun run play [options] <link> [step…]
          shot[:name]       a JPEG without debug overlays in runs/screenshots/play/ (default)
          debug-shot[:name] keep any visible debug overlays
          eval:<js>         print the result
+  --keep           preserve existing name.jpg links, even when reusing a shot name
   --save '<json>'  put a saved game into the fresh browser before the game loads, e.g.
                    --save '{"cleared":[1,2],"at":{"x":0,"y":0.9,"z":75,"yaw":0,"pitch":0}}'
                    (numbers in cleared are island levels); /play enters through Home’s first slot
@@ -132,6 +133,7 @@ const { values, positionals } = parseArgs({
 	allowPositionals: true,
 	options: {
 		help: { type: 'boolean' },
+		keep: { type: 'boolean' },
 		wsl: { type: 'boolean' },
 		fps: { type: 'boolean' },
 		'world-fps': { type: 'boolean' },
@@ -165,6 +167,15 @@ if (values.compare?.includes('..') && !link && !worldFps && !values.fps && !valu
 if (values.help || (!link && !worldFps)) {
 	console.log(HELP)
 	process.exit(values.help ? 0 : 1)
+}
+for (const step of steps) {
+	const [verb] = step.split(':', 1)
+	if (!['move', 'click', 'right'].includes(verb)) continue
+	const coords = step.slice(verb.length + 1).split(',')
+	if (coords.length !== 2 || coords.some((n) => !n.trim() || !Number.isFinite(Number(n)))) {
+		console.error(`play: "${step}" needs two coordinates. Use ${verb}:x,y, e.g. ${verb}:640,360`)
+		process.exit(1)
+	}
 }
 if ((values.record || values.compare) && !uncapped) {
 	console.error(
@@ -324,9 +335,11 @@ const shots = join(root, 'runs/screenshots/play')
 if (!process.env.DT_PLAY_DEADLINE) {
 	// Clear last run's shortcuts before waiting for a browser. Keep the dated originals.
 	await mkdir(shots, { recursive: true })
-	for (const entry of await readdir(shots, { withFileTypes: true })) {
-		if (entry.isSymbolicLink() && entry.name.endsWith('.jpg')) await unlink(join(shots, entry.name))
-	}
+	if (!values.keep)
+		for (const entry of await readdir(shots, { withFileTypes: true })) {
+			if (entry.isSymbolicLink() && entry.name.endsWith('.jpg'))
+				await unlink(join(shots, entry.name))
+		}
 	const limit = Math.max(1, deadline - Date.now() - 250)
 	const run = Bun.spawnSync(['timeout', '-k', '0.2', String(limit / 1000), ...commandLine], {
 		stdio: ['inherit', 'inherit', 'inherit'],
@@ -465,7 +478,7 @@ for (const { name, data } of report.shots) {
 	try {
 		const existing = await lstat(alias)
 		// Only replace our own link; a regular file under that name is someone else's.
-		if (existing.isSymbolicLink()) await unlink(alias)
+		if (!values.keep && existing.isSymbolicLink()) await unlink(alias)
 		else blocked = true
 	} catch (error) {
 		if (error.code !== 'ENOENT') throw error
