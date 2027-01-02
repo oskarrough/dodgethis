@@ -18,6 +18,7 @@ export function createPerformanceMonitor(capacity = 1800) {
 				summary[key] = values.length
 					? {
 							mean: values.reduce((a, b) => a + b, 0) / values.length,
+							p50: values[Math.ceil(values.length * 0.5) - 1],
 							p95: values[Math.ceil(values.length * 0.95) - 1],
 							max: values.at(-1),
 						}
