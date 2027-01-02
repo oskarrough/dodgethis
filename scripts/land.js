@@ -175,7 +175,7 @@ function land(args) {
 		fetch()
 		if (!log(`${tip} & ::main@origin`).length)
 			throw new Error(`Pushed ${tip.slice(0, 8)} but main@origin does not contain it!`)
-		// Only move a private checkout. Even a clean shared one can change during jj new.
+		// The shared checkout has its own guard below.
 		if (
 			!log(`${tip}::@`).length &&
 			log('@ & empty() & description(exact:"") ~ present(default@)').length
@@ -184,24 +184,27 @@ function land(args) {
 		console.log(
 			`Landed ${tip.slice(0, 8)} on main:\n${list}\nTo test it on the live site: bun run live ${tip.slice(0, 8)}`,
 		)
-		warnIfSharedBehind(tip)
+		updateSharedCheckout(tip)
 		return
 	}
 	throw new Error('main moved three times while testing; nothing landed. Run it again.')
 }
 
-function warnIfSharedBehind(tip) {
-	const missing = `present(default@) ~ ${tip}::`
+function updateSharedCheckout(tip) {
 	try {
-		if (!sh(['jj', 'log', '--ignore-working-copy', '--no-graph', '-r', missing, '-T', 'commit_id']))
-			return
-	} catch (error) {
-		console.warn(`Could not check the shared checkout: ${error.message}`)
-		return
+		if (!log(`present(default@) ~ ${tip}::`).length) return
+		if (!log('@ & default@').length) {
+			const cwd = sh(['jj', 'workspace', 'root', '--name', 'default'])
+			// Check inside jj new, after it snapshots local edits. No matching destination
+			// means no checkout. The single parent must already be on main.
+			const clean = '@ & default@ & empty() & description(exact:"") ~ merges()'
+			const target = `main@origin & descendants(parents(${clean}))`
+			if (sh(['jj', 'new', target], { cwd, ok: true })) return
+		}
+	} catch {
+		// A failed local update must not turn a successful push into a failed landing.
 	}
-	console.warn(
-		`The shared checkout doesn't include ${tip.slice(0, 8)} yet. Use the live site above, not :5173.\nCheck with anyone editing there and run jj st before updating it.`,
-	)
+	console.warn(`Shared checkout not updated to ${tip.slice(0, 8)}. Use the live site, not :5173.`)
 }
 
 const alive = (pid) => {
