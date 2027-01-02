@@ -4,7 +4,7 @@ import { glowMaterial } from '../../../core/marks.js'
 import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass.js'
 import { onSlab } from '../courts/doorkeeper-lodge.js'
 import T from '../tune.js'
-import { jarFace } from '../../../core/creatures/jar-face.js'
+import { doorkeeperClay, TALL } from './doorkeeper-figure.js'
 import { lodgeTug } from './lodge-tug.js'
 import { lampSpark } from './lamp-spark.js'
 import { bump, clamp, ease, easeOver, wrap } from './motion.js'
@@ -28,7 +28,7 @@ import { stairPennants } from './stair-pennants.js'
 // swallows it, sits down hard, and the door goes down and stays. He gives the ball back, and holds
 // the door for you ever after, beaming. He will never know.
 //
-// Behind the door sleep his three little ones, and one of them is after your ball (lodge-tug.js).
+// Their bodies are in doorkeeper-figure.js. Behind the door sleep his three little ones, and one of them is after your ball (lodge-tug.js).
 //
 // With all three little ones awake there is nothing more to do in their room. They look past you at the
 // door, jump down and hop out by you on either side, and the biggest waits in the doorway until you come.
@@ -39,7 +39,6 @@ import { stairPennants } from './stair-pennants.js'
 // `keeper.ball(sim)` runs after each step of the sim, and `keeper.shake(devices, door)` on the frame's devices
 // before they are drawn.
 
-const TALL = 0.82
 const HALF = 0.22 // half his footprint, for the collider
 const FAR = 36 // metres: he hops and waves at whoever comes along the bridge
 const HAIL = 2.6 // seconds from one wave to the next
@@ -47,6 +46,7 @@ const CALLS = 4 // times he calls you out of the room aloud; after that he only 
 const CALL = 14 // metres his knocking carries at half strength; all else fades from 4
 // Seconds from the last bell until each little one jumps down, the biggest last.
 const AWAY = [1.3, 2.6, 1.9]
+const CLIMB = 0.5 // seconds for a caught one to hop back up over the beds
 const PACE = 3.3 // m/s, and a hop for every STRIDE metres
 const STRIDE = 0.72
 const COME = 2.9 // metres from the one waiting outside the door at which he goes on
@@ -65,7 +65,8 @@ const MEET = { leap: 0.55, shows: 1, takes: 1.8, home: 4.2, high: 1.75, stagger:
 const SNAP = 0.16 // to tip forward and catch a throw that would have hit him in the face
 const GULP = 0.42 // from the catch to the bottom
 const KEEP = 1.7 // and how long he holds on to it before it comes back up
-const SKIN = { body: 'terracotta', band: 'cream' }
+const RAISE = 0.7 // radians: any higher and a waving fist would go into his neck
+const BREATH = { awake: 0.012, asleep: 0.02 } // how much taller each breath makes them
 
 // Everything a mood does to him. `mouth` runs from a sulk (-1) to a beam (1).
 const moods = {
@@ -193,141 +194,18 @@ const moods = {
 	},
 }
 
-function buildPot(owned) {
-	const materials = {}
-	const material = (role, flat = false) =>
-		(materials[role + flat] ??= (() => {
-			const m = makeStyleMaterial(role, { flat })
-			owned.push(m)
-			return m
-		})())
-	const add = (geometry, m, parent) => {
-		owned.push(geometry)
-		const mesh = new THREE.Mesh(geometry, m)
-		parent.add(mesh)
-		return mesh
-	}
-	const root = new THREE.Group()
-	const body = new THREE.Group() // leans and squashes about his foot
-	root.add(body)
-	const p = (r, y) => new THREE.Vector2(r, y)
-	const profile = [
-		p(0.15, 0),
-		p(0.17, 0.05),
-		p(0.255, 0.18),
-		p(0.29, 0.32),
-		p(0.28, 0.45),
-		p(0.225, 0.58),
-		p(0.185, 0.66),
-		p(0.2, 0.73),
-		p(0.25, 0.8),
-		p(0.25, TALL),
-		p(0.215, TALL),
-		p(0.165, 0.72),
-	]
-	const sides = 14
-	const facet = (2 * Math.PI) / sides
-	add(new THREE.LatheGeometry(profile, sides, -facet / 2), material(SKIN.body), body)
-	// Two painted bands: one at the foot, one round the lip that shows the way in.
-	const band = (r, y, thick) =>
-		add(
-			new THREE.TorusGeometry(r, thick, 6, 28).rotateX(Math.PI / 2).translate(0, y, 0),
-			material(SKIN.band),
-			body,
-		)
-	band(0.236, TALL - 0.012, 0.03)
-	band(0.215, 0.115, 0.018)
-	const dark = add(
-		new THREE.CircleGeometry(0.18, 24).rotateX(-Math.PI / 2),
-		material('hole', true),
-		body,
-	)
-	dark.position.y = 0.73
-
-	// His handles are his arms: a loop hinged at each shoulder.
-	const arms = [-1, 1].map((side) => {
-		const hinge = new THREE.Group()
-		hinge.position.set(side * 0.235, 0.5, 0)
-		body.add(hinge)
-		const arm = add(
-			new THREE.TorusGeometry(0.095, 0.032, 8, 18, Math.PI * 1.25),
-			material(SKIN.body),
-			hinge,
-		)
-		arm.position.x = side * 0.085
-		arm.rotation.z = side > 0 ? -Math.PI * 0.625 : Math.PI * 0.375
-		return { side, hinge }
-	})
-
-	const look = jarFace(body, {
-		body: profile.slice(0, 7),
-		first: -facet / 2,
-		facet,
-		y: 0.45,
-		size: 0.4,
-		add,
-		ink: material('ink', true),
-		eye: material('eye', true),
-	})
-	// One stroke under the eyes, bent up or down as he feels.
-	const stroke = new THREE.PlaneGeometry(1, 1, 12, 1)
-	const mouth = add(stroke, material('ink', true), body)
-	mouth.frustumCulled = false
-	let lastSmile = NaN
-	function smile(k) {
-		if (Math.abs(k - lastSmile) < 1e-4) return
-		lastSmile = k
-		const { position, normal } = stroke.attributes
-		for (let i = 0; i <= 12; i++) {
-			const u = (2 * i) / 12 - 1
-			const wide = 0.085 + 0.03 * Math.abs(k)
-			const at = 0.31 + 0.062 * k * (u * u - 0.5)
-			const thick = 0.012 + 0.02 * Math.max(0, k) * (1 - u * u)
-			const a = (u * wide) / 0.29
-			for (let j = 0; j < 2; j++) {
-				const n = j * 13 + i
-				position.setXYZ(
-					n,
-					Math.sin(a) * 0.312,
-					at + (j ? -thick : thick * 0.6),
-					Math.cos(a) * 0.312,
-				)
-				normal.setXYZ(n, Math.sin(a), 0, Math.cos(a))
-			}
-		}
-		position.needsUpdate = normal.needsUpdate = true
-	}
-	return {
-		root,
-		body,
-		arms,
-		look,
-		smile,
-		pose: { ...moods.proud, turn: 0, x: 0, y: 0 },
-	}
-}
-
 // Ease every part of a figure towards a mood and set it.
-function wear(pot, mood, k, { x = 0, y = 0, blink = 0 } = {}) {
+function wear(pot, mood, k, { x = 0, y = 0, blink = 0, breath = 0 } = {}) {
 	const { pose } = pot
 	for (const part in moods.proud) pose[part] += ((mood[part] ?? 0) - pose[part]) * k
 	pose.x += (x - pose.x) * k
 	pose.y += (y - pose.y) * k
-	pot.look({
-		bow: 0,
-		brow: pose.brow,
-		bend: pose.bend,
-		open: pose.open * (1 - 0.9 * blink),
-		cheek: pose.cheek,
-		pupil: 1,
-		x: pose.x,
-		y: pose.y,
-	})
-	pot.smile(pose.mouth)
-	for (const { side, hinge } of pot.arms) hinge.rotation.z = side * 0.85 * pose.arms
+	pot.look({ ...pose, open: pose.open * (1 - 0.9 * blink) })
+	for (const { side, hinge } of pot.arms) hinge.rotation.z = side * RAISE * pose.arms
 	pot.body.rotation.set(pose.lean, 0, 0)
-	const wide = 1 / Math.sqrt(pose.tall)
-	pot.body.scale.set(wide, pose.tall, wide)
+	const tall = pose.tall * (1 + breath)
+	const wide = 1 / Math.sqrt(tall)
+	pot.body.scale.set(wide, tall, wide)
 }
 
 // The lamp at the head of the stairs: cold glass until all three are up, then their gold.
@@ -360,12 +238,15 @@ export function doorkeeper(
 ) {
 	const { keeper: home, gate, slab, meet } = spots
 	const at = { ...home } // where he is now
-	const owned = []
-	const pot = buildPot(owned)
+	const clay = doorkeeperClay()
+	const owned = [clay]
+	const potOf = (n) => ({ ...clay.pot(n), pose: { ...moods.proud, turn: 0, x: 0, y: 0 } })
+	const pot = potOf(0)
 	pot.root.name = 'doorkeeper'
 	scene.add(pot.root)
 	const little = spots.little.map((spot, i) => {
-		const one = buildPot(owned)
+		const one = potOf(i + 1)
+		one.root.name = 'doorkeeper-little'
 		one.root.scale.setScalar([0.74, 0.8, 0.68][i])
 		const { x, y, z } = woken ? spots.queue[i] : spot
 		one.root.position.set(x, y, z)
@@ -541,6 +422,8 @@ export function doorkeeper(
 	}
 	reset()
 	let you = null // the player, for facts that come without him
+	let held = 0 // how far his arms have come from his mood to the door
+	for (const arm of pot.arms) arm.out = 0
 	let family = 0 // seconds since all three were up, while they are
 
 	const ear = { far: Infinity, pan: 0 }
@@ -984,7 +867,8 @@ export function doorkeeper(
 			// Your ball, then his own mouth, and up on his toes for it.
 			const offer = t % 2.4 > 0.8
 			mood = offer ? moods.offering : moods.asking
-			hop = offer ? 0.07 * Math.abs(Math.sin(t * 7)) : 0
+			// Three hops, and down again before he looks back at your ball.
+			hop = offer ? 0.07 * Math.abs(Math.sin((((t % 2.4) - 0.8) / 1.6) * 3 * Math.PI)) : 0
 			y = offer ? 1 : 0.25
 		} else if (act === 'rest' && far) {
 			const beat = age % HAIL
@@ -1020,8 +904,12 @@ export function doorkeeper(
 		}
 		if (showing) want = Math.atan2(stairs.x - at.x, stairs.z - at.z) + 0.6
 		const beat = age % 4.3
-		wear(pot, mood, k, { y, blink: bump((beat - 4) / 0.22) })
-		for (const { side, hinge } of pot.arms) hinge.rotation.z += side * 0.55 * wave
+		wear(pot, mood, k, {
+			y,
+			blink: bump((beat - 4) / 0.22),
+			breath: BREATH.awake * Math.sin(age * 3.4),
+		})
+		for (const { side, hinge } of pot.arms) hinge.rotation.z += side * 0.4 * wave
 		yaw += wrap(want - yaw) * (1 - Math.exp(-dt * 7))
 		pot.root.rotation.set(0, yaw, rock)
 		pot.root.position.set(
@@ -1030,12 +918,12 @@ export function doorkeeper(
 			at.z + sidestep,
 		)
 		// Once the door is his he holds it: the arm on that side stays out towards it.
-		if (showing) {
-			for (const arm of pot.arms) arm.hinge.rotation.z = arm.side * (arm.side > 0 ? 1.05 : -0.25)
-		} else if (solved && !swallowed && !calling && cheer > 1.5) {
-			const side = Math.sin(toGate - yaw) > 0 ? 1 : -1
-			for (const arm of pot.arms)
-				arm.hinge.rotation.z = arm.side * (arm.side === side ? 1.05 : -0.25)
+		const holds = showing || (solved && !swallowed && !calling && cheer > 1.5)
+		const out = showing || Math.sin(toGate - yaw) > 0 ? 1 : -1
+		held += ((holds ? 1 : 0) - held) * k
+		for (const arm of pot.arms) {
+			arm.out += ((arm.side === out ? 1.05 : -0.25) - arm.out) * k
+			arm.hinge.rotation.z += (arm.side * arm.out - arm.hinge.rotation.z) * held
 		}
 
 		for (const one of little) {
@@ -1043,6 +931,7 @@ export function doorkeeper(
 			if (up !== one.up) {
 				one.up = up
 				one.age = 0
+				one.from = one.root.position.clone()
 				if (up) {
 					cheer = 0
 					sound('cheer', 0.3, 1.7 + 0.15 * one.i)
@@ -1081,17 +970,26 @@ export function doorkeeper(
 			// Then past you, all together, at the door.
 			const toFather = family > 0.8
 			const spot = (up ? spots.perch : spots.little)[one.i]
-			one.root.position.x += (spot.x - one.root.position.x) * k
-			one.root.position.z += (spot.z - one.root.position.z) * k
+			// Once caught he hops from your feet up to his place over the beds.
+			const leap = one.from ? clamp(one.age / CLIMB) : 1
+			if (leap < 1) one.root.position.lerpVectors(one.from, spot, leap)
+			else {
+				one.root.position.x += (spot.x - one.root.position.x) * k
+				one.root.position.z += (spot.z - one.root.position.z) * k
+			}
 			const aim = toFather ? at : player
 			const turn = up
 				? clamp(wrap(Math.atan2(aim.x - spot.x, aim.z - spot.z) - outward), -0.8, 0.8)
 				: 0
 			one.root.rotation.y += (outward + turn - one.root.rotation.y) * k
 			const awake = since < 0.5 ? moods.startled : toFather ? moods.hailing : moods.beaming
-			wear(one, up ? awake : asleep, k, { y: up && toFather ? 0.8 : 0 })
+			wear(one, up ? awake : asleep, k, {
+				y: up && toFather ? 0.8 : 0,
+				breath: up ? 0 : BREATH.asleep * Math.sin(age * 1.9 + one.i),
+			})
 			const jump = up && since > 0.5 ? 0.07 * Math.abs(Math.sin((since + one.i * 0.13) * 6)) : 0
-			one.root.position.y = spot.y + jump * (since < 3 ? 1 : 0.25)
+			if (leap < 1) one.root.position.y += 0.5 * bump(leap)
+			else one.root.position.y = spot.y + jump * (since < 3 ? 1 : 0.25)
 		}
 	}
 

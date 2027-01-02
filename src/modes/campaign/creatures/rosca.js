@@ -93,13 +93,15 @@ const GLAZES = {
 	},
 }
 
-export function firing({ deep, lit, thin, line = [0, -1, 0, 0, 0] }, light) {
+// `turned` is how deep the potter's fingers left their spiral in the wall.
+export function firing({ deep, lit, thin, line = [0, -1, 0, 0, 0], turned = 0 }, light) {
 	return new THREE.ShaderMaterial({
 		uniforms: {
 			uLightDir: light,
 			uDeep: { value: new THREE.Vector3(...deep) },
 			uLit: { value: new THREE.Vector3(...lit) },
 			uThin: { value: new THREE.Vector3(...thin) },
+			uTurned: { value: turned },
 			uLine: { value: new THREE.Vector2(line[0], line[1]) },
 			uLineColor: { value: new THREE.Vector3(...line.slice(2)) },
 		},
@@ -110,10 +112,11 @@ export function firing({ deep, lit, thin, line = [0, -1, 0, 0, 0] }, light) {
 		vertexShader: /* glsl */ `
 			attribute float aLow;
 			attribute float aHigh;
-			varying vec3 p, n, eye;
+			varying vec3 p, n, up, eye;
 			varying float low, high;
 			void main() {
 				p = position;
+				up = normalMatrix * vec3(0., 1., 0.);
 				low = aLow;
 				high = aHigh;
 				n = normalMatrix * normal;
@@ -124,14 +127,18 @@ export function firing({ deep, lit, thin, line = [0, -1, 0, 0, 0] }, light) {
 		fragmentShader: /* glsl */ `
 			uniform vec3 uLightDir, uDeep, uLit, uThin, uLineColor;
 			uniform vec2 uLine;
-			varying vec3 p, n, eye;
+			uniform float uTurned;
+			varying vec3 p, n, up, eye;
 			varying float low, high;
 			void main() {
 				vec3 N = normalize(n), V = normalize(eye);
 				float round = atan(p.x, p.z);
+				float inkEdge = smoothstep(.02, .3, dot(N, V));
+				// From far off a turn is smaller than a pixel, and then it is left out.
+				float near = 1. - smoothstep(.5, 1.6, 150. * fwidth(p.y));
+				N = normalize(N + uTurned * near * cos(150. * p.y + round) * up);
 				float sun = smoothstep(-.45, .85, dot(N, uLightDir));
 				float gleam = dot(reflect(-V, N), uLightDir);
-				float inkEdge = smoothstep(.02, .3, dot(N, V));
 				// Dipped by hand: the glaze stops in a wavering line a little above the foot,
 				// pools darker low down and breaks pale over the lip.
 				float h = (p.y - low) / max(high - low, .001);
