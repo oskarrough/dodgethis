@@ -1,15 +1,16 @@
 import * as THREE from 'three'
 import { FORWARD_LAYER, makeStyleMaterial, styleId } from '../stylepass.js'
 import * as T from './measures.js'
+import { innerWall, pullSpout, staveInside, staveOutside, thrown } from './jar-clay.js'
 import { jarFace } from './jar-face.js'
 import { tipOver } from './tip-over.js'
 
-// A jar you can read from the floor: a faceted clay belly in three staves, a rolled lip, a dark mouth,
+// A jar you can read from the floor: a round clay belly in three staves, a rolled lip, a dark mouth,
 // and two small eyes under an ink brow on the side that faces you (+z). Tinaja is fat and low;
 // Botijo is thin and tall, with the spout he spits from and a ring handle. `crack(k)` splits the
 // staves outward and lays them down, from whole (0) to lying in pieces (1).
 const STAVES = 3
-const SIDES = 10
+const COLUMNS = 20 // in each stave
 
 // The ink pass still draws the whole pot. Both firings share its light and
 // leave the outside edge clear so the silhouette survives even the palest glaze.
@@ -22,9 +23,12 @@ function firing(id, light) {
 		polygonOffset: true,
 		polygonOffsetUnits: -1,
 		vertexShader: /* glsl */ `
-			varying vec3 p, n, eye;
+			varying vec3 p, n, up, eye;
+			varying float inward;
 			void main() {
 				p = position;
+				inward = -dot(normal.xz, position.xz);
+				up = normalMatrix * vec3(0., 1., 0.);
 				n = normalMatrix * normal;
 				vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
 				eye = -mvPosition.xyz;
@@ -32,11 +36,18 @@ function firing(id, light) {
 			}`,
 		fragmentShader: /* glsl */ `
 			uniform vec3 uLightDir;
-			varying vec3 p, n, eye;
+			varying vec3 p, n, up, eye;
+			varying float inward;
 			void main() {
 				vec3 N = normalize(n), V = normalize(eye);
+				float inkEdge = smoothstep(.02,.24,dot(N,V));
+				// The potter's fingers climbed the wall in one long spiral, pressing harder here and there.
+				// From far off it is smaller than a pixel, and then it is left out.
+				float climb = 74. * p.y + atan(p.x,p.z);
+				float press = .6 + .4 * sin(5.3 * p.y + 1.7);
+				float near = 1. - smoothstep(.5,1.6,74. * fwidth(p.y));
+				N = normalize(N + .06 * press * near * cos(climb) * up);
 				float sun = smoothstep(-.4,.85,dot(N,uLightDir));
-				float inkEdge = smoothstep(.02,.3,dot(N,V));
 				// The slip ran down the pot in slow lobes. The last of it gathered
 				// above the wiped foot; a second pool sits in the turn of the neck.
 				float run = sin(6. * p.x + 3. * p.z + p.y) + .42 * sin(13. * p.z - 10. * p.x);
@@ -46,6 +57,8 @@ function firing(id, light) {
 					vec3 glaze = mix(vec3(.032,.086,.205), vec3(.225,.432,.615), sun);
 					glaze *= .42 + .58 * smoothstep(.34,.74,height + .045 * run);
 					glaze += vec3(.062,.09,.085) * smoothstep(.55,1.35,run) * smoothstep(.22,.62,height);
+					// It pulled thin over the top of the neck, and the iron in the clay burnt through.
+					glaze = mix(glaze, vec3(.33,.19,.12), .7 * smoothstep(2.2,2.29,p.y + .012 * run) * step(length(p.xz),.4));
 					float collar = 1.86;
 				#else
 					float cover = 1.;
@@ -58,6 +71,11 @@ function firing(id, light) {
 				#endif
 				float pool = 1. - smoothstep(.005,.095,abs(p.y - collar + .012 * run));
 				glaze *= 1. + .055 * run - .36 * pool;
+				glaze *= 1. + .07 * press * near * sin(climb);
+				#ifndef BOTIJO
+					// Down her throat it gets dark.
+					glaze *= mix(1., .22 + .6 * smoothstep(1.62,1.94,p.y), smoothstep(.0,.12,inward) * step(1.6,p.y));
+				#endif
 
 				// A broad window in the glaze and a smaller light beside it. The
 				// reflections bend a little where the potter's fingers turned the clay.
@@ -72,64 +90,6 @@ function firing(id, light) {
 				gl_FragColor = vec4(glaze + vec3(.94,.99,1.) * gleam, .91 * cover * inkEdge);
 			}`,
 	})
-}
-
-// Pull the right two facets of Botijo's shoulder out to the spout. Starting on
-// the existing rings with their own tangents keeps the glaze continuous at the root.
-function pullSpout(surface, body, frame) {
-	const stride = body.length
-	const low = body.findIndex((p) => p.y >= 1.56)
-	const high = body.findIndex((p) => p.y >= 1.9)
-	const middle = (Math.floor(surface.parameters.segments) - 1) * stride
-	const edge = [middle + low]
-	for (let i = low; i <= high; i++) edge.push(middle + stride + i)
-	edge.push(middle + high)
-	for (let i = high; i >= low; i--) edge.push(middle - stride + i)
-	const index = Array.from(surface.index.array)
-	for (const column of [middle, middle - stride]) {
-		const first = column - column / stride + low
-		index.splice(first * 6, (high - low) * 6)
-	}
-	const { position, normal } = surface.attributes
-	const points = Array.from(position.array)
-	const centre = new THREE.Vector3().fromBufferAttribute(
-		position,
-		middle + Math.floor((high + low) / 2),
-	)
-	const paths = edge.map((j, i) => {
-		const a = new THREE.Vector3().fromBufferAttribute(position, j)
-		const n = new THREE.Vector3().fromBufferAttribute(normal, j)
-		const b = centre.clone().sub(a).projectOnPlane(n).multiplyScalar(0.38).add(a)
-		const angle = (i * 2 * Math.PI) / edge.length
-		const at = (r, y) =>
-			new THREE.Vector3(Math.sin(angle) * r, y, Math.cos(angle) * r).applyMatrix4(frame)
-		return new THREE.CubicBezierCurve3(
-			a,
-			b,
-			at(T.spout.radius + 0.016, -0.19),
-			at(T.spout.radius, -0.014),
-		)
-	})
-	let previous = edge
-	for (let step = 1; step <= 7; step++) {
-		const ring = paths.map((path) => points.push(...path.getPoint(step / 7).toArray()) / 3 - 1)
-		for (let i = 0; i < ring.length; i++) {
-			const j = (i + 1) % ring.length
-			index.push(previous[i], previous[j], ring[i], ring[i], previous[j], ring[j])
-		}
-		previous = ring
-	}
-	surface.setIndex(index)
-	surface.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
-	surface.setAttribute(
-		'uv',
-		new THREE.BufferAttribute(new Float32Array((points.length / 3) * 2), 2),
-	)
-	surface.deleteAttribute('normal')
-	surface.computeVertexNormals()
-	// Keep the turned normals everywhere but the newly drawn clay.
-	surface.attributes.normal.array.set(normal.array)
-	return edge.length
 }
 
 // Draw once per shape. Each split is a taper cut into the same chip, with a
@@ -267,16 +227,16 @@ function fractureOn(staves, material, owned, { belly, faceY, body, chip }) {
 }
 
 // A stave turns over its own foot and comes to rest on the floor, never through it. The one the
-// ball struck is driven in, and lies face up among the wreck; the others are thrown open.
+// ball struck is driven in, and lies face up among the wreck; the others are thrown open. `edges` are
+// the points that could touch the floor: [out from the middle, height].
 const hinge = new THREE.Vector3()
-function layDown(stave, body, k, push) {
+function layDown(stave, edges, foot, k, push) {
 	const a = stave.userData.angle
 	const out = { x: Math.sin(a), z: Math.cos(a) }
 	const away = push ? out.x * push.x + out.z * push.z : 0
 	const fall = k * (away < -0.6 ? -1.45 : 1.4)
-	const foot = body[1].x
 	let low = 0
-	for (const p of body) low = Math.min(low, p.y * Math.cos(fall) - (p.x - foot) * Math.sin(fall))
+	for (const [x, y] of edges) low = Math.min(low, y * Math.cos(fall) - (x - foot) * Math.sin(fall))
 	const reach = foot - foot * Math.cos(fall) + k * (0.35 + 0.35 * away)
 	const drive = push ? 0.4 * k : 0
 	stave.position.set(
@@ -286,6 +246,9 @@ function layDown(stave, body, k, push) {
 	)
 	stave.quaternion.setFromAxisAngle(hinge.set(out.z, 0, -out.x), fall)
 }
+
+// The bare wall down a mouth, from its lip to where it is dark.
+const throat = (r, y, deep) => [new THREE.Vector2(r, y), new THREE.Vector2(r - 0.01, y - deep)]
 
 export function jarFigure(id) {
 	const root = new THREE.Group()
@@ -305,7 +268,7 @@ export function jarFigure(id) {
 	const ink = material('ink', true)
 	const eye = material('cream', true)
 	const gaze = material('eye', true)
-	const hole = material('hole', true)
+	const bare = material('terracotta')
 	const add = (geometry, mat, parent = pot) => {
 		owned.push(geometry)
 		const mesh = new THREE.Mesh(geometry, mat)
@@ -319,45 +282,76 @@ export function jarFigure(id) {
 		piece.add(glaze)
 		return piece
 	}
-	const profile = T.profiles[id].map(([r, y]) => new THREE.Vector2(r, y))
-	const top = profile.at(-1).y
-	const belly = Math.max(...profile.map((p) => p.x))
-	const body = profile.slice(0, -2)
-	const lipR = profile.at(-2).x
-	const segments = Math.ceil(SIDES / STAVES)
+	// Turn a small part on the same wheel: [radius, height], from the bottom up its outside.
+	const turned = (points, sides, options) =>
+		new THREE.LatheGeometry(thrown(points, { turn: 0.5, ...options }), sides)
+	const profile = T.profiles[id]
+	const top = profile.at(-1)[1]
+	const foot = profile[1][0]
+	const belly = Math.max(...profile.map(([r]) => r))
+	const lipR = profile.at(-2)[0]
+	const low = top + T.rim.rimLow
+	const high = top + T.rim.rimHigh
+	// He stands on a turned ring, and is hollowed out under it.
+	const outline = [[0, 0.035], [foot - 0.17, 0.03], [foot - 0.08, 0], ...profile.slice(1, -2)]
 	if (botijo) {
-		add(new THREE.CylinderGeometry(lipR, lipR * 0.95, 0.19, SIDES), eye).position.y = top - 0.075
-		add(new THREE.CircleGeometry(lipR * 0.78, SIDES).rotateX(-Math.PI / 2), hole).position.y =
-			top + 0.03
+		// The pale lip is rolled round the neck inside the cylinder that jarHit gives it.
+		add(
+			turned(
+				[
+					[0.3, low - 0.005],
+					[lipR - 0.03, low],
+					[lipR, low + 0.05],
+					[lipR, high - 0.06],
+					[lipR - 0.025, high - 0.008],
+					[lipR - 0.06, high],
+					[lipR - 0.09, high - 0.02],
+					[lipR - 0.1, high - 0.07],
+				],
+				40,
+			),
+			eye,
+		)
+		add(new THREE.LatheGeometry(throat(lipR - 0.1, high - 0.07, 0.1), 40), bare)
+		add(new THREE.CircleGeometry(lipR - 0.11, 40).rotateX(-Math.PI / 2), ink).position.y =
+			high - 0.168
 	} else {
 		// Roll each stave back into the throat, inside the same cylinder used by
 		// jarHit and the practice wash. No separate collar across the break lines.
-		const low = top + T.rim.rimLow
-		const high = top + T.rim.rimHigh
 		const inside = lipR * 0.78
-		body.push(
-			new THREE.Vector2(lipR - 0.055, low),
-			new THREE.Vector2(lipR - 0.016, low + 0.016),
-			new THREE.Vector2(lipR, low + 0.055),
-			new THREE.Vector2(lipR, high - 0.055),
-			new THREE.Vector2(lipR - 0.016, high - 0.016),
-			new THREE.Vector2(lipR - 0.055, high),
-			new THREE.Vector2(inside + 0.04, high),
-			new THREE.Vector2(inside + 0.01, high - 0.013),
-			new THREE.Vector2(inside, high - 0.04),
+		// One soft turn into the neck, where the outline for the ball has corners.
+		const neck = outline.findIndex(([, y]) => y === 1.57)
+		outline.splice(neck, 3, [0.525, 1.566], [0.482, 1.604], [0.468, 1.665], [0.51, 1.75])
+		outline.push(
+			[lipR - 0.05, low + 0.004],
+			[lipR - 0.008, low + 0.045],
+			[lipR, low + 0.095],
+			[lipR - 0.008, high - 0.045],
+			[lipR - 0.05, high - 0.004],
+			[inside + 0.03, high - 0.008],
+			[inside, high - 0.055],
+			[inside - 0.03, low],
+			[inside - 0.05, 1.63],
 		)
-		const throat = [body.at(-1), new THREE.Vector2(inside - 0.06, low), new THREE.Vector2(0, low)]
-		add(new THREE.LatheGeometry(throat, segments * STAVES, -Math.PI / STAVES), hole)
+		add(new THREE.CircleGeometry(inside - 0.045, 40).rotateX(-Math.PI / 2), ink).position.y = 1.635
 	}
+	const body = thrown(outline, { floor: 0 })
+	const inner = innerWall(body, botijo ? Infinity : low - 0.02)
 	const staves = []
+	const insides = []
 	for (let i = 0; i < STAVES; i++) {
-		const span = (Math.PI * 2) / STAVES
-		const start = i * span - span / 2 // the first stave is centred on the face, so no seam crosses it
-		const surface = new THREE.LatheGeometry(body, segments, start, span)
-		const stave = glazed(surface)
-		stave.userData.angle = start + span / 2
+		const cut = { i, staves: STAVES } // the first stave is centred on the face, so no seam crosses it
+		const stave = glazed(staveOutside(body, COLUMNS, cut))
+		stave.userData.angle = (i * Math.PI * 2) / STAVES
+		const inside = add(staveInside(body, inner, COLUMNS / 2, cut), bare, stave)
+		inside.visible = false
 		staves.push(stave)
+		insides.push(inside)
 	}
+	const edges = [
+		...body.map(({ x, y }) => [x, y]),
+		...inner.map(({ x, y }) => [x * Math.cos(Math.PI / STAVES), y]),
+	]
 	// The face and its fracture ride on the front stave as it falls.
 	const front = staves[0]
 	const faceY = botijo ? 1.45 : 1.12
@@ -365,7 +359,7 @@ export function jarFigure(id) {
 	const look = jarFace(front, {
 		body,
 		first: -Math.PI / STAVES,
-		facet: front.geometry.parameters.phiLength / segments,
+		facet: (Math.PI * 2) / STAVES / COLUMNS,
 		y: faceY - 0.02,
 		size: botijo ? 0.78 : 1,
 		add,
@@ -378,33 +372,26 @@ export function jarFigure(id) {
 		const frame = new THREE.Matrix4()
 			.makeRotationFromEuler(new THREE.Euler(...tilt))
 			.setPosition(x, y, z)
-		const sides = pullSpout(front.geometry, body, frame)
-		const turn = (points) =>
-			new THREE.LatheGeometry(
-				points.map(([radius, h]) => new THREE.Vector2(radius, h)),
-				sides,
-			).applyMatrix4(frame)
+		pullSpout(front.geometry, body, { from: 11, to: 19, low: 1.56, high: 1.88, radius: r, frame })
+		const lip = turned(
+			[
+				[r - 0.014, -0.034],
+				[r, -0.016],
+				[r, 0.002],
+				[r - 0.014, 0.014],
+				[r - 0.034, 0.008],
+				[r - 0.042, -0.02],
+			],
+			36,
+		)
+		add(lip.applyMatrix4(frame), eye, front)
 		add(
-			turn([
-				[r, -0.014],
-				[r, 0],
-				[r - 0.009, 0.011],
-				[r - 0.026, 0.011],
-				[r - 0.036, 0],
-			]),
-			eye,
+			new THREE.LatheGeometry(throat(r - 0.042, -0.02, 0.13), 36).applyMatrix4(frame),
+			bare,
 			front,
 		)
-		add(
-			turn([
-				[r - 0.036, 0],
-				[r - 0.044, -0.075],
-				[r - 0.068, -0.19],
-				[0, -0.19],
-			]),
-			hole,
-			front,
-		)
+		const dark = new THREE.CircleGeometry(r - 0.05, 36).rotateX(-Math.PI / 2)
+		add(dark.translate(0, -0.148, 0).applyMatrix4(frame), ink, front)
 		// A bail sits in two shoulder lugs, clear of the cream mouth and the spout. It turns about the
 		// end on the far side from the spout, and the other end can spring out.
 		const socket = { x: 0.58, y: 1.714 }
@@ -436,11 +423,11 @@ export function jarFigure(id) {
 			},
 		})
 		owned.push(copper)
-		const bail = add(new THREE.TubeGeometry(wire, 40, 0.026, 8), copper)
+		const bail = add(new THREE.TubeGeometry(wire, 56, 0.026, 8), copper)
 		bail.position.set(-socket.x, socket.y, -0.1)
 		bail.rotation.order = 'YXZ'
 		act = (pose) => {
-			tipOver(pot, body[1].x, pose.lean, pose.toward)
+			tipOver(pot, foot, pose.lean, pose.toward)
 			look(pose)
 			pot.scale.set(1 - 0.4 * pose.stretch, 1 + pose.stretch, 1 - 0.4 * pose.stretch)
 			// Drawn back a little, the loose end passes behind the mouth. Then the end in the lug slides
@@ -450,16 +437,23 @@ export function jarFigure(id) {
 			bail.position.x = -socket.x - 0.1 * over
 		}
 		for (const side of [-1, 1]) {
-			add(new THREE.CylinderGeometry(0.085, 0.12, 0.27, 7), clay).position.set(
-				socket.x * side,
-				1.685,
-				-0.1,
+			// A thumb of clay pressed onto the shoulder, with a pin through it that shows on both sides.
+			const lug = turned(
+				[
+					[0.1, -0.15],
+					[0.122, -0.11],
+					[0.106, 0],
+					[0.09, 0.09],
+					[0.066, 0.13],
+					[0, 0.137],
+				],
+				18,
 			)
-			add(new THREE.CircleGeometry(0.043, 8), ink).position.set(
-				(socket.x + 0.02) * side,
-				socket.y,
-				0.003,
-			)
+			add(lug, clay).position.set(socket.x * side, 1.685, -0.1)
+			add(
+				new THREE.CylinderGeometry(0.038, 0.038, 0.222, 14).rotateX(Math.PI / 2),
+				ink,
+			).position.set((socket.x + 0.006) * side, socket.y, -0.1)
 		}
 	} else {
 		// A little stepped Heltborg house on each lug. Keep the walls shallow
@@ -476,7 +470,22 @@ export function jarFigure(id) {
 			lug.position.copy(socket).negate()
 			handle.add(lug)
 			glazed(
-				new THREE.CylinderGeometry(0.206, 0.084, 0.51, 8)
+				// Its root is a ball, so it may swing any way without leaving the belly.
+				turned(
+					[
+						[0, -0.285],
+						[0.07, -0.262],
+						[0.108, -0.19],
+						[0.138, -0.05],
+						[0.17, 0.09],
+						[0.206, 0.2],
+						[0.216, 0.238],
+						[0.2, 0.266],
+						[0.16, 0.265],
+						[0, 0.25],
+					],
+					18,
+				)
 					.rotateZ(-0.25 * side)
 					.translate(1.15 * side, 1.06, 0),
 				lug,
@@ -509,11 +518,17 @@ export function jarFigure(id) {
 					.closePath()
 				facade.holes.push(slit)
 			}
-			const walls = new THREE.ExtrudeGeometry(facade, { depth: 0.1, bevelEnabled: false })
-			add(walls.translate(0, 0, -0.05), ivory, house)
+			const walls = new THREE.ExtrudeGeometry(facade, {
+				depth: 0.08,
+				bevelThickness: 0.01,
+				bevelSize: 0.01,
+				bevelOffset: -0.01,
+				bevelSegments: 2,
+			})
+			add(walls.translate(0, 0, -0.04), ivory, house)
 			return { side, handle, socket }
 		})
-		act = countenance({ pot, look, handles, foot: body[1].x })
+		act = countenance({ pot, look, handles, foot })
 	}
 	const print = chipPrint(id)
 	print.users++
@@ -532,7 +547,8 @@ export function jarFigure(id) {
 		act, // takes a pose from this jar's own entry in `jarActs`
 		// `push` is the way the ball drove, in the pot's own turned space.
 		crack(k, push) {
-			for (const stave of staves) layDown(stave, body, k, push)
+			for (const stave of staves) layDown(stave, edges, foot, k, push)
+			for (const inside of insides) inside.visible = k > 0
 			for (const part of loose) part.visible = k === 0
 		},
 		dispose() {

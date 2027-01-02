@@ -14,15 +14,6 @@ function wardenJar(id) {
 	// A jar's face is on +z and a hero's body looks along -z.
 	figure.root.rotation.y = Math.PI
 	root.add(figure.root)
-	// From above you look into the fallen staves, so they need an inside: bare clay.
-	const bare = makeStyleMaterial('terracotta', { side: THREE.BackSide })
-	const staves = figure.root.children[0].children.filter((c) => c.userData.angle !== undefined)
-	const insides = staves.map((stave) => {
-		const inside = new THREE.Mesh(stave.geometry, bare)
-		inside.visible = false
-		stave.add(inside)
-		return inside
-	})
 	const pose = (t, blow = 0) =>
 		figure.act(jarActs[id]({ t, windup: blow > 0 ? Math.max(0.001, windup * (1 - blow)) : 0 }))
 	pose(0)
@@ -31,13 +22,11 @@ function wardenJar(id) {
 		pose,
 		breakApart(progress) {
 			figure.fracture.visible = progress > 0
-			for (const inside of insides) inside.visible = progress > 0
 			figure.crack(progress)
 		},
 		cold() {},
 		dispose() {
 			root.removeFromParent()
-			bare.dispose()
 			figure.dispose()
 		},
 	}
