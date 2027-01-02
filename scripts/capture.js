@@ -108,8 +108,8 @@ export function runLocked(
 	}
 }
 
-export function run(cmd, args, { quiet = false } = {}) {
-	const p = Bun.spawnSync([cmd, ...args], { stdout: 'pipe', stderr: 'pipe' })
+export function run(cmd, args, { quiet = false, env } = {}) {
+	const p = Bun.spawnSync([cmd, ...args], { stdout: 'pipe', stderr: 'pipe', env })
 	const text = p.stdout.toString().trim()
 	if (p.exitCode !== 0 && !quiet)
 		throw new Error(`${cmd} ${args[0]}: ${p.stderr.toString().trim() || text}`)
@@ -122,17 +122,39 @@ export function run(cmd, args, { quiet = false } = {}) {
 export const GPU_ARGS = '--enable-gpu,--use-angle=vulkan,--ignore-gpu-blocklist'
 export const UNCAPPED_ARGS = `${GPU_ARGS},--disable-gpu-vsync,--disable-frame-rate-limit`
 
-// An agent-browser session of its own. `evaluate` runs the JS and returns its (JSON-able) result;
-// a promise is awaited by the page. `args` are launch flags, given only on the call that starts Chrome.
+// Mute the device, not the page: Web Audio analysers must still see the mix.
+// agent-browser splits on newlines or commas before flags, not commas inside a value.
+export function safeChromeArgs(args = process.env.AGENT_BROWSER_ARGS ?? '') {
+	const custom = args
+		.split(/\n|,(?=\s*-)/)
+		.map((arg) => arg.trim())
+		.filter(
+			(arg) =>
+				arg.startsWith('-') &&
+				arg !== '--' &&
+				!/^-{1,2}(?:mute-audio|password-store)(?:[=\s]|$)/.test(arg),
+		)
+	return ['--mute-audio', '--password-store=basic', ...custom].join(',')
+}
+
+// Explicit CLI flags take precedence over the environment.
+function protectLaunchFlags(args) {
+	for (const [i, arg] of args.entries()) {
+		if (arg === '--args' && args[i + 1] != null) args[i + 1] = safeChromeArgs(args[i + 1])
+		if (arg.startsWith('--args=')) args[i] = `--args=${safeChromeArgs(arg.slice(7))}`
+	}
+}
+
+// Any command can restart a lost browser, including diagnostics after a failed capture.
 export function browserSession(name, { args } = {}) {
 	const session = `${name}-${process.pid}`
-	let launch = args ? ['--args', args] : []
-	const agent = (rest) => {
-		const flags = launch
-		launch = []
-		return run('agent-browser', ['--session', session, ...flags, ...rest])
+	const env = { ...process.env, AGENT_BROWSER_ARGS: safeChromeArgs(args) }
+	const agent = (rest, quiet = false) =>
+		run('agent-browser', ['--session', session, ...rest], { quiet, env })
+	const browser = (...rest) => {
+		protectLaunchFlags(rest)
+		return agent(rest)
 	}
-	const browser = (...rest) => agent(rest)
 	// A page-side throw comes back as its own message and stack, not agent-browser's JSON around it.
 	const evaluate = (js) => {
 		let text
@@ -150,9 +172,9 @@ export function browserSession(name, { args } = {}) {
 		session,
 		browser,
 		evaluate,
-		errors: () => run('agent-browser', ['--session', session, 'errors'], { quiet: true }),
-		console: () => run('agent-browser', ['--session', session, 'console'], { quiet: true }),
-		close: () => run('agent-browser', ['--session', session, 'close'], { quiet: true }),
+		errors: () => agent(['errors'], true),
+		console: () => agent(['console'], true),
+		close: () => agent(['close'], true),
 	}
 }
 
@@ -195,12 +217,18 @@ if (import.meta.main) {
 		process.exit(1)
 	} else {
 		const session = process.env.AGENT_BROWSER_SESSION ?? `capture-${process.pid}`
-		const code = runLocked(['timeout', '-k', '5', '180', ...args], {
+		if (args[0].split('/').pop() === 'agent-browser') protectLaunchFlags(args)
+		const env = {
 			AGENT_BROWSER_SESSION: session,
-			AGENT_BROWSER_ARGS: process.env.AGENT_BROWSER_ARGS ?? GPU_ARGS,
-		})
+			AGENT_BROWSER_ARGS: safeChromeArgs(process.env.AGENT_BROWSER_ARGS ?? GPU_ARGS),
+		}
+		const code = runLocked(['timeout', '-k', '5', '180', ...args], env)
 		if (code === 124) console.error('capture stopped after 180s; split it into shorter runs')
-		if (code !== 200) run('agent-browser', ['--session', session, 'close'], { quiet: true })
+		if (code !== 200)
+			run('agent-browser', ['--session', session, 'close'], {
+				quiet: true,
+				env: { ...process.env, ...env },
+			})
 		process.exit(code)
 	}
 }

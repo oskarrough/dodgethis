@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util'
 import { guestOptions } from '../src/modes/campaign/world-views.js'
 import { catalogue } from '../src/modes/campaign/catalogue.js'
 import { savedGames } from '../src/modes/campaign/saved-games.js'
-import { GPU_ARGS, runLocked, UNCAPPED_ARGS } from './capture.js'
+import { GPU_ARGS, runLocked, safeChromeArgs, UNCAPPED_ARGS } from './capture.js'
 import { lanHost } from './dev-agent-lan.js'
 import {
 	buildPerfRun,
@@ -426,13 +426,15 @@ const job = {
 				challengeSeconds: sampling.challengeSeconds,
 			}
 		: null,
-	args: values.wsl
-		? uncapped
-			? `${WSL_ARGS},--disable-gpu-vsync,--disable-frame-rate-limit`
-			: WSL_ARGS
-		: uncapped
-			? UNCAPPED_ARGS
-			: GPU_ARGS,
+	args: safeChromeArgs(
+		values.wsl
+			? uncapped
+				? `${WSL_ARGS},--disable-gpu-vsync,--disable-frame-rate-limit`
+				: WSL_ARGS
+			: uncapped
+				? UNCAPPED_ARGS
+				: GPU_ARGS,
+	),
 }
 const encoded = Buffer.from(JSON.stringify(job)).toString('base64')
 const driver = join(import.meta.dir, 'play-browser.js')

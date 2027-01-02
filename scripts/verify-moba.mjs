@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { safeChromeArgs } from './capture.js'
 
 if (process.argv.includes('--help')) {
 	console.log(
@@ -16,7 +17,11 @@ mkdirSync(directory, { recursive: true })
 const session = `playability-proof-${process.pid}`
 // Keep the browser socket inside writable temporary storage, including agent sandboxes.
 const runtime = mkdtempSync(join(tmpdir(), 'dodgethis-browser-'))
-const browserEnv = { ...process.env, XDG_RUNTIME_DIR: runtime }
+const browserEnv = {
+	...process.env,
+	XDG_RUNTIME_DIR: runtime,
+	AGENT_BROWSER_ARGS: safeChromeArgs(),
+}
 const started = performance.now()
 const report = { passed: false, stages: [], layouts: [], commands: 0 }
 let stage = 'Startup'

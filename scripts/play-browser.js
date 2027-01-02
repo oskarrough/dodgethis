@@ -5,6 +5,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const job = JSON.parse(Buffer.from(process.argv.at(-1), 'base64').toString())
+// This driver also runs standalone over SSH. Refuse jobs from an unsafe launcher.
+const safety = job.args
+	.split(/\n|,(?=\s*-)/)
+	.filter((arg) => /^\s*-{1,2}(mute-audio|password-store)(?:[=\s]|$)/.test(arg))
+if (safety.join(',') !== '--mute-audio,--password-store=basic')
+	throw new Error('Missing safe Chrome flags')
 const session = `play-${process.pid}`
 const end = job.playUntil
 const outOfTime = () =>
@@ -26,6 +32,7 @@ async function agent(args, until = end) {
 	const limit = until - Date.now()
 	if (limit <= 0) throw outOfTime()
 	const child = Bun.spawn(['agent-browser', '--session', session, ...args], {
+		env: { ...process.env, AGENT_BROWSER_ARGS: job.args },
 		stdout: 'pipe',
 		stderr: 'pipe',
 		timeout: limit,
@@ -481,7 +488,7 @@ async function play() {
 	dir = await mkdtemp(join(tmpdir(), 'dt-play-'))
 	const [width, height] = job.size
 	// The idle timeout reaps the browser even if this process is killed before it can.
-	await agent(['--idle-timeout', '2m', '--args', job.args, 'open', 'about:blank'])
+	await agent(['--idle-timeout', '2m', 'open', 'about:blank'])
 	await agent(['set', 'viewport', String(width), String(height)])
 	await applyEmulation()
 	if (job.tour) {
