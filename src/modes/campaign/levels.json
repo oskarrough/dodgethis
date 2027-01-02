@@ -191,20 +191,20 @@
 		"title": "Belfry",
 		"seed": 394,
 		"aloft": 0.5,
-		"spawn": { "x": -6, "z": -13.5 },
+		"spawn": { "x": -6, "z": -13.5, "yaw": 0.38 },
 		"jars": [
 			{
 				"preset": "big",
 				"x": -11,
 				"z": -17,
-				"fireAt": 2.5,
-				"opening": { "flight": 1.2, "loft": 0.15 }
+				"fireAt": 0.48,
+				"opening": { "flight": 0.93, "loft": 0.15 }
 			},
 			{
 				"preset": "gaban",
 				"x": -4,
 				"z": -23.5,
-				"fireAt": 1.6,
+				"fireAt": 1.85,
 				"every": 3.2,
 				"hugs": true,
 				"opening": { "flight": 1.2, "loft": 0.15 }
