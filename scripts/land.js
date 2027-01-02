@@ -228,7 +228,7 @@ function script(scratch) {
 	const latest = sh(['jj', 'file', 'show', '-r', 'main@origin', 'root:scripts/land.js'])
 	if (!latest.includes('LAND_SCRATCH') || latest === readFileSync(import.meta.path, 'utf8').trim())
 		return import.meta.path
-	if (log('(main@origin..@) & files("root:scripts/land.js")').length) return import.meta.path
+	if (log('(main@origin..@) & files(root:"scripts/land.js")').length) return import.meta.path
 	console.log('This checkout has an old land; running the one on main.')
 	const copy = join(scratch, 'land.js')
 	writeFileSync(copy, `${latest}\n`)
