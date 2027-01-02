@@ -10,7 +10,7 @@ export function createPathPlanner(
 	return (from, to, next = options) => {
 		if (next.radius !== grid.radius || next.clearance !== grid.clearance || next.grid !== grid.grid)
 			grid = buildGrid(next, obstacles, bounds)
-		return route(from, to, grid)
+		return route(from, to, grid, next.approach)
 	}
 }
 
@@ -49,18 +49,49 @@ function buildGrid({ radius, clearance, grid }, obstacles, bounds) {
 	}
 }
 
+// A quarry can stand on top of a wall. Find the nearest cell on the hunter's side,
+// not the nearest face of one of the overlapping blocks that make up a stair.
+// A* forbids cutting corners, so cardinal steps reach exactly the same cells.
+function nearestReachable(start, target, open, nx, point, scratch) {
+	if (!scratch.region?.has(start)) {
+		const region = new Set([start])
+		for (const c of region) {
+			if (c % nx && open[c - 1]) region.add(c - 1)
+			if ((c + 1) % nx && open[c + 1]) region.add(c + 1)
+			if (open[c - nx]) region.add(c - nx)
+			if (open[c + nx]) region.add(c + nx)
+		}
+		scratch.region = region
+	}
+	let best = start
+	let distance = Infinity
+	for (const c of scratch.region) {
+		const p = point(c)
+		const d = (p.x - target.x) ** 2 + (p.z - target.z) ** 2
+		if (d < distance) {
+			best = c
+			distance = d
+		}
+	}
+	return best
+}
+
 function route(
 	from,
 	to,
 	{ radius, clearance, grid, nx, nz, point, open, obstacles, bounds, scratch, routes },
+	approach,
 ) {
 	if (!walkable(from.x, from.z, radius, 0, obstacles, bounds)) return []
 	const inflate = radius + clearance
 	const firstMargin = walkable(from.x, from.z, radius, clearance, obstacles, bounds)
 		? inflate
 		: radius
-	to = clampWalkable(to, radius, clearance, obstacles, bounds)
-	if (firstMargin === inflate && segmentClear(from, to, inflate, obstacles, bounds))
+	if (!approach) to = clampWalkable(to, radius, clearance, obstacles, bounds)
+	// No segment can leave a point still buried in stone. Don't search every ring for one.
+	const blocked = !walkable(to.x, to.z, radius, clearance, obstacles, bounds)
+	if (blocked && !approach) return []
+	if (!blocked && firstMargin === inflate && segmentClear(from, to, inflate, obstacles, bounds))
 		return [{ ...to }]
 	const nearestOpen = (p, margin) => {
 		const ci = Math.max(0, Math.min(nx - 1, Math.floor((p.x + bounds.halfX) / grid)))
@@ -82,16 +113,25 @@ function route(
 		}
 		return -1
 	}
-	const start = nearestOpen(from, firstMargin),
-		goal = nearestOpen(to, inflate)
-	if (start < 0 || goal < 0) return []
-	// Only grid-cell searches are cached; endpoint clamping and live obstacle checks still run.
-	const key = start * open.length + goal
-	let cells = routes.get(key)
-	if (cells === undefined) {
-		cells = astar(open, nx, nz, start, goal, scratch)
-		if (routes.size >= 1024) routes.delete(routes.keys().next().value)
-		routes.set(key, cells)
+	const start = nearestOpen(from, firstMargin)
+	if (start < 0) return []
+	// Only grid-cell searches are cached; endpoint checks still run.
+	function pathTo(goal) {
+		const key = start * open.length + goal
+		let cells = routes.get(key)
+		if (cells === undefined) {
+			cells = astar(open, nx, nz, start, goal, scratch)
+			if (routes.size >= 1024) routes.delete(routes.keys().next().value)
+			routes.set(key, cells)
+		}
+		return cells
+	}
+	const goal = blocked ? -1 : nearestOpen(to, inflate)
+	let cells = goal < 0 ? null : pathTo(goal)
+	if (!cells && approach) {
+		const edge = nearestReachable(start, to, open, nx, point, scratch)
+		to = point(edge)
+		cells = pathTo(edge)
 	}
 	if (!cells) return []
 	const points = [from, ...cells.map(point), to]

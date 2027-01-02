@@ -71,7 +71,5 @@ export function buildGradas() {
 	vault('jade', 11.5, -12, 5, 2.6, -16, 9, 1.3, 4.5, { rise: 1.6, flare: 0.7, bevel: 0.12 })
 	world.backdrop(false)
 
-	// Where the Snapper can stand, clear of the tiers and the stair.
-	const paving = { west: -6.2, east: 3.6, north: -6.2, south: 8 }
-	return { approach: true, floors: [0, 1, low, high], paving, buildings: [], ...geometry }
+	return { approach: true, floors: [0, 1, low, high], buildings: [], ...geometry }
 }

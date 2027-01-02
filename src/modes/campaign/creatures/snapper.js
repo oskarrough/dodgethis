@@ -75,7 +75,7 @@ export function pursuit(spawn, obstacles, radius, { sweepObstacles, createPathPl
 		z = Math.round(spawn.z)
 	const local = (p) => ({ x: p.x - x, z: p.z - z })
 	const near = (p) => Math.abs(p.x) < 15 && Math.abs(p.z) < 15
-	const settings = { radius, clearance: 0, grid: 0.25 }
+	const settings = { radius, clearance: 0, grid: 0.25, approach: true }
 	const walls = obstacles
 		.map((o) => ({ ...o, ...local(o) }))
 		.filter((o) => Math.abs(o.x) < 17 + (o.r ?? o.halfX) && Math.abs(o.z) < 17 + (o.r ?? o.halfZ))
