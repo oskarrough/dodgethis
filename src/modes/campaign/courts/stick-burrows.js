@@ -1,18 +1,8 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
-// Three little clay houses, each with a chimney and a small wooden door, on quiet kerbs beside the World's
-// roads, clear of every Challenge. The door is shut, and only rattles if you knock. Their owner is the stick owl (creatures/stick-owl.js), who is seldom met. What he
-// leaves behind stands by his door for good: up to three sticks, which take root and flower.
-
-// `face` is the way the door looks: along the kerb, towards whoever comes down the road.
-export const burrows = [
-	// The bridge south of the Aqueduct's east quay, well off the sparks that lead to Nido's door.
-	{ name: 'quay', x: 18.2, y: 0.9, z: 91, face: Math.PI },
-	// In the south-west corner of West Glass, let into the slanting kerb (`cornerKerb`).
-	{ name: 'landing', x: -6.873, y: 0, z: 57.815, face: 2.527 },
-	{ name: 'terrace', x: -36, y: -0.9, z: 15.2, face: Math.PI / 2 }, // below the potter's workshop
-]
+// The stick owl lives in the slanting kerb at the south-west corner of West Glass.
+export const burrow = { name: 'landing', x: -6.873, y: 0, z: 57.815, face: 2.527 }
 export const DOOR = 0.62 // from the middle of the house to its threshold
 const HOLE = { half: 0.32, high: 0.94 }
 const FRONT = { half: 0.6, high: 1.22 }
@@ -40,14 +30,18 @@ function slices({ x, z, w, d, face, bottom, height }) {
 	}).filter((o) => o.halfZ > 0)
 }
 
-export const burrowSolids = burrows.flatMap(({ x, y, z, face }) =>
-	slices({ x, z, w: 1.16, d: 1.16, face, bottom: y, height: y + FRONT.high }),
-)
+export const burrowSolids = slices({
+	...burrow,
+	w: 1.16,
+	d: 1.16,
+	bottom: burrow.y,
+	height: burrow.y + FRONT.high,
+})
 
 // The kerb that cuts off the corner of West Glass, in two lengths with the landing's house between them, so
 // that whoever leans on it slides along to the stair.
 export function cornerKerb(local, collision) {
-	const { x, z, face } = burrows[1]
+	const { x, z, face } = burrow
 	const [thick, low, top] = [0.28, -0.05, 0.362]
 	for (const [from, to] of [
 		[-2.42, -0.56],

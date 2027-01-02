@@ -92,7 +92,7 @@ export function worldMemory(gameId, onFailure, arcade = false) {
 		little: world?.little === true,
 		// The guácharo has shown itself. Until then it comes on the first night you bring.
 		guacharo: world?.guacharo === true,
-		// The stick owl's sticks by his doors, and how long until he is next about (stick-owl.js).
+		// The stick owl's sticks by his door, and how long until he is next about (stick-owl.js).
 		stickOwl: world?.stickOwl,
 		...flags,
 		// The rosette on the Copycat's bridge, catch friendship, and best winning race time (seconds).

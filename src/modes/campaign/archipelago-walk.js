@@ -407,7 +407,7 @@ export function startArchipelago(
 	const ippo = ippoStroll(walk, run.signal)
 	architecture.stonework.push(...ippo.solids)
 	architecture.stonework.push(...burrowSolids)
-	// ?owl has the stick owl about at once, at the nearest of his houses.
+	// ?owl has the stick owl about at once at his house.
 	const owl = stickOwl(walk, run.signal, memory?.stickOwl, {
 		now: params.has('owl'),
 		clear: lineClear,
