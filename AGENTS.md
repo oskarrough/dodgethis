@@ -52,6 +52,6 @@ In both:
 
 Oskar owns the look. For several threads use [orchestrate](.agents/skills/orchestrate/SKILL.md). No change requires independent review: the builder owns the judgment, the checks and the landing, and asks for another set of eyes only on a concrete doubt or when Oskar asks. Don't request replay sweeps or probes unless Oskar does.
 
-Builders push their own work to `main` as soon as it's playable, and polish it there. It must load, strand nobody, keep saves and leave existing replays ending the same. Rough looks are fine.
+Builders push their own work to `main` as soon as it's playable, and polish it there. Builders have Oskar's standing permission to run `bun run land` without asking first. It must load, strand nobody, keep saves and leave existing replays ending the same. Rough looks are fine.
 
 Keep handoffs to four lines or fewer: what changed, how you checked it, and any blocker, with paths or evidence when needed.
