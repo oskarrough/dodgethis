@@ -31,6 +31,7 @@ import { hunting } from './hunts.js'
 import { studioKing } from './king.js'
 import { studioLasagna, studioLasagnaHead } from './lasagna.js'
 import { pocketPuffer } from './pocket.js'
+import { studioTwins } from './mirror-twins.js'
 import { studioOwl } from './stick-owl.js'
 import { weighed } from '../modes/campaign/creatures/snapper-weight.js'
 import { alfilFigure } from '../modes/campaign/creatures/alfil-figure.js'
@@ -1548,6 +1549,7 @@ export const subjects = [
 	skimmer(),
 	sunLizard(),
 	studioOwl(),
+	studioTwins(),
 	traveller(),
 	...heroes.filter((h) => h.id !== 'salvia').map(hero),
 	warden('manos', 'Manos'),

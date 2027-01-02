@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { playSound } from '../sound-uses.js'
 import { mirrorPair } from '../courts/mirror-pair.js'
 import T from '../tune.js'
-import { glazedParts } from './rosca.js'
+import { twinFigure } from './mirror-twins-figure.js'
 import { ease, wrap } from './motion.js'
 
 // Two small glazed figures on the empty posts of Mirrors, one on each terrace, both at the south end
@@ -24,7 +24,7 @@ import { ease, wrap } from './motion.js'
 // They are stepped after the balls have moved. They stand on the posts' tops and take no part in collision or
 // targeting.
 
-const POST_TOP = 0.62 // mirror-pair.js buildEmptyPedestal's stem
+export const POST_TOP = 0.62 // mirror-pair.js buildEmptyPedestal's stem
 const POSTS = {
 	west: { ...mirrorPair.westPost, rest: -Math.PI / 2 }, // looks over West Glass
 	east: { ...mirrorPair.eastPost, rest: Math.PI / 2 },
@@ -127,116 +127,18 @@ function duck(p, fright) {
 	return p
 }
 
-function buildTwin(scene, at) {
-	const { part, glazed, thrown, dispose } = glazedParts()
-
-	const root = new THREE.Group()
-	root.name = 'mirror-twin'
+function seatTwin(scene, at) {
+	const { root, draw, dispose } = twinFigure()
 	root.position.set(at.x, POST_TOP, at.z)
 	root.scale.setScalar(SCALE)
 	scene.add(root)
-	const shadow = part(new THREE.CircleGeometry(0.1, 12), 'courtShade', root, 0, 0.004, 0, true)
-	shadow.rotation.x = -Math.PI / 2
-
-	// A squat jade body on a bare foot ring, two square ink toes in front, and a porcelain head with
-	// a terracotta beak, which is its one hard angle, two big ink eyes under one heavy brow, and two ink
-	// flippers that it can throw up.
-	const body = new THREE.Group()
-	root.add(body)
-	part(
-		thrown([
-			[0, 0],
-			[0.085, 0],
-			[0.092, 0.012],
-			[0.08, 0.03],
-			[0, 0.03],
-		]),
-		'driftwood',
-		body,
-	)
-	for (const side of [-1, 1])
-		part(new THREE.BoxGeometry(0.045, 0.03, 0.05), 'ink', body, side * 0.045, 0.015, 0.075)
-	glazed(
-		thrown([
-			[0, 0.028],
-			[0.088, 0.028],
-			[0.11, 0.07],
-			[0.112, 0.12],
-			[0.09, 0.17],
-			[0.06, 0.19],
-			[0, 0.192],
-		]),
-		'jade',
-		body,
-	)
-	const head = new THREE.Group()
-	head.position.y = 0.185
-	body.add(head)
-	glazed(
-		thrown([
-			[0, 0.01],
-			[0.085, 0.01],
-			[0.098, 0.035],
-			[0.094, 0.075],
-			[0.07, 0.115],
-			[0, 0.125],
-		]),
-		'porcelain',
-		head,
-		0,
-		0,
-		0,
-		'cream',
-	)
-	const beak = part(new THREE.ConeGeometry(0.036, 0.08, 4), 'terracotta', head, 0, 0.04, 0.12, true)
-	beak.rotation.set(Math.PI / 2, Math.PI / 4, 0)
-	const eyes = [-1, 1].map((side) => {
-		const eye = part(
-			new THREE.CylinderGeometry(0.03, 0.03, 0.02, 12).rotateX(Math.PI / 2),
-			'ink',
-			head,
-			side * 0.046,
-			0.068,
-			0.082,
-			true,
-		)
-		eye.rotation.y = side * 0.4
-		part(new THREE.BoxGeometry(0.016, 0.016, 0.008), 'cream', eye, 0.009, 0.01, 0.011, true)
-		return eye
-	})
-	const brow = part(new THREE.BoxGeometry(0.17, 0.028, 0.035), 'ink', head, 0, 0.104, 0.07, true)
-	brow.rotation.x = -0.4
-	const arms = [-1, 1].map((side) => {
-		const shoulder = new THREE.Group()
-		shoulder.position.set(side * 0.108, 0.15, 0)
-		body.add(shoulder)
-		part(new THREE.BoxGeometry(0.03, 0.11, 0.06), 'ink', shoulder, side * 0.012, -0.05, 0, true)
-		return shoulder
-	})
-
-	const show = (p) => {
-		root.rotation.y = p.body
-		body.position.y = p.hop
-		body.rotation.x = p.lean
-		body.scale.set(1 + p.squash * 0.5, 1 - p.squash, 1 + p.squash * 0.5)
-		head.position.y = 0.185 - p.tuck
-		head.rotation.set(p.nod, p.head, p.tilt, 'YXZ')
-		eyes[0].scale.y = p.blink * p.wink
-		eyes[1].scale.y = p.blink
-		brow.position.y = 0.104 - p.brow * 0.02
-		brow.rotation.z = p.brow * 0.1
-		arms[0].rotation.z = -p.armL
-		arms[1].rotation.z = p.armR
-	}
-	show.root = root
-	show.dispose = dispose
-	return show
+	return Object.assign(draw, { root, dispose })
 }
 
 export function mirrorTwins(scene, signal) {
 	const show = {
-		west: buildTwin(scene, POSTS.west),
-		east: buildTwin(scene, POSTS.east),
+		west: seatTwin(scene, POSTS.west),
+		east: seatTwin(scene, POSTS.east),
 	}
 
 	let t = 0
@@ -467,7 +369,8 @@ export function mirrorTwins(scene, signal) {
 	signal.addEventListener(
 		'abort',
 		() => {
-			scene.remove(show.west.root, show.east.root)
+			show.west.root.removeFromParent()
+			show.east.root.removeFromParent()
 			show.west.dispose()
 			show.east.dispose()
 		},

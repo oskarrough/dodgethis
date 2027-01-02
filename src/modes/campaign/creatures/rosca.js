@@ -145,17 +145,21 @@ export function firing({ deep, lit, thin, line = [0, -1, 0, 0, 0] }, light) {
 	})
 }
 
-// Flat sides, and each vertex told how low and high its piece runs, for the glaze line.
+// Flat sides, ready for the glaze.
 export function faceted(geometry) {
 	const flat = geometry.index ? geometry.toNonIndexed() : geometry
 	if (flat !== geometry) geometry.dispose()
 	flat.computeVertexNormals()
-	flat.computeBoundingBox()
-	const { min, max } = flat.boundingBox
-	const n = flat.attributes.position.count
-	flat.setAttribute('aLow', new THREE.BufferAttribute(new Float32Array(n).fill(min.y), 1))
-	flat.setAttribute('aHigh', new THREE.BufferAttribute(new Float32Array(n).fill(max.y), 1))
-	return flat
+	return fired(flat)
+}
+// Each vertex is told how low and high its piece runs, for the glaze line.
+export function fired(geometry) {
+	geometry.computeBoundingBox()
+	const { min, max } = geometry.boundingBox
+	const n = geometry.attributes.position.count
+	geometry.setAttribute('aLow', new THREE.BufferAttribute(new Float32Array(n).fill(min.y), 1))
+	geometry.setAttribute('aHigh', new THREE.BufferAttribute(new Float32Array(n).fill(max.y), 1))
+	return geometry
 }
 
 // The parts of a figure fired in Rosca's glazes.
@@ -181,7 +185,7 @@ export function glazedParts() {
 				8,
 			),
 		)
-	return { part, glaze, glazed, thrown, dispose }
+	return { own, part, glaze, glazed, thrown, dispose }
 }
 
 export function roscaFigure(scene, archipelago, signal, east = 0) {
