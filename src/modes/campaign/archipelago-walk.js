@@ -381,12 +381,13 @@ export function startArchipelago(
 		clear: lineClear,
 	})
 	architecture.stonework.push(...momo.solids)
-	const chair = chairFigure(walk, chairSpots, run.signal)
+	const chair = chairFigure(walk, chairSpots, run.signal, chairClear)
 	architecture.stonework.push(chair.solid)
 	const loft = chairFigure(
 		walk,
 		{ home: moved(loftChair.home, loftSite), hide: moved(loftChair.hide, loftSite) },
 		run.signal,
+		chairClear,
 	)
 	architecture.stonework.push(loft.solid)
 	const snapperWaits = () => !cleared.has('island-level-4')
@@ -541,6 +542,7 @@ export function startArchipelago(
 					walk,
 					{ home: seat, hide, rest },
 					AbortSignal.any([run.signal, stop.signal]),
+					chairClear,
 				)
 				c.stop = stop
 				architecture.stonework.push(c.solid)
@@ -2684,12 +2686,14 @@ export function startArchipelago(
 		const noPaint = !walking || !!challenging || swoop.active || ferry.sailing || riding()
 		graffiti.update(active ? dt : 0, sight(), noPaint)
 		mural.update(active ? dt : 0, sight(), sim.player, graffiti.hand, noPaint)
+		const loose = challenging ? null : yourBall(sim.balls)
 		for (const seat of [chair, loft])
 			seat(
 				active && !flying && !closeEditor ? dt : 0,
 				sim.player,
 				slice.balls,
 				active ? camera : null,
+				loose,
 			)
 		keeper(active && !flying && !closeEditor ? dt : 0, sim, active ? camera : null, landing.waits)
 		seesaw.draw(walking ? dt : 0, sim.player)
@@ -2704,6 +2708,7 @@ export function startArchipelago(
 				sim.player,
 				slice.balls,
 				active ? camera : null,
+				loose,
 			),
 		)
 		captive(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
@@ -3246,6 +3251,36 @@ export function startArchipelago(
 			const z = p.z + ((to.z - p.z) * i) / n
 			if (!(Math.abs(architecture.floor(x, p.y + 0.4, z) - p.y) < 0.4)) return false
 		}
+		return true
+	}
+
+	// A chair goes where you can't, under a table, and stops at a plinth you would step over.
+	function chairClear(a, b, y, own) {
+		const r = 0.26
+		const inWay = (o) =>
+			o !== own &&
+			o.height > y + 0.12 &&
+			(o.bottom ?? -Infinity) < y + 0.58 &&
+			mesa.navigation.sweepObstacles(a, b, r, [o]) !== null
+		const fixed = architecture.near(
+			Math.min(a.x, b.x) - r,
+			Math.max(a.x, b.x) + r,
+			Math.min(a.z, b.z) - r,
+			Math.max(a.z, b.z) + r,
+		)
+		if (fixed.some(inWay) || sim.deviceSolids.some(inWay)) return false
+		const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.15)
+		for (let i = 1; i <= steps; i++)
+			for (const [dx, dz] of [
+				[r, r],
+				[r, -r],
+				[-r, r],
+				[-r, -r],
+			]) {
+				const x = a.x + ((b.x - a.x) * i) / steps + dx
+				const z = a.z + ((b.z - a.z) * i) / steps + dz
+				if (!(Math.abs(architecture.floor(x, y + 0.4, z) - y) < 0.12)) return false
+			}
 		return true
 	}
 

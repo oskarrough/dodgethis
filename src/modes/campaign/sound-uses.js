@@ -1369,6 +1369,9 @@ export const sounds = {
 	'chair.right': recording('Chair', 'The other foot follows', WOOD_LIGHT),
 	'chair.tiptoe': recording('Chair', 'It steals back', TICK),
 	'chair.bump': recording('Chair', 'Its back knocks the table', WOOD),
+	'chair.trap': recording('Chair', 'It sets a foot on your ball', WOOD_TAP),
+	'chair.ponder': recording('Chair', 'It creaks as it looks you over', CREAK),
+	'chair.nudge': recording('Chair', 'It knocks the ball back to you', WOOD_LIGHT),
 	'mirror-twins.tap': recording('Mirror Twins', 'The far twin lands on the post', WOOD_TAP),
 	'mirror-twins.clink': recording(
 		'Mirror Twins',
