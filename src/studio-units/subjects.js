@@ -17,6 +17,7 @@ import { pufferBreath } from '../modes/campaign/creatures/puffer-breath.js'
 import { pufferFigure, SHADES } from '../modes/campaign/creatures/puffer-figure.js'
 import { drawBreath } from '../modes/campaign/creatures/resting-puffer.js'
 import { night } from '../modes/campaign/courts/night.js'
+import { IPPO, ippoFigure } from '../modes/campaign/creatures/ippo.js'
 import { roscaFigure } from '../modes/campaign/creatures/rosca.js'
 import { snapperPose } from '../modes/campaign/creatures/snapper.js'
 import { rooms } from '../modes/campaign/creatures/fetching-snapper.js'
@@ -1532,6 +1533,35 @@ export const subjects = [
 	restingPuffer(),
 	pocketPuffer(),
 	rosca(),
+	{
+		id: 'ippo',
+		name: 'Ippo',
+		group: 'world',
+		actions: [clip('stroll', 'Sleepwalking', 6.2 / IPPO.pace)],
+		build(holder) {
+			const figure = ippoFigure()
+			holder.add(figure.root)
+			return {
+				draw(t) {
+					figure.draw({
+						step: (t * IPPO.pace) / 0.62,
+						gait: 1,
+						open: 0,
+						nod: 0.26 + 0.05 * Math.sin(t * 1.1),
+						turn: 0,
+						tilt: 0.14 * Math.sin(t * 0.8),
+						let: 0,
+						curl: 0,
+						pricked: 0,
+						flat: 0,
+						breath: t,
+						reach: 0,
+					})
+				},
+				dispose: figure.dispose,
+			}
+		},
+	},
 	snapper(),
 	hunting('snapper', 'Snapper hunting'),
 	snapperFetching(),

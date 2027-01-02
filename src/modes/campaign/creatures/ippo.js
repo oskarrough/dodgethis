@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { onBus } from '../../../core/audio.js'
-import { makeStyleMaterial } from '../../../core/stylepass.js'
+import { makeStyleMaterial, styleId } from '../../../core/stylepass.js'
 import { playSound } from '../sound-uses.js'
 import T from '../tune.js'
 import { bump, clamp, ease, wrap } from './motion.js'
+import { skin as shell, through } from './skin.js'
 import { still, throwOf, yourBall } from './your-throw.js'
 
 // Ippo, a garden dormouse the size of a small bear, who walks in his sleep with his tail in his arms.
@@ -75,7 +76,7 @@ const TAIL = {
 }
 const JOINTS = 26
 
-function ippoFigure() {
+export function ippoFigure() {
 	const root = new THREE.Group()
 	root.name = 'ippo'
 	root.scale.setScalar(0.85)
@@ -120,21 +121,35 @@ function ippoFigure() {
 	// Each section gives height, width, depth, offset and the two angles where the
 	// white gives way to the mask and the mask to the grey. On the belly they coincide.
 	function coat(parent, sections) {
-		const mesh = skin(parent, sections.length, 24, ['cream', 'hole', 'driftwood'], (i, j) => {
-			const band = min(j, 23 - j)
-			return band < 4 ? 0 : band < 8 ? 1 : 2
+		const masked = sections.some((row) => row.length === 6)
+		const rings = through(
+			sections.map(([y, w, up, z]) => ({ y, w, up, z })),
+			sections.length * 2 - 1,
+		)
+		const mesh = skin(parent, rings.length, 32, ['cream', 'hole', 'driftwood'], (_, j) => {
+			const band = min(j, 31 - j)
+			return band < 6 ? 0 : masked && band < 10 ? 1 : 2
 		})
-		sections.forEach(([y, w, d, offset, white, mask], i) => {
-			const angles = [0, white, mask ?? white, PI]
-			for (let j = 0; j < 24; j++) {
-				const k = min(j, 24 - j)
-				const sector = min(2, Math.floor(k / 4))
-				const t = lerp(angles[sector], angles[sector + 1], k / 4 - sector)
+		rings.forEach(({ y, w, up, z }, i) => {
+			const a = sections[Math.floor(i / 2)],
+				b = sections[Math.ceil(i / 2)]
+			const white = (a[4] + b[4]) / 2
+			const mask = ((a[5] ?? a[4]) + (b[5] ?? b[4])) / 2
+			for (let j = 0; j < 32; j++) {
+				const k = min(j, 32 - j)
+				const t =
+					k <= 6
+						? (white * k) / 6
+						: !masked
+							? lerp(white, PI, (k - 6) / 10)
+							: k <= 10
+								? lerp(white, mask, (k - 6) / 4)
+								: lerp(mask, PI, (k - 10) / 6)
 				mesh.geometry.attributes.position.setXYZ(
-					i * 24 + j,
-					(j > 12 ? -1 : 1) * w * sin(t),
+					i * 32 + j,
+					(j > 16 ? -1 : 1) * w * sin(t),
 					y,
-					offset + d * cos(t),
+					z + up * cos(t),
 				)
 			}
 		})
@@ -209,9 +224,44 @@ function ippoFigure() {
 		ear.position.set(side * 0.114, 0.132, -0.06)
 		ear.rotation.order = 'YXZ'
 		head.add(ear)
-		// Big, thin and bare inside, set well apart.
-		part(egg(0.105, 0.135, 0.022), 'driftwood', ear, 0, 0.1, 0)
-		part(egg(0.08, 0.108, 0.014), 'terracotta', ear, 0, 0.098, 0.014, true)
+		// A cupped shell, turned back on itself at the lip.
+		const bowl = [
+			[0, -0.022],
+			[0.55, -0.017],
+			[0.9, -0.006],
+			[1, 0.008],
+			[0.98, 0.021],
+			[0.9, 0.029],
+			[0.8, 0.026],
+			[0.74, 0.016],
+			[0.6, 0.005],
+			[0.35, -0.004],
+			[0, -0.007],
+		]
+		const cup = skin(ear, bowl.length, 24, ['driftwood', 'cream', 'terracotta'], (i) =>
+			i < 5 ? 0 : i === 5 ? 1 : 2,
+		)
+		bowl.forEach(([r, z], i) => {
+			for (let j = 0; j < 24; j++) {
+				const t = (j * PI) / 12
+				cup.geometry.attributes.position.setXYZ(
+					i * 24 + j,
+					0.105 * r * sin(t) * (1 - 0.13 * cos(t)),
+					0.1 - 0.135 * r * cos(t),
+					z,
+				)
+			}
+		})
+		cup.geometry.computeVertexNormals()
+		part(
+			new THREE.SphereGeometry(1, 8, 6).scale(0.006, 0.004, 0.003),
+			'hole',
+			nose,
+			side * 0.018,
+			0,
+			0.019,
+			true,
+		)
 		for (let i = 0; i < 3; i++) {
 			stroke(
 				head,
@@ -225,26 +275,92 @@ function ippoFigure() {
 		return { side, lid, white, ear }
 	})
 
+	// Sections along the bone: length, rise, half width and half thickness.
+	function limb(rows, count, around = 14) {
+		return shell(
+			through(
+				rows.map(([z, y, w, up]) => ({ z, y, w, up })),
+				count,
+			),
+			around,
+		)
+	}
+	// The knuckle arches up, then curls over a pad. A little bare porcelain at the nail.
+	const nail = own(
+		makeStyleMaterial('terracotta', {
+			print: {
+				glsl: /* glsl */ `
+		float printId(vec2 uv) { return uv.y > .81 ? ${styleId('cream')}. : ${styleId('terracotta')}.; }`,
+			},
+		}),
+	)
+	function digits(parent, hand) {
+		for (let i = -1; i <= 1; i++) {
+			const digit = limb(
+				[
+					[0, 0, 0.009, 0.009],
+					[0.019, 0.005, 0.013, 0.012],
+					[0.035, 0.004, 0.011, 0.01],
+					[0.05, -0.003, 0.012, 0.011],
+					[0.059, -0.006, 0.009, 0.008],
+					[0.065, -0.007, 0.001, 0.001],
+				],
+				10,
+				10,
+			)
+			const scale = hand ? 1 : 1.16
+			digit.scale(scale, scale, (hand ? 1 : 0.86) * (i === 0 ? 1.1 : 1))
+			const toe = part(
+				digit,
+				'terracotta',
+				parent,
+				i * 0.024,
+				hand ? -0.006 : -0.016,
+				hand ? 0.03 : 0.078,
+			)
+			toe.material = nail
+			toe.rotation.y = i * (hand ? 0.3 : 0.22)
+		}
+	}
+
 	// Short forelegs, with the hands a dormouse climbs by.
 	const arms = sides.map((side) => {
 		const shoulder = new THREE.Group()
 		shoulder.position.set(side * 0.176, side < 0 ? 0.745 : 0.69, side < 0 ? 0.138 : 0.16)
 		shoulder.rotation.order = 'YXZ'
 		trunk.add(shoulder)
-		part(new THREE.CapsuleGeometry(0.048, 0.24, 3, 8).translate(0, -0.12, 0), 'driftwood', shoulder)
-		const hand = part(egg(0.045, 0.032, 0.054), 'terracotta', shoulder, 0, -0.29, 0.025)
+		const arm = limb(
+			[
+				[-0.046, 0, 0.005, 0.005],
+				[-0.027, 0, 0.041, 0.04],
+				[0.024, 0, 0.052, 0.054],
+				[0.11, -0.009, 0.044, 0.048],
+				[0.16, -0.003, 0.046, 0.045],
+				[0.235, 0.008, 0.032, 0.031],
+				[0.268, 0.012, 0.026, 0.026],
+			],
+			18,
+		).rotateX(PI / 2)
+		part(arm, 'driftwood', shoulder)
+		const hand = part(
+			limb(
+				[
+					[-0.052, 0, 0.014, 0.014],
+					[-0.027, 0, 0.036, 0.027],
+					[0.008, 0, 0.045, 0.032],
+					[0.033, 0, 0.04, 0.021],
+					[0.048, 0, 0.01, 0.006],
+				],
+				11,
+			),
+			'terracotta',
+			shoulder,
+			0,
+			-0.29,
+			0.025,
+		)
 		hand.rotation.x = 1.8
-		for (let i = -1; i <= 1; i++) {
-			const finger = part(
-				new THREE.CapsuleGeometry(0.011, 0.062, 2, 5).rotateX(PI / 2),
-				'terracotta',
-				hand,
-				i * 0.026,
-				-0.008,
-				0.06,
-			)
-			finger.rotation.y = i * 0.3
-		}
+		digits(hand, true)
 		return { side, shoulder }
 	})
 
@@ -253,22 +369,45 @@ function ippoFigure() {
 		const hip = new THREE.Group()
 		hip.position.set(side * 0.164, 0.27, 0)
 		root.add(hip)
-		const thigh = part(egg(0.112, 0.215, 0.14), 'driftwood', hip, 0, 0, 0)
+		const thigh = part(
+			limb(
+				[
+					[-0.215, 0, 0.003, 0.003],
+					[-0.165, 0, 0.077, 0.089],
+					[-0.06, 0.006, 0.11, 0.14],
+					[0.04, 0.013, 0.108, 0.13],
+					[0.128, -0.01, 0.082, 0.09],
+					[0.185, -0.01, 0.045, 0.049],
+					[0.215, 0.008, 0.032, 0.034],
+				],
+				19,
+				20,
+			).rotateX(PI / 2),
+			'driftwood',
+			hip,
+			0,
+			0,
+			0,
+		)
 		const foot = new THREE.Group()
 		foot.position.set(0, -0.232, 0.025)
 		hip.add(foot)
-		part(egg(0.053, 0.038, 0.082), 'terracotta', foot, 0, 0, 0.026)
-		for (let i = -1; i <= 1; i++) {
-			const toe = part(
-				new THREE.CapsuleGeometry(0.014, 0.031, 2, 5).rotateX(PI / 2),
-				'terracotta',
-				foot,
-				i * 0.027,
-				-0.018,
-				0.105,
-			)
-			toe.rotation.y = i * 0.22
-		}
+		part(
+			limb(
+				[
+					[-0.056, 0, 0.002, 0.002],
+					[-0.036, 0, 0.038, 0.033],
+					[0, 0, 0.046, 0.038],
+					[0.05, -0.006, 0.053, 0.032],
+					[0.086, -0.013, 0.044, 0.024],
+					[0.106, -0.016, 0.005, 0.006],
+				],
+				14,
+			),
+			'terracotta',
+			foot,
+		)
+		digits(foot, false)
 		return { side, hip, thigh, foot }
 	})
 
