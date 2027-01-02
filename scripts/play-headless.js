@@ -1,3 +1,4 @@
+// bun run play:headless — one MOBA match without a browser, its seats played by an agent through text.
 import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { appendFileSync } from 'node:fs'

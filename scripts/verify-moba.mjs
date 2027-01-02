@@ -1,4 +1,4 @@
-// Production browser proof: bun run verify:browser <URL> <shots directory>
+// bun run verify:moba <URL> <shots directory> — browser smoke of the MOBA and the way into Dodgeball.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 
 if (process.argv.includes('--help')) {
 	console.log(
-		'bun run verify:browser <preview URL> <shots directory>\nWalks the MOBA lobby into a match, then checks layouts, movement, pause/resume/leave, Dodgeball entry and a seeded bot result/again. Saves screenshots and stage timings. Requires agent-browser.',
+		'bun run verify:moba <preview URL> <shots directory>\nWalks the MOBA lobby into a match, then checks layouts, movement, pause/resume/leave, Dodgeball entry and a seeded bot result/again. Saves screenshots and stage timings. Requires agent-browser.',
 	)
 	process.exit(0)
 }

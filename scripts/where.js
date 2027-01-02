@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+// bun run where <word> — find a feature, a place in the World, a command or a script.
+import { readFileSync, readdirSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { worldViews } from '../src/modes/campaign/world-views.js'
@@ -12,7 +13,7 @@ const word = args
 	.trim()
 if (!word || word === '--help') {
 	console.log(
-		'Usage: bun run where <word or phrase | World location link> [--all]\nImplementation locations and feature-map entries; --all shows every match.\nA pasted World link (/play?at=x,y,z,yaw,pitch) names the island, level-local and editor-plan coordinates and build source.',
+		'Usage: bun run where <word or phrase | World location link> [--all]\nImplementation locations, feature-map entries, commands and scripts; --all shows every match.\nA pasted World link (/play?at=x,y,z,yaw,pitch) names the island, level-local and editor-plan coordinates and build source.',
 	)
 	process.exit(word ? 0 : 1)
 }
@@ -189,6 +190,72 @@ hits.sort(
 		a.line - b.line,
 )
 
+// Commands and scripts answer to their names and to the comment each script opens with. Every word must
+// start one of theirs, so `heat` is not found in `cheat`. `deploy` stays out: landing on main deploys.
+const wordsOf = (text) => fold(text).match(/[a-z0-9]+/g) ?? []
+const asked = wordsOf(word).map((w) => (w.length > 3 ? w.replace(/s$/, '') : w))
+const commands = Object.entries(JSON.parse(readFileSync(`${root}/package.json`, 'utf8')).scripts)
+	.filter(([name]) => !/^(?:deploy|prepare|pre(?:dev|check|test))$/.test(name))
+	.map(([name, line]) => ({ name, line }))
+const openingComment = (file) => {
+	const lines = readFileSync(`${root}/${file}`, 'utf8').split('\n')
+	const from = lines.findIndex((l) => l.trim() && !l.startsWith('#!'))
+	const comment = []
+	for (const l of lines.slice(Math.max(0, from))) {
+		const text = l.match(/^(?:\/\/|--|#)\s?(.*)/)?.[1]
+		if (text === undefined) break
+		comment.push(text)
+	}
+	return comment.join(' ')
+}
+const tools = readdirSync(`${root}/scripts`, { recursive: true })
+	.filter((file) => /\.(?:js|mjs|sh|sql)$/.test(file))
+	.map((file) => `scripts/${file}`)
+	.map((file) => {
+		const names = commands.filter(({ line }) => line.split(' ').includes(file)).map((c) => c.name)
+		return { names, file, text: openingComment(file) }
+	})
+for (const { name, line } of commands)
+	if (name === 'check')
+		tools.push({
+			names: [name],
+			file: '',
+			text: 'the checks a landing must pass, then lint and format',
+		})
+	else if (!line.includes('scripts/')) tools.push({ names: [name], file: '', text: line })
+const toolHits = tools
+	.map((tool) => {
+		const names = wordsOf(`${tool.names.join(' ')} ${tool.file.replace(/^scripts\//, '')}`)
+		const every = (words) =>
+			asked.length > 0 && asked.every((w) => words.some((other) => other.startsWith(w)))
+		const exact = asked.length > 0 && asked.every((w) => names.includes(w))
+		const rank = exact ? 3 : every(names) ? 2 : every([...names, ...wordsOf(tool.text)]) ? 1 : 0
+		const named = asked.filter((w) => names.includes(w)).length
+		return { ...tool, rank, named }
+	})
+	.filter((tool) => tool.rank)
+	.sort(
+		(a, b) =>
+			b.rank - a.rank ||
+			b.named - a.named ||
+			Number(b.names.length > 0) - Number(a.names.length > 0) ||
+			a.file.localeCompare(b.file),
+	)
+const showTools = (list) => {
+	for (const { names, file, text } of list) {
+		const line = [names.map((name) => `bun run ${name}`).join(', '), file]
+			.filter(Boolean)
+			.join(' — ')
+		console.log(`${line}: ${all ? text : clip(text, 120)}`)
+	}
+}
+// A command asked for by name comes first; one that only mentions the word comes after the game.
+const namedTools = toolHits.filter((tool) => tool.rank === 3)
+const otherTools = toolHits.filter((tool) => tool.rank < 3)
+const shownNamed = all ? namedTools : namedTools.slice(0, 4)
+const shownOthers = all ? otherTools : otherTools.slice(0, 4)
+showTools(shownNamed)
+
 const pickedFiles = new Set()
 const shownHits = all
 	? hits
@@ -207,7 +274,11 @@ for (const row of shownRows) console.log(`docs/feature-map.md:${row.line}:${comp
 if (!all && shownRows.length < rows.length)
 	console.log(`${rows.length - shownRows.length} more feature entries; add --all.`)
 
-if (!rows.length && !hits.length) {
-	console.log(`No feature or source match for ${JSON.stringify(word)}.`)
+showTools(shownOthers)
+const hiddenTools = toolHits.length - shownNamed.length - shownOthers.length
+if (hiddenTools) console.log(`${hiddenTools} more commands and scripts; add --all.`)
+
+if (!rows.length && !hits.length && !toolHits.length) {
+	console.log(`No feature, source, command or script match for ${JSON.stringify(word)}.`)
 	process.exitCode = 1
 }

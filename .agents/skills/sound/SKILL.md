@@ -48,4 +48,4 @@ Oskar has heard Tinaja, Botijo, Gabán, the Heron and the Snapper warn and strik
 
 ## The faults we live with
 
-`scripts/check-sounds.js` runs in `bun run check` and listens to everyone in `attacks`. `scripts/sound-faults.txt` lists what was wrong when it was made. If you work on one of those creatures, mend its lines while you are there; the check asks you to delete a line once it is mended. Never add one to get past the check. A new creature that attacks goes in `attacks`, and each file it sounds from goes through `playSound`, or the board can't show it.
+`scripts/check-creature-sounds.js` runs in `bun run check` and listens to everyone in `attacks`. `scripts/sound-faults.txt` lists what was wrong when it was made. If you work on one of those creatures, mend its lines while you are there; the check asks you to delete a line once it is mended. Never add one to get past the check. A new creature that attacks goes in `attacks`, and each file it sounds from goes through `playSound`, or the board can't show it.

@@ -2,8 +2,8 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync }
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 
-// One core budget per machine, shared by every farm on it, so parallel threads queue instead of
-// thrashing. Each farm writes `<pid>.json` with its cores; dead pids free theirs.
+// One core budget per machine, shared by every simulation on it, so parallel threads queue instead of
+// thrashing. Each one writes `<pid>.json` with its cores; dead pids free theirs.
 const DIR = process.env.FARM_CORES_DIR ?? '/tmp/dodgethis-farm-cores'
 const LOCK = join(DIR, 'lock')
 
@@ -41,7 +41,7 @@ function holders() {
 	return out
 }
 
-// mkdir is the atomic step; a lock older than ten seconds belonged to a crashed farm.
+// mkdir is the atomic step; a lock older than ten seconds belonged to a crashed simulation.
 async function locked(fn) {
 	for (;;) {
 		try {

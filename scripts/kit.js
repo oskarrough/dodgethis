@@ -1,3 +1,4 @@
+// bun run kit — every MOBA hero's kit: abilities, cooldowns, numbers and trait.
 // The registry includes drafts: the sheet describes everything implemented, not just the lobby strip.
 import { HEROES } from '../src/modes/moba/heroes.js'
 import { abilityName, formatCardValue, heroTrait, plainText } from '../src/modes/moba/tooltip.js'

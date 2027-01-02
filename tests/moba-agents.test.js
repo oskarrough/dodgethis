@@ -282,7 +282,7 @@ test.if(process.env.SLOW === '1')(
 		const filename = directory + '/win.json'
 		// The CLI contract is a finished, replayable match; which team wins is down to balance.
 		const child = Bun.spawn(
-			['bun', 'scripts/play.js', '--seed', '6', '--seat', 'A1', '--replay', filename],
+			['bun', 'scripts/play-headless.js', '--seed', '6', '--seat', 'A1', '--replay', filename],
 			{ stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' },
 		)
 		let buffer = '',
@@ -376,7 +376,7 @@ test.if(process.env.SLOW === '1')(
 				playback.dispose()
 			}
 			const partialFile = directory + '/partial.json'
-			const eof = Bun.spawn(['bun', 'scripts/play.js', '--replay', partialFile], {
+			const eof = Bun.spawn(['bun', 'scripts/play-headless.js', '--replay', partialFile], {
 				stdin: 'pipe',
 				stdout: 'pipe',
 				stderr: 'pipe',

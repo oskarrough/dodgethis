@@ -1,3 +1,4 @@
+// bun run how-it-plays — the last seven days of players from Sentry: slow frames, rounds, discoveries, falls and errors.
 // Read the dashboard itself so the questions and their filters have just one home.
 import { execFileSync } from 'node:child_process'
 

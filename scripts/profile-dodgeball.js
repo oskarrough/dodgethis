@@ -1,3 +1,4 @@
+// bun run profile:dodgeball [preset] [seed] — performance of Dodgeball's physics and bots.
 // No browser/GPU: measures real Rapier + AI fixed steps, not displayed FPS.
 import * as THREE from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'

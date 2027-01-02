@@ -41,7 +41,7 @@ export async function sessionCommand(command, argv, values, input) {
 		const log = openSync(join(directory, 'daemon.log'), 'a')
 		const child = spawn(
 			process.execPath,
-			[new URL('./play.js', import.meta.url).pathname, 'serve', ...argv],
+			[new URL('./play-headless.js', import.meta.url).pathname, 'serve', ...argv],
 			{
 				detached: true,
 				stdio: ['ignore', log, log],

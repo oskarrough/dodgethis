@@ -111,7 +111,7 @@ export function check(rows) {
 	for (const { id, source, numbers: n } of rows) {
 		if (!n) continue
 		const found = []
-		// A warning may swell; scripts/check-sounds.js sees that it comes in time.
+		// A warning may swell; scripts/check-creature-sounds.js sees that it comes in time.
 		if (n.attack > 25 && !id.endsWith('.windup'))
 			found.push(`slow attack ${n.attack} ms (front-load: under 25)`)
 		if (!calm.includes(source) && n.tail > 400) found.push(`tail ${n.tail} ms (fight: under 400)`)

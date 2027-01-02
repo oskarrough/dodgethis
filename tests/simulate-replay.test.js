@@ -3,13 +3,13 @@ import { mkdtemp, rm, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { agentRoster } from '../src/modes/moba/agents.js'
 import { readReplay, replayHash } from '../src/modes/moba/agent-match.js'
-import { runFarmMatch } from '../scripts/farm.js'
+import { simulateMatch } from '../scripts/simulate.js'
 import { bootAgentMatch } from './moba-harness.js'
 
-async function farmTape(roster, player = null) {
-	const directory = await mkdtemp(tmpdir() + '/farm-replay-')
+async function simulatedTape(roster, player = null) {
+	const directory = await mkdtemp(tmpdir() + '/simulate-replay-')
 	try {
-		const result = await runFarmMatch({
+		const result = await simulateMatch({
 			directory,
 			matchId: 'test',
 			seed: 2,
@@ -33,16 +33,16 @@ function replayHashOf(tape) {
 	}
 }
 
-test('all-bot farm tape is a botReplay with no inputs and round-trips', async () => {
-	const tape = await farmTape(agentRoster({ seats: [] }))
+test('all-bot simulated tape is a botReplay with no inputs and round-trips', async () => {
+	const tape = await simulatedTape(agentRoster({ seats: [] }))
 	expect(tape.botReplay).toBe(true)
 	expect(tape.inputs).toHaveLength(0)
 	expect(replayHashOf(tape)).toBe(tape.result.hash)
 }, 120000)
 
-test('--player farm tape records inputs, round-trips and is rejected as a botReplay', async () => {
+test('--player simulated tape records inputs, round-trips and is rejected as a botReplay', async () => {
 	const roster = agentRoster({ seats: ['A1'] })
-	const tape = await farmTape(roster, { id: 'A1', lane: null })
+	const tape = await simulatedTape(roster, { id: 'A1', lane: null })
 	expect(tape.botReplay).toBeUndefined()
 	expect(tape.inputs.length).toBeGreaterThan(0)
 	expect(tape.roster.some((seat) => seat.controller === 'agent')).toBe(true)
@@ -52,9 +52,9 @@ test('--player farm tape records inputs, round-trips and is rejected as a botRep
 	)
 }, 120000)
 
-test('--idle farm tape records inputs and round-trips', async () => {
+test('--idle simulated tape records inputs and round-trips', async () => {
 	const roster = agentRoster({ seats: [], idle: ['A1'] })
-	const tape = await farmTape(roster)
+	const tape = await simulatedTape(roster)
 	expect(tape.botReplay).toBeUndefined()
 	expect(tape.inputs.length).toBeGreaterThan(0)
 	expect(tape.roster.some((seat) => seat.controller === 'idle')).toBe(true)

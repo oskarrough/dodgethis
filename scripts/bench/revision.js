@@ -51,7 +51,7 @@ export function checkoutRevision(root, revision) {
 				throw new Error(`git archive ${commit} failed: ${archive.stderr?.toString().trim()}`)
 			const untar = run('tar', ['-x', '-C', staging], { input: archive.stdout })
 			if (untar.status !== 0) throw new Error(`tar failed: ${untar.stderr.trim()}`)
-			// A concurrent farm may have unpacked the same commit first; theirs is as good as ours.
+			// A concurrent simulation may have unpacked the same commit first; theirs is as good as ours.
 			try {
 				renameSync(staging, directory)
 			} catch (error) {

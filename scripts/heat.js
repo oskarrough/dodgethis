@@ -1,3 +1,4 @@
+// Heat maps of a MOBA map: where bots walk, fight and die.
 // bun run heat <map> [--matches 12] [--out studio/reviews/heat/<map>]
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -5,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import * as THREE from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
-import { farmRoster, gameModules, MIXED } from './farm.js'
+import { simulationRoster, gameModules, MIXED } from './simulate.js'
 import { reserveCores } from './bench/cores.js'
 import { maps } from '../src/modes/moba/maps/all-maps.js'
 import { walkable } from '../src/modes/moba/obstacles.js'
@@ -47,7 +48,7 @@ async function simulate(map, count) {
 		for (let i = 0; i < count; i++) {
 			const seed = i + 2
 			const recipe = mods.matchRecipe(map)
-			const roster = farmRoster([MIXED], 'hard', i, false, seed)
+			const roster = simulationRoster([MIXED], 'hard', i, false, seed)
 			const seats = new Set(roster.map((seat) => seat.id))
 			const world = new RAPIER.World({ x: 0, y: mods.coreTune.physics.gravity, z: 0 })
 			world.timestep = mods.STEP

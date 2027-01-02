@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { readReplay } from '../src/modes/moba/agent-match.js'
 
 async function call(directory, args) {
-	const child = Bun.spawn(['bun', 'scripts/play.js', ...args], {
+	const child = Bun.spawn(['bun', 'scripts/play-headless.js', ...args], {
 		env: { ...process.env, PLAY_SESSION_DIR: directory },
 		stdout: 'pipe',
 		stderr: 'pipe',

@@ -1,4 +1,4 @@
-// 95% intervals for bot-farm win rates. Small samples are the norm here, so Wilson, not p ± 2σ.
+// 95% intervals for bot-match win rates. Small samples are the norm here, so Wilson, not p ± 2σ.
 const Z = 1.96
 
 // Wilson score interval for k wins in n decided matches, as fractions.

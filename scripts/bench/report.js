@@ -1,4 +1,4 @@
-// `farm --summary --report`: per-match counters gathered in the worker from the combat log and the
+// `simulate --summary --report`: per-match counters gathered in the worker from the combat log and the
 // bots' brains, merged per side and variant in the main thread, printed as compact sections.
 import {
 	deltaCell,

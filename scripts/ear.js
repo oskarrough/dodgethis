@@ -1,5 +1,5 @@
 // Ears for a terminal: renders any sound on the board as the game plays it, sorts it the way an ear does, and
-// judges the creatures that attack. scripts/check-sounds.js and scripts/sound-check.js listen with it.
+// judges the creatures that attack. scripts/check-creature-sounds.js and scripts/sound-check.js listen with it.
 import './web-audio.js'
 import { measure } from '../studio/sound/numbers.js'
 

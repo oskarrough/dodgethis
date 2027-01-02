@@ -7,7 +7,7 @@
 - Move definitions rather than copying them. Before removing an API, search the whole checkout for its factory and callers, including inline scripts in `studio/reviews/`.
 - Register new MOBA facts in `FACTS` in [index.js](../src/modes/moba/index.js). Use plain keyed objects, not arrays. An unknown type or invalid payload costs guests the whole packet.
 - App and run debug keys share a namespace. Check both registrations, scope names by action or mode, keep duplicate protection and check re-entry after unregistering.
-- Update the docs line your change contradicts. For navigation changes update [routes](verify.md#routes) and the matching steps in the [browser smoke](../scripts/verify-moba-playability.mjs).
+- Update the docs line your change contradicts. For navigation changes update [routes](verify.md#routes) and the matching steps in the [browser smoke](../scripts/verify-moba.mjs).
 
 ## Tuning
 

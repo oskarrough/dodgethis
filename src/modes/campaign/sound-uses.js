@@ -1266,7 +1266,7 @@ export const sounds = {
 }
 
 // Who attacks in a fight: the sound that warns you, the one the attack makes, and the seconds between them.
-// Each must be known by ear from all the others; scripts/check-sounds.js listens.
+// Each must be known by ear from all the others; scripts/check-creature-sounds.js listens.
 export const attacks = {
 	tinaja: { warning: 'tinaja.windup', blow: 'tinaja.shot', after: windup },
 	botijo: { warning: 'botijo.windup', blow: 'botijo.shot', after: windup },

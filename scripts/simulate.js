@@ -1,3 +1,4 @@
+// bun run simulate — headless MOBA bot matches: hero balance, win rates, seeds, tune experiments and identical replays.
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
@@ -74,7 +75,7 @@ export function gameModules(root = ROOT) {
 }
 
 // Ordered team-kit pairs in rotation order; mirrors say nothing about a matchup, so a probe can drop them.
-function farmPairs(heroes, crossOnly = false) {
+function heroPairs(heroes, crossOnly = false) {
 	return heroes
 		.flatMap((first) => heroes.map((second) => [first, second]))
 		.filter(([first, second]) => !crossOnly || first !== second)
@@ -83,7 +84,7 @@ function farmPairs(heroes, crossOnly = false) {
 // A team is one hero for all three seats, or a lineup like `kappa,ibis,random`. Practice fields
 // `mixed`: Kappa, Ibis and a seeded random listed hero, drawn for A then B as practiceRoster does.
 export const MIXED = 'kappa,ibis,random'
-function farmLineups(teams, seed) {
+function matchLineups(teams, seed) {
 	const random = botRandom(seed, 'practice-roster')
 	return teams.map((team) => {
 		const heroes = team.split(',')
@@ -93,10 +94,16 @@ function farmLineups(teams, seed) {
 	})
 }
 
-export function farmRoster(heroes, difficulty, index, crossOnly = false, seed = tune.bots.seed) {
+export function simulationRoster(
+	heroes,
+	difficulty,
+	index,
+	crossOnly = false,
+	seed = tune.bots.seed,
+) {
 	// All ordered team-kit pairs, including mirrors unless crossOnly; seat files stay symmetric.
-	const pairs = farmPairs(heroes, crossOnly)
-	const lineups = farmLineups(pairs[index % pairs.length], seed)
+	const pairs = heroPairs(heroes, crossOnly)
+	const lineups = matchLineups(pairs[index % pairs.length], seed)
 	return agentRoster({ seats: [], difficulty }).map((seat) => ({
 		...seat,
 		heroId: lineups[seat.team === 'A' ? 0 : 1][Number(seat.id[1]) - 1],
@@ -199,7 +206,7 @@ const defaultBaseline = new Map()
 
 // RAPIER.init() belongs to the caller, once per worker. No rendering or injected damage.
 // `mods` picks the checkout whose game plays; the working copy by default.
-export async function runFarmMatch({
+export async function simulateMatch({
 	directory,
 	matchId,
 	seed,
@@ -388,10 +395,10 @@ async function sameReplays(values, { seed, matches, maxSeconds }) {
 		const replaySeeds = seeds ? [...new Set(seeds)] : null
 		for (let index = 0; index < (replaySeeds?.length ?? matches); index++) {
 			const matchSeed = replaySeeds?.[index] ?? seed + index
-			const roster = farmRoster(lineups, values.difficulty, 0, true, matchSeed)
+			const roster = simulationRoster(lineups, values.difficulty, 0, true, matchSeed)
 			const logs = []
 			for (const [side, mods] of modules.entries()) {
-				const result = await runFarmMatch({
+				const result = await simulateMatch({
 					mods,
 					roster,
 					seed: matchSeed,
@@ -441,9 +448,9 @@ Teams
   --cross-only              skip mirror matchups
   --idle A1[,B2]            seats that stand still; --practice = idle A1, allies normal, enemies --difficulty
   --player A1[:north]       a stand-in human: its own bot plays the seat outside the team's lane deal, in that lane
-  --difficulty hard         easy, normal or hard (easy on a party map); on a party map (altamesa) the dungeon dial's spot, and bots play normal
+  --difficulty hard         easy, normal or hard (easy on a party map); on a party map (${playableMaps.filter((map) => matchRecipe(map).party).join(', ')}) the dungeon dial's spot, and bots play normal
   --party N                 on a party map, field N heroes (1 to 5; default the map's party and the lineup's first, or a mixed --lineup as written)
-  --map flagfall            overthrow or flagfall (default: the game's default map)
+  --map flagfall            ${playableMaps.join(', ')} (default: the game's default map)
 Sampling
   --matches N               default 4 for summaries, 20 for logs; rounded up to full matchup rotations; each rotation shares a seed
   --seed uint32  --max-seconds N  (a timeout has no winner)
@@ -464,7 +471,7 @@ Comparing (these imply --summary)
   --count flagTaken,...     count these fact kinds per team and match
 Machine
   --jobs N                  worker threads (default cores − 2); a per-machine budget (FARM_CORES, default cores − 2) is
-                            shared with other farms, which queue for it
+                            shared with other simulations, which queue for it
   --out dir                 log directory (default runs/<date>)
 Saved logs
   --logs path               analyse saved logs with DuckDB instead of playing; directory, file or glob`
@@ -476,7 +483,7 @@ function withBaseDefault(argv) {
 	return [...argv.slice(0, baseIndex + 1), defaultBase(ROOT), ...argv.slice(baseIndex + 1)]
 }
 
-export async function farm(argv = process.argv.slice(2)) {
+export async function simulate(argv = process.argv.slice(2)) {
 	const { values } = parseArgs({
 		args: withBaseDefault(argv),
 		options: {
@@ -621,7 +628,7 @@ export async function farm(argv = process.argv.slice(2)) {
 		console.warn('Kappa is not available in this checkout; skipping her matchups.')
 	}
 	if (!heroes.length) throw new Error('No available heroes requested')
-	const pairList = farmPairs(heroes, crossOnly)
+	const pairList = heroPairs(heroes, crossOnly)
 	const pairs = pairList.length
 	if (!pairs) throw new Error('--cross-only needs at least two heroes')
 	const variants = parseSets(values.set)
@@ -645,7 +652,8 @@ export async function farm(argv = process.argv.slice(2)) {
 	const commit =
 		head('jj', ['log', '-r', '@', '--no-graph', '-T', 'commit_id']) ??
 		head('git', ['rev-parse', 'HEAD'])
-	if (!commit) throw new Error('Cannot record the farm commit: jj log and git rev-parse failed')
+	if (!commit)
+		throw new Error('Cannot record the simulation commit: jj log and git rev-parse failed')
 	const sides = []
 	if (values.base) {
 		const base = checkoutRevision(ROOT, values.base)
@@ -669,7 +677,7 @@ export async function farm(argv = process.argv.slice(2)) {
 	const task = (index, side, variant) => {
 		const pair = pairList[index % pairs]
 		const taskSeed = seed + Math.floor(index / pairs)
-		const drawn = farmLineups(pair, taskSeed)
+		const drawn = matchLineups(pair, taskSeed)
 		return {
 			side,
 			variant,
@@ -746,7 +754,7 @@ export async function farm(argv = process.argv.slice(2)) {
 			const worker = new Worker(new URL(import.meta.url), { workerData: shared })
 			worker.on('error', (error) => workers.reject(error))
 			worker.on('exit', (code) => {
-				if (!stopping) workers.reject(new Error(`Farm worker exited unexpectedly (${code})`))
+				if (!stopping) workers.reject(new Error(`Simulation worker exited unexpectedly (${code})`))
 			})
 			workers.push(worker)
 		}
@@ -794,7 +802,7 @@ if (!isMainThread) {
 	parentPort.on('message', async (task) => {
 		const mods = await gameModules(roots[task.side])
 		applyVariant(variants[task.variant], mods)
-		const result = await runFarmMatch({
+		const result = await simulateMatch({
 			...workerData,
 			mods,
 			seed: task.seed,
@@ -805,7 +813,7 @@ if (!isMainThread) {
 		parentPort.postMessage({ ...result, side: task.side, variant: task.variant, pair: task.pair })
 	})
 } else if (import.meta.main) {
-	farm().catch((error) => {
+	simulate().catch((error) => {
 		console.error(error.message)
 		process.exitCode = 1
 	})
