@@ -7,6 +7,7 @@ import { buildDrainPool, drainDevices } from './aqueduct-drain.js'
 import { buildChairTerrace, chairDevices } from './chair-terrace.js'
 import { buildDoorkeeperLodge, doorkeeperDevices } from './doorkeeper-lodge.js'
 import { buildBasin, buildWaterLanding, ferryGap } from './aqueduct-ferry.js'
+import { buildRemanso } from './remanso.js'
 import { channelOutletGap } from './aqueduct-current.js'
 import {
 	buildRoomStair,
@@ -375,6 +376,7 @@ const BETWEEN = {
 	forecourt: 'Forecourt',
 	basin: 'Aqueduct quay',
 	water: 'Water',
+	remanso: 'Remanso',
 	drain: 'Drowned Stair',
 	lasagna: 'Lasagna’s tower',
 	workshop: 'The potter’s workshop',
@@ -579,6 +581,7 @@ export function buildArchipelago() {
 	for (const [name, build] of [
 		['basin', buildBasin],
 		['water', buildWaterLanding],
+		['remanso', buildRemanso],
 		[
 			'drain',
 			(w) => {

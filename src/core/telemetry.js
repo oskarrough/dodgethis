@@ -36,6 +36,7 @@ export function registerLevels(catalogue) {
 const district = among(
 	'basin',
 	'water',
+	'remanso',
 	'drain',
 	'bridge-approach',
 	'forecourt',

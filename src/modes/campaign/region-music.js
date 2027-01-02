@@ -18,6 +18,7 @@ const SONG = {
 const byName = {
 	basin: 'water',
 	water: 'water',
+	remanso: 'water',
 	'water-stair': 'water',
 	mirrors: 'mirrors',
 	altamesa: 'altamesa',

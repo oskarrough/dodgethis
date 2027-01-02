@@ -9,6 +9,7 @@ import { upLasagna, walkOnLasagna } from './courts/lasagna-walk.js'
 import { overTheRim } from './courts/rim-walk.js'
 import { createAqueductCurrent } from './courts/aqueduct-current.js'
 import { createFerry, waterBerth } from './courts/aqueduct-ferry.js'
+import { ferryDeeds } from './courts/ferry-waters.js'
 import { aqueductSounds } from './courts/aqueduct-water.js'
 import { bellCall, bellDoorId } from './courts/aqueduct-bell.js'
 import { createMirrorEcho } from './courts/mirror-echo.js'
@@ -293,7 +294,10 @@ export function startArchipelago(
 		view.root,
 		architecture,
 		run.signal,
-		() => cleared.size + Number(bellOpened) + Number(reunited) + (aboard ? T.ferry.acts : 0),
+		() =>
+			aboard
+				? Array(T.ferry.acts).fill('water')
+				: ferryDeeds(cleared, { bell: bellOpened, rescue: reunited }),
 		aboard ? waterBerth : memory?.at,
 		{
 			goal: (from) => nearestUnbeaten(from),
