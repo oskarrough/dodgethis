@@ -24,7 +24,7 @@ const pegs = [
 	{ clay: 'oxide', x: -57.4, z: 100.3, top: 2.3 },
 ]
 const tower = { x: -56.4, z: 107.1, top: 15 }
-const hatLine = (size) =>
+export const hatLine = (size) =>
 	[
 		[0, 0],
 		[0.315, 0],

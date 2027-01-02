@@ -13,6 +13,7 @@ import { clayGeometry, pigment } from './architecture-view.js'
 import { aqueductFlow } from './aqueduct-water.js'
 import { courtyardTree } from './courtyard.js'
 import { ferryLamps, yard } from './ferry-lamps.js'
+import { ferryMarks } from './ferry-marks.js'
 import { ferrySkips } from './ferry-skips.js'
 import { buildMouths, pourMouths } from './ferry-waters.js'
 import { clayPalette, glaze } from './light.js'
@@ -311,6 +312,7 @@ export function createFerry(
 	root.add(mooring)
 	const barquero = createBarquero()
 	const lamps = ferryLamps(vessel, own, T.ferry.acts)
+	const marked = ferryMarks(vessel, own)
 	root.add(vessel, barquero.root)
 	const flow = aqueductFlow(root, coat.uniforms, time, own)
 	const basin = flow.surface({
@@ -464,7 +466,6 @@ export function createFerry(
 	let leap = level === 1 ? 1 : 0 // from the post to the rail
 	lamps.set(rung)
 	let berth = home
-	let outbound = remanso // where she sails next from the Aqueduct, turn and turn about
 	let homecoming = false
 	let ballAway = false
 	// The boat where you last saw it, which is where you aimed, and how fast it has gone since.
@@ -711,7 +712,7 @@ export function createFerry(
 		invite(p) {
 			if (!aboard(p)) return false
 			if (berth !== home) return 'Sail to the Aqueduct'
-			return outbound === remanso ? 'Sail to Remanso' : 'Sail to Water'
+			return marked.chosen === 'remanso' ? 'Sail to Remanso' : 'Sail to Water'
 		},
 		depart(p) {
 			if (!aboard(p)) {
@@ -719,6 +720,7 @@ export function createFerry(
 				return false
 			}
 			p.vx = p.vz = p.dash = 0
+			const outbound = marked.chosen === 'remanso' ? remanso : water
 			voyage = {
 				age: 0,
 				to: berth === home ? outbound : home,
@@ -726,8 +728,6 @@ export function createFerry(
 				offset: p.x - berth,
 				side: p.z - berthZ(berth),
 			}
-			// Back from one, she offers the other.
-			if (berth !== home) outbound = berth === remanso ? water : remanso
 			return true
 		},
 		// push is the way the walker leans, in the World's own axes.
@@ -783,6 +783,7 @@ export function createFerry(
 				} else say(`barquero.${cue}`, p, distance)
 			}
 			lamps.draw(dt)
+			marked.step(dt, berth === home && aboard(p) ? p : null)
 			stand()
 			const there = Math.min(
 				Math.hypot(p.x - water, p.z - lane),
