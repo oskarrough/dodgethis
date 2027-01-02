@@ -129,12 +129,13 @@ export function createDevices(list = []) {
 		release() {
 			for (const s of sockets) s.on = false
 		},
-		strike(index, now, emit) {
+		strike(index, now, emit, recoil) {
 			const t = targets[index]
 			if (!t) return
 			if (!t.on) t.litAt = now
 			t.on = t.stays || !t.on
 			t.struckAt = now
+			t.recoil = recoil
 			emit('strike', { target: index, on: t.on, x: t.x, y: t.y, z: t.z })
 		},
 		// An unrung bell stirs by itself, to be noticed.
@@ -175,6 +176,7 @@ export function createDevices(list = []) {
 		// The view also needs to know when each bell was struck, by this sim's clock.
 		frame: () => ({
 			...state(),
+			recoil: targets.map((t) => t.recoil),
 			struckAt: targets.map((t) => t.struckAt),
 			litAt: targets.map((t) => t.litAt),
 			calledAt: targets.map((t) => t.calledAt),
@@ -185,6 +187,7 @@ export function createDevices(list = []) {
 		restore(s) {
 			for (const kind in switches) switches[kind].forEach((t, i) => (t.on = !!s[kind]?.[i]))
 			targets.forEach((t, i) => {
+				t.recoil = s.recoil?.[i]
 				t.struckAt = s.struckAt?.[i] ?? -Infinity
 				t.litAt = s.litAt?.[i] ?? -Infinity
 				t.calledAt = s.calledAt?.[i] ?? -Infinity

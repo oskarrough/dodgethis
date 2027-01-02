@@ -154,7 +154,9 @@ export function bellGable(scene, signal, memory, chime) {
 	})
 	signal.addEventListener('abort', () => owned.forEach((o) => o.dispose()), { once: true })
 
-	const ring = (i, rate) => {
+	const ring = (i, rate, hit) => {
+		// These bells have square colliders. Aim from the actual mark towards the bell.
+		hung[i].recoil = hit && Math.atan2(door.x - hit.x, bells[i].z - hit.z)
 		struck[i] = 0
 		chime({ x: door.x, ...bells[i], rate })
 	}
@@ -176,7 +178,7 @@ export function bellGable(scene, signal, memory, chime) {
 			if (!(Math.abs(fact.x - door.x) < 1 && Math.abs(fact.z - door.z) < 2.3)) return
 			if (fact.y < y + 3) return
 			const far = bells.map((b) => Math.hypot(b.z - fact.z, b.y - fact.y))
-			ring(far.indexOf(Math.min(...far)))
+			ring(far.indexOf(Math.min(...far)), undefined, fact)
 		},
 		draw(dt, player) {
 			time += dt
@@ -188,13 +190,13 @@ export function bellGable(scene, signal, memory, chime) {
 			}
 			if (called < bells.length && calling >= called * call.apart && calling < call.every)
 				ring(called++)
-			for (const [i, { swing, head, lit }] of hung.entries()) {
+			for (const [i, { swing, head, lit, recoil }] of hung.entries()) {
 				struck[i] += dt
 				const k = Math.min(1, struck[i] / call.sway)
 				const sway = (1 - k) * Math.sin(k * Math.PI * 5)
 				// Mostly across the doorway, where you can see it, as far as the niche has room for.
-				swing.rotation.x = 0.26 * sway
-				swing.rotation.z = 0.35 * sway
+				swing.rotation.x = (recoil == null ? 0.26 : -0.26 * Math.cos(recoil)) * sway
+				swing.rotation.z = (recoil == null ? 0.35 : 0.35 * Math.sin(recoil)) * sway
 				head.material = won ? gold : cream
 				lit.visible = won
 			}

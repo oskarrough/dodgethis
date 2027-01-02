@@ -2539,11 +2539,14 @@ export function createSimulation(
 
 	// One throw rings a bell once, however often the ball drops back on it: a second blow would shut the
 	// door the first one opened. Throwing the ball again clears `rung`.
-	function touchBell(ball, index) {
+	function touchBell(ball, index, normal) {
 		const rung = (ball.rung ??= new Set())
 		if (rung.has(index)) return
 		rung.add(index)
-		devices.strike(index, sim.t, fact)
+		// The contact normal points out towards the ball, even after a bank shot.
+		const recoil =
+			normal.x || normal.z ? Math.atan2(-normal.x, -normal.z) : Math.atan2(ball.vx, ball.vz)
+		devices.strike(index, sim.t, fact, recoil)
 	}
 
 	function bounceShot(ball, hit) {
@@ -2562,7 +2565,7 @@ export function createSimulation(
 			ball.gone = true
 			return
 		}
-		if (hit.target !== undefined) touchBell(ball, hit.target)
+		if (hit.target !== undefined) touchBell(ball, hit.target, normal)
 		const heading = Math.atan2(ball.vx, ball.vz)
 		// How hard it struck, for the ear only: speed along the normal, before the rebound.
 		const speed = -Math.min(0, ball.vx * normal.x + ball.vy * normal.y + ball.vz * normal.z)
