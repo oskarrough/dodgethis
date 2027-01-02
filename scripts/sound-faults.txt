@@ -1,4 +1,3 @@
-puffer warning is faint
 doorkeeper.js is not on the sound board
 resting-puffer.js is not on the sound board
 jar-pipe.js is not on the sound board

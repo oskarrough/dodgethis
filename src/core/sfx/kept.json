@@ -107,15 +107,15 @@
 		"shuffle": [
 			{
 				"kept": "creature.windup--loud-quick-hoarse-breath-sucked-in-throu-001.ogg",
-				"gain": 0.1
+				"gain": 0.3
 			},
 			{
 				"kept": "creature.windup--loud-quick-hoarse-breath-sucked-in-throu-002.ogg",
-				"gain": 0.1
+				"gain": 0.28
 			},
 			{
 				"kept": "creature.windup--loud-quick-hoarse-breath-sucked-in-throu-003.ogg",
-				"gain": 0.08
+				"gain": 0.26
 			}
 		]
 	},

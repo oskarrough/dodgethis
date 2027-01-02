@@ -405,7 +405,10 @@ export function createSounds() {
 					}),
 				)
 			}
-			if (kind === 'coil') return creatureCue('windup', listener, { ...source, creature: 'heron' })
+			if (kind === 'coil')
+				return onBus('world', () =>
+					creatureCue('windup', listener, { ...source, creature: 'heron' }),
+				)
 			// The knock of her foot comes from her side, for someone looking elsewhere.
 			if (kind === 'leap' || kind === 'dizzied')
 				return onBus('world', () => creatureCue('arrive', listener, source ?? fact))

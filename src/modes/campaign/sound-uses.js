@@ -327,7 +327,7 @@ export const sounds = {
 				to: 2850 * rate,
 				attack: 0.018,
 				dur: 0.115,
-				gain: 0.14 * gain,
+				gain: 0.51 * gain,
 				q: 0.5,
 			}),
 	),
