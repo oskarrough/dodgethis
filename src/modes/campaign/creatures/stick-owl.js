@@ -112,7 +112,12 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 	const owned = []
 	const materials = {}
 	const part = (geometry, role, parent, x = 0, y = 0, z = 0, flat = false) => {
-		const skin = (materials[role + flat] ??= makeStyleMaterial(role, { flat }))
+		// A role, or a print with a `name`, the `role` under it and its `glsl`.
+		const print = role.glsl && role
+		const skin = (materials[(role.name ?? role) + flat] ??= makeStyleMaterial(role.role ?? role, {
+			flat,
+			print,
+		}))
 		const mesh = new THREE.Mesh(geometry, skin)
 		owned.push(geometry)
 		mesh.position.set(x, y, z)
@@ -854,6 +859,7 @@ export function stickOwl(scene, signal, saved, { now = false, clear, keep }) {
 		if (what !== 'gasp' && t % 3.4 < 0.12) pose.open = 0.08
 		figure.root.position.set(side, hop, DOOR + along)
 		figure.root.rotation.y = yaw
+		figure.root.visible = along > -0.5 // or he is behind the dark of the doorway
 		figure.draw(pose)
 
 		drawStick(laid, bend, droop)

@@ -321,8 +321,8 @@ if (who) {
 }
 
 const errors = []
-const inStudio = ['subjects', 'hunts']
-	.map((f) => readFileSync(`src/studio-units/${f}.js`, 'utf8'))
+const inStudio = [...new Bun.Glob('src/studio-units/*.js').scanSync()]
+	.map((path) => readFileSync(path, 'utf8'))
 	.join()
 const met = new Set()
 const report = (line, how) => {

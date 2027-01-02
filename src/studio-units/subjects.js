@@ -29,6 +29,7 @@ import { fetchScenes, playFetch } from '../modes/campaign/creatures/snapper-scen
 import { pipeScenes, playPipe } from '../modes/campaign/creatures/jar-pipe-scenes.js'
 import { hunting } from './hunts.js'
 import { pocketPuffer } from './pocket.js'
+import { studioOwl } from './stick-owl.js'
 import { weighed } from '../modes/campaign/creatures/snapper-weight.js'
 import { alfilFigure } from '../modes/campaign/creatures/alfil-figure.js'
 import { ALFIL, alfilPose, createAlfil } from '../modes/campaign/creatures/alfil.js'
@@ -1522,6 +1523,7 @@ export const subjects = [
 	guacharo(),
 	skimmer(),
 	sunLizard(),
+	studioOwl(),
 	traveller(),
 	...heroes.filter((h) => h.id !== 'salvia').map(hero),
 	warden('manos', 'Manos'),
