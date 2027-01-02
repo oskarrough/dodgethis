@@ -5,7 +5,8 @@ import { FORWARD_LAYER } from '../../../core/stylepass.js'
 import { playSound } from '../sound-uses.js'
 import { night } from '../courts/night.js'
 import { figureParts } from './figure-parts.js'
-import { mochueloFigure } from './mochuelo.js'
+import { skin } from './skin.js'
+import { lens, mochueloFigure } from './mochuelo.js'
 import { bump, clamp, ease, wrap } from './motion.js'
 
 // Rosca, a small lidded pot that stands in the east bay of High Bastion (level 9) on the walk. A
@@ -88,7 +89,7 @@ const GLAZES = {
 		deep: [0.66, 0.56, 0.56],
 		lit: [0.98, 0.93, 0.83],
 		thin: [1, 0.97, 0.9],
-		line: [0.04, 0.007, 0.05, 0.3, 0.38],
+		line: [0.061, 0.005, 0.05, 0.3, 0.38],
 	},
 }
 
@@ -145,13 +146,6 @@ export function firing({ deep, lit, thin, line = [0, -1, 0, 0, 0] }, light) {
 	})
 }
 
-// Flat sides, ready for the glaze.
-export function faceted(geometry) {
-	const flat = geometry.index ? geometry.toNonIndexed() : geometry
-	if (flat !== geometry) geometry.dispose()
-	flat.computeVertexNormals()
-	return fired(flat)
-}
 // Each vertex is told how low and high its piece runs, for the glaze line.
 export function fired(geometry) {
 	geometry.computeBoundingBox()
@@ -177,12 +171,12 @@ export function glazedParts() {
 		mesh.add(coat)
 		return mesh
 	}
-	// A turned profile with eight flat sides, each side catching the sun by itself.
-	const thrown = (profile) =>
-		faceted(
+	// Keep each profile point: the winding stripes follow the very same sections.
+	const thrown = (profile, sides = 28) =>
+		fired(
 			new THREE.LatheGeometry(
 				profile.map(([r, y]) => new THREE.Vector2(r, y)),
-				8,
+				sides,
 			),
 		)
 	return { own, part, glaze, glazed, thrown, dispose }
@@ -221,7 +215,16 @@ export function roscaFigure(scene, archipelago, signal, east = 0) {
 	part(
 		merge(
 			[-1, 1].map((side) =>
-				new THREE.BoxGeometry(0.1, 0.05, 0.17).translate(side * 0.1, 0.025, 0.2),
+				skin(
+					[
+						{ z: -0.085, y: 0, w: 0.036, up: 0.02 },
+						{ z: -0.04, y: 0, w: 0.048, up: 0.025 },
+						{ z: 0.036, y: 0, w: 0.051, up: 0.025 },
+						{ z: 0.07, y: -0.002, w: 0.043, up: 0.023 },
+						{ z: 0.085, y: 0, w: 0.023, up: 0.015 },
+					],
+					10,
+				).translate(side * 0.1, 0.025, 0.2),
 			),
 		),
 		'ink',
@@ -249,9 +252,12 @@ export function roscaFigure(scene, archipelago, signal, east = 0) {
 		const low = r * raised
 		const side = [
 			[low, -h + 0.014],
+			[(3 * low + top) / 4 + 0.006, -0.02],
 			[(low + top) / 2 + 0.008, 0],
+			[(low + 3 * top) / 4 + 0.004, 0.019],
 			[top, h - 0.022],
 			[top + 0.007, h - 0.01],
+			[top + 0.004, h - 0.004],
 			[top - 0.012, h],
 		]
 		glazed(thrown([[0, -h], [low * 0.9, -h], ...side, [0, h]]), i % 2 ? 'jade' : 'petrol', ring)
@@ -295,10 +301,7 @@ export function roscaFigure(scene, archipelago, signal, east = 0) {
 				const middle = from + belly * u
 				ACROSS.forEach((side, k) => {
 					const a = middle + (side * half * wide) / r
-					// Eight flat sides, turned with their ring.
-					const facet = (((a - ring.rotation.y) % (Math.PI / 4)) + Math.PI / 4) % (Math.PI / 4)
-					const flat = Math.cos(Math.PI / 8) / Math.cos(facet - Math.PI / 8)
-					const reach = (r * flat + out) * ring.scale.x
+					const reach = (r + out) * ring.scale.x
 					const at = row * ACROSS.length + k
 					position.setXYZ(
 						at,
@@ -333,11 +336,17 @@ export function roscaFigure(scene, archipelago, signal, east = 0) {
 		thrown([
 			[0, 0.015],
 			[0.185, 0.015],
+			[0.202, 0.019],
 			[0.208, 0.028],
 			[0.208, 0.05],
+			[0.203, 0.059],
 			[0.19, 0.068],
+			[0.188, 0.104],
 			[0.18, 0.15],
+			[0.166, 0.19],
+			[0.145, 0.219],
 			[0.12, 0.235],
+			[0.078, 0.243],
 			[0, 0.245],
 		]),
 		'porcelain',
@@ -347,8 +356,25 @@ export function roscaFigure(scene, archipelago, signal, east = 0) {
 		0,
 		'cream',
 	)
-	part(new THREE.CylinderGeometry(0.04, 0.052, 0.03, 8), 'ammoShaft', head, 0, 0.255, 0)
-	glazed(faceted(new THREE.OctahedronGeometry(0.042, 1)), 'jade', head, 0, 0.299, 0)
+	part(
+		thrown(
+			[
+				[0, -0.015],
+				[0.05, -0.015],
+				[0.052, -0.007],
+				[0.041, 0.001],
+				[0.039, 0.014],
+				[0, 0.015],
+			],
+			16,
+		),
+		'ammoShaft',
+		head,
+		0,
+		0.255,
+		0,
+	)
+	glazed(fired(new THREE.SphereGeometry(0.042, 16, 10)), 'jade', head, 0, 0.299, 0)
 	// The hint: a crescent and three stars on the inside, where you see them only with the lid thrown back.
 	const inside = part(new THREE.CircleGeometry(0.146, 24), 'ink', head, 0, -0.009, 0, true)
 	inside.rotation.x = Math.PI / 2
@@ -362,17 +388,34 @@ export function roscaFigure(scene, archipelago, signal, east = 0) {
 		[0.085, -0.045, 0.01],
 	])
 		part(new THREE.CircleGeometry(r, 5), 'yours', inside, x, y, 0.003, true)
-	const disc = (r, depth) => new THREE.CylinderGeometry(r, r, depth, 20).rotateX(Math.PI / 2)
+
 	const eyes = [-1, 1].map((side) => {
 		const eye = new THREE.Group()
 		eye.position.set(side * 0.078, 0.142, 0.172)
 		eye.rotation.set(-0.16, side * 0.2, 0)
 		head.add(eye)
-		part(disc(0.07, 0.03), 'ink', eye, 0, 0, 0, true)
-		part(disc(0.056, 0.012), 'cream', eye, 0, 0, 0.015, true)
-		const pupil = part(disc(0.03, 0.01), 'ink', eye, 0, 0, 0.022, true)
-		part(disc(0.01, 0.006), 'cream', pupil, 0.011, 0.012, 0.006, true)
-		const brow = part(new THREE.BoxGeometry(0.128, 0.032, 0.045), 'ink', head, 0, 0, 0.18, true)
+		part(lens(0.07, 0.03), 'ink', eye, 0, 0, 0, true)
+		part(lens(0.056, 0.012), 'cream', eye, 0, 0, 0.015, true)
+		const pupil = part(lens(0.03, 0.01), 'ink', eye, 0, 0, 0.022, true)
+		part(lens(0.01, 0.006), 'cream', pupil, 0.011, 0.012, 0.006, true)
+		const brow = part(
+			skin(
+				[
+					{ z: -0.064, y: -0.005, w: 0.013, up: 0.012 },
+					{ z: -0.046, y: 0, w: 0.023, up: 0.018 },
+					{ z: 0, y: 0.004, w: 0.024, up: 0.017 },
+					{ z: 0.042, y: 0, w: 0.02, up: 0.016 },
+					{ z: 0.067, y: -0.008, w: 0.006, up: 0.006 },
+				],
+				10,
+			).rotateY((side * Math.PI) / 2),
+			'ink',
+			head,
+			0,
+			0,
+			0.18,
+			true,
+		)
 		brow.rotation.order = 'YXZ'
 		return { side, eye, pupil, brow }
 	})
@@ -387,7 +430,7 @@ export function roscaFigure(scene, archipelago, signal, east = 0) {
 		mix(porcelain.uThin, thin, flushed.thin)
 	}
 
-	const owl = mochueloFigure({ part, glazed, thrown, faceted })
+	const owl = mochueloFigure({ part, glazed, thrown, fired })
 	owl.root.visible = false
 	root.add(owl.root)
 
