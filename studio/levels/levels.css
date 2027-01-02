@@ -17,9 +17,19 @@ body.levels {
 	letter-spacing: -0.035em;
 }
 .level-list {
-	columns: 480px 2;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
 	column-gap: 32px;
 	border-block: 3px solid;
+}
+.level-list h2 {
+	margin: 20px 12px 8px;
+	font: 400 2rem/1 var(--title-font);
+}
+.level-list small {
+	display: block;
+	font-size: 0.75em;
+	opacity: 0.75;
 }
 .levels .room,
 .level-list a {
@@ -41,7 +51,7 @@ body.levels {
 	flex: 1;
 	justify-content: space-between;
 }
-.level-list a:last-child {
+.level-list a:nth-child(2) {
 	font-size: 1.15rem;
 }
 .level-list div {
@@ -67,7 +77,7 @@ body.levels {
 	align-items: baseline;
 	gap: 12px;
 }
-.levels .playground a + a {
+.levels .playground:not([aria-label='Four lands']) a + a {
 	font-size: 0.8em;
 	min-height: 0;
 }
