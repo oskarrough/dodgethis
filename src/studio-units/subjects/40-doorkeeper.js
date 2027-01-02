@@ -1,8 +1,8 @@
 import * as THREE from 'three'
-import { makeStyleMaterial } from '../core/stylepass.js'
-import { lodgeSpots } from '../modes/campaign/courts/doorkeeper-lodge.js'
-import { doorkeeper } from '../modes/campaign/creatures/doorkeeper.js'
-import T from '../modes/campaign/tune.js'
+import { makeStyleMaterial } from '../../core/stylepass.js'
+import { lodgeSpots } from '../../modes/campaign/courts/doorkeeper-lodge.js'
+import { doorkeeper } from '../../modes/campaign/creatures/doorkeeper.js'
+import T from '../../modes/campaign/tune.js'
 
 // The doorkeeper and his three little ones (doorkeeper-figure.js), by the rules they have in the World, without the
 // lodge round them. `from` is how long they have been at it when the clip opens, `you` where you stand, `feeds`
@@ -36,7 +36,7 @@ const scenes = [
 ]
 const FRAME = 1 / 60
 
-export function studioDoorkeeper() {
+function studioDoorkeeper() {
 	return {
 		id: 'doorkeeper',
 		name: 'Doorkeeper',
@@ -120,3 +120,5 @@ export function studioDoorkeeper() {
 		},
 	}
 }
+
+export const subjects = [studioDoorkeeper()]

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
-import { makeStyleMaterial } from '../core/stylepass.js'
-import { mirrorPair } from '../modes/campaign/courts/mirror-pair.js'
-import { mirrorTwins, POST_TOP } from '../modes/campaign/creatures/mirror-twins.js'
+import { makeStyleMaterial } from '../../core/stylepass.js'
+import { mirrorPair } from '../../modes/campaign/courts/mirror-pair.js'
+import { mirrorTwins, POST_TOP } from '../../modes/campaign/creatures/mirror-twins.js'
 
 // The Mirror Twins (mirror-twins-figure.js) by the rules they have in the World, their posts brought together over
 // the drop. The left one is on your side. `turned` is how far each is brought round from looking over its own
@@ -42,7 +42,7 @@ const APART = 0.62 // from the middle to each of them
 const SPEED = 12
 const { westPost, eastPost } = mirrorPair
 
-export function studioTwins() {
+function studioTwins() {
 	return {
 		id: 'mirror-twins',
 		name: 'Mirror twins',
@@ -134,3 +134,5 @@ export function studioTwins() {
 		},
 	}
 }
+
+export const subjects = [studioTwins()]

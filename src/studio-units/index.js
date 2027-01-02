@@ -537,7 +537,7 @@ function startStudio(app, run, back, params) {
 		el.setAttribute('aria-busy', 'true')
 		nameEl.textContent = ''
 		listEl.replaceChildren()
-		import('./subjects.js').then(fill, () => {
+		import('./roster.js').then(fill, () => {
 			if (signal.aborted) return
 			el.removeAttribute('aria-busy')
 			nameEl.textContent = 'Studio did not open'

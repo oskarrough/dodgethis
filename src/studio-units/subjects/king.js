@@ -1,9 +1,9 @@
 import * as THREE from 'three'
-import { makeStyleMaterial } from '../core/stylepass.js'
-import { createKingView } from '../modes/campaign/creatures/king-view.js'
-import { K, createKing, createKingRules } from '../modes/campaign/creatures/king.js'
-import { turnBetween } from '../modes/campaign/creatures/motion.js'
-import T from '../modes/campaign/tune.js'
+import { makeStyleMaterial } from '../../core/stylepass.js'
+import { createKingView } from '../../modes/campaign/creatures/king-view.js'
+import { K, createKing, createKingRules } from '../../modes/campaign/creatures/king.js'
+import { turnBetween } from '../../modes/campaign/creatures/motion.js'
+import T from '../../modes/campaign/tune.js'
 
 // The king (king-figure.js) on open paving, by the rules of his fight, kept step by step so that the
 // scrubber can go anywhere in it. You are the ring on the floor. `king` is how he is when the clip opens.
@@ -147,7 +147,7 @@ function record(scene) {
 	return { frames, markers, warns: scene.warns ? warned : undefined }
 }
 
-export function studioKing() {
+function studioKing() {
 	const played = {}
 	const sceneOf = (id) => (played[id] ??= record(scenes.find((s) => s.id === id)))
 	return {
@@ -234,3 +234,6 @@ export function studioKing() {
 		},
 	}
 }
+
+export const after = 'alfil'
+export const subjects = [studioKing()]

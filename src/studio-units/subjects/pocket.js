@@ -1,8 +1,8 @@
 import * as THREE from 'three'
-import { makeStyleMaterial } from '../core/stylepass.js'
-import { createHand } from '../modes/campaign/hand.js'
-import { createSimulation } from '../modes/campaign/sim.js'
-import T from '../modes/campaign/tune.js'
+import { makeStyleMaterial } from '../../core/stylepass.js'
+import { createHand } from '../../modes/campaign/hand.js'
+import { createSimulation } from '../../modes/campaign/sim.js'
+import T from '../../modes/campaign/tune.js'
 
 // Pocket Puffer in your glove, seen from your own eye, while you fire and walk by the rules of the fight
 // on a bare floor. `spits` are when you click and `walks` from when until when you hold W, in real
@@ -30,7 +30,7 @@ const TILE = 1.5
 const FAR = 24 // of paving, further than any scene walks
 const still = new THREE.Quaternion()
 
-export function pocketPuffer() {
+function pocketPuffer() {
 	return {
 		id: 'pocket-puffer',
 		of: 'puffer',
@@ -151,3 +151,6 @@ export function pocketPuffer() {
 		},
 	}
 }
+
+export const after = 'puffer-breath'
+export const subjects = [pocketPuffer()]

@@ -1,8 +1,8 @@
 import * as THREE from 'three'
-import { burrow, DOOR } from '../modes/campaign/courts/stick-burrows.js'
-import { stickOwl } from '../modes/campaign/creatures/stick-owl.js'
-import { makeStyleMaterial } from '../core/stylepass.js'
-import T from '../modes/campaign/tune.js'
+import { burrow, DOOR } from '../../modes/campaign/courts/stick-burrows.js'
+import { stickOwl } from '../../modes/campaign/creatures/stick-owl.js'
+import { makeStyleMaterial } from '../../core/stylepass.js'
+import T from '../../modes/campaign/tune.js'
 
 // The stick owl (stick-owl-figure.js) before his own front door, by the rules he has in the World. You stand where the camera does.
 // `from` is how long he has been about when the clip opens, and `thrown` when your ball leaves your hand.
@@ -18,7 +18,7 @@ const ROUND = 0.5 // how far round to his side you stand
 const AWAY = 3.2
 const FLIGHT = 0.3 // seconds your ball takes to him
 
-export function studioOwl() {
+function studioOwl() {
 	return {
 		id: 'stick-owl',
 		name: 'Stick owl',
@@ -108,3 +108,5 @@ export function studioOwl() {
 		},
 	}
 }
+
+export const subjects = [studioOwl()]

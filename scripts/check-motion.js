@@ -39,7 +39,11 @@ globalThis.Path2D ??= class {
 }
 const quiet = console.warn
 console.warn = () => {}
-const { subjects } = await import('../src/studio-units/subjects.js')
+const { collectSubjects } = await import('../src/studio-units/subjects.js')
+const modules = {}
+for (const path of new Bun.Glob('src/studio-units/subjects/*.js').scanSync())
+	modules[path] = await import(`../${path}`)
+const subjects = collectSubjects(modules)
 
 const FRAME = 1 / 60
 const JUMP = 0.08 // of its height, in one frame, when the frames beside it are three times calmer
@@ -326,7 +330,7 @@ if (who) {
 }
 
 const errors = []
-const inStudio = [...new Bun.Glob('src/studio-units/*.js').scanSync()]
+const inStudio = [...new Bun.Glob('src/studio-units/**/*.js').scanSync()]
 	.map((path) => readFileSync(path, 'utf8'))
 	.join()
 const met = new Set()
@@ -342,7 +346,7 @@ for (const path of figures) {
 	if (!inStudio.includes(file))
 		report(
 			`${file} is not in Studio`,
-			'give it a place in src/studio-units/subjects.js, where it can be watched',
+			'give it a place in src/studio-units/subjects/, where it can be watched',
 		)
 }
 for (const subject of subjects.filter((s) => s.group === 'world'))

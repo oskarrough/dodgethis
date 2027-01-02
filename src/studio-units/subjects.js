@@ -29,16 +29,6 @@ import { sulking } from '../modes/campaign/creatures/heron-sulk-pose.js'
 import { fetchScenes, playFetch } from '../modes/campaign/creatures/snapper-scenes.js'
 import { pipeScenes, playPipe } from '../modes/campaign/creatures/jar-pipe-scenes.js'
 import { hunting } from './hunts.js'
-import { studioKing } from './king.js'
-import { studioLasagna, studioLasagnaHead } from './lasagna.js'
-import { pocketPuffer } from './pocket.js'
-import { studioTwins } from './mirror-twins.js'
-import { studioOwl } from './stick-owl.js'
-import { studioBell } from './little-bell.js'
-import { studioChair } from './chair.js'
-import { studioDoorkeeper } from './doorkeeper.js'
-import { studioSopor } from './sopor.js'
-import { studioLampMoth } from './lamp-moth.js'
 import { weighed } from '../modes/campaign/creatures/snapper-weight.js'
 import { alfilFigure } from '../modes/campaign/creatures/alfil-figure.js'
 import { ALFIL, alfilPose, createAlfil } from '../modes/campaign/creatures/alfil.js'
@@ -1528,7 +1518,7 @@ export const groups = [
 	['altamesa', 'Altamesa'],
 ]
 
-export const subjects = [
+const base = [
 	jar('tinaja'),
 	{
 		id: 'tinaja-rug',
@@ -1556,7 +1546,6 @@ export const subjects = [
 	puffer(),
 	pufferShades(),
 	restingPuffer(),
-	pocketPuffer(),
 	rosca(),
 	{
 		id: 'ippo',
@@ -1593,9 +1582,6 @@ export const subjects = [
 	heron(),
 	hunting('heron', 'Heron hunting'),
 	alfil(),
-	studioKing(),
-	studioLasagna(),
-	studioLasagnaHead(),
 	ferryman(),
 	copycat(),
 	copycatBridge(),
@@ -1603,13 +1589,6 @@ export const subjects = [
 	guacharo(),
 	skimmer(),
 	sunLizard(),
-	studioOwl(),
-	studioBell(),
-	studioChair(),
-	studioDoorkeeper(),
-	studioSopor(),
-	studioLampMoth(),
-	studioTwins(),
 	stoneFollower(),
 	traveller(),
 	...heroes.filter((h) => h.id !== 'salvia').map(hero),
@@ -1621,4 +1600,17 @@ export const subjects = [
 	warden('carillon', 'Carillon'),
 	warden('espejo', 'Espejo'),
 	warden('gnomon', 'Gnomon'),
-].map((s) => ({ name: names[s.id], ...s }))
+]
+
+// Vite and the motion check both supply the modules in subjects/, keyed by path.
+export function collectSubjects(modules) {
+	const roster = [...base]
+	// Insert backwards so that neighbours sharing a place stay in filename order.
+	for (const path of Object.keys(modules).sort().reverse()) {
+		const { after = 'sun-lizard', subjects } = modules[path]
+		const index = roster.findIndex((subject) => subject.id === after)
+		if (index < 0) throw new Error(`${path}: no Studio subject named ${after}`)
+		roster.splice(index + 1, 0, ...subjects)
+	}
+	return roster.map((s) => ({ name: names[s.id], ...s }))
+}

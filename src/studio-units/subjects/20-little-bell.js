@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { littleBell } from '../modes/campaign/creatures/little-bell.js'
+import { littleBell } from '../../modes/campaign/creatures/little-bell.js'
 
 // The little bell of the Sluice (little-bell-figure.js), by the rules it has in the World, in the corner you first see it in.
 // `from` is how long it has been there when the clip opens, `come` when you walk up, how close and
@@ -13,7 +13,7 @@ const FRAME = 1 / 60
 const NOOK = { x: 22.6, z: -8.6 }
 const SIDE = 2.3 // the open side of the corner
 
-export function studioBell() {
+function studioBell() {
 	return {
 		id: 'little-bell',
 		name: 'Little bell',
@@ -61,3 +61,5 @@ export function studioBell() {
 		},
 	}
 }
+
+export const subjects = [studioBell()]

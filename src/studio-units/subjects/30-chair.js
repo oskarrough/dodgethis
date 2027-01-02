@@ -1,7 +1,7 @@
 import * as THREE from 'three'
-import { chairFigure } from '../modes/campaign/creatures/chair.js'
-import { chairSpots } from '../modes/campaign/courts/chair-terrace.js'
-import { makeStyleMaterial } from '../core/stylepass.js'
+import { chairFigure } from '../../modes/campaign/creatures/chair.js'
+import { chairSpots } from '../../modes/campaign/courts/chair-terrace.js'
+import { makeStyleMaterial } from '../../core/stylepass.js'
 
 // The chair of the Drowned Stair (chair-figure.js) by the rules it has in the World, with its table.
 // `from` is how long it has been there when the clip opens, `come` when you walk up to it, `thrown`
@@ -14,7 +14,7 @@ const scenes = [
 const FRAME = 1 / 60
 const PACE = 1.6 // m/s, the speed of your feet while it creeps
 
-export function studioChair() {
+function studioChair() {
 	return {
 		id: 'chair',
 		name: 'Chair',
@@ -87,3 +87,5 @@ export function studioChair() {
 		},
 	}
 }
+
+export const subjects = [studioChair()]

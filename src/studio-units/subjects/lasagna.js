@@ -1,13 +1,13 @@
 import * as THREE from 'three'
-import { makeStyleMaterial } from '../core/stylepass.js'
-import { head, tower } from '../modes/campaign/courts/lasagna-coil.js'
-import { crownPost } from '../modes/campaign/courts/lasagna-tower.js'
-import { clayPalette } from '../modes/campaign/courts/light.js'
-import { night } from '../modes/campaign/courts/night.js'
-import { lasagnaFigure } from '../modes/campaign/creatures/lasagna-figure.js'
-import { ticklish } from '../modes/campaign/creatures/lasagna-tickle.js'
-import { lasagnaAsleep } from '../modes/campaign/creatures/lasagna.js'
-import T from '../modes/campaign/tune.js'
+import { makeStyleMaterial } from '../../core/stylepass.js'
+import { head, tower } from '../../modes/campaign/courts/lasagna-coil.js'
+import { crownPost } from '../../modes/campaign/courts/lasagna-tower.js'
+import { clayPalette } from '../../modes/campaign/courts/light.js'
+import { night } from '../../modes/campaign/courts/night.js'
+import { lasagnaFigure } from '../../modes/campaign/creatures/lasagna-figure.js'
+import { ticklish } from '../../modes/campaign/creatures/lasagna-tickle.js'
+import { lasagnaAsleep } from '../../modes/campaign/creatures/lasagna.js'
+import T from '../../modes/campaign/tune.js'
 
 // Lasagna (lasagna-figure.js) round her tower, by the rules she has in the World, seen whole and then from beside her head.
 // `hits` are when your ball strikes the crown or her ticklish stair, and `comes` when you walk up to her
@@ -137,16 +137,19 @@ function lasagna(scenes, more) {
 	}
 }
 
-export const studioLasagna = () =>
+const studioLasagna = () =>
 	lasagna(whole, {
 		id: 'lasagna',
 		scene: 'Round her tower',
 		follow: new THREE.Vector3(19, 18, 19),
 	})
-export const studioLasagnaHead = () =>
+const studioLasagnaHead = () =>
 	lasagna(close, {
 		id: 'lasagna-head',
 		of: 'lasagna',
 		scene: 'Her head',
 		follow: new THREE.Vector3(9, 7, 9),
 	})
+
+export const after = 'alfil'
+export const subjects = [studioLasagna(), studioLasagnaHead()]

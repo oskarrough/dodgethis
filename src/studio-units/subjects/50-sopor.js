@@ -1,7 +1,7 @@
 import * as THREE from 'three'
-import { makeStyleMaterial } from '../core/stylepass.js'
-import { sopor } from '../modes/campaign/creatures/sopor.js'
-import T from '../modes/campaign/tune.js'
+import { makeStyleMaterial } from '../../core/stylepass.js'
+import { sopor } from '../../modes/campaign/creatures/sopor.js'
+import T from '../../modes/campaign/tune.js'
 
 // Sopor (sopor-figure.js) beside his pool on West Glass, by the rules he has in the World. You stand across
 // the water. `throws` are the moments your ball leaves your hand, and `from` is when the clip opens.
@@ -17,7 +17,7 @@ const FLIGHT = 0.5 // seconds your ball takes to the water
 const YOU = { x: 0.1, y: 1.3, z: 3.4 }
 const ARM = { x: 0.68, y: T.ballRadius, z: 1.356 } // where the reflection's hand lies
 
-export function studioSopor() {
+function studioSopor() {
 	return {
 		id: 'sopor',
 		name: 'Sopor',
@@ -116,3 +116,5 @@ export function studioSopor() {
 		},
 	}
 }
+
+export const subjects = [studioSopor()]

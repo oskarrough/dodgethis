@@ -1,7 +1,7 @@
 import * as THREE from 'three'
-import { addLampMoths } from '../modes/campaign/courts/lamp-moths.js'
+import { addLampMoths } from '../../modes/campaign/courts/lamp-moths.js'
 
-export function studioLampMoth() {
+function studioLampMoth() {
 	return {
 		id: 'lamp-moth',
 		name: 'Lamp moth',
@@ -37,3 +37,5 @@ export function studioLampMoth() {
 		},
 	}
 }
+
+export const subjects = [studioLampMoth()]
