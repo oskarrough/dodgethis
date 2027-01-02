@@ -62,10 +62,10 @@
 	{
 		"title": "Loggia",
 		"seed": 52,
-		"spawn": { "x": -10.5, "z": 4.6 },
+		"spawn": { "x": -10.5, "z": 4.6, "pitch": -0.07 },
 		"snappers": [
 			{ "preset": "snapper", "x": -10.5, "z": 0.1 },
-			{ "preset": "snapper", "x": 0.5, "z": -4 }
+			{ "preset": "snapper", "x": -4.25, "z": -3.85 }
 		],
 		"jars": [],
 		"boxes": [
@@ -84,7 +84,7 @@
 				"z": -3.75,
 				"r": 1.5,
 				"preset": "snapper",
-				"firstAt": 4,
+				"firstAt": 3.3,
 				"interval": 1,
 				"count": 1,
 				"waitForDefeat": false
@@ -96,12 +96,12 @@
 		"seed": 4263,
 		"spawn": { "x": -10, "z": -15.25 },
 		"jars": [
-			{ "preset": "small", "x": -15.25, "z": -24.25, "fireAt": 0.44 },
-			{ "preset": "small", "x": -13.15, "z": -24.25, "fireAt": 1.39 },
-			{ "preset": "small", "x": -11.05, "z": -24.25, "fireAt": 1.77 },
-			{ "preset": "small", "x": -8.95, "z": -24.25, "fireAt": 2.12 },
-			{ "preset": "small", "x": -6.85, "z": -24.25, "fireAt": 2.44 },
-			{ "preset": "small", "x": -4.75, "z": -24.25, "fireAt": 2.74 }
+			{ "preset": "small", "x": -15.25, "z": -24.25, "fireAt": 0.15 },
+			{ "preset": "small", "x": -13.15, "z": -24.25, "fireAt": 1.08 },
+			{ "preset": "small", "x": -11.05, "z": -24.25, "fireAt": 1.53 },
+			{ "preset": "small", "x": -8.95, "z": -24.25, "fireAt": 1.94 },
+			{ "preset": "small", "x": -6.85, "z": -24.25, "fireAt": 2.31 },
+			{ "preset": "small", "x": -4.75, "z": -24.25, "fireAt": 2.64 }
 		],
 		"boxes": [
 			{ "id": "north", "x": -10, "z": -27.25, "halfX": 8.5, "halfZ": 0.25, "height": 3.4 },
