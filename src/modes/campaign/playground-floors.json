@@ -1,6 +1,6 @@
 {
 	"title": "The glazier's yard",
-	"seed": 1713,
+	"seed": 1714,
 	"crossfire": {
 		"stops": true
 	},
@@ -122,11 +122,32 @@
 			"height": 2.2
 		},
 		{
-			"x": 37,
+			"x": 36.175,
 			"z": -2.8,
-			"halfX": 1,
+			"halfX": 0.175,
 			"halfZ": 0.3,
-			"height": 1.9
+			"height": 3
+		},
+		{
+			"x": 36.725,
+			"z": -2.8,
+			"halfX": 0.175,
+			"halfZ": 0.3,
+			"height": 3
+		},
+		{
+			"x": 37.275,
+			"z": -2.8,
+			"halfX": 0.175,
+			"halfZ": 0.3,
+			"height": 3
+		},
+		{
+			"x": 37.825,
+			"z": -2.8,
+			"halfX": 0.175,
+			"halfZ": 0.3,
+			"height": 3
 		},
 		{
 			"x": 37,

@@ -22,7 +22,7 @@
 	},
 	{
 		"title": "Aqueduct",
-		"seed": 23,
+		"seed": 24,
 		"spawn": { "x": -5.5, "z": 11 },
 		"jars": [
 			{
@@ -32,7 +32,7 @@
 				"fireAt": 1.8,
 				"opening": { "flight": 1.4, "loft": 0.15, "lesson": true }
 			},
-			{ "preset": "gaban", "x": -5.5, "z": -1.2, "fireAt": 1.4, "bides": true }
+			{ "preset": "gaban", "x": -0.15, "z": -1.2, "fireAt": 1.4, "bides": true }
 		],
 		"boxes": [],
 		"buildings": [{ "piece": "gate", "x": -5.5, "z": 3 }]
@@ -223,13 +223,13 @@
 	},
 	{
 		"title": "High Bastion",
-		"seed": 158,
+		"seed": 159,
 		"crossfire": { "stops": true, "bites": true },
 		"spawn": { "x": 26.25, "z": -7 },
 		"snappers": [{ "preset": "snapper", "x": 25.15, "z": -12.3 }],
 		"jars": [
 			{ "preset": "big", "x": 26.75, "z": -13.5, "fireAt": 0.39, "opening": { "loft": 0.15 } },
-			{ "preset": "tall", "x": 24.4, "z": -21.7, "fireAt": 2.6, "put": true },
+			{ "preset": "tall", "x": 23.4, "z": -21.7, "fireAt": 2.6, "put": true },
 			{ "preset": "big", "x": 29.1, "z": -21.7, "fireAt": 4, "put": true }
 		],
 		"boxes": [
@@ -245,7 +245,7 @@
 			{ "x": 22.625, "z": -16.5, "halfX": 2.125, "halfZ": 0.5, "height": 8 },
 			{ "x": 31, "z": -16.5, "halfX": 2.5, "halfZ": 0.5, "height": 8 },
 			{ "x": 36.75, "z": -16.5, "halfX": 0.75, "halfZ": 0.5, "height": 8 },
-			{ "x": 24.4, "z": -20.25, "halfX": 1, "halfZ": 0.25, "height": 1 },
+			{ "x": 23.4, "z": -20.25, "halfX": 1, "halfZ": 0.25, "height": 1 },
 			{ "x": 29.1, "z": -20.25, "halfX": 1, "halfZ": 0.25, "height": 1 }
 		],
 		"zones": [
