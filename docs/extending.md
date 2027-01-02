@@ -13,7 +13,7 @@
 
 ## Modes
 
-[The game](../src/main.js) opens [Home](../src/home/index.js) and [Studio](../src/studio/index.js) as screens of their own. These screens and [the campaign terrain](../src/campaign-terrain.js) belong to the application, so they can import several modes. Studio draws its cast from both the campaign and the MOBA. The modes themselves never import one another. The campaign opens at `/play` and Studio at `/studio`. The browser controls for the campaign live under `game.jars`.
+[The game](../src/main.js) opens [Home](../src/home/index.js) and [Studio](../src/studio-units/index.js) as screens of their own. These screens and [the campaign terrain](../src/campaign-terrain.js) belong to the application, so they can import several modes. Studio draws its cast from both the campaign and the MOBA. The modes themselves never import one another. The campaign opens at `/play` and Studio at `/studio`. The in-game Units viewer lives in `src/studio-units/`, while Studio's standalone pages (Levels, Sound, Type, Interface and Reviews) stay in `studio/`. The browser controls for the campaign live under `game.jars`.
 
 1. A plugin is `function (app) { … }`. Everything it registers through `app` is removed when `app.signal` (an `AbortController` signal) aborts; it may return a cleanup for anything else. Keyed registrations throw on duplicates.
 2. The loop runs five fixed phases: `input` → `intents` → `simulate` (fixed 1/60 s, only when `session.authoritative` and not paused) → `replicate` → `present` (gets `alpha`). Plugins attach with `app.system(phase, fn)`.

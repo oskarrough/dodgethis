@@ -152,8 +152,8 @@ try {
 	})
 	const ensureStudio = lazy(async () => {
 		// Fetch the roster alongside WebGL. Studio handles a failed import with its retry button.
-		import('./studio/subjects.js').catch(() => {})
-		const [, { studio }] = await Promise.all([app.loadStage(), import('./studio/index.js')])
+		import('./studio-units/subjects.js').catch(() => {})
+		const [, { studio }] = await Promise.all([app.loadStage(), import('./studio-units/index.js')])
 		app.use((scope) => studio(scope, mapHandle))
 	})
 

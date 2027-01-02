@@ -38,7 +38,7 @@ globalThis.Path2D ??= class {
 }
 const quiet = console.warn
 console.warn = () => {}
-const { subjects } = await import('../src/studio/subjects.js')
+const { subjects } = await import('../src/studio-units/subjects.js')
 
 const FRAME = 1 / 60
 const JUMP = 0.08 // of its height, in one frame, when the frames beside it are three times calmer
@@ -321,7 +321,9 @@ if (who) {
 }
 
 const errors = []
-const inStudio = ['subjects', 'hunts'].map((f) => readFileSync(`src/studio/${f}.js`, 'utf8')).join()
+const inStudio = ['subjects', 'hunts']
+	.map((f) => readFileSync(`src/studio-units/${f}.js`, 'utf8'))
+	.join()
 const met = new Set()
 const report = (line, how) => {
 	met.add(line)
@@ -335,7 +337,7 @@ for (const path of figures) {
 	if (!inStudio.includes(file))
 		report(
 			`${file} is not in Studio`,
-			'give it a place in src/studio/subjects.js, where it can be watched',
+			'give it a place in src/studio-units/subjects.js, where it can be watched',
 		)
 }
 for (const subject of subjects.filter((s) => s.group === 'world'))

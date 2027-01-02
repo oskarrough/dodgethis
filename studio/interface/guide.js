@@ -1,5 +1,5 @@
 import { chrome } from './shell.js'
-import '../../src/studio/actions.css'
+import '../../src/studio-units/actions.css'
 import { keyCapHtml } from '../../src/core/keycap.js'
 import { scoreSample, matchSample, kitSample } from './samples.js'
 import { tune } from '../../src/modes/moba/front/tune.js'

@@ -1,6 +1,6 @@
 # Ekko
 
-The first-person campaign, Dodgeball and the MOBA live in `src/modes/campaign/`, `src/modes/dodgeball/` and `src/modes/moba/`. The application (`src/main.js`, `src/home/`, `src/studio/` and `src/campaign-terrain.js`) may draw on several modes. Core imports only core. Modes and online import core and themselves, never sideways. See [Extending](docs/extending.md).
+The first-person campaign, Dodgeball and the MOBA live in `src/modes/campaign/`, `src/modes/dodgeball/` and `src/modes/moba/`. The application (`src/main.js`, `src/home/`, `src/studio-units/` and `src/campaign-terrain.js`) may draw on several modes. Core imports only core. Modes and online import core and themselves, never sideways. See [Extending](docs/extending.md).
 
 History belongs in version control and compatibility code, not in the vocabulary we use to build the game.
 
