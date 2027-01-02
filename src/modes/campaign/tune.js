@@ -414,6 +414,10 @@ export default {
 	rebound: 0.66, // world seconds for the offending ball to touch down
 	aftermath: 0.52, // watch it hop before cutting to the replay
 	replayTail: 1.2,
+	// Taking over a lost replay (cut-in.js), in world seconds: on which level, how far apart its
+	// checkpoints are and how many it keeps, how long before the blow you are put back at the
+	// latest, and how far back once the film is over.
+	cutIn: { level: 5, every: 0.05, most: 2400, lead: 0.45, back: 3 },
 	// Time history, fine-seeking vernier and independent camera
 	time: {
 		horizon: 120, // world seconds kept in the sliding window

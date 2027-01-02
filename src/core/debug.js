@@ -141,9 +141,11 @@ export function createDebugPanel() {
 			else ensureTuner()
 		},
 		// Returns a check for whether the Tuner has been open at any time from this call on.
-		watch() {
+		watch({ includeOverrides = false } = {}) {
 			const before = openings
-			const already = visible
+			const already =
+				visible ||
+				(includeOverrides && !ignoring && (tuner?.hasOverrides() ?? hasSavedTunerValues()))
 			return () => already || openings !== before
 		},
 		hide() {

@@ -417,6 +417,7 @@ export function createTuner(source) {
 	window.addEventListener('resize', fit)
 	return {
 		pin,
+		hasOverrides: () => Object.keys(state.values).length > 0,
 		addControl(row) {
 			root.querySelector('.tuner-head').after(row)
 			fit()

@@ -113,6 +113,7 @@ export function createHud(
 		<section class="hud-text" hidden>
 			<h1></h1><button type="button" aria-keyshortcuts="Enter" hidden></button><p></p>
 		</section>
+		<div class="jars-cut-in" hidden></div>
 		<div class="jars-tools" hidden>
 		<details class="jars-hint" name="jars-tools">
 			<summary class="paper-tile" aria-label="Controls" title="Controls"><svg viewBox="0 0 30 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2">
@@ -263,6 +264,7 @@ export function createHud(
 		onToggleCamera,
 		sounds,
 	})
+	const cutInLine = el.querySelector('.jars-cut-in')
 	const button = card.querySelector('button')
 	button.onclick = (event) => {
 		button.blur()
@@ -380,7 +382,17 @@ export function createHud(
 			wayOut = 0,
 			film = false,
 			shut = 0,
+			cutIn = '',
 		}) {
+			set('cutIn', cutIn, (v) => {
+				cutInLine.hidden = !v
+				cutInLine.dataset.state = v
+				cutInLine.innerHTML =
+					v === 'offer'
+						? `Take over ${keyCapHtml('F')}`
+						: v &&
+							`<span>Practice, doesn’t count</span> <span>${keyCapHtml('R')} Real attempt</span>`
+			})
 			set('wayOut', Math.round(wayOut * 50) / 50, (v) => leaving.style.setProperty('--way-out', v))
 			set('film', film, (v) => el.classList.toggle('filming', v))
 			set('shut', shut, (v) => leaving.style.setProperty('--shut', v))

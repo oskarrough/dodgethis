@@ -376,3 +376,25 @@
 .jars-invitation[data-keys='enter'] .key-cap:not(:last-child) {
 	display: none;
 }
+/* Cut in: the offer stands under Retry in the replay of a loss; the reminder stays up while you practise. */
+.jars-cut-in:not([hidden]) {
+	--key-size: 15px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 0.2em 0.9em;
+	position: absolute;
+	left: 50%;
+	top: 20px;
+	width: max-content;
+	max-width: calc(100vw - 350px); /* clear of the corner tiles */
+	translate: -50%;
+	color: var(--ui-cream);
+	font: 24px / 1.1 var(--action-font);
+	-webkit-text-stroke: var(--court-stroke);
+	paint-order: stroke fill;
+}
+.jars-cut-in[data-state='offer'] {
+	top: calc(max(25%, 84px) + 66px);
+}

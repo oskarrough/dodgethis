@@ -13,6 +13,7 @@ import { createSounds } from './sounds.js'
 import T from './tune.js'
 import { createNearMiss } from './near-miss.js'
 import { createCloseCall } from './close-call.js'
+import { createMoments, cutInTime } from './cut-in.js'
 import { workshopOpen } from '../../core/workshop.js'
 import { campaignLevel, catalogue, heltborgLevel, levelName } from './catalogue.js'
 import { challengeRound, recordClear } from './progress.js'
@@ -130,6 +131,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let level = campaignLevel(options.level ?? params.get('level'))
 			const range = !island && params.has('range')
 			const lanterns = !island && !range && !!level && params.has('lantern')
+			const cutInLink = !island && !range && params.has('cutin') && level === T.cutIn.level
 			const fromStudio = params.get('from') === 'studio'
 			// The Playground is for building, so its E and F are the player's.
 			const workshop = workshopOpen() || (!level && !island)
@@ -214,7 +216,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			const stock = !!level && params.get('level') === String(level)
 			let ranked = island
 				? !!island.combatBests
-				: stock && params.size === 1 && !options.draft && !openingEditor
+				: stock && params.size === (cutInLink ? 2 : 1) && !options.draft && !openingEditor
 			loadLevel(
 				island?.encounter ??
 					options.draft ??
@@ -233,6 +235,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let closeEditor = null
 			let portal = null
 			let checkpoint = null
+			const moments = createMoments()
+			// After cutting into a lost replay: when it was, and whether time still waits for you to move.
+			let practice = null
+			let shownTime = 0
 			let waitForRelease = false
 			let sim, timeline, told, phase, scale, burst, replayTime, replayEnd, beat, yaw, pitch, walked
 			let turn, turnSpeed, whirl, heldFor, flow, heartbeat, dodged, knock, rimHold, stairOffset
@@ -248,7 +254,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let clock = 0
 			const authored = ranked && (!island || params.size === 0)
 			// Changed values must not set a best: a round that saw the Tuner open does not count.
-			const tuned = run.debug.panel?.watch()
+			let tuned = run.debug.panel?.watch()
 			let measure = !workshop && authored ? challengeRound(run.signal, () => clock, !!island) : null
 			let playedScale = 0
 			let terrainTime = 0
@@ -318,7 +324,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					encounter = layout
 					if (!preparedSim) view.setLayout(layout)
 				}
-				checkpoint = null
+				// A peek in practice belongs to that fight. Changed settings can outlast it.
+				if (practice) tuned = run.debug.panel?.watch({ includeOverrides: true })
+				checkpoint = practice = null
+				moments.clear()
 				if (!preparedSim) view.reset(sim.jars)
 				startPlay()
 			}
@@ -326,11 +335,42 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				measure?.end('retried')
 				island?.tally('retried')
 				if (!checkpoint || sim.over !== 'lost') return beginRound()
+				restoreCheckpoint()
+				startPlay()
+			}
+			const saveCheckpoint = () => ({
+				sim: sim.snapshot(),
+				hand: view.hand.snapshot(),
+				rewind: timeline.checkpoint(),
+				clock,
+				walked,
+				stairOffset,
+			})
+			function restoreCheckpoint() {
 				sim.restore(checkpoint.sim)
 				checkpoint.rewind()
 				view.reset(sim.jars)
 				view.hand.restore(checkpoint.hand)
+			}
+			const canCutIn = () =>
+				cutInLink &&
+				level === T.cutIn.level &&
+				!closeEditor &&
+				sim.over === 'lost' &&
+				(phase === 'replay' || phase === 'done')
+			// Back into the lost fight at the moment on screen. Nothing from here on counts, and R,
+			// which finds no checkpoint, begins a real attempt.
+			function cutIn() {
+				const filmOver = phase === 'done' && shownTime >= replayEnd
+				checkpoint = moments.returnTo(cutInTime(shownTime, sim.endedAt, filmOver))
+				if (!checkpoint) return
+				practice = { from: checkpoint.sim.t, waiting: true }
+				active = true
+				regainMouse()
+				restoreCheckpoint()
 				startPlay()
+				checkpoint = null
+				waitForRelease = true
 			}
 			function startPlay() {
 				if (phase === 'done' || phase === 'portal') active = true
@@ -361,7 +401,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				hud.scrubber.close()
 				rig.resetToPov()
 				clock = checkpoint?.clock ?? 0
-				if (active) measure?.start(level)
+				if (active && !practice) measure?.start(level)
 				playedScale = 0
 				if (checkpoint) return showRecorded(sim.t, 0)
 				timeline = createTimeline({
@@ -414,7 +454,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				}
 				run.intents.cancel('local')
 				active = true
-				if (phase === 'play') measure?.start(level)
+				if (phase === 'play' && !practice) measure?.start(level)
 				if (flying) {
 					releaseMouse()
 					rig.startFly()
@@ -579,6 +619,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				activeLevel.dispose({ keepTerrain })
 				mountLevel(prepared)
 				checkpoint = null
+				moments.clear()
 				encounter = activeLevel.encounter
 				sim = activeLevel.sim
 				applyArrival(sim, encounter, architecture, obstacles, onFloor, arrival)
@@ -663,6 +704,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				if (!active || phase !== 'play') return
 				beckoning = false
 				callAt = null
+				if (practice) practice.waiting = false
 				const did = sim.click(bob(), clock)
 				if (!did) return
 				burst = Math.max(burst, did === 'grab' ? T.grabBurst : T.burst)
@@ -823,7 +865,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					turnAge = 0
 					if (arrows.size === 1) turnBy(e.code === 'ArrowLeft' ? T.arrow.tap : -T.arrow.tap)
 				} else if (e.code === 'KeyE' && workshop) return openLevelEditor()
-				if (e.key === 'Enter') confirmCard(false)
+				if (e.code === 'KeyF' && canCutIn()) cutIn()
+				else if (e.key === 'Enter') confirmCard(false)
 				else if (e.code === 'KeyC' && (phase === 'replay' || (phase === 'play' && active)))
 					clickAction()
 				else if (e.code === 'KeyR') {
@@ -1053,6 +1096,19 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					turnAge += dt
 				}
 				const pressed = (action) => intent.pressed.some((p) => p.action === action)
+				if (practice?.waiting) {
+					// Look about for as long as you like: time starts with your first step, leap or click.
+					// A key still held from before the cut is not a step.
+					const { x, z } = touch.move ?? intent.move
+					const stepping = Math.hypot(x, z) > 0.01
+					waitForRelease &&= stepping
+					if ((stepping && !waitForRelease) || pressed('jump') || pressed('dash'))
+						practice.waiting = false
+					sim.player.yaw = yaw
+					sim.player.pitch = pitch
+					turn = 0
+					if (practice.waiting) return
+				}
 				if (sim.king && !flying && !portal)
 					({ yaw, pitch } = reins(sim.king, { yaw, pitch }, touch.move ?? intent.move, dt))
 				const input = {
@@ -1159,6 +1215,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				const { start } = timeline
 				replayTime = start
 				framing = null
+				if (practice) {
+					replayTime = Math.max(start, practice.from)
+					return
+				}
 				if (
 					sim.over !== 'lost' ||
 					(!sim.borrowed?.first &&
@@ -1199,7 +1259,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 
 			// After a win the picture shuts to black on the beaten one and opens on the replay.
 			function irisShut() {
-				if (!active || sim.over !== 'won') return 0
+				if (!active || practice || sim.over !== 'won') return 0
 				const { iris } = T.won
 				if (phase === 'beat') return THREE.MathUtils.smoothstep(iris + 0.15 - beat, 0, iris)
 				if (phase !== 'replay') return 0
@@ -1224,6 +1284,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				told = 0
 				while (told < sim.facts.length && sim.facts[told].t < replayTime) told++
 				rig.startChase(framing)
+				// A practice win has no film and opens no portal, only the way back to a real attempt.
+				if (practice && sim.over === 'won') replayTime = Infinity
 			}
 
 			function recordLive(realDt) {
@@ -1277,6 +1339,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			// Score once, before the replay. The king is beaten when his crown goes,
 			// however long you ride him afterwards. Compare only the tenths on screen.
 			function scoreWin() {
+				if (practice) {
+					resultTitle = completion = 'Practice'
+					return
+				}
 				const beaten = Number.isFinite(sim.king?.hitAt) ? sim.king.hitAt : sim.endedAt
 				const seconds = (beaten ?? sim.t).toFixed(1)
 				if (tuned?.()) {
@@ -1304,7 +1370,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			}
 
 			function advance(dt) {
-				clock += dt
+				if (!practice?.waiting) clock += dt // a closing glove waits too
 				if (callAt !== null && clock >= callAt) {
 					callAt = null
 					if (sim.callHome()) {
@@ -1385,7 +1451,8 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					tellFactsUpTo(replayTime, { silent: skipping })
 					if (replayTime >= replayEnd) {
 						if (island && sim.over === 'won') return island.leave({ won: wonAt ?? sim.player })
-						if (level && level <= heltborgLevel && !range && sim.over === 'won') openPortal()
+						if (level && level <= heltborgLevel && !range && !practice && sim.over === 'won')
+							openPortal()
 						else {
 							phase = 'done'
 							pause()
@@ -1409,16 +1476,10 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				const landing =
 					phase === 'play' && !range && architecture?.checkpoint?.(sim, checkpoint?.landing)
 				if (landing) {
-					checkpoint = {
-						landing,
-						sim: sim.snapshot(),
-						hand: view.hand.snapshot(),
-						rewind: timeline.checkpoint(),
-						clock,
-						walked,
-						stairOffset,
-					}
+					checkpoint = { landing, ...saveCheckpoint() }
 				}
+				if (cutInLink && level === T.cutIn.level && phase === 'play' && moments.due(sim.t))
+					moments.add(saveCheckpoint())
 				drawFrame(slice, true)
 				// Judge what is off screen by the frame just posed, not the one before it.
 				if (phase === 'play' && !range) {
@@ -1477,6 +1538,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					island?.present?.(camera, Math.max(0, elapsed), active, dt)
 					terrainTime = frame.t
 				}
+				shownTime = frame.t
 				let title, action
 				if (!active && phase !== 'done') {
 					title = island?.roadTitle ?? (level ? levelName(level) : encounter.title)
@@ -1485,9 +1547,14 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					(phase === 'done' && frame.t >= replayEnd) ||
 					(phase === 'replay' && sim.over === 'lost')
 				) {
-					title = sim.over === 'won' ? resultTitle : `${(sim.endedAt ?? sim.t).toFixed(1)}\u2009s`
+					title =
+						sim.over === 'won'
+							? resultTitle
+							: practice
+								? 'Practice'
+								: `${(sim.endedAt ?? sim.t).toFixed(1)}\u2009s`
 					// Another go at a failed attempt is a Retry; a cleared level is played again.
-					action = sim.over === 'won' ? 'Play again' : 'Retry'
+					action = sim.over === 'won' && !practice ? 'Play again' : 'Retry'
 				} else if (
 					(level || island) &&
 					!range &&
@@ -1508,6 +1575,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					cameraDragging: rig.dragging,
 					title,
 					action,
+					cutIn: canCutIn() ? 'offer' : practice && phase !== 'done' ? 'practice' : '',
 					knocked: camera.lockedPov && !!(frame.knock || frame.tumble),
 					impact:
 						camera.lockedPov &&

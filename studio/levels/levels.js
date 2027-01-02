@@ -21,6 +21,7 @@ function rowOf(level, place = '') {
 	const url = `/play?level=${level}&from=studio`
 	const picture = level === heltborgLevel ? heltborg : cast(encounter)
 	const extra = [
+		level === 5 && ['cutin', 'Cut in'],
 		encounter?.balcony && ['trial=leap', 'Time your leaps'],
 		// Nido and Lantern shot keep their own light.
 		!encounter?.nido && ['lantern', 'By lantern'],
