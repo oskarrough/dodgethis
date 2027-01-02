@@ -1762,6 +1762,7 @@ export function createSimulation(
 	function releaseJarShot(jar) {
 		jar.windup = 0
 		throwFrom(jar)
+		gaban.relieve(jars, sim.t)
 		if (jar.opening?.pair) jar.second = sim.t + jar.opening.pair
 		if (jar.step) planHop(jar, sim.t + (jar.step.afterSpit ?? jar.step.rest))
 		else jar.released = sim.t

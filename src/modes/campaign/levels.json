@@ -29,10 +29,10 @@
 				"preset": "gaban",
 				"x": -9.5,
 				"z": 4,
-				"fireAt": 2.6,
+				"fireAt": 1.8,
 				"opening": { "flight": 1.4, "loft": 0.15, "lesson": true }
 			},
-			{ "preset": "gaban", "x": -5.5, "z": -1.2, "fireAt": 1.8, "bides": true }
+			{ "preset": "gaban", "x": -5.5, "z": -1.2, "fireAt": 1.4, "bides": true }
 		],
 		"boxes": [],
 		"buildings": [{ "piece": "gate", "x": -5.5, "z": 3 }]

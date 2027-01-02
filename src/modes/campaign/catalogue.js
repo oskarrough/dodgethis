@@ -29,7 +29,8 @@ export const spillwayLevel = 27
 export const bajadaLevel = 29
 export const catalogue = new Map([
 	...levels.map((encounter, i) => [i + 1, { encounter }]),
-	// Both rebuilt, so their times are kept apart from those of the old fights.
+	// All rebuilt, so their times are kept apart from those of the old fights.
+	[2, { encounter: levels[1], timeBySeed: true }],
 	[4, { encounter: levels[3], timeBySeed: true }],
 	[8, { encounter: levels[7], timeBySeed: true }],
 	// High Bastion's cast changed: its new times stand apart from the old ones.
