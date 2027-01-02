@@ -1,6 +1,6 @@
 import { rim } from '../../core/creatures/measures.js'
 import T from './tune.js'
-import { supported, zoneSpot } from './zone.js'
+import { blockedArrival, supported, zoneSpot } from './zone.js'
 import { ALFIL, alfilHit, createAlfils, stepAlfils } from './creatures/alfil.js'
 import { createHeron, createHerons, heronHit, rift, stepHerons } from './creatures/heron.js'
 import {
@@ -145,7 +145,10 @@ export function findArrival(zone, world, cast, angle) {
 	const { player, jars, t = 0 } = cast
 	const { preset, y = 0 } = zone
 	const walker = walkers[preset]
-	if (walker && y !== 0) return null
+	if (walker && y !== 0) {
+		if (import.meta.env?.DEV) blockedArrival(zone, 'walkers require y = 0')
+		return null
+	}
 	const spec = T.shooters.find((j) => j.preset === preset)
 	const r = walker?.r ?? footprint(spec)
 	const top = y + (walker?.height ?? clearance(spec))

@@ -43,7 +43,12 @@ function mesaObstacles(layout) {
 			...p,
 			height: p.ruin === 'well' ? 0.62 : m.pillarHeight + m.capHeight,
 		})),
-		...layout.waystones.map((w) => ({ ...w, r: stone.radius, height: stone.height })),
+		...layout.waystones.map((w) => ({
+			...w,
+			r: stone.radius,
+			height: stone.height,
+			...(import.meta.env?.DEV && { arrivalLabel: 'waystone' }),
+		})),
 	]
 }
 

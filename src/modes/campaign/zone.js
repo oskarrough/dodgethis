@@ -1,23 +1,42 @@
+// A live wave retries ten times a second. Report the centre only after the whole search fails.
+const warned = import.meta.env?.DEV && new Set()
+export function blockedArrival({ preset, x, y = 0, z }, reason) {
+	const key = `${preset} arrival blocked at (${x}, ${y}, ${z})`
+	if (!warned || warned.has(key)) return
+	warned.add(key)
+	console.warn(`${key}: ${reason}`)
+}
+
 // A zone offers room for a whole creature. Try the usual seeded spiral first;
 // the editor and stationary practice targets prefer the centre.
 export function zoneSpot(zone, r, angle, walls, { architecture, bounds, onFloor, turningWheel }) {
 	const reach = zone.r - r
-	if (reach < 0) return null
+	if (reach < 0) {
+		if (import.meta.env?.DEV) blockedArrival(zone, `zone radius ${zone.r} is smaller than ${r}`)
+		return null
+	}
 	const y = zone.y ?? 0
 	const nearby = (o) =>
 		Math.abs(o.x - zone.x) <= zone.r + (o.r ?? o.halfX) &&
 		Math.abs(o.z - zone.z) <= zone.r + (o.r ?? o.halfZ)
 	const blockers = walls.filter(nearby)
 	const band = turningWheel?.arrivalBand(r)
+	let centreBlocker
 	function fits(x, z) {
 		if (band) {
 			const d = Math.hypot(x - band.x, z - band.z)
-			if (d >= band.inner && d <= band.outer) return false
+			if (d >= band.inner && d <= band.outer) {
+				if (import.meta.env?.DEV && x === zone.x && z === zone.z) centreBlocker = band
+				return false
+			}
 		}
 		for (const o of blockers) {
 			const dx = Math.max(0, Math.abs(x - o.x) - (o.halfX ?? 0))
 			const dz = Math.max(0, Math.abs(z - o.z) - (o.halfZ ?? 0))
-			if (dx * dx + dz * dz <= (r + (o.r ?? 0)) ** 2) return false
+			if (dx * dx + dz * dz <= (r + (o.r ?? 0)) ** 2) {
+				if (import.meta.env?.DEV && x === zone.x && z === zone.z) centreBlocker = o
+				return false
+			}
 		}
 		if (architecture) return supported(architecture, x, y, z, r)
 		if (bounds && (Math.abs(x) > bounds.halfX - r || Math.abs(z) > bounds.halfZ - r)) return false
@@ -104,6 +123,17 @@ export function zoneSpot(zone, r, angle, walls, { architecture, bounds, onFloor,
 			const p = tryPoint(x - dz * side, z + dx * side) ?? tryPoint(x + dz * side, z - dx * side)
 			if (p) return p
 		}
+	}
+	if (import.meta.env?.DEV) {
+		const o = centreBlocker
+		// The player and other creatures can move away. Those waits are normal.
+		if (!o) blockedArrival(zone, `no clear floor for radius ${r} at height ${y}`)
+		else if (o === band) blockedArrival(zone, 'centre overlaps the turning wheel')
+		else if (o.height != null)
+			blockedArrival(
+				zone,
+				`centre overlaps ${o.arrivalLabel ?? o.kind ?? 'obstacle'} at (${o.x}, ${o.z}), top ${o.height} m`,
+			)
 	}
 	return null
 }
