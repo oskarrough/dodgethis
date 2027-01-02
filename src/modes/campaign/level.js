@@ -67,7 +67,10 @@ const courtSun = new Map([
 	[14, [-1.5, 1, 0.9]],
 	[15, [-1, 1, 0.38]],
 	[20, [-1.22, 1, 0.54]],
+	[21, [-0.72, 1, 0.5]],
+	[22, [-0.9, 1, 0.62]],
 	[23, [-0.96, 1, 0.28]],
+	[25, [-0.62, 1, 0.55]],
 	[28, [0.6, 1, 2.05]],
 	// Over your left shoulder: the door, its keeper and the tower behind them all stand in the sun.
 	[31, [-0.72, 1, 0.8]],

@@ -2139,7 +2139,9 @@ export function createSimulation(
 			if (drawn && jar.id === 'botijo' && jar.windup <= 0) jar.next = Math.min(jar.next, sim.t)
 			stepHop(jar)
 			if (jar.coat && jar.opening?.pair) jar.coat.pair = true // he holds up both
-			if (jar.coat && !sim.over && gaban.step(jar, sim.t, dt, jar.hugs && live === 1)) {
+			// `hugs: "hurt"`: he throws until your first ball has struck his belly, and only then comes out.
+			const alone = jar.hugs && live === 1 && (jar.hugs !== 'hurt' || jar.cracked)
+			if (jar.coat && !sim.over && gaban.step(jar, sim.t, dt, alone)) {
 				const at = { x: jar.x, y: jar.y + jar.mouth * 0.8, z: jar.z }
 				fact('knock', {
 					...at,

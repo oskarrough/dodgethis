@@ -245,8 +245,28 @@ function belfry([north, south, west, east, pier, left, right, parapet], { wall, 
 	}
 }
 
-export function gabanPosts(posts, { wall, on }) {
-	for (const post of posts) {
+export function gabanPosts([left, right, porch], { wall, on }) {
+	// The porch he keeps in the World stands at his back, and its six stone arms copy his own.
+	wall(porch, 'indigo', { cap: 'slate' })
+	on([porch], ({ block, vault, dome }) => {
+		const { x } = porch
+		const front = porch.z + porch.halfZ
+		block('biscuit', x, front + 0.02, 3.7, 0.1, 0, 2.5, 0.03)
+		vault('porcelain', x, front + 0.06, 4.5, 0.2, -0.1, 4.3, 1.75, 2.3, { bevel: 0.05 })
+		block('slate', x, porch.z, 7.1, 1.1, 4.6, 4.86, 0.06)
+		for (const side of [-1, 1]) {
+			for (const [out, y] of [
+				[3.75, 1.3],
+				[3.95, 2.5],
+				[3.6, 3.7],
+			]) {
+				block('indigo', x + side * (out - 0.3), porch.z, 1, 0.42, y - 0.3, y, 0.12)
+				block('porcelain', x + side * out, porch.z, 0.66, 0.6, y - 0.04, y + 0.1, 0.05)
+				dome('sand', x + side * out, porch.z, y + 0.1, 0.27)
+			}
+		}
+	})
+	for (const post of [left, right]) {
 		wall(post, 'indigo', { cap: 'porcelain' })
 		// Three silver cuffs for the three hands on each side of the door.
 		on([post], ({ block }) => {

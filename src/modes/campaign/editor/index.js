@@ -522,7 +522,7 @@ export function readDraft(
 				jar.loft = loft
 			}
 			if (preset === 'gaban' && bides === true) jar.bides = true
-			if (preset === 'gaban' && hugs === true) jar.hugs = true
+			if (preset === 'gaban' && (hugs === true || hugs === 'hurt')) jar.hugs = hugs
 			if (every !== undefined) Object.assign(jar, positive({ every }, 'every'))
 			// With a `loft` an opening is only how the first ball flies, among buildings as on open ground.
 			const floats = !architecture || p.opening?.loft !== undefined

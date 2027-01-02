@@ -51,7 +51,7 @@ export const catalogue = new Map([
 	[19, { encounter: nido, legacy: 'nido', flag: 'nido' }],
 	[20, { encounter: king, legacy: 'king', flag: 'king' }],
 	[21, { encounter: afterYou, legacy: 'after-you', timeBySeed: true }],
-	[22, { encounter: gaban, legacy: 'gaban' }],
+	[22, { encounter: gaban, legacy: 'gaban', timeBySeed: true }],
 	[23, { encounter: peaje }],
 	[24, { encounter: lantern, lamplit: true }],
 	[25, { encounter: level25 }],

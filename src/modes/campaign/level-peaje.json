@@ -4,7 +4,7 @@
 	"aloft": 1.28,
 	"shadows": true,
 	"haste": 0.56,
-	"spawn": { "x": -2.35, "z": 7.85, "yaw": 0.76, "pitch": -0.105 },
+	"spawn": { "x": -2.35, "z": 7.85, "yaw": 0.6, "pitch": -0.105 },
 	"snappers": [{ "preset": "snapper", "x": -9.75, "z": -3.68 }],
 	"jars": [{ "preset": "big", "x": -5.25, "z": -8, "put": true, "fireAt": 2.6, "loft": [0.85] }],
 	"boxes": [

@@ -285,6 +285,32 @@ export function addHighCity(root, level, spawn, sun) {
 			arcade(80, 10, 30, 6, 1.4)
 			hillside(12, 70, 19, 1)
 			break
+		case 21:
+			// Keep the sky over the stage clear for the company's jug on its cart.
+			lantern(-38, -70, 37, 6)
+			arcade(30, -76, 27, 6, -0.3)
+			hillside(-52, -48, 15, -1)
+			lantern(52, -50, 31, 5)
+			arcade(-14, 84, 30, 6, 0.2)
+			break
+		case 22:
+			arcade(-40, -74, 34, 5, 0.4)
+			lantern(-22, -66, 40, 5.5)
+			lantern(20, -84, 33, 6)
+			hillside(34, -62, 14, 1)
+			arcade(80, 20, 29, 6, 1.35)
+			lantern(-70, 30, 32, 6)
+			hillside(8, 70, 18, 1)
+			break
+		case 25:
+			// The open sky lies to the east, past the heron. That is where the skyline stands.
+			lantern(52, -19, 35, 5.5)
+			arcade(66, -26, 25, 7, -1.15)
+			hillside(8, -72, 16, 1)
+			lantern(-34, -62, 40, 6)
+			arcade(-60, 40, 28, 6, 0.9)
+			lantern(24, 76, 33, 6)
+			break
 	}
 
 	const geometry = mergeGeometries(parts)
