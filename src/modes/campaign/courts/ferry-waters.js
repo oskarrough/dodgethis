@@ -1,21 +1,18 @@
 import { catalogue } from '../catalogue.js'
+import { districts } from '../districts.js'
 
 // Four lands, four mouths over the dry dock. A land's water runs once you have done a deed there.
 // Any three deeds float the ferry, wherever you did them.
 const lands = [
-	{ name: 'water', clay: 'lagoon', x: -15, south: false, levels: [1, 3, 16, 4, 5, 17] },
-	{
-		name: 'heltborg',
-		clay: 'jade',
-		x: -12.95,
-		south: false,
-		levels: [25, 18, 10, 20, 26, 11],
-	},
-	{ name: 'mirrors', clay: 'indigo', x: -15.05, south: true, levels: [19, 2, 22, 7, 21, 8, 6] },
-	{ name: 'altamesa', clay: 'sienna', x: -12.95, south: true, levels: [23, 14, 12, 24, 9, 13, 15] },
+	{ name: 'water', clay: 'lagoon', x: -15, south: false },
+	{ name: 'heltborg', clay: 'jade', x: -12.95, south: false },
+	{ name: 'mirrors', clay: 'indigo', x: -15.05, south: true },
+	{ name: 'altamesa', clay: 'sienna', x: -12.95, south: true },
 ]
 const landOf = new Map(
-	lands.flatMap(({ name, levels }) => levels.map((level) => [catalogue.get(level).island, name])),
+	districts.flatMap(({ name, levels }) =>
+		levels.map((level) => [catalogue.get(level).island, name.toLowerCase()]),
+	),
 )
 
 // One entry for every deed, naming the land whose water it lets go.

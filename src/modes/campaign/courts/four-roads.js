@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
-import { catalogue, spillwayLevel } from '../catalogue.js'
+import { catalogue } from '../catalogue.js'
 import { districts, marks } from '../districts.js'
 import { portalLabel } from '../portal-label.js'
 import { makeSegment } from './arch-route.js'
@@ -8,7 +8,7 @@ import { mirrorWorld } from './architecture.js'
 import { bellPassage, buildBellPassage } from './bell-passage.js'
 import { buildKilnBridge, swimmingCarp } from './kiln-bridge.js'
 import { buildWestGlassWalk } from './gaban-door.js'
-import { buildSpillway } from './spillway.js'
+import { ownCourt } from './own-court.js'
 import { buildStillSilver, stillSilver } from './still-silver.js'
 
 // The route is a string of places, not a string of locks on the roads between them.
@@ -21,6 +21,7 @@ const directions = {
 	27: 'Take the Water stair back to the ferry. Stand in the ring by the falls.',
 	5: 'Follow the Water stair to the Baths.',
 	17: 'Look for the glazier’s lamp beyond the west wall of the Baths.',
+	29: 'Leave the Baths by the south door. Stand in the ring where the road turns.',
 	22: 'Look through the silver arch on the west bank of the Aqueduct.',
 	7: 'From Gabán’s porch, go down through the silver arches and turn south for the Orchard. From the Aqueduct, take the indigo stair and follow the west road.',
 	8: 'Take the north stair beside the stage and turn west for the Belfry.',
@@ -29,11 +30,13 @@ const directions = {
 	24: 'Look for the lantern at the west end of the red terrace.',
 	21: 'Leave the Orchard by the east door. Turn south and climb the stair to the silver stage.',
 	6: 'Cross the western bridge from the Belfry to the Sluice.',
+	30: 'Leave the Sluice by the north door. Stand in the ring on the far landing.',
 	12: 'Follow the flags south from High Bastion to the red terrace.',
 	14: 'Look for the spear on the red terrace.',
 	13: 'Find the open bars beside the spear.',
 	15: 'Look for the shutters on the red terrace.',
 	23: 'Take the easternmost arch on the red terrace.',
+	28: 'Stand in the ring on the red terrace, in front of the arches.',
 	9: 'Follow the flags north to High Bastion.',
 	25: 'Look for the smoking kiln on the way to the potter’s workshop beyond Heltborg.',
 	18: 'Follow the line of pots from the kiln.',
@@ -335,7 +338,7 @@ export function fourRoads(cleared, flags, arcade) {
 	}
 }
 
-// Two tiled rings, by the falls and on the forecourt. Enter answers the invitation
+// Tiled rings in the paving (`marks` in districts.js). Enter answers the invitation
 // on the paving, so crossing either mark on the way somewhere else costs nothing.
 export function onMark(p) {
 	return (
@@ -344,7 +347,7 @@ export function onMark(p) {
 	)
 }
 
-// Two rings on the ground and the points the mural uses for each Challenge.
+// The rings on the ground and the points the mural uses for each Challenge.
 function waymarks({ bar, byLevel, open, starts, rooms }) {
 	for (const at of marks) {
 		const gate = byLevel.get(at.level)
@@ -377,20 +380,19 @@ function waymarks({ bar, byLevel, open, starts, rooms }) {
 	}
 }
 
-// These two have no fixed World doorway. The king's own mesa keeps his numbered
+// The fights with a ring for a doorway. The king's own mesa keeps his numbered
 // encounter, but winning his crown ends the fight just as it does on a borrowed deck.
 export function roadRoom(gate, cleared, flags, back) {
 	const { level } = gate
+	const { encounter, island, flag } = catalogue.get(level)
 	return {
-		id: level === spillwayLevel ? 'spillway' : 'king',
+		id: island,
 		way: gate,
 		level,
 		round(touch, leave) {
-			const spillway = level === spillwayLevel
-			const { encounter } = catalogue.get(level)
-			const fight = spillway
-				? { encounter, architecture: buildSpillway() }
-				: { encounter: { ...encounter, king: { ...encounter.king, world: true } } }
+			const fight = encounter.king
+				? { encounter: { ...encounter, king: { ...encounter.king, world: true } } }
+				: { encounter, architecture: ownCourt(level, encounter) }
 			let passed = false
 			return {
 				...fight,
@@ -400,12 +402,12 @@ export function roadRoom(gate, cleared, flags, back) {
 				tally(outcome, record) {
 					if (outcome !== 'won') return
 					passed = true
-					if (spillway) {
-						cleared.add('spillway')
-						flags.remember?.({ cleared: [...cleared], ...record })
+					if (flag) {
+						flags[flag] = true
+						flags.remember?.({ [flag]: true })
 					} else {
-						flags.king = true
-						flags.remember?.({ king: true })
+						cleared.add(island)
+						flags.remember?.({ cleared: [...cleared], ...record })
 					}
 				},
 				leave() {

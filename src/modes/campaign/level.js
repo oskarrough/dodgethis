@@ -1,12 +1,10 @@
 import * as THREE from 'three'
-import { bajadaLevel, catalogue, heltborgLevel, spillwayLevel } from './catalogue.js'
+import { catalogue, heltborgLevel } from './catalogue.js'
 import { createSimulation } from './sim.js'
 import playground from './playground.json'
 import { createLevelView } from './view.js'
 import { buildApproachCourt, buildHeltborg, heltborgBuildings } from './courts/architecture.js'
-import { buildBajada } from './courts/bajada.js'
-import { buildSpillway } from './courts/spillway.js'
-import { buildStepBack } from './courts/step-back.js'
+import { ownCourt } from './courts/own-court.js'
 import { closedCourt } from './courts/archipelago.js'
 import { moonlight } from './courts/night.js'
 import { clayPalette } from './courts/light.js'
@@ -34,17 +32,10 @@ function levelBuildings(level, draft) {
 // Cut the fixed courts with a draft's buildings. Placed architecture is solid, so it
 // belongs to the clay world that walks the player, not to the editable boxes.
 export function buildArchitecture(level, draft, range) {
-	const { balcony } = draft ?? catalogue.get(level)?.encounter ?? {}
-	if (balcony) return Object.assign(buildStepBack(balcony), { range })
 	const buildings = levelBuildings(level, draft)
 	const architecture =
-		level === heltborgLevel
-			? buildHeltborg(buildings)
-			: level === bajadaLevel
-				? buildBajada()
-				: level === spillwayLevel
-					? buildSpillway()
-					: buildApproachCourt(level, buildings)
+		ownCourt(level, draft ?? catalogue.get(level)?.encounter) ??
+		(level === heltborgLevel ? buildHeltborg(buildings) : buildApproachCourt(level, buildings))
 	if (architecture) architecture.range = range
 	return architecture
 }

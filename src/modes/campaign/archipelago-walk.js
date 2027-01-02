@@ -28,7 +28,7 @@ import { safeFooting } from './safe-footing.js'
 import { guestOptions, worldOptions, worldViews } from './world-views.js'
 import { discoveries, worldJourney, worldMemory } from './progress.js'
 import { catalogue, levelName, winCount } from './catalogue.js'
-import { fightCount } from './districts.js'
+import { fightCount, ringOnlyCount } from './districts.js'
 import { lasagnaAsleep } from './creatures/lasagna.js'
 import { littleBell } from './creatures/little-bell.js'
 import { stoneFollower } from './creatures/stone-follower.js'
@@ -960,7 +960,7 @@ export function startArchipelago(
 	function pause() {
 		saveProgress()
 		hud.setPlace(whereAmI().name)
-		hud.setTally(winCount(cleared, flags), fightCount - Number(!roads))
+		hud.setTally(winCount(cleared, flags), fightCount - (roads ? 0 : ringOnlyCount))
 		water()
 		ferry.quiet()
 		active = throwOnCapture = false
