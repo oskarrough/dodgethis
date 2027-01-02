@@ -10,7 +10,8 @@ import { still, throwOf, yourBall } from './your-throw.js'
 // Ippo, a garden dormouse the size of a small bear, who walks in his sleep with his tail in his arms.
 // He dozes in a gap in the east kerb of the Arch Road's first landing, north of the Workshop, and every so
 // often strolls straight off it. The air has not been told, so it holds him, and each print he
-// leaves hangs behind him for a few seconds and will bear you too.
+// leaves hangs behind him for a few seconds and will bear you too. Throw your ball through a print and
+// it stamps again, and hangs as long as a new one. The ball flies on.
 //
 // A knock turns him in his sleep: let the ball strike stone and he wanders towards the sound. Out
 // east stands a lone chimney with his nest on it, his winter nuts and a goat's bell, and a ball on
@@ -34,7 +35,7 @@ export const IPPO = {
 	pace: 1.45,
 	turnRate: 1.9, // radians a second
 	stride: 0.45, // between one print and the next
-	print: { half: 0.42, thick: 0.1, lasts: 4.2, warn: 1, count: 22 },
+	print: { half: 0.42, thick: 0.1, lasts: 4.2, warn: 1, count: 22, stamp: 0.42 },
 	hears: 22, // a knock this near reaches him
 	prick: 0.45, // an ear comes round before his feet do
 	body: 0.45, // a ball this near his middle has hit him
@@ -662,10 +663,12 @@ export function ippoStroll(scene, signal) {
 	}
 	const paw = own(pawGeometry())
 	const chalk = own(makeStyleMaterial('yours', { flat: true }))
-	const prints = Array.from({ length: P.count }, (_, i) => {
+	const ringShape = own(new THREE.RingGeometry(0.9, 1, 28).rotateX(-PI / 2))
+	const prints = Array.from({ length: P.count }, () => {
 		const mesh = new THREE.Mesh(paw, chalk)
-		mesh.visible = false
-		root.add(mesh)
+		const ring = new THREE.Mesh(ringShape, chalk) // runs out over the air from a second stamp
+		mesh.visible = ring.visible = false
+		root.add(mesh, ring)
 		const solid = {
 			x: AWAY,
 			z: AWAY,
@@ -674,9 +677,10 @@ export function ippoStroll(scene, signal) {
 			bottom: 0,
 			height: 0,
 			topOnly: true,
+			ballsPass: true,
 			temporary: true,
 		}
-		return { mesh, solid, born: -Infinity, side: i % 2 ? 1 : -1 }
+		return { mesh, ring, solid, born: -Infinity, stamped: -Infinity, side: 1 }
 	})
 	const solids = [stackSolid, ...prints.map((p) => p.solid)]
 
@@ -690,6 +694,7 @@ export function ippoStroll(scene, signal) {
 	let stride // metres since the last print
 	let step // turns of his gait
 	let next // which print he lays next
+	let side // which foot it is
 	let heard // the last knock: when, and on which side of him
 	let rung = -10 // when the bell last rang
 	let beside = false // you, by the bell, and not yet stepped away
@@ -697,6 +702,7 @@ export function ippoStroll(scene, signal) {
 	let fell = 0
 	let placed = false
 	let first = null // the throw whose knock he has already heard
+	let flight = null // your throw, where it was a step ago, and whether it has stamped a print
 	const known = new WeakSet() // facts already heard
 	const pose = {
 		step: 0,
@@ -724,6 +730,8 @@ export function ippoStroll(scene, signal) {
 		goal = null
 		out = true
 		stride = step = next = fell = 0
+		side = -1
+		flight = null
 		heard = { t: -Infinity, side: 1 }
 		who = null
 		for (const p of prints) lift(p)
@@ -731,17 +739,23 @@ export function ippoStroll(scene, signal) {
 	}
 	function lift(p) {
 		p.solid.x = p.solid.z = AWAY
-		p.mesh.visible = false
-		p.born = -Infinity
+		p.mesh.visible = p.ring.visible = false
+		p.born = p.stamped = -Infinity
 	}
 	const onPerch = (x, z, margin = 0) =>
 		abs(x - perch.x) < perch.half + margin && abs(z - perch.z) < perch.half + margin
 	const aloft = () => at.x > IPPO.kerb && !onPerch(at.x, at.z)
 
 	function lay() {
+		// A print your ball renewed outlives its turn. Leave it hanging and take the next free one.
+		for (let i = 0; i < prints.length && prints[next].born > -Infinity; i++)
+			next = (next + 1) % prints.length
 		const p = prints[next]
 		next = (next + 1) % prints.length
+		lift(p)
 		p.born = t
+		p.side = side
+		side = -side
 		Object.assign(p.solid, {
 			x: at.x,
 			z: at.z,
@@ -757,12 +771,37 @@ export function ippoStroll(scene, signal) {
 		p.mesh.visible = true
 	}
 
+	// Your ball, on its way through the prints. A throw stamps one: the nearest to where it went through.
+	function pass(b) {
+		if (!still(flight, b)) flight = { ...throwOf(b), x: b.x, y: b.y, z: b.z, spent: false }
+		const { x, y, z, spent } = flight
+		Object.assign(flight, { x: b.x, y: b.y, z: b.z })
+		if (spent || y === b.y) return
+		let hit = null
+		let nearest = P.half
+		for (const p of prints) {
+			if (p.born === -Infinity) continue
+			const k = (p.solid.height - y) / (b.y - y)
+			if (k < 0 || k > 1) continue
+			const { position } = p.mesh
+			const off = hypot(lerp(x, b.x, k) - position.x, lerp(z, b.z, k) - position.z)
+			if (off < nearest) {
+				hit = p
+				nearest = off
+			}
+		}
+		if (!hit) return
+		flight.spent = true
+		hit.born = hit.stamped = t
+		sound('ball.bounce', { small: true }, 0.9, hit.mesh.position)
+	}
+
 	let ears = null // where the listener stands
-	function sound(id, how = {}, gain = 1) {
+	function sound(id, how = {}, gain = 1, from = at) {
 		if (!ears) return
-		const dx = at.x - ears.x
-		const dz = at.z - ears.z
-		const far = hypot(dx, dz, at.y - ears.y)
+		const dx = from.x - ears.x
+		const dz = from.z - ears.z
+		const far = hypot(dx, dz, from.y - ears.y)
 		const spatial = {
 			gain: gain / (1 + (far / 12) ** 2),
 			pan: (dx * cos(ears.yaw) - dz * sin(ears.yaw)) / max(1, far),
@@ -976,9 +1015,16 @@ export function ippoStroll(scene, signal) {
 			}
 			// Before it goes it shivers and thins, so nobody is dropped without notice.
 			const going = 1 - clamp(left / P.warn)
-			const fresh = ease((t - p.born) / 0.12)
+			// Stamped again, it lands wide and at once, and draws in to its own size.
+			const again = clamp((t - p.stamped) / P.stamp)
+			const fresh = again < 1 ? 1 + 0.6 * (1 - again) ** 2 : ease((t - p.born) / 0.12)
 			p.mesh.scale.setScalar(1.5 * fresh * (1 - 0.55 * going * going))
 			p.mesh.position.y = p.solid.height + 0.012 + 0.02 * going * sin(t * 38 + p.side)
+			p.ring.visible = again < 1
+			p.ring.position.copy(p.mesh.position)
+			p.ring.scale.setScalar(0.3 + 0.6 * ease(again))
+			// From the landing the prints lie almost edge on, so it hops as well.
+			p.mesh.position.y += 0.24 * bump(again)
 		}
 		const swing = bump((t - rung) / B.rest) * sin((t - rung) * 17) * 0.5
 		bell.rotation.z = swing
@@ -1014,6 +1060,7 @@ export function ippoStroll(scene, signal) {
 				knock(fact.x, fact.z)
 			}
 			const b = yourBall(sim.balls)
+			if (b && !b.bounced) pass(b)
 			if (!b || b.bounced || mode === 'gone' || mode === 'borne' || mode === 'woken') return
 			if (hypot(b.x - at.x, b.y - (at.y + IPPO.middle), b.z - at.z) > IPPO.body + T.ballRadius)
 				return
@@ -1064,6 +1111,15 @@ export function ippoStroll(scene, signal) {
 				yaw,
 				goal,
 				prints: prints.filter((p) => p.born > -Infinity).length,
+				trail: prints
+					.filter((p) => p.born > -Infinity)
+					.map((p) => ({
+						x: p.mesh.position.x,
+						y: p.solid.height,
+						z: p.mesh.position.z,
+						left: P.lasts - (t - p.born),
+						stamped: t - p.stamped,
+					})),
 			}
 		},
 	}
