@@ -175,15 +175,33 @@ function land(args) {
 		fetch()
 		if (!log(`${tip} & ::main@origin`).length)
 			throw new Error(`Pushed ${tip.slice(0, 8)} but main@origin does not contain it!`)
-		// An empty @ elsewhere moves up to the landed result.
-		if (!log(`${tip}::@`).length && log('@ & empty() & description(exact:"")').length)
+		// Only move a private checkout. Even a clean shared one can change during jj new.
+		if (
+			!log(`${tip}::@`).length &&
+			log('@ & empty() & description(exact:"") ~ present(default@)').length
+		)
 			sh(['jj', 'new', 'main@origin'])
 		console.log(
 			`Landed ${tip.slice(0, 8)} on main:\n${list}\nTo test it on the live site: bun run live ${tip.slice(0, 8)}`,
 		)
+		warnIfSharedBehind(tip)
 		return
 	}
 	throw new Error('main moved three times while testing; nothing landed. Run it again.')
+}
+
+function warnIfSharedBehind(tip) {
+	const missing = `present(default@) ~ ${tip}::`
+	try {
+		if (!sh(['jj', 'log', '--ignore-working-copy', '--no-graph', '-r', missing, '-T', 'commit_id']))
+			return
+	} catch (error) {
+		console.warn(`Could not check the shared checkout: ${error.message}`)
+		return
+	}
+	console.warn(
+		`The shared checkout doesn't include ${tip.slice(0, 8)} yet. Use the live site above, not :5173.\nCheck with anyone editing there and run jj st before updating it.`,
+	)
 }
 
 const alive = (pid) => {
