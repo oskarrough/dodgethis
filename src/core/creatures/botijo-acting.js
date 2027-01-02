@@ -99,7 +99,7 @@ function modesty(age) {
 
 // Taking aim: a cold eye, there before the coil has fairly begun and unchanged until the ball is gone.
 const aiming = { open: 2.5, lid: 0.42, bend: -0.16, brow: -0.01, pupil: 1.1 }
-// The clay is what you aim at and may not move, so the bail is drawn back instead, like the arm of a
+// He crouches until the ball leaves him (`jarPose` in sim.js), and his bail is drawn back like the arm of a
 // catapult. It stays back until the ball leaves him, and then it swings home and rattles.
 const COCKED = 1.15
 function tipAt({ t, windup, beat, before }) {

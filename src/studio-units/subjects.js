@@ -242,11 +242,9 @@ function jar(id) {
 	return {
 		id,
 		group: 'world',
-		// How each draws breath to spit. Botijo's held crouch is a choice for Oskar: it would also move
-		// where a ball hits him, so the game doesn't use it.
+		// How each draws breath to spit.
 		takes: [
 			{ id: 'before', name: 'Before' },
-			...(id === 'botijo' ? [{ id: 'held', name: 'Held crouch' }] : []),
 			{ id: 'now', name: 'Now' },
 		],
 		// The dial must not push the camera back from his other movements.
@@ -317,14 +315,9 @@ function jar(id) {
 						if (u < rest) crouch = Math.sin((u / rest) * Math.PI)
 						else y = lift * Math.sin(((u - rest) / time) * Math.PI)
 					}
-					let { tilt, width, height } = jarPose(windup, crouch)
-					if (take === 'held' && action === 'spit') {
-						const k = THREE.MathUtils.smoothstep(t, lead, lead + 0.3)
-						const coil = 1.5 * k * (1 - THREE.MathUtils.smoothstep(t, spitAt, spitAt + 0.12))
-						tilt = -0.24 * coil
-						width = 1 + 0.08 * coil
-						height = 1 - 0.16 * coil
-					}
+					// He is a moment coming up again after the ball has left him.
+					if (action !== 'hop' && t >= spitAt && !windup) windup = windupAt(t, spitAt)
+					const { tilt, width, height } = jarPose(windup, crouch, before ? undefined : id)
 					figure.root.rotation.x = tilt
 					figure.root.scale.set(width, height, width)
 					body.position.y = y

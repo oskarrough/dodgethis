@@ -1,4 +1,5 @@
 import { rim } from '../../core/creatures/measures.js'
+import { easeOver } from '../../core/creatures/motion.js'
 import T from './tune.js'
 import { blockedArrival, supported, zoneSpot } from './zone.js'
 import { ALFIL, alfilHit, createAlfils, stepAlfils } from './creatures/alfil.js'
@@ -45,7 +46,23 @@ export const forwardOf = (yaw, pitch) => ({
 })
 
 // The lip moves with the windup. Drawing and contact use the same local transform.
-export function jarPose(windup, crouch) {
+// Botijo stays down until the ball has left him, and is up again UNCOIL seconds later (`windup` is
+// negative by then). He may already be crouching to leap, and doesn't sink twice.
+const UNCOIL = 0.12
+export function jarPose(windup, crouch, id) {
+	if (id === 'botijo') {
+		const held =
+			windup > 0
+				? easeOver(T.windup - windup, 0, 0.3)
+				: windup < 0
+					? 1 - easeOver(-windup, 0, UNCOIL)
+					: 0
+		return {
+			tilt: -0.36 * held,
+			width: 1 + Math.max(0.12 * held, 0.09 * crouch),
+			height: 1 - Math.max(0.24 * held, 0.13 * crouch),
+		}
+	}
 	const k = windup > 0 ? 1 - windup / T.windup : 0
 	const coil = Math.sin(Math.min(1, k) * Math.PI * 0.9)
 	return {
@@ -1770,7 +1787,7 @@ export function createSimulation(
 		gaban.relieve(jars, sim.t)
 		if (jar.opening?.pair) jar.second = sim.t + jar.opening.pair
 		if (jar.step) planHop(jar, sim.t + (jar.step.afterSpit ?? jar.step.rest))
-		else jar.released = sim.t
+		jar.released = sim.t
 	}
 
 	function eyeOf() {
@@ -2438,7 +2455,7 @@ export function createSimulation(
 		const d = delta(a, b),
 			length = Math.hypot(d.x, d.y, d.z)
 		if (!length) return null
-		const pose = jarPose(jar.windup, crouchAt(jar))
+		const pose = jarPose(windupAt(jar), crouchAt(jar), jar.id)
 		const w = jar.scale * pose.width,
 			h = jar.scale * pose.height
 		const sy = Math.sin(jar.yaw),

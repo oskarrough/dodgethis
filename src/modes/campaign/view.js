@@ -1063,7 +1063,7 @@ export function createLevelView(
 		if (!then?.jars[i]) return null
 		const [, windup, yaw, x, y, crouch, , , , beat] = then.jars[i]
 		const mood = moodOf(then, beat, jar, x, y, yaw, windup, Infinity)
-		was = { mood, spin: mood.spin ?? 0, ...jarPose(windup, crouch) }
+		was = { mood, spin: mood.spin ?? 0, ...jarPose(windup, crouch, jar.spec.id) }
 		struck.set(blow, was)
 		return was
 	}
@@ -1273,7 +1273,7 @@ export function createLevelView(
 					jar.figure.crack(0)
 					// Once she has won, she needn't hang there with her last hop unfinished.
 					const keep = 1 - mood.land
-					const { tilt, width, height } = jarPose(windup, crouch * keep)
+					const { tilt, width, height } = jarPose(windup, crouch * keep, jar.spec.id)
 					jar.figure.root.rotation.x = tilt * keep
 					jar.figure.root.scale.set(width, height, width)
 					jar.holder.position.set(x, base + (y - base) * keep, depth)
