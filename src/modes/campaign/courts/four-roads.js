@@ -125,9 +125,10 @@ export function fourRoads(cleared, flags, arcade) {
 		const entrance = { x: (i - 1.5) * 5, y: roof, z: mouth }
 		const back = { x: spec.x, y: spec.y, z: spec.z + 8 }
 		const road = { ...spec, entrance, back }
-		road.gates = spec.levels.map((level, j) => {
+		const levels = arcade ? [...spec.levels, ...(spec.arcade ?? [])] : spec.levels
+		road.gates = levels.map((level, j) => {
 			const number = j + 1
-			const x = spec.x + (j - (spec.levels.length - 1) / 2) * stride
+			const x = spec.x + (j - (levels.length - 1) / 2) * stride
 			const gate = {
 				level,
 				road,

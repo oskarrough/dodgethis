@@ -1,5 +1,6 @@
 import level31 from './level-relevo.json'
 import bajada from './level-bajada.json'
+import gradas from './level-gradas.json'
 import level26 from './level-colonnade.json'
 import level25 from './level-hot-clay.json'
 import spillway from './level-spillway.json'
@@ -24,9 +25,10 @@ import wheel from './playground-wheel.json'
 // encounter is cut from its architecture. Five victories have flags of their own
 // in the World save; the others go in `cleared` under the name of their island.
 export const heltborgLevel = 11
-// Two with a court of their own: courts/spillway.js and courts/bajada.js.
+// Three with a court of their own: courts/spillway.js, courts/bajada.js and courts/gradas.js.
 export const spillwayLevel = 27
 export const bajadaLevel = 29
+export const gradasLevel = 32
 export const catalogue = new Map([
 	...levels.map((encounter, i) => [i + 1, { encounter }]),
 	// All rebuilt, so their times are kept apart from those of the old fights.
@@ -57,6 +59,7 @@ export const catalogue = new Map([
 	[bajadaLevel, { encounter: bajada }],
 	[30, { encounter: stepBack }],
 	[31, { encounter: level31, timeBySeed: true }],
+	[gradasLevel, { encounter: gradas, arcadeOnly: true }],
 ])
 for (const [level, entry] of catalogue) {
 	entry.island ??= entry.flag ?? `island-level-${level}`
@@ -72,10 +75,11 @@ export function campaignLevel(value) {
 	return catalogue.has(level) && String(level) === String(value) ? level : 0
 }
 
-// Count each fight once, without changing either record or what opens on the walk.
+// Count each fight once, without changing either record or what opens on the walk. One that only the
+// Arcade has a door to is kept in the save, but the World has no place to win it.
 export function winCount(cleared, flags) {
 	let won = 0
-	for (const { island, flag } of catalogue.values())
-		if (cleared.has(island) || (flag && flags[flag] === true)) won++
+	for (const { island, flag, arcadeOnly } of catalogue.values())
+		if (!arcadeOnly && (cleared.has(island) || (flag && flags[flag] === true))) won++
 	return won
 }

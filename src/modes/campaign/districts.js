@@ -26,6 +26,7 @@ export const districts = [
 		y: 32,
 		z: 24,
 		levels: [25, 18, 10, 20, 26, 11],
+		arcade: [32], // a door in the Arcade only, until it has a way in from the World
 	},
 	{
 		name: 'Altamesa',

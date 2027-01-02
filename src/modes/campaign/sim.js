@@ -484,6 +484,16 @@ export function createSimulation(
 		}
 		return front.at
 	}
+	// On a court that names its open `paving` he can't follow you up. He comes to the edge nearest you and
+	// waits there. Without it he would look for a way through the stair on every step.
+	function below() {
+		if (architecture.floor(player.x, player.y + 1e-5, player.z) < 0.2) return undefined
+		const { west, east, north, south } = encounter.paving
+		return {
+			x: Math.max(west, Math.min(east, player.x)),
+			z: Math.max(north, Math.min(south, player.z)),
+		}
+	}
 	const pack =
 		encounter.snappers?.length || hasZone('snapper')
 			? createSnappers(encounter.snappers ?? [], player, snapperWalls, jars, {
@@ -493,6 +503,7 @@ export function createSimulation(
 						// With no room before you he stays where he is until you look round.
 						goal: (s) => (faced(s) ? player : frontOf() === player ? s : frontOf()),
 					}),
+					...(encounter.paving && { goal: below }),
 					struck: loseTooth,
 					maul: encounter.crossfire?.bites && potBitten,
 					// An empty Playground plan may have no wall to lead him to.
