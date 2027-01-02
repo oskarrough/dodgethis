@@ -68,56 +68,36 @@ Prints pictures, script errors and frame times. Exit 200: no browser slot came f
 const root = join(import.meta.dir, '..')
 
 // One labelled grid of the run's shots, fitted under 2000 px a side with their proportions intact.
-function makeSheet(entries, out) {
-	const identify = (file) => {
-		const p = Bun.spawnSync(['magick', 'identify', '-format', '%w %h', file], { stderr: 'pipe' })
-		if (p.exitCode !== 0)
-			throw new Error(p.stderr.toString().trim().split('\n')[0] || `could not read ${file}`)
-		const [w, h] = p.stdout.toString().trim().split(/\s+/).map(Number)
-		if (!(w > 0 && h > 0)) throw new Error(`could not read ${file}`)
-		return [w, h]
-	}
-	const [firstW, firstH] = identify(entries[0].file)
-	const aspect = firstW / firstH
+async function makeSheet(entries, out) {
+	const { default: sharp } = await import('sharp')
+	const { width, height } = await sharp(entries[0].file).metadata()
+	const aspect = width / height
 	const gap = 4
-	const limit = 2000
-	let point = 14
-	let cols = Math.ceil(Math.sqrt(entries.length * aspect))
-	let cellW = 0
-	let cellH = 0
-	for (let attempt = 0; attempt < 4; attempt++) {
-		const rows = Math.ceil(entries.length / cols)
-		const label = Math.ceil(point * 2) + 2
-		// montage puts +gap+gap around every tile, so each column and row carries two gaps.
-		const across = Math.floor((limit - 2 * gap * cols) / cols)
-		const down = Math.floor((limit - 2 * gap * rows) / rows) - label
-		cellW = Math.max(1, Math.min(across, Math.floor(Math.max(1, down) * aspect)))
-		cellH = Math.max(1, Math.floor(cellW / aspect))
-		const args = [
-			'montage',
-			'-background',
-			'#1a1a1a',
-			'-fill',
-			'white',
-			'-pointsize',
-			String(point),
-			'-tile',
-			`${cols}x`,
-			'-geometry',
-			`${cellW}x${cellH}+${gap}+${gap}`,
-		]
-		for (const { name, file } of entries) args.push('-label', name.replace(/[%@\\]/g, '_'), file)
-		const made = Bun.spawnSync(['magick', ...args, out], { stderr: 'pipe' })
-		if (made.exitCode !== 0)
-			throw new Error(made.stderr.toString().trim().split('\n')[0] || 'magick montage failed')
-		const [w, h] = identify(out)
-		if (Math.max(w, h) <= limit) return
-		// Labels can widen a tile; shrink the whole grid to fit and try again.
-		const scale = limit / Math.max(w, h)
-		cols = Math.max(1, Math.round(cols * Math.sqrt(scale)))
-		point = Math.max(6, Math.floor(point * scale))
+	const label = 26
+	const background = '#1a1a1a'
+	const cols = Math.min(entries.length, Math.ceil(Math.sqrt(entries.length / aspect)))
+	const rows = Math.ceil(entries.length / cols)
+	const across = Math.floor(2000 / cols) - 2 * gap
+	const down = Math.floor(2000 / rows) - 2 * gap - label
+	if (across < 1 || down < 1) throw new Error('too many shots for a 2000 px sheet')
+	const w = Math.max(1, Math.min(across, Math.floor(down * aspect)))
+	const h = Math.max(1, Math.min(down, Math.round(w / aspect)))
+	const stepX = w + 2 * gap
+	const stepY = h + label + 2 * gap
+	const layers = []
+	for (const [i, { file, name }] of entries.entries()) {
+		const left = (i % cols) * stepX + gap
+		const top = Math.floor(i / cols) * stepY + gap
+		const input = await sharp(file).resize(w, h, { fit: 'contain', background }).png().toBuffer()
+		layers.push({ input, left, top })
+		const caption = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${label}">
+			<text x="50%" y="18" text-anchor="middle" font-family="sans-serif" font-size="16" fill="white">${Bun.escapeHTML(name)}</text></svg>`
+		layers.push({ input: Buffer.from(caption), left, top: top + h })
 	}
-	throw new Error('the sheet came out over 2000 px')
+	await sharp({ create: { width: cols * stepX, height: rows * stepY, channels: 3, background } })
+		.composite(layers)
+		.jpeg({ quality: 90 })
+		.toFile(out)
 }
 
 function warnIfPlayIsBehind() {
@@ -493,7 +473,7 @@ if (taken.length >= 2 && deadline - Date.now() > 1000) {
 	let sheet = join(shots, `${stamp}-sheet.jpg`)
 	for (let n = 2; existsSync(sheet); n++) sheet = join(shots, `${stamp}-sheet-${n}.jpg`)
 	try {
-		makeSheet(taken, sheet)
+		await makeSheet(taken, sheet)
 		console.log(sheet)
 	} catch (error) {
 		await unlink(sheet).catch(() => {})
