@@ -55,7 +55,7 @@ export const catalogue = new Map([
 	[28, { encounter: veronica }],
 	[bajadaLevel, { encounter: bajada }],
 	[30, { encounter: stepBack }],
-	[31, { encounter: level31 }],
+	[31, { encounter: level31, timeBySeed: true }],
 ])
 for (const [level, entry] of catalogue) {
 	entry.island ??= entry.flag ?? `island-level-${level}`

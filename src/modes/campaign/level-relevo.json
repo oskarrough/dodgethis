@@ -1,28 +1,51 @@
 {
 	"title": "Relevo",
-	"seed": 6329,
-	"spawn": { "x": -6, "z": 9, "pitch": -0.05 },
+	"seed": 6331,
+	"aloft": 0.9,
+	"shadows": true,
+	"haste": 0.75,
+	"crossfire": { "stops": true, "bites": true },
+	"spawn": { "x": -5.2, "z": 8.3, "yaw": 0.06, "pitch": -0.05 },
 	"jars": [
-		{ "preset": "tall", "x": -6, "z": 1, "fireAt": 0.5 },
-		{ "preset": "big", "x": -7.2, "z": -5, "fireAt": 1.55, "put": true }
+		{ "preset": "tall", "x": -3.9, "z": 2, "fireAt": 0.5 },
+		{ "preset": "big", "x": -8.4, "z": -5, "put": true, "fireAt": 1.7, "loft": [0.32, 0.5] }
 	],
 	"boxes": [
-		{ "x": -10, "z": -2, "halfX": 1, "halfZ": 0.35, "height": 4 },
-		{ "x": -4.5, "z": -2, "halfX": 1.5, "halfZ": 0.35, "height": 4 },
-		{ "x": -10.65, "z": -5, "halfX": 0.35, "halfZ": 2.65, "height": 4 },
-		{ "x": -3.35, "z": -5, "halfX": 0.35, "halfZ": 2.65, "height": 4 },
-		{ "x": -7, "z": -8, "halfX": 4, "halfZ": 0.35, "height": 4 }
+		{ "x": -12.35, "z": 3.75, "halfX": 0.35, "halfZ": 6.1, "height": 4 },
+		{ "x": -2.25, "z": 3.75, "halfX": 0.35, "halfZ": 6.1, "height": 4 },
+		{ "x": -7.3, "z": 9.5, "halfX": 4.7, "halfZ": 0.35, "height": 4 },
+		{ "x": -10.35, "z": -2, "halfX": 1.65, "halfZ": 0.35, "height": 4 },
+		{ "x": -4.2, "z": -2, "halfX": 1.6, "halfZ": 0.35, "height": 4 },
+		{ "x": -10.35, "z": -5, "halfX": 0.35, "halfZ": 2.65, "height": 4 },
+		{ "x": -5.45, "z": -5, "halfX": 0.35, "halfZ": 2.65, "height": 4 },
+		{ "x": -7.9, "z": -8, "halfX": 2.8, "halfZ": 0.35, "height": 4 },
+		{ "x": -9.3, "z": 4.9, "halfX": 0.55, "halfZ": 0.4, "height": 2.4 }
 	],
 	"devices": [
-		{ "device": "plate", "x": -8.7, "z": 1, "to": ["alcove"] },
+		{ "device": "plate", "x": -3.9, "z": 2, "to": ["alcove"] },
 		{
 			"device": "door",
 			"id": "alcove",
-			"x": -7.5,
+			"x": -7.25,
 			"z": -2,
-			"halfX": 1.5,
+			"halfX": 1.45,
 			"halfZ": 0.35,
 			"height": 4
+		}
+	],
+	"zones": [
+		{
+			"preset": "snapper",
+			"x": -10.3,
+			"z": 1.4,
+			"r": 0.8,
+			"put": true,
+			"firstAt": 0.9,
+			"interval": 1.6,
+			"count": 2,
+			"waitForDefeat": true,
+			"shotDelay": 0.9,
+			"clear": 4.5
 		}
 	]
 }
