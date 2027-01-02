@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { makeStyleMaterial } from '../../core/stylepass.js'
+import { makeStyleMaterial, styleId } from '../../core/stylepass.js'
 import { bump, clamp, ease, easeOver } from './creatures/motion.js'
 import { pufferFigure } from './creatures/puffer-figure.js'
 
@@ -151,6 +151,27 @@ export function pocketActing(state, t) {
 	return p
 }
 
+// A quill swells out of his skin and narrows to a bare ivory point. It stands straight, since from where you look
+// one that leaned back would shorten to a stub, and they are your count of what is left.
+const QUILL = {
+	glsl: /* glsl */ `
+float printId(vec2 uv) { return uv.y > .8 ? ${styleId('cream')}. : uStyleId; }`,
+}
+function quillShape() {
+	return new THREE.LatheGeometry(
+		[
+			[0.13, -0.04],
+			[0.098, 0],
+			[0.088, 0.07],
+			[0.068, 0.16],
+			[0.038, 0.27],
+			[0.016, 0.345],
+			[0, 0.38],
+		].map(([r, y]) => new THREE.Vector2(r, y)),
+		12,
+	)
+}
+
 export function createPocketPuffer(root, own) {
 	const group = new THREE.Group()
 	group.visible = false
@@ -163,8 +184,8 @@ export function createPocketPuffer(root, own) {
 	group.add(body)
 
 	// Three fat quills along his crown, one for each ball in him. They lie down as he is emptied.
-	const quill = own(new THREE.ConeGeometry(0.11, 0.42, 7).translate(0, 0.17, 0))
-	const orange = own(makeStyleMaterial('teamB'))
+	const quill = own(quillShape())
+	const orange = own(makeStyleMaterial('teamB', { print: QUILL }))
 	const quills = [0, 1, 2].map(() => {
 		const mesh = new THREE.Mesh(quill, orange)
 		body.add(mesh)
