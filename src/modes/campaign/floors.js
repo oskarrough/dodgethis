@@ -29,7 +29,7 @@ export function createFloors(list) {
 		p.pushX = mx
 		p.pushZ = mz
 		const { glaze, sand } = T.floors
-		const run = T.speed + (p.hop ?? 0)
+		const run = T.speed + p.hop
 		if (p.dash > 0) {
 			const speed =
 				p.footing === 'glaze' ? run : T.dash.speed * (p.footing === 'sand' ? sand.dash : 1)

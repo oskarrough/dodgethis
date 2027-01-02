@@ -40,10 +40,6 @@ A new creature is its own files (`creatures/king.js` is the pattern), a line in 
 
 How a creature should move, and how to see whether it does, is in the [creature skill](../.agents/skills/creature/SKILL.md). How it should sound is in the [sound skill](../.agents/skills/sound/SKILL.md); one that attacks also needs a line in `attacks`.
 
-## Hopping along
-
-Add `&hop` to a fight or a walk, or `&hop=2` for a livelier one, and a jump taken as you land keeps your stride and adds a little to it. Without it nothing changes, and with it no fight sets a best. The numbers are `T.hop` in `tune.js`, the rules in `hop.js`.
-
 ## Time in a leap
 
 Add `&trial=leap` to a direct fight and every leap is read back in the player's own seconds: how long the ball was there to take, what was left after the throw, or what a miss was short of. It keeps the last six on the page, and sends and stores nothing. `dt.game.jars.leaps` has the numbers.

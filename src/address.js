@@ -66,7 +66,7 @@ export function addressFor({ mode, screen, others, setup, room, world, level, ed
 		}
 		if (editing) url.searchParams.set('editor', '')
 		if (from.searchParams.get('from') === 'studio') keep(['from'])
-		keep(['lens', 'biome', 'sky', 'hop'])
+		keep(['lens', 'biome', 'sky'])
 	} else if (mode === 'dodgeball') {
 		url.searchParams.set('mode', 'dodgeball')
 		keep(KEEP_IN_DODGEBALL)

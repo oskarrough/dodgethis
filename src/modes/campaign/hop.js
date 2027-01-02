@@ -1,18 +1,13 @@
 import T from './tune.js'
 
-// On trial at `&hop`, with a livelier `&hop=2`: jump again as you land and you keep your stride and gain
+// Jump again as you land and you keep your stride and gain
 // a little on it. The first jump of a run is the usual one, so no gap gets easier without a run-up.
 // Everything it remembers lives on the player, so a checkpoint or a rewind brings the rhythm back too:
 // `hop` is the extra speed in m/s, `rhythm` the seconds on your feet in which the next jump still counts,
 // `cue` the seconds an early press keeps, and `cued` says that such a press launched this jump.
 
-export function hopOf(params) {
-	if (!params.has('hop')) return null
-	return params.get('hop') === '2' ? T.hop.lively : T.hop.subtle
-}
-
-export function createHop({ nudge, cap }) {
-	const { rhythm, early, bleed } = T.hop
+export function createHop() {
+	const { nudge, cap, rhythm, early, bleed } = T.hop
 	// How fast you already go the way you push.
 	const along = (p, mx, mz) => {
 		const push = Math.hypot(mx, mz)

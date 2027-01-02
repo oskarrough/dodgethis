@@ -8,7 +8,6 @@ import { createLevelPortal } from './portal.js'
 import { createTimeline } from './replay/timeline.js'
 import { createCamera } from './camera.js'
 import { captureEscape } from './escape.js'
-import { hopOf } from './hop.js'
 import { createHud } from './hud.js'
 import { createSounds } from './sounds.js'
 import T from './tune.js'
@@ -132,7 +131,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			let level = campaignLevel(options.level ?? params.get('level'))
 			const range = !island && params.has('range')
 			const lanterns = !island && !range && !!level && params.has('lantern')
-			const hop = hopOf(params)
 			const cutInLink = !island && !range && params.has('cutin') && level === T.cutIn.level
 			const fromStudio = params.get('from') === 'studio'
 			// The Playground is for building, so its E and F are the player's.
@@ -203,7 +201,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					level,
 					range,
 					lanterns,
-					hop,
 					draft,
 					island,
 				})
@@ -322,8 +319,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 			}
 			function beginRound(layout = encounter, preparedSim = null) {
 				closePortal(layout)
-				sim =
-					preparedSim ?? createSimulation(forSim(layout), obstacles, onFloor, navigation, { hop })
+				sim = preparedSim ?? createSimulation(forSim(layout), obstacles, onFloor, navigation)
 				if (layout !== encounter) {
 					encounter = layout
 					if (!preparedSim) view.setLayout(layout)
@@ -538,7 +534,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 					herons: false,
 					snappers: undefined,
 				}
-				const walk = createSimulation(cleared, obstacles, onFloor, navigation, { hop })
+				const walk = createSimulation(cleared, obstacles, onFloor, navigation)
 				const nextLevel = level === heltborgLevel ? null : level + 1
 				const prepared =
 					nextLevel === null
@@ -546,7 +542,6 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						: buildLevel(app.scene, mesa, {
 								level: nextLevel,
 								lanterns,
-								hop,
 								range: false,
 								sharedTerrain: activeLevel.terrain,
 								visible: false,
@@ -1177,7 +1172,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				// Only the press that launched this jump can slow its crest.
 				const p = body.player
 				const jumpHeld = app.input.keyHeld('Space') || !!touch.held('jump')
-				holdingJump = jumpHeld && (input.jump ? p.grounded : holdingJump || !!p.cued)
+				holdingJump = jumpHeld && (input.jump ? p.grounded : holdingJump || p.cued)
 				const dash = p.dash > 0 || (input.dash && p.dashCooldown <= 0)
 				const hanging = holdingJump && p.jumping && !dash && burst === 0
 				if (hanging) {

@@ -381,7 +381,7 @@ export function cloudSwoop(scene, architecture, fallY, signal) {
 		if (architecture.floor(p.x, p.y, p.z) > fallY) return false
 		const s = Math.sin(yaw)
 		const c = Math.cos(yaw)
-		const run = T.speed + (p.hop ?? 0)
+		const run = T.speed + p.hop
 		const ways = [
 			[p.vx, p.vz],
 			[(move.x * c + move.z * s) * run, (move.z * c - move.x * s) * run],

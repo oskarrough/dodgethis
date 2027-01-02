@@ -96,7 +96,6 @@ import { altamesaMural } from './courts/altamesa-mural.js'
 import { worldGraffiti } from './graffiti.js'
 import { copyText } from '../../core/player-feedback.js'
 import { captureEscape } from './escape.js'
-import { hopOf } from './hop.js'
 import { createHud } from './hud.js'
 import { createDevices, deviceGroups, triggers } from './devices.js'
 import { createTouchControls } from './touch-controls.js'
@@ -714,7 +713,6 @@ export function startArchipelago(
 			[...architecture.stonework, ...architecture.base],
 			architecture.onFloor,
 			mesa.navigation,
-			{ hop: hopOf(params) },
 		)
 		solids = next.deviceSolids
 		architecture.stonework.push(...solids)
@@ -961,7 +959,7 @@ export function startArchipelago(
 			'at',
 			[at.x, at.y, at.z, at.yaw, at.pitch].map((n) => Number(n.toFixed(2))).join(','),
 		)
-		for (const key of [...worldOptions, 'lens', 'biome', 'sky', 'hop', 'arcade'])
+		for (const key of [...worldOptions, 'lens', 'biome', 'sky', 'arcade'])
 			if (params.has(key)) url.searchParams.set(key, params.get(key))
 		if (roads) url.searchParams.set('lands', '')
 		return { name: nearestPlace(at), url: url.href.replace(/=(?=&|$)/g, '').replaceAll('%2C', ',') }
