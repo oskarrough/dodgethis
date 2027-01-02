@@ -347,11 +347,21 @@ async function runTour(tour) {
 }
 
 let dir
-async function shoot(name) {
+async function shoot(name, includeDebug = false) {
 	const file = join(dir, `${name}.jpg`)
-	const pausedPerf = await evaluate(
-		'(() => { if (window.__play) __play.on = false; const was = Boolean(window.game?.perf?.enabled); if (was) window.game.perf.enabled = false; return was })()',
-	)
+	// Hide only the pixels. Backquote would change diagnostics and could affect later rounds.
+	const pausedPerf = await evaluate(`(() => {
+		if (!${includeDebug}) {
+			const style = document.createElement('style')
+			style.id = 'play-shot'
+			style.textContent = '.tuner, .hud, .combat, .frame-meter { opacity: 0 !important }'
+			document.head.append(style)
+		}
+		if (window.__play) __play.on = false
+		const was = Boolean(window.game?.perf?.enabled)
+		if (was) window.game.perf.enabled = false
+		return was
+	})()`)
 	for (const quality of [85, 65, 40]) {
 		await agent([
 			'screenshot',
@@ -364,9 +374,11 @@ async function shoot(name) {
 		if ((await stat(file)).size < 500_000) break
 	}
 	report.shots.push({ name, data: (await readFile(file)).toString('base64') })
-	await evaluate(
-		`(() => { if (window.__play) { __play.on = true; __play.last = 0 } if (${Boolean(pausedPerf)} && window.game?.perf) window.game.perf.enabled = true })()`,
-	)
+	await evaluate(`(() => {
+		document.querySelector('style#play-shot')?.remove()
+		if (window.__play) { __play.on = true; __play.last = 0 }
+		if (${Boolean(pausedPerf)} && window.game?.perf) window.game.perf.enabled = true
+	})()`)
 }
 
 // A real finger, sent as the browser's own touch input. It may slide to a second point, then rests.
@@ -496,7 +508,8 @@ async function step(text) {
 		await waitForBoot()
 		await installPlay()
 	} else if (verb === 'touch') await touch(rest)
-	else if (verb === 'shot') await shoot(rest || `shot${report.shots.length + 1}`)
+	else if (verb === 'shot' || verb === 'debug-shot')
+		await shoot(rest || `shot${report.shots.length + 1}`, verb === 'debug-shot')
 	else throw new Error(`unknown step "${text}"`)
 }
 

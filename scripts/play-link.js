@@ -45,7 +45,8 @@ const HELP = `bun run play [options] <link> [step…]
          down:KeyW  up:KeyW   hold a key across other steps, e.g. to jump while running
          touch:200,600>200,500[:1.5]   one finger: tap, or slide and hold for seconds
          reload            reload the page, keeping what the game has saved since
-         shot[:name]       a JPEG in runs/screenshots/play/ (the default step)
+         shot[:name]       a JPEG without debug overlays in runs/screenshots/play/ (default)
+         debug-shot[:name] keep any visible debug overlays
          eval:<js>         print the result
   --save '<json>'  put a saved game into the fresh browser before the game loads, e.g.
                    --save '{"cleared":[1,2],"at":{"x":0,"y":0.9,"z":75,"yaw":0,"pitch":0}}'
