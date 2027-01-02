@@ -13,6 +13,7 @@ import {
 } from '../../core/marks.js'
 import { sandstone } from '../../core/sandstone.js'
 import { forwardOf, jarPose, pufferPose } from './sim.js'
+import { heronPortrait } from './courts/heron-portrait.js'
 import { jarFigure } from '../../core/creatures/jar-figure.js'
 import { gabanFigure } from './creatures/gaban-figure.js'
 import { jarActs } from '../../core/creatures/jar-acting.js'
@@ -682,7 +683,9 @@ export function createLevelView(
 	}
 	let keepaway = false
 	let farBall = false
+	let portraitMark
 	function setLayout({
+		spawn,
 		boxes,
 		zones = [],
 		devices: placed = [],
@@ -696,6 +699,7 @@ export function createLevelView(
 		hot,
 	}) {
 		clearLayout()
+		portraitMark = level === 28 && spawn
 		keepaway = island && bears && !range
 		farBall = marked
 		ballMaterial.uniforms.uStyleId.value = styleId(hot ? 'portalSpicy' : 'ammo')
@@ -762,7 +766,9 @@ export function createLevelView(
 			? pufferFigure(index, range ? null : shotMesh(), pufferShade(j))
 			: j.id === 'gaban'
 				? gabanFigure()
-				: jarFigure(j.id)
+				: portraitMark
+					? heronPortrait(j.id === 'botijo')
+					: jarFigure(j.id)
 		const holder = new THREE.Group()
 		if (!fish) holder.scale.setScalar(j.scale)
 		// A blow rocks the pot here, outside whatever attitude it has struck for itself.
@@ -774,7 +780,7 @@ export function createLevelView(
 		root.add(holder, shadow)
 		const highlight = shots?.highlight(fish ? holder : figure.root, j.id)
 		// Hers opens the fight with your ball in her mouth, and it is the one she spits first.
-		const mouthful = j.id === 'tinaja' && !range && shotMesh()
+		const mouthful = !portraitMark && j.id === 'tinaja' && !range && shotMesh()
 		if (mouthful) {
 			mouthful.visible = false
 			figure.root.add(mouthful)
@@ -1240,6 +1246,15 @@ export function createLevelView(
 						kept: slice.keptFor,
 					}
 					return jar.figure.draw({ ...pose, beaten: alive ? -1 : t - brokeAt })
+				}
+				if (portraitMark) {
+					// A portrait faces the starting mark, never the moving player.
+					jar.holder.rotation.y = Math.atan2(portraitMark.x - x, portraitMark.z - depth)
+					jar.holder.position.set(x, y, depth)
+					jar.shadow.scale.setScalar(jar.spec.scale)
+					const broke = alive ? 0 : Number.isFinite(brokeAt) ? parted(slice.t - brokeAt) : 1
+					jar.figure.draw(cracked, easeOut(broke))
+					return
 				}
 				jar.figure.fracture.visible = !!cracked || !alive
 				if (jar.mouthful) drawMouthful(slice, jar, alive, windup)
