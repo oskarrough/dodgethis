@@ -99,9 +99,7 @@ export function momoAt(scene, signal, { terrace, jars, clear }) {
 		const own = (thing) => (owned.push(thing), thing)
 		const rig = createTraveller(own, { size: 0.85, outfit: createOutfit(own) })
 		const coat = rig.body.parent
-		const eyes = []
-		coat.traverse((o) => o.isMesh && o.position.z < -0.44 && eyes.push(o))
-		for (const eye of eyes) eye.scale.y = 0.16
+		for (const eye of rig.eyes) eye.scale.y = 0.16
 		const limbs = coat.parent.children.filter((o) => o !== coat && o !== rig.wrist)
 		const ball = new THREE.Mesh(
 			own(new THREE.IcosahedronGeometry(T.heldRadius, 2)),

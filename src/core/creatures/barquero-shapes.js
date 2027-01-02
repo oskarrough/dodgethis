@@ -14,7 +14,7 @@ const swell = (x, wide) => exp(-((x / wide) ** 2))
 const round = (phi, to) => Math.atan2(sin(phi - to), cos(phi - to))
 
 // One normal for all the corners that meet at a point, so no ink runs down a seam.
-function soft(geometry) {
+export function soft(geometry) {
 	geometry.computeVertexNormals()
 	const { position, normal } = geometry.attributes
 	const met = new Map()
@@ -33,7 +33,7 @@ function soft(geometry) {
 	return geometry
 }
 
-function together(list) {
+export function together(list) {
 	const whole = mergeGeometries(list)
 	for (const g of list) g.dispose()
 	return whole
@@ -58,7 +58,7 @@ export function thrown(profile, { around = 64, count = 24, shape, courses } = {}
 }
 
 // A round length along a few places, `thick(u)` at each, closed by going thin at the ends.
-function rolled(places, thick, rings = 18, sides = 12) {
+export function rolled(places, thick, rings = 18, sides = 12) {
 	const path = new THREE.CatmullRomCurve3(places.map((p) => new THREE.Vector3(...p)))
 	const geometry = new THREE.TubeGeometry(path, rings, 1, sides)
 	const { position } = geometry.attributes
@@ -77,7 +77,7 @@ function rolled(places, thick, rings = 18, sides = 12) {
 	return soft(geometry)
 }
 // Round at both ends, or only at the far one.
-const ends = (u, near = 0.12, far = 0.12) =>
+export const ends = (u, near = 0.12, far = 0.12) =>
 	Math.sqrt(max(1e-4, 1 - clamp(1 - u / near) ** 2) * max(1e-4, 1 - clamp(1 - (1 - u) / far) ** 2))
 
 // Nine heavy folds, no two as wide, that die away towards his chest. One side laps over the other in front.

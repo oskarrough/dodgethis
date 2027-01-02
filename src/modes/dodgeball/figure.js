@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { makeStyleMaterial } from '../../core/stylepass.js'
 import { createTraveller } from '../../core/traveller/figure.js'
+import { bootShape } from '../../core/traveller/shapes.js'
 import { tune } from './tune.js'
 
 const { damp, smoothstep } = THREE.MathUtils
@@ -25,8 +26,7 @@ export function createFigure(body, role) {
 		outfit: {
 			hood: cloth,
 			sleeve: cloth,
-			boot: () =>
-				new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1).scale(0.119, 0.113, 0.165), leather),
+			boot: () => new THREE.Mesh(bootShape(), leather),
 		},
 	})
 	rig.root.position.y = -radius - halfHeight

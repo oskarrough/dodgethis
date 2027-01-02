@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { FORWARD_LAYER } from '../stylepass.js'
 import { PALETTE } from '../style.js'
+import { knotShape, wrapShape } from './shapes.js'
 
 const steps = 28
 const wheat = '#fff0c9' // the diamonds
@@ -87,10 +88,10 @@ export function createScarf(root, coat, own, light, { part = 0, trim = 1, banded
 	const silk = own(dye(light, true, banded))
 	silk.defines.SCARF_TAIL = 1
 	const cloth = (parent, geometry, material) => sew(parent, own(geometry), material)
-	const wrap = cloth(coat, new THREE.TorusGeometry(0.302, 0.077, 7, 18).rotateX(Math.PI / 2), wool)
+	const wrap = cloth(coat, wrapShape(0.302, 0.077), wool)
 	wrap.position.y = 0.205
 	wrap.rotation.z = -0.084
-	const knot = cloth(coat, new THREE.IcosahedronGeometry(0.104, 1), wool)
+	const knot = cloth(coat, knotShape(0.104), wool)
 	knot.position.set(-0.063, 0.213, 0.341)
 	knot.scale.set(1.34, 0.86, 0.93)
 	const history = Array.from({ length: steps + 1 }, () => ({}))

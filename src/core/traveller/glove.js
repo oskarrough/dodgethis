@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { makeStyleMaterial } from '../stylepass.js'
+import { cuffShape } from './shapes.js'
 
 // The traveller wears the same glove in both cameras. The rig reflects this
 // drawing for the left hand; the fingers read the same eleven pose channels.
@@ -14,21 +15,14 @@ export function createGlove(own, patch) {
 	}
 
 	// A rolled cuff and three round-ended glove fingers.
-	const oval = (x, y, z) => new THREE.IcosahedronGeometry(1, 1).scale(x, y, z)
+	const oval = (x, y, z) => new THREE.SphereGeometry(1, 20, 14).scale(x, y, z)
 	part(palm, oval(0.103, 0.044, 0.103), patch ?? leather)
-	part(
-		palm,
-		new THREE.CylinderGeometry(0.069, 0.062, 0.048, 10).rotateX(Math.PI / 2),
-		leather,
-		0,
-		-0.003,
-		0.083,
-	)
+	part(palm, cuffShape(), leather, 0, -0.003, 0.083)
 	// Taper only at the seam where the padded fingertip rounds off.
-	const widths = [1.27, 1.21, 1.16, 1.1, 1.05, 0.99]
+	const widths = [1.27, 1.22, 1.18, 1.14, 1.11, 1.07, 1.03, 0.99]
 	const ring = Array.from(
-		{ length: 8 },
-		(_, i) => new THREE.Vector2(Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)),
+		{ length: 12 },
+		(_, i) => new THREE.Vector2(Math.cos((i * Math.PI) / 6), Math.sin((i * Math.PI) / 6)),
 	)
 	const triangles = []
 	for (let i = 1; i < ring.length - 1; i++) triangles.push(0, i, i + 1)

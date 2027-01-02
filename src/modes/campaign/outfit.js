@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeStyleMaterial, styleId } from '../../core/stylepass.js'
+import { bootShape, soleShape, trimShape } from '../../core/traveller/shapes.js'
 
 // The clothes the player wears in the campaign: a tunic printed like a snake and a
 // pair of walking boots. Each print has a ground, a figure drawn on it in ink, a
@@ -96,31 +96,7 @@ function boots(own) {
 	const leather = own(makeStyleMaterial('driftwood'))
 	const rubber = own(makeStyleMaterial('ink'))
 	const wool = own(makeStyleMaterial('yours'))
-	const at = (geometry, x, y, z) => {
-		const loose = geometry.index ? geometry.toNonIndexed() : geometry
-		return loose.translate(x, y, z)
-	}
-	const sew = (parts) => {
-		const whole = own(mergeGeometries(parts))
-		for (const p of parts) p.dispose()
-		return whole
-	}
-	const tread = (w, h, d) => new THREE.CylinderGeometry(1, 0.95, h, 12).scale(w, 1, d)
-	const upper = sew([
-		at(new THREE.IcosahedronGeometry(1, 1).scale(0.124, 0.094, 0.14), 0, -0.018, -0.07),
-		at(new THREE.CylinderGeometry(0.108, 0.124, 0.13, 10), 0, -0.005, 0.06),
-	])
-	const sole = sew([
-		at(tread(0.145, 0.05, 0.16), 0, -0.084, -0.07),
-		at(tread(0.136, 0.062, 0.115), 0, -0.078, 0.075),
-	])
-	// The sock rolls over the top of the boot, and the laces run down the instep.
-	const lace = (y, z) => at(new THREE.BoxGeometry(0.15, 0.024, 0.022).rotateX(-0.5), 0, y, z)
-	const trim = sew([
-		at(new THREE.CylinderGeometry(0.114, 0.13, 0.066, 10), 0, 0.078, 0.06),
-		lace(0.062, -0.115),
-		lace(0.035, -0.162),
-	])
+	const [upper, sole, trim] = [bootShape(), soleShape(), trimShape()].map(own)
 	return () => {
 		const boot = new THREE.Group()
 		boot.add(

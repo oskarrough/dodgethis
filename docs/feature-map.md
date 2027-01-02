@@ -259,6 +259,7 @@ Paths are under `src/modes/moba/` unless they start with `src/`. `tune.js` means
 ### Heroes
 
 - Salvia hero, a healer: `heroes/salvia/`; Mend (targeted cast heal through `sim.heal`): `abilities/mend/`; Ward (shield): `abilities/ward/`; `docs/dungeon.md`
+- What Salvia is made of (hood, tunic, sleeves, fist, boots, scarf ring), shared by the campaign, MOBA, Dodgeball and the sleeper in Momo’s doorway: `src/core/traveller/shapes.js`; how she moves: `src/core/traveller/figure.js` `createTraveller`; her glove, the one you see in first person too: `glove.js`; her campaign clothes: `src/modes/campaign/outfit.js`; see her at `/studio?unit=salvia`
 - Salvia's aim preview, Mend beam and landing, Ward bubble: `heroes/salvia/salvia-view.js` `extras`; green heal numbers: `damage-numbers.js` `heal`
 - Ibis, ranged poke. Q Loose (arrow shot), W Rain (zone), E Vault (dash): `abilities/{loose,vault,rain}/`, `heroes/ibis/`; `heroes.md`
 - Kappa, keeper. Q Toss (throw caught shots), W Catch (stance), E Dive (dash): `heroes/kappa/kappa.js`, `abilities/{toss,catch,dive}/`; glove and pocket poses in `heroes/kappa/kappa-view.js` `animate`; Toss/return punch in `feedback.js` (ability `effects.punch`, `toss-tune.js` `feedback`), puffs and sound recipes in `look.js` (uses `toss.shot`, `toss.hit`, `return.shot`, `return.hit` in `sound-table.js`); the catch window's fan in `abilities/catch/catch.js` `look`
