@@ -26,6 +26,7 @@ try {
 	})
 	if (response.status !== 204) throw new Error(`Save failed (${response.status})`)
 	line.textContent = 'Benchmark: saved to runs/bench/latest.json'
+	if (response.headers.has('X-Bench-Busy')) line.textContent += ' (busy server, check timings)'
 } catch (error) {
 	line.textContent = `Benchmark: ${error.message}`
 }

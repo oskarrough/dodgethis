@@ -1,6 +1,6 @@
 // bun run play <link> [step…] — play a link in a real browser with real keys and mouse.
 import { existsSync } from 'node:fs'
-import { lstat, mkdir, symlink, unlink, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readdir, symlink, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { guestOptions } from '../src/modes/campaign/world-views.js'
@@ -320,7 +320,13 @@ if (values.wsl && external && loopback) {
 // One backstop for the entire process group, including blocking setup and image tools.
 // Both the slot holder and the browser inherit the original deadline, never a fresh budget.
 const commandLine = [process.execPath, import.meta.path, ...Bun.argv.slice(2)]
+const shots = join(root, 'runs/screenshots/play')
 if (!process.env.DT_PLAY_DEADLINE) {
+	// Clear last run's shortcuts before waiting for a browser. Keep the dated originals.
+	await mkdir(shots, { recursive: true })
+	for (const entry of await readdir(shots, { withFileTypes: true })) {
+		if (entry.isSymbolicLink() && entry.name.endsWith('.jpg')) await unlink(join(shots, entry.name))
+	}
 	const limit = Math.max(1, deadline - Date.now() - 250)
 	const run = Bun.spawnSync(['timeout', '-k', '0.2', String(limit / 1000), ...commandLine], {
 		stdio: ['inherit', 'inherit', 'inherit'],
@@ -447,8 +453,6 @@ try {
 	console.error(`play: the browser side died or timed out\n${out}`)
 	process.exit(1)
 }
-const shots = join(root, 'runs/screenshots/play')
-await mkdir(shots, { recursive: true })
 const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '')
 const taken = []
 for (const { name, data } of report.shots) {

@@ -56,7 +56,7 @@ The held jump stretches the top of a leap and not the fall after it. A higher ba
 
 `bun run cast <hero> --clip` uses real pointer and key input and writes asserted facts, frame sheets and authored-speed video without the HUD. See [ability feel](../.agents/skills/ability-feel/SKILL.md) for staged casts and limits.
 
-To try a change with real input, use `bun run play`. It starts a server of its own, plays your steps, saves JPEGs under `runs/screenshots/play/` (`name.jpg` links the latest picture of that name), prints script errors and frame times and closes everything within `--time` seconds, including the wait for a slot. The default is 30 seconds, or 110 for `--world-fps`, the maximum for any run:
+To try a change with real input, use `bun run play`. It starts a server of its own, plays your steps, saves JPEGs under `runs/screenshots/play/` (`name.jpg` links the picture until the next run starts; timestamped files stay), prints script errors and frame times and closes everything within `--time` seconds, including the wait for a slot. The default is 30 seconds, or 110 for `--world-fps`, the maximum for any run:
 
 ```sh
 bun run play "/play?level=1" wait:1 key:KeyW:1 shot:walked right:640,200 shot:threw

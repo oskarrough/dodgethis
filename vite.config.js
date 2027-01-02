@@ -13,7 +13,7 @@ import {
 	statSync,
 	writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { availableParallelism, loadavg, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { syncCandidates } from './scripts/sound-candidates.js'
 
@@ -87,7 +87,14 @@ const worldBenchmark = {
 				if (!report?.renderer || !report.location || !report.ms) return res.writeHead(400).end()
 				const dir = join(server.config.root, 'runs/bench')
 				mkdirSync(dir, { recursive: true })
-				writeFileSync(join(dir, 'latest.json'), JSON.stringify(report, null, 2) + '\n')
+				const [load1m] = loadavg()
+				const cpus = availableParallelism()
+				report.machine = { load1m, cpus, busy: load1m >= cpus }
+				const stamp = new Date().toISOString().replaceAll(':', '-')
+				const json = JSON.stringify(report, null, 2) + '\n'
+				writeFileSync(join(dir, `${stamp}.json`), json)
+				writeFileSync(join(dir, 'latest.json'), json)
+				if (report.machine.busy) res.setHeader('X-Bench-Busy', '1')
 				res.writeHead(204).end()
 			} catch (error) {
 				if (error instanceof SyntaxError) return res.writeHead(400).end()

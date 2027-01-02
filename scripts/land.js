@@ -267,7 +267,13 @@ async function supervise(args) {
 
 try {
 	const args = Bun.argv.slice(2)
-	if (process.env.LAND_SCRATCH) land(args)
+	if (args.includes('--help') || args.includes('-h')) {
+		console.log(`Usage: bun run land [--dry-run] [change…]
+Rebase committed changes onto main, run checks and tests, then push.
+Without names, land the only change waiting below the working copy.
+  --dry-run   Check and test without pushing.
+  -h, --help  Show this help.`)
+	} else if (process.env.LAND_SCRATCH) land(args)
 	else process.exit(await supervise(args))
 } catch (error) {
 	console.error(`land: ${error.message}`)
