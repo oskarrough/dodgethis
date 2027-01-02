@@ -395,6 +395,8 @@
 	-webkit-text-stroke: var(--court-stroke);
 	paint-order: stroke fill;
 }
-.jars-cut-in[data-state='offer'] {
-	top: calc(max(25%, 84px) + 66px);
+.jars-take-over {
+	position: absolute;
+	top: 100%;
+	width: max-content;
 }

@@ -588,16 +588,19 @@
 				font-size: 0.5em;
 				-webkit-text-stroke: var(--court-stroke);
 			}
-			.hud-text button {
+			.hud-text button,
+			.hud-text .jars-take-over:not([hidden]) {
 				display: inline-flex;
 				align-items: center;
 				gap: 0.5em;
 				min-height: 50px;
+				font: inherit;
+				font-size: max(18px, 0.64em);
+			}
+			.hud-text button {
 				padding: 0;
 				border: none;
 				background: none;
-				font: inherit;
-				font-size: max(18px, 0.64em);
 				color: inherit;
 				pointer-events: auto;
 				cursor: var(--cursor-point, pointer);
