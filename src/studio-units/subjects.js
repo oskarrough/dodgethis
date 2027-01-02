@@ -34,6 +34,7 @@ import { studioLasagna, studioLasagnaHead } from './lasagna.js'
 import { pocketPuffer } from './pocket.js'
 import { studioTwins } from './mirror-twins.js'
 import { studioOwl } from './stick-owl.js'
+import { studioBell } from './little-bell.js'
 import { weighed } from '../modes/campaign/creatures/snapper-weight.js'
 import { alfilFigure } from '../modes/campaign/creatures/alfil-figure.js'
 import { ALFIL, alfilPose, createAlfil } from '../modes/campaign/creatures/alfil.js'
@@ -1579,6 +1580,7 @@ export const subjects = [
 	skimmer(),
 	sunLizard(),
 	studioOwl(),
+	studioBell(),
 	studioTwins(),
 	traveller(),
 	...heroes.filter((h) => h.id !== 'salvia').map(hero),

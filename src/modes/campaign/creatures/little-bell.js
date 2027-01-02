@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { playSound } from '../sound-uses.js'
-import { makeStyleMaterial } from '../../../core/stylepass.js'
+import { bellFigure, FOOT } from './little-bell-figure.js'
 import { ease, wrap } from './motion.js'
 
 // A little bell that strayed from Carillon's choir and now lives in the Sluice (level 6) on the
@@ -18,10 +18,10 @@ import { ease, wrap } from './motion.js'
 // Tag the big one and the small one tries to ring along. It takes three swings to learn the part:
 // late, closer, together. After that it keeps time for the rest of the walk.
 //
-// The captive is a second `littleBell`, given a `cage` and a `leader`; `release()` opens it.
+// Its body is in little-bell-figure.js. The captive is a second `littleBell`, given a `cage` and a
+// `leader`; `release()` opens it.
 
 const LEVEL = 6
-const SIZE = 0.22 // of Carillon's figure, so the little one stands about 0.7 m
 const RADIUS = 0.34 // how close it keeps to stone
 const CATCH = 1.05
 const NOTICE = 7.5 // sees you this far off with a clear line
@@ -190,66 +190,11 @@ export function littleBell(
 		return { dist, prev }
 	}
 
-	// The figure: Carillon's bell made small, with two eyes where its slit was and two feet.
-	const owned = []
-	const own = (thing) => (owned.push(thing), thing)
-	const materials = {}
-	const material = (role, flat = false) =>
-		(materials[role + flat] ??= own(makeStyleMaterial(role, { flat })))
-	const root = new THREE.Group()
-	root.name = 'little-bell'
-	const body = new THREE.Group() // swings from the crown
-	const crownY = 3 * SIZE
-	body.position.y = crownY
-	root.add(body)
+	const figure = bellFigure()
+	const { root, body, clapper, eyes, feet, shadow } = figure
 	root.scale.setScalar(captive ? SMALL : 1)
 	scene.add(root)
-	const part = (geometry, role, x, y, z, parent = body, flat = false) => {
-		const mesh = new THREE.Mesh(own(geometry), material(role, flat))
-		mesh.position.set(x, y - (parent === body ? crownY : 0), z)
-		parent.add(mesh)
-		return mesh
-	}
-	const drum = (top, bottom, height, role, y) =>
-		part(
-			new THREE.CylinderGeometry(top * SIZE, bottom * SIZE, height * SIZE, 8),
-			role,
-			0,
-			y * SIZE,
-			0,
-		)
-	drum(0.65, 1.3, 2.2, 'driftwood', 1.65 - 0.4)
-	drum(1.5, 1.5, 0.3, 'sand', 0.7 - 0.4)
-	part(new THREE.TorusGeometry(0.32 * SIZE, 0.12 * SIZE, 4, 8), 'sand', 0, 2.6 * SIZE, 0)
-	const clapper = new THREE.Group()
-	clapper.position.y = 0.55 * SIZE - crownY
-	body.add(clapper)
-	part(
-		new THREE.CylinderGeometry(0.25 * SIZE, 0.25 * SIZE, 0.5 * SIZE),
-		'ink',
-		0,
-		-0.3 * SIZE,
-		0,
-		clapper,
-	)
-	const eyes = []
-	for (const side of [-1, 1]) {
-		const eye = part(
-			new THREE.BoxGeometry(0.045, 0.085, 0.03),
-			'ink',
-			side * 0.075,
-			1.45 * SIZE,
-			0.95 * SIZE,
-		)
-		eye.rotation.x = -0.32
-		eyes.push(eye)
-	}
-	const feet = [-1, 1].map((side) =>
-		part(new THREE.BoxGeometry(0.08, 0.05, 0.13), 'ink', side * 0.11, 0.025, 0.02, root),
-	)
-	const shadow = part(new THREE.CircleGeometry(0.3, 16), 'courtShade', 0, 0.022, 0, root, true)
-	shadow.rotation.x = -Math.PI / 2
-	const ring = part(new THREE.RingGeometry(0.9, 1, 40), 'yours', 0, 0.03, 0, scene, true)
+	const ring = figure.part(new THREE.RingGeometry(0.9, 1, 64), 'yours', scene, 0, 0.03, 0, true)
 	ring.rotation.x = -Math.PI / 2
 	ring.visible = false
 
@@ -428,7 +373,8 @@ export function littleBell(
 			const n = NOOKS[bell.nook]
 			if (path.length > 1) patter(dt)
 			else if (age < 2.4) {
-				bell.yaw = Math.atan2(n.out[0], n.out[1]) + Math.sin(age * 3.2) * 0.9
+				const look = Math.atan2(n.out[0], n.out[1]) + Math.sin(age * 3.2) * 0.9
+				bell.yaw = turn(bell.yaw, look, 1 - Math.exp(-12 * dt))
 				if (seen && wary) set(flights >= SPEEDS.length ? 'found' : 'startled')
 			} else if (age >= 2.4) {
 				path = [
@@ -689,8 +635,8 @@ export function littleBell(
 		for (const e of eyes) e.scale.y = blink
 		feet.forEach((f, i) => {
 			const lift = running ? Math.max(0, Math.sin(stride * Math.PI + i * Math.PI)) : 0
-			f.position.y = 0.025 + lift * 0.06 - hop
-			f.position.z = 0.02 + (running ? Math.cos(stride * Math.PI + i * Math.PI) * 0.06 : 0)
+			f.position.y = FOOT.y + lift * 0.06 - hop
+			f.position.z = FOOT.z + (running ? Math.cos(stride * Math.PI + i * Math.PI) * 0.06 : 0)
 		})
 		shadow.position.y = 0.022 - hop
 		const r = (t - ringAt) / 0.9
@@ -722,7 +668,7 @@ export function littleBell(
 		() => {
 			scene.remove(root)
 			scene.remove(ring)
-			for (const o of owned) o.dispose()
+			figure.dispose()
 		},
 		{ once: true },
 	)
