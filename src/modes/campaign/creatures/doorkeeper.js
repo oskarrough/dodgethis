@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { playSample } from '../../../core/audio.js'
+import { playSound } from '../sound-uses.js'
 import { glowMaterial } from '../../../core/marks.js'
 import { FORWARD_LAYER, glows, makeStyleMaterial } from '../../../core/stylepass.js'
 import { onSlab } from '../courts/doorkeeper-lodge.js'
@@ -66,15 +66,6 @@ const SNAP = 0.16 // to tip forward and catch a throw that would have hit him in
 const GULP = 0.42 // from the catch to the bottom
 const KEEP = 1.7 // and how long he holds on to it before it comes back up
 const SKIN = { body: 'terracotta', band: 'cream' }
-
-const HOP = '/sfx/kept/jar.arrive--a-big-hollow-clay-jar-hops-down-and-sets-001.ogg'
-const STRAIN = '/sfx/kept/rosca.strain--clay-003.ogg'
-const GRIND = '/sfx/kept/warden.gnomon.arrival--slide-rock.ogg'
-const SLAM = '/sfx/kept/loose.hit--impact-wood-medium-001.ogg'
-const SIGH = '/sfx/kept/creature.windup--loud-quick-hoarse-breath-sucked-in-throu-002.ogg'
-const KNOCK = '/sfx/kept/rosca.pop--ceramic-lid-003.ogg'
-const CORK = '/sfx/kept/creature.shot--punchy-hollow-bottle-cork-pop-with-a-sho-001.ogg'
-const CHEER = '/sfx/kept/rosca.delighted--owl-001.ogg'
 
 // Everything a mood does to him. `mouth` runs from a sulk (-1) to a beam (1).
 const moods = {
@@ -385,12 +376,12 @@ export function doorkeeper(
 	})
 	const tug = lodgeTug(scene, spots, owned, (act) => {
 		const heard = {
-			hop: [HOP, 0.5, 1.6],
-			gulp: [KNOCK, 0.6, 1.2],
-			stretch: [STRAIN, 0.5, 1.5],
-			squash: [SLAM, 0.6, 1.2],
-			slide: [GRIND, 0.35, 1.8],
-			pop: [CORK, 0.7, 1.2],
+			hop: ['hop', 0.5, 1.6],
+			gulp: ['knock', 0.6, 1.2],
+			stretch: ['strain', 0.5, 1.5],
+			squash: ['slam', 0.6, 1.2],
+			slide: ['grind', 0.35, 1.8],
+			pop: ['cork', 0.7, 1.2],
 		}[act]
 		if (heard) sound(...heard, CALL)
 	})
@@ -535,7 +526,7 @@ export function doorkeeper(
 		at.z = end.z
 		lift = 0
 		trip = null
-		sound(HOP, 0.6, 1.4, CALL)
+		sound('hop', 0.6, 1.4, CALL)
 	}
 	// Once you have run at the gate.
 	function visit(player) {
@@ -546,7 +537,7 @@ export function doorkeeper(
 		play('meet')
 		// In front of you, and a little to the side your hand is not.
 		leap({ x: meet.x, z: clamp(player.z - 0.15, meet.z - 0.55, meet.z + 0.55) })
-		sound(STRAIN, 0.4, 1.3, CALL)
+		sound('strain', 0.4, 1.3, CALL)
 	}
 	reset()
 	let you = null // the player, for facts that come without him
@@ -565,9 +556,9 @@ export function doorkeeper(
 		ear.far = d
 		ear.pan = (0.8 * (dx * right.x + dz * right.z)) / Math.max(d, 1)
 	}
-	function sound(url, gain, rate, carry = 4) {
+	function sound(what, gain, rate, carry = 4) {
 		if (ear.far < FAR)
-			playSample(url, {
+			playSound(`doorkeeper.${what}`, {
 				rate,
 				rateJitter: 0.05,
 				spatial: { gain: gain / (1 + (ear.far / carry) ** 2), pan: ear.pan },
@@ -609,7 +600,7 @@ export function doorkeeper(
 		player.held = null
 		Object.assign(b, from, { owner: 'you', releasedAt: sim.t, bounced: true, rest: 0, gone: false })
 		swallowed = { id: b.id, age: 0, from }
-		sound(KNOCK, 0.6, 0.8)
+		sound('knock', 0.6, 0.8)
 		solve()
 	}
 
@@ -653,7 +644,7 @@ export function doorkeeper(
 				spat = b.id
 				swallowed = null
 				cheer = 0
-				sound(CORK, 0.7, 1.25)
+				sound('cork', 0.7, 1.25)
 			}
 		}
 		if (spat !== null) {
@@ -676,7 +667,7 @@ export function doorkeeper(
 				const near = out && !b.bounced && far < 0.8 && up > -0.1 && up < TALL + lift + 0.5
 				if (!lips && !lean && !near) continue
 				swallowed = { id: b.id, age: 0, from: { x: b.x, y: b.y, z: b.z } }
-				sound(KNOCK, 0.6, 0.8)
+				sound('knock', 0.6, 0.8)
 				solve()
 				break
 			}
@@ -703,7 +694,7 @@ export function doorkeeper(
 		blow = 0
 		refused = fact.ball
 		asking = true
-		sound(KNOCK, 0.6, 1.3)
+		sound('knock', 0.6, 1.3)
 	}
 
 	// Whoever stands on his head is on the slab as well.
@@ -727,8 +718,8 @@ export function doorkeeper(
 		const hopped = Math.floor(begged / LOOK.each)
 		begged += dt
 		if (Math.floor(begged / LOOK.each) > hopped && hopped < LOOK.hops) {
-			sound(HOP, 0.5, 1.5, CALL)
-			sound(SLAM, 0.35, 1.1, CALL)
+			sound('hop', 0.5, 1.5, CALL)
+			sound('slam', 0.35, 1.1, CALL)
 		}
 		blow += dt
 		cheer += dt
@@ -749,8 +740,8 @@ export function doorkeeper(
 		tug.step(dt, player, woken)
 		const call = Math.floor((family - 1.2) / HAIL)
 		if (all && call > Math.floor((before - 1.2) / HAIL) && call < CALLS && spots.within(player)) {
-			sound(CHEER, 0.6, 1.2, CALL)
-			sound(HOP, 0.4, 1.4, CALL)
+			sound('cheer', 0.6, 1.2, CALL)
+			sound('hop', 0.4, 1.4, CALL)
 		}
 		const free = Math.hypot(player.x - home.x, player.z - home.z) > 0.75
 		if (solved) {
@@ -764,10 +755,10 @@ export function doorkeeper(
 			helped = beside
 			if (helped) {
 				cheer = 0
-				sound(CHEER, 0.4, 1.35)
+				sound('cheer', 0.4, 1.35)
 			} else {
 				asking = true
-				sound(SIGH, 0.3, 1.4)
+				sound('sigh', 0.3, 1.4)
 				// Whoever makes for the gate has him at his back.
 				if (player.x < slab.x && -Math.sin(player.yaw) < -0.3) visit(player)
 				else play('left')
@@ -788,12 +779,12 @@ export function doorkeeper(
 		if (stamped > STAMP && act !== 'left') return visit(player)
 		if (act === 'left') {
 			const passed = (when) => t >= when && t - dt < when
-			if (passed(LEFT.gape)) sound(STRAIN, 0.4, 1.3)
+			if (passed(LEFT.gape)) sound('strain', 0.4, 1.3)
 			if (passed(LEFT.land)) {
-				sound(HOP, 0.6, 1.4, CALL)
-				sound(GRIND, 0.4, 1.8)
+				sound('hop', 0.6, 1.4, CALL)
+				sound('grind', 0.4, 1.8)
 			}
-			if (passed(LEFT.slip)) sound(SLAM, 0.6, 0.8, CALL)
+			if (passed(LEFT.slip)) sound('slam', 0.6, 0.8, CALL)
 			if (t > LEFT.end) play('rest')
 			return
 		}
@@ -807,25 +798,25 @@ export function doorkeeper(
 				// One knock of the door for each landing.
 				const beat = age % HAIL
 				const landed = [0.5, 1, 1.5].some((at) => beat >= at && beat - dt < at)
-				if (away < FAR && landed) sound(SLAM, 0.6, 1.1, CALL)
+				if (away < FAR && landed) sound('slam', 0.6, 1.1, CALL)
 			} else if (t > TRY.rest + (asking ? 3.5 : 0)) {
 				play('heave')
 				asking = true
 				stood = false
-				sound(STRAIN, 0.4, 1.3)
+				sound('strain', 0.4, 1.3)
 			}
 		} else if (act === 'heave' && t > TRY.heave) {
 			play('strain')
-			sound(HOP, 0.5, 1.5)
-			sound(GRIND, 0.35, 1.8)
+			sound('hop', 0.5, 1.5)
+			sound('grind', 0.35, 1.8)
 		} else if (act === 'strain' && t > TRY.strain) {
 			play('crushed')
 			fails++
-			sound(SLAM, 0.6, 0.7)
+			sound('slam', 0.6, 0.7)
 		} else if (act === 'crushed') {
 			if (!stood && t > 0.5) {
 				stood = true
-				sound(SIGH, 0.3, 1.4)
+				sound('sigh', 0.3, 1.4)
 			}
 			if (t > TRY.crushed) play('rest')
 		}
@@ -1054,7 +1045,7 @@ export function doorkeeper(
 				one.age = 0
 				if (up) {
 					cheer = 0
-					sound(CHEER, 0.3, 1.7 + 0.15 * one.i)
+					sound('cheer', 0.3, 1.7 + 0.15 * one.i)
 				}
 			}
 			one.age += dt
@@ -1073,7 +1064,7 @@ export function doorkeeper(
 			}
 			if (!one.way && up && family > AWAY[one.i]) {
 				one.way = wayOut(one, player)
-				sound(HOP, 0.35, 1.6 + 0.15 * one.i, CALL)
+				sound('hop', 0.35, 1.6 + 0.15 * one.i, CALL)
 			}
 			if (one.way) {
 				hopOut(one, dt, player)

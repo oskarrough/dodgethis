@@ -1,4 +1,5 @@
-import { blip, noise, onBus } from '../../../core/audio.js'
+import { onBus } from '../../../core/audio.js'
+import { playSound } from '../sound-uses.js'
 import { pufferPose } from '../sim.js'
 import T from '../tune.js'
 import { pufferBreath } from './puffer-breath.js'
@@ -36,87 +37,10 @@ export function lookingAt(player, dx, dz, { reach, cone }) {
 	return d < 0.6 || ahead > cos(cone + atan2(0.5, d))
 }
 
-const voices = {
-	notice: (at) => blip({ ...at, freq: 520, slideTo: 880, dur: 0.09, gain: 0.13 }),
-	// Aah? Aah!
-	ask(at) {
-		blip({ ...at, freq: 360, slideTo: 620, dur: 0.16, gain: 0.2 })
-		blip({ ...at, delay: 0.24, freq: 440, slideTo: 860, dur: 0.26, gain: 0.22 })
-	},
-	gulp(at) {
-		noise({ ...at, from: 700, to: 2900, attack: 0.05, dur: 0.24, gain: 0.2, q: 0.6 })
-		blip({ ...at, freq: 210, slideTo: 640, dur: 0.38, gain: 0.17 })
-		blip({ ...at, delay: 0.4, freq: 330, slideTo: 250, dur: 0.07, gain: 0.14 })
-	},
-	snatch(at) {
-		noise({ ...at, from: 900, to: 3200, attack: 0.02, dur: 0.14, gain: 0.2, q: 0.6 })
-		blip({ ...at, freq: 380, slideTo: 760, dur: 0.15, gain: 0.13 })
-	},
-	// Two wet fingers on a balloon, higher the worse it gets.
-	squeak(at, k) {
-		const freq = 700 + 900 * k
-		blip({ ...at, type: 'triangle', freq, slideTo: freq * 1.35, dur: 0.07, gain: 0.12 })
-		blip({
-			...at,
-			type: 'triangle',
-			delay: 0.08,
-			freq: freq * 1.3,
-			slideTo: freq,
-			dur: 0.1,
-			gain: 0.1,
-		})
-	},
-	pff(at, k) {
-		noise({ ...at, from: 1900, to: 420, attack: 0.03, dur: 0.25, gain: 0.16 + 0.1 * k, q: 0.5 })
-		blip({ ...at, delay: 0.06, freq: 420, slideTo: 170, dur: 0.4, gain: 0.08 })
-	},
-	off(at) {
-		noise({ ...at, from: 3100, to: 900, dur: 0.24, gain: 0.26, q: 0.5 })
-		blip({ ...at, freq: 1140, slideTo: 420, dur: 0.12, gain: 0.17 })
-	},
-	// The lip flaps lower and more slowly as the last of the air escapes.
-	flap(at, k) {
-		const freq = (640 - 430 * k) * (1 + 0.12 * sin(k * 40))
-		blip({
-			...at,
-			type: 'sawtooth',
-			freq,
-			slideTo: freq * 0.62,
-			dur: 0.075,
-			gain: 0.085 - 0.035 * k,
-		})
-	},
-	bump(at) {
-		blip({ ...at, freq: 190, slideTo: 85, dur: 0.12, gain: 0.26 })
-		blip({ ...at, delay: 0.1, freq: 900, slideTo: 1250, dur: 0.08, gain: 0.08 })
-	},
-	dizzy(at) {
-		for (let i = 0; i < 4; i++)
-			blip({
-				...at,
-				delay: i * 0.17,
-				freq: i % 2 ? 560 : 690,
-				slideTo: i % 2 ? 690 : 560,
-				dur: 0.16,
-				gain: 0.07,
-			})
-	},
-	hop: (at) => blip({ ...at, freq: 340, slideTo: 520, dur: 0.07, gain: 0.1 }),
-	whistle(at) {
-		for (const [i, freq] of [980, 1180, 880].entries())
-			blip({ ...at, delay: 0.08 + i * 0.17, freq, slideTo: freq * 1.04, dur: 0.14, gain: 0.05 })
-	},
-	preen: (at) => noise({ ...at, from: 600, to: 1500, attack: 0.05, dur: 0.25, gain: 0.08 }),
-	boing(at, k) {
-		const freq = 300 - 130 * k
-		blip({ ...at, freq, slideTo: freq * 2.1, dur: 0.1, gain: 0.24 })
-		blip({ ...at, delay: 0.09, freq: freq * 1.9, slideTo: freq * 1.2, dur: 0.12, gain: 0.12 })
-	},
-}
-
 export function speak({ kind, k }, spatial) {
-	const voice = voices[kind]
-	if (voice) onBus('world', () => voice({ spatial }, k))
+	// When he pretends to study the ceiling he says nothing.
+	if (kind !== 'ceiling')
+		onBus('world', () => playSound(`resting-puffer.${kind}`, { spatial, force: k }))
 }
 
 // Put a pose of his breath on the figure. `x`, `y` and `z` are where his place is on the floor.

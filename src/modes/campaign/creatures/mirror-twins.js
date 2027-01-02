@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { playSample } from '../../../core/audio.js'
+import { playSound } from '../sound-uses.js'
 import { mirrorPair } from '../courts/mirror-pair.js'
 import T from '../tune.js'
 import { glazedParts } from './rosca.js'
@@ -43,9 +43,6 @@ const FLINCH = 0.09 // seconds before the ball arrives that it starts to go down
 const REACH = 0.45 // metres from a post's middle at which a ball would touch the figure
 const TOP = 1.45 // a ball's middle above this clears its head
 const COWER = 1.65 // seconds from the ball's passing until it is all the way up again
-
-const TAP = '/sfx/kept/loose.hit--impact-wood-light-001.ogg'
-const CLINK = '/sfx/kept/ball-hit--impact-glass-heavy-003.ogg'
 
 const lerpAngle = (a, b, k) => a + wrap(b - a) * k
 const POSE = {
@@ -260,9 +257,9 @@ export function mirrorTwins(scene, signal) {
 	const forward = new THREE.Vector3()
 	const right = new THREE.Vector3()
 
-	function sound(url, gain, rate) {
+	function sound(what, gain, rate) {
 		if (heard.gain)
-			playSample(url, {
+			playSound(`mirror-twins.${what}`, {
 				rate,
 				rateJitter: 0.05,
 				spatial: { gain: gain * heard.gain, pan: heard.pan },
@@ -363,7 +360,7 @@ export function mirrorTwins(scene, signal) {
 			const landings = (u > 0.68) + (u > 1.22)
 			if (landings > landed) {
 				landed = landings
-				sound(TAP, 0.2 + 0.1 * landed, 1.9 - 0.2 * landed)
+				sound('tap', 0.2 + 0.1 * landed, 1.9 - 0.2 * landed)
 			}
 			return { pose: p, done: u > 2.1 }
 		}
@@ -447,7 +444,7 @@ export function mirrorTwins(scene, signal) {
 				since = 0
 				calm = 0
 				still = 0
-				sound(CLINK, 0.12, 2.2)
+				sound('clink', 0.12, 2.2)
 			}
 		} else if (still > STILL && calm > REST_AGAIN) {
 			act = { kind: acts++ % 2 ? 'stare' : 'jig', age: 0 }

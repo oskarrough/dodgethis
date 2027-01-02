@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { playSample } from '../../../core/audio.js'
+import { playSound } from '../sound-uses.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
 import { ease, wrap } from './motion.js'
 
@@ -21,7 +21,6 @@ import { ease, wrap } from './motion.js'
 // The captive is a second `littleBell`, given a `cage` and a `leader`; `release()` opens it.
 
 const LEVEL = 6
-const VOICE = '/sfx/kept/warden.carillon.arrival--bell-heavy-004.ogg' // Carillon's own bronze
 const SIZE = 0.22 // of Carillon's figure, so the little one stands about 0.7 m
 const RADIUS = 0.34 // how close it keeps to stone
 const CATCH = 1.05
@@ -335,7 +334,7 @@ export function littleBell(
 
 	function jingle(level, rate) {
 		if (!heard.gain) return
-		playSample(VOICE, {
+		playSound('little-bell.voice', {
 			rate: rate * (captive ? 1.3 : 1),
 			rateJitter: 0.25,
 			spatial: { gain: level * heard.gain, pan: heard.pan },

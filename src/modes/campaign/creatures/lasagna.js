@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { blip, noise, playSample } from '../../../core/audio.js'
+import { playSound } from '../sound-uses.js'
 import { along, head, length, tower } from '../courts/lasagna-coil.js'
 import { CATCH, lasagnaCatch, surveyStone } from '../courts/lasagna-catch.js'
 import { STRAY, sky, skyAt, underfoot } from '../courts/lasagna-sky.js'
@@ -58,7 +58,6 @@ const D = {
 	settle: 0.32, // of the metres left, her speed as she winds on again
 	gazing: 0.5, // how far her eyes open in the sky
 }
-const CHIME = '/sfx/kept/warden.espejo.arrival--glass-light-003.ogg'
 const { clamp, damp, smoothstep } = THREE.MathUtils
 
 export function lasagnaAsleep(scene, sun, signal, solids = [], stonework = []) {
@@ -318,16 +317,11 @@ export function lasagnaAsleep(scene, sun, signal, solids = [], stonework = []) {
 		}
 		if (!camera || !player) return
 		const at = spatial(player, camera, tickle.event === 'chuckle' ? 0.16 : 0.3)
-		const base = 196 * 1.19 ** (tickle.event === 'chuckle' ? 0 : pitch++)
-		for (const i of tickle.event === 'chuckle' ? [0, 1] : [0, 1, 2])
-			blip({
-				freq: base * (1 + 0.09 * i),
-				slideTo: base * 0.8,
-				dur: 0.13,
-				delay: 0.12 * i,
-				type: 'triangle',
-				spatial: at,
-			})
+		const chuckle = tickle.event === 'chuckle'
+		playSound(chuckle ? 'lasagna.chuckle' : 'lasagna.laugh', {
+			spatial: at,
+			rate: chuckle ? 1 : 1.19 ** pitch++,
+		})
 	}
 
 	const air = () => (stray ? 1 : smoothstep(Math.min(crept, left()), 0, 16))
@@ -342,7 +336,7 @@ export function lasagnaAsleep(scene, sun, signal, solids = [], stonework = []) {
 		if (!showing && Math.abs(turn) < 1e-3) turn = 0
 		figure.carry(crept, home, air(), lift, stray ? hunt.behind : undefined, turn)
 		if (fetched === 'caught' && camera)
-			playSample(CHIME, { rate: 0.8, spatial: spatial(camera.eye, camera, 0.6) })
+			playSound('lasagna.catch', { rate: 0.8, spatial: spatial(camera.eye, camera, 0.6) })
 		figure.face(face)
 		const ball = balls && yourBall(balls)
 		if (ball && flown >= 1 && !crept) {
@@ -351,7 +345,7 @@ export function lasagnaAsleep(scene, sun, signal, solids = [], stonework = []) {
 				from = to
 				to = to === post ? brow : post
 				flown = 0
-				if (camera) playSample(CHIME, { rate: 1.1, spatial: spatial(c, camera, 0.7) })
+				if (camera) playSound('lasagna.crown', { rate: 1.1, spatial: spatial(c, camera, 0.7) })
 			}
 		}
 		if (ball && t - stirred > D.rest) {
@@ -400,7 +394,7 @@ export function lasagnaAsleep(scene, sun, signal, solids = [], stonework = []) {
 				tongueAt = t + 2.4
 				if (camera) {
 					const at = spatial(face, camera, 0.24)
-					blip({ freq: 98, slideTo: 131, dur: 0.9, gain: 1, type: 'triangle', spatial: at })
+					playSound('lasagna.proud', { spatial: at })
 				}
 			}
 		}
@@ -424,8 +418,7 @@ export function lasagnaAsleep(scene, sun, signal, solids = [], stonework = []) {
 			exhaled = breaths
 			if (camera) {
 				const at = spatial(face, camera, 0.5, crept ? D.aloft : D.heard)
-				if (at.gain > 0.002)
-					noise({ from: 420, to: 130, dur: 2.6, attack: 0.9, gain: 1, q: 0.6, spatial: at })
+				if (at.gain > 0.002) playSound('lasagna.breath', { spatial: at })
 			}
 		}
 	}

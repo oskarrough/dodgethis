@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { playSample } from '../../../core/audio.js'
+import { playSound } from '../sound-uses.js'
 import T from '../tune.js'
 import { copycatFigure } from './copycat-figure.js'
 import { bridge as course, copycatMind } from './copycat-mind.js'
@@ -17,24 +17,17 @@ const { hypot, max, min } = Math
 const BODY = { r: 0.34, y: 0.42 }
 const earshot = 22
 
-const WOOD = '/sfx/kept/loose.hit--impact-wood-medium-001.ogg'
-const LIGHT = [
-	'/sfx/kept/loose.hit--impact-wood-light-001.ogg',
-	'/sfx/kept/loose.hit--impact-wood-light-002.ogg',
-]
-const TICK = '/sfx/kept/tap--tick-004.ogg'
-const SCRAPE = '/sfx/kept/warden.gnomon.arrival--slide-rock.ogg'
-const sounds = {
-	step: [LIGHT[0], 0.13, 1.9],
-	spot: [TICK, 0.35, 1.5],
-	thump: [WOOD, 0.45, 1.15],
-	hop: [LIGHT[1], 0.25, 1.5],
-	skid: [SCRAPE, 0.3, 2.6],
-	tiptoe: [TICK, 0.2, 0.75],
-	joy: [LIGHT[1], 0.4, 2],
-	bop: [WOOD, 0.6, 1.6],
-	throw: [LIGHT[0], 0.5, 1.3],
-	tick: [TICK, 0.28, 2.1],
+const levels = {
+	step: [0.13, 1.9],
+	spot: [0.35, 1.5],
+	thump: [0.45, 1.15],
+	hop: [0.25, 1.5],
+	skid: [0.3, 2.6],
+	tiptoe: [0.2, 0.75],
+	joy: [0.4, 2],
+	bop: [0.6, 1.6],
+	throw: [0.5, 1.3],
+	tick: [0.28, 2.1],
 }
 
 export function copycatOn(
@@ -61,9 +54,9 @@ export function copycatOn(
 
 	function play(kind, camera) {
 		if (!camera) return
-		const [url, loud, rate] = sounds[kind]
+		const [loud, rate] = levels[kind]
 		if (kind === 'tick') {
-			playSample(url, { gain: loud, rate, rateJitter: 0.03 })
+			playSound(`copycat.${kind}`, { gain: loud, rate, rateJitter: 0.03 })
 			return
 		}
 		const gain = mind.act ? 0.5 * loud : loud // an impression is only for you
@@ -73,7 +66,11 @@ export function copycatOn(
 		if (d > earshot) return
 		right.set(1, 0, 0).applyQuaternion(camera.quaternion)
 		const pan = (0.8 * (dx * right.x + dz * right.z)) / max(d, 1)
-		playSample(url, { rate, rateJitter: 0.08, spatial: { gain: gain / (1 + (d / 5) ** 2), pan } })
+		playSound(`copycat.${kind}`, {
+			rate,
+			rateJitter: 0.08,
+			spatial: { gain: gain / (1 + (d / 5) ** 2), pan },
+		})
 	}
 
 	function feel(dt, sim) {
@@ -184,7 +181,7 @@ export function copycatOn(
 		banners(dt, youWon && mind.dir)
 		if (youWon) {
 			mind.study(sprint.steps, sim.player)
-			playSample('/sfx/kept/ball-hit--impact-bell-heavy-004.ogg', { gain: 0.4, rate: 1.25 })
+			playSound('copycat.win', { gain: 0.4, rate: 1.25 })
 			if (!won || !friend) onAcross?.()
 			won = true
 			friend = true
@@ -206,7 +203,10 @@ export function copycatOn(
 
 		if (sprint.takeCue() && camera) {
 			strideParity = 1 - strideParity
-			playSample(LIGHT[strideParity], { gain: 0.16, rate: strideParity ? 1.55 : 1.38 })
+			playSound(strideParity ? 'copycat.right' : 'copycat.left', {
+				gain: 0.16,
+				rate: strideParity ? 1.55 : 1.38,
+			})
 		}
 		for (const kind of mind.cues.splice(0)) play(kind, camera)
 		watch.update({

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { noise, onBus } from '../../../core/audio.js'
+import { onBus } from '../../../core/audio.js'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
 import { playSound } from '../sound-uses.js'
 import { night } from '../courts/night.js'
@@ -458,9 +458,6 @@ export function roscaFigure(scene, archipelago, signal, east = 0) {
 		// On the World's bus, so that the music makes way for it.
 		onBus('world', () => playSound(`rosca.${what}`, { rate, rateJitter, spatial }))
 	}
-	function breathe(shape) {
-		if (heard.gain) onBus('world', () => noise({ ...shape, spatial: { ...heard } }))
-	}
 	// One tick of the ratchet for every detent the head crosses: higher as it tightens, and a softer,
 	// lower one on the way back down.
 	function ratchet(before, after) {
@@ -563,7 +560,7 @@ export function roscaFigure(scene, archipelago, signal, east = 0) {
 			easing = slack > 0.6 && k > 0.08 ? 1 : 0
 			if (easing && k > 0.25 && !sighed && eased > 0.5) {
 				sighed = true
-				breathe({ from: 1500, to: 420, attack: 0.05, dur: 0.5, gain: 0.3 })
+				sound('sigh', 1, 1, 0)
 			}
 			if (slack < -0.6) sighed = false
 			ratchet(shown, twist + spin)

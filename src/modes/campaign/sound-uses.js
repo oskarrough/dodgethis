@@ -24,6 +24,8 @@ const JUG = kept('tinaja.shot--mouth-of-a-big-empty-jug-popped-004')
 const CORK = kept('creature.shot--punchy-hollow-bottle-cork-pop-with-a-sho-001')
 const WOOL = kept('gaban.shot--soft-heavy-001')
 const PLANK = kept('heron.strike--plank-medium-005')
+const WOOD_TAP = kept('loose.hit--impact-wood-light-001')
+const SCUFF = kept('warden.gnomon.arrival--slide-rock')
 let shards = 0
 
 /**
@@ -64,6 +66,30 @@ function pufferSkin(a, gain, { spatial, rate = 1 }) {
 function teethMeet(a, gain, { spatial, rate = 1, delay = 0 }) {
 	a.playSample(WOOD, { spatial, delay, gain: 0.95 * gain, rate: 1.5 * rate })
 	a.playSample(BEAD, { spatial, delay, gain: 1.1 * gain, rate: 0.8 * rate })
+}
+
+function recording(source, about, url) {
+	return sound(source, about, (a, point, gain, how) => a.playSample(url, { ...how, gain }))
+}
+function laugh(a, gain, { spatial, rate = 1 }, notes) {
+	const base = 196 * rate
+	for (let i = 0; i < notes; i++)
+		a.blip({
+			freq: base * (1 + 0.09 * i),
+			slideTo: base * 0.8,
+			dur: 0.13,
+			delay: 0.12 * i,
+			type: 'triangle',
+			gain: 0.2 * gain,
+			spatial,
+		})
+}
+
+// Keep distance in spatial.gain so a Puffer across the water barely ducks the music.
+function restingPuffer(about, play) {
+	return sound('Resting Puffer', about, (a, point, gain, { spatial, rate = 1, force = 0.5 }) =>
+		play(a, { spatial: { ...spatial, gain } }, rate, force),
+	)
 }
 
 /** @type {Record<string, Sound>} */
@@ -795,6 +821,19 @@ export const sounds = {
 			q: 0.5,
 		})
 	}),
+	'rosca.sigh': sound(
+		'Rosca',
+		'Rosca sighs as it unwinds',
+		(a, point, gain, { spatial, rate = 1 }) =>
+			a.noise({
+				from: 1500 * rate,
+				to: 420 * rate,
+				attack: 0.05,
+				dur: 0.5,
+				gain: 0.3,
+				spatial: { ...spatial, gain },
+			}),
+	),
 	'rosca.tick': sound(
 		'Rosca',
 		'Rosca winds one notch tighter, higher every time',
@@ -1301,6 +1340,204 @@ export const sounds = {
 				rate: 0.62 * (how?.rate ?? 1),
 			}),
 	),
+	'doorkeeper.hop': recording(
+		'Doorkeeper',
+		'He lands on the slab',
+		kept('jar.arrive--a-big-hollow-clay-jar-hops-down-and-sets-001'),
+	),
+	'doorkeeper.strain': recording('Doorkeeper', 'He opens wide', STRAIN),
+	'doorkeeper.grind': recording('Doorkeeper', 'The door grinds up', SCUFF),
+	'doorkeeper.slam': recording('Doorkeeper', 'The door falls shut', WOOD),
+	'doorkeeper.sigh': recording(
+		'Doorkeeper',
+		'He sighs',
+		kept('creature.windup--loud-quick-hoarse-breath-sucked-in-throu-002'),
+	),
+	'doorkeeper.knock': recording(
+		'Doorkeeper',
+		'The ball knocks against the clay',
+		kept('rosca.pop--ceramic-lid-003'),
+	),
+	'doorkeeper.cork': recording('Doorkeeper', 'The ball pops out', CORK),
+	'doorkeeper.cheer': recording(
+		'Doorkeeper',
+		'The little ones cheer',
+		kept('rosca.delighted--owl-001'),
+	),
+	'chair.scrape': recording('Chair', 'It scrapes back', SCUFF),
+	'chair.left': recording('Chair', 'It bolts, one foot down', WOOD_TAP),
+	'chair.right': recording('Chair', 'The other foot follows', WOOD_LIGHT),
+	'chair.tiptoe': recording('Chair', 'It steals back', TICK),
+	'chair.bump': recording('Chair', 'Its back knocks the table', WOOD),
+	'mirror-twins.tap': recording('Mirror Twins', 'The far twin lands on the post', WOOD_TAP),
+	'mirror-twins.clink': recording(
+		'Mirror Twins',
+		'The reflection slips back into place',
+		SHARDS[0],
+	),
+	'stone-follower.scuff': recording('Stone Follower', 'The statue scrapes along the paving', SCUFF),
+	'little-bell.voice': recording(
+		'Little Bell',
+		'It rings as it runs',
+		kept('warden.carillon.arrival--bell-heavy-004'),
+	),
+	'copycat.step': recording('Copycat', 'It trots along the kerb', WOOD_TAP),
+	'copycat.spot': recording('Copycat', 'It spots you', TICK),
+	'copycat.thump': recording('Copycat', 'It lands flat on the paving', WOOD),
+	'copycat.hop': recording('Copycat', 'It jumps', WOOD_LIGHT),
+	'copycat.skid': recording('Copycat', 'It skids to a halt', SCUFF),
+	'copycat.tiptoe': recording('Copycat', 'It tiptoes back', TICK),
+	'copycat.joy': recording('Copycat', 'It celebrates', WOOD_LIGHT),
+	'copycat.bop': recording('Copycat', 'Your ball catches it', WOOD),
+	'copycat.throw': recording('Copycat', 'It throws the ball back', WOOD_TAP),
+	'copycat.tick': recording('Copycat', 'The watch ticks', TICK),
+	'copycat.win': recording(
+		'Copycat',
+		'The bell rings when you win',
+		kept('ball-hit--impact-bell-heavy-004'),
+	),
+	'copycat.left': recording('Copycat', 'You sprint, left foot down', WOOD_TAP),
+	'copycat.right': recording('Copycat', 'You sprint, right foot down', WOOD_LIGHT),
+	'lasagna.catch': recording('Lasagna', 'She catches you in the air', GLASS_LIGHT),
+	'lasagna.crown': recording('Lasagna', 'The ball strikes the crown', GLASS_LIGHT),
+	'lasagna.chuckle': sound('Lasagna', 'You walk over her ticklish spot', (a, point, gain, how) =>
+		laugh(a, gain, how, 2),
+	),
+	'lasagna.laugh': sound('Lasagna', 'She laughs higher with each bounce', (a, point, gain, how) =>
+		laugh(a, gain, how, 3),
+	),
+	'lasagna.proud': sound(
+		'Lasagna',
+		'The crown settles on her head',
+		(a, point, gain, { spatial, rate = 1 }) =>
+			a.blip({ freq: 98 * rate, slideTo: 131 * rate, dur: 0.9, gain, type: 'triangle', spatial }),
+	),
+	'lasagna.breath': sound('Lasagna', 'She breathes out', (a, point, gain, { spatial, rate = 1 }) =>
+		a.noise({ from: 420 * rate, to: 130 * rate, dur: 2.6, attack: 0.9, gain, q: 0.6, spatial }),
+	),
+	'resting-puffer.notice': restingPuffer('He notices you', (a, at, rate) =>
+		a.blip({ ...at, freq: 520 * rate, slideTo: 880 * rate, dur: 0.09, gain: 0.13 }),
+	),
+	'resting-puffer.ask': restingPuffer('He calls you over', (a, at, rate) => {
+		a.blip({ ...at, freq: 360 * rate, slideTo: 620 * rate, dur: 0.16, gain: 0.2 })
+		a.blip({ ...at, delay: 0.24, freq: 440 * rate, slideTo: 860 * rate, dur: 0.26, gain: 0.22 })
+	}),
+	'resting-puffer.gulp': restingPuffer('He gulps air', (a, at, rate) => {
+		a.noise({
+			...at,
+			from: 700 * rate,
+			to: 2900 * rate,
+			attack: 0.05,
+			dur: 0.24,
+			gain: 0.2,
+			q: 0.6,
+		})
+		a.blip({ ...at, freq: 210 * rate, slideTo: 640 * rate, dur: 0.38, gain: 0.17 })
+		a.blip({ ...at, delay: 0.4, freq: 330 * rate, slideTo: 250 * rate, dur: 0.07, gain: 0.14 })
+	}),
+	'resting-puffer.snatch': restingPuffer('He snatches the ball', (a, at, rate) => {
+		a.noise({
+			...at,
+			from: 900 * rate,
+			to: 3200 * rate,
+			attack: 0.02,
+			dur: 0.14,
+			gain: 0.2,
+			q: 0.6,
+		})
+		a.blip({ ...at, freq: 380 * rate, slideTo: 760 * rate, dur: 0.15, gain: 0.13 })
+	}),
+	'resting-puffer.squeak': restingPuffer('His skin stretches tighter', (a, at, rate, k) => {
+		const freq = 700 + 900 * k
+		a.blip({
+			...at,
+			type: 'triangle',
+			freq: freq * rate,
+			slideTo: freq * 1.35 * rate,
+			dur: 0.07,
+			gain: 0.12,
+		})
+		a.blip({
+			...at,
+			type: 'triangle',
+			delay: 0.08,
+			freq: freq * 1.3 * rate,
+			slideTo: freq * rate,
+			dur: 0.1,
+			gain: 0.1,
+		})
+	}),
+	'resting-puffer.pff': restingPuffer('A little air escapes', (a, at, rate, k) => {
+		a.noise({
+			...at,
+			from: 1900 * rate,
+			to: 420 * rate,
+			attack: 0.03,
+			dur: 0.25,
+			gain: 0.16 + 0.1 * k,
+			q: 0.5,
+		})
+		a.blip({ ...at, delay: 0.06, freq: 420 * rate, slideTo: 170 * rate, dur: 0.4, gain: 0.08 })
+	}),
+	'resting-puffer.off': restingPuffer('He takes off', (a, at, rate) => {
+		a.noise({ ...at, from: 3100 * rate, to: 900 * rate, dur: 0.24, gain: 0.26, q: 0.5 })
+		a.blip({ ...at, freq: 1140 * rate, slideTo: 420 * rate, dur: 0.12, gain: 0.17 })
+	}),
+	'resting-puffer.flap': restingPuffer('His lip flaps as he deflates', (a, at, rate, k) => {
+		const freq = (640 - 430 * k) * (1 + 0.12 * Math.sin(k * 40))
+		a.blip({
+			...at,
+			type: 'sawtooth',
+			freq: freq * rate,
+			slideTo: freq * 0.62 * rate,
+			dur: 0.075,
+			gain: 0.085 - 0.035 * k,
+		})
+	}),
+	'resting-puffer.bump': restingPuffer('He hits the ground', (a, at, rate) => {
+		a.blip({ ...at, freq: 190 * rate, slideTo: 85 * rate, dur: 0.12, gain: 0.26 })
+		a.blip({ ...at, delay: 0.1, freq: 900 * rate, slideTo: 1250 * rate, dur: 0.08, gain: 0.08 })
+	}),
+	'resting-puffer.dizzy': restingPuffer('His head spins', (a, at, rate) => {
+		for (let i = 0; i < 4; i++)
+			a.blip({
+				...at,
+				delay: i * 0.17,
+				freq: (i % 2 ? 560 : 690) * rate,
+				slideTo: (i % 2 ? 690 : 560) * rate,
+				dur: 0.16,
+				gain: 0.07,
+			})
+	}),
+	'resting-puffer.hop': restingPuffer('He hops home', (a, at, rate) =>
+		a.blip({ ...at, freq: 340 * rate, slideTo: 520 * rate, dur: 0.07, gain: 0.1 }),
+	),
+	'resting-puffer.whistle': restingPuffer('He whistles innocently', (a, at, rate) => {
+		for (const [i, freq] of [980, 1180, 880].entries())
+			a.blip({
+				...at,
+				delay: 0.08 + i * 0.17,
+				freq: freq * rate,
+				slideTo: freq * 1.04 * rate,
+				dur: 0.14,
+				gain: 0.05,
+			})
+	}),
+	'resting-puffer.preen': restingPuffer('He preens', (a, at, rate) =>
+		a.noise({ ...at, from: 600 * rate, to: 1500 * rate, attack: 0.05, dur: 0.25, gain: 0.08 }),
+	),
+	'resting-puffer.boing': restingPuffer('You bounce off him', (a, at, rate, k) => {
+		const freq = 300 - 130 * k
+		a.blip({ ...at, freq: freq * rate, slideTo: freq * 2.1 * rate, dur: 0.1, gain: 0.24 })
+		a.blip({
+			...at,
+			delay: 0.09,
+			freq: freq * 1.9 * rate,
+			slideTo: freq * 1.2 * rate,
+			dur: 0.12,
+			gain: 0.12,
+		})
+	}),
 }
 
 // Who attacks in a fight: the sound that warns you, the one the attack makes, and the seconds between them.

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { playSample } from '../../../core/audio.js'
+import { playSound } from '../sound-uses.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
 import { plateHalf } from '../devices.js'
 
@@ -26,7 +26,6 @@ const S = {
 	far: 30, // metres; past this it goes home
 	scuff: 0.45, // metres between grinds
 }
-const SCUFF = '/sfx/kept/warden.gnomon.arrival--slide-rock.ogg'
 
 function carveGuardian() {
 	const root = new THREE.Group()
@@ -219,7 +218,7 @@ export function stoneFollower(scene, offset, room, stonework) {
 		const d = Math.hypot(dx, dz, body.y + 0.4 - camera.eye.y)
 		if (d > 24) return
 		const pan = (0.8 * (dx * right.x + dz * right.z)) / Math.max(d, 1)
-		playSample(SCUFF, {
+		playSound('stone-follower.scuff', {
 			rate: 1.55,
 			rateJitter: 0.12,
 			spatial: { gain: 0.5 / (1 + (d / 5) ** 2), pan },

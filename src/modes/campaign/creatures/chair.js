@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { playSample } from '../../../core/audio.js'
+import { playSound } from '../sound-uses.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
 import { wrap } from './motion.js'
 
@@ -28,14 +28,6 @@ const C = {
 	wary: 2.6, // metres: this close it turns to face you
 }
 const REST = -Math.PI / 2 // facing west, at the falls
-
-const SCRAPE = '/sfx/kept/warden.gnomon.arrival--slide-rock.ogg'
-const PATTER = [
-	'/sfx/kept/loose.hit--impact-wood-light-001.ogg',
-	'/sfx/kept/loose.hit--impact-wood-light-002.ogg',
-]
-const TIPTOE = '/sfx/kept/tap--tick-004.ogg'
-const BUMP = '/sfx/kept/loose.hit--impact-wood-medium-001.ogg'
 
 function buildChair(owned) {
 	const materials = {}
@@ -142,9 +134,9 @@ export function chairFigure(scene, spots, signal) {
 		ear.gain = d > 24 ? 0 : 1 / (1 + (d / 4) ** 2)
 		ear.pan = (0.8 * (dx * right.x + dz * right.z)) / Math.max(d, 1)
 	}
-	function sound(url, gain, rate, rateJitter = 0.08) {
+	function sound(what, gain, rate, rateJitter = 0.08) {
 		if (!ear.gain) return
-		playSample(url, {
+		playSound(`chair.${what}`, {
 			rate,
 			rateJitter,
 			spatial: { gain: gain * ear.gain, pan: ear.pan },
@@ -158,8 +150,8 @@ export function chairFigure(scene, spots, signal) {
 		at.x = solid.x = x
 		at.z = solid.z = z
 		if (Math.floor(travelled / C.stride) === before) return
-		if (mode === 'bolting') sound(PATTER[before & 1], 0.32, 1.5 + 0.2 * (before & 1))
-		else sound(TIPTOE, 0.18, 0.75)
+		if (mode === 'bolting') sound(before & 1 ? 'right' : 'left', 0.32, 1.5 + 0.2 * (before & 1))
+		else sound('tiptoe', 0.18, 0.75)
 	}
 
 	function frightened(balls) {
@@ -187,7 +179,7 @@ export function chairFigure(scene, spots, signal) {
 		const exposed = mode === 'home' || (mode === 'hidden' && out > 0.3)
 		if (exposed && frightened(balls)) {
 			mode = 'bolting'
-			sound(SCRAPE, 0.4, 2.3)
+			sound('scrape', 0.4, 2.3)
 		}
 
 		if (mode === 'bolting') {
@@ -200,7 +192,7 @@ export function chairFigure(scene, spots, signal) {
 			if (d - go < 1e-3) {
 				mode = 'hidden'
 				heard = out = 0
-				sound(BUMP, 0.45, 1.3, 0.04) // its back knocks the table
+				sound('bump', 0.45, 1.3, 0.04) // its back knocks the table
 			}
 		} else if (mode === 'hidden') {
 			heard += alone ? (C.homing * dt) / C.creep : steps
