@@ -201,10 +201,11 @@ function countenance({ pot, look, handles, foot }) {
 		pot.scale.set(1 + 0.7 * squash, 1 - squash, 1 + 0.7 * squash)
 		look(pose)
 		handles.forEach(({ side, handle, socket }, i) => {
-			const { lift, droop } = hands[i]
+			const { lift, droop, swell = 0 } = hands[i]
 			handle.position.copy(socket)
 			handle.position.y += lift
 			handle.rotation.z = -side * droop
+			handle.scale.setScalar(1 + swell)
 		})
 	}
 	act(rested)
@@ -445,7 +446,7 @@ export function jarFigure(id) {
 			// Drawn back a little, the loose end passes behind the mouth. Then the end in the lug slides
 			// out along it, or the hoop would hang through his shoulder.
 			const over = THREE.MathUtils.smoothstep(pose.bail, 1.2, 2.2)
-			bail.rotation.set(0, 0.3 * pose.loose * (1 - over), pose.bail)
+			bail.rotation.set(-(pose.tip ?? 0), 0.3 * pose.loose * (1 - over), pose.bail)
 			bail.position.x = -socket.x - 0.1 * over
 		}
 		for (const side of [-1, 1]) {

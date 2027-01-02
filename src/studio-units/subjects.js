@@ -242,6 +242,13 @@ function jar(id) {
 	return {
 		id,
 		group: 'world',
+		// How each draws breath to spit. Botijo's held crouch is a choice for Oskar: it would also move
+		// where a ball hits him, so the game doesn't use it.
+		takes: [
+			{ id: 'before', name: 'Before' },
+			...(id === 'botijo' ? [{ id: 'held', name: 'Held crouch' }] : []),
+			{ id: 'now', name: 'Now' },
+		],
 		// The dial must not push the camera back from his other movements.
 		frameActions: id === 'botijo' ? movements : [...movements, ...worldly],
 		actions: [...movements, ...worldly],
@@ -253,7 +260,8 @@ function jar(id) {
 			body.add(figure.root)
 			holder.add(body)
 			return {
-				draw(t, action) {
+				draw(t, action, take) {
+					const before = take === 'before'
 					figure.fracture.visible = action === 'break' && t >= lead
 					figure.act(jarActs[id]({ t, windup: 0 }))
 					// The sundial's own pose has his scale and height in it.
@@ -293,11 +301,11 @@ function jar(id) {
 						const w = windupAt(t, spitAt)
 						windup = w > 0 ? w : 0
 						const beat = t < spitAt ? undefined : { spitAt, next: Infinity }
-						figure.act(jarActs[id]({ t, windup, beat }))
+						figure.act(jarActs[id]({ t, windup, beat, before }))
 					} else if (action !== 'hop') {
 						const at = mine.find((e) => e.clip.id === action).scene(t)
 						windup = at.windup
-						figure.act(jarActs[id]({ t, ...at }))
+						figure.act(jarActs[id]({ t, ...at, before }))
 						if (afterSpit !== undefined && t >= spitAt && at.beat) {
 							// He leaps clear after every spit, and is down again before he hears how it went.
 							const k = clamp01((t - spitAt - afterSpit) / time)
@@ -309,7 +317,14 @@ function jar(id) {
 						if (u < rest) crouch = Math.sin((u / rest) * Math.PI)
 						else y = lift * Math.sin(((u - rest) / time) * Math.PI)
 					}
-					const { tilt, width, height } = jarPose(windup, crouch)
+					let { tilt, width, height } = jarPose(windup, crouch)
+					if (take === 'held' && action === 'spit') {
+						const k = THREE.MathUtils.smoothstep(t, lead, lead + 0.3)
+						const coil = 1.5 * k * (1 - THREE.MathUtils.smoothstep(t, spitAt, spitAt + 0.12))
+						tilt = -0.24 * coil
+						width = 1 + 0.08 * coil
+						height = 1 - 0.16 * coil
+					}
 					figure.root.rotation.x = tilt
 					figure.root.scale.set(width, height, width)
 					body.position.y = y

@@ -19,6 +19,8 @@ description: Make a campaign creature, or change how one looks, moves, attacks, 
    - Could you swap this movement with another creature's without anybody noticing?
 5. **Hand Oskar a Studio link** with `takes` for before and after: name both on the subject, and `draw(t, action, take)` gets the chosen one. The last is what the game will use. Name the answer you are least sure of.
 
+Format with `bunx oxfmt <files>`: `oxfmt` is the repo's formatter, and Prettier isn't used here.
+
 The jars and Barquero live in `src/core/creatures/`, because the MOBA's Altamesa shows the same bodies. Look at `/studio?unit=warden-tinaja`, `warden-botijo` or `warden-barquero` too when you change one.
 
 ## The faults we live with

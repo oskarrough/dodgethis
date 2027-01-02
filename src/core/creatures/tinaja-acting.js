@@ -32,6 +32,7 @@ const rest = {
 	x: 0, // gaze, -1 to 1
 	y: 0,
 	droop: 0, // radians the handles sag outwards, or fly up when it is negative
+	swell: 0, // how much bigger they are blown up
 	land: 0, // 1 once she has dropped out of an unfinished hop
 }
 
@@ -46,9 +47,10 @@ const slighted = (beat) =>
 // Taking aim. It is on her face before the coil has fairly begun and stays put until the ball is gone,
 // so the coil and her handles still tell you when.
 const aiming = { open: 2.3, lid: 0.12, cheek: 0.2, bend: -0.42, brow: 0.04, pupil: 1 }
-// The clay is what you aim at and may not swell, so her handles show the breath going in. They spread
-// until the ball leaves her, and then they clap to her sides.
-const DRAWN = 1.25
+// The clay is what you aim at and may not swell, so her handles show the breath going in. They spread and
+// fill like cheeks, she holds it until the ball leaves her, and then they clap to her sides.
+const breath = { droop: 1.45, swell: 0.55, time: 0.3 }
+const breathBefore = { droop: 1.25, swell: 0, time: T.windup } // Studio's Before, until Oskar has compared them
 // Look what she has got in her mouth! She looks at you over it with her brows up until it is time to aim.
 const keeping = { open: 3.1, cheek: 0.24, brow: 0.2, bend: 0.12, pupil: 1.1, droop: -0.3 }
 // This one is going to hit you. She is sure of it.
@@ -68,7 +70,9 @@ function feel(scene) {
 		vexed,
 		keeps,
 		glares,
+		before,
 	} = scene
+	const { time, ...drawn } = before ? breathBefore : breath
 	const pose = { ...rest }
 	const mix = (target, k) => {
 		if (k) for (const key in target) pose[key] += (target[key] - pose[key]) * k
@@ -78,10 +82,10 @@ function feel(scene) {
 	const won = beat?.hitAt !== undefined
 	if (windup > 0 && !won) {
 		mix(aiming, ease(T.windup - windup, 0, 0.12))
-		pose.droop += (DRAWN - pose.droop) * ease(T.windup - windup, 0, T.windup)
+		mix(drawn, ease(T.windup - windup, 0, time))
 		return pose
 	}
-	if (beat) exchange(mix, pose, { t, beat, ball, hand, aimed })
+	if (beat) exchange(mix, pose, { t, beat, ball, hand, aimed, drawn })
 	if (fallen && !won) {
 		const { spitAt = -Infinity, catchAt = -Infinity, next = Infinity } = beat ?? {}
 		const later = [spitAt, catchAt].filter((at) => at > fallen.at)
@@ -95,7 +99,7 @@ function feel(scene) {
 	return pose
 }
 
-function exchange(mix, pose, { t, beat, ball, hand, aimed }) {
+function exchange(mix, pose, { t, beat, ball, hand, aimed, drawn }) {
 	const { spitAt, next, missAt, side, popAt, catchAt, throwAt, crackAt, hitAt } = beat
 	const over = (at, time = 0.14) => (at === undefined ? 0 : ease(t, at, time))
 	const watch = {
@@ -103,7 +107,7 @@ function exchange(mix, pose, { t, beat, ball, hand, aimed }) {
 		y: clamp(ball[1] / 0.3, -1, 1),
 		spin: clamp(ball[0], -0.6, 0.6) * 0.7,
 	}
-	mix({ ...aiming, droop: DRAWN }, 1)
+	mix({ ...aiming, ...drawn }, 1)
 	mix({ ...rest, ...hopeful, ...watch }, over(spitAt, 0.12))
 	if (hitAt !== undefined) return gloat(mix, pose, t - hitAt)
 	// In a crowd there may be no time to mind. Then she doesn't.
@@ -311,8 +315,8 @@ export function tinajaAct(scene) {
 	const late = (delay) => feel({ ...scene, t: t - delay })
 	const quiet = !beat || (scene.windup > 0 && beat.hitAt === undefined)
 	const settled = quiet ? 0 : beat.hitAt === undefined ? 1 - ease(t, beat.next - HOME, 0.32) : 1
-	const hands = [late(0.05), late(0.085)].map(({ droop, lean, spin, jump }, i) => {
-		const hand = { lift: 0, droop }
+	const hands = [late(0.05), late(0.085)].map(({ droop, swell, lean, spin, jump }, i) => {
+		const hand = { lift: 0, droop, swell }
 		if (scene.news) {
 			const age = t - scene.news.at - 0.012 * i
 			for (const at of [0, YOU]) {

@@ -8,9 +8,10 @@ import { clamp, easeOver as ease } from './motion.js'
 //
 // Until he has won he can still be hit, so nothing moves but his face and a tremor in the bail. He never
 // rolls round on his foot: that is Tinaja's.
-const { sin, exp, abs, atan2, hypot, PI } = Math
+const { sin, cos, exp, abs, atan2, hypot, PI } = Math
 const rest = {
 	bail: 0, // radians it has swung up and over, about the end that stays in its lug
+	tip: 0, // radians it has tipped back, with both ends in their lugs
 	loose: 0, // 1 once the other end is out, and held back far enough to pass behind his mouth
 	lean: 0, // radians over the edge of the foot
 	toward: 0, // which edge: 0 is the front
@@ -98,6 +99,15 @@ function modesty(age) {
 
 // Taking aim: a cold eye, there before the coil has fairly begun and unchanged until the ball is gone.
 const aiming = { open: 2.5, lid: 0.42, bend: -0.16, brow: -0.01, pupil: 1.1 }
+// The clay is what you aim at and may not move, so the bail is drawn back instead, like the arm of a
+// catapult. It stays back until the ball leaves him, and then it swings home and rattles.
+const COCKED = 1.15
+function tipAt({ t, windup, beat, before }) {
+	if (before) return 0 // Studio's Before, until Oskar has compared them
+	if (windup > 0) return COCKED * ease(T.windup - windup, 0, 0.3)
+	const age = t - (beat?.spitAt ?? -Infinity)
+	return age < 1 ? COCKED * exp(-13 * age) * cos(24 * age) : 0
+}
 const HOME = 0.4 // seconds before his next warning that he is composed again
 
 function guard({ t, windup, beat, ball = [0, 0], hand = [0, 0], aimed = 0, fallen }) {
@@ -179,5 +189,7 @@ function unmoved(mix, age, [bearing, rise], k) {
 	)
 }
 
-export const botijoAct = (scene) =>
-	scene.beat?.hitAt === undefined ? guard(scene) : pride(scene.t - scene.beat.hitAt)
+export const botijoAct = (scene) => ({
+	...(scene.beat?.hitAt === undefined ? guard(scene) : pride(scene.t - scene.beat.hitAt)),
+	tip: tipAt(scene),
+})
