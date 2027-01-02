@@ -1,10 +1,10 @@
 import * as THREE from 'three'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
-import { transfer } from '../courts/water-gate.js'
+import { carpFigure, eyes } from './ferry-carp-figure.js'
 import { bump, clamp, ease } from './motion.js'
 
-// One of the carp painted on Water's ferry arches, who lives under the current. It has watched your ball
-// skip away and means to do as well: it comes home along the same marks, last one first.
+// One of the carp painted on Water's ferry arches (ferry-carp-figure.js), who lives under the current. It
+// has watched your ball skip away and means to do as well: it comes home along the same marks, last one first.
 //
 // One skip brings only a shade that never comes up. Two bring a dark back under the glaze. Three or more
 // and it leaps at every mark, tries one of its own in front of you, turns broadside in the air and lands flat,
@@ -17,116 +17,10 @@ const LEAP = 0.8 // seconds in the air at the end
 const SHOW = 3 // metres the last leap covers
 const STARE = 1.5
 const SINK = 0.7
+const SLAPS = [0.6, 0.95] // when its tail goes up as it lies there
+const SLAP = 0.28 // and how long until it comes down
 const { lerp } = THREE.MathUtils
 const { sin, cos, hypot, atan2, min, max, PI } = Math
-
-const blue = '#42577a'
-const washed = '#798f95'
-const ivory = '#e0ccb1'
-
-// Unrolled from the middle of the back (above) to the belly (below), nose to the left; fins on the right.
-function coat(c, roll, brush) {
-	c.fillStyle = ivory
-	c.fillRect(0, 0, 640, 256)
-	brush(washed, 'M-20 128 C90 180 260 176 520 122 V-20 H-20Z', 0.75)
-	brush(blue, 'M-20 74 C40 92 80 84 116 118 C220 156 370 138 520 96 V-20 H-20Z')
-	for (let row = 0; row < 3; row++)
-		for (let i = 0; i < 9; i++) {
-			c.save()
-			c.translate(158 + i * 40 + (row % 2) * 20, 30 + row * 38 - i * 1.5)
-			c.rotate(-PI / 2)
-			c.scale(0.36, 0.42)
-			brush(ivory, 'M-49 -7 Q-20 23 9 -10 Q34 17 62 -8 Q42 29 9 2 Q-15 33 -49 -7', 0.8)
-			c.restore()
-		}
-	brush(ivory, 'M112 20 Q148 92 104 168 Q132 92 112 20', 0.95)
-	brush(blue, 'M100 170 Q124 206 98 238 Q114 204 100 170', 0.7)
-	c.beginPath()
-	c.arc(56, 92, 21, 0, 2 * PI)
-	c.fillStyle = '#ffefcc'
-	c.fill()
-	c.beginPath()
-	c.arc(54, 90, 10, 0, 2 * PI)
-	c.fillStyle = '#1d2a44'
-	c.fill()
-	c.fillStyle = blue
-	c.fillRect(520, 0, 120, 256)
-	for (let i = 0; i < 7; i++) {
-		c.save()
-		c.translate(520, 18 + i * 36)
-		brush(i % 2 ? washed : ivory, 'M12 -3 Q60 10 122 -4 Q62 20 12 5Z', 0.8)
-		c.restore()
-	}
-}
-
-// Faces +z. From nose to tail: how far along, half the width, height above and below the line of the spine.
-const ribs = [
-	[0.78, 0.02, 0.02, 0.03],
-	[0.72, 0.1, 0.08, 0.09],
-	[0.56, 0.17, 0.17, 0.15],
-	[0.32, 0.22, 0.25, 0.2],
-	[0.04, 0.21, 0.26, 0.2],
-	[-0.26, 0.15, 0.19, 0.14],
-	[-0.52, 0.075, 0.11, 0.08],
-	[-0.7, 0.035, 0.08, 0.06],
-]
-const ROUND = 10
-
-function figure() {
-	const at = []
-	const uv = []
-	const faces = []
-	for (const [z, wide, up, down] of ribs)
-		for (let i = 0; i <= ROUND; i++) {
-			const a = (i / ROUND) * 2 * PI
-			const y = cos(a)
-			at.push(sin(a) * wide, y * (y > 0 ? up : down), z)
-			uv.push((0.78 - z) / 1.85, 0.99 - 0.98 * (1 - Math.abs(1 - (2 * i) / ROUND)))
-		}
-	for (let r = 0; r < ribs.length - 1; r++)
-		for (let i = 0; i < ROUND; i++) {
-			const a = r * (ROUND + 1) + i
-			const b = a + ROUND + 1
-			faces.push(a, a + 1, b, a + 1, b + 1, b)
-		}
-	// Fins are thin wedges, so that the ink has a back to hold on to.
-	const fin = (root, tip, trail, back, thick) => {
-		const n = at.length / 3
-		for (const side of [-1, 1])
-			for (const [p, u, v] of [
-				[root, 0.83, 0.1],
-				[tip, 0.98, 0.1],
-				[trail, 0.96, 0.8],
-				[back, 0.83, 0.8],
-			]) {
-				at.push(p[0] + side * thick[0], p[1] + side * thick[1], p[2])
-				uv.push(u, v)
-			}
-		faces.push(n, n + 1, n + 2, n, n + 2, n + 3, n + 4, n + 6, n + 5, n + 4, n + 7, n + 6)
-		for (let i = 0; i < 4; i++) {
-			const j = (i + 1) % 4
-			faces.push(n + i, n + 4 + i, n + j, n + j, n + 4 + i, n + 4 + j)
-		}
-	}
-	// The forked tail, twisted a little so it shows from above as well as from the side.
-	fin([0, 0.04, -0.66], [0.16, 0.4, -1.16], [0.1, 0.22, -1.04], [0, -0.02, -0.72], [0.012, 0])
-	fin([0, 0.02, -0.66], [-0.16, -0.34, -1.12], [-0.1, -0.16, -1.02], [0, -0.04, -0.72], [0.012, 0])
-	fin([0, 0.22, 0.24], [0, 0.44, -0.08], [0, 0.32, -0.32], [0, 0.17, -0.3], [0.012, 0])
-	for (const s of [-1, 1])
-		fin(
-			[s * 0.16, -0.08, 0.42],
-			[s * 0.5, -0.14, 0.12],
-			[s * 0.42, -0.15, 0.02],
-			[s * 0.17, -0.1, 0.24],
-			[0, 0.012],
-		)
-	const shape = new THREE.BufferGeometry()
-	shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
-	shape.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-	shape.setIndex(faces)
-	shape.computeVertexNormals()
-	return shape
-}
 
 // A dozen drops thrown up in a crown, flown by the graphics card from the one number.
 function spray(own, y) {
@@ -193,69 +87,12 @@ function spray(own, y) {
 // `y` is the surface. `berth(x, z)` brings a point into the current; `ring(x, z, size, back)` draws one on
 // the water, closing up if `back`; `say(id, x, z, strength)` sounds there.
 export function ferryCarp(root, own, { y, berth, ring, say }) {
-	const shape = own(figure())
-	const uniforms = {
-		coat: { value: own(transfer(640, 256, coat)) },
-		surface: { value: y },
-		swim: { value: 0 },
-		bend: { value: 0 },
-		shown: { value: 1 },
-	}
-	const paint = (inked) =>
-		own(
-			new THREE.ShaderMaterial({
-				uniforms,
-				transparent: true,
-				side: inked ? THREE.BackSide : THREE.DoubleSide,
-				vertexShader: /* glsl */ `
-					uniform float swim, bend;
-					varying vec2 vUv;
-					varying vec3 vWorld, vNormal;
-					void main() {
-						vec3 p = position${inked ? ' + normal * .022' : ''};
-						float tail = .16 + .84 * smoothstep(.5, -1.1, p.z);
-						p.x += bend * tail * tail * sin(swim + p.z * 2.6);
-						vUv = uv;
-						vNormal = normalize(mat3(modelMatrix) * normal);
-						vWorld = (modelMatrix * vec4(p, 1.)).xyz;
-						gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.);
-					}`,
-				fragmentShader: /* glsl */ `
-					uniform sampler2D coat;
-					uniform float surface, shown;
-					varying vec2 vUv;
-					varying vec3 vWorld, vNormal;
-					void main() {
-						const vec3 ink = vec3(.055,.085,.16);
-						vec3 col = ${
-							inked
-								? 'ink'
-								: `texture2D(coat, vUv).rgb * mix(vec3(.6,.62,.8), vec3(1.12,1.04,.94),
-							smoothstep(-.35, .55, dot(normalize(vNormal), vec3(-.55,.74,-.38))))`
-						};
-						// The glaze closes over whatever is under it, and a lip of foam stands where it breaks.
-						float deep = surface - vWorld.y;
-						float under = smoothstep(0., .02, deep);
-						col = mix(col, vec3(.07,.24,.33), under * (.45 + .4 * smoothstep(0., .35, deep)));
-						col = mix(col, vec3(1.,.98,.92), .85 * (1. - smoothstep(.0, .035, abs(deep))));
-						float alpha = shown * mix(1., .8 * exp(-3.4 * max(deep, 0.)), under);
-						if (alpha < .01) discard;
-						gl_FragColor = vec4(col, alpha);
-					}`,
-			}),
-		)
-	const body = new THREE.Group()
-	body.rotation.order = 'YXZ'
-	for (const inked of [false, true]) {
-		const mesh = new THREE.Mesh(shape, paint(inked))
-		mesh.layers.set(FORWARD_LAYER)
-		mesh.renderOrder = inked ? 5 : 4
-		body.add(mesh)
-	}
+	const { body, uniforms } = carpFigure(own, y)
 	body.visible = false
 	const splash = spray(own, y)
 	root.add(body, splash.mesh)
 
+	const at = new THREE.Vector3() // where it is by the rules; `pose` draws it there
 	let mode = null // wait, swim, leap, stare, sink
 	let age = 0
 	let shows = 0
@@ -265,6 +102,7 @@ export function ferryCarp(root, own, { y, berth, ring, say }) {
 	let time = 0 // seconds this leg takes
 	let warned = false // the mark ahead has begun to close
 	let turn = 0
+	let pitch = 0 // how far its nose is down
 	let side = 1
 	const from = { x: 0, z: 0 }
 	const to = { x: 0, z: 0 }
@@ -273,11 +111,30 @@ export function ferryCarp(root, own, { y, berth, ring, say }) {
 		mode = next
 		age = 0
 	}
-	const place = (x, height, z) => body.position.set(x, y + height, z)
+	// The tail comes down on the water behind it, and leaves a small ring there.
+	const tip = new THREE.Vector3()
+	function slap(size, clear) {
+		tip.set(0, 0, -1.05).applyEuler(body.rotation).add(at)
+		if (clear(tip.x, tip.z, size)) ring(tip.x, tip.z, size)
+	}
+	// The eye on your side follows you as far as it will go.
+	const look = new THREE.Vector3()
+	const level = new THREE.Quaternion()
+	function watch(p, dt) {
+		const { gaze } = uniforms
+		const near = mode === 'stare' || mode === 'leap'
+		look.set(p.x - at.x, p.y + 1.5 - at.y, p.z - at.z)
+		look.normalize().applyQuaternion(level.copy(body.quaternion).invert())
+		const { ahead, up } = eyes[look.x < 0 ? 0 : 1]
+		const k = 1 - Math.exp(-14 * dt)
+		gaze.value.x += ((near ? clamp(0.6 * look.dot(ahead), -0.3, 0.3) : 0.12) - gaze.value.x) * k
+		gaze.value.y += ((near ? clamp(0.5 * look.dot(up), -0.2, 0.16) : 0) - gaze.value.y) * k
+	}
+	const place = (x, height, z) => at.set(x, y + height, z)
 
 	function head(point, strength) {
-		from.x = body.position.x
-		from.z = body.position.z
+		from.x = at.x
+		from.z = at.z
 		Object.assign(to, point, { strength })
 		time = clamp(hypot(to.x - from.x, to.z - from.z) / PACE, shows ? 0.4 : 0.7, 1.2)
 		// Already at your feet, it has nowhere to turn to.
@@ -296,6 +153,19 @@ export function ferryCarp(root, own, { y, berth, ring, say }) {
 		return berth(last.x + dx * run, last.z + dz * run)
 	}
 
+	// It comes down from a mark as it went up to it, whatever lies ahead, and its nose follows its weight.
+	function pose(dt) {
+		body.position.copy(at)
+		const since = age / 0.2
+		let nose = pitch
+		if (mode === 'swim' && shows === 2 && leg && since < 1) {
+			const high = 0.45 + (RISE * leg) / stops.length
+			body.position.y = y + max(DEEP[2], high * (1 - since ** 2))
+			nose = min(0.75, since * 0.9)
+		}
+		body.rotation.x += (nose - body.rotation.x) * (1 - Math.exp(-22 * dt))
+	}
+
 	function dive() {
 		if (!mode || mode === 'sink') return
 		if (mode === 'wait') return void go(null)
@@ -309,6 +179,8 @@ export function ferryCarp(root, own, { y, berth, ring, say }) {
 		},
 		clear() {
 			mode = owed = null
+			side = 1
+			uniforms.swim.value = 0
 			body.visible = splash.mesh.visible = false
 		},
 		answer(marks) {
@@ -322,7 +194,6 @@ export function ferryCarp(root, own, { y, berth, ring, say }) {
 		// Nothing touches it, but it doesn't care to be thrown at.
 		mind(ball) {
 			if (!body.visible || mode === 'sink' || mode === 'wait') return
-			const at = body.position
 			if (hypot(ball.x - at.x, ball.y - at.y, ball.z - at.z) > 1.1) return
 			if (at.y > y - 0.1) {
 				ring(at.x, at.z, 0.9)
@@ -333,10 +204,13 @@ export function ferryCarp(root, own, { y, berth, ring, say }) {
 		},
 		// `clear(x, z, room)` is whether the boat leaves it that much water.
 		step(dt, p, clear) {
+			this.move(dt, p, clear)
+			if (body.visible && dt > 0) pose(dt)
+		},
+		move(dt, p, clear) {
 			splash.step(dt)
 			if (!mode || !(dt > 0)) return
 			age += dt
-			const at = body.position
 			if (mode === 'wait') {
 				if (age < 0.4) return
 				const first = stops[0]
@@ -347,6 +221,7 @@ export function ferryCarp(root, own, { y, berth, ring, say }) {
 				const start = berth(first.x + (dx / far) * 4, first.z + (dz / far) * 4)
 				place(start.x, DEEP[shows], start.z)
 				body.rotation.set(0, 0, 0)
+				pitch = 0
 				uniforms.shown.value = 0
 				body.visible = true
 				go('swim')
@@ -356,7 +231,9 @@ export function ferryCarp(root, own, { y, berth, ring, say }) {
 			}
 			if (mode !== 'sink' && !clear(at.x, at.z, 1.3)) dive()
 			uniforms.swim.value += dt * (mode === 'stare' ? 5 : 17)
-			const { shown, bend } = uniforms
+			const { shown, bend, flip, lid } = uniforms
+			watch(p, dt)
+			flip.value = lid.value = 0
 			if (mode === 'swim') {
 				bend.value = 0.15
 				const u = min(1, age / time)
@@ -375,7 +252,7 @@ export function ferryCarp(root, own, { y, berth, ring, say }) {
 				at.y = y + height
 				body.rotation.y += atan2(sin(turn - body.rotation.y), cos(turn - body.rotation.y)) * 0.2
 				const rising = height > DEEP[shows] ? (left <= age ? -1 : 1) : 0
-				body.rotation.x = rising * min(0.75, (near / 0.2) * 0.9)
+				pitch = rising * min(0.75, (near / 0.2) * 0.9)
 				// With one skip it is gone again before it gets to you.
 				const gone = shows ? 1 : 1 - ease((u - 0.35) / 0.4) * (last ? 1 : 0)
 				shown.value = min(gone, leg ? 1 : u * 2)
@@ -413,7 +290,7 @@ export function ferryCarp(root, own, { y, berth, ring, say }) {
 				at.z = lerp(from.z, to.z, u)
 				at.y = y + lerp(DEEP[2], 0.1, u) + 4 * 1.05 * u * (1 - u)
 				body.rotation.y = turn + side * 1.25 * ease((u - 0.25) / 0.7)
-				body.rotation.x = -0.8 * cos(PI * u) * (1 - ease((u - 0.6) / 0.4))
+				pitch = -0.8 * cos(PI * u) * (1 - ease((u - 0.6) / 0.4))
 				body.rotation.z = side * 0.32 * ease((u - 0.3) / 0.6)
 				if (u < 1) return
 				ring(at.x, at.z, 1.25)
@@ -423,9 +300,17 @@ export function ferryCarp(root, own, { y, berth, ring, say }) {
 				go('stare')
 			} else if (mode === 'stare') {
 				// Flat out, and quite pleased with it: two slaps of the tail for you to do that again.
-				bend.value = 0.05 + 0.16 * (bump((age - 0.6) / 0.28) + bump((age - 0.95) / 0.28))
+				const raised = SLAPS.reduce((sum, at) => sum + bump((age - at) / SLAP), 0)
+				bend.value = 0.05 + 0.16 * raised
+				flip.value = 0.34 * raised
+				SLAPS.forEach((at, i) => {
+					const down = at + SLAP
+					if (age >= down && age - dt < down) slap(0.42 + 0.1 * i, clear)
+				})
+				// A slow blink once it has settled, and a harder look at you with each slap.
+				lid.value = 0.16 + 0.84 * bump((age - 0.3) / 0.24) - 0.16 * min(1, raised)
 				at.y = y + 0.1 - 0.16 * bump(age / 0.4) + 0.012 * sin(age * 6)
-				body.rotation.x = 0
+				pitch = 0
 				if (age > STARE) go('sink')
 			} else {
 				const u = min(1, age / SINK)
@@ -439,7 +324,7 @@ export function ferryCarp(root, own, { y, berth, ring, say }) {
 				at.z = spot.z
 				at.y -= dt * 1.1
 				body.rotation.z *= Math.exp(-7 * dt)
-				body.rotation.x = 0.35 * ease(u * 2)
+				pitch = 0.35 * ease(u * 2)
 				// Never seen through the planks.
 				shown.value = clear(at.x, at.z, 1) ? min(shown.value, 1 - ease(u)) : 0
 				if (u < 1) return
@@ -449,6 +334,7 @@ export function ferryCarp(root, own, { y, berth, ring, say }) {
 				owed = null
 			}
 		},
+		at,
 		dispose: () => root.remove(body, splash.mesh),
 	}
 }

@@ -56,7 +56,8 @@ const v = new THREE.Vector3()
 const m = new THREE.Matrix4()
 const everyday = new THREE.Layers()
 
-// The creature's own solid parts. What lies loose on the stage is the floor or the ball.
+// The creature's own solid parts. What lies loose on the stage is the floor or the ball. A body that is
+// blended only to sink into water says so with `userData.solid`.
 function parts(stage) {
 	const found = []
 	const painted = []
@@ -67,7 +68,7 @@ function parts(stage) {
 			o.isMesh &&
 			o.parent !== stage &&
 			material.side !== THREE.BackSide &&
-			!material.transparent
+			(!material.transparent || o.userData.solid)
 		) {
 			if (o.layers.test(everyday)) found.push(o)
 			else if (o.layers.isEnabled(FORWARD_LAYER)) painted.push(o)
@@ -279,9 +280,8 @@ function strip(subject, clip, take, path) {
 	const [from, to] = clip.warns ? [clip.warns[0] - 0.05, clip.warns[1] + 0.35] : [0, clip.end]
 	for (let k = 0; k < n; k++) {
 		sitter.draw(from + ((to - from) * k) / (n - 1), clip.id)
-		const { center } = subject.follow
-			? { center: new THREE.Box3().setFromObject(parts(sitter.stage)[0]).getCenter(v.clone()) }
-			: {}
+		const [body] = subject.follow ? parts(sitter.stage) : []
+		const center = body && new THREE.Box3().setFromObject(body).getCenter(v.clone())
 		if (center) eye.position.set(home.x + center.x, home.y, home.z + center.z)
 		eye.updateMatrixWorld()
 		const seen = shape(sitter.stage, eye)

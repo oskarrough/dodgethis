@@ -8,10 +8,8 @@ import { earshot } from './aqueduct-earshot.js'
 
 const { skip } = T.ferry
 
-// A flat throw skips off the ferry's current like a stone. A steep or tired one drops
-// through into the cloud, as every ball did before. `across` is the distance off midstream, and
-// `berth` brings a point into the water, clear of the banks. When the ball is done, the carp answers.
-export function ferrySkips(root, own, { y, halfWidth, across, berth, deck }) {
+// Rings drawn on the water at height `y`, the oldest of which gives way to a new one.
+export function waterRings(root, own, y) {
 	const shape = own(new THREE.RingGeometry(0.86, 1, 32).rotateX(-Math.PI / 2))
 	const rings = Array.from({ length: 8 }, () => {
 		const material = own(
@@ -25,6 +23,45 @@ export function ferrySkips(root, own, { y, halfWidth, across, berth, deck }) {
 		return { mesh, age: 0, size: 0, back: false }
 	})
 	let next = 0
+
+	// `back` runs it the wrong way: a wide ring that closes on the mark.
+	function ripple(x, z, size, back = false) {
+		const ring = rings[next++ % rings.length]
+		ring.age = 0
+		ring.size = size
+		ring.back = back
+		ring.mesh.position.set(x, y + 0.014, z)
+		ring.mesh.scale.setScalar(back ? size : 0.1)
+		ring.mesh.material.opacity = back ? 0 : 0.8
+		ring.mesh.visible = true
+	}
+
+	return {
+		ripple,
+		step(dt) {
+			for (const ring of rings) {
+				if (!ring.mesh.visible) continue
+				ring.age += dt / skip.fadeTime
+				ring.mesh.visible = ring.age < 1
+				const age = Math.min(1, ring.back ? 1 - ring.age : ring.age)
+				ring.mesh.scale.setScalar(0.1 + (ring.size - 0.1) * Math.sqrt(Math.max(0, age)))
+				ring.mesh.material.opacity = 0.8 * (1 - age)
+			}
+		},
+		clear() {
+			for (const { mesh } of rings) mesh.visible = false
+		},
+		dispose() {
+			for (const { mesh } of rings) mesh.removeFromParent()
+		},
+	}
+}
+
+// A flat throw skips off the ferry's current like a stone. A steep or tired one drops
+// through into the cloud, as every ball did before. `across` is the distance off midstream, and
+// `berth` brings a point into the water, clear of the banks. When the ball is done, the carp answers.
+export function ferrySkips(root, own, { y, halfWidth, across, berth, deck }) {
+	const { ripple, ...rings } = waterRings(root, own, y)
 	let flight = null // the last ball to skip, the throw it belongs to, how high it rose and where it touched
 	let you = null
 	const clear = (x, z, room) =>
@@ -39,18 +76,6 @@ export function ferrySkips(root, own, { y, halfWidth, across, berth, deck }) {
 			if (gain > 0.003) onBus('world', () => playSound(id, { gain, spatial: { pan, gain: 1 } }))
 		},
 	})
-
-	// `back` runs it the wrong way: a wide ring that closes on the mark.
-	function ripple(x, z, size, back = false) {
-		const ring = rings[next++ % rings.length]
-		ring.age = 0
-		ring.size = size
-		ring.back = back
-		ring.mesh.position.set(x, y + 0.014, z)
-		ring.mesh.scale.setScalar(back ? size : 0.1)
-		ring.mesh.material.opacity = back ? 0 : 0.8
-		ring.mesh.visible = true
-	}
 
 	function heard(at, p, strength) {
 		const dx = at.x - p.x
@@ -115,23 +140,16 @@ export function ferrySkips(root, own, { y, halfWidth, across, berth, deck }) {
 		clear() {
 			flight = null
 			carp.clear()
-			for (const { mesh } of rings) mesh.visible = false
+			rings.clear()
 		},
 		draw(dt, p) {
 			you = p
 			carp.step(dt, p, clear)
-			for (const ring of rings) {
-				if (!ring.mesh.visible) continue
-				ring.age += dt / skip.fadeTime
-				ring.mesh.visible = ring.age < 1
-				const age = Math.min(1, ring.back ? 1 - ring.age : ring.age)
-				ring.mesh.scale.setScalar(0.1 + (ring.size - 0.1) * Math.sqrt(Math.max(0, age)))
-				ring.mesh.material.opacity = 0.8 * (1 - age)
-			}
+			rings.step(dt)
 		},
 		dispose() {
 			carp.dispose()
-			for (const { mesh } of rings) mesh.removeFromParent()
+			rings.dispose()
 		},
 	}
 }
