@@ -1,6 +1,6 @@
 {
 	"title": "The wheel",
-	"seed": 1224,
+	"seed": 1225,
 	"armed": true,
 	"oneBall": true,
 	"spawn": { "x": -6, "z": 2 },
@@ -15,12 +15,12 @@
 		"sill": 0.6,
 		"lintel": 1.92,
 		"windows": [
-			{ "at": 105, "wide": 42 },
-			{ "at": 215, "wide": 42 },
-			{ "at": 325, "wide": 42 }
+			{ "at": 57, "wide": 42 },
+			{ "at": 167, "wide": 42 },
+			{ "at": 277, "wide": 42 }
 		]
 	},
-	"jars": [{ "preset": "big", "x": -6, "z": -8.4, "fireAt": 1.6 }],
+	"jars": [{ "preset": "big", "x": -6, "z": -8.4, "fireAt": 0.8 }],
 	"boxes": [
 		{ "x": -7.4, "z": -8.4, "halfX": 0.45, "halfZ": 0.6, "height": 0.9 },
 		{ "x": -4.6, "z": -8.4, "halfX": 0.45, "halfZ": 0.6, "height": 0.9 },

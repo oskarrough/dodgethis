@@ -1,6 +1,6 @@
 {
 	"title": "The glazier's yard",
-	"seed": 1712,
+	"seed": 1713,
 	"crossfire": {
 		"stops": true
 	},
@@ -59,7 +59,7 @@
 			"x": 37,
 			"y": 1.8,
 			"z": -14,
-			"fireAt": 1.8,
+			"fireAt": 1.1,
 			"loft": [0.9, 0.6],
 			"put": true
 		}
@@ -126,7 +126,7 @@
 			"z": -2.8,
 			"halfX": 1,
 			"halfZ": 0.3,
-			"height": 2.6
+			"height": 1.9
 		},
 		{
 			"x": 37,

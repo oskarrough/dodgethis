@@ -46,7 +46,7 @@ export const catalogue = new Map([
 	[15, { encounter: shutters, legacy: 'chase-4' }],
 	[16, { encounter: borrowed, legacy: 'borrowed', flag: 'borrowed' }],
 	[17, { encounter: floors, legacy: 'floors', flag: 'glazier', timeBySeed: true }],
-	[18, { encounter: wheel, legacy: 'wheel', flag: 'wheel' }],
+	[18, { encounter: wheel, legacy: 'wheel', flag: 'wheel', timeBySeed: true }],
 	[19, { encounter: nido, legacy: 'nido', flag: 'nido' }],
 	[20, { encounter: king, legacy: 'king', flag: 'king' }],
 	[21, { encounter: afterYou, legacy: 'after-you', timeBySeed: true }],

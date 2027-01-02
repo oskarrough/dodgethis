@@ -17,7 +17,7 @@ export function glazierYard(boxes, { wall, on }) {
 	wall(pedestal, 'porcelain', { cap: 'celadon' })
 
 	on([north], ({ block: stone, vault, dome }) => {
-		stone('lagoon', 37, -21.72, 5.6, 1, -0.2, 7)
+		stone('sand', 37, -21.72, 5.6, 1, -0.2, 7)
 		vault('celadon', 37, -22, 7.2, 1.8, -0.2, 8.2, 2.3, 4.4, { flare: 0.3, bevel: 0.16 })
 		stone('porcelain', 37, -22, 7.5, 2.1, 8.1, 8.6, 0.12)
 		dome('lagoon', 37, -22.2, 8.55, 1.5)
