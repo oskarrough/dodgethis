@@ -1970,7 +1970,9 @@ export function createSimulation(
 		}
 		// Spend only the part still ahead of us. The next interval starts at release.
 		jar.windup = jar.next + T.windup - sim.t
-		const pause = T.every[0] + random() * (T.every[1] - T.every[0])
+		// A pot may keep a pause of its own, `every`. Gabán counts his in gaban.js. Draw the number anyway.
+		const drawn = T.every[0] + random() * (T.every[1] - T.every[0])
+		const pause = jar.coat ? drawn : (jar.every ?? drawn)
 		// `haste`: each Snapper or Heron that has fallen shortens the pots' pause by this share too.
 		const fallen = foes.reduce((n, [, actors]) => n + actors.filter((a) => !standing(a)).length, 0)
 		const haste = (encounter.haste ?? 1) ** fallen
