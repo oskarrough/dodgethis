@@ -8,8 +8,8 @@ import T from '../modes/campaign/tune.js'
 // The king (king-figure.js) on open paving, by the rules of his fight, kept step by step so that the
 // scrubber can go anywhere in it. You are the ring on the floor. `king` is how he is when the clip opens.
 // `throws` are when your ball leaves your hand, `calls` when you beckon for it, and `steps` when you step
-// aside. He sits down facing the way you `look`. `looks` is your yaw, and he sits
-// down facing you. He `warns` you from the moment his place is fixed until he lands, for you can still step out as he drops.
+// aside. `looks` is your yaw: he sits down facing the way you look. He `warns` you from the moment his
+// place is fixed until he lands, for you can still step out as he drops.
 const FRAME = 1 / 60
 const PACE = 4.5 // how fast you walk, m/s
 const SPEED = 20 // and throw
