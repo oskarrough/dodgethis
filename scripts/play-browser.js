@@ -77,6 +77,28 @@ async function waitForBoot() {
 	}
 }
 
+// Chrome can drop even loopback requests when the host network changes. A failed
+// import stays failed for that document. Reopen once, before running any inputs.
+async function openGame(url) {
+	await agent(['open', url])
+	try {
+		await waitForBoot()
+	} catch (error) {
+		if (!error.message.includes('Failed to fetch dynamically imported module')) throw error
+		const log = JSON.parse(await agent(['--json', 'network', 'requests', '--type', 'script']))
+		if (
+			!log.data?.requests?.some(
+				(request) =>
+					request.error === 'net::ERR_NETWORK_CHANGED' && request.url.startsWith(`${job.origin}/`),
+			)
+		)
+			throw error
+		console.warn('play: Chrome dropped scripts on a network change; reopening once')
+		await agent(['open', url])
+		await waitForBoot()
+	}
+}
+
 function missingDtError(js, error) {
 	return (
 		error.message.endsWith('ReferenceError: dt is not defined') ||
@@ -539,8 +561,7 @@ async function play() {
 		const entry = new URL(job.url)
 		const resume = job.save && /^\/play\/?$/.test(entry.pathname)
 		if (resume) entry.pathname = '/'
-		await agent(['open', entry.href])
-		await waitForBoot()
+		await openGame(entry.href)
 		if (resume) {
 			await evaluate(`document.querySelector('[data-save=pick][data-index="0"]').click()`)
 			await until(`!!document.querySelector('.jars-place')`, 0.1)
