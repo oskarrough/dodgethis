@@ -148,7 +148,7 @@ export function mirrorTwins(scene, signal) {
 	let still = 0
 	let calm = REST_AGAIN * 0.6
 	let acts = 0
-	let act = null // { kind, age }
+	let act = null // { kind, age, cocked }
 	let caught = 1 // how far back into its place the reflection is
 	let lastCheat = { ...POSE }
 	let since = 99 // seconds since the last cheat ended
@@ -273,7 +273,9 @@ export function mirrorTwins(scene, signal) {
 		p.body = lerpAngle(base.body, Math.atan2(dx, dz), turn)
 		p.head = base.head * (1 - turn)
 		p.nod = Math.atan2(HEAD - (player.y + T.eye), Math.max(Math.hypot(dx, dz), 0.5)) * 0.6 * turn
-		p.tilt = lerpAngle(base.tilt, -0.5 * Math.sign(base.tilt || 1), ease((u - 0.3) / 0.5))
+		// Chosen once: the head it copies sways through upright, and would flip this one over with it.
+		act.cocked ??= -0.5 * Math.sign(base.tilt || 1)
+		p.tilt = lerpAngle(base.tilt, act.cocked, ease((u - 0.3) / 0.5))
 		p.lean = -0.1 * turn
 		const w = (u - 1.3) / 0.55
 		p.wink = w > 0 && w < 1 ? 1 - 0.9 * Math.sin(Math.PI * w) : 1

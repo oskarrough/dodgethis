@@ -5,8 +5,9 @@ import { mirrorTwins, POST_TOP } from '../modes/campaign/creatures/mirror-twins.
 
 // The Mirror Twins (mirror-twins-figure.js) by the rules they have in the World, their posts brought together over
 // the drop. The left one is on your side. `turned` is how far each is brought round from looking over its own
-// terrace: a quarter turn inwards and both face you. In the last the far one begins with its back to you, as it must. `thrown` is when a ball comes at the near one, `hops` when
-// the far one leaves the post or lands on it, and `away` how far off you stand.
+// terrace: a quarter turn inwards and both face you. In the last the far one begins
+// with its back to you, as it must. `thrown` is when a ball comes at the near one, and `hops` when the far one
+// leaves the post or lands on it.
 const QUARTER = Math.PI / 2
 const scenes = [
 	{
@@ -34,7 +35,6 @@ const scenes = [
 		end: 4.6,
 		turned: [QUARTER, QUARTER],
 		stares: true,
-		away: 1.5,
 	},
 ]
 const FRAME = 1 / 60
@@ -94,7 +94,7 @@ export function studioTwins() {
 				const now = ++frame * FRAME
 				const walk = scene.walks ? Math.sin(now * 0.8) : 0
 				const player = {
-					x: westPost.x - (scene.away ?? 2.6) + (scene.walks ? 0.9 * Math.cos(now * 0.53) : 0),
+					x: westPost.x - 2.6 + (scene.walks ? 0.9 * Math.cos(now * 0.53) : 0),
 					y: 0,
 					z: westPost.z + 2.1 * walk,
 				}
