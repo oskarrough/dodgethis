@@ -1,0 +1,28 @@
+{
+	"title": "Relevo",
+	"seed": 6329,
+	"spawn": { "x": -6, "z": 9, "pitch": -0.05 },
+	"jars": [
+		{ "preset": "tall", "x": -6, "z": 1, "fireAt": 0.5 },
+		{ "preset": "big", "x": -7.2, "z": -5, "fireAt": 1.55, "put": true }
+	],
+	"boxes": [
+		{ "x": -10, "z": -2, "halfX": 1, "halfZ": 0.35, "height": 4 },
+		{ "x": -4.5, "z": -2, "halfX": 1.5, "halfZ": 0.35, "height": 4 },
+		{ "x": -10.65, "z": -5, "halfX": 0.35, "halfZ": 2.65, "height": 4 },
+		{ "x": -3.35, "z": -5, "halfX": 0.35, "halfZ": 2.65, "height": 4 },
+		{ "x": -7, "z": -8, "halfX": 4, "halfZ": 0.35, "height": 4 }
+	],
+	"devices": [
+		{ "device": "plate", "x": -8.7, "z": 1, "to": ["alcove"] },
+		{
+			"device": "door",
+			"id": "alcove",
+			"x": -7.5,
+			"z": -2,
+			"halfX": 1.5,
+			"halfZ": 0.35,
+			"height": 4
+		}
+	]
+}

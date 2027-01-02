@@ -1,3 +1,4 @@
+import level31 from './level-relevo.json'
 import bajada from './level-bajada.json'
 import level26 from './level-colonnade.json'
 import level25 from './level-hot-clay.json'
@@ -54,6 +55,7 @@ export const catalogue = new Map([
 	[28, { encounter: veronica }],
 	[bajadaLevel, { encounter: bajada }],
 	[30, { encounter: stepBack }],
+	[31, { encounter: level31 }],
 ])
 for (const [level, entry] of catalogue) {
 	entry.island ??= entry.flag ?? `island-level-${level}`
