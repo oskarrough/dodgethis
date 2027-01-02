@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { playSound } from '../sound-uses.js'
-import { bellFigure, FOOT } from './little-bell-figure.js'
+import { bellFigure, CROWN, FOOT } from './little-bell-figure.js'
 import { ease, wrap } from './motion.js'
+import { still, throwOf } from './your-throw.js'
+import T from '../tune.js'
 
 // A little bell that strayed from Carillon's choir and now lives in the Sluice (level 6) on the
 // archipelago walk. It believes it hides well. It doesn't: every few seconds it pads out to look
@@ -10,6 +12,10 @@ import { ease, wrap } from './motion.js'
 // eyes to the wall, waiting to be tagged. Reach it and it swings and rings properly, a ring of
 // sound rolling out over the paving the way its old master's toll does, and once you wander off
 // it runs to hide again.
+//
+// Send a ball close past it and it ducks, and the duck makes it jingle. Then it stands bolt upright and
+// perfectly still, as if that had been some other bell. The small one, once freed, sees this and does
+// the same a beat late, without a sound.
 //
 // Alone, it calls now and then, low and a little lost. Out on the lookout a smaller one, shut in a
 // cage, answers faintly. Stand on the lookout's plate and the cage opens: the small one goes still,
@@ -54,6 +60,23 @@ const PART = [
 ]
 const CHIME = 0.42 // the small one's swing, done before its next is due
 const SAVOUR = 1.2 // and how long it holds its bearing after one
+// A ball close by, in metres from its bronze to the ball's skin, and seconds from the moment it passes.
+const CLOSE = 0.9
+const FAST = 8 // m/s: a slower ball frightens nobody
+const LEAP = 2 // a ball this many times further on than it could fly in a frame was carried there, not thrown
+const GIRTH = 0.3
+const TOP = 0.62
+const DUCKED = 0.1
+const SNAP = 0.3 // it catches itself
+const UPRIGHT = 0.42
+const HOLD = 1.6 // it breathes out
+const FLINCH = 1.9
+const SPILL = [
+	{ at: 0.05, level: 0.5, rate: 3.1 },
+	{ at: 0.14, level: 0.36, rate: 2.6 },
+	{ at: 0.22, level: 0.24, rate: 3.4 },
+]
+const COPY = 0.38 // how late the small one ducks: the big one is already upright again
 // Just inside the lookout's door, where the big one waits if the small one is still outside.
 const THRESHOLD = [23.6, -8.95]
 
@@ -112,13 +135,16 @@ export function littleBell(
 			z: o.z - offset.z,
 			halfX: o.halfX,
 			halfZ: o.halfZ,
+			top: o.height,
 		}))
 
-	// Does the segment a→b miss every box grown by `pad`? A 2D slab test.
-	function clear(ax, az, bx, bz, pad = 0) {
+	// Does the segment a→b miss every box grown by `pad`? A 2D slab test. Stone that ends below `over`
+	// is not in the way.
+	function clear(ax, az, bx, bz, pad = 0, over = -Infinity) {
 		const dx = bx - ax,
 			dz = bz - az
 		for (const o of stone) {
+			if (o.top < over) continue
 			let t0 = 0,
 				t1 = 1
 			for (const [p, d, c, h] of [
@@ -198,7 +224,7 @@ export function littleBell(
 	ring.rotation.x = -Math.PI / 2
 	ring.visible = false
 
-	// What it is doing: hiding, peeking, startled, running, found, ringing or pleased.
+	// What it is doing: hiding, peeking, startled, running, found, ringing, pleased or flinched.
 	const first = NOOKS[3] // the corner you see first through the west door, of course
 	const bell = captive
 		? { x: cage.x, z: cage.z, yaw: Math.PI, nook: -1 } // looking out towards the door
@@ -235,6 +261,16 @@ export function littleBell(
 	let joinAt = -10
 	let listening = false // the big one is ringing
 	let tall = 1
+	const passing = new WeakMap() // where each ball was a frame ago
+	let flinches = 0
+	let copied = 0 // those of the big one's that the small one has seen
+	let copyAt = Infinity
+	let resume = null // what the flinch broke into
+	let spilt = 0
+	let tilt = 0 // and the way it tips, from the ball
+	let planted = 0 // its lip keeps its place on the floor while it ducks
+	let drawn = { hop: 0, swing: 0, squash: 1, tongue: 0 }
+	let from = drawn
 	const heard = { gain: 0, pan: 0 }
 	const eye = new THREE.Vector3()
 	const right = new THREE.Vector3()
@@ -286,6 +322,60 @@ export function littleBell(
 		})
 	}
 
+	// The side, 1 or -1, on which a ball has just gone close past it without touching, or 0.
+	function missedBy(balls, dt) {
+		let side = 0
+		const cx = bell.x + offset.x,
+			cy = floorY + TOP / 2,
+			cz = bell.z + offset.z
+		for (const ball of balls) {
+			const was = passing.get(ball)
+			const { x, y, z } = ball
+			const known = still(was?.flight, ball)
+			const now = { flight: known ? was.flight : throwOf(ball), x, y, z, done: known && was.done }
+			passing.set(ball, now)
+			if (!known || now.done || ball.gone) continue
+			const dx = x - was.x,
+				dy = y - was.y,
+				dz = z - was.z
+			const length = dx * dx + dy * dy + dz * dz
+			const speed = Math.hypot(ball.vx, ball.vy, ball.vz)
+			if (!length || length > (LEAP * Math.max(speed, T.throwSpeed) * dt) ** 2) continue
+			const k = ((cx - was.x) * dx + (cy - was.y) * dy + (cz - was.z) * dz) / length
+			if (k >= 1) continue // still on its way
+			const u = Math.max(0, k)
+			const ox = was.x + dx * u - cx,
+				oz = was.z + dz * u - cz,
+				high = was.y + dy * u
+			const over = high - THREE.MathUtils.clamp(high, floorY, floorY + TOP)
+			const gap = Math.hypot(ox, oz, over) - GIRTH - T.ballRadius
+			if (gap > CLOSE) continue
+			// Once a throw, and one that struck it on the way in is no miss on the way out. Its corners
+			// send most misses back through it off the wall, so after a bounce even a touch is a miss.
+			now.done = true
+			if ((gap < 0 && !ball.bounced) || speed < FAST) continue
+			if (!clear(bell.x + ox, bell.z + oz, bell.x, bell.z, 0, high)) continue
+			side = ox * Math.cos(bell.yaw) - oz * Math.sin(bell.yaw) < 0 ? -1 : 1
+		}
+		return side
+	}
+	function flinch(side) {
+		if (mode !== 'flinched') resume = { mode, age }
+		flinches++
+		from = drawn
+		tilt = side * 0.16
+		spilt = 0
+		set('flinched')
+	}
+	// Ducked, then upright, then whatever it was doing before.
+	function flinching() {
+		while (!captive && age > SPILL[spilt]?.at) {
+			const { level, rate } = SPILL[spilt++]
+			jingle(level, rate)
+		}
+		if (age > FLINCH) ({ mode, age } = resume)
+	}
+
 	// Walk along `path`; true once there.
 	function patter(dt) {
 		let left = speed * dt
@@ -315,7 +405,7 @@ export function littleBell(
 		return path.length <= 1
 	}
 
-	function step(dt, player) {
+	function step(dt, player, missed) {
 		t += dt
 		age += dt
 		const near = player && Math.abs(player.y - floorY) < 1.2
@@ -324,13 +414,20 @@ export function littleBell(
 		const far = Math.hypot(px - bell.x, pz - bell.z)
 		const facing = Math.atan2(px - bell.x, pz - bell.z)
 		const seen = near && (far < HEARS || (far < NOTICE && clear(px, pz, bell.x, bell.z)))
-		const restless = mode === 'hiding' || mode === 'peeking' || mode === 'running'
+		const restless = !captive && /^(hiding|peeking|running|flinched)$/.test(mode)
 		if (near && far < CATCH && t > shy && (restless || mode === 'startled' || mode === 'found')) {
 			set('ringing')
 			settling = false
 			rings = 0
 			ringAt = 0
 		}
+
+		if (
+			missed &&
+			!captive &&
+			/^(hiding|peeking|startled|running|found|pleased|flinched)$/.test(mode)
+		)
+			flinch(missed)
 
 		if (partner) {
 			const o = partner.state()
@@ -354,6 +451,7 @@ export function littleBell(
 			flights = 0
 			runTo(HOME, HOMEWARD)
 		}
+		if (mode === 'flinched') return flinching()
 		const wary = t > calm
 
 		if (mode === 'hiding') {
@@ -503,7 +601,15 @@ export function littleBell(
 					set('pleased')
 				}
 			}
+		} else if (captive && mode === 'flinched') {
+			// Tag the big one and the game is up for both.
+			if (other.mode === 'ringing') ({ mode, age } = resume)
+			else {
+				copy(other)
+				flinching()
+			}
 		} else if (mode === 'together' && captive) {
+			if (copy(other)) return true
 			// Never more than a few steps behind; a little quicker the further it has fallen.
 			reroute -= dt
 			if (gap > BEHIND + 0.25 && reroute <= 0) {
@@ -521,6 +627,18 @@ export function littleBell(
 				)
 			ringAlong(other)
 		} else return false
+		return true
+	}
+	// The small one sees the big one duck, and thinks that is what one does.
+	function copy(other) {
+		if (other.flinches > copied) {
+			copied = other.flinches
+			copyAt = t + COPY
+		}
+		if (other.mode !== 'flinched') copyAt = Infinity
+		if (t < copyAt) return false
+		copyAt = Infinity
+		flinch(other.tilt)
 		return true
 	}
 	// The small one's try at each of the big one's swings. Those that pass while it is still running
@@ -559,8 +677,12 @@ export function littleBell(
 		const since = t - joinAt
 		const bearing =
 			mode === 'together' && !running && (listening || since < SAVOUR) ? PART[learned] : null
-		const leanTo =
-			mode === 'clink'
+		const flinched = mode === 'flinched'
+		const leanTo = flinched
+			? age < SNAP
+				? 0.22
+				: 0
+			: mode === 'clink'
 				? -0.32
 				: mode === 'leaning'
 					? 0.24 * ease(age / 0.4)
@@ -573,7 +695,7 @@ export function littleBell(
 								: mode === 'caged'
 									? 0.12 // head down
 									: (bearing?.lean ?? 0)
-		lean = THREE.MathUtils.damp(lean, leanTo, mode === 'clink' ? 30 : 12, dt)
+		lean = THREE.MathUtils.damp(lean, leanTo, flinched || mode === 'clink' ? 30 : 12, dt)
 		tall = THREE.MathUtils.damp(tall, bearing?.tall ?? 1, 12, dt)
 		const looking = partner && !captive && mode === 'running' && gap > 1.7
 		const back = wrap(toward - bell.yaw)
@@ -624,14 +746,38 @@ export function littleBell(
 			hop = Math.abs(swing) * 0.06
 		}
 		squash *= tall
-		if (calling && mode !== 'caged')
+		let tongue = -swing * 1.6 + (running ? Math.sin(t * 31) * 0.3 : 0)
+		if (flinched) {
+			const down = ease(age / DUCKED)
+			const up = ease((age - SNAP) / (UPRIGHT - SNAP))
+			const out = ease((age - HOLD) / (FLINCH - HOLD))
+			hop = from.hop * (1 - down)
+			swing = from.swing * (1 - down) + tilt * down * (1 - up)
+			squash = from.squash + (0.7 - from.squash) * down + 0.36 * up - 0.06 * out
+			// The clapper gives it away, until it is held.
+			tongue = from.tongue * (1 - down) + Math.sin(age * 42) * 0.5 * down * (1 - up)
+		}
+		planted = THREE.MathUtils.damp(planted, flinched ? 1 : 0, 30, dt)
+		if (calling && !flinched && mode !== 'caged')
 			swing += Math.sin((t - callAt) * 9) * 0.1 * (0.9 - (t - callAt))
 		root.position.set(bell.x + offset.x + shiver, floorY + hop, bell.z + offset.z)
 		root.rotation.y = bell.yaw + glance
 		body.rotation.set(lean, 0, swing)
 		body.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash))
-		clapper.rotation.z = -swing * 1.6 + (running ? Math.sin(t * 31) * 0.3 : 0)
-		const blink = t % 3.7 < 0.12 || mode === 'startled' ? (mode === 'startled' ? 1.5 : 0.15) : 1
+		body.position.y = CROWN * (1 + (squash - 1) * planted)
+		body.position.x = -Math.sin(swing) * body.position.y * planted
+		clapper.rotation.z = tongue
+		drawn = { hop, swing, squash, tongue }
+		// Shut tight in the duck, then wide open, and not a blink.
+		const blink = flinched
+			? age < SNAP
+				? 0.15
+				: 1.35
+			: mode === 'startled'
+				? 1.5
+				: t % 3.7 < 0.12
+					? 0.15
+					: 1
 		for (const e of eyes) e.scale.y = blink
 		feet.forEach((f, i) => {
 			const lift = running ? Math.max(0, Math.sin(stride * Math.PI + i * Math.PI)) : 0
@@ -674,10 +820,11 @@ export function littleBell(
 	)
 
 	pose(0)
-	const update = (dt, player, camera) => {
+	const update = (dt, player, camera, balls = []) => {
 		if (!dt) return
 		listen(camera)
-		step(Math.min(dt, 1 / 20), player)
+		// A slow frame slows the bell, not the ball.
+		step(Math.min(dt, 1 / 20), player, captive ? 0 : missedBy(balls, dt))
 		pose(Math.min(dt, 1 / 20))
 	}
 	// After the Sluice's fight is won: it scurries, jingling, from wherever it was to the nook on the
@@ -712,6 +859,8 @@ export function littleBell(
 		outside,
 		yaw: bell.yaw,
 		flights,
+		flinches,
+		tilt: Math.sign(tilt),
 		nook: bell.nook,
 		x: bell.x,
 		z: bell.z,

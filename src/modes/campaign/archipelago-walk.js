@@ -2622,7 +2622,7 @@ export function startArchipelago(
 		}
 		if (active) water(camera)
 		if (active && !flying && !closeEditor) toll(camera, dt, !!sim.deviceState().targets[bellTarget])
-		bell(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null)
+		bell(active && !flying && !closeEditor ? dt : 0, sim.player, active ? camera : null, sim.balls)
 		// Your view follows the bend of her back while her laugh carries you.
 		yaw +=
 			lasagna(
@@ -3035,6 +3035,7 @@ export function startArchipelago(
 				keeper,
 				slowSun,
 				lasagna: lasagna.state,
+				littleBell: bell.state,
 				skimmer: skim.state,
 				fall: () => swoop.flight,
 				flyer,
