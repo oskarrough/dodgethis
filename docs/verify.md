@@ -94,6 +94,8 @@ The [browser smoke](../scripts/verify-moba.mjs) (`bun run verify:moba <preview U
 
 ## Check and headless tools
 
+- `bun run timeline 14` prints enemy attacks on the actual level with no browser. Times are game seconds with the player idle, up to the end of the fight or ten seconds. Before editing, run `bun run timeline 14 > /tmp/level14.txt`; afterwards run `bun run timeline 14 | diff -u /tmp/level14.txt -`.
+
 - Before tuning the World or chasing a live error, run `bun run how-it-plays` for the last seven days of [How it plays](https://oskarrough.sentry.io/dashboard/11160787/). The tables count players only; a frame sample covers at least 60 frames in one place, not one person.
 
 - `bun test <file>` runs an existing test. `bun run test:slow` includes the long agent session. `bun run build` runs the fast checks, not the tests.

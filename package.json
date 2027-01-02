@@ -18,6 +18,7 @@
 		"test:slow": "SLOW=1 bun test",
 		"profile:dodgeball": "bun scripts/profile-dodgeball.js",
 		"simulate": "bun scripts/simulate.js",
+		"timeline": "bun scripts/timeline.js",
 		"heat": "bun scripts/heat.js",
 		"kit": "bun run collect-mods && bun scripts/kit.js",
 		"review": "bun scripts/review.js",
