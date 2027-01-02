@@ -657,21 +657,24 @@ export function readDraft(
 	if (!island && Number.isFinite(spawn.yaw)) draft.spawn.yaw = spawn.yaw
 	if (zones.length)
 		draft.zones = zones.map(
-			({
-				r,
-				preset,
-				firstAt,
-				shotDelay = zoneDefaults.shotDelay,
-				interval = zoneDefaults.interval,
-				count,
-				waitForDefeat,
-				pace,
-				hunter,
-				clear,
-				leap,
-				rally,
-				...p
-			}) => {
+			(
+				{
+					r,
+					preset,
+					firstAt,
+					shotDelay = zoneDefaults.shotDelay,
+					interval = zoneDefaults.interval,
+					count,
+					waitForDefeat,
+					pace,
+					hunter,
+					clear,
+					leap,
+					rally,
+					...p
+				},
+				index,
+			) => {
 				const m = zoneMin
 				if (!Number.isFinite(shotDelay) || shotDelay < m.shotDelay)
 					throw Error(`Allow ${m.shotDelay} s or more before the first attack.`)
@@ -689,7 +692,11 @@ export function readDraft(
 					throw Error(
 						`Each zone needs an enemy, radius ≥ ${m.r} m, start ≥ ${m.firstAt} s, interval ≥ ${m.interval} s, count ${m.count}–${zoneMaxCount} and a wait setting.`,
 					)
-				const after = p.afterJars === true && { afterJars: true }
+				if (
+					p.after !== undefined &&
+					(!Number.isInteger(p.after) || p.after < 0 || p.after >= index || p.afterJars)
+				)
+					throw Error('A ring can wait for an earlier ring or the jars, but not both.')
 				const { range, above } = p.opening ?? {}
 				const opening = architecture &&
 					Number.isFinite(range) &&
@@ -718,7 +725,8 @@ export function readDraft(
 					...(rally && {
 						rally: { ...positive(rally, 'delay'), drop: positive(rally.drop, 'lift', 'time') },
 					}),
-					...after,
+					...(p.afterJars === true && { afterJars: true }),
+					...(p.after !== undefined && { after: p.after }),
 					...(p.put === true && { put: true }),
 					...opening,
 				}
@@ -1568,6 +1576,14 @@ export function openEditor({
 			if (tool?.first && tool.kind === 'portal') next[key].push(tool.first, p)
 			else if (tool) next[key].push(p)
 			else next[key].splice(next[key].indexOf(selected), 1, ...(p ? [p] : []))
+			if (!p && key === 'zones') {
+				const removed = draft.zones.indexOf(selected)
+				next.zones = next.zones.map((zone) => {
+					const { after, ...rest } = zone
+					if (after === undefined || after < removed) return zone
+					return after === removed ? rest : { ...rest, after: after - 1 }
+				})
+			}
 			// A pair is placed or removed in one edit, along with its wires.
 			if (!p && outlet(selected))
 				next.devices = next.devices

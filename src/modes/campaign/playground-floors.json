@@ -145,10 +145,22 @@
 			"preset": "snapper",
 			"firstAt": 2.6,
 			"interval": 1.5,
-			"count": 2,
-			"waitForDefeat": true,
+			"count": 1,
 			"shotDelay": 0.9,
 			"clear": 4.5
+		},
+		{
+			"x": 39.9,
+			"z": -8,
+			"r": 0.8,
+			"put": true,
+			"preset": "snapper",
+			"firstAt": 1.5,
+			"interval": 1.5,
+			"count": 1,
+			"shotDelay": 0.9,
+			"clear": 4.5,
+			"after": 0
 		}
 	]
 }
