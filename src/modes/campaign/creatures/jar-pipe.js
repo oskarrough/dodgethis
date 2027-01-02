@@ -1,8 +1,9 @@
 import T from '../tune.js'
-import { blip, onBus } from '../../../core/audio.js'
+import { onBus } from '../../../core/audio.js'
 import { BEATS, empty, pose, receiver, robbed, struck, swallower } from './jar-pipe-acting.js'
 import { jarActs } from '../../../core/creatures/jar-acting.js'
-import { GULP, SPIT, jarVoice } from './jar-voice.js'
+import { playSound } from '../sound-uses.js'
+import { jarVoice } from './jar-voice.js'
 import { clamp, ease, wrap } from './motion.js'
 import { still, throwOf, yourBall } from './your-throw.js'
 
@@ -25,19 +26,17 @@ export const GAP = { x: -24.5, z: 41 } // the doorway, which is as near as eithe
 const RISE = 5.7 // metres: over the wall between them, so that it is seen from the lower level too
 const SWALLOW = { over: 0.17, in: 0.12 } // seconds up to her lip, and down
 const AGAIN = 25 // seconds for which they remember the last time
-const TICK = '/sfx/kept/tap--tick-005.ogg'
-const CLAY = '/sfx/kept/ball-hit--impact-glass-heavy-003.ogg'
 const { abs, atan2, cos, exp, hypot, max, min, sin, sqrt } = Math
 
 // The far one has to carry. It is the only way to know where to look.
 const loud = (jar, p, gain) => gain * (1 + min(3, (hypot(jar.x - p.x, jar.z - p.z) / 9) ** 2))
 const noises = {
-	gulp: (jar, p) => jarVoice(GULP, jar, p, 0.9, 0.65),
-	jolt: (jar, p) => jarVoice(TICK, jar, p, loud(jar, p, 0.8), 0.6),
-	burp: (jar, p) => jarVoice(SPIT, jar, p, loud(jar, p, 1), 0.62),
-	empty: (jar, p) => jarVoice(SPIT, jar, p, loud(jar, p, 0.4), 0.6),
-	bump: (jar, p) => jarVoice(CLAY, jar, p, loud(jar, p, 0.5), 0.8),
-	struck: (jar, p) => jarVoice(CLAY, jar, p, 0.5, 1),
+	gulp: (jar, p) => jarVoice('jar.swallow', jar, p, 0.9, 0.65),
+	jolt: (jar, p) => jarVoice('jar.tick', jar, p, loud(jar, p, 0.8), 0.6),
+	burp: (jar, p) => jarVoice('jar.spit', jar, p, loud(jar, p, 1), 0.62),
+	empty: (jar, p) => jarVoice('jar.spit', jar, p, loud(jar, p, 0.4), 0.6),
+	bump: (jar, p) => jarVoice('jar.clink', jar, p, loud(jar, p, 0.5), 0.8),
+	struck: (jar, p) => jarVoice('jar.clink', jar, p, 0.5, 1),
 	// Five bubbles, each a little nearer to the other jar.
 	gurgle(from, p, to) {
 		for (let i = 0; i < 5; i++) {
@@ -47,11 +46,9 @@ const noises = {
 			const d = max(1, hypot(dx, dz))
 			const pan = clamp((0.9 * (dx * cos(p.yaw) - dz * sin(p.yaw))) / d, -0.9, 0.9)
 			const spatial = { gain: 1 / (1 + (d / 11) ** 2), pan }
-			const freq = [170, 235, 150, 260, 205][i]
+			const rate = [170, 235, 150, 260, 205][i] / 200
 			const delay = i * 0.1 + (i % 2) * 0.03
-			onBus('world', () =>
-				blip({ spatial, delay, freq, slideTo: freq * 1.9, dur: 0.09, gain: 0.2 }),
-			)
+			onBus('world', () => playSound('jar.gurgle', { spatial, delay, rate }))
 		}
 	},
 }

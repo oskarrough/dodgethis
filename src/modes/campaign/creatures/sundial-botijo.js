@@ -4,7 +4,7 @@ import { createSlowSun, pinShadow } from '../courts/slow-sun.js'
 import T from '../tune.js'
 import { botijoSlip, composed, slipClip } from './botijo-slip.js'
 import { jarFigure } from '../../../core/creatures/jar-figure.js'
-import { GULP, SPIT, jarVoice } from './jar-voice.js'
+import { jarVoice } from './jar-voice.js'
 import { bump, wrap } from './motion.js'
 import { still, throwOf, yourBall } from './your-throw.js'
 
@@ -184,7 +184,7 @@ export function sundialBotijo(scene, home, _, { slowSun, sundialStone: stone }, 
 		if (!meal && !thrown && swallowed(from, at)) {
 			meal = throwOf(ball)
 			fed = 0
-			jarVoice(GULP, home, sim.player, 1.2, 0.8)
+			jarVoice('jar.swallow', home, sim.player, 1.2, 0.8)
 		} else if (meal) fed += dt
 		if (meal && fed >= HOLD) {
 			put(ball, {
@@ -197,7 +197,7 @@ export function sundialBotijo(scene, home, _, { slowSun, sundialStone: stone }, 
 			meal = null
 			fed = Infinity
 			spat = 0
-			jarVoice(SPIT, home, sim.player, 1.2, 0.8)
+			jarVoice('jar.spit', home, sim.player, 1.2, 0.8)
 		} else if (meal) put(ball, inThroat)
 		seen = { ...throwOf(ball), place: relative(ball) }
 	}

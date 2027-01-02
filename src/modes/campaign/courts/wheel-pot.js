@@ -3,7 +3,7 @@ import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeStyleMaterial, styleId } from '../../../core/stylepass.js'
 import { jarFigure } from '../../../core/creatures/jar-figure.js'
 import { politely } from '../creatures/gaban.js'
-import { GULP, SPIT, jarVoice } from '../creatures/jar-voice.js'
+import { jarVoice } from '../creatures/jar-voice.js'
 import { bump, easeOver } from '../creatures/motion.js'
 import { yourBall } from '../creatures/your-throw.js'
 import T from '../tune.js'
@@ -114,7 +114,7 @@ export function lodger(parent, { x, y: ground, z }) {
 		ball = b
 		had = 0
 		clock = leap.every - keeps
-		jarVoice(GULP, { x, z }, player, 0.9, 0.8)
+		jarVoice('jar.swallow', { x, z }, player, 0.9, 0.8)
 	}
 	function lob({ player, t }) {
 		const from = politely({ x, y: ground + body.up, z, scale: size }, player)
@@ -126,7 +126,7 @@ export function lodger(parent, { x, y: ground, z }) {
 			rest: 0,
 		})
 		ball = null
-		jarVoice(SPIT, { x, z }, player, 0.9, 0.8)
+		jarVoice('jar.spit', { x, z }, player, 0.9, 0.8)
 	}
 	function mind(sim, standing, falling) {
 		const yours = yourBall(sim.balls)
@@ -138,7 +138,7 @@ export function lodger(parent, { x, y: ground, z }) {
 			Object.assign(ball, { x, y, z, vx: 0, vy: 0, vz: 0, rest: 0 })
 		} else if (hit && !standing) {
 			since = 0
-			jarVoice(SPIT, { x, z }, sim.player, 0.7, 1.5)
+			jarVoice('jar.spit', { x, z }, sim.player, 0.7, 1.5)
 		} else if (yours && standing && (hit || inside(yours))) take(yours, sim.player)
 	}
 

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import T from '../tune.js'
 import { onBus } from '../../../core/audio.js'
 import { playSound } from '../sound-uses.js'
-import { SPIT, jarVoice } from './jar-voice.js'
+import { jarVoice } from './jar-voice.js'
 import { bump } from './motion.js'
 import { soloCatch } from './tinaja-solo-catch.js'
 import { lob, warmWelcome } from './tinaja-welcome.js'
@@ -17,9 +17,6 @@ const GULP_RADIUS = 1.05 // metres round its axis that count as fed to it: gener
 const CHEW = 0.9 // seconds before the ball comes back
 const FAKE = 0.55 // and how much longer when it pretends first
 const NEAR = 11 // metres: it watches you this close
-
-const HIC = '/sfx/kept/tap--tick-005.ogg'
-const GLEE = '/sfx/kept/ball-hit--impact-glass-heavy-003.ogg'
 
 // Seconds for the jar to pass from one mood to another, either way.
 const LEAN = 0.2 // towards the ball in your hand
@@ -38,10 +35,10 @@ function easing(seconds, u = 0) {
 export function gulp(guest) {
 	const { start } = guest
 	const { root } = start.figure
-	const solo = soloCatch(guest, (player) => sound(HIC, player, 0.5, 1.5))
+	const solo = soloCatch(guest, (player) => sound('jar.tick', player, 0.5, 1.5))
 	const welcome = warmWelcome(guest, {
-		hopped: (player) => sound(GLEE, player, 0.35, 1.7),
-		landed: (player) => sound(HIC, player, 0.6, 0.8),
+		hopped: (player) => sound('jar.clink', player, 0.35, 1.7),
+		landed: (player) => sound('jar.tick', player, 0.6, 0.8),
 	})
 	const scale = start.scale
 	const mouth = start.figure.mouth * scale
@@ -66,7 +63,7 @@ export function gulp(guest) {
 	)
 	const flying = (ball) => Math.hypot(ball.vx, ball.vz) > 1
 
-	const sound = (url, player, gain, rate) => jarVoice(url, start.at, player, gain, rate)
+	const sound = (id, player, gain, rate) => jarVoice(id, start.at, player, gain, rate)
 
 	// Did the ball's last stride pass through the jar?
 	function fed(ball, dt) {
@@ -113,7 +110,7 @@ export function gulp(guest) {
 		thrown = ball
 		meal = null
 		spat = t
-		sound(SPIT, player, 0.9, 0.9 + 0.12 * Math.min(streak, 2))
+		sound('jar.spit', player, 0.9, 0.9 + 0.12 * Math.min(streak, 2))
 	}
 
 	const habit = (dt, sim, busy, inviting, inView) => {
@@ -166,7 +163,7 @@ export function gulp(guest) {
 			const wait = CHEW + (streak >= 2 ? FAKE : 0)
 			if (streak >= 2 && chewed - dt < CHEW && chewed >= CHEW) {
 				hiccup = t
-				sound(HIC, p, 0.8, 0.7)
+				sound('jar.tick', p, 0.8, 0.7)
 			}
 			if (chewed >= wait || busy) spit(meal, sim)
 			else
@@ -187,7 +184,7 @@ export function gulp(guest) {
 				streak++
 				glad = t
 				thrown = null
-				sound(GLEE, p, 0.35, 1.5 + 0.2 * Math.min(streak, 3))
+				sound('jar.clink', p, 0.35, 1.5 + 0.2 * Math.min(streak, 3))
 			} else if (thrown.gone || thrown.bounced || !sim.balls.includes(thrown)) {
 				streak = 0
 				sulk = t

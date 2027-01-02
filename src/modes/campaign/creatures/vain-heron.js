@@ -1,10 +1,10 @@
 import * as THREE from 'three'
-import { noise } from '../../../core/audio.js'
 import { glowMaterial } from '../../../core/marks.js'
 import { FORWARD_LAYER } from '../../../core/stylepass.js'
 import { earshot } from '../courts/aqueduct-earshot.js'
 import { bathsBell, bathsPool, reflectIn } from '../courts/still-water.js'
 import { target } from '../devices.js'
+import { playSound } from '../sound-uses.js'
 import T from '../tune.js'
 import { heronPose } from './heron.js'
 import { heronFigure } from './heron-figure.js'
@@ -663,7 +663,7 @@ function slap(at, player) {
 	if (gain < 0.003) return
 	const right = dx * cos(player.yaw) - dz * sin(player.yaw)
 	const spatial = { pan: (0.8 * right) / max(distance, 1), gain }
-	noise({ spatial, from: 2100, to: 480, dur: 0.13, gain: 0.24, q: 1.4, attack: 0.003 })
+	playSound('heron.slap', { spatial })
 }
 
 export function vainHeron(scene, home, _, { pool, floor: footing, inkBall }, signal) {

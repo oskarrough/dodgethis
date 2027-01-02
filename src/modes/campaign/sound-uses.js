@@ -12,6 +12,7 @@ const ARRIVE = kept('warden.tinaja-botijo.arrival--glass-heavy-002')
 const BREAK = kept('warden.tinaja-botijo.fall--glass-heavy-004')
 const SHARDS = [kept('ball-hit--impact-glass-heavy-003'), kept('ball-hit--impact-glass-heavy-004')]
 const TICK = kept('tap--tick-004')
+const TICK_HIGH = kept('tap--tick-005')
 const POPUP = kept('camp--popup-popup-002')
 const STRAIN = kept('rosca.strain--clay-003')
 const CREAK = kept('rosca.creak--clay-003')
@@ -612,6 +613,12 @@ export const sounds = {
 				})
 		},
 	),
+	'heron.slap': sound(
+		'Heron',
+		'The vain Heron stabs at his reflection and his bill slaps the water',
+		(a, point, gain, how) =>
+			a.noise({ ...how, from: 2100, to: 480, dur: 0.13, gain: 0.24 * gain, q: 1.4, attack: 0.003 }),
+	),
 	'heron.hit': sound('Heron', 'A ball thumps into a Heron', (a, point, gain, how) => {
 		a.blip({ ...how, freq: 150, slideTo: 52, dur: 0.13, gain: 0.5 * gain })
 		a.noise({
@@ -902,6 +909,37 @@ export const sounds = {
 	),
 	'jar.sigh': sound('Jars', 'The yawn gets out of her after all', (a, point, gain, how) =>
 		a.blip({ ...how, freq: 390, slideTo: 170, dur: 0.6, gain: 0.2 * gain }),
+	),
+	'jar.swallow': sound(
+		'Jars',
+		'A jar at rest in the World swallows your ball',
+		(a, point, gain, how) => a.playSample(WOOD, { ...how, gain }),
+	),
+	'jar.spit': sound('Jars', 'A jar at rest spits your ball back', (a, point, gain, how) =>
+		a.playSample(POPUP, { ...how, gain }),
+	),
+	'jar.tick': sound(
+		'Jars',
+		'A small tick of clay: a jar at rest hiccups, or jolts as your ball goes down',
+		(a, point, gain, how) => a.playSample(TICK_HIGH, { ...how, gain }),
+	),
+	'jar.clink': sound(
+		'Jars',
+		'Her clay clinks: a ball strikes a jar at rest, or she hops for joy',
+		(a, point, gain, how) => a.playSample(SHARDS[0], { ...how, gain }),
+	),
+	'jar.gurgle': sound(
+		'Jars',
+		'One of five bubbles as your ball travels underground from one jar to the other',
+		(a, point, gain, { spatial, delay, rate = 1 }) =>
+			a.blip({
+				spatial,
+				delay,
+				freq: 200 * rate,
+				slideTo: 380 * rate,
+				dur: 0.09,
+				gain: 0.2 * gain,
+			}),
 	),
 	'tinaja.gulp': sound(
 		'Tinaja',
