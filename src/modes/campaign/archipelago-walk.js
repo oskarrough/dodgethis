@@ -702,6 +702,7 @@ export function startArchipelago(
 				zones: [],
 				herons: false,
 				oneBall: true,
+				settledReturn: 0.6,
 				king: kingAtHome(kingDecks, flags.king),
 				footing: [moved(pouredGlaze, glazier)],
 			},
@@ -1766,7 +1767,6 @@ export function startArchipelago(
 		if (!active || flying || swoop.active || rig.detached || closeEditor || challenging) return
 		if (momo.asleep) return
 		rightHeld = false
-		calling = null
 		// A can leaves its shelf and goes back to it with the same click that throws, and so does paint
 		// leave a can.
 		const shelved = mural.aimed(sight())
@@ -1781,7 +1781,7 @@ export function startArchipelago(
 		mirrorEcho.beforeSim(sim)
 		const did = sim.click(bob())
 		// With your ball in his hands, he is the one to answer.
-		if (did === 'grab') answersCall()
+		if (did !== 'grab' || answersCall()) calling = null
 		if (did === 'throw') {
 			// Thrown into a socket at arm's length, the ball is seated before it ever flies.
 			const ball = yourBall(sim.balls)

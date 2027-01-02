@@ -2815,7 +2815,19 @@ export function createSimulation(
 			}
 			if (ball.bounced) {
 				if (!carried && !ball.tooth) ball.rest += dt
-				if (ball.rest > T.linger) {
+				// On the walk, count quiet time on the paving, not a bank shot's flight.
+				// Use the same clock that fetch and the current hold back. Keep the usual
+				// limit for lost balls and replies that set their own time of arrival.
+				let spent = ball.rest > T.linger
+				if (encounter.settledReturn && ball.owner === 'you') {
+					if (carried || Math.hypot(ball.vx, ball.vy, ball.vz) > 0.5 || ball.rest <= dt)
+						ball.settledAt = null
+					else if (hit?.normal.y === 1) {
+						ball.settledAt ??= ball.rest
+						if (ball.rest - ball.settledAt >= encounter.settledReturn) spent = true
+					}
+				}
+				if (spent) {
 					ball.gone = true
 					// Only a ball spent on the paving, never one called back to the glove.
 					if (!one && !range && !ballHome && !sim.over && jars.length) {
