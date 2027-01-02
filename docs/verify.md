@@ -67,7 +67,15 @@ bun run play --world-fps --compare before
 
 `--world-fps` tours fixed World spots (day, night and the L2 Challenge) and `--fps` measures a single route (defaulting to `wait:2` when no steps are given). `--record <name>` saves a valid local run as `runs/perf/<name>.json` (no custom steps, `--save`, `--shots`, `--wsl` or external URLs); `--compare <name>` compares the live local run against it, or `--compare a..b` compares two saved runs offline. Both refuse invalid samples, incomplete CPU coverage, software renderers and mismatched runs (machine, renderer, rAF pacing, viewport, DPR, CPU throttle or sampling). Headless Chromium here (`--headless=new --ozone-platform=headless`) still paces rAF at 60 Hz (~16.7 ms) even when `--disable-gpu-vsync` and `--disable-frame-rate-limit` reach Chrome: this is a 60 Hz regression check (`cpu p95`, `ren p95`, `frm max`, `calls`, `tris`), not a 144 Hz rendering proof, and CPU time must not be extrapolated into FPS.
 
-With `&debug` on the link, `eval:dt.game.jars.win()` ends the fight you are in as won: everybody standing or still to arrive is beaten and the game's own win path runs (tally, save, replay, return). It proves what follows a win, not that the fight can be won, so say "forced" when you report it. `bun run play --help` lists the steps. Browsers opened from the checkout close after ten idle minutes. `shot`, `cast` and a local `play` share three browser slots. `shot` and `cast` wait up to a minute. `play` waits at most ten seconds for a slot, then exits 200 and names the holders. Nothing ran. `--wsl` draws on the `home-wsl` machine, which needs no slot. Wrap other browser work in `bun run capture -- <command>`, which draws on the GPU, waits a minute at most for a slot and stops the command after three; `bun run capture --status` shows the owners.
+With `&debug`, `dt.game.jars.win()` forces a win or returns `false` outside a fight. In the World, face a nearby resting creature and wait for the fight to start:
+
+```sh
+key:Enter "until:dt.game.jars?.phase==='play'" eval:dt.game.jars.win()
+```
+
+Report the win as forced. It checks the tally, save, replay and return, not whether you can beat the fight.
+
+`bun run play --help` lists the steps. Browsers opened from the checkout close after ten idle minutes. `shot`, `cast` and a local `play` share three browser slots. `shot` and `cast` wait up to a minute. `play` waits at most ten seconds for a slot, then exits 200 and names the holders. Nothing ran. `--wsl` draws on the `home-wsl` machine, which needs no slot. Wrap other browser work in `bun run capture -- <command>`, which draws on the GPU, waits a minute at most for a slot and stops the command after three; `bun run capture --status` shows the owners.
 
 When scripting, check `play`'s exit status before using its pictures; a later shell command can mask a failure. Show the result by attaching it in your reply as `![](<absolute path under runs/screenshots/>)`, never as a bare path.
 

@@ -34,6 +34,7 @@ export const catalogue = new Map([
 	// All rebuilt, so their times are kept apart from those of the old fights.
 	[2, { encounter: levels[1], timeBySeed: true }],
 	[4, { encounter: levels[3], timeBySeed: true }],
+	[5, { encounter: levels[4], timeBySeed: true }],
 	[6, { encounter: levels[5], timeBySeed: true }],
 	[8, { encounter: levels[7], timeBySeed: true }],
 	// High Bastion's cast changed: its new times stand apart from the old ones.

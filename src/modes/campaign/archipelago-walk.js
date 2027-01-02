@@ -2987,6 +2987,7 @@ export function startArchipelago(
 				get phase() {
 					return 'walk'
 				},
+				...(params.has('debug') && { win: () => false }),
 				// For checks: where each resting creature belongs and where its figure stands now.
 				momo,
 				get resting() {
