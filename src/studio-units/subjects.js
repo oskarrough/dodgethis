@@ -47,6 +47,13 @@ import { createBarquero } from '../core/creatures/barquero.js'
 import { momoFigure } from '../modes/campaign/creatures/momo-figure.js'
 import { momoPose, YAWN } from '../modes/campaign/creatures/momo-acting.js'
 import { guacharoFigure } from '../modes/campaign/creatures/guacharo-figure.js'
+import {
+	lizardAt,
+	lizardPose,
+	lizardTrick,
+	looseTail,
+} from '../modes/campaign/creatures/sun-lizard.js'
+import { sunLizardFigure } from '../modes/campaign/creatures/sun-lizard-figure.js'
 import { skimmerFigure } from '../modes/campaign/creatures/skimmer-figure.js'
 import { copycatFigure, standing } from '../modes/campaign/creatures/copycat-figure.js'
 import { adorePose, kerbPose } from '../modes/campaign/creatures/copycat-poses.js'
@@ -1365,6 +1372,37 @@ function skimmer() {
 	}
 }
 
+// The sun lizard on its stone, and what becomes of its tail.
+function sunLizard() {
+	return {
+		id: 'sun-lizard',
+		name: 'Sun lizard',
+		group: 'world',
+		actions: [
+			clip('bask', 'In the sun', 7.5),
+			clip('tail', 'A ball too close', lead + lizardTrick),
+		],
+		build(holder) {
+			const figure = sunLizardFigure()
+			holder.add(figure.root)
+			return {
+				draw(t, action) {
+					const since = action === 'tail' ? t - lead : -1
+					const { act, age, shed } = since < 0 ? { act: 'bask', age: t } : lizardAt(since)
+					const pose = lizardPose(act, age, t)
+					if (shed) {
+						const tail = looseTail(since)
+						figure.drop(tail)
+						pose.wag = tail.wag
+					} else figure.wear()
+					figure.draw(pose)
+				},
+				dispose: () => figure.dispose(),
+			}
+		},
+	}
+}
+
 const names = {
 	tinaja: 'Tinaja',
 	botijo: 'Botijo',
@@ -1483,6 +1521,7 @@ export const subjects = [
 	momo(),
 	guacharo(),
 	skimmer(),
+	sunLizard(),
 	traveller(),
 	...heroes.filter((h) => h.id !== 'salvia').map(hero),
 	warden('manos', 'Manos'),

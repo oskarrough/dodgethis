@@ -75,6 +75,7 @@ import { restingSnappers } from './creatures/resting-snapper.js'
 import { restingPuffers } from './creatures/resting-puffer.js'
 import { onwardFrom, showTheWay } from './creatures/way-on.js'
 import { pufferSeesaw } from './creatures/puffer-seesaw.js'
+import { sunLizard } from './creatures/sun-lizard.js'
 import { skimmer } from './creatures/skimmer.js'
 import { roadPennants } from './creatures/road-pennants.js'
 import { stickOwl } from './creatures/stick-owl.js'
@@ -403,6 +404,8 @@ export function startArchipelago(
 	const seesaw = pufferSeesaw(walk, run.signal, () => !cleared.has('island-level-9'), east)
 	architecture.stonework.push(seesaw.solid)
 	const skim = skimmer(walk, run.signal, east)
+	// His kerb is only laid where the four lands meet.
+	const lizard = roads && sunLizard(walk, run.signal)
 	const pennants = roadPennants(walk, run.signal, archipelago.pennants)
 	const ippo = ippoStroll(walk, run.signal)
 	architecture.stonework.push(...ippo.solids)
@@ -899,6 +902,7 @@ export function startArchipelago(
 		dream.reset()
 		skim.reset()
 		ippo.reset()
+		lizard?.reset()
 		copycat.reset()
 		owl.reset()
 		puffers.reset()
@@ -2158,6 +2162,7 @@ export function startArchipelago(
 			seesaw.ball(sim)
 			dream.step(sim, sub)
 			ippo.ball(sim)
+			lizard?.ball(sim)
 			owl.ball(sim, sub)
 			ferry.skim(sim, sub)
 			dial.hold(sim, Math.hypot(input.move.x, input.move.z) > 0.01 || input.jump || input.dash)
@@ -2685,6 +2690,7 @@ export function startArchipelago(
 		seesaw.draw(walking ? dt : 0, sim.player)
 		skim(walking ? dt : 0, sim, !!challenging || ferry.sailing || swoop.active)
 		ippo.update(walking ? dt : 0, sim.player)
+		lizard?.(walking ? dt : 0, sim.player, !!challenging)
 		pennants(walking ? dt : 0)
 		owl(walking ? dt : 0, sim, !!challenging || ferry.sailing || swoop.active)
 		eachChair((c) =>
@@ -3028,6 +3034,7 @@ export function startArchipelago(
 				flyer,
 				owl,
 				ippo,
+				lizard,
 				homecoming,
 				copycat,
 			},
