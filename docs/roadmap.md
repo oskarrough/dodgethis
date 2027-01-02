@@ -4,7 +4,7 @@ Ekko is a first-person playground high above the clouds. A ball hangs a hand’s
 
 Read [Game design](../game-design.md) before laying out a level and [World](world.md) before giving the place a name or a face. Home and the campaign set the [look](look.md). Dodgeball and the MOBA are game modes of Ekko, with their own doors under Other games. The campaign is where the work goes now.
 
-What we would like to try next is in [Ideas](ideas.md), sorted by Oskar's vote. Start with a Yes, and leave a Maybe until he says so.
+What we would like to try next is in [Ideas](ideas.md), sorted by Oskar's vote. Cut in is ready to try on Level 5. Leave a Maybe until Oskar says so.
 
 ## What stands in the World
 
@@ -16,11 +16,15 @@ On the walk, time passes freely. You carry one ball and can call it back with an
 
 Keep addresses, names and breadcrumbs out of Sentry. Count each [World milestone](../src/modes/campaign/progress.js) only once per new save.
 
+After a first win, the creature you beat can point the way to a Challenge you haven’t won yet. At the Baths, a lone Heron studies his reflection in the pool.
+
+You can earn ferry passage without a fight. Open the bell stair, make the rescue at the Sluice and wake the doorkeeper’s three little ones. Each counts as much as a new Challenge win.
+
 ## Where the walk goes
 
-Show the way onward in the World itself. Leave discoveries out of the catalogue. Let someone earn ferry passage without having to fight.
+Leave discoveries out of the catalogue.
 
-The neighbourhood changes as you go, so returning to the Aqueduct should feel like coming home. There's no checklist to tick off. Each region owes us a new verb. Let us meet a lone Heron before the flock.
+The neighbourhood changes as you go, so returning to the Aqueduct should feel like coming home. There's no checklist to tick off. Each region owes us a new verb.
 
 ## Where the fights go
 

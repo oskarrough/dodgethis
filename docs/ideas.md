@@ -2,13 +2,13 @@
 
 Twenty ideas for the campaign and its World, sorted by Oskar's vote of 29 December 2026, and after them the older pitches for the MOBA. The numbers are names, not ranks: they stay with their ideas for good, and the order within a group means nothing. Each idea still in play has one moment we can already picture and the cheapest honest way to find out whether it deserves to exist. When one is built, move it to the [feature map](feature-map.md), as #2 Pocket Puffer (Level 26), #7 Lantern shot (Level 24) and #8 Hot clay (Level 25) have been.
 
-## Yes
+## Yes, in preview
 
 ### 6. Cut in [medium]
 
-You lose, and in the replay you see the very moment you should have gone left. Stop the film there, press a key, and you are back in your own shoes with the ball still in the air. The win doesn't count, but now you know, and you start again from the top with a plan.
+The prototype runs only on [Level 5 with Cut in](/play?level=5&cutin). Lose a fight and watch the replay. When you see the moment you should have gone left, press F to take over and try it. This is practice. To earn the win, start again from the top.
 
-**Try it:** rewind to three seconds before the fatal ball, on one level, using the fight's own checkpoints. Keep it if it sends Oskar back for a proper win. Drop it if he stops caring about one.
+Keep it if it sends Oskar back for a proper win. Drop it if he stops caring about one.
 
 ## Maybe
 
