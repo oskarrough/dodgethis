@@ -1,12 +1,13 @@
 import * as THREE from 'three'
 import { playSound } from '../sound-uses.js'
-import { makeStyleMaterial } from '../../../core/stylepass.js'
+import { chairBody, SEAT } from './chair-figure.js'
 import { wrap } from './motion.js'
 
 // A small rush-seated chair that lives at the far end of the Drowned Stair (courts/chair-terrace.js),
 // sitting just in from the kerb with its face to the falls. It is old, a little out of true, and
 // nobody has sat on it in years. Its face is the rail under the seat's front edge: two dark knots
-// under the lip of the seat. Come close and it turns that face to you, without getting up.
+// under the lip of the seat. Come close and it turns that face to you, without getting up. Its body
+// is in chair-figure.js.
 //
 // Throw a ball past it and it bolts, all four legs going, under the table by the north wall, and
 // stands there on the plate shaking. It comes out again only while it hears feet: every metre you
@@ -29,72 +30,9 @@ const C = {
 }
 const REST = -Math.PI / 2 // facing west, at the falls
 
-function buildChair(owned) {
-	const materials = {}
-	const material = (role, flat = false) =>
-		(materials[role + flat] ??= (() => {
-			const m = makeStyleMaterial(role, { flat })
-			owned.push(m)
-			return m
-		})())
-	const part = (parent, w, h, d, role, x, y, z, flat = false) => {
-		const geometry = new THREE.BoxGeometry(w, h, d)
-		owned.push(geometry)
-		const mesh = new THREE.Mesh(geometry, material(role, flat))
-		mesh.position.set(x, y, z)
-		parent.add(mesh)
-		return mesh
-	}
-
-	const root = new THREE.Group()
-	root.name = 'chair'
-	// Everything above the legs, so it can lean and bob on them. Front is +z.
-	const body = new THREE.Group()
-	body.position.y = 0.3
-	root.add(body)
-	const seat = 0.4
-	// The frame, and the rush woven over it, a little proud at the front: the brow.
-	part(body, seat, 0.045, seat, 'driftwood', 0, 0, 0)
-	part(body, seat - 0.05, 0.025, seat - 0.02, 'sand', 0, 0.03, 0.012)
-	// The face: the front rail under the seat, with two knots for eyes.
-	part(body, seat - 0.06, 0.075, 0.035, 'driftwood', 0, -0.06, seat / 2 - 0.03)
-	for (const side of [-1, 1])
-		part(body, 0.032, 0.026, 0.01, 'ink', side * 0.06, -0.052, seat / 2 - 0.008, true)
-	// The back: two uprights, a top rail and one painted slat, worn through at a corner.
-	for (const side of [-1, 1])
-		part(body, 0.045, 0.3, 0.045, 'driftwood', side * 0.175, 0.15, -seat / 2 + 0.025)
-	const top = part(body, seat, 0.06, 0.04, 'driftwood', 0, 0.27, -seat / 2 + 0.025)
-	top.rotation.z = 0.04 // out of true
-	part(body, seat - 0.1, 0.07, 0.022, 'terracotta', -0.01, 0.15, -seat / 2 + 0.025)
-
-	// Four legs, hinged under the seat's corners so they can swing.
-	const legs = []
-	for (const [sx, sz] of [
-		[-1, 1],
-		[1, 1],
-		[1, -1],
-		[-1, -1],
-	]) {
-		const hinge = new THREE.Group()
-		hinge.position.set(sx * 0.17, 0.3, sz * 0.17)
-		// One back leg was mended short; the chair has leant on it ever since.
-		const long = sx > 0 && sz < 0 ? 0.29 : 0.3
-		part(hinge, 0.045, long, 0.045, 'driftwood', 0, -long / 2, 0)
-		root.add(hinge)
-		legs.push(hinge)
-	}
-	const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.3, 16), material('courtShade', true))
-	owned.push(shadow.geometry)
-	shadow.rotation.x = -Math.PI / 2
-	shadow.position.y = 0.02
-	root.add(shadow)
-	return { root, body, legs }
-}
-
 export function chairFigure(scene, spots, signal) {
 	const { home, hide, rest = REST } = spots
-	const owned = []
-	const { root, body, legs } = buildChair(owned)
+	const { root, body, legs, dispose } = chairBody()
 	scene.add(root)
 
 	// The way home from under the table, along which it creeps.
@@ -118,6 +56,7 @@ export function chairFigure(scene, spots, signal) {
 	let heard = 0 // metres of footsteps since it got under the table
 	let out = 0 // metres it has crept along the way home
 	let travelled = 0 // for the gait: a stride for every so far
+	let gait = 0 // 0 with its feet together, 1 in full stride
 	let t = 0
 	let last = null // where the player stood last frame
 	const ear = { gain: 0, pan: 0 }
@@ -214,27 +153,28 @@ export function chairFigure(scene, spots, signal) {
 		}
 	}
 
-	function pose() {
+	function pose(dt = 0) {
+		gait += ((mode === 'home' ? 0 : 1) - gait) * (1 - Math.exp(-dt * (mode === 'home' ? 9 : 30)))
 		// The legs swing in diagonal pairs, so a chair stopped mid-stride shows it.
 		const phase = (travelled / C.stride) * Math.PI
-		const swing = Math.sin(phase) * C.swing * (mode === 'home' ? 0 : 1)
+		const swing = Math.sin(phase) * C.swing * gait
 		legs[0].rotation.x = legs[2].rotation.x = swing
 		legs[1].rotation.x = legs[3].rotation.x = -swing
 		const cowering = mode === 'hidden' && out < 0.05
 		const tremble = cowering ? 0.006 : 0
 		root.position.set(at.x + Math.sin(t * 83) * tremble, home.y, at.z + Math.cos(t * 71) * tremble)
 		root.rotation.y = yaw
-		body.position.y = 0.3 + Math.abs(Math.sin(phase)) * 0.012 - (cowering ? 0.015 : 0)
+		body.position.y = SEAT + Math.abs(Math.sin(phase)) * 0.012 - (cowering ? 0.015 : 0)
 		const lean = mode === 'bolting' ? 0.14 : mode === 'hidden' ? 0.06 : 0
 		// It rests on its short leg, and rocks a little when it is content.
-		const rock = mode === 'home' ? Math.sin(t * 0.9) * 0.015 : 0
+		const rock = mode === 'home' ? Math.sin(t * 0.9) * 0.018 + Math.sin(t * 2.1) * 0.006 : 0
 		body.rotation.set(lean, 0, -0.03 + rock)
 	}
 
 	function reset() {
 		mode = 'home'
 		yaw = rest
-		heard = out = 0
+		heard = out = gait = 0
 		last = null
 		at.x = solid.x = home.x
 		at.z = solid.z = home.z
@@ -245,7 +185,7 @@ export function chairFigure(scene, spots, signal) {
 		'abort',
 		() => {
 			root.removeFromParent()
-			for (const o of owned) o.dispose()
+			dispose()
 		},
 		{ once: true },
 	)
@@ -255,7 +195,7 @@ export function chairFigure(scene, spots, signal) {
 		if (!dt) return
 		listen(camera)
 		step(Math.min(dt, 1 / 20), player, balls)
-		pose()
+		pose(Math.min(dt, 1 / 20))
 	}
 	update.solid = solid
 	// For the plates: feet like anyone's.

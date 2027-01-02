@@ -35,6 +35,7 @@ import { pocketPuffer } from './pocket.js'
 import { studioTwins } from './mirror-twins.js'
 import { studioOwl } from './stick-owl.js'
 import { studioBell } from './little-bell.js'
+import { studioChair } from './chair.js'
 import { weighed } from '../modes/campaign/creatures/snapper-weight.js'
 import { alfilFigure } from '../modes/campaign/creatures/alfil-figure.js'
 import { ALFIL, alfilPose, createAlfil } from '../modes/campaign/creatures/alfil.js'
@@ -1601,6 +1602,7 @@ export const subjects = [
 	sunLizard(),
 	studioOwl(),
 	studioBell(),
+	studioChair(),
 	studioTwins(),
 	stoneFollower(),
 	traveller(),
