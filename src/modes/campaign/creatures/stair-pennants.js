@@ -10,7 +10,7 @@ const LONG = 0.42
 const DYES = ['gabanBand', 'cream', 'ammo'].map((role) => instanceStyle(role, { flat: false }))
 const scratch = new THREE.Object3D()
 
-export function stairPennants(scene, { from, to, y, z, count = FLAGS }, owned) {
+export function stairPennants(scene, { from, to, y, z, count = FLAGS, start = from }, owned) {
 	const own = (o) => (owned.push(o), o)
 	const root = new THREE.Group()
 	const wide = (to - from) / count
@@ -36,6 +36,7 @@ export function stairPennants(scene, { from, to, y, z, count = FLAGS }, owned) {
 		mesh.setColorAt(i, DYES[i % DYES.length])
 		return { x: from + (to - from) * u, y: height(u) }
 	})
+	anchors.sort((a, b) => Math.abs(a.x - start) - Math.abs(b.x - start))
 	if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
 	mesh.boundingSphere = new THREE.Sphere(
 		new THREE.Vector3((from + to) / 2, y - (SAG + LONG) / 2, z),
@@ -44,7 +45,7 @@ export function stairPennants(scene, { from, to, y, z, count = FLAGS }, owned) {
 	root.add(mesh)
 	scene.add(root)
 	function flutter(t) {
-		for (let i = 0; i < count; i++) {
+		for (let i = 0; i < mesh.count; i++) {
 			const a = anchors[i]
 			scratch.position.set(a.x, a.y, z)
 			scratch.rotation.set(
@@ -61,6 +62,11 @@ export function stairPennants(scene, { from, to, y, z, count = FLAGS }, owned) {
 	flutter(0)
 	return {
 		root,
+		hang(roles) {
+			mesh.count = roles.length
+			roles.forEach((role, i) => mesh.setColorAt(i, instanceStyle(role, { flat: false })))
+			mesh.instanceColor.needsUpdate = true
+		},
 		// They stream down the stairs, the way the road goes.
 		flutter,
 	}

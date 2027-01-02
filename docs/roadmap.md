@@ -18,13 +18,15 @@ Keep addresses, names and breadcrumbs out of Sentry. Count each [World milestone
 
 After a first win, the creature you beat can point the way to a Challenge you haven’t won yet. At the Baths, a lone Heron studies his reflection in the pool.
 
+Each new Challenge win adds a pennant in the colours of its land above the Aqueduct stair.
+
 You can earn ferry passage without a fight. Open the bell stair, make the rescue at the Sluice and wake the doorkeeper’s three little ones. Each counts as much as a new Challenge win.
 
 ## Where the walk goes
 
 Leave discoveries out of the catalogue.
 
-The neighbourhood changes as you go, so returning to the Aqueduct should feel like coming home. There's no checklist to tick off. Each region owes us a new verb.
+There's no checklist to tick off. Each region owes us a new verb.
 
 ## Where the fights go
 

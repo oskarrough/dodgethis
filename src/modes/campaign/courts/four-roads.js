@@ -1,6 +1,7 @@
 import * as THREE from 'three'
-import { FORWARD_LAYER } from '../../../core/stylepass.js'
+import { FORWARD_LAYER, makeStyleMaterial } from '../../../core/stylepass.js'
 import { catalogue } from '../catalogue.js'
+import { stairPennants } from '../creatures/stair-pennants.js'
 import { districts, marks } from '../districts.js'
 import { portalLabel } from '../portal-label.js'
 import { makeSegment } from './arch-route.js'
@@ -8,6 +9,7 @@ import { mirrorWorld } from './architecture.js'
 import { bellPassage, buildBellPassage } from './bell-passage.js'
 import { buildKilnBridge, swimmingCarp } from './kiln-bridge.js'
 import { buildWestGlassWalk } from './gaban-door.js'
+import { outlook } from './lands.js'
 import { ownCourt } from './own-court.js'
 import { buildStillSilver, stillSilver } from './still-silver.js'
 
@@ -157,9 +159,9 @@ export function fourRoads(cleared, flags, arcade) {
 		// A win still earns its replay if the level changes roads.
 		return won(gate) || gate === next(gate.road)
 	}
-	let bridge, west, bells, silver, markMap
+	let bridge, west, bells, silver, markLanding
 	function refresh() {
-		markMap?.()
+		markLanding?.()
 		for (const road of roads) {
 			const current = next(road)
 			road.back.x = current.x
@@ -291,9 +293,14 @@ export function fourRoads(cleared, flags, arcade) {
 				const parade = bells && bellPassage(scene, keep, bells, byLevel.get(3), won, gable.toll)
 				const arches = silver && stillSilver(scene, keep, silver, byLevel.get(22), won, chime)
 				waymarks({ bar, byLevel, open, starts, rooms })
-				markMap = () => mural.mark(roads.map(next), won)
-				markMap()
+				const pennants = landingPennants(scene, owned, roads)
+				markLanding = () => {
+					mural.mark(roads.map(next), won)
+					pennants.mark(won)
+				}
+				markLanding()
 				return (p, dt) => {
+					pennants.flutter(dt)
 					swim(dt)
 					lower?.(dt)
 					parade?.(dt)
@@ -415,6 +422,52 @@ export function roadRoom(gate, cleared, flags, back) {
 					leave(back, passed)
 				},
 			}
+		},
+	}
+}
+
+// From the east post across the north parapet. The first few flags hang over
+// the view from the stair; the rest follow the walk west towards Mirrors.
+function landingPennants(scene, owned, roads) {
+	const dye = { Water: 'seaTeal', Mirrors: 'enamelDusk', Heltborg: 'cream', Altamesa: 'gabanBand' }
+	const root = new THREE.Group()
+	root.position.set(3, outlook.y, 50.45)
+	root.rotation.y = Math.PI
+	scene.add(root)
+	const pole = new THREE.CylinderGeometry(0.045, 0.075, 3.28, 8)
+	const wood = makeStyleMaterial('driftwood')
+	owned.push(pole, wood)
+	const span = 13.7
+	for (const x of [0, span]) {
+		const post = new THREE.Mesh(pole, wood)
+		post.position.set(x, 3.28 / 2, 0)
+		root.add(post)
+	}
+	const scale = 1.5
+	const gates = roads.flatMap((road) => road.gates).sort((a, b) => a.number - b.number)
+	const flags = stairPennants(
+		root,
+		{
+			from: 0,
+			start: (root.position.x - outlook.x) / scale,
+			to: span / scale,
+			y: 3.15 / scale,
+			z: 0,
+			count: gates.length,
+		},
+		owned,
+	)
+	flags.root.scale.setScalar(scale)
+	let age = 0
+	return {
+		mark(won) {
+			const colours = gates.filter(won).map((gate) => dye[gate.road.name])
+			root.visible = colours.length > 0
+			flags.hang(colours)
+		},
+		flutter(dt) {
+			age += dt
+			if (root.visible && dt) flags.flutter(age)
 		},
 	}
 }
