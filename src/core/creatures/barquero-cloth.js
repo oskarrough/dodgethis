@@ -65,3 +65,43 @@ float printId(vec2 uv) {
 	return uStyleId;
 }`,
 }
+
+// His hide goes by where a point is on his head, across and up. Above the hat's edge the sun has never
+// touched it. `uShade` is 0 with the hat on, when the brim's shadow reaches his nose, and 1 without it.
+export const weathered = () => ({
+	name: 'weathered',
+	uniforms: { uShade: { value: 0 } },
+	glsl: /* glsl */ `
+uniform float uShade;
+float printId(vec2 uv) {
+	float side = abs(uv.x);
+	float shadow = mix(-0.024 + 1.1*side*side, 0.2, uShade);
+	if (uv.y > shadow) return ${styleId('skimmerBack')}.0;
+	if (uv.y > 0.092 + 0.003*sin(uv.x*70.0)) return ${styleId('skimmerSail')}.0;
+	// Crow's feet, and two furrows over the brow.
+	vec2 corner = vec2(side - 0.088, uv.y - 0.006);
+	float ray = abs(fract(atan(corner.y, corner.x)*2.2 + 0.5) - 0.5)*length(corner);
+	if (corner.x > 0.004 && corner.x < 0.03 && ray < 0.003) return ${styleId('skimmerBack')}.0;
+	if (side < 0.07 && abs(uv.y - 0.083 + 0.9*side*side) < 0.0018) return ${styleId('skimmerBack')}.0;
+	return uStyleId;
+}`,
+})
+
+// An eye looks along the pole of its sphere. Its heavy lid lifts as `uAwake` goes to 1, and is as brown as the hide.
+export const gaze = (hide) => ({
+	name: 'gaze',
+	uniforms: { uAwake: { value: 0 }, uShade: hide.uniforms.uShade },
+	glsl: /* glsl */ `
+uniform float uAwake;
+uniform float uShade;
+float printId(vec2 uv) {
+	float a = uv.x*6.2831853;
+	vec2 p = sin((1.0 - uv.y)*3.14159265)*vec2(-cos(a), sin(a));
+	// From across the water all you see is that they are there.
+	if (fwidth(p.x) + fwidth(p.y) > 0.5) return uStyleId;
+	float lid = 0.34 + 0.7*uAwake - 0.12*p.x*p.x;
+	if (p.y > lid) return uShade > 0.5 ? ${styleId('skimmerVein')}.0 : ${styleId('skimmerBack')}.0;
+	if (length(p + vec2(0.0, 0.06)) < 0.46 || p.y > lid - 0.14) return ${styleId('ink')}.0;
+	return uStyleId;
+}`,
+})

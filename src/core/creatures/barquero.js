@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeStyleMaterial } from '../stylepass.js'
-import { straw, cord, grain, wool, salt } from './barquero-cloth.js'
+import { straw, cord, grain, wool, salt, gaze, weathered } from './barquero-cloth.js'
+import * as shapes from './barquero-shapes.js'
 import { barqueroHat, LOOSE } from './barquero-hat.js'
 import { barqueroPlea } from './barquero-plea.js'
 import { clamp, wrap } from './motion.js'
@@ -9,8 +10,8 @@ import { clamp, wrap } from './motion.js'
 const { smoothstep: ease, damp, lerp } = THREE.MathUtils
 const pulse = (t, start, peak, end) => ease(t, start, peak) - ease(t, peak, end)
 
-// The three shapes of Studio's ferryman, at half scale: eight-sided violet coat,
-// broad sand hat and square driftwood pole. He stands on the +Z rail, facing in.
+// A violet felt coat, a broad straw hat and a driftwood pole, at half the size Studio's Altamesa shows him
+// (barquero-shapes.js cuts them). He stands on the +Z rail, facing in.
 export function createBarquero() {
 	const root = new THREE.Group()
 	root.name = 'barquero'
@@ -20,185 +21,97 @@ export function createBarquero() {
 		const key = print ? `${role}:${print.name}` : role
 		const material = (materials[key] ??= makeStyleMaterial(role, {
 			print,
-			flat: role === 'cream' || role === 'hole',
+			flat: role === 'cream',
 		}))
 		const mesh = new THREE.Mesh(geometry, material)
 		parent.add(mesh)
 		return mesh
 	}
-	function turned(profile, role, parent, print, shape) {
-		const points = profile.map(([r, y]) => new THREE.Vector2(r, y))
-		const lathe = new THREE.LatheGeometry(points, 8)
-		if (print === straw) {
-			const courses = [0, 13, 14, 21, 24, 25, 30]
-			const uv = lathe.attributes.uv
-			for (let i = 0; i < uv.count; i++) uv.setY(i, courses[i % points.length])
-		}
-		if (shape) {
-			const positions = lathe.attributes.position
-			const point = new THREE.Vector3()
-			for (let i = 0; i < positions.count; i++) {
-				point.fromBufferAttribute(positions, i)
-				shape(point, Math.floor(i / points.length) % 8)
-				positions.setXYZ(i, point.x, point.y, point.z)
-			}
-		}
-		const geometry = lathe.toNonIndexed()
-		geometry.computeVertexNormals()
-		return part(geometry, role, parent, print)
-	}
-	// The skirt hangs in heavy folds, with a shorter fall over his leading foot.
-	const fall = [0, 0.008, 0.015, 0.004, 0.032, 0.01, 0.005, 0.012]
-	function skirt(p, panel) {
-		if (p.y < 0.15) p.y += fall[panel]
-		if (panel === 4) p.x -= 0.085 * (0.7 - p.y)
-	}
-	const coat = turned(
-		[
-			[0.32, 0.05],
-			[0.29, 0.18],
-			[0.18, 0.55],
-			[0.17, 0.71],
-			[0, 0.71],
-		],
-		'enamelViolet',
-		root,
-		wool,
-		skirt,
-	)
+	const coat = part(shapes.coatShape(), 'enamelViolet', root, wool)
 	coat.scale.z = 0.7
-	turned(
-		[
-			[0.29, 0],
-			[0.345, 0.026],
-			[0.326, 0.105],
-			[0.295, 0.11],
-		],
-		'enamelDusk',
-		coat,
-		salt,
-		skirt,
-	)
-	// The folded collar comes to a point a little to one side of his chin.
-	turned(
-		[
-			[0.15, 0.63],
-			[0.235, 0.635],
-			[0.21, 0.7],
-			[0.22, 0.76],
-			[0.14, 0.76],
-		],
-		'enamelDusk',
-		coat,
-		wool,
-		(p, panel) => {
-			if (p.z < 0) p.z *= 1.28
-			if (panel === 4) {
-				p.x -= 0.045
-				p.y -= p.y < 0.69 ? 0.13 : 0.04
-			}
-		},
-	)
-	const face = part(new THREE.CylinderGeometry(0.17, 0.135, 0.22, 8), 'hole')
+	part(shapes.hemShape(), 'enamelDusk', coat, salt)
+	part(shapes.shawlShape(), 'enamelDusk', coat, wool)
+	part(shapes.togglesShape(), 'skimmerIvory', coat)
+	part(shapes.clogsShape(), 'driftwood')
+	const hide = weathered()
+	const face = part(shapes.headShape(), 'skimmerVein', root, hide)
 	face.rotation.order = 'YXZ'
+	part(shapes.whiskersShape(), 'skimmerIvory', face)
+	const stare = gaze(hide)
 	const eyes = [-1, 1].map((side) => {
-		const eye = part(new THREE.BoxGeometry(0.034, 0.062, 0.035), 'cream', face)
-		eye.position.set(side * 0.066, 0.005, -0.132)
-		return eye
+		const eye = part(
+			new THREE.SphereGeometry(1, 18, 12).rotateX(-Math.PI / 2).scale(0.023, 0.032, 0.015),
+			'cream',
+			face,
+			stare,
+		)
+		eye.position.set(side * 0.062, 0.005, -0.142)
+		eye.rotation.y = side * 0.3
+		const brow = part(shapes.browShape(side), 'skimmerIvory', face)
+		brow.position.set(side * 0.064, 0.056, -0.162)
+		return { eye, brow }
 	})
-	const hat = turned(
-		[
-			[0, 0],
-			[0.315, 0],
-			[0.325, 0.027],
-			[0.17, 0.077],
-			[0.15, 0.143],
-			[0.125, 0.154],
-			[0, 0.154],
-		],
-		'sand',
-		face,
-		straw,
-	)
+	const hat = part(shapes.hatShape(), 'sand', face, straw)
 	hat.position.y = 0.1
 	hat.rotation.order = 'XZY'
+	part(shapes.liningShape(), 'driftwood', hat)
 	// He mends the edge he takes hold of with the same cord he winds round the crown.
-	turned(
-		[
-			[0.168, 0.077],
-			[0.176, 0.081],
-			[0.17, 0.101],
-			[0.159, 0.105],
-		],
-		'driftwood',
-		hat,
-		cord,
-	)
-	// Across one flat of the octagon, from the underside back through the straw.
+	part(shapes.bandShape(), 'driftwood', hat, cord)
+	// Across the worn place, from the underside back through the straw.
 	function stitch(x, depth, lean) {
 		const thread = new THREE.CatmullRomCurve3([
 			new THREE.Vector3(x, 0.01, depth),
-			new THREE.Vector3(x, -0.003, depth),
-			new THREE.Vector3(x, -0.003, 0.292),
-			new THREE.Vector3(x + lean, 0.027, 0.302),
-			new THREE.Vector3(x + lean, 0.032 + (0.3 - depth) * 0.35, depth),
+			new THREE.Vector3(x, -0.006, depth),
+			new THREE.Vector3(x, -0.006, 0.292),
+			new THREE.Vector3(x + lean, 0.02, 0.309),
+			new THREE.Vector3(x + lean, 0.037 + (0.3 - depth) * 0.3, depth),
 			new THREE.Vector3(x + lean, 0.02, depth),
 		])
-		return new THREE.TubeGeometry(thread, 12, 0.007, 5)
+		return new THREE.TubeGeometry(thread, 14, 0.0052, 6)
 	}
 	const seam = mergeGeometries([
 		stitch(-0.027, 0.259, 0.009),
 		stitch(0.005, 0.24, 0.014),
 		stitch(0.039, 0.254, 0.006),
 	])
-	part(seam, 'driftwood', hat).rotation.y = Math.PI + Math.PI / 8
+	part(seam, 'driftwood', hat).rotation.y = shapes.MENDED
 	const wits = barqueroHat()
 	const plea = barqueroPlea()
 	// His palm has taken the corners off the timber and worn through the stain.
-	function timber(p, edge) {
-		if (p.y < 0.25 || p.y > 0.95) {
-			if (edge % 2) {
-				p.x *= Math.SQRT2
-				p.z *= Math.SQRT2
-			}
-		} else {
-			p.y += p.x * 1.8 + (edge % 2) * (p.y < 0.55 ? 0.048 : -0.024)
-		}
-	}
-	const pole = turned(
-		[
+	const pole = part(
+		shapes.poleShape([
 			[0, 0],
-			[0.03, 0],
+			[0.026, 0.001],
+			[0.03, 0.012],
 			[0.03, 0.22],
-			[0.032, 0.36],
-		],
+			[0.032, 0.37],
+		]),
 		'driftwood',
 		root,
 		grain,
-		timber,
 	)
-	turned(
-		[
-			[0.032, 0.36],
-			[0.029, 0.55],
-			[0.032, 0.77],
-		],
+	part(
+		shapes.poleShape([
+			[0.032, 0.37],
+			[0.03, 0.55],
+			[0.032, 0.78],
+		]),
 		'sand',
 		pole,
 		grain,
-		timber,
 	)
-	turned(
-		[
-			[0.032, 0.77],
+	part(
+		shapes.poleShape([
+			[0.032, 0.78],
 			[0.03, 1],
-			[0.03, 1.9],
+			[0.03, 1.4],
+			[0.029, 1.885],
+			[0.025, 1.899],
 			[0, 1.9],
-		],
+		]),
 		'driftwood',
 		pole,
 		grain,
-		timber,
 	)
 	const up = new THREE.Vector3(0, 1, 0)
 	const reach = new THREE.Vector3()
@@ -206,24 +119,56 @@ export function createBarquero() {
 	const foot = new THREE.Vector3()
 	const along = new THREE.Vector3()
 	const at = new THREE.Vector3()
-	function arm(side) {
-		const sleeve = part(new THREE.CylinderGeometry(0.09, 0.068, 1, 8), 'enamelViolet')
-		const hand = part(new THREE.DodecahedronGeometry(0.083), 'sand')
-		const shoulder = new THREE.Vector3(side * 0.128, 0, -0.025)
+	const shoulder = new THREE.Vector3()
+	const elbow = new THREE.Vector3()
+	const wrist = new THREE.Vector3()
+	const points = new THREE.Vector3() // the way his forearm does
+	// Sleeve, cuff and hand. `turn` has the hand round the right way once the arm is placed.
+	function arm(side, hand, turn) {
+		const sleeve = shapes.sleeveShape()
+		part(sleeve.geometry, 'enamelViolet', root, wool)
+		const cuff = part(shapes.cuffShape(), 'enamelDusk', root, wool)
+		root.add(hand)
 		const place = (x, y, z) => {
-			shoulder.y = 0.665 * coat.scale.y
+			shoulder.set(side * 0.118, 0.645 * coat.scale.y, -0.025)
 			hand.position.set(x, y, z)
-			reach.subVectors(hand.position, shoulder)
-			sleeve.position.lerpVectors(shoulder, hand.position, 0.46)
-			sleeve.scale.y = reach.length() * 0.9
-			sleeve.quaternion.setFromUnitVectors(up, reach.normalize())
-			return hand.position
+			// The nearer his hand, the further back his elbow.
+			const slack = 1 - ease(shoulder.distanceTo(hand.position), 0.2, 0.55)
+			elbow.lerpVectors(shoulder, hand.position, 0.5)
+			elbow.x += side * 0.05 * slack
+			elbow.y -= 0.045 * slack
+			elbow.z += 0.07 * slack
+			points.subVectors(hand.position, elbow).normalize()
+			wrist.copy(hand.position).addScaledVector(points, -0.075)
+			sleeve.bend(shoulder, elbow, wrist)
+			cuff.position.copy(wrist)
+			cuff.quaternion.setFromUnitVectors(up, points)
+			turn()
 		}
 		place.hand = hand
 		return place
 	}
-	const hold = arm(1)
-	const wave = arm(-1)
+	// The fist stays square on the pole, its wrist to the sleeve.
+	const fist = part(shapes.fistShape(), 'skimmerVein')
+	const hold = arm(1, fist, () => {
+		unturn.copy(pole.quaternion).invert()
+		lid.copy(points).applyQuaternion(unturn)
+		fist.quaternion.setFromAxisAngle(up, Math.atan2(-lid.x, -lid.z)).premultiply(pole.quaternion)
+	})
+	// The other shows you its palm, inwards and a little up, as if there were a ball on it.
+	const open = new THREE.Group()
+	part(shapes.palmShape(), 'skimmerVein', open)
+	const fingers = part(shapes.fingersShape(), 'skimmerVein', open)
+	fingers.position.y = shapes.KNUCKLE
+	const shown = new THREE.Vector3(-0.62, -0.5, 0.6)
+	const across = new THREE.Vector3()
+	const behind = new THREE.Vector3()
+	const frame = new THREE.Matrix4()
+	const wave = arm(-1, open, () => {
+		across.crossVectors(points, shown).normalize()
+		behind.crossVectors(across, points)
+		open.quaternion.setFromRotationMatrix(frame.makeBasis(across, points, behind))
+	})
 	let time = 0
 	let waiting = 0
 	let rowing = 0
@@ -238,6 +183,7 @@ export function createBarquero() {
 	// Then his hat with him in it. Whatever cuts him short, it finds its own way back to his head.
 	const worn = { off: 0, side: 0, loft: 0, flip: 0, raise: 0, pitch: 0, roll: 0, punt: 0 }
 	const craft = { ...worn, spin: 0, foot: [0, 0, 0], grip: [0, 0, 0] }
+	const crown = new THREE.Vector3(0, 0.1, 0)
 	const ahull = new THREE.Vector3(1, 0, 0)
 	function float(dt, next) {
 		if (!next) {
@@ -352,18 +298,26 @@ export function createBarquero() {
 			ahead + turn * toYou + say.turn * saying,
 			-0.43 * listen + 0.28 * peek,
 		)
-		hat.position.set(0, 0.1 + air, 0)
+		// Down over his eyes, it comes forward far enough to clear his brow.
+		hat.position.set(0, 0.1 + air, Math.min(0, 0.9 * (air + 0.03)))
 		hat.rotation.set(0.16 * knock - 0.28 * peek + pitch, 0, roll + say.tilt * saying)
 		if (apart) carryHat(props.hat)
 		boardHat()
-		for (const eye of eyes) {
+		const awake = Math.max(wide, say.wide * saying)
+		stare.uniforms.uAwake.value = awake
+		for (const { eye, brow } of eyes) {
 			eye.position.y = 0.005 + 0.062 * look
-			eye.scale.y = 1 + 0.25 * Math.max(wide, say.wide * saying) - 0.72 * smug
+			eye.scale.y = 1 + 0.25 * awake - 0.72 * smug
+			brow.position.y = 0.056 + 0.044 * look + 0.01 * awake - 0.016 * smug
+			brow.position.z = -0.162 + 0.05 * look + 0.006 * awake // his forehead slopes away
 		}
-		eyes[0].scale.y *= 1 - 0.9 * peek * pulse(t, 4.4, 4.55, 4.91)
+		eyes[0].eye.scale.y *= 1 - 0.9 * peek * pulse(t, 4.4, 4.55, 4.91)
+		// The brim shades him down to the nose, until it goes.
+		hide.uniforms.uShade.value = ease(hat.position.distanceTo(crown), 0.05, 0.3)
 		// The free hand goes to the edge of the brim, on its own side.
 		const said = say.arm * saying
 		const reached = (from, brim, i) => from + (brim - from) * hand + (say.hand[i] - from) * said
+		fingers.rotation.x = -0.12 - 0.75 * Math.max(hand, 0.8 * beckon)
 		wave(
 			reached(-0.23 + 0.15 * welcome, -0.33, 0),
 			reached(0.42 + 0.12 * lift + 0.21 * welcome + 0.2 * beckon, face.position.y + 0.125, 1),
