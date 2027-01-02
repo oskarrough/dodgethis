@@ -334,6 +334,9 @@ export function startArchipelago(
 	)
 	// The smaller bell caged on the Sluice's lookout, and whether an ordinary walk has freed it.
 	let reunited = memory?.reunited ?? false
+	// The doorkeeper's three little ones are awake. &little, in a preview, has them up already, so the
+	// Snapper waits at the turn.
+	let littleUp = memory?.little ?? (preview && params.has('little'))
 	let bookmark = arcade ? null : memory?.at
 	if (save && bookmark && !bookmark.lands) {
 		// Keep the same spot on a moved island. A bridge that no longer
@@ -356,7 +359,7 @@ export function startArchipelago(
 		() =>
 			aboard
 				? Array(T.ferry.acts).fill('water')
-				: ferryDeeds(cleared, { bell: bellOpened, rescue: reunited }),
+				: ferryDeeds(cleared, { bell: bellOpened, rescue: reunited, little: littleUp }),
 		aboard ? waterBerth : (bookmark ?? spawn),
 		{
 			goal: (from) => nearestUnbeaten(from),
@@ -386,9 +389,11 @@ export function startArchipelago(
 	const snapperWaits = () => !cleared.has('island-level-4')
 	const keeper = doorkeeper(walk, lodgeSpots, run.signal, {
 		solved: memory?.doorkeeper,
-		// &little, in a preview, has his little ones up already, so the Snapper waits at the turn.
-		woken: memory?.little ?? (preview && params.has('little')),
-		onWoken: () => memory?.remember({ little: true }),
+		woken: littleUp,
+		onWoken: () => {
+			littleUp = true
+			memory?.remember({ little: true, lanterns: ferry.lanterns })
+		},
 		onSolved: () => {
 			found('doorkeeper')
 			memory?.remember({ doorkeeper: true })

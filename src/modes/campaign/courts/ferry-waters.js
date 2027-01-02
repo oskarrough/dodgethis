@@ -16,10 +16,11 @@ const landOf = new Map(
 )
 
 // One entry for every deed, naming the land whose water it lets go.
-export function ferryDeeds(cleared, { bell, rescue }) {
+export function ferryDeeds(cleared, { bell, rescue, little }) {
 	const deeds = [...cleared].map((island) => landOf.get(island) ?? 'water')
 	if (bell) deeds.push('heltborg')
 	if (rescue) deeds.push('mirrors')
+	if (little) deeds.push('water') // the doorkeeper's three are up, and their lamp burns
 	return deeds
 }
 
