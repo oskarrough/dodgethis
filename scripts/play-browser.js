@@ -141,7 +141,7 @@ async function applyEmulation() {
 }
 
 async function readEnv() {
-	return evaluate(`(() => {
+	const env = await evaluate(`(() => {
 		const renderer = window.game?.renderer
 		const gl = renderer?.getContext() ?? document.createElement('canvas').getContext('webgl2')
 		const name = gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER) ?? null
@@ -154,6 +154,11 @@ async function readEnv() {
 			},
 		}
 	})()`)
+	if (new RegExp(job.softwareRenderer, 'i').test(env.renderer))
+		console.warn(
+			`play: drawing in software (${env.renderer}). Frame times and timed inputs are unreliable.`,
+		)
+	return env
 }
 
 function summarize(ms, calls, tris, perfReport = null, wallMs = null) {
@@ -511,10 +516,10 @@ async function play() {
 			await evaluate(`document.querySelector('[data-save=pick][data-index="0"]').click()`)
 			await until(`!!document.querySelector('.jars-place')`, 0.1)
 		}
-		await sleep(job.settle)
 		const env = await readEnv()
 		report.renderer = env.renderer
 		report.viewport = env.viewport
+		await sleep(job.settle)
 		await installPlay()
 		for (const text of job.steps) {
 			try {

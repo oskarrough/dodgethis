@@ -3,7 +3,7 @@
 // and then says so, rather than leaving an agent stuck in a queue. Wrap other browser work the same way:
 //   bun run capture -- <command…>     bun run capture --status
 // A wrapped command draws on the GPU, gets a session of its own if it names none, and is stopped after three minutes.
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const SLOTS = [1, 2, 3].map((n) => `/tmp/dodgethis-capture-${n}`)
@@ -116,11 +116,20 @@ export function run(cmd, args, { quiet = false, env } = {}) {
 	return text
 }
 
-// Launch flags that put headless Chrome on this box's GPU (a Radeon 780M through Vulkan) instead of
-// SwiftShader. Headless Chrome here still clamps rAF to 60 Hz (~16.7 ms) even with UNCAPPED_ARGS,
-// so judge sub-frame cost by game.perf CPU/render timings and renderer work counts (calls, tris).
-export const GPU_ARGS = '--enable-gpu,--use-angle=vulkan,--ignore-gpu-blocklist'
-export const UNCAPPED_ARGS = `${GPU_ARGS},--disable-gpu-vsync,--disable-frame-rate-limit`
+// WSLg exposes the Windows GPU through GL. Asking for Vulkan there can silently pick SwiftShader.
+export function chromeArgs({ remoteWsl = false, checkout = false, uncapped = false } = {}) {
+	const wsl = remoteWsl || existsSync('/dev/dxg')
+	let args = `--enable-gpu,--use-angle=${wsl ? 'gl' : 'vulkan'},--ignore-gpu-blocklist`
+	if (wsl) {
+		// Keep the WSL play workaround confined to the server we start, never arbitrary URLs.
+		if (checkout) args += ',--disable-gpu-sandbox,--disable-gpu-watchdog'
+		args += ',--disable-gpu-compositing'
+	}
+	if (uncapped) args += ',--disable-gpu-vsync,--disable-frame-rate-limit'
+	return args
+}
+export const GPU_ARGS = chromeArgs()
+export const UNCAPPED_ARGS = chromeArgs({ uncapped: true })
 
 // Mute the device, not the page: Web Audio analysers must still see the mix.
 // agent-browser splits on newlines or commas before flags, not commas inside a value.

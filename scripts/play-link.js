@@ -6,16 +6,16 @@ import { parseArgs } from 'node:util'
 import { guestOptions } from '../src/modes/campaign/world-views.js'
 import { catalogue } from '../src/modes/campaign/catalogue.js'
 import { savedGames } from '../src/modes/campaign/saved-games.js'
-import { GPU_ARGS, runLocked, safeChromeArgs, UNCAPPED_ARGS } from './capture.js'
+import { chromeArgs, runLocked, safeChromeArgs } from './capture.js'
 import { lanHost } from './dev-agent-lan.js'
 import {
 	buildPerfRun,
 	formatComparison,
 	formatRunTable,
-	isSoftwareRenderer,
 	loadPerfRun,
 	resolvePerfPath,
 	savePerfRun,
+	SOFTWARE_RENDERER,
 } from './play-perf.js'
 
 const WORLD_SPOTS = [
@@ -50,7 +50,7 @@ const HELP = `bun run play [options] <link> [step…]
   --save '<json>'  put a saved game into the fresh browser before the game loads, e.g.
                    --save '{"cleared":[1,2],"at":{"x":0,"y":0.9,"z":75,"yaw":0,"pitch":0}}'
                    (numbers in cleared are island levels); /play enters through Home’s first slot
-  --wsl            draw on home-wsl: 60 fps, needs no slot
+  --wsl            draw remotely on home-wsl, needs no slot
   --fps            measure frame/CPU cost, draw calls and triangles (defaults to wait:2 if no steps)
   --world-fps      tour fixed World spots (day, night and L2 Challenge) and print slow-frame costs and work counts
   --record <name>  save a valid local --fps/--world-fps run as runs/perf/<name>.json (no custom steps, --save, --shots or --wsl)
@@ -131,7 +131,8 @@ function warnIfPlayIsBehind() {
 				stderr: 'ignore',
 			},
 		)
-	const scripts = 'files(scripts/play-link.js | scripts/play-browser.js | scripts/play-perf.js)'
+	const scripts =
+		'files(scripts/play-link.js | scripts/play-browser.js | scripts/play-perf.js | scripts/capture.js)'
 	const newer = log(`latest((@..main@origin) & ${scripts})`, 'commit_id', '--ignore-working-copy')
 	if (newer.exitCode !== 0 || !newer.stdout.length) return
 
@@ -396,8 +397,6 @@ if (usesCheckoutServer) {
 }
 
 checkStart()
-const WSL_ARGS =
-	'--enable-gpu,--use-angle=gl,--ignore-gpu-blocklist,--disable-gpu-sandbox,--disable-gpu-watchdog,--disable-gpu-compositing'
 const sampling = {
 	warmupFrames: 12,
 	sampleSeconds: 2,
@@ -427,14 +426,9 @@ const job = {
 			}
 		: null,
 	args: safeChromeArgs(
-		values.wsl
-			? uncapped
-				? `${WSL_ARGS},--disable-gpu-vsync,--disable-frame-rate-limit`
-				: WSL_ARGS
-			: uncapped
-				? UNCAPPED_ARGS
-				: GPU_ARGS,
+		chromeArgs({ remoteWsl: values.wsl, checkout: usesCheckoutServer, uncapped }),
 	),
+	softwareRenderer: SOFTWARE_RENDERER.source,
 }
 const encoded = Buffer.from(JSON.stringify(job)).toString('base64')
 const driver = join(import.meta.dir, 'play-browser.js')
@@ -563,8 +557,6 @@ if (uncapped) {
 			`frames ${f.count}: median ${f.median} ms, p95 ${f.p95} ms, worst ${f.max} ms${extra}`,
 		)
 	}
-	if (isSoftwareRenderer(report.renderer))
-		console.log('drawn in software: frame times mean nothing')
 }
 if (report.failed) console.error(`play: ${report.failed}`)
 await closing
