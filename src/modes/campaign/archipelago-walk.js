@@ -377,7 +377,11 @@ export function startArchipelago(
 	architecture.stonework.push(statue.solid)
 	const rosca = roscaFigure(walk, archipelago, run.signal, east)
 	architecture.stonework.push(rosca.solid)
-	const momo = momoAt(walk, run.signal, { jars: () => pipe.jars, clear: lineClear })
+	const momo = momoAt(walk, run.signal, {
+		terrace: archipelago.islands.find((island) => island.level === 10).offset,
+		jars: () => pipe.jars,
+		clear: lineClear,
+	})
 	architecture.stonework.push(...momo.solids)
 	const chair = chairFigure(walk, chairSpots, run.signal)
 	architecture.stonework.push(chair.solid)

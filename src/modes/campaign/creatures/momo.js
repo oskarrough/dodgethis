@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { onBus, worldLoop } from '../../../core/audio.js'
 import { makeStyleMaterial } from '../../../core/stylepass.js'
 import { createTraveller } from '../../../core/traveller/figure.js'
+import { moved } from '../courts/land-plan.js'
 import { canKit } from '../graffiti.js'
 import { createOutfit } from '../outfit.js'
 import { playSound } from '../sound-uses.js'
@@ -13,6 +14,7 @@ import { bump, clamp, ease, easeOver } from './motion.js'
 import './momo.css'
 
 // Momo, an old dogfish asleep in a doorway of the Level 10 terrace, round the pier from the jar.
+// He goes wherever that terrace goes.
 // Look at him and he opens an eye, lifts his head and yawns. Stand and watch him do it and you catch it: your
 // eyelids sink. For a while afterwards a jar you look at catches it from you. Stand through three of his yawns
 // and you are asleep on the paving, seen from outside, for ten seconds, while he has a look at you. Any
@@ -22,8 +24,8 @@ import './momo.css'
 // While `momo.asleep` the walk takes no input: `momo.rouse()` hears that there was some, and is true once a nap,
 // when that is what woke you. `momo.away()` is for leaving the walk, for flight, an editor or a fight.
 
-const AT = { x: 28.2, y: 1.8, z: 49, face: Math.PI }
-const HEAD = { x: AT.x, y: AT.y + 0.5, z: AT.z - 1.3 }
+// On Level 10's own plan: midway between the last two uprights of the south wall, inside the east door.
+const BAY = { x: 1.125, z: 9 }
 const NOTICES = 6.5 // metres
 const CATCHING = 5 // near enough to catch it from him
 const LEFT = 8 // far enough off to count as gone
@@ -57,7 +59,9 @@ function stifled(age, { home, you }) {
 }
 stifled.time = 3.9
 
-export function momoAt(scene, signal, { jars, clear }) {
+export function momoAt(scene, signal, { terrace, jars, clear }) {
+	const AT = { ...moved({ ...BAY, y: terrace.y }, terrace), face: PI }
+	const HEAD = { x: AT.x, y: AT.y + 0.5, z: AT.z - 1.3 }
 	const figure = momoFigure(scene, AT)
 	const solids = [
 		{ x: AT.x, z: AT.z - 0.5, halfX: 0.6, halfZ: 0.5, bottom: AT.y, height: AT.y + 0.93 },
