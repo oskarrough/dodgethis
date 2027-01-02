@@ -156,7 +156,8 @@ function startStudio(app, run, back, params) {
 	const home = { yaw: 0, pitch: 0.2, distance: 6 }
 	const fit = { center: new THREE.Vector3(0, 1, 0), box: new THREE.Box3() }
 	const shift = { x: 0, y: 0 } // the free area's centre, in screen heights from the middle
-	const tanHalf = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
+	const lens = () => subject?.fov ?? FOV
+	const tanHalf = () => Math.tan(THREE.MathUtils.degToRad(lens() / 2))
 	const target = new THREE.Vector3()
 	const eye = new THREE.Vector3()
 	const right = new THREE.Vector3()
@@ -198,7 +199,7 @@ function startStudio(app, run, back, params) {
 			spans[1] = Math.max(spans[1], Math.abs(corner.dot(lift)))
 			spans[2] = Math.max(spans[2], Math.abs(corner.dot(dir)))
 		}
-		const fill = 0.82 * tanHalf * 2
+		const fill = 0.82 * tanHalf() * 2
 		const tall = Math.max(80, bottom - top) / H
 		const fitFrom = (left) => {
 			const wide = Math.max(80, W - left) / H
@@ -272,13 +273,13 @@ function startStudio(app, run, back, params) {
 		// Slide the look point so the sitter lands in the middle of the free area.
 		right.set(Math.cos(yaw), 0, -Math.sin(yaw))
 		up.crossVectors(eye, right)
-		const perHeight = 2 * distance * tanHalf
+		const perHeight = 2 * distance * tanHalf()
 		target
 			.copy(seen?.center ?? fit.center)
 			.addScaledVector(right, -shift.x * perHeight)
 			.addScaledVector(up, shift.y * perHeight)
 		eye.multiplyScalar(distance).add(target)
-		return { eye, target, fov: FOV }
+		return { eye, target, fov: lens() }
 	})
 
 	let subjects = []
@@ -641,7 +642,7 @@ function startStudio(app, run, back, params) {
 				return action?.id ?? null
 			},
 			creatures: () => subjects.map((s) => s.id),
-			show: (id, actionId) => show(id, actionId),
+			show: (id, actionId, moment) => show(id, actionId, moment),
 		},
 	})
 

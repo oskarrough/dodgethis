@@ -25,6 +25,7 @@ import { createHeron, heronPose } from '../modes/campaign/creatures/heron.js'
 import { fetchScenes, playFetch } from '../modes/campaign/creatures/snapper-scenes.js'
 import { pipeScenes, playPipe } from '../modes/campaign/creatures/jar-pipe-scenes.js'
 import { hunting } from './hunts.js'
+import { pocketPuffer } from './pocket.js'
 import { weighed } from '../modes/campaign/creatures/snapper-weight.js'
 import { alfilFigure } from '../modes/campaign/creatures/alfil-figure.js'
 import { ALFIL, alfilPose, createAlfil } from '../modes/campaign/creatures/alfil.js'
@@ -63,7 +64,7 @@ import { createReplaySalvia } from '../modes/campaign/replay/salvia.js'
 // `facing` is the yaw a sitter looks along, when it is not +z.
 // `of` makes a sitter another `scene` of that creature, which has the one place in the roster.
 // `follow` is the room to frame about a sitter that runs, whose own `follow(t, action)` says where
-// it is and the way back to your eye.
+// it is and the way back to your eye. `fov` is a lens of its own, in degrees.
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x))
 const lead = 0.3 // a beat of stillness before anything happens
@@ -1451,6 +1452,7 @@ export const subjects = [
 	puffer(),
 	pufferShades(),
 	restingPuffer(),
+	pocketPuffer(),
 	rosca(),
 	snapper(),
 	hunting('snapper', 'Snapper hunting'),

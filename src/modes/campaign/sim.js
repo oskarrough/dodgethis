@@ -641,7 +641,18 @@ export function createSimulation(
 	const heat = hot && keep('heat', { burn: 0, ash: null })
 	const puffer =
 		encounter.pocketPuffer &&
-		keep('puffer', { ammo: 3, max: 3, breath: 1, reloading: false, spitAt: -Infinity })
+		keep('puffer', {
+			ammo: 3,
+			max: 3,
+			breath: 1,
+			reloading: false,
+			spitAt: -Infinity,
+			// Only for how he looks (pocket-puffer.js).
+			emptyAt: -Infinity,
+			emptied: 1, // the balls in him when he was
+			emptiedStill: false, // by a right-click, with you standing still
+			readyAt: -Infinity,
+		})
 	const alfils =
 		!range && encounter.alfils?.length ? keep('alfils', createAlfils(encounter.alfils)) : null
 	if (alfils) sim.alfils = alfils
@@ -649,9 +660,12 @@ export function createSimulation(
 		sim.puffer = puffer
 		sim.reloadPuffer = () => {
 			if (sim.over || puffer.reloading || puffer.ammo >= puffer.max) return false
+			puffer.emptied = puffer.ammo
+			puffer.emptiedStill = Math.hypot(player.vx, player.vz) < 1
 			puffer.ammo = 0
 			puffer.reloading = true
 			puffer.breath = 0
+			puffer.emptyAt = sim.t
 			return true
 		}
 	}
@@ -1114,6 +1128,9 @@ export function createSimulation(
 			if (puffer.ammo <= 0) {
 				puffer.reloading = true
 				puffer.breath = 0
+				puffer.emptyAt = sim.t
+				puffer.emptied = 1
+				puffer.emptiedStill = false
 			}
 			return throwHeld(bob)
 		}
@@ -3099,6 +3116,7 @@ export function createSimulation(
 				if (puffer.breath >= 1) {
 					puffer.reloading = false
 					puffer.ammo = puffer.max
+					puffer.readyAt = sim.t
 					fact('call', { x: player.x, z: player.z })
 				}
 			}
