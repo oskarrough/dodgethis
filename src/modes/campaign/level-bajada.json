@@ -20,7 +20,12 @@
 			"z": -10.2,
 			"fireAt": 1.2,
 			"loft": [0.3, 0.5],
-			"opening": { "range": 24 }
+			"opening": {
+				"range": 24,
+				"z": 13,
+				"flight": 1.22,
+				"landing": { "x": -5.6, "y": 7.1, "z": 4.6 }
+			}
 		},
 		{
 			"preset": "big",

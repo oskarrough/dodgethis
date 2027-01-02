@@ -1466,7 +1466,9 @@ export function createSimulation(
 			running &&
 			sim.t - track.turned < T.weave &&
 			Math.hypot(track.x - x, track.z - z) > 1
-		const aimed = cover ? track : player
+		// On Bajada the second jar covers the landing before the runner comes into view.
+		const landing = jar.shots === 0 && jar.opening?.landing
+		const aimed = landing || (cover ? track : player)
 		// On the potter's wheel she throws at where the floor will have carried you.
 		let target =
 			wheel?.ahead(aimed, Math.hypot(aimed.x - x, aimed.z - z) / T.ballSpeed, track) ?? aimed
@@ -1489,6 +1491,7 @@ export function createSimulation(
 		if (jar.shots === 0) jar.firstSpitAt = sim.t
 		const flight = first?.flight
 		const lead =
+			!landing &&
 			!glide &&
 			!loan &&
 			!first?.gentle &&
@@ -1504,7 +1507,7 @@ export function createSimulation(
 		const least = loan?.aloft(jar) ?? encounter.aloft ?? 0.001
 		const direct = (b + Math.sqrt(b * b + a * c)) / a
 		const time = first?.gentle ? Math.max(flight, direct) : (flight ?? Math.max(least, direct))
-		const ty = loan ? player.y + loan.height : player.y + T.eye - 0.35
+		const ty = landing ? landing.y : loan ? player.y + loan.height : player.y + T.eye - 0.35
 		// A first throw may float: slow, yet flat enough to come straight down your line of sight.
 		const loft = first?.loft ?? jar.loft[jar.shots % jar.loft.length]
 		jar.shots++
@@ -1919,7 +1922,7 @@ export function createSimulation(
 				player.z > (opening?.z ?? Infinity) ||
 				distanceTo(mouth, eye) > (opening?.range ?? 17) ||
 				(herons && jars.some((other) => other.alive && other.windup > 0)) ||
-				blocked(mouth, eye)
+				blocked(mouth, opening?.landing ?? eye)
 			) {
 				jar.next = sim.t + 0.1
 				return
@@ -2150,7 +2153,8 @@ export function createSimulation(
 					jar.coat.shots = jar.shots
 				}
 			}
-			jar.yaw = gaban.yaw(jar, sim.t)
+			const landing = jar.shots === 0 && jar.opening?.landing
+			jar.yaw = landing ? Math.atan2(landing.x - jar.x, landing.z - jar.z) : gaban.yaw(jar, sim.t)
 			if (jar.windup > 0 && firstFight?.rolls && player.held !== null) {
 				// You have a ball after all. He swallows his again: one at a time, while you are learning.
 				jar.windup += 2 * dt

@@ -527,7 +527,7 @@ export function readDraft(
 			// With a `loft` an opening is only how the first ball flies, among buildings as on open ground.
 			const floats = !architecture || p.opening?.loft !== undefined
 			if (!floats && p.opening !== undefined) {
-				const { range, z, flight, above, seen } = p.opening
+				const { range, z, flight, above, seen, landing } = p.opening
 				const gated = range !== undefined
 				const crossing = z !== undefined || flight !== undefined
 				if (
@@ -539,6 +539,7 @@ export function readDraft(
 				jar.opening = {
 					...(gated ? { range } : {}),
 					...(crossing ? { z, flight } : {}),
+					...(Number.isFinite(landing?.y) && { landing: point(landing) }),
 					...(Number.isFinite(above) && { above }),
 					...(seen === true && { seen }),
 				}
