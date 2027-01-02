@@ -98,11 +98,11 @@ export const sounds = {
 	'ball.bounce': sound(
 		'Thrown ball',
 		'A ball lands on the paving: loud the first time, then thinner as it rolls out',
-		(a, point, gain, { spatial, force = 0.6, small }) => {
+		(a, point, gain, { spatial, force = 0.6, small, rate = 1 }) => {
 			a.playSample(WOOD_LIGHT, {
 				spatial,
 				gain: 0.75 * gain,
-				rate: small ? 2.7 : 2.3,
+				rate: (small ? 2.7 : 2.3) * rate,
 				rateJitter: small ? 0.05 : 0.04,
 			})
 			if (small) return
@@ -110,7 +110,7 @@ export const sounds = {
 			const speed = 4 + 3 * force
 			a.blip({
 				spatial,
-				freq: Math.max(70, Math.min(140, 140 - speed * 4)),
+				freq: Math.max(70, Math.min(140, 140 - speed * 4)) * rate,
 				type: 'triangle',
 				dur: 0.07,
 				gain:
