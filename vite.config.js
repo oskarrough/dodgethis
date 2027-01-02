@@ -58,6 +58,45 @@ const pagesRouter = {
 	configurePreviewServer: servePages,
 }
 
+const sameOrigin = (req) =>
+	!req.headers.origin ||
+	(URL.canParse(req.headers.origin) && new URL(req.headers.origin).host === req.headers.host)
+
+const worldBenchmark = {
+	name: 'world-benchmark',
+	apply: 'serve',
+	transformIndexHtml(_, { originalUrl }) {
+		const url = new URL(originalUrl ?? '/', 'http://localhost')
+		if (gameMode(url.pathname) === 'campaign' && url.searchParams.has('bench'))
+			return [{ tag: 'script', attrs: { type: 'module', src: '/scripts/world-benchmark.js' } }]
+	},
+	configureServer(server) {
+		server.middlewares.use('/__bench', async (req, res, next) => {
+			if (req.method !== 'POST') return res.writeHead(405).end()
+			if (!sameOrigin(req)) return res.writeHead(403).end()
+			if (!req.headers['content-type']?.startsWith('application/json'))
+				return res.writeHead(415).end()
+			try {
+				let body = ''
+				req.setEncoding('utf8')
+				for await (const chunk of req) {
+					body += chunk
+					if (body.length > 65536) return res.writeHead(413).end()
+				}
+				const report = JSON.parse(body)
+				if (!report?.renderer || !report.location || !report.ms) return res.writeHead(400).end()
+				const dir = join(server.config.root, 'runs/bench')
+				mkdirSync(dir, { recursive: true })
+				writeFileSync(join(dir, 'latest.json'), JSON.stringify(report, null, 2) + '\n')
+				res.writeHead(204).end()
+			} catch (error) {
+				if (error instanceof SyntaxError) return res.writeHead(400).end()
+				next(error)
+			}
+		})
+	},
+}
+
 // The sound board's Keep button (studio/sound/): a picked file lands in public/sfx/kept/ as Ogg and its swap
 // in src/core/sfx/kept.json, so it ships with the next commit. No file and no voice puts the use back on its
 // built-in sound.
@@ -74,9 +113,6 @@ const soundKeep = {
 			return []
 	},
 	configureServer(server) {
-		const sameOrigin = (req) =>
-			!req.headers.origin ||
-			(URL.canParse(req.headers.origin) && new URL(req.headers.origin).host === req.headers.host)
 		// Every audio file in Oskar's library (sounds/osk-sfx/) right now, with its folder path, so files dropped in
 		// show up on the board's next load without re-measuring.
 		server.middlewares.use('/__sound/library', (req, res) => {
@@ -454,7 +490,17 @@ export default defineConfig({
 	// Vite allows one dev server per cache folder. Agent servers take a folder per port, so that
 	// `bun dev` still starts beside them.
 	cacheDir: process.env.DEV_AGENT ? `node_modules/.vite-agent-${process.env.DEV_AGENT}` : undefined,
-	plugins: [idleQuit, wasm(), pagesRouter, soundKeep, soundCandidates, pages, drune, privateMaps],
+	plugins: [
+		idleQuit,
+		wasm(),
+		pagesRouter,
+		worldBenchmark,
+		soundKeep,
+		soundCandidates,
+		pages,
+		drune,
+		privateMaps,
+	],
 	// The build's id, its time: online rooms only seat guests from the same build (online/net.js `BUILD`).
 	define: {
 		__BUILD__: String(Date.now()),
