@@ -18,6 +18,7 @@ import { challengeRound, recordClear } from './progress.js'
 import lock from './playground-lock.json'
 import { keptDraft, openEditor } from './editor/index.js'
 import { createTouchControls } from './touch-controls.js'
+import { fightSong, songOfLevel } from './region-music.js'
 import { startArchipelago } from './archipelago-walk.js'
 
 // /play?playground opens the Playground; /play?level=1 starts the first puzzle.
@@ -162,7 +163,12 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				sounds,
 			})
 			run.signal.addEventListener('abort', () => app.setPalette({}))
-			app.audio.setMusicScene(level === 5 && !range ? 'six-in-the-bath' : 'lobby')
+			// The place's song goes on beneath the fight, unless the fight has one of its own.
+			const placeSong = () => (!level || range ? 'lobby' : (island?.song ?? songOfLevel(level)))
+			function playMusic() {
+				const own = range ? null : fightSong(level)
+				app.audio.setMusicScene(own ?? placeSong(), { under: !own && !!level && !range })
+			}
 			let activeLevel, architecture, onFloor, obstacles, view
 			function mountLevel(prepared) {
 				activeLevel = prepared
@@ -316,6 +322,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				endFlight()
 				told = checkpoint ? sim.facts.length : 0
 				phase = 'play'
+				playMusic()
 				knock = null
 				tumble = null
 				rimHold = 0
@@ -560,6 +567,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				sim = activeLevel.sim
 				applyArrival(sim, encounter, architecture, obstacles, onFloor, arrival)
 				phase = 'play'
+				playMusic()
 				active = true
 				knock = null
 				rimHold = 0
@@ -1176,6 +1184,7 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 				knock = null
 				tumble = null
 				if (sim.over === 'won' && !sim.king) framing = frameWin()
+				if (sim.over === 'won') app.audio.setMusicScene(placeSong())
 				if (sim.over === 'won')
 					timeline.recallCloseShaves(sim.endedAt, (from, to) => sim.cameraReach(from, to) === 1)
 				told = 0
@@ -1287,6 +1296,9 @@ export function campaignMode(app, prepareMesa, mountEditorNav) {
 						phase = 'beat'
 						beckoning = false
 						beat = result === 'won' ? T.won.beat : T.beat
+						// The winning blow and the one who falls to it have the silence to themselves. A loss
+						// leaves the song alone, so that another go is only another go.
+						if (result === 'won') app.audio.setMusicScene('paused')
 						wonAt = null
 						cheer = result === 'won' && !knock ? 'due' : null
 						if (result === 'lost' && !knock) {

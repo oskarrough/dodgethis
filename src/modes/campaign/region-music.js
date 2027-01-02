@@ -1,6 +1,10 @@
 // Which jukebox score the World plays where you stand. Scenes are the names in SONGS (src/core/music.js).
+// The song belongs to the place: a fight there puts it underneath (`under`, src/core/audio.js) and a retry never
+// touches it. It falls silent on the winning blow and comes back with the replay.
 // A tune changes only after you have stayed in a new region a while, and the bridges between regions
 // keep whatever is playing, so a short link or a step over a border never restarts a song.
+
+import { heltborgLevel } from './catalogue.js'
 
 const SETTLE = 2.5 // seconds in a new region before its song takes over
 
@@ -35,22 +39,27 @@ export function regionOf(island) {
 }
 
 export const songOf = (region) => SONG[region] ?? null
+// A numbered level opened by its own link plays the song of the place it stands in.
+export const songOfLevel = (level) =>
+	songOf(level === heltborgLevel ? 'heltborg' : (byLevel[level] ?? 'aqueduct'))
+// The one fight with a score written for it, which plays instead of the place's.
+export const fightSong = (level) => (level === 5 ? 'six-in-the-bath' : null)
 
 // Call tick(dt, island) with the island under the player (null while airborne or between regions).
-export function createRegionMusic(setScene, initial = 'lobby') {
-	let playing = initial
+export function createRegionMusic(setScene) {
+	let playing = SONG.aqueduct
 	let candidate = null
 	let held = 0
 	return {
+		get song() {
+			return playing
+		},
 		// Take a region's song now, without waiting: on arrival and on return from a challenge.
-		// True when the place has a song.
+		// On a bridge the last one goes on.
 		sync(island) {
-			const song = songOf(regionOf(island))
+			playing = songOf(regionOf(island)) ?? playing
 			candidate = null
-			if (!song) return false
-			playing = song
-			setScene(song)
-			return true
+			setScene(playing)
 		},
 		tick(dt, island) {
 			const song = songOf(regionOf(island))

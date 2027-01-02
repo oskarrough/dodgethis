@@ -3813,8 +3813,8 @@ export function startArchipelago(
 			safe.remember(spot, facing.yaw, facing.pitch)
 		}
 	}
-	// Open on the score of the place you start in (the synth lobby only where no region has one).
-	if (!regionMusic.sync(walkIsland())) app.audio.setMusicScene('lobby')
+	// Open on the score of the place you start in.
+	regionMusic.sync(walkIsland())
 	let round = null
 	// Closed the game just after a win: the beaten one is still showing you the way.
 	if (memory)
@@ -3935,6 +3935,7 @@ export function startArchipelago(
 		return cameOut?.room !== room || -Math.sin(yaw) * x - Math.cos(yaw) * z > 0.5
 	}
 	function playRound(scope, fight) {
+		fight.song = regionMusic.song
 		if (!currentIsland()?.edited) fight.combatBests = combatBests
 		if (memory) {
 			const { island } = catalogue.get(fight.level)

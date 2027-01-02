@@ -39,6 +39,7 @@ let buses = null // bus name → GainNode into master (tune.mix)
 let music = null
 let musicScene = 'lobby'
 let sceneBeforePause = null // what 'paused' interrupted, which the music slider lets you hear
+let musicUnder = false // a fight is on, and the place's song stays under it
 let auditioning = false
 let matchMusic = null // the map's scored scene, which 'play' becomes (maps' `music`)
 let musicEnabled = true
@@ -89,6 +90,7 @@ export function syncMusic() {
 	music.refreshVolume()
 	const scene =
 		auditioning && musicScene === 'paused' && sceneBeforePause ? sceneBeforePause : musicScene
+	music.setUnder(musicUnder && !auditioning)
 	music.setScene(scene === 'play' && matchMusic ? matchMusic : scene)
 	music.setEnabled(
 		musicEnabled && tune.output.sound && ctx.state === 'running' && !globalThis.document?.hidden,
@@ -113,8 +115,12 @@ export function preloadMusic() {
 	if (tune.output.sound && volumes.music > 0) preloadSong(musicScene).catch(() => {})
 }
 
-export function setMusicScene(scene) {
-	if (scene !== 'paused') sceneBeforePause = scene
+// `under` keeps the song quiet and dull beneath a fight. 'paused' is silence, and leaves that as it was.
+export function setMusicScene(scene, { under = false } = {}) {
+	if (scene !== 'paused') {
+		sceneBeforePause = scene
+		musicUnder = under
+	}
 	musicScene = scene
 	syncMusic()
 }
@@ -126,6 +132,7 @@ export function auditionMusic(on) {
 }
 export function setMatchMusic(scene) {
 	matchMusic = scene ?? null
+	music?.rewind(matchMusic)
 	syncMusic()
 }
 // The sound board previews a scene (null for silence) without touching the saved music preference.
@@ -186,6 +193,11 @@ let bus = 'world'
 let capped = true
 const started = { ui: [], mine: [], others: [], world: [] }
 let plays = 0
+let nearest = 0 // how near the loudest sound of this `onBus` call is, 0 to 1
+// A creature across the water shouldn't push the music aside. One you can hear in a fight still does.
+const near = (spatial) => {
+	nearest = Math.max(nearest, Math.min(1, 2 * (spatial?.gain ?? 1)))
+}
 // Play on one bus: past its cap the sound is dropped; a fight sound ducks the music under it.
 export function onBus(name, play) {
 	plays++
@@ -195,21 +207,26 @@ export function onBus(name, play) {
 		if (recent.length >= (mix('caps')[name] ?? Infinity)) return
 		started[name] = [...recent, now]
 	}
-	if (name !== 'ui' && name !== 'music' && buses && ctx) {
-		const gain = buses.music.gain
-		const now = ctx.currentTime
-		gain.cancelScheduledValues(now)
-		gain.setValueAtTime(gain.value, now)
-		gain.setTargetAtTime(mix('music') * mix('duck'), now, 0.02)
-		gain.setTargetAtTime(mix('music'), now + 0.15, mix('duckRelease') / 3)
-	}
 	const was = bus
 	bus = name
+	nearest = 0
 	try {
 		return play()
 	} finally {
 		bus = was
+		if (name !== 'ui' && name !== 'music') duckMusic(nearest)
 	}
+}
+function duckMusic(amount) {
+	if (!amount || !buses || !ctx) return
+	const { gain } = buses.music
+	const now = ctx.currentTime
+	const level = mix('music') * (1 - (1 - mix('duck')) * amount)
+	gain.cancelScheduledValues(now)
+	gain.setValueAtTime(gain.value, now)
+	// A faint sound never lifts the music out of a louder one's way.
+	gain.setTargetAtTime(Math.min(gain.value, level), now, 0.02)
+	gain.setTargetAtTime(mix('music'), now + 0.15, mix('duckRelease') / 3)
 }
 
 let liveOpening = null // Promise while attaching the default audio device off the main thread
@@ -384,6 +401,7 @@ export async function playSample(
 	url,
 	{ gain = 1, rate = 1, rateJitter = 0, point = null, spatial, delay = 0, onMissing } = {},
 ) {
+	near(spatial)
 	if (!tune.output.sound || (!ctx && (!gestureReceived || !volumes.sound))) return
 	const generation = soundGeneration
 	const on = bus
@@ -495,6 +513,7 @@ export function blip(options) {
 		spatial,
 	} = options
 	if (!tune.output.sound || (!ctx && (!gestureReceived || !volumes.sound))) return
+	near(spatial)
 	if (deferLive(() => blip(options))) return
 	const c = ac()
 	const t0 = c.currentTime + delay
@@ -535,6 +554,7 @@ export function noise(options) {
 		delay = 0,
 	} = options
 	if (!tune.output.sound || (!ctx && (!gestureReceived || !volumes.sound))) return
+	near(spatial)
 	if (deferLive(() => noise(options))) return
 	const c = ac()
 	if (!noiseBuffer) {
