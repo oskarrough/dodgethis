@@ -57,7 +57,7 @@ export default {
 				},
 				arrivals: [
 					{
-						x: -5.5,
+						x: -0.15, // behind the gate's right pier, as in levels.json: step aside to reach him
 						z: -1.2,
 						r: 1.5,
 						put: true,

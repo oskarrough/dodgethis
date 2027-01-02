@@ -75,6 +75,8 @@ key:Enter "until:dt.game.jars?.phase==='play'" eval:dt.game.jars.win()
 
 Report the win as forced. It checks the tally, save, replay and return, not whether you can beat the fight.
 
+For a rematch, `/play?at=-0.5,0.9,88,0,0&lands&friends=1,2` stands you before Level 2's beaten Gabán. `friends` marks levels won, `lands` keeps the current map, and `dt.game.jars.resting` lists where every creature waits. Level 2's first meeting needs Nido won: `--save '{"cleared":[1],"nido":true,"at":{"x":-0.5,"y":0.9,"z":88,"yaw":0,"pitch":0,"lands":true}}'`.
+
 To walk through a World door, hold the key until the fight starts. At a low frame rate a fixed hold stops short. Don't wait for `dt.game.jars.win`, which the World walk has too:
 
 ```sh
