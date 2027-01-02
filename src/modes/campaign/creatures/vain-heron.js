@@ -28,6 +28,7 @@ import { absence } from './absence.js'
 import { bump } from './motion.js'
 import { bridgeCue } from './vain-heron-cue.js'
 import { exitPlace, exitPose, lastStep, planExit, seamOpen } from './vain-heron-exit.js'
+import { alive } from './vain-heron-life.js'
 import { admiring, aloof, blend, offended, risen, standing } from './vain-heron-poses.js'
 import { planPreen, preenClip, preenOver, preenPose, sure } from './vain-heron-preen.js'
 import { inkSpot } from './vain-heron-mark.js'
@@ -221,10 +222,12 @@ export function heronAtWater(pool) {
 	let worn = null // the spot on his bill
 	let shown = null // the turn of his head that shows it to you, a little behind
 	let turned = 0 // and when that was
+	let lively = true
 	// As he was last drawn. `next` is the visit to begin when an errand has broken into this one.
 	let bowed = null // the pose he broke off to bend down again, and his last strike on the water
 	let now = { place: spots[0], stand: spots[0], pose: admiring, free: true, next: 0 }
 
+	const drawn = (pose, t) => (lively ? alive(pose, t) : pose)
 	const inPool = (place, x, z) => fromBird(place, { x, y: 0, z })
 	const touch = (slot, at, age, force) =>
 		pool.uniforms.touched.value[slot].set(
@@ -279,7 +282,8 @@ export function heronAtWater(pool) {
 				const falling = age - mouth - wait
 				if (falling < 0) break
 				// From wherever the end of his bill was when it let go.
-				const at = fromBird(place, billEnd(poseAt(plan, mouth + wait, null)))
+				const hung = drawn(poseAt(plan, mouth + wait, null), began + mouth + wait)
+				const at = fromBird(place, billEnd(hung))
 				const fall = sqrt((2 * (at.y - surface)) / gravity)
 				if (falling < fall) drop(at.x, at.y - 0.5 * gravity * falling * falling, at.z, 0.032)
 				else touch(1, at, falling - fall, 0.16)
@@ -298,7 +302,8 @@ export function heronAtWater(pool) {
 		}
 	}
 
-	function show(place, pose, t, rings, routine) {
+	function show(place, held, t, rings, routine) {
+		const pose = drawn(held, t)
 		figure.root.visible = true
 		seam.open(0)
 		figure.root.position.set(place.x, 0, place.z)
@@ -334,6 +339,10 @@ export function heronAtWater(pool) {
 		now: () => now,
 		wear(spot) {
 			worn = spot
+		},
+		// In Studio's older take he stands as still as he once did.
+		enliven(on) {
+			lively = on
 		},
 		// `onlooker` is you, in metres from where he settles, and whether you are `near` enough to blame.
 		// `rings` are round a ball in the water, and `pride` is what an errand has left him with.

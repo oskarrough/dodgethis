@@ -40,6 +40,7 @@ const disgusted = {
 	head: stretched,
 	tip: aimed(stretched, 0.1),
 	cock: 0.32,
+	seethe: 1,
 }
 const dipped = { x: 0.08, y: 2.1, z: 0.5 }
 const wound = { ...standing, coil: 1, head: dipped, tip: aimed(dipped, 0.6) }
@@ -191,6 +192,7 @@ function glare(place, ball) {
 		tip: aimed(head, atan2(head.y - afloat, far)),
 		turn: towards(place, ball),
 		cock: -0.25,
+		seethe: 1,
 	}
 }
 

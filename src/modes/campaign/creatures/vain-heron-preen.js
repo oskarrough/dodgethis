@@ -37,7 +37,7 @@ const DOWN = 3.2
 const tall = { x: 0.06, y: 2.98, z: 0.34 }
 const grand = { ...risen, coil: 0, head: tall, tip: aimed(tall, -0.22) }
 const sunk = { x: 0.08, y: 2.2, z: 0.44 }
-const crushed = { ...standing, coil: 0.6, head: sunk, tip: aimed(sunk, 0.75) }
+const crushed = { ...standing, coil: 0.6, head: sunk, tip: aimed(sunk, 0.75), mope: 1 }
 
 // He holds one wing out to the side and draws his bill along it, `down` it from 0 at the shoulder to 1 at
 // the tip. The eyes look the way the bill does, so with his bill out to the side you can still see one.

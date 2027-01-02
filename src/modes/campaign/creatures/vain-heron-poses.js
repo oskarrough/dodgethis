@@ -21,6 +21,11 @@ export const standing = {
 	turn: 0,
 	cock: 0,
 	glance: 0,
+	// What he does while he holds it (vain-heron-life.js).
+	dote: 0,
+	tower: 0,
+	seethe: 0,
+	mope: 0,
 }
 
 // Feet planted, neck arched over and the long bill a hand's breadth above the water.
@@ -36,11 +41,12 @@ export const admiring = {
 	// One eye to the water.
 	turn: 0.22,
 	cock: -0.28,
+	dote: 1,
 }
 
 // Upright again, bill nearly level, so that what he caught can run out of the end of it.
 const high = { x: 0.1, y: 2.72, z: 0.5 }
-export const risen = { ...standing, head: high, tip: aimed(high, 0.2, 0.1) }
+export const risen = { ...standing, head: high, tip: aimed(high, 0.2, 0.1), tower: 1 }
 
 // Drawn in, with the bill hanging. He can turn about like this without touching either wall.
 const drawnIn = { x: 0.06, y: 2.25, z: 0.36 }
@@ -58,6 +64,9 @@ const between = (a, b, k) => ({
 	z: lerp(a.z, b.z, k),
 })
 
+const moods = ['dote', 'tower', 'seethe', 'mope']
+const blended = ['coil', 'lunge', 'stuck', 'arch', 'turn', 'cock', 'glance', ...moods]
+
 // Halfway between two poses, with the bill kept to its length.
 export function blend(a, b, k) {
 	if (k <= 0) return a
@@ -73,8 +82,7 @@ export function blend(a, b, k) {
 		head,
 		tip: { x: head.x + d.x * stretch, y: head.y + d.y * stretch, z: head.z + d.z * stretch },
 	}
-	for (const key of ['coil', 'lunge', 'stuck', 'arch', 'turn', 'cock', 'glance'])
-		pose[key] = lerp(a[key], b[key], k)
+	for (const key of blended) pose[key] = lerp(a[key], b[key], k)
 	const out = lerp(a.spread?.out ?? 0, b.spread?.out ?? 0, k)
 	if (out) pose.spread = { ...(b.spread ?? a.spread), out }
 	return pose

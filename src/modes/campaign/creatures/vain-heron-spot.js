@@ -122,7 +122,7 @@ export function spotPose({ side, fresh, pose: found, pride: ruffled }, age, turn
 // The loss of it takes exactly as long as the two looks he gives any other ball, to `away`, so that the
 // fling comes no later for it.
 const sunk = { x: 0.08, y: 2.1, z: 0.48 }
-const crushed = { ...standing, coil: 0.6, head: sunk, tip: aimed(sunk, 0.95) }
+const crushed = { ...standing, coil: 0.6, head: sunk, tip: aimed(sunk, 0.95), mope: 1 }
 
 export function bereftPose({ lost: side, pose: found, pride: ruffled, away }, age, gaze) {
 	let pose = found

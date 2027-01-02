@@ -809,9 +809,10 @@ function heronBasin() {
 	root.add(...stones, pool.mesh, bird.root, ball)
 	return {
 		root,
-		draw(t, action) {
+		draw(t, action, take) {
 			time.value = t
 			bird.wear(null)
+			bird.enliven(take !== 'before')
 			const flings = {
 				fling: studioFling,
 				spot: studioSpot,
@@ -858,6 +859,11 @@ function heron() {
 	return {
 		id: 'heron',
 		group: 'world',
+		// How he holds himself at the water. On the causeway he moves the same in both.
+		takes: [
+			{ id: 'before', name: 'Before' },
+			{ id: 'now', name: 'Now' },
+		],
 		// The basin is wider than any of his movements, and must not push the camera back from them.
 		frameActions: movements,
 		actions: [
@@ -875,13 +881,13 @@ function heron() {
 			const bird = createHeron(0, 0, 0)
 			let basin
 			return {
-				draw(t, action) {
+				draw(t, action, take) {
 					const wading = ['admire', 'fling', 'leave', 'preen', 'spot', 'lost'].includes(action)
 					figure.root.visible = !wading
 					if (wading) {
 						basin ??= heronBasin()
 						holder.add(basin.root)
-						return basin.draw(t, action)
+						return basin.draw(t, action, take)
 					}
 					basin?.root.removeFromParent()
 					bird.stride = action === 'stalk' ? t * pace : 0
