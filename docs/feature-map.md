@@ -8,7 +8,7 @@ Paths are under `src/modes/moba/` unless they start with `src/`. `tune.js` means
 
 ## Home and Studio
 
-- Links to Home (`/`), a guest walk or Challenge (`/play`), Units (`/studio`) and the newspaper (`/newspaper`): `src/address.js` `gameMode`, `addressFor`; `src/main.js` `route`; `src/modes/campaign/world-views.js` `worldViews`; `public/newspaper.html`
+- Links to Home (`/`), a guest walk or Challenge (`/play`), Units (`/studio`) and the newspaper (`/newspaper`): `src/address.js` `gameMode`, `addressFor`; `src/main.js` `route`; `src/modes/campaign/world-views.js` `worldViews`; `public/newspaper.html`, earlier editions in `public/newspaper/<date>.html` (`/newspaper/<date>`)
 - Home, Play or Continue (to the World), Other games → Developer tools (Studio): `src/home/index.js` `homeMenu`, `homeHtml`; `src/home/other-games.js` `otherGamesHtml`
 - Saved games: Sun, Moon and Star belong to this browser. Choose a plus to begin or a sign to return. The bin beneath each sign asks before erasing that game. `src/home/saved-games.js` `gameMenu`, `src/modes/campaign/saved-games.js` `savedGames` (`dodgethis.tempo.saves`), `src/modes/campaign/progress.js` `worldMemory`
 - Campaign and Playground, from level selection to the portal preview: `src/modes/campaign/index.js` `campaignMode`; `src/modes/campaign/level.js` `buildLevel`; `src/modes/campaign/levels.json`; `src/modes/campaign/portal.js` `createLevelPortal`; `src/campaign-terrain.js` `prepareMesa`

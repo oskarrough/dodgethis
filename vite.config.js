@@ -40,7 +40,7 @@ function servePages(server) {
 		const query = req.url.slice(path.length)
 		if (path === '/drune') return next() // drune.html takes precedence over a five-letter room.
 		if (gameMode(path) || roomCode(path)) req.url = '/index.html' + query
-		else if (path === '/newspaper') req.url = '/newspaper.html' + query
+		else if (/^\/newspaper(\/\d{4}-\d\d-\d\d)?$/.test(path)) req.url = path + '.html' + query
 		else if (
 			path.startsWith('/studio/') &&
 			!path.endsWith('/') &&
